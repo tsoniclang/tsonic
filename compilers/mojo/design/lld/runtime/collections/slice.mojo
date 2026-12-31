@@ -1,0 +1,3 @@
+def exchangeat[T: Movable, //, O: MutOrigin](view: Span[T, O], first: UInt32, second: UInt32, place: StaticString) raises Failure:
+    """Accept the caller's mutable span. Check both positions before changing either one."""
+    ...

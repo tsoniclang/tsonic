@@ -79,8 +79,15 @@ class Matching {
     chosen: Map<string, string>;
     required: Requirement[];
     input: uint32;
+    origins: Set<string>;
+    provider: boolean;
+    // The type of the result is compared.
+    result: boolean;
 
     constructor() {
+        this.result = false;
+        this.origins = new Set<string>();
+        this.provider = false;
         this.chosen = new Map<string, string>();
         this.required = [];
         this.input = 0;
@@ -97,13 +104,26 @@ function same(
 ): boolean {
     let ordinal: uint32 = 0;
     for (const parameter of parameters) {
+        const origin = parameter.bound === "ImmOrigin" || parameter.bound === "MutOrigin";
         if (parameter.name !== found.name || found.inputs.len() > 0) {
-            if (!parameter.inferred) {
+            if (!parameter.inferred && !origin) {
                 ordinal += 1;
             }
             continue;
         }
         const text = wanted.text();
+        if (origin) {
+            if (text !== "@" + parameter.bound) {
+                return false;
+            }
+            if (match.provider) {
+                match.origins.insert(parameter.name);
+            }
+            return !match.result || match.origins.contains(parameter.name);
+        }
+        if (text === "@ImmOrigin" || text === "@MutOrigin") {
+            return false;
+        }
         if (match.chosen.containsKey(parameter.name)) {
             return match.chosen[parameter.name] === text;
         }
@@ -128,6 +148,13 @@ function same(
     }
     if (found.name !== wanted.name) {
         return false;
+    }
+    // Mojo gives a pointer that can write to an input that only reads.
+    if (found.name === "Pointer" && path.len() === 0 && !match.result && found.inputs.len() === 2) {
+        const reading = found.inputs[1].text() === "ImmUntrackedOrigin";
+        if (reading && wanted.inputs[1].text() === "MutUntrackedOrigin") {
+            return same(found.inputs[0], wanted.inputs[0], parameters, match, [0]);
+        }
     }
     for (let position: uint32 = 0; position < found.inputs.len(); position += 1) {
         if (!same(found.inputs[position], wanted.inputs[position], parameters, match, [...path, position])) {
@@ -250,6 +277,21 @@ export function fieldProblem(struct: DocStruct, receiver: string, name: string, 
     return `The native struct ${receiver} has no public field ${name}.`;
 }
 
+// Mojo doc lists the parameter and the convention separately. Only
+// its signature names the origin attached to the input's place.
+function fromPlace(row: DocFunction, slot: uint32, origin: string): boolean {
+    const input: borrow<DocInput> = row.inputs[slot];
+    if (input.convention !== "ref") {
+        return false;
+    }
+    const marked = `ref[${origin}] ${input.name}`;
+    return (
+        row.signature.contains(marked + ":") ||
+        row.signature.contains(marked + ",") ||
+        row.signature.contains(marked + ")")
+    );
+}
+
 // The link if the function implements the declaration.
 function linked(row: DocFunction, declaration: Declaration, module: DocModule, binding: NativeLink): NativeLink | null {
     const parameters: borrow<DocParameter[]> = row.parameters;
@@ -280,6 +322,12 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, b
             return null;
         }
         match.input = position;
+        match.provider = false;
+        for (const provider of declaration.providers) {
+            if (provider === position) {
+                match.provider = true;
+            }
+        }
         if (wanted.callback && wanted.type === "Kernel") {
             if (!kernelInput(row, input)) {
                 return null;
@@ -310,6 +358,17 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, b
     }
     if (declaration.name !== "__init__") {
         match.input = declaration.resultPosition;
+        match.provider = false;
+        match.result = true;
+        for (const parameter of parameters) {
+            if (parameter.bound === "ImmOrigin" || parameter.bound === "MutOrigin") {
+                for (const provider of declaration.providers) {
+                    if (fromPlace(row, provider, parameter.name)) {
+                        match.origins.insert(parameter.name);
+                    }
+                }
+            }
+        }
         const result =
             row.result === ""
                 ? "NoneType"

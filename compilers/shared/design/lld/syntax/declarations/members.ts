@@ -1,6 +1,8 @@
 /** [lld]
  * Data and work: Callable headers, bodies, decorators and class members
  * Excludes: validating conformance
+ * Keep the computed key and distinguish an initial this: void marker from the actual inputs. Diagnose
+ * a misplaced marker. The slot key is resolved after imports.
  */
 
 import { design } from "../../design.js";

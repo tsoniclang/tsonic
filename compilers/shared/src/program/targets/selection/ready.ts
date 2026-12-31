@@ -18,8 +18,8 @@ import {
 import { type Use, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Widen } from "../../../core/operations/build.js";
-import { bodyOfTarget, Call, externalOfTarget } from "../../../core/operations/call.js";
-import { Await, Background, Leave, ReturnExit } from "../../../core/operations/control.js";
+import { bodyOfTarget, Call, externalOfTarget, type Target } from "../../../core/operations/call.js";
+import { Await, Background, Leave, ReturnExit, Scope } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
 import type { Place, PlaceRoot, Taken } from "../../../core/storage/place.js";
@@ -36,7 +36,7 @@ import {
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { kindTask } from "../../../types/domains/domains.js";
 import type { BodyList } from "../../rows/body-list.js";
-import { Outline, Spot, StartChanges } from "../../rows/outline.js";
+import { StartChanges } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
@@ -70,8 +70,8 @@ export function makerOf(body: Body, fillers: Fillers, slot: SlotId): OperationId
 }
 
 // The body that a call runs as a task or a sequence, or null.
-export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null {
-    const target = bodyOfTarget(call.target);
+export function frameBody(program: Program, bodies: BodyList, callTarget: Target): uint32 | null {
+    const target = bodyOfTarget(callTarget);
     if (target === null) {
         return null;
     }
@@ -190,14 +190,12 @@ export function retainedCalls(program: Program, code: Verified): Uint32Vector | 
 class Consumption {
     private readonly code: borrow<Verified, code>;
     private readonly fillers: Fillers;
-    private readonly outline: Outline;
     private readonly changes: StartChanges;
     private readonly takes: Uint32Vector;
 
     constructor(code: Verified) {
         this.code = code;
         this.fillers = new Fillers(code.body);
-        this.outline = new Outline(code.body);
         this.changes = new StartChanges(code);
         this.takes = takers(code);
     }
@@ -224,9 +222,10 @@ class Consumption {
         );
     }
 
-    private follows(id: OperationId, next: OperationId, call: boolean): boolean {
+    // All successful transfers must agree, even when different finalizer entries reach this operation.
+    private successor(id: OperationId, call: boolean): Next | Completed | null {
         const starts = this.code.starts(id);
-        let completed = false;
+        let chosen: Next | Completed | null = null;
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const start = this.code.at(starts, i);
             const answer = this.code.answer(start);
@@ -236,27 +235,45 @@ class Consumption {
             const site = this.code.start(start).site;
             if (is<Replace>(site)) {
                 if (!this.installs(start, answer.route, id)) {
-                    return false;
+                    return null;
                 }
                 continue;
             }
             if (!is<Edge>(site)) {
-                return false;
+                return null;
             }
             // Failure to invoke the call creates no task.
             if (call && site.way.same(wayFailed)) {
                 continue;
             }
             if (!site.way.same(wayCompleted) || !this.changes.quiet(this.code, start, answer.route)) {
-                return false;
+                return null;
             }
             const to = this.code.route(answer.route).to;
-            if (!is<Next>(to) || !to.operation.same(next)) {
+            if (!is<Next | Completed>(to)) {
+                return null;
+            }
+            if (is<Next>(chosen) && (!is<Next>(to) || !chosen.operation.same(to.operation))) {
+                return null;
+            }
+            if (is<Completed>(chosen) && (!is<Completed>(to) || !chosen.operation.same(to.operation))) {
+                return null;
+            }
+            chosen = to;
+        }
+        return chosen;
+    }
+
+    // An await takes its operand after that operand's evaluation scope has finished.
+    private follows(id: OperationId, next: OperationId, call: boolean): boolean {
+        let to = this.successor(id, call);
+        while (is<Completed>(to)) {
+            if (!is<Scope>(this.code.body.row(to.operation).operation)) {
                 return false;
             }
-            completed = true;
+            to = this.successor(to.operation, false);
         }
-        return completed;
+        return is<Next>(to) && to.operation.same(next);
     }
 
     call(wait: OperationId, operation: Await): OperationId | null {
@@ -268,13 +285,8 @@ class Consumption {
         if (made === null) {
             return null;
         }
-        const first = this.outline.spot(made);
-        const last = this.outline.spot(wait);
-        if (first.block !== last.block || first.position >= last.position) {
-            return null;
-        }
         let id = made;
-        for (let i = first.position; i < last.position; i += 1) {
+        while (!id.same(wait)) {
             const op = this.code.body.row(id).operation;
             if (!id.same(made) && !is<Move | Write | Widen>(op)) {
                 return null;
@@ -283,8 +295,12 @@ class Consumption {
             if (slot === null || !isTemporary(this.code.body.slot(slot))) {
                 return null;
             }
-            const next = this.outline.operation(this.code.body, new Spot(first.block, i + 1));
-            if (this.takes.at(slot.position) !== next.position + 1 || !this.follows(id, next, id.same(made))) {
+            const take = this.takes.at(slot.position);
+            if (take === 0 || take === 0xffff_ffff) {
+                return null;
+            }
+            const next = new Id<OperationRow>(take - 1);
+            if (!this.follows(id, next, id.same(made))) {
                 return null;
             }
             id = next;
@@ -373,7 +389,7 @@ export class ReadyTasks {
                 if (!is<Call>(call)) {
                     continue;
                 }
-                const callee = frameBody(program, bodies, call);
+                const callee = frameBody(program, bodies, call.target);
                 if (callee === null || bodies.form(program, callee).yields) {
                     continue;
                 }

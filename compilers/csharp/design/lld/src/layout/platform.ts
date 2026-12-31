@@ -20,3 +20,31 @@ export function identifier(name: string): boolean {
 export function qualified(name: string): string | null {
     design();
 }
+
+/** [lld] The CLR name of each linked class by its external id, and the evidence that a stated owner has an end. value tells a struct from a class. */
+export class Declarations {
+    private names: Map<string, string>;
+    private values: Set<string>;
+    constructor() {
+        design();
+    }
+    get(key: string): string | null {
+        design();
+    }
+    containsKey(key: string): boolean {
+        design();
+    }
+    set(this: mut<Declarations>, key: string, name: string): void {
+        design();
+    }
+    /** [lld] The reader found System.IDisposable on the type or on one of its base classes. */
+    markDisposable(this: mut<Declarations>, key: string, value: boolean): void {
+        design();
+    }
+    disposable(key: string): boolean {
+        design();
+    }
+    value(key: string): boolean {
+        design();
+    }
+}

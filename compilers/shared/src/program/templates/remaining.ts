@@ -11,15 +11,21 @@ import { check } from "../applications/translation.js";
 
 // The project is refused already. A body that mentions only intact declarations still gets its type findings.
 function checkRemaining(bindings: Bindings, tasks: mut<HeaderTasks>, sources: Sources, reports: mut<Reports>): void {
-    const intact = Intact.after(bindings, tasks, reports);
-    if (reports.stopped()) {
-        return;
-    }
+    let intact: Intact | null = null;
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
         const definition = bindings.definition(id);
         const body = bodyOf(bindings.syntax(), definition);
-        if (body === null || !intact.body(id) || sources.finished(id)) {
+        if (body === null || sources.finished(id)) {
+            continue;
+        }
+        if (intact === null) {
+            intact = Intact.after(bindings, tasks, reports);
+            if (reports.stopped()) {
+                return;
+            }
+        }
+        if (!intact.body(id)) {
             continue;
         }
         const end = bindings.extent(id);

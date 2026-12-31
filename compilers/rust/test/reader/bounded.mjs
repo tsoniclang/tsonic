@@ -46,10 +46,11 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 
 export const boundedClient = `import { Set } from "common:collections";
 
+import { Inspections } from "../command/inspection";
 import { applicationModules, Reader } from "./describe";
 import { Link } from "./links";
 export function main(): void {
-    let reader = new Reader();
+    let reader = new Reader(new Inspections());
     const files: string[] = ["inputs", "src/inputs.rs"];
     const modules = applicationModules(".", files, reader);
     if (modules.len() !== 1 || !modules[0].error.isEmpty()) throw new Error("native inputs");

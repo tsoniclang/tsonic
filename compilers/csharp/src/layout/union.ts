@@ -11,6 +11,11 @@ export function tagged(program: Program, type: TypeId): boolean {
     return program.types.kind(type).same(kindUnion);
 }
 
+// A union and the same union with null have one struct: the tag of null is always zero.
+export function sameStruct(program: Program, first: TypeId, second: TypeId): boolean {
+    return program.types.withoutAbsence(first).same(program.types.withoutAbsence(second));
+}
+
 export function armTag(program: Program, arm: TypeId): uint32 {
     return absence(program, arm) ? 0 : arm.position + 1;
 }

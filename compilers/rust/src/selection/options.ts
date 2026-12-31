@@ -5,7 +5,7 @@ import { Markers } from "../layout/attributes.js";
 import { Links } from "./links.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import { ById, ByName, type Choice } from "@program/targets/selection/selection";
+import { ById, ByName, type Choice } from "@program/targets/control/select";
 import type { mut, uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";
 

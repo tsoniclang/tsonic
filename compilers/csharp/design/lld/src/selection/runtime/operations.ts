@@ -1,5 +1,5 @@
 import { design } from "../../../design.js";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { Layout } from "../../layout/layout.js";

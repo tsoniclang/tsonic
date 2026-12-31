@@ -21,7 +21,7 @@ import {
     type Quoted,
     Widen,
 } from "../../core/operations/build.js";
-import { Call, elementUse, SlotTarget, ValueTarget } from "../../core/operations/call.js";
+import { Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../core/operations/call.js";
 import {
     type Arithmetic,
     type Bound,
@@ -68,6 +68,7 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { rowAt, rowCount } from "../../platform/list.js";
 import { hasSeparateElements, kindAbsence, kindCallable } from "../../types/domains/domains.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
+import type { ResultBinding } from "../../types/rows/origins.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { BodyList } from "../rows/body-list.js";
 import { inputCount, type LoanNodes } from "./nodes.js";
@@ -166,6 +167,41 @@ function mixed(at: LoanBody, call: Call, outside: Outside): boolean {
     return at.nodes.view(type) !== null && outside.gives(type);
 }
 
+// An external result can name its supplying loan without joining
+// unrelated actuals via the shared outside node.
+function returnedLoan(
+    table: mut<LoanTable>,
+    binding: ResultBinding,
+    row: uint32,
+    source: uint32 | null,
+    result: uint32,
+): void {
+    if (source === null) {
+        return;
+    }
+    const origin = binding.at(row);
+    if (origin.carried || origin.fieldCount() !== 0) {
+        table.part(source, result, false);
+    } else {
+        table.same(source, result);
+    }
+}
+
+function returnedActuals(table: mut<LoanTable>, at: LoanBody, call: Call, result: uint32): void {
+    const external = externalOfTarget(call.target);
+    if (external === null) {
+        return;
+    }
+    const signature = at.program.external(external).signature;
+    const binding = at.program.types.binding(signature.origins);
+    const offset: uint32 = signature.receiver ? 1 : 0;
+    for (let i: uint32 = 0; i < binding.count(); i += 1) {
+        const parameter = binding.at(i).parameter;
+        const position: uint32 = parameter === null ? 0 : parameter + offset;
+        returnedLoan(table, binding, i, at.loan(at.taken(call, position)), result);
+    }
+}
+
 function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outside): void {
     const both = mixed(at, call, outside);
     for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
@@ -183,6 +219,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
         const loan = at.loan(result);
         if (loan !== null) {
             table.same(at.output(call), loan);
+            returnedActuals(table, at, call, loan);
             if (both) {
                 table.same(at.nodes.outside, loan);
             }
@@ -300,6 +337,25 @@ function scanCompare(table: mut<LoanTable>, at: LoanBody, value: Operand): void 
     table.compared.replace(start.node, 1);
 }
 
+// Callers pass their inputs through the widened signature. The supplier
+// returns its own result in the opposite direction.
+function widen(table: mut<LoanTable>, at: LoanBody, operation: Widen): void {
+    table.same(at.loan(operation.value), at.loan(operation.result));
+    const from = operation.from;
+    const to = operation.to;
+    if (
+        from.same(to) ||
+        !at.program.types.kind(from).same(kindCallable) ||
+        !at.program.types.kind(to).same(kindCallable)
+    ) {
+        return;
+    }
+    for (let i: uint32 = 0; i < at.program.types.parameterCount(to); i += 1) {
+        table.same(at.nodes.functionInput(to, i), at.nodes.functionInput(from, i));
+    }
+    table.same(at.nodes.functionResult(at.program, from), at.nodes.functionResult(at.program, to));
+}
+
 function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation, outside: Outside): void {
     if (is<Borrow>(operation)) {
         const start = at.places.start(operation.place);
@@ -323,7 +379,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation
     } else if (is<Call>(operation)) {
         scanCall(table, at, operation, outside);
     } else if (is<Widen>(operation)) {
-        table.same(at.loan(operation.value), at.loan(operation.result));
+        widen(table, at, operation);
     } else if (is<Unpack>(operation)) {
         scanUnpack(table, at, operation);
     } else if (is<Split>(operation)) {
@@ -477,7 +533,19 @@ class LoanProgram {
             table.unify(this.nodes.functionInput(type, position), own);
         }
         const result = body === null ? this.nodes.outside : this.nodes.slots.result(this.program, this.bodies, body);
-        table.unify(this.nodes.functionResult(this.program, type), result);
+        const output = this.nodes.functionResult(this.program, type);
+        table.unify(output, result);
+        if (body === null) {
+            const binding = this.program.types.resultBinding(type);
+            if (!binding.access.value()) {
+                for (let i: uint32 = 0; i < binding.count(); i += 1) {
+                    const parameter = binding.at(i).parameter;
+                    if (parameter !== null) {
+                        returnedLoan(table, binding, i, this.nodes.functionInput(type, parameter), output);
+                    }
+                }
+            }
+        }
     }
 
     // Outside code can supply a function value or call one, even inside another value.
@@ -492,11 +560,9 @@ class LoanProgram {
                 this.share(table, type, null);
             }
         }
-        for (let position: uint32 = 0; position < this.program.rows.constants.count(); position += 1) {
-            const id = new Id<Constant>(position);
-            if (selected !== null && !selected.constant(id)) {
-                continue;
-            }
+        const values = selected === null ? this.program.values() : selected.constantCount();
+        for (let position: uint32 = 0; position < values; position += 1) {
+            const id = selected === null ? new Id<Constant>(position) : selected.constantAt(position);
             const constant = this.program.value(id);
             if (!is<CallableConstant>(constant)) {
                 continue;

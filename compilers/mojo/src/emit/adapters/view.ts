@@ -8,7 +8,7 @@ import type { Link } from "../frame/link.js";
 import { runtimeCall } from "./apply.js";
 
 export function plainInvoke(link: mut<Link>, name: Intrinsic, value: ExpressionId): ExpressionId {
-    const callee = link.tree.expressions.add(name);
+    const callee = link.tree.addExpression(name);
     return invoke1(link.tree, callee, value);
 }
 

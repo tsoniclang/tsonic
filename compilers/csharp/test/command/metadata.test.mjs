@@ -98,7 +98,9 @@ test(
         const units = files
             .filter(file => file.startsWith("generated/M_"))
             .map(file => readFileSync(join(cwd, "out/csharp", file), "utf8"));
-        assert.ok(units.some(text => text.includes(worker + ".ts")));
+        // A #line directive cannot carry this path. The comment names it with the character escaped.
+        assert.ok(units.some(text => text.includes('wo\\U00000001rker.ts"')));
+        assert.ok(units.every(text => !text.includes(worker)));
     },
 );
 
@@ -471,6 +473,102 @@ export function main(): void {
     );
 });
 
+test("Contains copies text and requires ownership of a class without Copy", () => {
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    build(
+        cwd,
+        `import { HashSet } from "System.Collections.Generic";
+export function main(): void {
+    const names = new HashSet<string>();
+    const name = "blue";
+    names.Add(name);
+    if (!names.Contains(name) || name !== "blue") throw new Error("copy");
+}`,
+    );
+    execFileSync(
+        "dotnet",
+        ["run", "--no-restore", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
+    const refusal = build(
+        cwd,
+        `import { HashSet } from "System.Collections.Generic";
+import { owned } from "lang:ownership";
+import { FileStream } from "System.IO";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: FileStream, category: "owner", release: "platform" }));
+declare class Stream {}
+function lookup(files: HashSet<Stream>, file: owned<Stream>): Stream {
+    files.Contains(file);
+    return move(file);
+}
+export function main(): void {}`,
+        1,
+    );
+    assert.match(refusal, /main\.ts:8:20 BODY04 expected Copy found Stream/);
+});
+
+test("generic CLR inputs transfer values while handle disposal stays explicit", () => {
+    const cwd = assembly(`#nullable enable
+namespace Probe;
+public sealed class Single<T> {
+    private T item = default!;
+    private bool occupied;
+    public T Echo(T value) => value;
+    public void Add(T value) {
+        if (occupied) throw new System.InvalidOperationException("occupied");
+        item = value;
+        occupied = true;
+    }
+    public T Get() {
+        if (!occupied) throw new System.InvalidOperationException("empty");
+        T value = item;
+        item = default!;
+        occupied = false;
+        return value;
+    }
+}
+public sealed class Ticket : System.IDisposable {
+    private static int ends;
+    private bool ended;
+    public static int Ends() => ends;
+    public void Dispose() {
+        if (ended) throw new System.InvalidOperationException("twice");
+        ended = true;
+        ++ends;
+    }
+}`);
+    build(
+        cwd,
+        `import { Single, Ticket } from "Probe";
+import { List } from "System.Collections.Generic";
+export function main(): void {
+    if (new Single<int32>().Echo(7) !== 7) throw new Error("number");
+    if (new Single<string>().Echo("value") !== "value") throw new Error("string");
+    const list = new List<int32>();
+    list.Add(3);
+    if (new Single<List<int32>>().Echo(list).Count() !== 1) throw new Error("list");
+    const holder = new Single<Ticket>();
+    holder.Echo(new Ticket()).Dispose();
+    holder.Add(new Ticket());
+    if (Ticket.Ends() !== 1) throw new Error("early end");
+    holder.Get().Dispose();
+    if (Ticket.Ends() !== 2) throw new Error("missing end");
+}`,
+    );
+    execFileSync(
+        "dotnet",
+        ["run", "--no-restore", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
+});
+
 test("a CLR name and its generic arity stay distinct in declarations, parameters and results", () => {
     const cwd = assembly(`#nullable enable
 namespace Probe;
@@ -684,7 +782,7 @@ export function main(): void { if(next() !== 3) throw new Error('next'); }`;
     execFileSync("dotnet", ["run", "--project", file, "-c", "Release", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
-test("a source library checks the framework before requiring the installed driver graph", () => {
+test("source libraries check the framework and require restore only for assembly imports", () => {
     const cwd = project({ targets: ["csharp"] }, { restore: false });
     writeFileSync(join(cwd, "src/area.ts"), "export function area(): int32 { return 1; }");
     const file = join(cwd, "Example.csproj");
@@ -700,8 +798,15 @@ test("a source library checks the framework before requiring the installed drive
     assert.equal(bad.status, 1);
     assert.match(bad.stdout + bad.stderr, new RegExp("CSHARP_VERSION.*net8.0.*" + process.arch));
     writeFileSync(file, projectFile);
+    const plain = check();
+    assert.equal(plain.status, 0, plain.stdout + plain.stderr);
+    assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
+    writeFileSync(
+        join(cwd, "src/area.ts"),
+        'import { Environment } from "System"; export function area(): int32 { return Environment.CurrentManagedThreadId(); }',
+    );
     const missing = check();
-    assert.equal(missing.status, 1);
+    assert.equal(missing.status, 1, missing.stdout + missing.stderr);
     assert.match(missing.stdout + missing.stderr, /CSHARP_PROJECT.*project\.assets\.json.*dotnet restore/);
     assert.ok(!existsSync(join(cwd, "obj/project.assets.json")));
     assert.ok(!existsSync(join(cwd, "out/csharp")));

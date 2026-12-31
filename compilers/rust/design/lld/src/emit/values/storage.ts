@@ -1,0 +1,38 @@
+/** [lld]
+ * Owns: The stored form of a native field and its conversion to and from the source type.
+ * Excludes: Finding the place or its evaluation order.
+ */
+
+import { design } from "../../../design.js";
+import { type mut, type uint32 } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { TypeId } from "@types/rows/type-rows";
+import { type Expression } from "../../tree/expression.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Forms } from "../types/typing.js";
+
+/** [lld] Name one field of an evaluated object. A native field keeps the form of its storage. */
+export function fieldPlace(
+    tree: mut<Tree>,
+    forms: Forms,
+    object: Id<Expression>,
+    type: TypeId,
+    position: uint32,
+): Id<Expression> {
+    design();
+}
+
+/** [lld] Whether a read or a write of the place needs a conversion. */
+export function converts(tree: Tree, place: Id<Expression>): boolean {
+    design();
+}
+
+/** [lld] Convert the stored value to the source type. */
+export function readStored(tree: mut<Tree>, place: Id<Expression>): Id<Expression> {
+    design();
+}
+
+/** [lld] Convert the value to the stored type before the write. */
+export function writeStored(tree: mut<Tree>, place: Id<Expression>, value: Id<Expression>): Id<Expression> {
+    design();
+}

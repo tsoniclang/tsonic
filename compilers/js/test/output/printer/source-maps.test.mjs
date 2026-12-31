@@ -139,7 +139,7 @@ test("foreign paths use only reported marks and put home first even after a fore
     }
 });
 
-test("a repeated tail preserves marked calls and ends a preceding mapped range", async () => {
+test("repeated statements preserve marked calls and end each mapped range", async () => {
     const api = await client(),
         binding = { wanted: "check" };
     const call = mark => ({
@@ -147,17 +147,22 @@ test("a repeated tail preserves marked calls and ends a preceding mapped range",
         value: { kind: "invoke", callee: { kind: "reference", binding }, inputs: [], mark },
     });
     const blank = { kind: "evaluate", value: { kind: "text", value: "blank" } };
-    const tail = { kind: "tail", statement: call([3, 7]), rest: { kind: "tail", statement: blank, rest: blank } };
-    const body = Array.from({ length: 6 }, () => [call([2, 1]), tail]).flat();
+    const repeated = [call([3, 7]), blank, blank];
+    const body = Array.from({ length: 6 }, () => [call([2, 1]), ...repeated]).flat();
     const { text, mappings } = printed(api, [{ kind: "function", binding, star: false, parameters: [], body }]);
     const rows = decoded(mappings);
+    const map = new SourceMap({ version: 3, sources: ["main.ts"], names: [], mappings });
     const calls = [...text.matchAll(/^ +check\(/gm)];
     assert.equal(calls.length, 12);
     for (const [index, match] of calls.entries()) {
         const [line, column] = placeAt(text, match.index + match[0].indexOf("check"));
-        assert.deepEqual(sourceOf(rows, line, column), index % 2 ? [3, 7] : [2, 1]);
+        const mark = index % 2 ? [3, 7] : [2, 1];
+        const { originalLine, originalColumn } = map.findEntry(line, column);
+        assert.deepEqual(sourceOf(rows, line, column), mark);
+        assert.deepEqual([originalLine, originalColumn], mark);
         if (index % 2) {
             assert.equal(rows[line + 1][0].source, null);
+            assert.equal(map.findEntry(line + 1, column).originalSource, undefined);
         }
     }
 });
@@ -271,7 +276,7 @@ export async function main(): Task<void> {
     assert.match(stderr, /main\.ts:5/);
 });
 
-test("a release that several exits share has no line of the source", () => {
+test("a release that several exits share has the line of what it ends", () => {
     const boundary = moduleOf(
         "boundary",
         [{ declaration: "started(items: owned<Sequence<int32>>): Sequence<int32>", rules: { thread: "program" } }],
@@ -295,7 +300,7 @@ export function main(): void {
     });
     const own = stack.filter(row => /main\.ts|module0/.test(row));
     assert.match(own[0], /main\.ts:2$/, stderr);
-    assert.match(own[1], /last module0\.mjs:/, stderr);
+    assert.match(own[1], /last main\.ts:4$/, stderr);
     assert.match(own[2], /main main\.ts:9$/, stderr);
 });
 
@@ -357,7 +362,7 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     const { withCaseDriver, frameSource } = await import(new URL("../program/entry/executor.mjs", cases));
     const check = (api, text) => api.checkSource(build(withCaseDriver(api, frameSource), projectOf({ source: text })));
     function files(api) {
-        const { program, diagnostics } = check(api, source);
+        const { assembly: program, diagnostics } = check(api, source);
         assert.ok(program, JSON.stringify(diagnostics));
         const { request, issue } = api.prepareJavaScript(program, api.createChoices());
         assert.equal(issue, null);
@@ -369,8 +374,8 @@ test("UTF-8 and UTF-16 hosts print the same identifiers, escapes, columns and di
     assert.deepEqual(files(bytes), expected);
     const { text, mappings } = expected.find(file => file.sources !== null);
     assert.ok(text.includes('"é漢😀\\u2028a\\u2029b\\n\\x01c"'), text);
-    const at = text.indexOf("π漢𝒳()", text.indexOf("é漢😀"));
-    assert.ok(at > text.indexOf("é漢😀"), text);
+    const at = text.indexOf(", π漢𝒳()") + 2;
+    assert.ok(at > 1, text);
     assert.deepEqual(sourceOf(decoded(mappings), ...placeAt(text, at)), placeAt(source, source.lastIndexOf("π漢𝒳()")));
     const bad = unicodeError;
     const errors = structuredClone(check(node, bad).diagnostics);
@@ -435,7 +440,7 @@ test("a native loop reports its item request on the source header", () => {
     const output = join(cwd, "out", module);
     const text = readFileSync(output, "utf8");
     const map = JSON.parse(readFileSync(output + ".map", "utf8"));
-    const header = text.indexOf("while (");
+    const header = text.indexOf("for (");
     assert.notEqual(header, -1, text);
     const spot = placeAt(text, header);
     const expected = placeAt(source, source.indexOf("for ("));

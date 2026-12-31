@@ -57,8 +57,7 @@ fixture with the named definitions in scope, not ambient globals.
    **Only the portable compiler resolves authored imports and re-exports.**
    Resolve a relative path from the importing module's logical directory,
    removing `.` and cancelling `..` within that package. `./b.ts`, `./b.js`
-   and `./b` name the same module, the source `b.ts`
-   ([module resolution](#project-and-names)). Resolve package names
+   and `./b` name the same module, the source `b.ts`. Resolve package names
    and configured aliases in the importing instance's declared inventory.
    Require one destination; no host-loader fallback or filesystem search.
    Identity is (package instance, module), not basename or text hash.
@@ -141,19 +140,25 @@ list or claim one of its roles.
 | `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `clone`, `once` |
 | `lang:basics` | `char`, `is`, `Task`, `Error` |
 | `lang:collections` | `Slice` |
-| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend`, `NonNull`, [`Add`, `Subtract`, `Multiply`, `Divide`, `Remainder`](GENERICS.md#operator-bounds) |
+| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend`, `NonNull` |
 | `lang:classes` | `reference`, `drop`, `finish` |
 | `lang:sequences` | `Sequence`, `AsyncSequence` |
-| `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](../../compilers/shared/design/lld/names/declarations/standard.ts) |
+| `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](../../compilers/shared/design/lld/names/declarations/standard.ts), [`wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower`](VALUES.md#explicit-integer-operations) |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](../handbook/compile-time/attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
-| `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
+| `lang:comptime` | `comptime`, `typefn`, `condition`, `has`, `code` |
 | [`lang:ast`](../handbook/compile-time/ast.md) | `ast`, `typeid` |
 | `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free`, `replace` |
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
-The table lists the 85 declarations of the language.
+A file that uses `ast` must see the types `TypeAst`, `TypeReference` and
+`FunctionAst` of one module, by an import or through `autoImport`. The compiler
+names no library. `common:prelude` supplies the three.
+
+The table lists the 86 declarations of the language.
+`lang:capabilities` also exports the five ordinary [arithmetic interfaces](GENERICS.md#operator-bounds).
+Each is defined using the public `operators` keys. Their names carry no compiler privilege.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
 an identity. Compiler exports exclude collection algorithms, pattern
@@ -177,8 +182,9 @@ static methods.
 `boolean`, `string`, `void`, `never` and `null` are syntax.
 Use `null` for absence, both as a type and as a value. Use a named function such as `fromCode` for text construction.
 
-`_` is syntax **only** in a type pattern at the selected intrinsic; it is
-not a universal local discard convention. Compiler-defined convention names
+`_` ignores a position in a type pattern, leaves one argument open in a
+constructor application or admits any type in a constructor entry. A local
+named `_` follows ordinary binding rules. Compiler-defined convention names
 are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. The operations of a type
@@ -261,6 +267,12 @@ const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
 type Mobile = Shape & Send;
 type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;
+type Element<X> = X extends Box<infer T> ? T : X;
+type Metre = Unit<"m">;
+interface Source<out T> { next(): T; }
+interface Zero { zero(this: void): this; }
+interface Readable<T> { [operators.index](i: uint32): borrow<T, this>; }
+type Only<F extends typefn<[X: Shape]>, X extends Shape> = F<X>;
 type Ranks<F extends typefn<[Shape & Clone, _]>> = F<Row, int32>;
 type Scales<F extends typefn<[int32 | float64]>> = F<int32>;
 export type Row = { name: string, sizes: int32[2][], next: Row | null };
@@ -310,7 +322,7 @@ type Flag = boolean;
 
 ```ts
 // Statements
-function statements(x: Cat | Row | null): void {
+async function statements(x: Cat | Row | null): Task<void> {
     let later: int32;
     let n = 0;
     const [head, , ...tail] = list;
@@ -399,7 +411,7 @@ function f(x: A): x is B { }
 type A = [int32, string];
 type A = "a" | "b";
 type A = keyof B;
-type A = B extends C ? D : E;
+type A = infer T;
 type A = B & ;
 type A = typeof b;
 type A = readonly int32[];
@@ -408,7 +420,7 @@ type A = { f(): void };
 type A = { readonly size: int32 };
 type A = { [name: string]: int32 };
 function f<T = int32>(): void { }
-function f<F extends typefn<[T: Shape]>>(): void { }
+function f<F extends typefn<[T?: Shape]>>(): void { }
 let a = 1;
 function f(): void { var a = 1; }
 function f(): void { let a = 1, b = 2; }
@@ -453,8 +465,8 @@ const a = import("./a.ts");
 | Files | The module forms above. Named exports only, and `export *` for [all names of a module](../handbook/modules/reexports.md). An exported value is a `const`. Declarations without a body, which are `declare function` and `declare class` ([external declarations](BOUNDARIES.md)), require a resolved contract, never an ambient assumption. |
 | Names and literals | TypeScript identifiers with the letters of Unicode 15.1 (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](../handbook/basics/regular-expressions.md) with the flags `i`, `m` and `s`. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, constructors, methods, static functions including the operator slots, and [constants of the class](../handbook/compile-time/constants.md) `static readonly`. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
-| Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance. |
-| Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](../handbook/types/patterns.md) `{ name: string }`, `Slice<T>` where a loan is, static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [finite scalar alternatives](GENERICS.md#bounds-of-numeric-types). |
+| Interface | Instance methods, [static requirements](GENERICS.md#static-requirements) with `this: void`, [determined outputs](GENERICS.md#determined-outputs) and canonical [operator slots](GENERICS.md#interfaces-of-slots). Only a representable [interface type](GENERICS.md#interface-values) permits dynamic dispatch. |
+| Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](../handbook/types/patterns.md) `{ name: string }`, `Slice<T>` where a loan is, static arguments, ownership and origin positions. [Conditions](GENERICS.md#conditions) admit `&` and `\|`. [Conditional aliases](GENERICS.md#conditional-aliases) can capture a position with `infer`. |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity, except that the last input can [take the remaining arguments](../handbook/functions/rest.md) as an array. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([arrow inputs](../handbook/functions/arrows.md)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]` and records `{ name, size: 1 }`, both also with [parts of another value](../handbook/collections/spread.md) after `...`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
 | Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([destructuring](../handbook/functions/destructuring.md)), assignment, also to several places by a pattern, compound assignment, `++` and `--`, expression, `if`/`else`, `while`, `do`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null`, or over numbers and texts ([the pattern rules](../handbook/types/patterns.md)), `break` and `continue`, also with the label of a loop, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
@@ -469,7 +481,7 @@ and `new` chooses one, and
 the one construction spelling for both value and identity-bearing classes.
 In `new T[expression]()` each fixed extent is a value expression. An array
 type and the arguments between `<` and `>` keep the type grammar. Use a
-literal, a name or a qualified name there, for example `T[page.width]`.
+literal, name, qualified name or static call there, for example `T[page.width]` or `T[sum<A, B>]`.
 A [static value argument or fixed extent](GENERICS.md#static-values-and-shapes)
 requires evaluation even without `comptime`.
 
@@ -491,6 +503,43 @@ This is **not** a promise of every TypeScript form. Reject other forms at
 their narrowest source position; do not forward them to a target as untyped
 code. Richer libraries and syntax can be considered only with their own
 semantics and study. No grammar-compliance service in the compiler.
+
+### Generic syntax and findings
+
+The [generic rules](GENERICS.md) give the checks behind each form.
+`condition` comes from `lang:comptime`. `out` modifies an interface
+parameter. `infer` binds within the pattern and successful result of a
+conditional alias. Labels in `typefn` are lexical names. The first
+parameter `this: void` on an interface requirement is a receiver marker.
+
+| Accepted | Refused | Finding |
+| --- | --- | --- |
+| `type Head<X> = X extends Box<infer T> ? T : never` | `type Head<X> = infer T` | SYN03 at `infer` outside a pattern |
+| `type Use<F extends typefn<[T: Shape]>, X extends Shape> = F<X>` | `typefn<[T?: Shape]>` | SYN03, optional entry |
+| `class App<F extends typefn<1> = Box> {}` | `function f<F extends typefn<1> = Box>(): void {}` | SYN03, routine default |
+| `interface Zero { zero(this: void): this; }` | `interface Zero { static zero(): this; }` | SYN03, class modifier |
+| `has<Clone>(x)` for an unconstrained T | `has<Box<int32>>(x)` | SHAPE02, use `is` for identity |
+| `Result<_, E>` where a unary constructor is expected | `let x: Result<_, E>` | KIND01, incomplete value type |
+
+Use a local wrapper for an external class, a visitor for case-specific
+result types and a generic interface method for operations at several
+types. A retrospective implementation, refinement by a constructor
+equation and a universally quantified value type are outside these rules.
+
+### Quoted arrows
+
+A function or method with a body may take an input of type `ast<F>`. A
+single named `const` may also have that annotation at module or block
+scope, including an exported module constant. Here `F` is a function type.
+
+```ts
+const twice: ast<(x: int32) => int32> = x => x ** 2;
+```
+
+The constant names the checked expression of the arrow. It has no storage
+or run-time initializer. An arrow without the annotation keeps its usual
+function type. The [quotation rules](GENERICS.md#quoted-arrows) govern
+checking, forwarding and inspection during compilation.
 
 ### Thread capabilities on a class
 
@@ -554,7 +603,7 @@ The compiler trusts that unconditional promise for every legal application, even
 it would otherwise reject for this capability. An incorrect promise can make
 the program unsafe. The promise changes no other class or capability.
 It extends no loan and supplies no worker transport. A target unable to
-perform a requested transfer reports the use. See [class claims](#thread-capabilities-on-a-class).
+perform a requested transfer reports the use.
 
 A trusted claim can depend on the class's type parameters.
 
@@ -575,7 +624,7 @@ claim. The compiler never infers a weaker condition from the fields.
 
 ### Scoped threads
 
-Use [`scope`](#scoped-threads) to lend data to a
+Use `scope` from `common:threads` to lend data to a
 thread that must finish before the call returns. The argument receives a
 temporary capability to start work. Each `spawn` registers one job. The
 caller can work on the other half while the job runs.
@@ -632,7 +681,7 @@ fails before unlock. No loan into the protected value may span a wait.
 Import `Atomic` and its order tags from `common:atomic`. For instance,
 `hits.fetchAdd(1, Relaxed)` returns the old integer. A compare and
 exchange such as `state.compareExchange(0, 1, AcqRel, Acquire)` requires
-a [valid pair](#atomic-access).
+a [valid pair](../handbook/concurrency/atomic.md).
 Each argument has one fixed order type. Omission selects sequential
 consistency for success and its read component for failure.
 
@@ -677,7 +726,7 @@ cases in a `switch`. Read `c.code` for the `uint32` number. Read `c.code8`
 or `c.code16` only if a single UTF-8 or UTF-16 unit can hold it. See
 [characters and code units](../handbook/basics/characters.md). These three
 properties require a `char`. For a single literal write `char("A").code`.
-For text, read the character at a position with `text.start.code`.
+For text, read the character at a position with `text.start().code()`.
 
 Decoded text consists of Unicode scalars. A pair such as `\uD83D\uDE00`
 produces 😀. Unpaired surrogates, malformed hex or Unicode escapes,
@@ -694,13 +743,26 @@ file has.
 ## Execution
 
 - Evaluate in source order, once, including receiver, each argument and each
-  index. For an assignment resolve the destination and validate the index
-  before the right side. For a compound update read the old value once, by
+  index. For an assignment resolve the destination up to the first user-defined
+  projection and check built-in indexes in that prefix before the right side. For a compound update read the old value once, by
   the input mode of the selected operator, evaluate the right side, apply
   the operator and store only on success. From the read until the store the
   destination is held: it and everything in it can be read, but not changed,
   moved or lent for change. So `n += n` is legal and `n += change(n)` is an
   error (`ACCESS03`).
+- For a user-defined place, evaluate the receiver and each key once and hold
+  the receiver. A compound update reads through `deref` or `index`. Evaluate
+  the right side and compute the new value before calling `derefMut` or
+  `indexMut` to store it. Skip those calls when the update does not store,
+  including when the right side fails. In a simple assignment, evaluate all
+  keys in order before the right side. Resolve the path from the first
+  user-defined projection onward only at the store. In `hs[i].value = f()`
+  the list checks `i` before calling `f`. In `h.value[i] = f()` call `f`,
+  then `derefMut` once, then check the list index. This store never calls
+  `deref`. In `r[i] = f(r[j])`, a check in `indexMut` runs after `f`.
+  An inferred binding of an implicitly copyable value from `r[i]` or
+  `r.value` copies it as it would a field. A call returning a loan still
+  lends the value.
 - The same holds for the inputs of a call that are lent for change, the
   receiver included. The place is resolved in the order of the inputs, with
   its indexes and their checks, and is held while the later inputs are
@@ -783,4 +845,4 @@ Continue with [Values](VALUES.md), [Generics](GENERICS.md),
 
 ## A task as a statement
 
-A stand-alone call such as `saveReport();` that gives an owned task runs it [in the background](#a-task-as-a-statement) on every target. A plain read leaves the task with its owner. `move(task);` alone releases the moved value. Use `await` to receive the outcome or handle an error. Assigning a task keeps it with that owner until transfer, await or release.
+A stand-alone call such as `saveReport();` that gives an owned task runs it in the background on every target. A plain read leaves the task with its owner. `move(task);` alone releases the moved value. Use `await` to receive the outcome or handle an error. Assigning a task keeps it with that owner until transfer, await or release.

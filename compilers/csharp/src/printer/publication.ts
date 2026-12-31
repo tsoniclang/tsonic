@@ -55,7 +55,7 @@ class Arguments {
             this.leases.push(`        global::System.ArgumentNullException.ThrowIfNull(a${i});`);
             this.leases.push(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
             const place = slot.kept
-                ? `global::Tsonic.Runtime.Loan.Of(() => ref lease${i}.Value)`
+                ? `global::Tsonic.Runtime.Loan.From(lease${i}, static place => ref place.Value)`
                 : `${passed}lease${i}.Value`;
             this.args.push(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) {
@@ -89,12 +89,18 @@ class Arguments {
         if (waits && slot.conversion === "LentDelegate") {
             this.waits = true;
         }
-        if (slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty()) {
+        if (!slot.kept && slot.mode === "ref " && slot.native === slot.type.keyword && slot.conversion.isEmpty()) {
             this.args.push(`ref a${i}`);
             return;
         }
         const type = slot.type.keyword;
-        if (!slot.kept && slot.native === type && slot.armIndex === 0 && slot.conversion.isEmpty()) {
+        if (
+            !slot.kept &&
+            !(slot.type.union && slot.mode === "in ") &&
+            slot.native === type &&
+            slot.armIndex === 0 &&
+            slot.conversion.isEmpty()
+        ) {
             this.args.push(`${passed}a${i}`);
             return;
         }
@@ -216,7 +222,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     } else if (empty) {
         output.calls.push(`            ${call};`);
     } else {
-        output.calls.push(`            var result = ${call};`);
+        output.calls.push(`            var result = ${call}${row.descriptorResult ? ".Value" : ""};`);
         if (!transfer && row.result.type.storage() && !row.readResult) {
             output.calls.push(`            try { return ${exported}; } finally { result.End(); }`);
         } else {

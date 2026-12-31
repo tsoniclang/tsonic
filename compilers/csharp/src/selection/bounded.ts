@@ -15,10 +15,22 @@ import type { Layout } from "../layout/layout.js";
 import { qualified } from "../layout/platform.js";
 import { Adapter, Transport } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
+import { structOwner } from "../layout/shape.js";
 
 export function providerCall(program: Program, row: External, link: Supplier): boolean {
     for (const form of link.forms) {
         if (form === "Fresh" || form === "Receiver") {
+            return true;
+        }
+    }
+    for (let i: uint32 = 0; i < row.signature.inputs.count; i += 1) {
+        if (platformOwner(program, program.input(program.at(row.signature.inputs, i)).type)) {
+            return true;
+        }
+    }
+    // A job for a worker or for a scope has its own native form, also without a platform type beside it.
+    for (let i: uint32 = 0; i < row.rules.parameterCount(); i += 1) {
+        if (row.rules.parameter(i).executor !== null) {
             return true;
         }
     }
@@ -48,7 +60,7 @@ function definition(program: Program, layout: Layout, id: TypeId): string | null
 // The hidden reference borrows the selected driver class. Only a source
 // value has the Foreign wrapper that owns disposal.
 export function executorClass(program: Program, layout: Layout): string | null {
-    const id = layout.shapes.selected.driver.executor;
+    const id = layout.shapes.selected.facts.driver.executor;
     if (id === null || program.types.argumentCount(id) !== 0) {
         return null;
     }
@@ -69,7 +81,9 @@ function argumentsOf(program: Program, layout: mut<Layout>, row: External, owner
         if (part === null || part.view || part.address || part.keyword === "void") {
             return null;
         }
-        names.push(new Name(part.keyword, part.keyword));
+        const scalar = transport(program, id);
+        const token = scalar === null || !scalar.scalar ? part.keyword : metadata(scalar);
+        names.push(new Name(token, part.keyword));
     }
     return move(names);
 }
@@ -153,8 +167,12 @@ function action(program: Program, layout: mut<Layout>, row: External, i: uint32,
     let name = "System.Action";
     if (entry !== null && !entry.fresh) {
         const owner = row.application.owner;
-        const executor = layout.shapes.selected.driver.executor;
-        if (!row.signature.receiver || owner === null || executor === null || !owner.same(executor) || slot.retained) {
+        const executor = layout.shapes.selected.facts.driver.executor;
+        if (executor === null) {
+            return null;
+        }
+        // A kept action gets the executor from the scope that retires it, an entry from its receiver.
+        if (!slot.retained && (!row.signature.receiver || owner === null || !owner.same(executor))) {
             return null;
         }
         const caller = definition(program, layout, executor);
@@ -186,7 +204,7 @@ function parameter(
         adapter.inputs.push(error);
         return token;
     }
-    if (clrHandle(program, id)) {
+    if (clrHandle(program, id) || (!isReceiver && transport(program, id) !== null)) {
         const handle = clrField(program, layout, id, input.content);
         if (handle === null || input.content.mutable()) {
             return null;
@@ -209,14 +227,10 @@ function parameter(
         slot.native = owner.spelling;
         slot.mode = input.content.read() ? "in " : input.content.mutable() ? "ref " : "";
         adapter.inputs.push(move(slot));
-        return owner.signature;
+        // A lent struct needs a parameter by reference. By value the callee would hold a second owner.
+        return (type.foreignValue && !input.content.owned() ? "&" : "") + owner.signature;
     }
-    const scalar = transport(program, id);
-    if (isReceiver || input.content.mutable() || scalar === null || !scalar.scalar) {
-        return null;
-    }
-    adapter.inputs.push(move(slot));
-    return metadata(scalar);
+    return null;
 }
 
 function resultOf(program: Program, layout: mut<Layout>, row: External): Transport | null {
@@ -236,7 +250,7 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
             return null;
         }
         const source = program.input(program.at(sig.inputs, position));
-        if (!source.content.read() || !platformOwner(program, source.type)) {
+        if (!source.content.read() || !platformOwner(program, source.type) || structOwner(layout.shapes, source.type)) {
             return null;
         }
         const handle = clrField(program, layout, id, sig.content);
@@ -265,6 +279,18 @@ function resultOf(program: Program, layout: mut<Layout>, row: External): Transpo
     return new Transport(type, value, part.same(id) ? 0 : armTag(program, part), owner.signature);
 }
 
+// A method that is not readonly changes the struct in its place.
+function exclusiveOwner(program: Program, layout: Layout, row: External, owner: TypeId | null): boolean {
+    const inputs = row.signature.inputs;
+    return (
+        owner !== null &&
+        structOwner(layout.shapes, owner) &&
+        row.signature.receiver &&
+        inputs.count !== 0 &&
+        program.input(program.at(inputs, 0)).content.mutable()
+    );
+}
+
 export function providerAdapter(
     program: Program,
     layout: mut<Layout>,
@@ -279,7 +305,6 @@ export function providerAdapter(
         link.id !== row.rules.id ||
         (link.access !== "method" && !ctor) ||
         row.constructs() !== ctor ||
-        link.exclusive ||
         link.omitted !== 0 ||
         link.fixed.len() !== 0 ||
         link.outputs.len() !== 0
@@ -287,6 +312,9 @@ export function providerAdapter(
         return null;
     }
     const owner = ctor ? row.signature.result : row.application.owner;
+    if (link.exclusive && !exclusiveOwner(program, layout, row, owner)) {
+        return null;
+    }
     const declared = owner === null ? null : definition(program, layout, owner);
     if ((link.instance || ctor) && (declared === null || declared !== link.owner)) {
         return null;
@@ -340,7 +368,7 @@ export function providerAdapter(
         }
     }
     if (row.rules.effects.needsExecutor) {
-        const executor = layout.shapes.selected.driver.executor;
+        const executor = layout.shapes.selected.facts.driver.executor;
         const caller = executor === null ? null : definition(program, layout, executor);
         if (caller === null) {
             return null;

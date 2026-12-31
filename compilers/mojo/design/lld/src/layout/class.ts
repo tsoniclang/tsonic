@@ -1,0 +1,41 @@
+import { design } from "../../design.js";
+import type { PackedField } from "@core/storage/packed";
+import type { ClassLayout, Field } from "@core/storage/layout";
+import type { Run, ProgramPool } from "@core/storage/run";
+import type { uint32 } from "@platform/core";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+
+export function rawPointer(layout: ClassLayout | null): boolean {
+    design();
+}
+
+/** [lld] Whether the class is imported. Its values are handles and are compared with `is`. */
+export function nativeHandle(program: Program, id: TypeId): boolean {
+    design();
+}
+
+/** [lld] Whether two values of this class are the same only as objects. */
+export function identity(program: Program, id: TypeId): boolean {
+    design();
+}
+
+export function fieldRun(program: Program, type: TypeId): Run<Field, ProgramPool> {
+    design();
+}
+
+export function fieldAt(program: Program, type: TypeId, position: uint32): Field {
+    design();
+}
+
+export function ownStruct(program: Program, type: TypeId): boolean {
+    design();
+}
+
+export function fieldName(program: Program, type: TypeId, name: string): string {
+    design();
+}
+
+export function needsUnits(field: PackedField, outer: uint32): boolean {
+    design();
+}

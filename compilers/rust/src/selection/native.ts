@@ -1,10 +1,11 @@
+import { arrowPath } from "./names.js";
 import type { StructNames } from "../layout/class.js";
 import { structNames } from "./members.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, type ImplicitlyCopyable, move, type uint32 } from "@platform/core";
-import { appendRow, createList, type List } from "@platform/list";
+import { type ImplicitlyCopyable, type borrow, move, type uint32 } from "@platform/core";
+import { type List, appendRow, createList } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList } from "@types/domains/domains";
@@ -15,6 +16,9 @@ import { concat, decimal } from "../platform/format.js";
 
 function nativeName(program: Program, names: StructNames, type: TypeId): string {
     const kind = program.types.kind(type);
+    if (kind.same(kindCallable)) {
+        return arrowPath(type);
+    }
     if (kind.same(kindArray)) {
         const size = program.types.size(program.types.extent(type));
         if (size === null) {
@@ -46,12 +50,16 @@ export class ExternalInput implements ImplicitlyCopyable {
     readonly type: string;
     readonly callback: boolean;
     readonly listOfCallbacks: boolean;
+    readonly callbackResult: string | null;
 
     constructor(program: Program, names: StructNames, type: TypeId, content: PassingMode) {
-        this.convention = pointer(program, type, content, null) ? (content.mutable() ? "&mut" : "&") : "value";
+        this.convention = pointer(program, type, content) ? (content.mutable() ? "&mut" : "&") : "value";
         this.type = nativeName(program, names, type);
         const kind = program.types.kind(type);
         this.callback = kind.same(kindCallable);
+        const result = kind.same(kindCallable) ? program.types.resultType(type) : null;
+        this.callbackResult =
+            result !== null && program.types.kind(result).same(kindCallable) ? arrowPath(result) : null;
         this.listOfCallbacks =
             kind.same(kindList) && program.types.kind(program.types.argument(type, 0)).same(kindCallable);
     }

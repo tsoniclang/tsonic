@@ -5,7 +5,7 @@ import { mismatch } from "../reader/cargo";
 import { dependency } from "../reader/tool";
 import { Reader, applicationModules, installedSource, standard } from "../reader/describe";
 import { Binding, Fact, Forward, InputShape, Item, Library, Omission } from "../reader/links";
-import { CargoEdges, handbook } from "./project";
+import { CargoEdges, addition, handbook } from "./project";
 
 function state(answer: mut<Answer>, id: string, fact: Fact): void {
     const subject = fact.subject;
@@ -520,7 +520,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     if (question.library && question.uses.len() === 0) {
         return;
     }
-    const reason = mismatch(question.folder, reader.files);
+    const reason = mismatch(question.folder, addition("@tsonic/rust", "runtime", question.folder), reader.files);
     if (reason !== null) {
         return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
     }

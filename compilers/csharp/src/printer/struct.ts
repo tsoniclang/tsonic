@@ -1,4 +1,4 @@
-import { addressType } from "./pointer.js";
+import { addressType } from "./machine/pointer.js";
 import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
 import type { Placement, Struct } from "../tree/item.js";
@@ -35,7 +35,14 @@ export function printTypes(
             );
         }
         const stored = item.type.retained && item.type.copyMethod();
-        const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
+        const policy = stored
+            ? ` : StoredValue<${item.type.keyword}>`
+            : item.unionPattern
+              ? " : global::System.Runtime.CompilerServices.IUnion"
+              : "";
+        if (item.unionPattern) {
+            lines.push("[global::System.Runtime.CompilerServices.Union]");
+        }
         const modifier = item.stack ? "ref " : "";
         lines.push(
             `${attributes(item.attributes, null)}internal ${modifier}partial struct ${item.type.keyword}${policy}`,
@@ -103,6 +110,13 @@ function variant(lines: mut<string[]>, item: Struct): void {
     if (item.type.retained) {
         variantStorage(lines, item);
     }
+    if (item.unionPattern) {
+        let types: string[] = [];
+        for (const field of item.fields) {
+            types.push(typeName(field));
+        }
+        unionMembers(lines, item.type.keyword, item.tags, types, true);
+    }
     materialize(lines, item, true);
     if (item.fields.len() === 1) {
         const name = item.type.keyword;
@@ -121,7 +135,6 @@ function variant(lines: mut<string[]>, item: Struct): void {
 function variantStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
-    lines.push(`    internal void Set(${name} next) { End(); this = next; }`);
     materialize(lines, item, false);
     lines.push("    internal void End()");
     lines.push("    {");
@@ -182,7 +195,6 @@ function endCondition(item: Struct): string {
 function recordStorage(lines: mut<string[]>, item: Struct): void {
     const name = item.type.keyword;
     lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
-    lines.push(`    internal void Set(${name} next) { End(); this = next; }`);
     if (item.type.copyMethod()) {
         lines.push(`    internal readonly ${name} Copy()`);
         lines.push("    {");
@@ -290,4 +302,29 @@ function lend(lines: mut<string[]>, item: Struct): void {
     lines.push("        _ => throw new global::System.InvalidOperationException()");
     lines.push("    };");
     lines.push("}");
+}
+
+export function unionMembers(
+    lines: mut<string[]>,
+    name: string,
+    tags: uint32[],
+    fields: string[],
+    nested: boolean,
+): void {
+    const prefix = nested ? "Data." : "";
+    let cases: string[] = [];
+    for (let i: uint32 = 0; i < tags.len(); i += 1) {
+        const tag = tags[i];
+        const type = fields[i];
+        const slot = `${prefix}a${tag}`;
+        const set = nested ? `Data = new Payload { a${tag} = value }` : `${slot} = value`;
+        const check = type === "string" ? "global::System.ArgumentNullException.ThrowIfNull(value); " : "";
+        lines.push(`    public ${name}(${type} value) { ${check}Tag = ${tag}U; ${set}; }`);
+        lines.push(
+            `    public readonly bool TryGetValue(out ${type} value) { value = ${slot}; return Tag == ${tag}U; }`,
+        );
+        cases.push(`${tag}U => ${slot}`);
+    }
+    lines.push("    public readonly bool HasValue => Tag != 0;");
+    lines.push(`    public readonly object? Value => Tag switch { ${cases.join(", ")}, _ => null };`);
 }

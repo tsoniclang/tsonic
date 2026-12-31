@@ -46,7 +46,26 @@ export class Way implements ImplicitlyCopyable {
     readonly needs: SetId<Region>;
     readonly view: TypeId | null;
 
-    constructor(through: SetId<Region>, needs: SetId<Region>, view: TypeId | null) {
+    /** [lld]
+     * A shared loan from which the place was projected still prevents
+     * changes throughout its original region. Null means that the reached
+     * region alone suffices. This extent gives no access to another cell.
+     */
+    readonly extent: RegionId | null;
+
+    /** [lld]
+     * The path crossed a read loan to interior storage. The grant to
+     * change the contents does not grant a write to this backing.
+     */
+    readonly readBacking: boolean;
+
+    constructor(
+        through: SetId<Region>,
+        needs: SetId<Region>,
+        view: TypeId | null,
+        extent: RegionId | null,
+        readBacking: boolean,
+    ) {
         design();
     }
 

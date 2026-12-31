@@ -1,37 +1,38 @@
 import { optionalPayload } from "@program/types/type-contents";
-import { fieldPath } from "../../layout/packed.js";
+import { fieldPath, storageWrapper } from "../../layout/packed.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Verified } from "@core/bodies/verified";
-import type { SharedStep } from "@core/storage/place";
-import type { Forms } from "../types/typing.js";
+import { rowAt, rowCount } from "@platform/list";
+import type { SharedField } from "@core/bodies/expressions";
+import { type Forms, valueRow } from "../types/typing.js";
 import type { ImplicitlyCopyable, borrow, mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
-import { kindCallable } from "@types/domains/domains";
+import { type TypeId, readPassing } from "@types/rows/type-rows";
+import { kindCallable, kindInterface } from "@types/domains/domains";
 import { concat } from "../../platform/format.js";
-import { absence, loanPath, partName, unionPath, nullable, tagged } from "../../layout/union.js";
-import { readPassing } from "@types/rows/type-rows";
-import { pointer } from "../../layout/loan.js";
+import { absence, loanPath, nullable, partName, tagged, unionPath } from "../../layout/union.js";
 import {
+    Builtin,
     Common,
-    Field,
+    type Expression,
     Extract,
-    Method,
+    Field,
     Load,
+    Method,
+    Optional,
     Payload,
     Projection,
     VariantPath,
-    Builtin,
-    type Expression,
-    Optional,
 } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
+import type { ClassLayout } from "@core/storage/layout";
+import type { PackedPlacement } from "@core/storage/packed";
+import { is } from "@platform/core";
 
 export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
-    const path = loan ? loanPath(union) : unionPath(union);
+    const path = loan ? loanPath(forms.program, union) : unionPath(forms.program, union);
     tree.usage.name(path);
-    return concat(concat(path, "::"), partName(forms.program, forms.layout.selection.names, arm));
+    return concat(concat(path, "::"), partName(forms.program, forms.layout.selection.facts.names, arm));
 }
 
 export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {
@@ -44,7 +45,11 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
         inner = tree.expressions.add(new Builtin("tsonic_runtime::Block::new", inputs, false));
     }
     if (!tagged(program, union)) {
-        return tree.expressions.add(new Optional(inner));
+        let whole = new Optional(inner);
+        if (program.types.kind(arm).same(kindInterface) && is<Builtin>(tree.expressionAt(inner))) {
+            whole.payload = valueRow(tree, forms, arm);
+        }
+        return tree.expressions.add(whole);
     }
     let values = new IdList<Expression>();
     values.append(inner);
@@ -57,54 +62,74 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
     return tree.expressions.add(new Optional(payload));
 }
 
-export function common(
-    tree: mut<Tree>,
-    forms: Forms,
-    code: Verified,
-    owner: ArmSource,
-    step: SharedStep,
-): Id<Expression> | null {
+// The struct whose pattern can name this field. A wrapped packed field and a native struct have none.
+export function patternPath(tree: mut<Tree>, forms: Forms, type: TypeId, position: uint32): string | null {
+    const row: borrow<ClassLayout | null> = forms.program.classLayout(type);
+    const plan: borrow<PackedPlacement | null> = forms.program.packed(type);
+    if ((row !== null && row.form.external !== null) || (plan !== null && storageWrapper(plan, position) !== null)) {
+        return null;
+    }
+    const path = forms.layout.structs.path(type);
+    tree.usage.name(path);
+    return path;
+}
+
+export function belowArm(tree: Tree, object: Id<Expression>): boolean {
+    const row = tree.expressionAt(object);
+    return (
+        is<Payload | Common>(row) || (is<Extract>(row) && !row.consume) || (is<Field>(row) && row.structure !== null)
+    );
+}
+
+export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: SharedField): Id<Expression> | null {
     const type = owner.type;
-    if (step.fields.count === 0) {
+    if (rowCount(step.members) === 0) {
         return null;
     }
     if (!tagged(forms.program, type)) {
-        if (step.fields.count !== 1) {
+        if (rowCount(step.members) !== 1) {
             return null;
         }
-        const field = code.body.member(code.body.at(step.fields, 0));
-        const at = field.position;
+        const field = rowAt(step.members, 0);
+        const at = field.field;
         if (at === null) {
             return null;
         }
-        const value = selectArm(tree, forms, owner, field.member);
+        const value = type.same(field.type) ? owner.value : selectArm(tree, forms, owner, field.type);
         if (value === null) {
             return null;
         }
-        return tree.expressions.add(new Field(value, fieldPath(forms.program, forms.layout.fields, field.member, at)));
+        let place = new Field(value, fieldPath(forms.program, forms.layout.fields, field.type, at));
+        place.structure = belowArm(tree, value) ? patternPath(tree, forms, field.type, at) : null;
+        return tree.expressions.add(place);
     }
     const optional = nullable(forms.program, type);
     let fields = new IdList<Projection>();
-    for (let i: uint32 = 0; i < step.fields.count; i += 1) {
-        const field = code.body.member(code.body.at(step.fields, i));
-        const at = field.position;
-        if (at === null || forms.program.fieldsOf(field.member) === null) {
+    for (let i: uint32 = 0; i < rowCount(step.members); i += 1) {
+        const field = rowAt(step.members, i);
+        const at = field.field;
+        if (at === null) {
+            continue;
+        }
+        if (forms.program.fieldsOf(field.type) === null) {
             return null;
         }
-        const tag = new VariantPath(armPath(tree, forms, type, field.member, owner.loan), optional);
+        const tag = new VariantPath(armPath(tree, forms, type, field.type, owner.loan), optional);
+        const structure = owner.loan ? null : patternPath(tree, forms, field.type, at);
         fields.append(
             tree.projections.add(
                 new Projection(
                     tag,
-                    forms.layout.boxes.has(field.member),
-                    fieldPath(forms.program, forms.layout.fields, field.member, at),
+                    forms.layout.boxes.has(field.type),
+                    fieldPath(forms.program, forms.layout.fields, field.type, at),
+                    structure,
                 ),
             ),
         );
     }
     const run = tree.projections.run(fields);
     return tree.expressions.add(
-        new Common(owner.value, run, owner.write, step.fields.count === forms.program.types.memberCount(type)),
+        new Common(owner.value, run, owner.write, run.count === forms.program.types.memberCount(type)),
     );
 }
 
@@ -147,7 +172,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
             );
             item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
         }
-        if (!pointer(forms.program, arm, readPassing, forms.layout)) {
+        if (!forms.layout.pointer(arm, readPassing)) {
             return item;
         }
         return tree.expressions.add(new Load(item, false));

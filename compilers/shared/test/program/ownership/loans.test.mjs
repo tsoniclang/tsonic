@@ -34,8 +34,8 @@ function compile(text, native = null) {
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]),
         [],
     );
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
-    return result.program;
+    assert.ok(result.assembly, JSON.stringify([result.issue, result.limit]));
+    return result.assembly.program;
 }
 
 test("closed classes report their own mandatory finish independently of drop", () => {
@@ -496,9 +496,10 @@ function sourcesOf(text) {
             assert.ok(slots.has(name), name);
             return api.value(last, slots.get(name));
         },
-        finalCopy: name => {
+        consumer: name => {
             assert.ok(slots.has(name), name);
-            return api.finalCopy(program, sources, body, slots.get(name));
+            const slot = slots.get(name);
+            return [api.lastConsumer(program, sources, body, slot), api.copiesBeforeLast(program, sources, body, slot)];
         },
         size: name => api.blockSize(program, body, slots.get(name)),
     };
@@ -709,12 +710,12 @@ export function run(next: owned<string | null>, use: boolean): string {
     if (next === null) return "";
     ${body}
 }`;
-        return sourcesOf(sample).finalCopy("next");
+        return sourcesOf(sample).consumer("next");
     }
-    assert.equal(last('if (use) return next; return "";'), 1);
-    assert.equal(last("return next + next;"), 2);
-    assert.equal(last("return pair(next, next);"), 0);
-    assert.equal(last("return other(next, next);"), 0);
-    assert.equal(last('let text = ""; while (use) { text = next; break; } return text;'), 0);
-    assert.equal(last('try { return next; } finally { if (use) throw new Error("late"); }'), 0);
+    assert.deepEqual(last('if (use) return next; return "";'), ["store", 1]);
+    assert.deepEqual(last("return next + next;"), ["join", 2]);
+    assert.deepEqual(last("return pair(next, next);"), ["call", 2]);
+    assert.deepEqual(last("return other(next, next);"), ["call", 2]);
+    assert.deepEqual(last('let text = ""; while (use) { text = next; break; } return text;'), ["none", 0]);
+    assert.deepEqual(last('try { return next; } finally { if (use) throw new Error("late"); }'), ["none", 0]);
 });

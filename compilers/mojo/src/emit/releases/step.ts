@@ -47,8 +47,6 @@ import {
 } from "../../tree/statement.js";
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
-import { negated } from "../control/control.js";
-import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import {
     binary,
     type ExpressionId,
@@ -61,7 +59,10 @@ import {
     reference,
     take,
     typeValue,
+    negated,
+    shown,
 } from "../frame/expression.js";
+import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
 import { still } from "../slots/moved.js";
@@ -80,9 +81,10 @@ function stepName(number: uint32): string {
 }
 
 // Whether the output releases values of the type by steps.
-// A type in a signature can have layout alone, with no consuming site.
+// A type in a signature can have layout alone, with no consuming site. The adapter
+// of a native function ends the function value that it got.
 function used(link: Link, type: TypeId): boolean {
-    return link.layout.demand.release(type) && link.names.structs.uses(type);
+    return (link.layout.demand.release(type) || link.layout.handed(type)) && link.names.structs.uses(type);
 }
 
 // The fields that Mojo would release by itself end before the last planned one.
@@ -188,7 +190,7 @@ function arms(step: mut<Step>): IdList<Statement> {
         if (fieldChoice(step.link, step.type)) {
             const field = member(step.link.tree, union, itemName(arm));
             if (step.link.layout.steps.at(arm) !== null) {
-                const place = method0(step.link.tree, field, "value");
+                const place = shown(step.link.tree, field, "value");
                 if (step.link.layout.boxes.has(arm)) {
                     step.each(one, runtimeStepbox, place, arm);
                 } else {
@@ -364,7 +366,7 @@ function whenEmpty(
     value: ExpressionId,
     end: ExpressionId | null,
 ): void {
-    const none = step.link.tree.expressions.add(absent);
+    const none = step.link.tree.addExpression(absent);
     const empty = binary(step.link.tree, operatorIs, value, none);
     let done = new IdList<Statement>();
     if (end !== null) {

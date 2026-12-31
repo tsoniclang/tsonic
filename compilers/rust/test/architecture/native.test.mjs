@@ -10,22 +10,16 @@ const { constants, parse } = await import(new URL("./declarations.ts", shared));
 
 const approved = [
     [
-        "reader/packages/simd/src/vector.rs",
-        184,
-        "f5695d858a7d31ca3041c421c4252f680d7e9db952837e5db13a269e3523fca1",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. SIMD operations without raw access.",
-    ],
-    [
         "reader/tool.rs",
-        626,
-        "8b12d4d04b727cb35a08db64200cf5cc32a6a7d38e0991f9d7900f4e1271d4ca",
-        "Claude 560, Ada A-2940, Rust LLD 6. Inspect producer edges and validate registry archives against Cargo.lock.",
+        916,
+        "1a8ce101d39db4be1b64fdc3d00cde1a568d7cedf8e1a8e9451a4973d599f6a3",
+        "Claude 2026-12-30, Rust LLD 6. Jeswin decided that one approval is enough for this state. Questions, places and inputs of the stored documents.",
     ],
     [
         "runtime/async/sequence.rs",
         416,
-        "89c3d57bc632ab2b9032eebc3fb73fad7421967ecbe23a9740acbeed50c8661d",
-        "Claude 518, Ada A-2904, Rust LLD 8. Explicit sequence close without a host loop.",
+        "8d48bc0b7ee43138957689808b8c8d3523c2fa0f0598c954f78e6cc8909ff9fb",
+        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Explicit sequence close, and an end that receives the executor.",
     ],
     [
         "runtime/async/start.rs",
@@ -35,9 +29,15 @@ const approved = [
     ],
     [
         "runtime/async/task.rs",
-        964,
-        "d241ce71852d03db60cbeb34336406d05c208febd7087f70511a2f5824d9d763",
-        "Claude 585, Ada A-2961, Rust LLD 10 §2.1. Close installed and pinned tasks under the caller convention.",
+        1016,
+        "2ace58987b0911c490e04abb27c105b64d0ada5d3b3d1bab65979159f78e8374",
+        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Close the child once. An unclaimed result keeps its executor for its end.",
+    ],
+    [
+        "runtime/async/traversal.rs",
+        104,
+        "a002e94d2fa010931156d2c9c0a6afe2b83651e2a42c5fadbd18ef1ff1cb6638",
+        "Claude 2026-12-30, Ada A-3368, Rust LLD 5 §17. The traversal closes its source once.",
     ],
     [
         "runtime/collections/slice.rs",
@@ -53,9 +53,9 @@ const approved = [
     ],
     [
         "runtime/lib.rs",
-        71,
-        "213f3aafbb4b31dae48f5aa9ba4452ea70bb990a94a2a0c4a7d8511981ddf815",
-        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Export the typed walk and keep place examples test-only.",
+        74,
+        "0b4643e48f6df90a9863b6129520382a3ee220b92fcda74e3e4b90b291c5e6bd",
+        "Claude 592 and 2026-12-31, Ada A-2962, A-3300 and 2026-12-31, Rust LLD 3 §11 and §15, 5 §17. Export the typed walk and OwnedWith.",
     ],
     [
         "runtime/numbers/number.rs",
@@ -83,9 +83,9 @@ const approved = [
     ],
     [
         "runtime/sharing/releases.rs",
-        314,
-        "b7213a19c7328a1d273b0e4c426e5ddb5296397ed9e1cb919d654a89a59acdde",
-        "Claude 571, Ada A-2952, Rust LLD 3 §15. Transfer owned values with their end duty and preserve checked access.",
+        374,
+        "7ad506d0ddedfca186451e562152c89d77a51ef9e83bf9444f2f982ae72e3f02",
+        "Claude 571 and 2026-12-30, Ada A-2952 and A-3300, Rust LLD 3 §11 and §15. Transfer owned values with their end duty, also one that needs an executor.",
     ],
     [
         "runtime/sharing/scope.rs",
@@ -107,9 +107,15 @@ const approved = [
     ],
     [
         "runtime/storage/guard.rs",
-        143,
-        "460124d66241ceb60d4be1db61835d54be713c464ce2e788be06f23afa0b6574",
-        "Claude 528, Ada A-2908, Rust LLD 8. Check conversion of a native failure at delivery.",
+        106,
+        "b6afc469bd897e8f4aeabacb9708afa15ca056aac423f8e0b0cc8a586a736a41",
+        "Claude 528, Ada A-2908, Rust LLD 8. Check conversion of a native failure at delivery. The storage of foreign owners stands in native.rs.",
+    ],
+    [
+        "runtime/storage/native.rs",
+        101,
+        "bbda9a5704c1e551cbd3028c906b7daac5f20a6701c46cb07df26dbde7180bd3",
+        "Claude B-2885 and 2026-12-31, Ada A-3480 and 2026-12-31, Rust HLD 6A §6 and 8. Lend a list of foreign owners as a slice of the foreign type.",
     ],
     [
         "runtime/storage/machine.rs",
@@ -137,9 +143,9 @@ const approved = [
     ],
     [
         "runtime/text/text.rs",
-        229,
-        "9af18a5f5785d0257de1bcf90e7a6146a26d275445786a0d320815f7e8ebe075",
-        "Claude 550, Ada A-2927, Rust LLD 8. Render integers in their own signed or unsigned domain.",
+        275,
+        "e8e719f2a79e39b8485cc7378499fb5f07fd45d45a614bba55cdf7d47d1d1447",
+        "Claude 550 and 2026-12-30, Ada A-2927 and A-3337, Rust LLD 8. Render integers in their own signed or unsigned domain. Append at a place that gives its text.",
     ],
     [
         "runtime/text/words.rs",
@@ -173,33 +179,35 @@ const approved = [
     ],
     [
         "test/support/boundary/frame.rs",
-        150,
-        "5a6a477aafff8f16541577d4d949ade1da81482014c7f3ad024bbe5460d15242",
-        "Claude 529, Ada A-2909, Rust LLD 8. Take the declared caller executor at registration.",
+        185,
+        "bf1c6cf028ae42786fb56fb28a856f58664f073347419e7b1448d7f7c9f8754e",
+        "Claude 103, Rust LLD 227e284215 tests §3. Release empty registries at final retirement.",
     ],
     [
         "test/support/boundary/native.rs",
-        215,
-        "c42082dc05c511a6f63e887b63590445930c6d44dfde145f6e625d1f6029d02e",
-        "Claude 518, Ada A-2904, Rust LLD 8. Native operations of the shared clients.",
+        146,
+        "1f03e098da78c3cb0ec2a966e0e7a0ca4459296dc33efd0bd8501ac8e0946bf9",
+        "Claude 99 and 2026-12-30, Ada via 102, Rust LLD c414e895dc tests §3. Keep turn delivery in the driver.",
+    ],
+    [
+        "test/programs/ticket.rs",
+        96,
+        "b9fa4cc0426a9154e69cbd5183b64454f3b1ed7d46b037d8c43ce6de966b906f",
+        "Claude 2026-12-31, test code without unsafe, Rust LLD 05-tasks-and-threads. A wait polls once more to leave its waker. A poll with the closing context stays an error.",
     ],
 ];
 
 const remaining = [
-    ["reader/packages/memory/src/index.rs", 47, "50fe7cd13fb0854dab3f1addb71c29ac096f535a23ebdc2c42a972021bc403c5"],
-    ["reader/packages/pointers/src/index.rs", 101, "296e70456884348bce5b4602483bcd2fe1f5c1ec60d14cd8e35d6c3d70ed5ad4"],
-    ["reader/workspace.rs", 137, "ca644d00c58f95f09c19b049f14412354beea96b796957987e855a0d5944d2c0"],
-    ["runtime/async/traversal.rs", 295, "8da833457f122188c44909ba8b60b80c60475e95ee3d088214bc33accfa3e424"],
+    ["reader/workspace.rs", 140, "e073da5296d3aeea65bb9804fc84d299e1a34e5ce674526e19650676a0b149ab"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
     ["runtime/text/needle.rs", 74, "9d162a04dd340aca1a413d75844c76bc25614132b6650de8c0a7b362625f9388"],
-    ["runtime/text/position.rs", 194, "be7359c1cbf08b2542d988bba6ab7087d8149a13ba5ff76db3b434dab805b9d3"],
+    ["runtime/text/position.rs", 188, "4d84afbf4fa7ce7b720b5396d3e4b07ece9ad01d631487870cb3e3748c5194f8"],
     ["runtime/text/split.rs", 53, "814c195789bae43bf5fa0e70022186d64ebf2a1e1b29bac779bbc83f1ce3e541"],
     ["test/cost/basics/hand.rs", 48, "cb4e98966c1338550bdcfd6716a19bcacedacd4836a58935bc77dd8211f32f96"],
     ["test/cost/growth/hand.rs", 16, "1042a824ce4eaa40a8723e4f4beda633638e034910f4781abe69d062937e60e4"],
     ["test/cost/measure.rs", 58, "707e0124b5527d1f6f31863f84169aa9543c62413d291087e1900e29eb43dc09"],
     ["test/cost/waits/clock.rs", 26, "19fe63402f21e52aa89e4ca4a7c838a06f5f4ecd27b38adcbfdb232254b8e00d"],
-    ["test/programs/ticket.rs", 92, "0c80694754a954d30fbda1ea13f65318f09da6b58969c424d74b1e3f7c1dd1f6"],
     ["test/support/heap.rs", 137, "7c29a6e1c7b9a1647547451bf1653fdab604f80de0b39f640db56929b58d148c"],
 ];
 

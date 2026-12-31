@@ -1,15 +1,18 @@
 /** [lld]
- * Owns: the public field of a type by name, whether a type has a shape, and the members of a union that have it
- * Excludes: narrowing
+ * Owns: locating a public field on an individual structured type.
+ * Use the exact field declaration after substitution. The field requirement and
+ * the inference of a field pattern both use shapeField. No arm partition here.
+ * Share the field position lookup with placement. It asks about a name
+ * alone without requiring public access or a resolved component.
+ * Excludes: deciding a condition and narrowing
  */
 
 import { design } from "../../design.js";
-import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 
 export class ShapeField implements ImplicitlyCopyable {
@@ -31,18 +34,10 @@ export function prepareShape(
     design();
 }
 
+export function fieldIndex(bindings: Bindings, headers: Headers, type: TypeId, name: string): uint32 | null {
+    design();
+}
+
 export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, name: string): ShapeField | null {
-    design();
-}
-
-export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
-    design();
-}
-
-export function membersHaveShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
-    design();
-}
-
-export function membersWithShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): IdList<TypeRow> {
     design();
 }

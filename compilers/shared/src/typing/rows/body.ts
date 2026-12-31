@@ -16,7 +16,8 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
-import { Quotations, type Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
+import { Quotations } from "../../types/formation/quotations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import {
     type Arrival,
@@ -43,15 +44,25 @@ import { type SharedMember, SharedName, type SourceField } from "./field-rows.js
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Combine, Sequence, Settling, Store, type StatementId, TypedStatement } from "./statements.js";
+import {
+    type Action,
+    type CaseArm,
+    Combine,
+    Sequence,
+    Settling,
+    Store,
+    type StatementId,
+    TypedStatement,
+} from "./statements.js";
 import type { Returned, Way } from "./returned.js";
-import type { Requirement, Selected } from "./targets.js";
+import type { DirectInput, Requirement, Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
     readonly declarations: uint32;
     readonly expressions: uint32;
     readonly statements: uint32;
+    readonly switches: uint32;
     readonly arguments: uint32;
     readonly actions: uint32;
     readonly known: uint32;
@@ -63,6 +74,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly members: uint32;
     readonly lessons: uint32;
     readonly ways: uint32;
+    readonly directInputs: uint32;
     readonly positions: uint32;
     readonly quotations: uint32;
 
@@ -71,6 +83,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.declarations = rows.locals.mark();
         this.expressions = rows.expressions.count();
         this.statements = rows.statements.count();
+        this.switches = rows.switches.count();
         this.arguments = inputs;
         this.actions = actions;
         this.known = rows.known.mark();
@@ -82,6 +95,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.members = rowCount(rows.members);
         this.lessons = rowCount(rows.lessons);
         this.ways = rowCount(rows.ways);
+        this.directInputs = rowCount(rows.directInputs);
         this.positions = rows.positions.count();
         this.quotations = rows.quotations.count();
     }
@@ -127,6 +141,7 @@ export class TypedRows {
     private firstFault: ExpressionId | null;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
+    switches: Arena<List<CaseArm>>;
     private arguments: IdList<TypedExpression>;
     private actions: IdList<TypedStatement>;
     // Of all record literals.
@@ -138,6 +153,7 @@ export class TypedRows {
     lessons: List<Lesson>;
     // The `return` statements that are reached, if they say what the result is.
     ways: List<Way>;
+    directInputs: List<DirectInput>;
     // Of all lists that patterns take apart.
     positions: Uint32Vector;
     // The arrows of all `ast` parameters.
@@ -167,6 +183,7 @@ export class TypedRows {
         this.firstFault = null;
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
+        this.switches = new Arena<List<CaseArm>>();
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
         this.parts = createList<RecordPart>();
@@ -174,6 +191,7 @@ export class TypedRows {
         this.members = createList<SharedMember>();
         this.lessons = createList<Lesson>();
         this.ways = createList<Way>();
+        this.directInputs = createList<DirectInput>();
         this.positions = new Uint32Vector(0xffff_ffff);
         this.quotations = new Quotations();
         this.abandoned = new PairIndex();
@@ -184,6 +202,9 @@ export class TypedRows {
     }
 
     rewind(this: mut<TypedRows>, mark: Boundary): void {
+        while (this.switches.count() > mark.switches) {
+            this.switches.pop();
+        }
         while (this.statements.count() > mark.statements) {
             this.statements.pop();
         }
@@ -203,6 +224,9 @@ export class TypedRows {
         }
         while (rowCount(this.ways) > mark.ways) {
             popRow(this.ways);
+        }
+        while (rowCount(this.directInputs) > mark.directInputs) {
+            popRow(this.directInputs);
         }
         this.positions.truncate(mark.positions);
         this.quotations.truncate(mark.quotations);
@@ -390,16 +414,15 @@ export class TypedRows {
         return rowAt(this.captures, arrow.first + position);
     }
 
-    valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
+    valueCall(
+        this: mut<TypedRows>,
+        callee: ExpressionId,
+        inputs: IdList<TypedExpression>,
+        mode: PassingMode,
+    ): ValueCall {
         const first = this.arguments.count();
         this.append(inputs);
-        return new ValueCall(
-            callee,
-            first,
-            inputs.count(),
-            this.changes(callee),
-            this.known.body(this.expressions, callee),
-        );
+        return new ValueCall(callee, first, inputs.count(), mode, this.known.body(this.expressions, callee));
     }
 
     fails(id: ExpressionId): boolean {

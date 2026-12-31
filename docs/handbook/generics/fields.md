@@ -88,7 +88,7 @@ export function size(): int32 {
 
 ## Test for an optional capability of the input
 
-An inventory can contain items sold by weight and items sold by count. When no field is required of every caller, use `has`. Each application gives its own answer.
+An inventory can contain items sold by weight and items sold by count. When no field is required of every caller, use `has`. Each application gives its own answer. The same test works for [other conditions](conditions.md#test-a-condition-inside-a-function).
 
 ```ts {file="weight.ts" call='units()' gives='"g and pieces"'}
 import { has } from "lang:comptime";

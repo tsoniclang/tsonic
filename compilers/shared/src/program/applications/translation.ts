@@ -1,15 +1,17 @@
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { fit } from "../../types/formation/static.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
 import { kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
-import { IdList } from "../../base/identity/list.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { Reports, TrialFindings } from "../../diagnostics/reports.js";
 import { withoutIdleNames } from "../../instances/tidy.js";
-import { arrowsOf, lower } from "../../lowering/statements/lower.js";
+import { LoweringInputs, arrowsOf, lower } from "../../lowering/statements/lower.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import {
@@ -29,13 +31,12 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { inferred, type ReturnSource } from "../../signatures/types/results.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { kindVoid } from "../../types/domains/domains.js";
-import { Id } from "../../base/identity/id.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import type { RequiredSize } from "../../types/rows/environments.js";
-import { Scalar } from "../../types/domains/value.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
+import type { CalculationMark, Request } from "../../types/rows/environments.js";
+import type { Scalar } from "../../types/domains/value.js";
 import { Return, Sequence } from "../../typing/rows/statements.js";
-import { initializer, question } from "../../typing/bodies/fragment.js";
-import type { TypedBody, TypedRows } from "../../typing/rows/body.js";
+import { declareQuote, initializer, question } from "../../typing/bodies/fragment.js";
+import { type TypedBody, TypedRows } from "../../typing/rows/body.js";
 import { ArrowBodies, checkBody } from "../../typing/bodies/check.js";
 import { Context, Unit } from "../../typing/context/context.js";
 import { forwarded } from "../../typing/bodies/forwarding.js";
@@ -65,28 +66,40 @@ export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey)
 }
 
 // Takes out the rows that nothing uses and asks for the layouts of the others. Null if the work is refused.
-export function stored(
-    headers: mut<Headers>,
-    demand: mut<Demand>,
-    declaration: DeclarationId,
-    lowered: owned<List<Body>>,
-    reports: mut<Reports>,
-): List<Body> | null {
-    let rest = move(lowered);
-    let bodies = createList<Body>();
-    while (rowCount(rest) !== 0) {
-        const body = popRow(rest);
-        appendRow(bodies, withoutIdleNames(move(body)));
+export class BodyOutput {
+    constants: mut<Arena<Constant>, constants>;
+    stamps: mut<BodyStamps, stamps>;
+
+    constructor(constants: mut<Arena<Constant>>, stamps: mut<BodyStamps>) {
+        this.constants = constants;
+        this.stamps = stamps;
     }
-    // The last one came first.
-    const count = rowCount(bodies);
-    for (let i: uint32 = 0; i * 2 + 1 < count; i += 1) {
-        swapRows(bodies, i, count - 1 - i);
+
+    stored(
+        this: mut<BodyOutput>,
+        headers: mut<Headers>,
+        demand: mut<Demand>,
+        declaration: DeclarationId,
+        lowered: owned<List<Body>>,
+        reports: mut<Reports>,
+    ): List<Body> | null {
+        let rest = move(lowered);
+        let bodies = createList<Body>();
+        while (rowCount(rest) !== 0) {
+            const body = popRow(rest);
+            appendRow(bodies, withoutIdleNames(move(body), this.stamps));
+        }
+        // The last one came first.
+        const count = rowCount(bodies);
+        for (let i: uint32 = 0; i * 2 + 1 < count; i += 1) {
+            swapRows(bodies, i, count - 1 - i);
+        }
+        return demand.stores(headers, declaration, bodies, reports) ? move(bodies) : null;
     }
-    return demand.stores(headers, declaration, bodies, reports) ? move(bodies) : null;
+
+    // An ordinary helper of a template can enter two effect graphs. Check its source only once.
 }
 
-// An ordinary helper of a template can enter two effect graphs. Check its source only once.
 export class Source {
     readonly declaration: DeclarationId;
     readonly body: TypedBody;
@@ -118,7 +131,7 @@ export class Source {
     }
 
     // What a question is known to be without running it.
-    scalar(): Scalar | null {
+    scalar(): Scalar | string | null {
         const rows: borrow<TypedRows> = this.body.rows;
         const group = rows.statements.at(this.body.root).action;
         if (!is<Sequence>(group)) {
@@ -128,14 +141,13 @@ export class Source {
         if (!is<Return>(action) || action.value === null) {
             throw new Error("Expected the result of a question");
         }
-        const value = rows.known.value(rows.expressions, action.value);
-        return is<Scalar>(value) ? value : null;
+        return rows.known.value(rows.expressions, action.value);
     }
 
     translate(
         headers: mut<Headers>,
         demand: mut<Demand>,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         if (!demand.calls(headers, this.declaration, this.body, reports)) {
@@ -143,19 +155,20 @@ export class Source {
         }
         const first = demand.arrows.count();
         const arrows = arrowsOf(this.body.rows, first);
-        const lowered = lower(this.body, arrows, new ResolvedTargets(headers, demand), constants, reports);
+        const targets = new ResolvedTargets(headers, demand);
+        const lowered = lower(output.stamps, this.body, new LoweringInputs(arrows, targets), output.constants, reports);
         demand.arrows.append(arrows);
-        return lowered === null ? null : stored(headers, demand, this.declaration, move(lowered), reports);
+        return lowered === null ? null : output.stored(headers, demand, this.declaration, move(lowered), reports);
     }
 
     // The same for the body of a declared function, which has callers.
     define(
         headers: mut<Headers>,
         demand: mut<Demand>,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
-        const bodies = this.translate(headers, demand, constants, reports);
+        const bodies = this.translate(headers, demand, output, reports);
         return bodies !== null && demand.declares(headers, this.declaration, reports) ? move(bodies) : null;
     }
 }
@@ -164,27 +177,60 @@ export class Source {
 class Traces {
     readonly annotations: uint32;
     private readonly requirements: SubstitutionMark;
+    private readonly checkpoint: CalculationMark;
     private readonly claims: uint32;
     private readonly findings: TrialFindings;
 
     constructor(headers: mut<Headers>, reports: mut<Reports>) {
         this.annotations = headers.annotationMark();
         this.requirements = headers.substitutionMark();
+        this.checkpoint = headers.types().calculations.mark();
         this.claims = headers.claimMark();
         this.findings = reports.beginTrial();
     }
 
     keep(headers: mut<Headers>, reports: mut<Reports>): void {
+        // A caller can request an early value before the next drain. Make all
+        // accepted open dependencies visible together with the checked body.
+        const end = headers.types().calculations.mark();
+        for (let i = this.checkpoint.requests; i < end.requests; i += 1) {
+            const use = headers.types().calculations.at(i);
+            if (use.environment.actuals.open || headers.types().open(use.term)) {
+                headers.editTypes().calculations.defer(i);
+            }
+        }
         headers.keepSubstitutions(this.requirements);
         reports.commitFlow(this.findings.count);
     }
 
     drop(headers: mut<Headers>, reports: mut<Reports>): void {
+        headers.editTypes().calculations.rewind(this.checkpoint);
         headers.rewindClaims(this.claims);
         headers.rewindAnnotations(this.annotations);
         headers.rewindSubstitutions(this.requirements);
         reports.discardTrial(this.findings);
     }
+}
+
+// Quoted constants have a checked tree and no module initialization task.
+export function moduleQuotes(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    if (bindings.quotedClass() === null) {
+        return true;
+    }
+    const bodies = new ArrowBodies();
+    for (let i: uint32 = 0; i < bindings.count() && !reports.stopped(); i += 1) {
+        const id = bindings.declarationAt(i);
+        const node = bindings.definition(id);
+        if (!bindings.quotedConstant(node) || bindings.associated(id) !== null || !bindings.whole(id).same(id)) {
+            continue;
+        }
+        const unit = new Unit(id, null, headers.types().existingPrimitive(kindVoid));
+        let trials = new Trials();
+        let context = new Context(bindings, headers, bodies, trials, unit);
+        let rows = new TypedRows();
+        declareQuote(context, rows, node, reports);
+    }
+    return !reports.hasErrors();
 }
 
 // First check the exact initializer expression. No return statement in the surrounding source can supply evidence.
@@ -209,7 +255,7 @@ export function request(
         traces.drop(headers, reports);
         return body;
     }
-    if (headers.types().calculations.pending !== null) {
+    if (headers.types().calculations.blocked !== null) {
         traces.drop(headers, reports);
         return null;
     }
@@ -226,39 +272,40 @@ export class Question implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly needed: boolean;
 
-    readonly size: RequiredSize | null;
+    readonly request: Request | null;
 
-    static required(bindings: Bindings, size: RequiredSize): Question {
-        const node = new Id<Node>(size.site);
-        const id = bindings.memberAt(node);
-        if (id === null) {
-            throw new Error("Expected an associated constant");
-        }
-        return new Question(node, id, true, size);
+    static required(bindings: Bindings, request: Request): Question {
+        const node = request.node;
+        const member = bindings.memberAt(bindings.memberSite(node) ?? node);
+        return new Question(node, member ?? request.environment.owner, true, request);
     }
 
     answered(headers: Headers): boolean {
-        return (
-            this.size !== null &&
-            (headers.types().calculations.required(this.node.position) ||
-                headers.calculated(this.node.position, null, this.size.actuals.domain) !== null)
-        );
+        return this.request !== null && headers.types().calculations.answer(this.request.term) !== null;
     }
 
     key(): uint32 {
-        return this.size === null ? 0 : this.size.actuals.domain + 1;
+        return this.request === null ? 0 : this.request.term.position + 1;
     }
 
-    record(headers: mut<Headers>, term: TypeId): void {
-        if (this.size === null) {
+    record(bindings: Bindings, headers: mut<Headers>, term: TypeId, reports: mut<Reports>): boolean {
+        const request = this.request;
+        if (request === null) {
             headers.learn(this.node, term);
-        } else {
-            headers.editTypes().calculations.supply(this.node.position, null, this.size.actuals.domain, term);
+            return true;
         }
+        const domain = headers.types().staticDomain(request.term);
+        const site = bindings.syntax().span(request.node);
+        const fitted = fit(headers.editTypes(), term, domain, site, reports);
+        if (fitted === null) {
+            return false;
+        }
+        headers.editTypes().calculations.supply(request.term, fitted);
+        return true;
     }
 
-    constructor(node: NodeId, owner: DeclarationId, needed: boolean, size: RequiredSize | null) {
-        this.size = size;
+    constructor(node: NodeId, owner: DeclarationId, needed: boolean, request: Request | null) {
+        this.request = request;
         this.node = node;
         this.owner = owner;
         this.needed = needed;
@@ -272,7 +319,8 @@ export function ask(
     step: Question,
     reports: mut<Reports>,
 ): Source | Unresolved | null {
-    const node = step.size === null ? step.node : bindings.definition(step.owner);
+    const member = step.request !== null && bindings.associated(step.owner) !== null;
+    const node = member ? bindings.definition(step.owner) : step.node;
     const owner = step.owner;
     const traces = new Traces(headers, reports);
     const unit = new Unit(owner, null, headers.types().existingPrimitive(kindVoid));
@@ -281,24 +329,23 @@ export function ask(
     let context = new Context(bindings, headers, bodies, trials, unit);
     context.asked = true;
     const data = bindings.syntax().production(node);
-    if (step.size !== null) {
-        const parent = bindings.associated(step.owner);
-        if (parent === null) {
-            throw new Error("Missing class of a required size");
-        }
-        let actuals = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < step.size.actuals.count; i += 1) {
-            actuals.append(context.headers.types().argument(step.size.actuals, i));
-        }
-        context.application = context.headers.editTypes().environment(parent, actuals, null);
-        if (!step.node.same(node)) {
-            context.selection = step.node;
+    if (step.request !== null) {
+        context.application = step.request.environment;
+        if (member) {
+            const path = bindings.memberSite(step.node);
+            if (path !== null && !path.same(node)) {
+                context.selection = path;
+            }
         }
     }
     const body = is<ModuleConstant>(data)
         ? initializer(context, node, data, reports)
         : question(context, node, reports);
-    traces.drop(headers, reports);
+    if (step.needed && is<TypeApplication>(data) && !is<Unresolved>(body)) {
+        traces.keep(headers, reports);
+    } else {
+        traces.drop(headers, reports);
+    }
     if (is<Unresolved>(body)) {
         return body;
     }
@@ -339,7 +386,7 @@ export function check(
         traces.drop(headers, reports);
         return body;
     }
-    if (headers.types().calculations.pending !== null) {
+    if (headers.types().calculations.blocked !== null) {
         traces.drop(headers, reports);
         return null;
     }
@@ -428,6 +475,7 @@ export function generated(
     demand: mut<Demand>,
     position: uint32,
     reports: mut<Reports>,
+    stamps: mut<BodyStamps>,
 ): List<Body> | null {
     if (!components(headers, demand, position, reports)) {
         return null;
@@ -440,6 +488,6 @@ export function generated(
     const parts = new Parts(headers, demand, owner);
     const logical = headers.types().kind(owner).same(kindUnion) ? headers.types().existingPrimitive(kindBoolean) : null;
     let result = createList<Body>();
-    appendRow(result, cloneBody(origin, owner, parts, logical));
+    appendRow(result, cloneBody(stamps, origin, owner, parts, logical));
     return move(result);
 }

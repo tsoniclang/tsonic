@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 // Part 0, Scheduling and lifetime. Run each entry in an empty directory with
 // the target's node library. A timeout is a failure, including on rejection.
 // A pending save gets permission to complete from the listener. No timer race
@@ -43,7 +45,13 @@ export ${main ? "async " : ""}function main(): ${main ? "Task<void>" : "void"} {
 `;
 }
 
+const status = name =>
+    readFileSync(new URL("../../../tests/programs/exit-status/" + name + ".tsonic.ts", import.meta.url), "utf8");
+
 export const shutdown = [
+    { name: "exit-status", source: status("main"), code: 3, trace: "returned\n" },
+    { name: "exit-status-async", source: status("async"), code: 3, trace: "resumed\n" },
+    { name: "exit-status-failure", source: status("failure"), code: 1, trace: "failed\n", error: "Error: shutdown" },
     { name: "accepted-background", source: entry(true, false), code: 0, trace: "saving\nfailed\naccepted\nsaved\n" },
     {
         name: "unaccepted-background",

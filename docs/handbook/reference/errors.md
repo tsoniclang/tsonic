@@ -106,10 +106,10 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `KIND02` | Match the number and kinds of parameters of the required type constructor. |
 | `KIND03` | Supply a [static value](../generics/values.md) where a value is required. An integer can have any integer type if it fits. |
 | `BOUND01` | Check each requirement in the parameter's [bound](../generics/bounds.md). |
-| `IMPL01` | Provide the missing public instance method. |
+| `IMPL01` | Provide the required public method or operator slot. |
 | `IMPL02` | Match the interface method's parameter, receiver and result contracts. |
 | `OP01` | Name an available [operator](../types/operators.md) in square brackets. |
-| `OP02` | Check that the operator is public and static. |
+| `OP02` | Make an arithmetic operator public and static. Give an [access method](../types/operators.md#give-access-to-the-content-with-value) the receiver, inputs and result that it needs. |
 | `OP03` | Match the operands and result of the declared operator. |
 
 ## Functions and calls
@@ -154,8 +154,8 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | Code | What to check |
 | --- | --- |
 | `ASSIGN01` | Give a direct assignment when the destination can never be null. |
-| `SHAPE01` | Use `has` only if the fields distinguish alternatives. |
-| `SHAPE02` | Give `has` a record type. Use `is` for another type test. |
+| `SHAPE01` | Use `has` when the answer can vary at the definition. |
+| `SHAPE02` | Give `has` a condition. Use `is` for nominal identity. |
 | `SWITCH01` | Cover the remaining type with a case or a default. |
 | `SWITCH02` | Remove an impossible case or place it before the broader case. |
 | `SWITCH03` | End the case without `break`. Name the loop if the jump leaves a loop. |
@@ -175,7 +175,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `ATTR03` | Use constant arguments that select one signature and a unique name for each C symbol. |
 | `CONST01` | State a type so that inferring it no longer depends on itself. |
 | `CONST02` | Break the dependency between unfinished constant values. |
-| `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). |
+| `CONST03` | Use a calculation and result the compiler can [evaluate](../compile-time/comptime.md). For an integer result outside its type, choose a larger type or [wrapping](../basics/arithmetic.md#overflow-in-constants). |
 | `CONST04` | Check the reported failure in the required calculation. |
 | `AST01` | Inspect the type or expression during compilation. |
 | `AST02` | Choose a type supported by [type inspection](../compile-time/ast.md). |
@@ -272,7 +272,6 @@ command and compiler version in the report.
 | --- | --- |
 | `JS_ASYNC01` | Await the task, hand it to another owner or start background work. |
 | `JS_ASYNC02` | Put a value that a promise would unwrap into a record before returning or yielding it. |
-| `JS_ASYNC03` | Start the async sequence or transfer it to an owner that will. |
 | `JS_ATTR` | Move a native symbol or imported attribute to a file for a target that supports it. |
 | `JS_EXPORT` | Choose distinct export names and union members a JavaScript caller can distinguish. |
 | `JS_PROVIDER` | Check the native module path and the names it exports. |

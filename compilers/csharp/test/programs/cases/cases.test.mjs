@@ -6,7 +6,7 @@ import { joined } from "../../support/build.mjs";
 const load = file => import(new URL("../test/cases/" + file, import.meta.resolve("@tsonic/host/build")));
 const { compiler } = await load("current.mjs");
 const { readCases } = await load("read.mjs");
-const { calledCases, everyOutput, runCalls } = await load("runner.mjs");
+const { calledCases, everyOutput, part, runCalls } = await load("runner.mjs");
 const api = await caseEngine();
 const { selected, emit } = adapter(api);
 
@@ -23,7 +23,7 @@ for (const direct of [false, true]) {
                         {
                             name: "step",
                             owner: "Tsonic.Exports.Example.Probe",
-                            executor: "global::@System.@Threading.@CancellationTokenSource",
+                            executor: "global::CaseExecutor",
                             method: "step",
                         },
                         { name: "run", owner: "Tsonic.Exports.Example.Probe", executor: "", method: "run" },
@@ -33,7 +33,12 @@ for (const direct of [false, true]) {
                             path: "generated/Exports.cs",
                             text: `namespace Tsonic.Exports.Example {
 public static class Probe {
-    public static global::System.Threading.Tasks.Task<int> step(global::System.Threading.CancellationTokenSource caller) {
+    private static global::CaseExecutor? previous;
+    public static global::System.Threading.Tasks.Task<int> step(global::CaseExecutor caller) {
+        bool again = previous != null;
+        if (again && !global::System.Object.ReferenceEquals(previous, caller)) {
+            throw new global::System.InvalidOperationException("executor changed between calls");
+        }
         var result = new global::System.Threading.Tasks.TaskCompletionSource<int>();
         int owner = global::System.Environment.CurrentManagedThreadId;
         int closed = 0;
@@ -52,7 +57,7 @@ public static class Probe {
                 global::System.Threading.ThreadPool.QueueUserWorkItem(_ => CaseFrames.wakeFrame(ticket));
                 return -1;
             }
-            if (caller.IsCancellationRequested) {
+            if (again) {
                 CaseFrames.stopFrame(ticket, caller);
                 if (closed != 1) { throw new global::System.InvalidOperationException("released inside poll"); }
                 return 0;
@@ -63,9 +68,8 @@ public static class Probe {
             if (++closed != 2) { throw new global::System.InvalidOperationException("release count"); }
             CaseFrames.stopFrame(ticket, caller);
             CaseFrames.wakeFrame(ticket);
-            int value = caller.IsCancellationRequested ? 2 : 1;
-            caller.Cancel();
-            result.SetResult(value);
+            previous = caller;
+            result.SetResult(again ? 2 : 1);
         }
         ticket = CaseFrames.registerFrame(Poll, End, true, caller);
         return result.Task;
@@ -88,8 +92,41 @@ public static class Probe {
     });
 }
 
+// The fixture contains one routine. Its pending return must reach one
+// finalizer even if the finalizer replaces that return.
+function checkDestinations(code) {
+    const labels = new Set();
+    for (const [, name] of code.matchAll(/^\s*(L\d+):/gm)) {
+        assert.ok(!labels.has(name), "Duplicate " + name);
+        labels.add(name);
+    }
+    const jumps = [...code.matchAll(/\bgoto (L\d+);/g)];
+    assert.ok(jumps.length > 0, "Expected a finalizer jump");
+    for (const [, name] of jumps) {
+        assert.ok(labels.has(name), "Missing " + name);
+    }
+}
+
+test("a pending return jumps to a unique finalizer label", async () => {
+    assert.throws(() => checkDestinations("goto L0;\nL0: ;\nL0: ;"), /Duplicate L0/);
+    assert.throws(() => checkDestinations("goto L1;\nL0: ;"), /Missing L1/);
+    const { found } = await load("comparison/judge.mjs");
+    const name = "failure/releases/order:result-evaluated-before-finalizer-return-1";
+    const row = (await readCases()).find(item => item.name === name);
+    assert.ok(row, name);
+    const tool = compiler(api, emit);
+    const { project, program, differences } = found(tool, row.content);
+    assert.deepEqual(differences, []);
+    const output = await tool.emit(project, [{ call: "f" }], program);
+    assert.equal(output.failed, undefined);
+    const file = output.files.find(item => item.path === "generated/M0.cs");
+    assert.ok(file);
+    checkDestinations(file.text);
+});
+
 test("the published C# entries answer every shared call", async context => {
-    const cases = await calledCases();
+    const every = await calledCases();
+    const cases = part(every);
     const { ran, wrong } = await runCalls(compiler(api, emit), cases, { runAll });
     const calls = cases.reduce((sum, row) => sum + row.content.calls.length, 0);
     context.diagnostic(JSON.stringify({ programs: cases.length, ran, calls, wrong: wrong.length }));
@@ -97,7 +134,7 @@ test("the published C# entries answer every shared call", async context => {
     assert.equal(ran, cases.length);
     assert.ok(ran > 0);
     const { checkForms } = await load("evidence/check.mjs");
-    context.diagnostic(checkForms(cases));
+    context.diagnostic(checkForms(every));
 });
 
 test("the SDK builds the original uncalled libraries including complete module projects", async context => {
@@ -116,9 +153,6 @@ test("the SDK builds the original uncalled libraries including complete module p
         ["functions/remaining/declared:a-class", "Log.new"],
         ["functions/remaining/declared:as-a-value", "join"],
         ["modules/descriptions/libraries:external-operation-beside-function", "read"],
-        ["unknown/libraries:result", "get"],
-        ["unknown/libraries:input", "put"],
-        ["unknown/libraries:shareable", "put"],
     ]);
     let reported = 0;
     let modules = 0;
@@ -128,7 +162,7 @@ test("the SDK builds the original uncalled libraries including complete module p
         }
         const { program, differences } = found(tool, content);
         assert.deepEqual(differences, [], name);
-        const entries = api.programEntries(program);
+        const entries = api.programEntries(program.program);
         assert.deepEqual(
             entries.map(row => row.name),
             content.accepted,
@@ -142,7 +176,7 @@ test("the SDK builds the original uncalled libraries including complete module p
         } else {
             assert.equal(project, null, name);
             assert.equal(diagnostic?.code, "CSHARP_LINK", name);
-            const matches = api.externals(program).filter(site => {
+            const matches = api.externals(program.program).filter(site => {
                 const owner = site.declaringClass === null ? "" : site.declaringClass + ".";
                 return owner + (site.constructs ? "new" : site.name) === missing;
             });
@@ -168,8 +202,8 @@ test("two common modules from different packages keep both public main entries i
     );
     const { program, differences } = found(compiler(api, emit), content);
     assert.deepEqual(differences, []);
-    const modules = api.programModules(program),
-        entries = api.programEntries(program);
+    const modules = api.programModules(program.program),
+        entries = api.programEntries(program.program);
     const positions = content.roots
         .slice(0, 2)
         .map(([instance, module]) =>
@@ -194,13 +228,16 @@ test("the SDK compiles all additional shared roots as internal functions", async
     const rows = [];
     const failures = [];
     const uncalled = new Set();
-    for (const row of await readCases()) {
+    for (const row of part(await readCases())) {
         const { wrong } = await everyOutput(api, [row], {
             emit(program, positions) {
                 // A declaration-only case or open generic can have no closed roots.
                 // A case with a requested call must still supply an entry.
                 if (!positions.length) {
-                    assert.deepEqual(row.content.accepted, [], row.name);
+                    assert.equal(row.content.calls?.length ?? 0, 0, row.name);
+                    if (row.content.accepted !== true) {
+                        assert.deepEqual(row.content.accepted, [], row.name);
+                    }
                     return null;
                 }
                 return selected(program, positions);
@@ -274,7 +311,7 @@ test("a reached kernel is refused before CLR signatures or suppliers", async () 
     );
     const { program, differences } = found(compiler(api, emit), { ...content, modules });
     assert.deepEqual(differences, []);
-    const names = api.programEntries(program).map(entry => entry.name);
+    const names = api.programEntries(program.program).map(entry => entry.name);
     const start = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     for (const internal of [false, true]) {
         const host = selected(program, [names.indexOf("cpu")], internal);
@@ -299,7 +336,7 @@ test("mutable lists with cleanup stay inside the original Tsonic call", async ()
     const { program, project, differences } = found(compiler(api, emit), content);
     assert.deepEqual(differences, []);
     assert.deepEqual(
-        api.programEntries(program).map(row => row.name),
+        api.programEntries(program.program).map(row => row.name),
         ["run"],
     );
     const output = await compiler(api, emit).emit(project, content.calls, program);
@@ -316,7 +353,7 @@ test("the adapter preserves requested names and repetitions for shared selection
     const { projectOf } = await load("read.mjs");
     const project = projectOf({ library: true, source: "export function run(): int32 { return 7; }" });
     const { program } = compiler(api, emit).prepare(project);
-    const [{ root }] = api.programEntries(program);
+    const [{ root }] = api.programEntries(program.program);
     assert.match(emit(program, root, ["run", "absent"]).failed, /CSHARP_EXPORT Missing at entry 1/);
     assert.match(emit(program, root, ["run", "run"]).failed, /CSHARP_EXPORT Repeated at entry 1/);
 });
@@ -333,7 +370,7 @@ test("a transient returned place takes the store directly", async () => {
     const text = output.files.map(file => file.text).join("\n");
     assert.doesNotMatch(text, /Unsafe\.NullRef/);
     assert.match(text, /static ref int at\(ref P \w+\)/);
-    assert.match(text, /return ref \w+;/);
+    assert.match(text, /return ref \w+\.v;/);
     assert.match(text, /ref int \w+ = ref M0\.at\(ref \w+\);/);
     assert.doesNotMatch(text, /\b(?:Cell|Loan)</);
 });

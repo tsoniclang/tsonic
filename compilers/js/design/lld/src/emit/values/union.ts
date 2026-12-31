@@ -1,5 +1,5 @@
+import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { Conversion, Verified } from "@core/bodies/verified";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
@@ -14,11 +14,8 @@ export function active(tree: mut<Tree>, layout: Layout, union: TypeId, value: Ex
     design();
 }
 
-export function testsTwice(layout: Layout, union: TypeId, arm: TypeId): boolean {
-    design();
-}
-
-export function widensByArm(layout: Layout, conversion: Conversion): boolean {
+/** [lld] Decide whether these two native union representations need an arm-specific tag conversion. */
+export function widensByArm(layout: Layout, from: TypeId, to: TypeId): boolean {
     design();
 }
 
@@ -36,12 +33,7 @@ export function inUnion(
     design();
 }
 
-export function widen(
-    tree: mut<Tree>,
-    code: Verified,
-    layout: Layout,
-    conversion: Conversion,
-    value: ExpressionId,
-): ExpressionId {
+/** [lld] Change the representation of the selected arms, preserving null and payload identity. */
+export function widen(tree: mut<Tree>, source: Source, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

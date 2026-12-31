@@ -95,6 +95,13 @@ export interface ConditionFacts {
     completes(id: OperationId): boolean;
 }
 
+/** [lld]
+ * For a test of a union with an end or a finish, bound each answer by the
+ * duties of the remaining arms. If all need nothing the answer owes no end,
+ * including on the fallback of a coalescing expression. Preserve the declared
+ * duty if an arm is unknown. A possible replacement invalidates the bound.
+ * Both verification and replay use this rule.
+ */
 export function conditionsOf(course: Course, fillers: Fillers, reports: mut<Reports>): Conditions | null {
     design();
 }

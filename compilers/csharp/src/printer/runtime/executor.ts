@@ -1,5 +1,4 @@
 import type { Tree } from "../../tree/tree.js";
-import type { Invoke } from "../../tree/expression.js";
 
 // Part 5a. Dispatch can adapt a supplier with fewer hidden inputs.
 export class ExecutorInputs {
@@ -63,17 +62,6 @@ export class ExecutorInputs {
 
     callable(id: uint32): boolean {
         return this.values.contains(id);
-    }
-
-    passes(value: Invoke): boolean {
-        const slot = value.slot;
-        if (slot !== null) {
-            return this.requirements.contains(`${value.method}_${slot}`);
-        }
-        if (value.native) {
-            return this.adapters.contains(value.method);
-        }
-        return value.direct ? this.methods.contains(value.method) : this.values.contains(value.method);
     }
 }
 

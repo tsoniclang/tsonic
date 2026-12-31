@@ -27,7 +27,7 @@ function observed(text, inspect = api.closeEffects) {
         result.diagnostics.map(d => d.code),
         [],
     );
-    return inspect(result.program);
+    return inspect(result.assembly?.program);
 }
 
 test("a decided arm is excluded even in a body without owned locals", () => {
@@ -133,11 +133,11 @@ export function f(x: owned<Task<int32>>): void { new C(move(x)); }`;
     assert.equal(observed(source, api.receiverEnd), true);
 });
 
-test("the receiver's last use is before suspension and its later end is plain", () => {
+test("the receiver ends before suspension and only the outstanding task closes", () => {
     const source = `
 class Calls { async async(): Task<int32> { return 2; } }
 export async function run(): Task<int32> { return await new Calls().async(); }`;
-    assert.equal(observed(source, api.savedPlain), true);
+    assert.equal(observed(source, api.closesOutstanding), true);
 });
 
 test("a local error crosses an inner finalizer without ending the active close", () => {

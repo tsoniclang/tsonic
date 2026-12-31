@@ -1,4 +1,4 @@
-import { type BoundFamily, type Receiver, RequiredOperator, requiredMembers } from "../inference/interfaces.js";
+import { type BoundFamily, Receiver, RequiredOperator, requiredMembers } from "../inference/interfaces.js";
 import {
     issueBODY05,
     issueDROP02,
@@ -8,7 +8,6 @@ import {
     issueCALL05,
     issueSIG03,
 } from "../../diagnostics/codes.js";
-import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, pointed, spelling } from "../../names/declarations/declaration.js";
@@ -122,19 +121,6 @@ export function member(
 
 export function instanceMember(context: Context, type: TypeId, name: NodeId, reports: mut<Reports>): Family | null {
     const types = context.headers.types();
-    if (types.kind(type).same(kindVariable)) {
-        const count = context.headers.claimCount(type);
-        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(name))) {
-            return null;
-        }
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const claim = context.headers.claim(type, i);
-            const required = context.bindings.instanceMember(claim.environment.owner, name);
-            if (required !== null) {
-                return Family.single(required);
-            }
-        }
-    }
     const kind = types.kind(type);
     const owner = kind.same(kindNominal) || kind.same(kindInterface) ? types.nominalOwner(type) : null;
     return member(context, owner, name, type, reports);
@@ -163,12 +149,17 @@ export class Projector implements ImplicitlyCopyable {
         this.changing = changing;
     }
 
-    family(context: Context, rows: mut<TypedRows>, base: Receiver, reports: mut<Reports>): Family | BoundFamily | null {
+    family(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        base: Receiver,
+        reports: mut<Reports>,
+    ): Family | BoundFamily | null {
         const key = this.index ? (this.changing ? slotIndexMut : slotIndex) : this.changing ? slotDerefMut : slotDeref;
         const types = context.headers.types();
         const kind = types.kind(base.type);
         if (kind.same(kindVariable)) {
-            return requiredMembers(context, base, new RequiredOperator(this.node, key), rows.requirements, reports);
+            return requiredMembers(context, base, new RequiredOperator(this.node, key), rows, reports);
         }
         if (!kind.same(kindNominal) && !kind.same(kindInterface)) {
             return null;
@@ -231,9 +222,24 @@ export class SelectField implements ImplicitlyCopyable {
             const at = new FieldAt(null, position, rows.places.field(written));
             return rows.expression(this.node, type, new Projection(base, at, null, own));
         }
+        const canRequire = !kind.same(kindNominal) && !kind.same(kindInterface) && types.open(value.type);
         const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
         if (shared !== null || reports.stopped()) {
             return shared;
+        }
+        if (canRequire) {
+            const bound = requiredMembers(context, new Receiver(base, value.type, null), this.name, rows, reports);
+            if (bound !== null) {
+                const requirement = bound.at(rows.requirements, 0).requirement;
+                const syntax = context.bindings.syntax();
+                const declaration =
+                    requirement === null ? null : syntax.span(context.bindings.nameNode(requirement.member));
+                reports.report(Finding.expected(issueBODY05, syntax.span(this.name), declaration, "Callable"));
+                return null;
+            }
+            if (reports.stopped()) {
+                return null;
+            }
         }
         const family = instanceMember(context, value.type, this.name, reports);
         if (family === null) {

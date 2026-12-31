@@ -30,10 +30,24 @@ export function parsed(texts) {
     return JSON.parse(child.stdout);
 }
 
+// The bindings that an expression names. The printer writes the others as `_`.
+function namedBindings(row, found = new Set()) {
+    if (Array.isArray(row)) {
+        row.forEach(item => namedBindings(item, found));
+    } else if (row !== null && typeof row === "object") {
+        if (row.kind === "reference") {
+            found.add(row.binding);
+        }
+        Object.values(row).forEach(item => namedBindings(item, found));
+    }
+    return found;
+}
+
 // What `shape.py` has to give for these items.
 export function expected(items) {
     let count = 0;
-    const numbers = new Map(),
+    const named = namedBindings(items),
+        numbers = new Map(),
         declare = binding => {
             numbers.set(binding, count);
             return count++;
@@ -86,6 +100,9 @@ export function expected(items) {
         switch (row.kind) {
             case "variable": {
                 const value = maybe(row.value);
+                if (value !== null && !named.has(row.binding)) {
+                    return ["evaluate", false, value];
+                }
                 return ["var", declare(row.binding), row.type, value];
             }
             case "assign":
@@ -104,7 +121,7 @@ export function expected(items) {
                 return ["jump", row.out];
             case "protect": {
                 const body = block(row.body);
-                return ["try", body, declare(row.error), block(row.handler)];
+                return ["try", body, named.has(row.error) ? declare(row.error) : null, block(row.handler)];
             }
         }
     }

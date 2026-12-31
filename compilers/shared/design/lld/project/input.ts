@@ -2,9 +2,11 @@
  * Data and work: `admitLimits` checks what is known before the first module. `Admitted.admit` reads the new rows of
  *   the caller: it checks them, charges bytes, decodes, and fills the catalog, the paths and the answers. The count of
  *   admitted slash settings separates the rows of successive rounds for collection
- * Admit included keys before discovery. Require an existing source and charge each request.
+ * Before each discovery round charge and read only new includes, even duplicates. Require an existing source.
+ * Advance the input cursor by requests, independently of the distinct modules added to discovery.
  * Include each distinct module once across public roots, private inputs and driver requests.
- * Admit the seven distinct driver slots, including report for background admission failures.
+ * Admit eight distinct driver slots. Require the worker, if present, in the launch module.
+ * Generate start with launch and fresh with worker. Without worker omit fresh and its import.
  * Excludes: following imports
  */
 

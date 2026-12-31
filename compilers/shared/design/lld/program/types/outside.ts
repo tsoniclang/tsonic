@@ -19,6 +19,11 @@ export class Outside {
         design();
     }
 
+    /** [lld]
+     * A mutable entry input crosses in both directions. Its loan ends at
+     * the call. Only the result seeds retention at an entry. Follow the
+     * contents available to the outside and inputs kept by externals.
+     */
     retained(type: TypeId): boolean {
         design();
     }

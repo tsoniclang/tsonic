@@ -45,8 +45,8 @@ function accepted(result) {
     assert.equal(result.issue, null);
     assert.equal(result.limit, null);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
-    return result.program;
+    assert.ok(result.assembly?.program);
+    return result.assembly?.program;
 }
 
 function application(text) {
@@ -80,7 +80,7 @@ test("application diagnostics identify the entry declaration or the offending pa
         ["export function main<T>(): void {}", "ENTRY05", "<T>"],
     ]) {
         const result = application(text);
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start]),
             [[code, text.indexOf(at)]],
@@ -96,7 +96,7 @@ test("only the root closure publishes code or constants and spends the instance 
     assert.equal(api.constantCount(program), 1);
     assert.deepEqual(api.programEntries(program), [{ root: 0, name: "run" }]);
     const invalid = check({ "entry.ts": text.replace("30 + 12", "false") });
-    assert.equal(invalid.program, null);
+    assert.equal(invalid.assembly, null);
     assert.deepEqual(
         invalid.diagnostics.map(d => d.code),
         ["BODY02"],
@@ -111,7 +111,7 @@ test("mutual recursion reserves each function once and stops at the instance lim
     };
     assert.equal(api.instanceCount(accepted(check(files, { instances: 2 }))), 2);
     const limited = check(files, { instances: 1 });
-    assert.equal(limited.program, null);
+    assert.equal(limited.assembly, null);
     assert.equal(limited.limit.dimension, "instances");
 });
 
@@ -124,17 +124,20 @@ test("an instance limit shows the recursive call and each request that led to it
         "}",
         "export function run(): int32 { return total<4>(); }",
     ].join("\n");
-    const { limit } = check({ "entry.ts": text }, { instances: 8 });
+    const budget = { instances: 8 };
+    assert.ok(accepted(check({ "entry.ts": text }, budget)));
+    const deeper = text.replace("total<4>", "total<8>");
+    const { limit } = check({ "entry.ts": deeper }, budget);
     assert.equal(limit.dimension, "instances");
     assert.equal(limit.operation, "specialization");
-    const path = limit.trail.map(site => text.slice(site.start, site.end));
-    assert.deepEqual(path, [...Array(8).fill("total<next>()"), "total<4>()", "run"]);
+    const path = limit.trail.map(site => deeper.slice(site.start, site.end));
+    assert.deepEqual(path, [...Array(budget.instances).fill("total<next>()"), "total<8>()", "run"]);
 });
 
 test("two uninitialized reads have distinct primary sites and the same declaration", () => {
     const text = "export function run(): int32 {let y: int32; return y + y;}";
     const result = check({ "entry.ts": text });
-    assert.equal(result.program, null);
+    assert.equal(result.assembly, null);
     assert.deepEqual(
         result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
         [
@@ -339,7 +342,7 @@ test("loans distinguish simultaneous arguments, a broken local, and an escaped o
     ]) {
         accepted(check({ "entry.ts": good }));
         const result = check({ "entry.ts": bad });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start, d.related.map(s => s.start)]),
             [[code, bad.indexOf(use), [bad.indexOf(origin)]]],

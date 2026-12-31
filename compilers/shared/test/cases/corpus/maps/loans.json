@@ -1,9 +1,13 @@
 {
   "rules": [
     {
-      "rule": "Only clearing one whole container ends all its stored loans",
+      "rule": "A fresh collection ends the old loans. Clearing the elements preserves the origins of the receiver.",
       "cases": [
-        { "name": "clear-a-list-of-loans", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] }
+        { "name": "fresh-list-ends-the-loans", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
+        {
+          "name": "clear-a-list-of-loans", "library": true,
+          "refused": [{ "code": "LOAN02", "at": "m", "start": 176, "end": 177, "related": [{ "at": "let m: D[] = [];", "start": 116, "end": 132 }] }]
+        }
       ]
     }
   ]

@@ -23,6 +23,9 @@ handing a named owner to a new owner.
 | `Drop` | An `@drop` method runs when the owner ends. |
 | `Iterator` | `[operators.iterate]` makes a cursor. `[operators.next]` advances it. |
 | `match` | Use `switch` with a type test such as `case is<Book>:`. |
+| `mpsc::sync_channel` | [`channel<T>(capacity)`](../concurrency/channels.md) makes a bounded queue. `await` works on both ends. |
+| `thread::scope` | [`scope`](../concurrency/channels.md#let-threads-borrow) joins its threads, so they can borrow. |
+| `wrapping_add`, `checked_add`, `Wrapping<T>` | [`common:wrapping` and `common:checked`](../basics/arithmetic.md#recognise-overflow). Plain `+` follows the target and its build. |
 | `RefCell<T>` | Use `Cell<T>` for local replacement or `Mutex<T>` for a guarded change. |
 | `impl Fn() + 'static` | `origins<() => string, never>` promises that the returned function holds no loans. Rust permits borrows of static data here. |
 | `async fn` | An `async` call starts its `Task` immediately. Use `await` to get the result. |

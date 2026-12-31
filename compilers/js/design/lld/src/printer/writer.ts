@@ -4,10 +4,6 @@ import type { List } from "@platform/list";
 import type { Mark } from "../tree/mark.js";
 
 export class Writer {
-    copies: boolean;
-    depth: uint32;
-    row: uint32;
-
     constructor(home: string) {
         design();
     }
@@ -17,18 +13,6 @@ export class Writer {
     }
 
     mark(this: mut<Writer>, number: uint32, mark: Mark | null): void {
-        design();
-    }
-
-    record(this: mut<Writer>): void {
-        design();
-    }
-
-    recorded(this: mut<Writer>): string | null {
-        design();
-    }
-
-    repeat(this: mut<Writer>, text: string, rows: uint32): void {
         design();
     }
 

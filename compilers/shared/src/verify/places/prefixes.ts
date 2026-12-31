@@ -166,6 +166,33 @@ function sameStorage(body: Body, source: PlaceId, target: PlaceId): boolean {
     return true;
 }
 
+function rootSlot(body: Body, place: PlaceId): SlotId | null {
+    const root = body.place(place).root;
+    return is<Id<Slot>>(root) ? root : null;
+}
+
+// Two places of one root share storage unless their paths part at two fields.
+function shares(body: Body, left: PlaceId, right: PlaceId): boolean {
+    const from = body.place(left);
+    const to = body.place(right);
+    const root = from.root;
+    const other = to.root;
+    if (!is<Id<Slot>>(root) || !is<Id<Slot>>(other)) {
+        return true;
+    }
+    if (!root.same(other)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < from.steps.count && i < to.steps.count; i += 1) {
+        const a = body.step(body.at(from.steps, i));
+        const b = body.step(body.at(to.steps, i));
+        if (!equalStep(a, b)) {
+            return !is<FieldStep>(a) || !is<FieldStep>(b);
+        }
+    }
+    return true;
+}
+
 // A saved index or entry is part of the address. An unrelated field
 // of the same root is not. A possible alias is enough to prevent reuse.
 function touches(body: Body, source: PlaceId, changed: Subject): boolean {
@@ -181,18 +208,7 @@ function touches(body: Body, source: PlaceId, changed: Subject): boolean {
         return false;
     }
     if (root.same(slot)) {
-        if (place === null) {
-            return true;
-        }
-        for (let i: uint32 = 0; i < from.steps.count && i < place.steps.count; i += 1) {
-            const left = body.step(body.at(from.steps, i));
-            const right = body.step(body.at(place.steps, i));
-            if (equalStep(left, right)) {
-                continue;
-            }
-            return !is<FieldStep>(left) || !is<FieldStep>(right);
-        }
-        return true;
+        return !is<Id<Place>>(changed) || shares(body, source, changed);
     }
     for (let i: uint32 = 0; i < from.steps.count; i += 1) {
         const index = selector(body.step(body.at(from.steps, i)));
@@ -518,6 +534,11 @@ class Links {
             return null;
         }
         const part = body.row(view).operation;
+        if (is<Borrow>(part)) {
+            return is<MachineTarget>(target) && part.access.read() && body.slot(part.result).type.same(target.type)
+                ? part.place
+                : null;
+        }
         if (!is<Call>(part) || part.inputs.count !== 1) {
             return null;
         }
@@ -557,8 +578,30 @@ class Links {
         }
     }
 
-    // Follow only the value supplied as another part. An independent call
-    // can observe the old place and finish before this construction takes it.
+    // Whether this operation reads through a loan whose backing shares storage with the place. A loan at the root of the
+    // path that is read belongs to this path. The comparison of the two paths decides about it.
+    private lends(body: Body, facts: Facts, place: PlaceId, id: OperationId, read: PlaceId | null): boolean {
+        const path = read === null ? null : rootSlot(body, read);
+        const uses = facts.operations.at(id).uses;
+        for (let i: uint32 = 0; i < uses.count; i += 1) {
+            const use = facts.uses.at(facts.pool.at(uses, i));
+            for (let j: uint32 = 0; j < use.support.count; j += 1) {
+                const support = facts.supports.at(facts.pool.at(use.support, j));
+                const root = rootSlot(body, support.backing);
+                if (path !== null && root !== null && path.same(root)) {
+                    continue;
+                }
+                if (shares(body, this.original(body, support.backing), place)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Follow only the value supplied as another part. It may not lend from the
+    // place, neither directly nor through a loan that a binding holds. An independent
+    // call can observe the old place and finish before this construction takes it.
     private repeated(body: Body, facts: Facts, place: PlaceId, op: Operation): boolean {
         if (!is<Join>(op) && !(is<Call>(op) && borrowedSpread(op.target))) {
             return false;
@@ -573,7 +616,8 @@ class Links {
         }
         const source = this.original(body, place);
         while (pending.count() !== 0) {
-            const part = body.row(pending.pop()).operation;
+            const id = pending.pop();
+            const part = body.row(id).operation;
             const from = is<Copy>(part)
                 ? part.place
                 : is<Borrow>(part)
@@ -581,8 +625,11 @@ class Links {
                   : is<Move>(part)
                     ? part.place
                     : null;
+            if (this.lends(body, facts, source, id, from)) {
+                return true;
+            }
             if (from !== null) {
-                if (sameStorage(body, this.original(body, from), source)) {
+                if (shares(body, this.original(body, from), source)) {
                     return true;
                 }
                 this.supplier(body, pending, wholeSlot(body, from));

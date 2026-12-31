@@ -7,7 +7,7 @@ import { design } from "./design.js";
 import { type mut, type owned, type uint32 } from "./platform/core.js";
 import type { InputBytes } from "./platform/input.js";
 import { type List } from "./platform/list.js";
-import { Program } from "./program/rows/program.js";
+import { type Assembly, Program } from "./program/rows/program.js";
 import { SettingsSpan } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
 import type { NativeSlots } from "./source/facts.js";
@@ -20,7 +20,8 @@ import { type Types, InspectionView, type FileRow, type TokenRow, type NodeRow }
 import { type NameRow, type DeclarationRow } from "./public/references.js";
 import { type ContextRow, type TypeInfoRow } from "./public/meanings.js";
 
-export type { NativeSlots };
+/** [lld] The caller retains the accepted check and passes its own assembly to the target. */
+export type { Assembly, Check, NativeSlots };
 
 export function createProject(application: boolean): SourceProject {
     design();
@@ -319,6 +320,7 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
     design();
 }
 
+/** [lld] Transfer the successful assembly into Check. Program queries borrow its immutable program. */
 export function checkSource(project: mut<SourceProject>): Check {
     design();
 }

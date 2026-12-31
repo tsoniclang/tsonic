@@ -1,14 +1,14 @@
 {
   "rules": [
     {
-      "rule": "an integer has a count as its exponent and wraps",
+      "rule": "integer power has a count as its exponent and can explicitly wrap",
       "cases": [
         { "name": "small", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 81 }] },
         { "name": "exponent-0-and-1", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 93 }] },
         { "name": "negative-base", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -27 }] },
         { "name": "wraps", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -1010140999 }] },
         { "name": "large-exponent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -1 }] },
-        { "name": "uint8", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 87 }] },
+        { "name": "uint8", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 216 }] },
         { "name": "variables", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": -2147482623 }] },
         { "name": "negative-exponent", "library": true, "refused": [{ "code": "NUM01", "at": "-1", "start": 43, "end": 45 }] },
         {
@@ -54,7 +54,7 @@
     {
       "rule": "a type parameter is an integer or a float",
       "cases": [
-        { "name": "integer", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 90144 }] },
+        { "name": "integer", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 90225 }] },
         { "name": "float", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }] },
         {
           "name": "both", "library": true,

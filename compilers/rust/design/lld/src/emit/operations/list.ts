@@ -1,0 +1,21 @@
+/** [lld]
+ * Owns: Safe slice, bounds and split operations.
+ * Excludes: Visiting operands or recovering a shared decision.
+ */
+
+import { design } from "../../../design.js";
+import { Pair } from "../../tree/statement.js";
+import type { Source } from "../frame/source.js";
+import { type mut } from "@platform/core";
+import type { Split } from "@core/bodies/statements";
+import { type Event, type Use } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+
+/** [lld] Read the BoundCheck from this event. Use its saved operands, measure a dynamic base once and route a failure through this event before indexing or splitting. */
+export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
+    design();
+}
+/** [lld] Use the runtime split with the original site. Pass slice results directly, including borrowed results of a nested call. Route failure at begin and bind the two disjoint parts only on success. */
+export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
+    design();
+}

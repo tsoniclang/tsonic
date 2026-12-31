@@ -1,14 +1,14 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
+import { scalar } from "./union.js";
 import { type borrow, move, type origins, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
-import { kindCallable, kindInterface, produces } from "@types/domains/domains";
+import { kindAbsence, kindCallable, kindInterface, kindUnion, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import type { Environments } from "./environment.js";
 
 // A type of a Mojo library.
 export function foreignClassName(program: Program, type: TypeId): string | null {
@@ -21,9 +21,14 @@ export function providerOwns(layout: ClassLayout): boolean {
     return category !== null && category.same(categoryOwner);
 }
 
+// A function value that has an environment to end.
+function ownsEnvironment(selection: Selection, type: TypeId): boolean {
+    return !selection.facts.environmentFree(type) && selection.facts.index.release(type);
+}
+
 // A provider ends each of its owners as one opaque value. A containing
 // list or record must still schedule those ends in language order.
-function countedTypes(program: Program, selection: Selection, environments: Environments): Uint32Vector {
+function countedTypes(program: Program, selection: Selection): Uint32Vector {
     let own = zeros(program.types.count());
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
@@ -35,14 +40,34 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
         if (layout !== null && providerOwns(layout)) {
             own.replace(position, 1);
         }
-        if (kind.same(kindCallable) && selection.outside.gives(type)) {
+        if (kind.same(kindCallable) && selection.facts.outside.gives(type)) {
             own.replace(position, 1);
         }
-        if (kind.same(kindInterface) || produces(kind) || environments.owned(type)) {
+        if (
+            kind.same(kindInterface) ||
+            produces(kind) ||
+            (kind.same(kindCallable) && ownsEnvironment(selection, type))
+        ) {
             own.replace(position, 1);
         }
     }
     return move(own);
+}
+
+// A class, a record or a union of such types that copies implicitly.
+function copiesItself(program: Program, type: TypeId): boolean {
+    if (!program.types.kind(type).same(kindUnion)) {
+        const laid = program.classLayout(type) !== null || program.recordLayout(type) !== null;
+        return laid && program.implicit(type);
+    }
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const arm = program.types.member(type, i);
+        const kind = program.types.kind(arm);
+        if (!scalar(kind) && !kind.same(kindAbsence) && !copiesItself(program, arm)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // Which types have a planned release. Mojo releases all others by itself.
@@ -52,21 +77,28 @@ export class Releasing {
     // By type: one if its destructor is right, and the plan says when it runs.
     private readonly own: Uint32Vector;
     // A native container can call a destructor, but has no way to run a release of the program.
-    private readonly needsPlan: Uint32Vector;
+    readonly needsPlan: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, environments: Environments) {
-        let own = countedTypes(program, selection, environments);
+    constructor(program: Program, selection: Selection) {
+        let own = countedTypes(program, selection);
         // Types that can own themselves are planned too, because the destructors of Mojo would call each other, and so is what owns them.
-        const first = new Owners(program, selection, own);
+        const first = new Owners(program, selection.facts, own);
         let deep = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             if (first.group(new Id<TypeRow>(position)) !== null) {
                 deep.replace(position, 1);
             }
         }
-        selection.contents.owned().spread(deep);
+        selection.facts.contents.owned().spread(deep);
         for (let position: uint32 = 0; position < deep.count(); position += 1) {
-            if (deep.at(position) !== 0) {
+            const type = new Id<TypeRow>(position);
+            if (deep.at(position) === 0) {
+                continue;
+            }
+            // A type that copies implicitly has no end, whatever its address leads to.
+            if (!program.types.at(type).open && copiesItself(program, type)) {
+                deep.replace(position, 0);
+            } else {
                 own.replace(position, 1);
             }
         }
@@ -87,7 +119,7 @@ export class Releasing {
                 own.replace(layout.type.position, 1);
             }
         }
-        const owners = new Owners(program, selection, own);
+        const owners = new Owners(program, selection.facts, own);
         let ended = zeros(program.types.count());
         for (let position: uint32 = 0; position < ended.count(); position += 1) {
             const type = new Id<TypeRow>(position);
@@ -96,6 +128,7 @@ export class Releasing {
             const native = owners.has(type) && deep.at(position) === 0;
             if (native || foreignClassName(program, type) !== null) {
                 ended.replace(position, 1);
+                deep.replace(position, 0);
             }
         }
         this.needsPlan = move(deep);
@@ -107,7 +140,7 @@ export class Releasing {
         return this.owners.has(type);
     }
     requiresPlan(type: TypeId): boolean {
-        return this.needsPlan.at(type.position) !== 0 && !this.whole(type);
+        return this.needsPlan.at(type.position) !== 0;
     }
     // Whether the destructor of Mojo does the release, at the moment that the plan says.
     whole(type: TypeId): boolean {

@@ -302,9 +302,32 @@ class Probe(string failure) : IEnumerator<int>
         if (input.ends != 1 || input.reads != (failure == "move" ? 0 : 1) ||
             input.requests != (failure is "" or "end" ? 2 : 1)) throw new Exception("step counts");
     }
+    static void NativeLoop(string failure)
+    {
+        var input = new Probe(failure);
+        var cursor = Cursor<int>.Import(input);
+        try
+        {
+            foreach (int item in cursor)
+            {
+                if (item != 31 || cursor.Live) throw new Exception("foreach delivery");
+                if (failure == "break") break;
+            }
+            if (failure is not ("" or "break")) throw new Exception("missing error");
+        }
+        catch (Fault error) when (error.Message == failure) {}
+        cursor.End();
+        if (input.ends != 1 || input.reads != (failure == "move" ? 0 : 1) ||
+            input.requests != (failure is "" or "end" ? 2 : 1)) throw new Exception("foreach counts");
+    }
+
     static void Main()
     {
-        foreach (string failure in new[] { "", "move", "read", "end", "break" }) Check(failure);
+        foreach (string failure in new[] { "", "move", "read", "end", "break" })
+        {
+            Check(failure);
+            NativeLoop(failure);
+        }
     }
 }`;
 
@@ -358,6 +381,54 @@ class Probe : AsyncIterator<int>
 
     static async Task<int> Read(Advance<int> pending) => (await pending).Item;
 
+    static async Task<int> Loop(Flow owner, Cursor<int> cursor, bool stop)
+    {
+        int total = 0;
+        await foreach (int item in cursor.Take().ReadAsync(owner))
+        {
+            if (cursor.Live) throw new Exception("still owned");
+            total += item;
+            if (stop) break;
+        }
+        return total;
+    }
+
+    static void NativeLoop(bool stop, bool pending)
+    {
+        var p = new Probe();
+        var host = new Execution<int,PlainItems<int>>();
+        if (!pending) p.answer.SetResult(29);
+        var result = Loop(host, p.Start(), stop);
+        if (pending)
+        {
+            if (result.IsCompleted || host.Current is not Advance<int>) throw new Exception("gate");
+            var job = host.Attach(result);
+            job.End();
+            job.End();
+            p.answer.SetResult(29);
+            if (p.trace != "IWE") throw new Exception(p.trace);
+            return;
+        }
+        if (!result.IsCompleted || host.Current != null || result.GetAwaiter().GetResult() != (stop ? 11 : 40))
+            throw new Exception("ready result");
+        if (p.trace != (stop ? "IYE" : "IE")) throw new Exception(p.trace);
+    }
+
+    static void Resumed()
+    {
+        var p = new Probe();
+        var host = new Execution<int,PlainItems<int>>();
+        var wake = new Wake();
+        var job = host.Attach(Loop(host, p.Start(), false));
+        if (host.Poll(wake) == true || host.Current is not Advance<int>)
+            throw new Exception("no pending request");
+        p.answer.SetResult(29);
+        if (host.Poll(wake) != true || host.Current != null || host.Read() != 40)
+            throw new Exception("lost current or exhaustion");
+        wake.End();
+        if (p.trace != "IE") throw new Exception(p.trace);
+    }
+
     static void Between(bool request, bool take)
     {
         var p = new Probe();
@@ -370,6 +441,10 @@ class Probe : AsyncIterator<int>
     }
 
     static void Main() {
+        Resumed();
+        NativeLoop(true, false);
+        NativeLoop(false, false);
+        NativeLoop(false, true);
         Between(false, false);
         Between(true, false);
         Between(true, true);
@@ -380,7 +455,7 @@ class Probe : AsyncIterator<int>
     }
 }`;
 
-test("native async moves close unopened, unread, read and pending offers exactly once", () => run(sequences, iterator));
+test("native async moves resume through exhaustion and close offers exactly once", () => run(sequences, iterator));
 
 const notifications = `using System;
 using System.Diagnostics;
@@ -509,7 +584,7 @@ static class Probe
     {
         var job = new Execution<int, Retire>().Attach(Task.FromResult(1));
         var next = new Execution<int, Retire>().Attach(Task.FromResult(2));
-        try { job.Set(next.Take()); throw new Exception("missing failure"); }
+        try { try { job.End(); } finally { job = next.Take(); } throw new Exception("missing failure"); }
         catch (Fault error) when (error.Message == "job") {}
         next.End();
         if (Trace != "1") { throw new Exception(Trace); }
@@ -517,7 +592,7 @@ static class Probe
         job.End();
         var cursor = new Cursor<int>(new Reader(3));
         var replacement = new Cursor<int>(new Reader(4));
-        try { cursor.Set(replacement.Take()); throw new Exception("missing failure"); }
+        try { try { cursor.End(); } finally { cursor = replacement.Take(); } throw new Exception("missing failure"); }
         catch (Fault error) when (error.Message == "cursor") {}
         if (!cursor.Live || replacement.Live || Trace != "123") { throw new Exception(Trace); }
         replacement.End();
@@ -608,6 +683,82 @@ class Probe
         task.End();
         new Execution<int, Retire>(new Retire(Owner)).Attach(Task.FromResult(2)).End();
         if (Trace != "12") { throw new Exception(Trace); }
+    }
+}`,
+    );
+});
+
+test("sync and async cursor close claim an offer once even if cleanup fails", () => {
+    run(
+        sequences,
+        `using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+
+sealed class Sync : Iterator<int>
+{
+    protected override IEnumerator<int> Produce()
+    {
+        if (Interrupted) yield break;
+        try { yield return 1; }
+        finally { Probe.End(); }
+    }
+}
+
+sealed class Deferred : AsyncIterator<int>
+{
+    protected override async IAsyncEnumerator<int> Produce()
+    {
+        await Task.CompletedTask;
+        try { yield return 1; }
+        finally { Probe.End(); }
+    }
+}
+
+sealed class Lazy : AsyncIterator<int>
+{
+    protected override void CloseUnopened() => Probe.End();
+    protected override async IAsyncEnumerator<int> Produce()
+    {
+        await Task.CompletedTask;
+        yield return 42;
+    }
+}
+
+class Probe
+{
+    static int count;
+    static readonly Fault failure = new("close");
+
+    internal static void End()
+    {
+        count++;
+        throw failure;
+    }
+
+    static void Check(Cursor<int> cursor, bool opened)
+    {
+        count = 0;
+        if (opened && (!cursor.MoveNext(out int item) || item != 1)) throw new Exception("missing item");
+        try { cursor.End(); if (opened) throw new Exception("lost fault"); }
+        catch (Fault error) when (error == failure && opened) {}
+        cursor.End();
+        if (count != (opened ? 1 : 0)) throw new Exception("wrong end count");
+    }
+
+    static void Main()
+    {
+        Check(new Sync().Start(), false);
+        Check(new Sync().Start(), true);
+        Check(new Deferred().Start(), false);
+        Check(new Deferred().Start(), true);
+        count = 0;
+        var lazy = new Lazy().Start();
+        try { lazy.End(); throw new Exception("missing initial fault"); }
+        catch (Fault error) when (error == failure) {}
+        lazy.End();
+        if (count != 1) throw new Exception("initial close repeated");
     }
 }`,
     );

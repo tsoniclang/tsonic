@@ -1,9 +1,16 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { issueNUM01, issueNUM02 } from "../../diagnostics/codes.js";
 import type { Code, Difference } from "../../diagnostics/detail.js";
 import { chargeAlternatives, chargeLiteral } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { domainFloat64, domainInt32, NumericDomain } from "../../names/declarations/standard.js";
+import {
+    domainAt,
+    domainFloat64,
+    domainInt32,
+    NumericDomain,
+    numericTypes,
+} from "../../names/declarations/standard.js";
 import { is, move, type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { Unary } from "../../syntax/nodes/expression.js";
@@ -11,11 +18,10 @@ import { floatLiteral, integerLiteral, Literal, stepLiteral } from "../../syntax
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { unaryGroupedExpression, unaryMinus, unaryPlus } from "../../syntax/tokens/operation-roles.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { Kind, kindUnion, numeric } from "../../types/domains/domains.js";
-import type { Types } from "../../types/formation/formation.js";
+import { floating, Kind, kindUnion, numeric } from "../../types/domains/domains.js";
 import { Literal as Magnitude, readLiteral } from "../../types/domains/literals.js";
 import { encodeLiteral } from "../../types/domains/numbers.js";
-import { OpenNumber } from "../../types/builtins/open-numbers.js";
+import { noScalars, OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
@@ -92,17 +98,18 @@ class Candidate {
     }
 
     // The number in a type parameter. All types in its bound have to have it.
-    private open(types: Types, place: TypeId): OpenNumber | NumericDomain | null {
-        const set = types.openNumbers(place);
+    private open(context: Context, place: TypeId): OpenNumber | NumericDomain | null {
+        const set = numericChoices(context.headers.types(), context.declared(place), true);
         return set === null ? null : OpenNumber.write(place, set, this.value, this.written.negative);
     }
 
     select(
-        types: Types,
+        context: Context,
         destination: Expectation,
         site: Span,
         reports: mut<Reports>,
     ): Scalar | OpenNumber | Unfit | null {
+        const types = context.headers.types();
         const preferred = this.written.preferred();
         const kind = destination === null ? new Kind(preferred) : types.kind(destination);
         let selected: Scalar | OpenNumber | null = null;
@@ -116,7 +123,7 @@ class Candidate {
             for (let index: uint32 = 0; index < count; index += 1) {
                 const place = types.alternative(destination, index);
                 const domain = numeric(types.kind(place));
-                const open = domain === null ? this.open(types, place) : null;
+                const open = domain === null ? this.open(context, place) : null;
                 if (is<NumericDomain>(open) && member === null) {
                     member = open;
                 }
@@ -141,7 +148,7 @@ class Candidate {
             if (domain !== null) {
                 selected = fit(this.value, this.written, domain);
             } else if (destination !== null) {
-                const open = this.open(types, destination);
+                const open = this.open(context, destination);
                 if (is<OpenNumber>(open)) {
                     selected = open;
                 } else {
@@ -162,12 +169,13 @@ class Candidate {
 
 // Null if it is no number, or if the work is refused.
 export function fitNumber(
-    syntax: Syntax,
-    types: Types,
+    context: Context,
     node: NodeId,
     destination: TypeId | null,
     reports: mut<Reports>,
+    conversion: boolean,
 ): Scalar | OpenNumber | Unfit | null {
+    const syntax = context.bindings.syntax();
     const written = writtenNumber(syntax, node);
     if (written === null) {
         return null;
@@ -184,8 +192,27 @@ export function fitNumber(
         reports.report(Finding.difference(issueNUM01, span, null, "Numeric", spelling));
         return null;
     }
+    // A floating token is read in each floating destination directly. All integer
+    // destinations have the same input, the default floating representation.
+    if (conversion && written.floating && destination !== null) {
+        const set = numericChoices(context.headers.types(), context.declared(destination), false);
+        if (set !== null && set.first(true) !== null) {
+            if (set.first(false) === null) {
+                return fit(magnitude, written, domainFloat64) ?? new Unfit(issueNUM01, "Float", domainFloat64);
+            }
+            let sources = noScalars.joined(domainFloat64);
+            for (let i: uint32 = 0; i < numericTypes; i += 1) {
+                const domain = domainAt(i);
+                if (set.at(i) && floating(domain)) {
+                    sources = sources.joined(domain);
+                }
+            }
+            const result = OpenNumber.write(destination, sources, magnitude, written.negative);
+            return is<NumericDomain>(result) ? new Unfit(issueNUM01, "Float", result) : result;
+        }
+    }
     const candidate = new Candidate(move(magnitude), written);
-    return candidate.select(types, destination, syntax.span(node), reports);
+    return candidate.select(context, destination, syntax.span(node), reports);
 }
 
 // A number offered to a parameter is tried in that parameter's domain. On a miss the call explains the failure.
@@ -201,10 +228,9 @@ export class LiteralInput implements ImplicitlyCopyable {
     }
 
     fit(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
-        const syntax = context.bindings.syntax();
         const types = context.headers.types();
         const mark = reports.beginTrial();
-        const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
+        const value = fitNumber(context, this.node, this.destination.type, reports, false);
         reports.discardTrial(mark);
         if (reports.stopped()) {
             return null;

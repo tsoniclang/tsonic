@@ -2,9 +2,14 @@
  * Close the proofs of native bounds and checked captures after layout construction and before handing off the program.
  * Owns: Sequence the stages, check every selected body and publish reachable instances
  * Excludes: Admission
+ * Publish the name of every declaration printed by a closed type, including
+ * the callee of a static calculation even when evaluation erased the call.
+ * Publish source origins only for files represented by program sites.
+ * Comparison files and type-only language modules can name declarations
+ * without making their source positions part of the emitted program.
  */
 
-import type { InspectedHeaders } from "../../signatures/types/annotations.js";
+import type { InspectedHeaders } from "../../signatures/types/publication.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { design } from "../../design.js";
@@ -12,7 +17,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type mut } from "../../platform/core.js";
 import { type Roots } from "../applications/entries.js";
-import { Program } from "../rows/program.js";
+import { Assembly } from "../rows/program.js";
 
 export class Evidence {
     headers: InspectedHeaders;
@@ -23,11 +28,17 @@ export class Evidence {
     }
 }
 
+/** [lld]
+ * Allocate one BodyStamps before building any body. Lend it to Bodies for
+ * all compilation rounds, generated bodies, proofs and nested evaluations.
+ * After validation move the advanced counter beside the immutable Program
+ * into Assembly. Inspection sources keep no reference to the counter.
+ */
 export function compile(
     bindings: mut<Bindings>,
     roots: Roots,
     reports: mut<Reports>,
     evidence: mut<Evidence>,
-): Program | null {
+): Assembly | null {
     design();
 }

@@ -3,6 +3,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { FailurePaths, FailureStep } from "../../core/bodies/verified.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
+import type { SlotId } from "../../core/storage/slot.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import {
     beforeOperation,
@@ -83,6 +84,20 @@ export class EndReasons {
         this.sources = new PairIndex();
         this.steps = new Arena<FailureStep>();
         this.count = 2;
+    }
+
+    local(this: mut<EndReasons>, slot: SlotId): uint32 {
+        if (!this.tracing) {
+            return 1;
+        }
+        const id = this.count;
+        const prior = this.leaves.insert(slot.position, 1, id);
+        if (prior !== null) {
+            return prior;
+        }
+        this.count += 1;
+        this.steps.add(new FailureStep(0, slot, id));
+        return id;
     }
 
     type(this: mut<EndReasons>, type: TypeId): uint32 {

@@ -1,11 +1,11 @@
 // The target `rust`.
-import { installed } from "@command/package/npm";
+import { installed, installedAt } from "@command/package/npm";
 import { Id } from "@base/identity/id";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
 import { ModuleKey } from "@source/project";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { Answer } from "@command/project/answer";
 import { Entry, Plan } from "@command/project/plan";
@@ -16,44 +16,23 @@ import { join as joinPath, relative } from "node:path";
 import { quoted } from "@command/output/json";
 import { forward } from "@command/settings/paths";
 import { createOptions } from "../src/index";
-import type { RustFile } from "../src/project/files";
 import { emitSelected, RustProject } from "../src/project/emission";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../reader/bytes";
-import { version } from "../reader/tool";
-import { environment } from "node:process";
-import { execFileSync, ExecFileSyncOptions } from "node:child_process";
+import { targetTriple, version } from "../reader/tool";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
 import { Reader } from "../reader/describe";
 import { Bindings, reportEmission } from "./links";
 import { describe } from "./describe";
+import { Inspections } from "./inspection";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
 type Projection = (program: Program) => string;
 
-function compilerHost(folder: string): string {
-    const selected = environment().get("RUSTC") ?? "";
-    const compiler = selected.isEmpty() ? "rustc" : selected;
-    let options = new ExecFileSyncOptions();
-    options.cwd = folder;
-    const args: string[] = ["-vV"];
-    const report = execFileSync(compiler, args, options);
-    if ((report.exitCode ?? -1) !== 0) {
-        throw new Error("Cannot determine the Rust compiler host");
-    }
-    for (const line of report.stdout.split("\n")) {
-        const host = line.start().after("host: ");
-        if (host !== null) {
-            return line.slice(host).trim();
-        }
-    }
-    throw new Error("Rust compiler version report has no host");
-}
-
 function outputSystem(folder: string): string {
-    const triple = environment().get("CARGO_BUILD_TARGET") ?? compilerHost(folder);
+    const triple = targetTriple(folder);
     if (triple === "aarch64-apple-darwin") {
         return "macos";
     }
@@ -79,7 +58,7 @@ export class Rust implements Target {
 
     constructor(projection: owned<Projection | null>) {
         this.projection = move(projection);
-        this.reader = new Reader();
+        this.reader = new Reader(new Inspections());
         this.setupProblem = null;
     }
 
@@ -115,6 +94,7 @@ export class Rust implements Target {
         plan.system(outputSystem(plan.folder));
         const wrapper = "@tsonic/rust";
         plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+        plan.driver(wrapper, "worker", "common:executor/driver", "worker");
         plan.driver(wrapper, "executor", "common:executor/driver", "Executor");
         plan.driver(wrapper, "install", "common:tasks/install", "install");
         plan.driver(wrapper, "frame", "common:tasks/frame", "frame");
@@ -136,23 +116,26 @@ export class Rust implements Target {
         describe(this.reader, question, answer);
     }
 
-    emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<Rust>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) {
-            select(program, entry, options);
+            select(assembly.program, entry, options);
         }
         this.reader.files.insert(joinPath(plan.folder, "Cargo.toml"));
-        this.reader.files.insert(joinPath(plan.folder, "node_modules/@tsonic/rust/runtime/Cargo.toml"));
+        const own = installedAt("@tsonic/rust", plan.folder);
+        if (own !== null) {
+            this.reader.files.insert(joinPath(own, "runtime/Cargo.toml"));
+        }
         let bindings = new Bindings();
-        let selected = bindings.prepare(this.reader, program, options, output);
+        let selected = bindings.prepare(this.reader, assembly, options, output);
         if (selected === null || output.failure !== null || output.refusals.len() > 0) {
             return;
         }
         for (const file of this.reader.files) {
             output.uses(file);
         }
-        const emission = emitSelected(program, options, selected);
+        const emission = emitSelected(assembly.program, options, selected);
         const refused = emission.diagnostic;
         if (refused !== null) {
             return reportEmission(output, refused);
@@ -165,7 +148,7 @@ export class Rust implements Target {
             }
             const projectGraph: borrow<Projection | null> = this.projection;
             if (projectGraph !== null) {
-                output.text("host-graph.json", projectGraph(program));
+                output.text("host-graph.json", projectGraph(assembly.program));
             }
             write(
                 project,
@@ -188,7 +171,7 @@ function modules(plan: Plan, sources: string[]): string {
 
 function write(project: RustProject, output: mut<Output>, manifest: string, native: string): void {
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
-        const file: borrow<RustFile> = rowAt(project.files, position);
+        const file = rowAt(project.files, position);
         const root = project.manifest.start ? "main.rs" : "lib.rs";
         if (file.path === root && !native.isEmpty()) {
             output.text(file.path, file.text + "\n" + native + "\n");

@@ -46,18 +46,21 @@ const { sources, links } = await commandPackage(false);
 const cases = process.argv[3] === "--cases";
 const fixtures = new Map();
 if (cases) {
+    const files = ["test/lowering/proof.tsonic.ts"];
     for (const folder of ["test/program/ownership", "test/evaluate/client"]) {
         for (const file of await readdir(join(host, folder), { recursive: true })) {
             if (file.endsWith(".tsonic.ts")) {
-                const path = posix.join(folder, file.replaceAll("\\", "/"));
-                const prefix = posix.relative(posix.dirname(path), ".");
-                const text = await readFile(join(host, path), "utf8");
-                sources.set(path, text.replaceAll(`from "${prefix}/src/`, `from "${prefix}/frontend/`));
+                files.push(posix.join(folder, file.replaceAll("\\", "/")));
             }
         }
     }
-    fixtures.set("src/test/program/ownership/ticket.tsonic.ts", ["ticketProgram"]);
-    fixtures.set("src/test/program/ownership/ending.tsonic.ts", ["failingTicketProgram"]);
+    for (const path of files) {
+        const prefix = posix.relative(posix.dirname(path), ".");
+        const text = await readFile(join(host, path), "utf8");
+        sources.set(path, text.replaceAll(`from "${prefix}/src/`, `from "${prefix}/frontend/`));
+    }
+    fixtures.set("src/test/program/ownership/ticket.tsonic.ts", ["ticketAssembly"]);
+    fixtures.set("src/test/program/ownership/ending.tsonic.ts", ["failingTicketAssembly"]);
 }
 await mkdir(".temp", { recursive: true });
 const cwd = await mkdtemp(resolve(".temp/csharp-"));

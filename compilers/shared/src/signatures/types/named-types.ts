@@ -1,15 +1,19 @@
+import { IdList } from "../../base/identity/list.js";
+import type { Span } from "../../source/span.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
 import { wordPayload } from "../inputs/atomic.js";
 import { definitionName } from "../../names/declarations/declaration.js";
-import { TypeParameter, TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { Entry, Inferred, TypeParameter, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
-import { Contract as Aggregate } from "../../syntax/nodes/declaration.js";
-import { requiredCount, writtenCount } from "../../names/bindings/arguments.js";
-import { typeParameterCount } from "../../names/bindings/inputs.js";
-import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
+import { Contract as Aggregate, TypeAlias } from "../../syntax/nodes/declaration.js";
+import { boundCount, defaultOf, requiredCount, writtenCount } from "../../names/bindings/arguments.js";
+import { typeParameterCount, typeParameters } from "../../names/bindings/inputs.js";
+import { BoundEntry, type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
-import { type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
+import { type DeclaredType, type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import {
     kindChar,
+    kindNominal,
     Kind,
     libraryKind,
     scalarDomain,
@@ -20,7 +24,9 @@ import {
 import { libraryWord, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import {
+    issueSIG05,
     issueCAP01,
+    issueKIND01,
     issueKIND02,
     issueKIND03,
     issueRESOURCE01,
@@ -35,7 +41,7 @@ import { type NodeId } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Kinds } from "../inputs/kinds.js";
+import { Kinds, omissions } from "../inputs/kinds.js";
 import { inputPosition, lentPosition, sized } from "../../types/relations/requirements.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
@@ -43,11 +49,118 @@ import { Annotations } from "../inputs/type-syntax.js";
 
 // Resolve a written head against the declarations already collected.
 // The scratch list and the obligation journal belong to this formation pass.
-const quotedPlace = "ast<F> stands directly at a parameter of a function or a method with a body.";
-const quotedType =
-    "An ast parameter takes an arrow, so its type is a function type, as in ast<(user: User) => boolean>.";
+const quotedPlace = "Write ast<F> directly at a named const or a parameter of a function or method with a body.";
+const quotedType = "The type inside ast must be a function type, as in ast<(user: User) => boolean>.";
 
 const loanInside = "A loan is no part of another type. If it can be missing, write borrow<V | null>.";
+
+// Both written applications and calls use this path. Null supplies the whole
+// head, including defaulted slots. A partial has one entry per explicit hole.
+export class ConstructorHead {
+    private readonly syntax: borrow<Syntax, syntax>;
+    private readonly source: DeclaredType;
+    private readonly template: TypeId;
+
+    constructor(syntax: Syntax, source: DeclaredType, template: TypeId) {
+        this.syntax = syntax;
+        this.source = source;
+        this.template = template;
+    }
+
+    // Only erase a transparent alias with a one-to-one ordered forwarding
+    // of its unrestricted parameters. Never solve an alias backwards.
+    private forward(types: mut<Types>, template: TypeId, count: uint32): TypeId | null {
+        const syntax: borrow<Syntax> = this.syntax;
+        if (!is<TypeAlias>(syntax.production(this.source.site)) || !types.kind(template).same(kindNominal)) {
+            return null;
+        }
+        const parameters = typeParameters(syntax, this.source.site);
+        if (parameters === null || syntax.childCount(parameters) !== count) {
+            return null;
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const binder = syntax.child(parameters, i);
+            if (boundCount(syntax, binder) !== 0 || defaultOf(syntax, binder) !== null) {
+                return null;
+            }
+        }
+        const target = types.nominalOwner(template);
+        const list = typeParameters(syntax, syntax.definition(target.position));
+        if (list === null) {
+            return null;
+        }
+        let entries = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < types.argumentCount(template); i += 1) {
+            const actual = types.argument(template, i);
+            const shape = types.at(actual).shape;
+            if (is<BoundEntry>(shape)) {
+                const binder = syntax.child(list, i);
+                if (
+                    shape.depth !== 0 ||
+                    shape.position !== entries.count() ||
+                    boundCount(syntax, binder) !== 0 ||
+                    defaultOf(syntax, binder) !== null
+                ) {
+                    return null;
+                }
+                entries.append(types.parameter(target, i));
+            } else if (types.open(actual) || types.patterned(actual)) {
+                return null;
+            }
+        }
+        if (entries.count() !== count) {
+            return null;
+        }
+        const range = types.list(entries);
+        return types.constructorType(target, range, template);
+    }
+
+    abstract(
+        types: mut<Types>,
+        substitutions: mut<Substitutions>,
+        argumentsList: TypeList | null,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
+        const owner = this.source.owner;
+        const count =
+            argumentsList === null ? typeParameterCount(this.syntax, this.source.site) : argumentsList.count();
+        if (count === 0 || !reports.admitWork(chargeSubstitution, count, site)) {
+            return null;
+        }
+        let entries = new IdList<TypeRow>();
+        let actuals = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const argument = argumentsList === null ? null : argumentsList.at(i);
+            if (argument === null || types.kind(argument).same(kindWildcard)) {
+                actuals.append(types.boundEntry(0, entries.count()));
+                entries.append(types.parameter(owner, i));
+            } else {
+                actuals.append(argument);
+            }
+        }
+        if (entries.count() === 0) {
+            return null;
+        }
+        if (
+            argumentsList !== null &&
+            !substitutions.complete(types, omissions(this.syntax, owner), actuals, reports, site)
+        ) {
+            return null;
+        }
+        const bound = types.environment(owner, actuals, null);
+        const template = substitutions.project(types, bound, this.template, reports, site);
+        if (template === null) {
+            return null;
+        }
+        const forward = this.forward(types, template, entries.count());
+        if (forward !== null) {
+            return forward;
+        }
+        const range = types.list(entries);
+        return types.constructorType(owner, range, template);
+    }
+}
 
 export class NamedTypes {
     private readonly bindings: borrow<Bindings, bindings>;
@@ -70,14 +183,24 @@ export class NamedTypes {
         this.items = items;
     }
 
-    private constructorArgument(types: mut<Types>, node: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
+    private constructorArgument(
+        this: mut<NamedTypes>,
+        types: mut<Types>,
+        node: NodeId,
+        binder: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
-        const target = bindings.sourceType(node);
+        const application = is<TypeApplication>(syntax.production(node));
+        const head = application ? syntax.child(node, 0) : node;
+        const target = bindings.sourceType(head);
         const formal = this.annotations.get(binder);
-        if (formal === null || !bindings.hasType(node)) {
+        if (formal === null || !bindings.hasType(head)) {
             return null;
         }
+        const site = syntax.span(node);
+        const declared = syntax.span(binder);
         const expected = types.constructorArity(formal);
         let arity: uint32 = 0;
         if (target !== null) {
@@ -93,16 +216,28 @@ export class NamedTypes {
                 }
             } else if (
                 !(is<Aggregate>(declaration) && declaration.role.same(contractInterface)) &&
-                types.bounds.takesTypes(typeSource(target).owner) &&
                 !types.kind(template).same(kindVoid)
             ) {
-                arity = typeParameterCount(syntax, typeSource(target).site);
-                if (arity === expected) {
-                    return types.constructorType(typeSource(target).owner, arity, template);
+                const source = typeSource(target);
+                if (application) {
+                    const value = this.apply(types, node, target, template, reports);
+                    if (value === null) {
+                        return null;
+                    }
+                    arity = types.constructorArity(value);
+                    if (arity === expected) {
+                        return value;
+                    }
+                } else {
+                    arity = typeParameterCount(syntax, source.site);
+                    if (arity === expected) {
+                        const named = new ConstructorHead(syntax, source, template);
+                        return named.abstract(types, this.substitutions, null, reports, syntax.span(node));
+                    }
                 }
             }
         }
-        reports.report(Finding.difference(issueKIND02, syntax.span(node), syntax.span(binder), expected, arity));
+        reports.report(Finding.difference(issueKIND02, site, declared, expected, arity));
         return null;
     }
 
@@ -248,7 +383,7 @@ export class NamedTypes {
         return types.library(libraryKind(target), this.items);
     }
 
-    // `ast<F>` at a parameter. The type of the parameter is `F`.
+    // The function type of a quoted argument or constant is F.
     private quoted(node: NodeId, target: CoreDeclaration, types: Types, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         if (
@@ -303,10 +438,22 @@ export class NamedTypes {
         const value = contract ? this.annotations.interfaceType(typeSource(target).owner) : null;
         const source = typeSource(target).site;
         const declared = syntax.span(
-            is<TypeParameter>(declaration) ? declaration.name.of(source) : definitionName(syntax, source),
+            is<TypeParameter>(declaration)
+                ? declaration.name.of(source)
+                : is<Entry>(declaration)
+                  ? declaration.label === null
+                      ? source
+                      : declaration.label.of(source)
+                  : is<Inferred>(declaration)
+                    ? declaration.name.of(source)
+                    : definitionName(syntax, source),
         );
         if (contract && value === null) {
-            reports.report(Finding.plain(issueCAP01, syntax.span(head), declared));
+            if (this.annotations.requiresStatic(typeSource(target).owner)) {
+                reports.report(Finding.plain(issueSIG05, syntax.span(head), null));
+            } else {
+                reports.report(Finding.plain(issueCAP01, syntax.span(head), declared));
+            }
             return null;
         }
         if (
@@ -319,7 +466,8 @@ export class NamedTypes {
             return null;
         }
         const supplied = writtenCount(syntax, node);
-        const binder = is<TypeBinder>(target) ? this.annotations.get(source) : null;
+        const bindingSite = is<Inferred>(declaration) ? declaration.name.of(source) : source;
+        const binder = is<TypeBinder>(target) ? this.annotations.get(bindingSite) : null;
         if (is<TypeBinder>(target) && binder === null) {
             return null;
         }
@@ -337,31 +485,31 @@ export class NamedTypes {
             if (is<TypeBinder>(target)) {
                 return template;
             }
-            if (types.bounds.takesTypes(typeSource(target).owner) && !types.kind(template).same(kindVoid)) {
-                return types.constructorType(typeSource(target).owner, required, template);
+            if (!types.kind(template).same(kindVoid)) {
+                const named = new ConstructorHead(syntax, typeSource(target), template);
+                return named.abstract(types, this.substitutions, null, reports, syntax.span(node));
             }
             if (!hasValue) {
                 reports.report(Finding.difference(issueKIND02, syntax.span(node), declared, required, 0));
             }
             return null;
         }
-        if (supplied > required || supplied < least) {
-            reports.report(
-                Finding.difference(
-                    issueSIG03,
-                    syntax.span(node),
-                    declared,
-                    supplied < least ? least : required,
-                    supplied,
-                ),
-            );
+        const pattern = supplied > 0 && bindings.wildcardOwner(syntax.child(node, 1)) !== null;
+        if (supplied > required || (supplied < required && (pattern || binder !== null))) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(node), declared, required, supplied));
             return null;
         }
-        const template = value ?? this.annotations.get(typeSource(target).site);
+        const template = value ?? this.annotations.get(bindingSite);
         if (template === null || required === 0) {
             return template;
         }
-        return this.apply(types, node, target, template, reports);
+        const usage = syntax.span(node);
+        const applied = this.apply(types, node, target, template, reports);
+        if (applied !== null && !directInput && types.constructorArity(applied) !== 0) {
+            reports.report(Finding.plain(issueKIND01, usage, null));
+            return null;
+        }
+        return applied;
     }
 
     private apply(
@@ -377,65 +525,40 @@ export class NamedTypes {
         let open = false;
         this.items.clear();
         for (let position: uint32 = 0; position < supplied; position += 1) {
-            const actual = this.annotations.get(syntax.child(node, position + 1));
+            const argument = syntax.child(node, position + 1);
+            const actual = this.annotations.get(argument);
             if (actual === null) {
                 return null;
             }
-            if (types.kind(actual).same(kindWildcard)) {
+            if (this.bindings.hole(argument) && this.bindings.wildcardOwner(argument) === null) {
                 open = true;
             }
             this.items.append(actual);
         }
+        const site = syntax.span(node);
         if (is<TypeBinder>(target)) {
-            if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(node))) {
+            if (!reports.admitWork(chargeSubstitution, supplied, site)) {
                 return null;
             }
-            for (let index: uint32 = 0; index < supplied; index += 1) {
-                const site = syntax.span(syntax.child(node, index + 1));
-                if (
-                    !this.substitutions.requirements().value(types, this.items.at(index), inputPosition, reports, site)
-                ) {
-                    return null;
-                }
+            if (open) {
+                reports.report(Finding.plain(issueKIND01, site, null));
+                return null;
             }
-            return types.kind(template).open()
-                ? types.application(template, this.items)
-                : this.close(types, node, template, reports);
+            const result = this.substitutions.apply(types, template, this.items, reports, site);
+            return result !== null && closeOrigins(types, node, result, reports, site) ? result : null;
         }
-        const site = syntax.span(node);
         const source = typeSource(target);
-        const count = typeParameterCount(syntax, source.site);
-        if (open && supplied < count) {
-            reports.report(
-                Finding.difference(
-                    issueSIG03,
-                    site,
-                    syntax.span(this.bindings.nameNode(source.owner)),
-                    count,
-                    supplied,
-                ),
-            );
-            return null;
+        if (open) {
+            if (this.substitutions.bind(types, source.owner, this.items, reports, site) === null) {
+                return null;
+            }
+            const named = new ConstructorHead(syntax, source, template);
+            return named.abstract(types, this.substitutions, this.items, reports, site);
         }
-        if (!this.substitutions.complete(types, source.owner, this.items, reports, site)) {
+        if (!this.substitutions.complete(types, omissions(syntax, source.owner), this.items, reports, site)) {
             return null;
         }
         const bound = this.substitutions.bind(types, source.owner, this.items, reports, site);
         return bound === null ? null : this.substitutions.project(types, bound, template, reports, site);
-    }
-
-    // In a text of `code` the name before the arguments stands for a class.
-    private close(
-        this: mut<NamedTypes>,
-        types: mut<Types>,
-        node: NodeId,
-        template: TypeId,
-        reports: mut<Reports>,
-    ): TypeId | null {
-        const site = this.bindings.syntax().span(node);
-        const target = types.constructorInfo(template);
-        const bound = this.substitutions.bind(types, target.declaration, this.items, reports, site);
-        const type = bound === null ? null : this.substitutions.project(types, bound, target.template, reports, site);
-        return type !== null && closeOrigins(types, node, type, reports, site) ? type : null;
     }
 }

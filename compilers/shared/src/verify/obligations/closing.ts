@@ -1,4 +1,6 @@
-import { part } from "../places/conflicts.js";
+import type { Crossings } from "../effects/crossings.js";
+import { issueSUSPEND03 } from "../../diagnostics/codes.js";
+import { part, suspend } from "../places/conflicts.js";
 import { endUses } from "../places/uses.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -10,7 +12,7 @@ import { rootScope, type ScopeId, type ScopeMark } from "../../core/storage/mark
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region } from "../../flow/regions.js";
-import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Ledger } from "../places/access.js";
 import { Blame } from "./blame.js";
@@ -41,6 +43,16 @@ function guards(body: Body): boolean {
         }
     }
     return false;
+}
+
+export class ScopeExit implements ImplicitlyCopyable {
+    readonly scope: ScopeId;
+    readonly edge: Edge;
+
+    constructor(scope: ScopeId, edge: Edge) {
+        this.scope = scope;
+        this.edge = edge;
+    }
 }
 
 // What the end of a scope, and a return that waits, do to the loans.
@@ -80,32 +92,56 @@ export class Closing {
         return this.guarded || this.hooks.count() !== 0;
     }
 
-    // The slots end one after the other. The hook of an owner is the last use of its loans. False if no hook uses one.
-    leave(ledger: mut<Ledger>, blame: mut<Blame>, held: Lending, scope: ScopeId, edge: Edge): boolean {
-        // The caller owns this one.
+    // No hook acquires a new lender. Cross at the first possible wait before checking
+    // the remaining hooks, including a return that is still waiting for delivery.
+    leave(
+        ledger: mut<Ledger>,
+        blame: mut<Blame>,
+        held: mut<Lending>,
+        exit: ScopeExit,
+        crossings: mut<Crossings>,
+    ): boolean {
+        const scope = exit.scope;
+        const edge = exit.edge;
         const result = givenBy(this.body, edge);
-        if (this.guarded && result !== null && scope.same(rootScope())) {
-            blame.waited(ledger, held, result, edge.operation);
-        }
-        if (this.hooks.count() === 0) {
+        const waits = ledger.records.hasEndWait();
+        if (!waits && this.hooks.count() === 0 && !this.guarded) {
             return false;
+        }
+        let before = ledger.records.waitRank(ledger.point, scope);
+        if (before !== null) {
+            ledger.begin(edge.operation);
         }
         blame.endings.leave(scope, edge, this.scopes.end(scope));
         const first: uint32 = scope.position === 0 ? 0 : this.ends.at(scope.position - 1);
         const end = this.ends.at(scope.position);
         ledger.work += end - first;
-        for (let position = first; position < end; position += 1) {
-            const slot = this.hooks.at(position);
+        // Include the boundary after the last hook, even in a scope without a hook.
+        for (let position = first; ; position += 1) {
+            const slot = position === end ? null : this.hooks.at(position);
+            const rank = slot === null ? this.scopes.count(scope) : this.scopes.rank(slot);
+            if (before !== null && rank >= before) {
+                blame.endings.until(before);
+                suspend(ledger, held, crossings, blame.endings);
+                blame.certain(ledger, issueSUSPEND03, edge.operation);
+                before = null;
+            }
+            if (slot === null) {
+                break;
+            }
             if (result !== null && slot.same(result)) {
                 continue;
             }
-            blame.endings.until(this.scopes.rank(slot));
+            blame.endings.until(rank);
             const region = ledger.storage.slot(slot);
             const cells = ledger.cleaned(held, region, this.body.rows.slots.at(slot).type);
             endUses(ledger, held, slot, cells);
             blame.release(ledger, held, slot, cells, edge);
         }
         blame.endings.done();
+        if ((this.guarded || waits) && result !== null && scope.same(rootScope())) {
+            blame.waited(ledger, held, result, edge.operation);
+        }
         return true;
     }
 

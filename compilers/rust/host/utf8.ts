@@ -1,4 +1,5 @@
 // A text from bytes. `false` says that they are no UTF-8, and `true` that they are too many.
+import { fromBytes } from "common:text";
 import { Choice } from "./choice.js";
 import type { InputBytes } from "./input.js";
 import { SourceText } from "./text.js";
@@ -10,11 +11,11 @@ function refused(tooMany: boolean): Choice<SourceText, boolean> {
 }
 
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean> {
-    const count = bytes.content.count;
+    const count = bytes.content.len();
     if (count > byteLimit) {
         return refused(true);
     }
-    const text = string.fromBytes(bytes.content);
+    const text = fromBytes(bytes.content);
     if (text === null) {
         return refused(false);
     }

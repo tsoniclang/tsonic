@@ -177,6 +177,13 @@
         "stdout": "retired\n"
     },
     {
+        "entry": "threads/slot-retirement.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER",
+        "stdout": "local end\nlocal end\n"
+    },
+    {
         "entry": "threads/slot-once.ts",
         "expect": "pass",
         "timeoutMs": 15000,
@@ -207,6 +214,28 @@
     },
     {
         "entry": "common/thread-jobs.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/promise-of-a-class.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/promise-local-only.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/promise-refused.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/part-of-a-bound-object.ts",
         "expect": "pass",
         "timeoutMs": 15000,
         "js": "JS_PROVIDER"
@@ -271,6 +300,36 @@
     {
         "entry": "refusals/claims.ts",
         "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/mutex-put-assign-long.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-put-assign-short.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/mutex-put-replace-long.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-put-replace-short.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-direct-assign-short.ts",
+        "expect": "LOAN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-direct-replace-short.ts",
+        "expect": "LOAN02",
         "timeoutMs": 15000
     },
     {

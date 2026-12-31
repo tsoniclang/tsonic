@@ -1,22 +1,38 @@
-import { queueName } from "./release/header.js";
-import { endCall, endTail, releaseHeader, header } from "./release/header.js";
-import { binding, bindingAttributes, typeSpelling } from "./names.js";
+import {
+    endCall,
+    endStep,
+    endTail,
+    header,
+    queueName,
+    ReleaseForm,
+    releaseHeader,
+    smallRelease,
+    StepOwner,
+} from "./release/header.js";
+import {
+    binding,
+    bindingAttributes,
+    declaredLifetimes,
+    lifetimeArguments,
+    lifetimeName,
+    origin,
+    typeSpelling,
+} from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type ClosureCase, type FunctionValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
-
-import { is, type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
-
 import type { Writer } from "./writer.js";
 
 export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     const source = tree.localName(row.name);
     if (source !== null && source.input) {
         bindingAttributes(out, tree, row.name);
+        origin(out, tree, row.name, true, true);
     }
-    if (tree.mutable(row.name)) {
+    if (!tree.bindings.at(row.name).manual && tree.mutable(row.name)) {
         out.text("mut ");
     }
     out.text(binding(tree, row.name));
@@ -24,15 +40,52 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
     printType(out, tree, row.type);
 }
 
-function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32): void {
+// The names that a type gives to its loans: one for an address, and one or several for what is inside. 0 has no name.
+class Names implements ImplicitlyCopyable {
+    readonly address: uint32;
+    readonly content: uint32;
+    // The first of several names of the content in Tree.lifetimes.
+    readonly several: uint32 | null;
+
+    constructor(address: uint32, content: uint32, several: uint32 | null) {
+        this.address = address;
+        this.content = content;
+        this.several = several;
+    }
+
+    // Behind a reference.
+    inside(): Names {
+        return new Names(this.content, this.content, this.several);
+    }
+
+    // A value that holds its loan itself has one name for both.
+    one(): string {
+        return lifetimeName(this.content === 0 ? this.address : this.content);
+    }
+}
+
+function namedArguments(tree: Tree, type: Type, names: Names): string {
+    const several = names.several;
+    if (several === null || type.lifetimes < 2) {
+        return lifetimeArguments(type.lifetimes, names.one());
+    }
+    let result = "";
+    for (let i: uint32 = 0; i < type.lifetimes; i += 1) {
+        const name = lifetimeName(tree.lifetimes.at(several + i));
+        result = concat(result, concat(i === 0 ? "<" : ", ", name));
+    }
+    return concat(result, ">");
+}
+
+function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, names: Names): void {
     if (extent === 0) {
         out.text("tsonic_runtime::Empty<");
-        printType(out, tree, element);
+        render(out, tree, element, names);
         out.text(">");
         return;
     }
     out.text("[");
-    printType(out, tree, element);
+    render(out, tree, element, names);
     out.text("; ");
     out.text(decimal(extent));
     out.text("]");
@@ -42,40 +95,66 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     renderType(out, tree, type, type.bound);
 }
 
+// The lifetimes that a function with this result declares, with their brackets.
+export function generics(result: Type): string {
+    return result.bound ? declaredLifetimes(result.declared) : "";
+}
+
+function quantifier(result: Type): string {
+    return result.bound ? concat("for", concat(generics(result), " ")) : "";
+}
+
 export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: boolean): void {
+    if (!bound) {
+        return render(out, tree, type, new Names(0, 0, null));
+    }
+    const address: uint32 = type.address ? type.letter : 0;
+    const content: uint32 = type.content ? type.inside : 0;
+    const several: uint32 | null = type.content ? type.names : null;
+    render(out, tree, type, new Names(address, content, several));
+}
+
+function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
     const inner = type.inner;
     const extent = type.extent;
     if (extent !== null && inner !== null) {
-        return arrayType(out, tree, tree.types.at(inner), extent);
+        return arrayType(out, tree, tree.types.at(inner), extent, names);
+    }
+    if ((type.name === "boxed-object" || type.name === "read-object") && inner !== null) {
+        const box = type.name === "boxed-object";
+        out.text(box ? "::std::boxed::Box<dyn " : "(dyn ");
+        render(out, tree, tree.types.at(inner), new Names(0, 0, null));
+        if (type.lifetimes !== 0) {
+            out.text(concat(" + ", names.one()));
+        } else if (!box) {
+            out.text(" + 'static");
+        }
+        out.text(box ? ">" : ")");
+        return;
     }
     if (type.name === "once" && inner !== null) {
         out.text("impl FnOnce() -> ");
-        renderType(out, tree, tree.types.at(inner), bound);
+        render(out, tree, tree.types.at(inner), names);
         out.text(" + Send + 'static");
         return;
     }
-    if (type.name === "native-walk" && inner !== null) {
-        out.text("tsonic_runtime::sequence::Direct<impl tsonic_runtime::sequence::Walk<Item = ");
-        renderType(out, tree, tree.types.at(inner), bound);
-        out.text("> + use<>>");
-        return;
-    }
     if (type.name === "copied-bound" && inner !== null) {
-        out.text("&'a ");
-        renderType(out, tree, tree.types.at(inner), bound);
+        out.text(concat("&", concat(names.address === 0 ? "'a" : lifetimeName(names.address), " ")));
+        render(out, tree, tree.types.at(inner), names.inside());
         return;
     }
     if (type.name === "slice" && inner !== null) {
         out.text("[");
-        renderType(out, tree, tree.types.at(inner), bound);
+        render(out, tree, tree.types.at(inner), names);
         out.text("]");
         return;
     }
     if ((type.name === "optional-ref" || type.name === "optional-bound") && inner !== null) {
         const target = tree.types.at(inner).inner;
-        out.text(type.name === "optional-ref" ? "Option<&" : "Option<&'a ");
+        const bound = type.name === "optional-bound";
+        out.text(bound ? "Option<&'a " : "Option<&");
         if (target !== null) {
-            printType(out, tree, tree.types.at(target));
+            render(out, tree, tree.types.at(target), bound ? new Names(1, 1, null) : new Names(0, 0, null));
         }
         out.text(">");
         return;
@@ -85,34 +164,34 @@ export function renderType(out: mut<Writer>, tree: Tree, type: Type, bound: bool
         return;
     }
     const spelling = out.surface ? published(tree, name) : name;
-    if (bound && type.name === "&") {
-        out.text("&'a");
-    } else if (bound && type.name === "&mut") {
-        out.text("&'a mut");
+    const tied = type.name === "&'a" || type.name === "&'a mut";
+    const reference = tied || type.name === "&" || type.name === "&mut";
+    if (names.address !== 0 && type.name === "&") {
+        out.text(concat("&", lifetimeName(names.address)));
+    } else if (names.address !== 0 && type.name === "&mut") {
+        out.text(concat("&", concat(lifetimeName(names.address), " mut")));
     } else {
         out.text(spelling);
     }
-    if (type.lifetime) {
-        out.text(bound ? "<'a>" : "<'_>");
-    }
+    out.text(namedArguments(tree, type, names));
     if (inner === null) {
         return;
     }
-    const generic = type.name !== "&'a" && type.name !== "&'a mut" && type.name !== "&" && type.name !== "&mut";
+    const inside = reference ? names.inside() : names;
     if (type.name === "borrowed-local") {
-        out.text("<'_, ");
+        out.text(concat("<", concat(names.one(), ", ")));
     } else if (type.name === "tsonic_runtime::Borrowed") {
         out.text("<'a, ");
     } else {
-        out.text(generic ? "<" : " ");
+        out.text(reference ? " " : "<");
     }
-    renderType(out, tree, tree.types.at(inner), bound);
+    render(out, tree, tree.types.at(inner), inside);
     const second = type.second;
     if (second !== null) {
         out.text(", ");
-        renderType(out, tree, tree.types.at(second), bound);
+        render(out, tree, tree.types.at(second), inside);
     }
-    if (generic) {
+    if (!reference) {
         out.text(">");
     }
 }
@@ -125,7 +204,13 @@ function inputs(out: mut<Writer>, tree: Tree, row: Arrow, names: boolean): void 
         if (names) {
             out.text(concat("a", concat(decimal(i), ": ")));
         }
-        printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
+        const type = tree.types.at(tree.types.item(row.inputs, i));
+        const group = type.inner;
+        if (names && i === 0 && row.scoped && group !== null) {
+            out.text(concat("&", concat(tree.types.at(group).name, "<'scope, '_>")));
+        } else {
+            printType(out, tree, type);
+        }
     }
 }
 
@@ -154,9 +239,7 @@ function invoke(out: mut<Writer>, count: uint32, start: string, bound: boolean):
 }
 
 function bindingSignature(out: mut<Writer>, tree: Tree, row: Arrow): void {
-    if (row.result.bound) {
-        out.text("for<'a> ");
-    }
+    out.text(quantifier(row.result));
     out.text(row.form.consumes ? "FnOnce(E" : "Fn(&E");
     if (row.inputs.count !== 0) {
         out.text(", ");
@@ -203,7 +286,7 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     typeSpelling(out, name);
     out.text(concat("pub trait ", name));
     const input = row.form.consumes ? "(self: Box<Self>" : "(&self";
-    const receiver = row.result.bound ? concat("<'a>", input) : input;
+    const receiver = concat(generics(row.result), input);
     out.text(concat(" { fn call", receiver));
     inputs(out, tree, row, true);
     result(out, tree, row);
@@ -237,7 +320,7 @@ export function beginInvocation(out: mut<Writer>, form: ArrowForm | null): void 
     out.text(form !== null && form.pointer ? "function(" : "function.call(");
 }
 
-function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
+function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow, reads: boolean): void {
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
         out.text(concat("if let Self::", source.variant));
@@ -245,7 +328,11 @@ function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
         if (!row.form.plain && source.form.plain) {
             out.text("Ok(");
         }
-        beginInvocation(out, source.form);
+        if (reads && source.form.exclusive) {
+            out.text("function.call_ref(");
+        } else {
+            beginInvocation(out, source.form);
+        }
         invoke(out, source.count, "", false);
         if (!row.form.plain && source.form.plain) {
             out.text(")");
@@ -271,14 +358,18 @@ function caseCall(out: mut<Writer>, item: ClosureCase): void {
     const entry = item.entry;
     out.text(concat(", Self::", item.name));
     out.text("(environment) => ");
-    if (!entry.form.plain) {
+    const producer = is<TaskStart>(entry.effect);
+    if (!entry.form.plain || producer) {
         openCall(out, entry.effect);
     }
     out.text(entry.path);
     out.text(entry.form.consumes && !item.local ? "(*environment" : "(environment");
     adapterArguments(out, entry, true);
-    if (!entry.form.plain) {
-        closeCall(out, entry.effect);
+    if (!entry.form.plain || producer) {
+        closeCall(out, entry.effect, lastArgument(entry));
+        if (entry.form.plain) {
+            out.text('.expect("fresh task cannot fail before admission")');
+        }
     }
 }
 
@@ -291,24 +382,44 @@ function caseEnd(out: mut<Writer>, item: ClosureCase): void {
     }
     out.text(item.local ? "e" : "*e");
     if (form.recursive) {
-        out.text(", steps)");
+        out.text(", ");
+        out.steps();
+        out.text(")");
     } else {
         endTail(out, form.executor !== null);
     }
     out.text(" }");
 }
 
+// Whether an arm of a recursive function value ends its content by the name `value`.
+function endsArm(tree: Tree, row: Arrow): boolean {
+    if (row.form.mixed || row.form.bound) {
+        return true;
+    }
+    for (let i = row.firstCase; i < row.afterCases; i += 1) {
+        if (tree.closures.row(i).entry.form.recursive) {
+            return true;
+        }
+    }
+    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
+        if (!tree.suppliers.at(tree.suppliers.item(row.suppliers, i)).form.pointer) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
+    const count = row.suppliers.count + (row.afterCases - row.firstCase);
     if (row.form.recursive) {
-        header(out, owner, true, executor, row.form.group);
-        out.text("let value = self; ");
-        if (executor !== null) {
-            out.text("let ts0_executor = steps.executor(); ");
+        header(out, new StepOwner(owner, 0, false), true, executor, row.form.group);
+        if (endsArm(tree, row)) {
+            out.text("let value = self; ");
         }
     } else {
-        releaseHeader(out, owner, true, executor, false);
+        releaseHeader(out, owner, new ReleaseForm(true, executor, false, count <= smallRelease));
     }
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
@@ -320,7 +431,9 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         const sourceGroup = source.form.group;
         const group = row.form.group;
         if (group !== null && sourceGroup !== null && sourceGroup === group) {
-            out.text("return tsonic_runtime::Step::step(f, steps) }");
+            out.text("return tsonic_runtime::Step::step(f, ");
+            out.steps();
+            out.text(") }");
             continue;
         }
         out.text("return ");
@@ -340,19 +453,24 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         caseEnd(out, tree.closures.row(i));
     }
     if (row.form.bound && row.form.recursive) {
-        out.text(" if let Self::Bound(f) = value { return f.end(steps) }");
+        out.text(" if let Self::Bound(f) = value { return f.end(");
+        out.steps();
+        out.text(") }");
     } else if (row.form.bound) {
         out.text(" if let Self::Bound(f) = self { return f.end(");
         if (executor !== null) {
-            out.text("ts0_executor");
+            out.executor();
         }
         out.text(") }");
     }
+    out.text(" Ok(())");
     if (row.form.recursive) {
-        out.depth -= 1;
+        endStep(out, false, executor, row.form.group);
+    } else {
+        out.text(" } }");
+        out.endExecutor();
     }
-    out.text(" Ok(()) } }");
-    releaseHeader(out, owner, false, executor, false);
+    releaseHeader(out, owner, new ReleaseForm(false, executor, false, true));
     if (row.firstCase !== row.afterCases || row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
         out.text(endCall(true, executor !== null));
         out.text("self");
@@ -360,12 +478,15 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text('.expect("infallible environment release")');
     }
     out.text("} }");
+    out.endExecutor();
 }
 
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const path = concat("crate::tsonic_types::", row.name);
     const stored = tree.usage.constructs(path);
     const called = tree.usage.invokes(path);
+    // The call is the only use of the bodies that the closures of this type hold, even where nothing alive calls one.
+    const callable = called || row.firstCase < row.afterCases;
     if (row.form.bound) {
         bindingTrait(out, tree, row);
     }
@@ -375,7 +496,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.borrowed) {
         out.text("<'env>");
     }
-    out.text(row.result.bound ? " { #[allow(dead_code)] Plain(for<'a> fn(" : " { #[allow(dead_code)] Plain(fn(");
+    out.text(concat(" { #[allow(dead_code)] Plain(", concat(quantifier(row.result), "fn(")));
     signature(out, tree, row);
     out.text(")");
     const bounds = concat(row.form.sent ? " + Send" : "", row.form.sync ? " + Sync" : "");
@@ -392,14 +513,10 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(", Independent(Box<dyn FnOnce(bool) -> Result<(), tsonic_runtime::Failure>");
         out.text(close);
     }
-    if (called && row.form.consumes) {
-        out.text(", Spent");
-    }
     if (stored) {
-        out.text(", Stored(Box<dyn ");
-        if (row.result.bound) {
-            out.text("for<'a> ");
-        }
+        // A value that is stored and never called has no reader.
+        out.text(callable ? ", Stored(Box<dyn " : ", #[allow(dead_code)] Stored(Box<dyn ");
+        out.text(quantifier(row.result));
         out.text(row.form.consumes ? "FnOnce(" : "Fn(");
         signature(out, tree, row);
         out.text(close);
@@ -409,7 +526,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     }
     out.text(" }");
     out.line();
-    if (!stored && !called && !row.form.bound && !row.form.mixed) {
+    if (!stored && !callable && !row.form.bound && !row.form.mixed) {
         return endArrow(out, tree, row);
     }
     out.text(row.form.borrowed ? "impl<'env> " : "impl ");
@@ -417,9 +534,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(row.form.borrowed ? "<'env> { " : " { ");
     if (stored) {
         out.text("pub fn new(call: impl ");
-        if (row.result.bound) {
-            out.text("for<'a> ");
-        }
+        out.text(quantifier(row.result));
         out.text(row.form.consumes ? "FnOnce(" : "Fn(");
         signature(out, tree, row);
         out.text(bounds);
@@ -442,26 +557,42 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text("> { let Self::Independent(job) = self else { unreachable!() }; job }");
         out.line();
     }
-    if (called) {
+    if (callable) {
+        if (row.firstCase < row.afterCases) {
+            out.text("#[allow(dead_code)] ");
+        }
         storedCall(out, tree, row, stored);
+        if (row.form.exclusive && !row.form.consumes) {
+            out.line();
+            out.text("#[allow(dead_code)] ");
+            readCall(out, tree, row, stored);
+        }
     }
     out.text(" }");
     out.line();
     endArrow(out, tree, row);
 }
 
+// The captured loans of a scope body outlive the region of its group.
+function callLifetimes(row: Arrow): string {
+    if (!row.scoped) {
+        return generics(row.result);
+    }
+    let names = "<'scope";
+    for (let i: uint32 = 0; row.result.bound && i < row.result.declared; i += 1) {
+        names = concat(names, concat(", ", lifetimeName(i + 1)));
+    }
+    return concat(names, ">");
+}
+
 function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
-    out.text(row.result.bound ? "pub fn call<'a>" : "pub fn call");
-    out.text(row.form.consumes || row.form.exclusive ? "(&mut self" : "(&self");
+    out.text(concat("pub fn call", callLifetimes(row)));
+    out.text(row.form.consumes ? "(self" : row.form.exclusive ? "(&mut self" : "(&self");
     inputs(out, tree, row, true);
     result(out, tree, row);
-    out.text(" { ");
-    suppliedCall(out, tree, row);
-    out.text(
-        row.form.consumes
-            ? "match std::mem::replace(self, Self::Spent) { Self::Spent => unreachable!(), Self::Plain(f) => "
-            : "match self { Self::Plain(f) => ",
-    );
+    out.text(row.scoped ? " where 'env: 'scope { " : " { ");
+    suppliedCall(out, tree, row, false);
+    out.text("match self { Self::Plain(f) => ");
     invoke(out, row.inputs.count, "f(", false);
     for (let i = row.firstCase; i < row.afterCases; i += 1) {
         caseCall(out, tree.closures.row(i));
@@ -484,36 +615,70 @@ function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): 
     out.text(" } }");
 }
 
+// A shared loan reaches only functions that change nothing. The checker lends a changing one exclusively.
+function readCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
+    out.text(concat("pub fn call_ref", concat(callLifetimes(row), "(&self")));
+    inputs(out, tree, row, true);
+    result(out, tree, row);
+    out.text(row.scoped ? " where 'env: 'scope { " : " { ");
+    suppliedCall(out, tree, row, true);
+    out.text("match self { Self::Plain(f) => ");
+    invoke(out, row.inputs.count, "f(", false);
+    let excluded = row.suppliers.count !== 0;
+    for (let i = row.firstCase; i < row.afterCases; i += 1) {
+        const item = tree.closures.row(i);
+        if (item.mutates) {
+            excluded = true;
+        } else {
+            caseCall(out, item);
+        }
+    }
+    if (stored) {
+        invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
+    }
+    if (row.form.bound) {
+        invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
+    }
+    if (excluded) {
+        out.text(", _ => unreachable!()");
+    }
+    out.text(" } }");
+}
+
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    const path = concat("crate::tsonic_types::", row.name);
+    if (!tree.usage.names(path) && !tree.usage.constructs(path) && !tree.usage.invokes(path)) {
+        return;
+    }
     if (!row.form.pointer) {
         return storedArrow(out, tree, row);
-    }
-    if (tree.usage.privateTypes && !tree.usage.names(concat("crate::tsonic_types::", row.name))) {
-        return;
     }
     typeSpelling(out, row.name);
     out.text("pub type ");
     out.text(row.name);
-    out.text(row.result.bound ? " = for<'a> fn(" : " = fn(");
+    out.text(concat(" = ", concat(quantifier(row.result), "fn(")));
     signature(out, tree, row);
     out.text(";");
 }
 
 export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     const effect = row.effect;
-    const direct = row.form.plain || (is<boolean>(effect) && effect);
+    const direct = is<boolean>(effect) && (row.form.plain || effect);
     if (direct && row.arity.accepted === row.arity.forwarded) {
         return out.text(row.path);
     }
     adapterInputs(out, row);
     if (!direct) {
-        out.text("Ok(");
+        openCall(out, effect);
     }
     out.text(row.path);
     out.text("(");
     adapterArguments(out, row, false);
     if (!direct) {
-        out.text(")");
+        closeCall(out, effect, lastArgument(row));
+        if (row.form.plain) {
+            out.text('.expect("fresh task cannot fail before admission")');
+        }
     }
 }
 
@@ -522,7 +687,7 @@ export function jobEnd(out: mut<Writer>, row: FunctionValue, capture: Captured |
     openCall(out, row.effect);
     out.text(row.path);
     out.text(capture === null ? "()" : "(environment)");
-    closeCall(out, row.effect);
+    closeCall(out, row.effect, null);
     out.text(capture === null ? ", |()| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
 }
 
@@ -535,6 +700,11 @@ function adapterInputs(out: mut<Writer>, row: FunctionValue): void {
         out.text(i < row.arity.forwarded ? concat("a", decimal(i)) : "_");
     }
     out.text("| ");
+}
+
+// The executor is the last argument of an adapter.
+function lastArgument(row: FunctionValue): string | null {
+    return row.arity.forwarded === 0 ? null : concat("a", decimal(row.arity.forwarded - 1));
 }
 
 function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean): void {
@@ -558,17 +728,8 @@ export function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);
         const path = concat("crate::tsonic_types::", row.target);
-        if (name === concat("::std::boxed::Box<dyn ", concat(path, ">"))) {
-            return concat("::std::boxed::Box<dyn crate::types::", concat(row.name, ">"));
-        }
         if (name === path) {
             return concat("crate::types::", row.name);
-        }
-        if (name === concat("dyn ", path)) {
-            return concat("dyn crate::types::", row.name);
-        }
-        if (name === concat("(dyn ", concat(path, " + 'static)"))) {
-            return concat("(dyn crate::types::", concat(row.name, " + 'static)"));
         }
     }
     return name;
@@ -608,23 +769,45 @@ export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     }
 }
 
-export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executor: string | null): void {
     if (is<TaskStart>(effect)) {
-        taskResult(out, effect.release, false);
+        releaseArgument(out, effect.release, executor);
+        out.text(")");
     } else if (!effect) {
         out.text(")");
     }
 }
 
-export function releaseArgument(out: mut<Writer>, release: uint32): void {
-    if (release === 2) {
+// The task keeps this function until its result is claimed or ended. A result that needs an executor takes a clone along.
+function releaseArgument(out: mut<Writer>, release: uint32, executor: string | null): void {
+    if (release === 3) {
+        out.text(", { let ts0_executor = ");
+        if (executor === null) {
+            out.executorName();
+        } else {
+            out.text(executor);
+        }
+        out.text(".clone(); move |value| tsonic_runtime::TryReleaseWith::try_release_with(value, &ts0_executor) }");
+    } else if (release === 2) {
         out.text(", tsonic_runtime::TryRelease::try_release");
     } else {
         out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
     }
 }
 
-export function taskResult(out: mut<Writer>, release: uint32, local: boolean): void {
-    releaseArgument(out, release);
-    out.text(local ? ").await" : ")");
+export function taskResult(out: mut<Writer>, release: uint32, executor: string | null): void {
+    releaseArgument(out, release, executor);
+    out.text(")");
+}
+
+// The waiting frame owns its executor for longer than this result, so the function borrows it.
+export function heldResult(out: mut<Writer>, release: uint32): void {
+    if (release === 3) {
+        out.text(", |value| tsonic_runtime::TryReleaseWith::try_release_with(value, ");
+        out.executor();
+        out.text("))");
+    } else {
+        taskResult(out, release, null);
+    }
+    out.text(".await");
 }

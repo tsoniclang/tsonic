@@ -56,6 +56,7 @@ allow(
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`,
 );
 allow("types/domains/integers", "whole");
+allow("types/domains/steps", "StepId");
 allow(
     "types/domains/numbers",
     `widthOf signedInteger fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`,
@@ -63,7 +64,7 @@ allow(
 allow(
     "types/domains/operators",
     `faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultOrder
-    faultThrow modeExact modeWrapping modeIEEE policy
+    faultThrow modeExact modeTarget modeWrapping modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal
     CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`,
@@ -99,41 +100,16 @@ allow(
     `hidden resource laidOut FieldDeclaration Field ClassForm ClassLayout RecordLayout InterfaceLayout Requirement
     FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType EndKind NoEnd Storage Cleanup`,
 );
-allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
 allow(
     "core/storage/origin",
     `roleAcknowledged roleWritten roleTransfer roleImplicitCopy roleTemporary roleArgument roleReceiver roleResult
     roleClosing roleCondition roleOmitted roleSuspension Origin OriginRole`,
 );
-allow(
-    "core/storage/place",
-    `FieldStep ElementStep ArmStep TargetStep MemberField SharedStep Step stepType selector
-    PlaceRoot Place PlaceId Operand Taken`,
-);
-allow("core/storage/run", `Run BodyPool ProgramPool VerifiedPool ReadPool`);
+allow("core/storage/run", "Run ProgramPool");
 allow("core/storage/signature", `Definition Input CallSignature`);
 allow(
-    "core/storage/slot",
-    `InputSlot CaptureSlot SlotUse localSlot constantSlot temporarySlot resultSlot loopSlot SlotRole SlotName Slot
-    SlotId isLoop isLocal isResult isTemporary`,
-);
-allow(
-    "core/operations/build",
-    `Begin Complete ArrayBuild ArrayFill Capture ClosureBuild InterfaceBuild Widen Join Quoted Build`,
-);
-allow(
-    "core/operations/control",
-    `Scope Choose Loop Handler Finalizer Protect ReturnExit BreakExit ContinueExit ThrowExit Exit Leave Start
-    Background Await Yield Advance Control`,
-);
-allow("core/operations/operation", `Operation OperationRow OperationId`);
-allow("core/operations/parts", `Unpack NamedElement OtherElements UnpackList Parts partsOf`);
-allow("core/operations/split", `Split`);
-allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
-allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Compute`);
-allow(
     "core/operations/machine",
-    `MachineTarget MachineOp ReplaceValue cloneOf validMachineShape validWord
+    `MachineTarget MachineOp ReplaceValue cloneOf projection validMachineShape validWord
     Storage StorageMethod storageAllocate storageCapacity storagePut storageRead storageEdit storageTake storageEnd storageTransfer storageSlide storageFree
     Interior InteriorMethod interiorEnclose interiorOpen interiorExclusive interiorAccess interiorInspect
     Atomic AtomicKind successOrder Init Load Store Exchange CompareExchange FetchAdd
@@ -145,11 +121,7 @@ allow(
 allow("types/rows/carrier", "Carrier CarrierForm carrierBlock carrierUnsafeCell carrierWord");
 allow("program/rows/driver", "Driver");
 allow("source/conditions", "ConditionEvidence Unknown None Required Stated AboveMinimum Residual Condition");
-allow("core/operations/call", `SlotTarget ValueTarget Target bodyOfTarget externalOfTarget Call elementUse`);
-allow(
-    "core/bodies/function",
-    `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`,
-);
+allow("core/bodies/function", "Application Instance Closure");
 allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);
 allow("program/rows/packed", `AddressDemand`);
 allow(
@@ -158,7 +130,7 @@ allow(
     attrDeprecated CoreMarker attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter
     AttributePlace`,
 );
-allow("program/rows/kernels", `FixedFunction KernelBinding KernelInstance KernelCapture KernelLaunch Kernels`);
+allow("program/rows/kernels", `KernelInstance KernelCapture KernelLaunch Kernels`);
 allow("platform/choice", `Choice isLeft leftValue rightValue`);
 allow(
     "platform/core",
@@ -201,8 +173,8 @@ allow("command/output/json", "listed quoted texts");
 allow("command/output/line", "commandLine pathArgument");
 allow("command/output/output", "Output");
 allow("command/package/metadata", "ObjectValue Value jsonOf");
-allow("command/package/npm", "installed");
-allow("command/package/sources", "isFile shown");
+allow("command/package/npm", "installed installedAt");
+allow("command/package/sources", "isFile isFolder shown");
 allow("command/project/answer", "Answer OmittedInput OmittedType");
 allow("command/project/plan", "Entry Plan");
 allow("command/project/question", "Question Use SourceType Library");
@@ -210,6 +182,9 @@ allow("command/run", "run");
 allow("command/settings/exports", "readExports");
 allow("command/settings/fields", "Fields");
 allow("command/settings/paths", "holds within between cleaned forward");
+allow("command/store/bytes", "Bytes append appendText");
+allow("command/store/place", "Place");
+allow("command/store/store", "Files Inputs Store");
 allow("command/target", "Installed Target");
 allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
@@ -228,77 +203,72 @@ allow(
     categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
     AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`,
 );
-allow("core/operations/control", "Item Element Scalar Produce");
-allow("core/operations/compute", "Comparison below through");
-allow("core/bodies/function", "Constructor constructorForm");
-allow("core/bodies/body", "Body Result");
-allow("core/bodies/edge", "Edge EdgeWay wayCompleted wayFailed wayClosed wayLeft wayYes wayNo wayEnded");
-allow("core/bodies/fillers", "Fillers wholeSlot behind filled");
-allow("core/bodies/inputs", "resultOf returnedTo partSlots");
-allow("core/bodies/walk", "blocksOf Cursor last suspends");
+// Body positions are local to a sealed selection. Readers can match its
+// alternatives, but never import the builder, proof input or publication index.
 allow(
-    "core/bodies/verified",
-    `Verified FunctionEnd Effect Use UseAction Subject Recipient Callee Thread None Conversion
-    Prefix PrefixSource Direct Arm neverFails releaseFailureOnly writtenFailurePossible useRead useChange useTake usePut
-    useLend useEnd`,
+    "core/bodies/structure",
+    `BodyStamp StatementRef ExpressionRef BindingRef ScopeRef Occurrence Point Enter SelectPlace Observe
+    Check Convert Acquire Activate Handoff Invoke Install Test Request Deliver Suspend Resume Close
+    Leave Complete ProofOnly Phase samePoint sameNode`,
 );
 allow(
-    "core/bodies/release",
-    `Release Flag FlagId FlagChange always Always ByFlag IfReady ifReady ScopeExit Action
-    ActionId RunEnd Select Install EndRemaining Lose Work RemainingParts RemainingPartsId LiveParts EndOrder Whole Range
-    LivePlace Replacement ReplacementId FirstStore Occupied Conditional reverseDeclaration descendingIndex Site StartId
-    Start EnterBody Empty Replace Shorten Suspend FailedEnd Context Closing ClosingId Waiting WaitingId Destination
-    Route RouteId Possible Impossible Answer First Next Completed LoopBody LoopStep AfterLoop Handler Finalizer Paused
-    ResumeWaiting Caller CallerError Closer Stop Frame FrameId FrameDelivery FrameSignal Support SupportId frameValue
-    frameError frameRequest frameExhausted`,
+    "core/bodies/expressions",
+    `Literal Read Field Member SharedField ArmValue Element ThroughLoan Projection TypeTest Cast Scalar
+    Negate Compare Prefix ArmInstalls Conditional ShortCircuit Coalesce Initializer AppendRange FieldGroup
+    ConstructionPart Construct Fill Interpolate FunctionValue Call Start Wait ExpressionKind`,
 );
 allow(
-    "core/bodies/ways",
-    `BlockId Proof ProofId Reason Result Normal Returning Raising Breaking Continuing ClosingBody
-    Void Value Unreachable ExcludedArm ResolvedEffect ProvedCheck NoSuchOutcome`,
+    "core/bodies/statements",
+    `Sequence Evaluate Declare Part Destructure PatternCheck PatternDelivery StoreCondition StoreOperand Store Update Split Branch Arm
+    Choose Loop Elements Scalars Cursor Producer Protocol Traversal Handler Protected ProtectedOffers ReturnValue
+    ThrowValue BreakLoop ContinueLoop CloseBody Offer StatementKind`,
 );
-allow("program/rows/program", "Program");
-allow("program/rows/body-list", "BodyList SlotSpace");
-allow("program/rows/function-source", "argument buildAt functionSource FunctionSource");
-allow("program/targets/suppliers", "Supplier Suppliers InputSupplier");
+allow(
+    "program/targets/control/events",
+    `FieldPath SavedIndex ArmPath Deref Component Location Separation Support CopyValue MoveValue Lend SelectOnly
+    Access ItemDelivery Immediate Deferred Simultaneous Activation Use Normal ReturnResult Raise BreakTo
+    ContinueAt Closing Reason Pending CatchAt FinalizeAt Finish Arrival Waiting Context Guard Change FrameVacant FrameOccupied FrameOccupancy
+    EntryKey Departure Impossible Path ContinueHere Outcome Outcomes Proven AlwaysCheck TestOnly
+    BoundPolicy BoundCheck MeasuredLength Event ValueDelivery ErrorDelivery RequestDelivery ExhaustedDelivery Delivery
+    Resumption ImmediateProducer Suspension`,
+);
+allow(
+    "program/targets/control/bodies",
+    `Host Device Domain Ordinary Task SequenceBody AsyncSequence ConstructorBody Form Definition Result
+    Executor Environment Implicit ReturnConvention Signature DispatchSlot Callable Target
+    CallbackSupplier Invocation Statement Forward Submissions Expression Storage Binding TaskLoss
+    SelectedBody Emission Signal Disposition signalCompleted signalFailed signalLeft signalYes signalNo
+    signalExhausted signalClosed signalReplacement writtenSignal nativeSignal impossibleSignal`,
+);
+allow(
+    "program/targets/control/cleanup",
+    `PassOn EnterCleanup Handler Failure NoWork OrderedStart GeneralRef StepRef Arrive Entry Guarded
+    EndValue InstallValue EndRange EndOffer ReleaseStorage End Install Work Action Step InitialFlag
+    OrderedEnd Ordered General Region Cleanup NativeGroup`,
+);
+
+allow("program/rows/program", "Assembly Program SourceSite");
+allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
-allow("program/rows/order", "written allOperations");
-allow("program/rows/outline", "Outline Spot");
-allow("program/rows/operands", "Operands");
-allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots base whole");
-allow("program/reads/read-rule", "Placement Original Moment");
-allow("program/reads/construction", "construction Construction Store");
-allow("program/reads/chain", "chain Chain Branch");
-allow("program/reads/guard", "guard LoopGuard");
-allow("program/reads/pattern", "pattern Pattern Interval");
-allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
+allow(
+    "program/targets/control/select",
+    "select selectWithFrameStorage Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
+);
+allow("program/targets/selection/facts", "Facts");
+allow("program/targets/selection/dispatch", "Dispatch CallableLink");
+allow("program/targets/supply", "Supply");
+allow("program/targets/selection/ends", "SelectedEnds");
+allow("program/targets/selection/storage", "StorageNeeds");
 allow(
     "program/types/type-contents",
     `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement copiedHandle
     FieldPart ArmPart ArgumentPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`,
 );
 allow("program/loans/flow", "LoanFlow");
-allow("program/loans/nodes", "inputCount");
-allow("program/loans/sources", "LoanSources");
-allow("program/loans/table", "LentPlace LoanEdge");
 allow("program/targets/selection/failures", "Failures");
-allow(
-    "program/targets/selection/selection",
-    "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels",
-);
-allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
 allow("program/rows/demand", "DemandIndex");
-allow("program/targets/callers", "startsTask uses Reached Callers");
 allow("program/types/outside", "Outside");
-allow("program/targets/control/frames", "Frames");
-allow("program/targets/selection/ready", "ready ReadyTasks Immediate makerOf frameBody");
-allow("program/targets/control/stays", "Stays");
-allow("program/targets/control/storage", "wholeBacking stableArm jointActivation");
-allow("program/targets/control/regions", "Region");
-allow("program/targets/control/cases", "Case");
-allow("program/targets/control/releases", "Projection project Retained wholeEnd");
 allow("program/types/public-names", "TypeNames");
-allow("program/targets/supply", "Supply");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
 
@@ -308,43 +278,71 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "Suppliers PackedProjection ById ByName BodyList Supply Refusal SourceSite NativeSlots SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers",
+    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present stored pending")],
-    ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
-    ["program/targets/selection/suppliers.Suppliers", words("carriesJob resolve input")],
-    ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
-    ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
     ["program/rows/program.Refusal", words("code message site related")],
-    ["program/rows/program.SourceSite", words("source instance start")],
-    ["program/rows/demand.UseSite", words("origin home source body operation")],
-    ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
+    ["program/rows/program.SourceSite", words("source instance start end")],
+    ["program/rows/demand.Demand", words("subject reason origin home source body")],
+    ["program/rows/demand.Source", words("origin position")],
+    ["program/targets/selection/facts.ById", words("entry")],
+    ["program/targets/selection/facts.ByName", words("root name")],
+    ["program/targets/selection/facts.SelectionIssue", words("position reason site related")],
+    ["program/targets/selection/demand.DeviceSupplier", words("layout invocation")],
+    ["program/targets/selection/demand.DeviceEnvironment", words("closure fields")],
+    ["program/targets/selection/demand.DeviceCapture", words("type mode layout")],
+    ["program/rows/demand.UseSite", words("origin home source body")],
     [
-        "program/loans/nodes.LoanNodes",
-        words("slots outside count slot constant field functionInput functionResult member view released"),
+        "program/targets/selection/demand.SelectedKernels",
+        words("hosts launches devices additionalHosts hostNumber hostInstance deviceNumber environments"),
     ],
 ]);
 
 const fields = new Map([
     ["NativeSlots", words("explicitReceiver")],
     ["Driver", words("start install frame report executor host claim")],
-    ["Failures", words("body value requirement operation")],
-    ["Chain", words("count at otherwise")],
-    ["Nesting", words("at via spares")],
-    ["Stays", words("body inside holders outline")],
+    ["Failures", words("body value requirement")],
+    ["LoanFlow", words("crossings")],
+    ["Assembly", words("program")],
+    ["Selection", words("facts body environment constantLoanEscapes frameCircle")],
+    ["Emission", words("handle labels check")],
+    ["Signal", words("outcome replacing")],
+    ["Disposition", words("")],
+    [
+        "Dispatch",
+        words(
+            "count callable callableCount supplierType seenType deliveryCount deliveryId deliveryType interfaceCount interfaceSupplier interfaceSeen",
+        ),
+    ],
+    ["CallableLink", words("type supplier")],
+    ["Supply", words("at repeated")],
+    [
+        "Facts",
+        words(`entries demand index contents bodies loans outside dispatch failures ends names kernels attributes driver
+        needsProgramThread needsExecutor needsExecutorValue needsExecutorRequirement needsExecutorRelease indirectCaller
+        endWork environmentFree hasDuty providerIssue`),
+    ],
+    ["Instance", words("origin module name application signature")],
+    ["Closure", words("type owner origin signature")],
+    ["BodyList", words("instances count instance closure identity")],
+    ["KernelInstance", words("body methodSite")],
+    ["KernelLaunch", words("input kernel entry captures plan devices")],
+    ["KernelCapture", words("position type use")],
+    ["Kernels", words("hosts devices launches kernelInput deviceOnly")],
+    ["SelectedEnds", words("environmentFree visible")],
     [
         "TypeContents",
         words(
-            `first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`,
+            `first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group hasRestrictedField hasExplicitHook named owned exposure`,
         ),
     ],
     ["CallbackExecutor", words("fresh")],
     ["SourceType", words("instance module exported")],
-    ["DemandIndex", words("body entry external constant delivery release target call retainsTask")],
+    ["DemandIndex", words("body entry external constant constantCount constantAt delivery ownsDelivery release")],
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
@@ -352,26 +350,11 @@ const fields = new Map([
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],
-    [
-        "Verified",
-        words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
-        livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
-        live frame uses conversion request prefix blockCount startCount routeCount actionCount releaseCount remainingCount
-        replacementCount flagCount changeCount exitCount proofCount closingCount waitingCount supportCount livePlaceCount
-        frameRowCount deliveryCount useCount prefixRowCount sourceCount`),
-    ],
-    [
-        "Body",
-        words(`inputs captures result root rootScope error row operation at slot place step taken member capture element
-        slotCount operationCount scopeCount loopCount placeCount`),
-    ],
-    ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
-    ["Supply", words("at repeated")],
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",
         words(`binding nativeKey staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
-        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition member memberCount size`),
+        resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount hiddenArgument fieldName fieldPosition member memberCount size withoutAbsence`),
     ],
 ]);
 
@@ -398,7 +381,10 @@ function nominalSource(file, version) {
         if (!ts.isClassDeclaration(row)) {
             continue;
         }
-        text += file.text.slice(start, row.members.pos) + "private readonly __identity: never;";
+        // An otherwise unused parameter still distinguishes Id<InstanceKey>
+        // from Id<ClosureKey> when a type test excludes one alternative.
+        const parameters = row.typeParameters?.map(item => item.name.text).join(", ") ?? "";
+        text += file.text.slice(start, row.members.pos) + `private readonly __identity: [${parameters}];`;
         start = row.members.pos;
     }
     return start ? ts.createSourceFile(file.fileName, text + file.text.slice(start), version, true) : file;
@@ -678,20 +664,6 @@ function constructedHere(checker, expr, name, declaration) {
     );
 }
 
-// Part 9 passes Body.rows directly to the two published operand readers.
-// Resolve the actual declaration so a writer cannot substitute a same-named function.
-function operandRows(checker, node) {
-    const call = node.parent;
-    if (!ts.isCallExpression(call) || call.arguments[0] !== node) {
-        return false;
-    }
-    const reader = checker.getResolvedSignature(call)?.declaration;
-    if (!reader || sharedPath(reader.getSourceFile().fileName) !== "program/rows/function-source") {
-        return false;
-    }
-    return reader.name?.text === "argument" || reader.name?.text === "buildAt";
-}
-
 function checkMember(checker, node, expr, key, fail) {
     for (const { path, name, type } of owners(checker, expr)) {
         const label = name + "." + key;
@@ -703,9 +675,6 @@ function checkMember(checker, node, expr, key, fail) {
             continue;
         }
         const permitted = fields.get(name);
-        if (name === "Body" && key === "rows" && operandRows(checker, node)) {
-            continue;
-        }
         const readable = modules.get(path)?.has(name)
             ? !permitted || permitted.has(key)
             : fieldTypes.get(path + "." + name)?.has(key);
@@ -721,6 +690,11 @@ function checkMember(checker, node, expr, key, fail) {
         } else if (
             declared &&
             ts.isMethodDeclaration(declared) &&
+            !(
+                path === "program/targets/control/bodies" &&
+                name === "Emission" &&
+                (key === "handle" || key === "labels")
+            ) &&
             declared.parameters.some(p => p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))
         ) {
             fail(node, "write through " + label);
@@ -761,12 +735,7 @@ function use(checker, node, fail, file, root) {
     checkImport(node, checker, fail, file, root);
     if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
         for (const { path, name } of owners(checker, node.expression)) {
-            if (
-                !path.startsWith("base/") &&
-                !path.startsWith("platform/") &&
-                !constructible.has(name) &&
-                !(path === "program/reads/nesting" && name === "Site")
-            ) {
+            if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)) {
                 fail(node, "cannot construct " + name);
             }
         }
@@ -818,3 +787,95 @@ export function checkTargetReads(files, root = process.cwd()) {
     }
     assert.equal(problems.length, 0, problems.join("\n"));
 }
+
+// A proof operation and its point link must be appended together. Resolve the
+// receiver with the same Tsonic modes as the reader gate. Several unrelated
+// verifier indexes also have a mutable property named operations.
+export function checkOperationWrites(files) {
+    const { program, sources } = load(files, shared);
+    const checker = program.getTypeChecker();
+    const problems = [];
+    let initializations = 0;
+    let appends = 0;
+
+    function bodyRows(expr) {
+        return owners(checker, expr).some(row => row.path === "core/bodies/body" && row.name === "BodyRows");
+    }
+
+    function inspect(node) {
+        const use = node.parent;
+        const member = ts.findAncestor(node, ts.isFunctionLike);
+        const local =
+            node.expression.kind === ts.SyntaxKind.ThisKeyword &&
+            member &&
+            ts.isClassDeclaration(member.parent) &&
+            member.parent.name?.text === "BodyRows" &&
+            sharedPath(member.getSourceFile().fileName) === "core/bodies/body";
+        if (
+            local &&
+            ts.isConstructorDeclaration(member) &&
+            ts.isBinaryExpression(use) &&
+            use.left === node &&
+            use.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+            ts.isNewExpression(use.right) &&
+            use.right.expression.getText() === "Arena"
+        ) {
+            initializations++;
+            return true;
+        }
+        if (!ts.isPropertyAccessExpression(use) || !ts.isCallExpression(use.parent) || use.parent.expression !== use) {
+            return false;
+        }
+        if (use.name.text === "at" || use.name.text === "count") {
+            return true;
+        }
+        if (local && ts.isMethodDeclaration(member) && member.name.getText() === "record" && use.name.text === "add") {
+            appends++;
+            return true;
+        }
+        return false;
+    }
+
+    for (const source of program.getSourceFiles()) {
+        if (!sources.has(source.fileName)) {
+            continue;
+        }
+        function reject(node) {
+            const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+            problems.push(sharedPath(source.fileName) + ":" + line + " use BodyRows.record for proof operations");
+        }
+        function visit(node) {
+            if (ts.isPropertyAccessExpression(node) && node.name.text === "operations" && bodyRows(node.expression)) {
+                if (!inspect(node)) {
+                    reject(node);
+                }
+            } else if (ts.isElementAccessExpression(node) && bodyRows(node.expression)) {
+                const key = checker.getTypeAtLocation(node.argumentExpression);
+                if (!key.isStringLiteral() || key.value === "operations") {
+                    reject(node);
+                }
+            } else if (ts.isObjectBindingPattern(node) && bodyRows(node)) {
+                for (const field of node.elements) {
+                    if (field.dotDotDotToken || (field.propertyName ?? field.name).text === "operations") {
+                        reject(field);
+                    }
+                }
+            } else if (ts.isSpreadAssignment(node) && bodyRows(node.expression)) {
+                reject(node);
+            }
+            ts.forEachChild(node, visit);
+        }
+        visit(source);
+    }
+    assert.equal(problems.length, 0, problems.join("\n"));
+    assert.equal(initializations, 1, "BodyRows must initialize one operation arena");
+    assert.equal(appends, 1, "BodyRows.record must have one operation append");
+}
+
+// Share the command and writer resolver with the cross-target body gate.
+// Return every grant, even when its source file has already gone away.
+export function targetGrants() {
+    return Array.from(modules, ([path, names]) => [path, [...names]]);
+}
+
+export { load as loadReaders, moduleName, namesOf, owners, sharedPath, specifierOf };

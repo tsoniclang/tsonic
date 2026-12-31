@@ -1,4 +1,4 @@
-import { Error, move, type uint32 } from "../../../src/platform/core.js";
+import { Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../../src/platform/list.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { SourceText } from "../../../src/platform/text.js";
@@ -6,6 +6,7 @@ import { arrayBytes, PackedProjection } from "../../../src/core/storage/packed.j
 import { domainInt128, domainUInt128, domainFloat64, domainFloat32 } from "../../../src/names/declarations/standard.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { byteLimit } from "../../../src/program/assembly/packed-layouts.js";
+import { NumericOperation, modeWrapping } from "../../../src/types/domains/operators.js";
 import { Calculation } from "../../../src/types/domains/arithmetic.js";
 import { whole } from "../../../src/types/domains/integers.js";
 import { numberIn } from "../../../src/types/domains/numbers.js";
@@ -23,20 +24,24 @@ export function boundary128(): boolean {
     const least = new NumericBits(0x8000_0000, 0, 0, 0);
     const last = new NumericBits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_ffff);
     const one = new NumericBits(0, 0, 0, 1);
-    const sum = calc.calculate(opAdd, domainUInt128, last, one);
-    if (sum === null || !sum.same(zeroBits)) {
+    const sum = calc.calculate(new NumericOperation(opAdd, domainUInt128, modeWrapping), last, one);
+    if (!is<NumericBits>(sum) || !sum.same(zeroBits)) {
         return false;
     }
-    const quotient = calc.calculate(opDivide, domainInt128, least, last);
-    if (quotient === null || !quotient.same(least)) {
+    const quotient = calc.calculate(new NumericOperation(opDivide, domainInt128, modeWrapping), least, last);
+    if (!is<NumericBits>(quotient) || !quotient.same(least)) {
         return false;
     }
-    const rest = calc.calculate(opRemainder, domainInt128, least, last);
-    if (rest === null || !rest.same(zeroBits)) {
+    const rest = calc.calculate(new NumericOperation(opRemainder, domainInt128, modeWrapping), least, last);
+    if (!is<NumericBits>(rest) || !rest.same(zeroBits)) {
         return false;
     }
-    const shift = calc.calculate(opShiftRightUnsigned, domainInt128, least, zeroBits);
-    if (shift === null || !shift.same(least)) {
+    const shift = calc.calculate(
+        new NumericOperation(opShiftRightUnsigned, domainInt128, modeWrapping),
+        least,
+        zeroBits,
+    );
+    if (!is<NumericBits>(shift) || !shift.same(least)) {
         return false;
     }
     const rounded = calc.convert(new NumericBits(0, 1, 0, 2049), domainUInt128, domainFloat64);
@@ -47,7 +52,7 @@ export function boundary128(): boolean {
     if (infinity === null || !infinity.same(new NumericBits(0, 0, 0, 0x7f80_0000))) {
         return false;
     }
-    return calc.calculate(opDivide, domainInt128, least, zeroBits) === null;
+    return calc.calculate(new NumericOperation(opDivide, domainInt128, modeWrapping), least, zeroBits) === null;
 }
 
 export function packedFacts(program: Program, input: uint32): List<uint32> {

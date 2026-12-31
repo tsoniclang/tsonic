@@ -66,6 +66,16 @@ export function modulePath(file, request) {
     return path.endsWith(".ts") ? path : path.replace(/\.js$/, "") + ".ts";
 }
 
+// The writer build supplies just this module. The checked tree wins over
+// the platform, independently for source and design at each revision.
+export function suppliedFormat({ name, grouped }, parsed) {
+    if (!["js", "rust", "csharp", "mojo"].includes(name)) {
+        return;
+    }
+    const path = grouped ? "src/platform/format.ts" : "platform/format.ts";
+    return parsed.has(path) ? undefined : path;
+}
+
 // No resolution against the checkout, the opposite tree or node_modules.
 export function componentModule(request, command) {
     if (command && request.startsWith("@command/")) {
@@ -74,7 +84,20 @@ export function componentModule(request, command) {
     return ["shared", request.slice(1) + ".ts"];
 }
 
-export function tree(input, shared, command) {
+// Native host modules replace frontend/platform siblings at packaging.
+// Keep the written host path for diagnostics and prefer any local replacement.
+export function platformSibling(owner, file, request, hasLocal) {
+    if ((owner !== "rust" && owner !== "mojo") || posix.dirname(file) !== "host") {
+        return;
+    }
+    const path = modulePath(file, request);
+    if (!path || posix.dirname(path) !== "host" || hasLocal(path)) {
+        return;
+    }
+    return "platform/" + posix.basename(path);
+}
+
+export function tree(input, shared, command, owner) {
     const options = { target: ts.ScriptTarget.Latest, noLib: true, types: [], skipLibCheck: true };
     const parsed = new Map();
     for (const [name, text] of input) {
@@ -106,9 +129,12 @@ export function tree(input, shared, command) {
         fileExists: name => units.has(name),
         resolveModuleNames: (requests, file) =>
             requests.map(request => {
-                const name = request.startsWith("@")
-                    ? "@" + componentModule(request, command).join("/")
-                    : modulePath(file, request);
+                const sibling = platformSibling(owner, file, request, path => units.has(path));
+                const name = sibling
+                    ? "@shared/" + sibling
+                    : request.startsWith("@")
+                      ? "@" + componentModule(request, command).join("/")
+                      : modulePath(file, request);
                 return units.has(name) ? { resolvedFileName: name, extension: ts.Extension.Ts } : undefined;
             }),
     };

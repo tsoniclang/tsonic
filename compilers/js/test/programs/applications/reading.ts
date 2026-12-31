@@ -1,71 +1,142 @@
-import { Id } from "@base/identity/id";
-import type { OperationRow } from "@core/operations/operation";
-import type { InstanceKey } from "@core/storage/key";
-import type { Program } from "@program/rows/program";
-import type { Verified } from "@core/bodies/verified";
-import { inputSlot } from "../../../src/layout/model/input.js";
-import { type borrow, is, type uint32 } from "@platform/core";
-import { createList, rowCount } from "@platform/list";
+import { Call, type ExpressionKind, Wait } from "@core/bodies/expressions";
+import { Evaluate, Loop, Protected, Sequence, type StatementKind } from "@core/bodies/statements";
+import { Handoff, Invoke, Observe, samePoint, type StatementRef, Suspend, Test } from "@core/bodies/structure";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import type { Assembly } from "@program/rows/program";
+import { Host, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
+import {
+    ErrorDelivery,
+    FinalizeAt,
+    type ItemDelivery,
+    type Outcome,
+    Path,
+    type Suspension,
+    type Use,
+    ValueDelivery,
+} from "@program/targets/control/events";
+import { SelectionIssue } from "@program/targets/control/select";
+import { projectCleanup } from "../../../src/emit/cleanup/entries.js";
+import { eventAt } from "../../../src/emit/frame/events.js";
 import { OutputModules } from "../../../src/selection/modules.js";
-import { SelectionIssue } from "@program/targets/selection/selection";
 import { JavaScriptChoices, prepare } from "../../../src/selection/request.js";
-import { Outline } from "@program/rows/outline";
-import type { Slot } from "@core/storage/slot";
-import { project, type Retained } from "@program/targets/control/releases";
-import { Levels } from "../../../src/emit/slots/levels.js";
-import { ActionReads } from "../../../src/emit/slots/actions.js";
-import { directNext } from "../../../src/emit/frame/next.js";
 
-export function immediate(program: Program, operation: uint32): uint32 | null {
-    const next = directNext(program.instance(new Id<InstanceKey>(0)).code, new Id<OperationRow>(operation));
-    return next === null ? null : next.position;
+function emptyCall(body: SelectedBody, input: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(input.expression).kind;
+    return (
+        is<Call<Use, Invocation>>(kind) &&
+        kind.callee === null &&
+        kind.receiver === null &&
+        rowCount(kind.inputs) === 0 &&
+        is<Handoff>(eventAt(body, kind.handoff).phase) &&
+        is<Invoke>(eventAt(body, kind.invoke).phase) &&
+        is<Observe>(eventAt(body, input.observe).phase)
+    );
 }
 
-export function expressionInputs(program: Program, operation: uint32): uint32 {
-    const code: borrow<Verified> = program.instance(new Id<InstanceKey>(0)).code;
-    const uses = code.uses(new Id<OperationRow>(operation));
-    let count: uint32 = 0;
-    for (let index: uint32 = 0; index < uses.count; index += 1) {
-        if (inputSlot(code, code.use(code.at(uses, index))) !== null) {
-            count += 1;
+function delivery(body: SelectedBody, waiting: Suspension, finalizer: StatementRef): boolean {
+    const event = eventAt(body, waiting.point);
+    if (!is<Suspend>(event.phase) || rowCount(waiting.cases) !== 1) {
+        return false;
+    }
+    const active = rowAt(waiting.cases, 0);
+    let value = false;
+    let error = false;
+    for (let i: uint32 = 0; i < rowCount(active.deliveries); i += 1) {
+        const signal = rowAt(active.deliveries, i);
+        if (is<ValueDelivery>(signal)) {
+            value = true;
+        }
+        if (is<ErrorDelivery>(signal)) {
+            error = true;
         }
     }
-    return count;
+    const outcomes = event.at(active.context);
+    const failure: borrow<Outcome | null> = outcomes.failed;
+    if (
+        !value ||
+        !error ||
+        outcomes.completed === null ||
+        (waiting.cancellable && outcomes.closed === null) ||
+        !is<Path>(failure)
+    ) {
+        return false;
+    }
+    const target = failure.transfer.arrival;
+    const cleanup = projectCleanup(body);
+    const entry = failure.transfer.entry;
+    return (
+        is<FinalizeAt>(target) &&
+        target.body.position === finalizer.position &&
+        entry.owner.serial === cleanup.owner.serial &&
+        rowAt(cleanup.entries, entry.position).key.position === entry.position
+    );
 }
 
-// Exercise the compiler's binding analysis alone with the shared control fixture.
-export function ticketBindings(program: Program): boolean {
+function iteration(body: SelectedBody, loop: Loop<Use>, finalizer: StatementRef): boolean {
+    const predicate: borrow<Use | null> = loop.test;
+    if (predicate === null || !emptyCall(body, predicate)) {
+        return false;
+    }
+    const decision = predicate.decision;
+    if (decision === null || !is<Test>(eventAt(body, decision).phase) || !samePoint(predicate.handoff, decision)) {
+        return false;
+    }
+    const block: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(loop.body).kind;
+    if (!is<Sequence>(block) || rowCount(block.children) !== 2) {
+        return false;
+    }
+    const check: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(block.children, 0)).kind;
+    const pause: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(block.children, 1)).kind;
+    if (!is<Evaluate<Use>>(check) || !emptyCall(body, check.value) || !is<Evaluate<Use>>(pause)) {
+        return false;
+    }
+    const wait: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(pause.value.expression).kind;
+    return (
+        is<Wait<Use, Suspension>>(wait) &&
+        emptyCall(body, wait.task) &&
+        is<Observe>(eventAt(body, pause.value.observe).phase) &&
+        delivery(body, wait.waiting, finalizer)
+    );
+}
+
+function ticket(body: SelectedBody): boolean {
+    const root: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(body.root).kind;
+    if (!body.canSuspend || !is<Sequence>(root) || rowCount(root.children) !== 1) {
+        return false;
+    }
+    const region: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(root.children, 0)).kind;
+    if (!is<Protected>(region) || region.finalizer === null) {
+        return false;
+    }
+    const main: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(region.body).kind;
+    const last: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(region.finalizer).kind;
+    if (!is<Sequence>(main) || !is<Sequence>(last) || rowCount(main.children) !== 1 || rowCount(last.children) !== 1) {
+        return false;
+    }
+    const loop: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(main.children, 0)).kind;
+    const finish: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(rowAt(last.children, 0)).kind;
+    return (
+        is<Loop<Use>>(loop) &&
+        is<Evaluate<Use>>(finish) &&
+        emptyCall(body, finish.value) &&
+        iteration(body, loop, region.finalizer)
+    );
+}
+
+export function ticketBindings(assembly: mut<Assembly>): boolean {
     let choices = new JavaScriptChoices();
     choices.name(0, "run");
-    const request = prepare(program, choices);
+    const request = prepare(assembly, choices);
     if (is<SelectionIssue>(request)) {
         return false;
     }
-    if (rowCount(request.selection.entries) !== 1 || request.externals.count() !== program.externals()) {
+    if (rowCount(request.selection.facts.entries) !== 1 || request.externals.count() !== request.program.externals()) {
         return false;
     }
-    const modules = new OutputModules(program, request.selection);
-    if (modules.count() !== 1 || modules.at(0).functions.count() !== program.instances()) {
+    const modules = new OutputModules(request.program, request.selection);
+    if (modules.count() !== 1 || modules.at(0).functions.count() !== request.program.instances()) {
         return false;
     }
-    const code: borrow<Verified> = request.selection.bodies.code(program, 0);
-    const projection = project(program, request.selection.bodies, 0, createList<Retained>());
-    const outline = new Outline(code.body);
-    const levels = new Levels(outline, projection, code);
-    const actions = new ActionReads(code, projection, outline);
-    const wait = new Id<OperationRow>(11);
-    const hook = new Id<OperationRow>(13);
-    if (!levels.guardedAt(wait) || levels.guardedAt(hook)) {
-        return false;
-    }
-    if (!levels.at(levels.operation(wait)).same(wait)) {
-        return false;
-    }
-    if (!actions.at(wait, new Id<Slot>(4))) {
-        return false;
-    }
-    if (actions.at(new Id<OperationRow>(10), new Id<Slot>(4))) {
-        return false;
-    }
-    return actions.at(new Id<OperationRow>(0), new Id<Slot>(0));
+    return ticket(request.selection.body(request.bodies.at(0), new Host()));
 }

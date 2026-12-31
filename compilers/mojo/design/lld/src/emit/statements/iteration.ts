@@ -1,0 +1,75 @@
+/** [lld]
+ * Owns: Native phases of a traversal, including the close edge.
+ * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
+ */
+
+import type { Id } from "@base/identity/id";
+import { design } from "../../../design.js";
+import type { Traversal } from "@core/bodies/statements";
+import type { Point, BindingRef } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import { Binding } from "../../tree/binding.js";
+
+/** [lld] Lend, copy or consume at deliver.point. Initialize the selected index in this same visit only when present. An element names a place to move from. A cursor has already produced an owner through take(), as has a delivered producer result. Transfer the result directly and never take from its temporary again. A borrowed cursor result is an optional loan. Expose its pointer when delivering the item to its selected binding. For a saved cursor, keep the request inside the fresh part of the iteration and resume after delivery. */
+export function deliver(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    item: ExpressionId,
+): void {
+    design();
+}
+
+/** [lld] Follow the exhausted exit without creating or ending a phantom item. Record exhausted or completed as supplied. Account for a request failure at propagation or explicit protection. Separate Request.exhausted from the subsequent Leave.left. Follow the former and apply the latter’s cleanup. The native loop supplies the break. A suspended request still owns its failure at request, before successful delivery at resume. */
+export function exhaust(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+    design();
+}
+
+/** [lld] Use the selected close and its replacement error at a stop, early exit or cancelled request. Never repeat a close. */
+export function close(reading: Reading, frame: mut<Frame>, loop: Traversal<Use, Suspension, ItemDelivery>): void {
+    design();
+}
+
+/** [lld] Evaluate the native advance exactly once. Use its declared failure transfer, or a native impossible-failure handler if the typed outcome rules out failure despite the ABI. A request yields an optional address. Receive the actual request or delivery point from the caller. Shared represents delegation as a traversal with an ordinary item offer. */
+function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Initialize one progress location. A supplied position lives in its selected home. Without one only an ordinary local index is needed. */
+function progress(reading: Reading, frame: mut<Frame>, id: BindingRef | null, text: boolean): ExpressionId {
+    design();
+}
+
+/** [lld] Opens the native loop over a cursor, a list by position or a text, up to the installed item. The caller writes the body and closes the loop. True if the position of the loop lives over a wait. */
+export function nextItem(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): boolean {
+    design();
+}
+
+/** [lld] Opens the body of a native `for` up to the installed item. The answer is the name that the loop binds. direct says that the item has no home of its own. */
+export function eachItem(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    direct: boolean,
+): Id<Binding> {
+    design();
+}
+
+/** [lld] Opens the native loop over a producer up to the installed item. The producer is back in its Keep before the body starts, so that an exit of the body finds it. */
+export function producedItem(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    design();
+}

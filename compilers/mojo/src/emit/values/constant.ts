@@ -36,8 +36,8 @@ import {
 import { signedInteger, widthOf } from "@types/domains/numbers";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
-import { packedInput } from "./packed.js";
-import { fieldAt, fieldName } from "../../layout/class.js";
+import { fieldInput } from "./packed.js";
+import { fieldAt } from "../../layout/class.js";
 import { numberKind } from "../../layout/shape.js";
 import { decimal } from "../../platform/format.js";
 import { homeKept, homeStatic, identityModule, identityName } from "../../layout/constant.js";
@@ -62,7 +62,7 @@ import { operatorBitOr, operatorNegate, operatorShiftLeft } from "../../tree/ope
 import { Routine } from "../../tree/routine.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import { type Parameter, Outcome, TextName, type Type } from "../../tree/type.js";
-import { applied, newObject, requireLoanType, runtimeCall, runtimeCalls, whichConstructor } from "../adapters/apply.js";
+import { applied, newObject, requireLoanType, runtimeCall, runtimeCalls } from "../adapters/apply.js";
 import { widenValue } from "./arm.js";
 import { plainFunction } from "../types/receiver.js";
 import {
@@ -74,7 +74,6 @@ import {
     list,
     load,
     method0,
-    named,
     reference,
     text,
     truth,
@@ -115,9 +114,9 @@ function number(link: mut<Link>, domain: NumericDomain, high: uint32, low: uint3
         if (signed && width <= 32 && (low & (signBit >> (32 - width))) !== 0) {
             const all: uint32 = 0xffff_ffff;
             const extended = width === 32 ? low : low | (all << width);
-            return link.tree.expressions.add(new IntegerLiteral(0xffff_ffff, extended, true));
+            return link.tree.addExpression(new IntegerLiteral(0xffff_ffff, extended, true));
         }
-        return link.tree.expressions.add(new IntegerLiteral(high, low, signed));
+        return link.tree.addExpression(new IntegerLiteral(high, low, signed));
     }
     if (domain.same(domainFloat16) || domain.same(domainBFloat16)) {
         const bits = integer(link.tree, low);
@@ -125,15 +124,15 @@ function number(link: mut<Link>, domain: NumericDomain, high: uint32, low: uint3
     }
     const single = domain.same(domainFloat32);
     const other = special(link, single, high, low);
-    return other === null ? link.tree.expressions.add(new FloatLiteral(high, low, single)) : other;
+    return other === null ? link.tree.addExpression(new FloatLiteral(high, low, single)) : other;
 }
 
 function wideInteger(link: mut<Link>, value: Scalar, signed: boolean): ExpressionId {
     const bits = value.bits;
     const type = link.plain(intrinsicUInt128);
     const convert = typeValue(link.tree, type);
-    const upper = link.tree.expressions.add(new IntegerLiteral(bits.word0, bits.word1, false));
-    const lower = link.tree.expressions.add(new IntegerLiteral(bits.word2, bits.word3, false));
+    const upper = link.tree.addExpression(new IntegerLiteral(bits.word0, bits.word1, false));
+    const lower = link.tree.addExpression(new IntegerLiteral(bits.word2, bits.word3, false));
     const high = invoke1(link.tree, convert, upper);
     const low = invoke1(link.tree, convert, lower);
     const shift = integer(link.tree, 64);
@@ -185,7 +184,7 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
         return text(link.tree, constant.value);
     }
     if (is<AbsentConstant>(constant)) {
-        return link.tree.expressions.add(absent);
+        return link.tree.addExpression(absent);
     }
     if (is<AggregateConstant>(constant)) {
         return aggregate(link, program, constant);
@@ -194,7 +193,7 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
         return filled(link, program, constant);
     }
     if (is<CallableConstant>(constant)) {
-        if (link.gpu.device !== null) {
+        if (link.inDevice()) {
             return truth(link.tree, false);
         }
         const number = link.names.callables.constant(id);
@@ -212,7 +211,7 @@ export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId, type
     types.append(frame.link.plain(new TextName(decimal(id.position), prefix)));
     types.append(frame.link.plain(maker));
     const args = frame.link.tree.types.run(types);
-    const callee = frame.link.tree.expressions.add(new Specialize(binding, args));
+    const callee = frame.link.tree.addExpression(new Specialize(binding, args));
     const pointer = invoke0(frame.link.tree, callee);
     return load(frame.link.tree, pointer, false);
 }
@@ -255,7 +254,7 @@ export function constantLoan(
         requireLoanType(frame.link, row.type, type);
     }
     const home = frame.link.layout.bits.home(program, id);
-    if (home.same(homeKept)) {
+    if (home.same(homeKept) || (!confined && is<TextConstant>(row))) {
         if (confined) {
             const form = valueType(frame.link, type);
             const value = constantValue(frame.link, program, id);
@@ -283,7 +282,7 @@ export function inMemory(link: mut<Link>, name: Id<Binding>): ExpressionId {
     let types = new IdList<Type>();
     types.append(value);
     const run = link.tree.types.run(types);
-    const special = link.tree.expressions.add(new Specialize(callee, run));
+    const special = link.tree.addExpression(new Specialize(callee, run));
     return invoke0(link.tree, special);
 }
 
@@ -378,18 +377,12 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
 // Fieldwise construction bypasses every source initializer, including on device.
 export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Expression>): ExpressionId {
     let fields = new IdList<Expression>();
-    const whole = link.names.constructors.whole(type);
-    if (whole !== null) {
-        fields.append(whichConstructor(link, whole));
-    }
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const field = fieldAt(link.program, type, position);
         if (!field.content.owned()) {
             throw new Error("Expected a fieldwise value without a loan");
         }
-        const given = parts.at(position);
-        const value = whole === null ? packedInput(link, type, position, given) : given;
-        fields.append(whole === null ? named(link.tree, fieldName(link.program, type, field.name), value) : value);
+        fields.append(fieldInput(link, type, position, parts.at(position)));
     }
     return newObject(link, type, move(fields));
 }

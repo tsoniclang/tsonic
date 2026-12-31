@@ -7,7 +7,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { CallRule, RulesId } from "../../source/external.js";
 import { categoryHandle, roleGpuAt, roleGpuLaunch } from "../../source/facts.js";
@@ -30,7 +30,7 @@ import {
 import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import type { Headers } from "../contracts/completed.js";
+import { type Headers, NativeLenders } from "../contracts/completed.js";
 import { uniformField } from "../inputs/categories.js";
 import { resultPlaces } from "../relations/places.js";
 import { CallableHeader, ClassHeader, FieldHeader, type Place } from "../types/publication.js";
@@ -164,6 +164,9 @@ class Search {
     answer: Callbacks;
     // The work query follows only the contents of a result. A callable signature is not a contained value.
     private work: boolean | null;
+    // Only the complete external source search collects hidden lenders.
+    private lenders: NativeLenders | null;
+    private output: TypeId | null;
 
     constructor() {
         this.known = new PairIndex();
@@ -171,6 +174,8 @@ class Search {
         this.pending = createList<Part>();
         this.answer = new Callbacks();
         this.work = null;
+        this.output = null;
+        this.lenders = null;
     }
 
     private add(this: mut<Search>, owner: uint32, type: TypeId, way: Way): void {
@@ -202,6 +207,8 @@ class Search {
             const field = headers.at(bindings.fieldAt(declaration, at));
             if (is<FieldHeader>(field)) {
                 this.place(position, field.type, given, field.access);
+            } else if (this.lenders !== null) {
+                this.answer.open = true;
             }
         }
         return position;
@@ -211,6 +218,16 @@ class Search {
         const types = headers.types();
         const declaration = types.nominalOwner(part.type);
         const header = headers.at(declaration);
+        if (this.lenders !== null) {
+            if (!is<ClassHeader>(header)) {
+                this.answer.open = true;
+                return;
+            }
+            if (header.rule !== null) {
+                const output = this.output;
+                this.record(declaration, output);
+            }
+        }
         // What is in a handle belongs to the library.
         const rule = is<ClassHeader>(header) ? header.rule : null;
         if (rule !== null && rule.category.same(categoryHandle)) {
@@ -231,12 +248,26 @@ class Search {
         }
     }
 
-    private variable(this: mut<Search>, types: Types, part: Part): void {
+    private variable(this: mut<Search>, headers: Headers, part: Part): void {
+        const types = headers.types();
         const variable = types.variable(part.type);
         let owner = editRow(this.owners, part.owner);
         const declaration = owner.declaration;
         if (declaration === null || !declaration.same(variable.declaration)) {
-            if (types.arbitrary(part.type)) {
+            // A direct loan of the same parameter, such as the element of
+            // a list, does not show a hidden lender inside the element.
+            if (this.lenders !== null && !variable.asked) {
+                const source = headers.at(variable.declaration);
+                if (
+                    is<CallableHeader>(source) &&
+                    source.external !== null &&
+                    types.resultType(source.signature).same(part.type) &&
+                    !types.resultBinding(source.signature).access.value()
+                ) {
+                    return;
+                }
+            }
+            if (this.lenders !== null || types.arbitrary(part.type)) {
                 this.answer.open = true;
             }
             return;
@@ -274,6 +305,15 @@ class Search {
         const types = headers.types();
         const type = part.type;
         const kind = types.kind(type);
+        if (this.lenders !== null) {
+            if (kind.same(kindInterface) || kind.same(kindWildcard)) {
+                this.answer.open = true;
+                return;
+            }
+            if (kind.same(kindCallable)) {
+                return;
+            }
+        }
         if (this.work !== null) {
             if (produces(kind)) {
                 this.work = true;
@@ -289,7 +329,7 @@ class Search {
         } else if (kind.same(kindNominal)) {
             this.nominal(headers, bindings, part);
         } else if (kind.same(kindVariable)) {
-            this.variable(types, part);
+            this.variable(headers, part);
         } else if (kind.same(kindApplication) || kind.same(kindSelf) || kind.same(kindWildcard)) {
             this.answer.open = true;
         } else if (kind.same(kindUnion)) {
@@ -308,6 +348,94 @@ class Search {
                 this.add(part.owner, inner, part.way.inside());
             }
         }
+    }
+
+    beginLenders(this: mut<Search>): void {
+        this.lenders = new NativeLenders();
+    }
+
+    private record(this: mut<Search>, owner: DeclarationId | null, result: TypeId | null): void {
+        let index: mut<NativeLenders | null> = this.lenders;
+        if (index === null) {
+            throw new Error("Expected the external source search");
+        }
+        index.add(owner, result);
+    }
+
+    // Read every origin, including the ones carried in an aggregate.
+    // A free operation can lend its argument just as a method lends its receiver.
+    sources(
+        this: mut<Search>,
+        bindings: Bindings,
+        headers: Headers,
+        id: DeclarationId,
+        header: CallableHeader,
+        reports: mut<Reports>,
+    ): boolean {
+        const contract = header.external;
+        if (contract === null) {
+            return true;
+        }
+        const site = bindings.syntax().span(bindings.definition(id));
+        const types = headers.types();
+        const owner = bindings.parent(id);
+        const result = types.resultBinding(header.signature);
+        const rules = headers.rules(contract);
+        if (result.count() !== 0) {
+            // Seen sets belong to one result. The same source can lend several different types.
+            this.known = new PairIndex();
+            this.owners = createList<Owner>();
+            appendRow(this.owners, new Owner(null));
+            this.output = types.resultType(header.signature);
+        }
+        if (!reports.admitWork(chargeHeaders, result.count() + rules.parameterCount(), site)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < result.count(); i += 1) {
+            const input = result.at(i).parameter;
+            if (input !== null) {
+                // Only a loan can make this input place a source. Carried origins
+                // and retention remain independent of how the input was passed.
+                if (!types.parameterAccess(header.signature, input).owned()) {
+                    this.add(0, types.parameterType(header.signature, input), new Way(true, false));
+                }
+            } else {
+                const output = this.output;
+                this.record(owner, output);
+            }
+        }
+        for (let i: uint32 = 0; i < rules.parameterCount(); i += 1) {
+            if (rules.parameter(i).retained) {
+                if (owner !== null) {
+                    this.record(owner, null);
+                }
+                // This input can remain in a constructed owner. A returned element
+                // is not itself a source just because the container kept its replacement.
+                const output = types.resultType(header.signature);
+                if (types.kind(output).same(kindNominal)) {
+                    this.record(types.nominalOwner(output), null);
+                }
+                break;
+            }
+        }
+        if (!this.run(headers, bindings, site, reports)) {
+            return false;
+        }
+        if (this.answer.open) {
+            const output = this.output;
+            this.record(null, output);
+            this.answer.open = false;
+        }
+        return true;
+    }
+
+    publishLenders(this: owned<Search>, headers: mut<Headers>): void {
+        const index = move(this.lenders);
+        this.lenders = null;
+        if (index === null) {
+            throw new Error("Expected the external source search");
+        }
+        headers.publishLenders(move(index));
     }
 
     resultWork(
@@ -649,8 +777,8 @@ function positionLayout(bindings: Bindings, headers: Headers, type: TypeId): boo
         groups.same(global) &&
         threads !== null &&
         threads.same(global) &&
-        types.bounds.plainBound(types.nominalOwner(global), null) &&
-        types.bounds.plainBound(types.nominalOwner(grid), null) &&
+        types.bounds.plainClass(types.nominalOwner(global)) &&
+        types.bounds.plainClass(types.nominalOwner(grid)) &&
         coordinate(bindings, headers, global, 0, new Component("x", false)) &&
         coordinate(bindings, headers, global, 1, new Component("y", false)) &&
         coordinate(bindings, headers, global, 2, new Component("z", false)) &&
@@ -670,6 +798,8 @@ function launchGrid(bindings: Bindings, headers: Headers, signature: TypeId): bo
 
 // Every declaration without a body, once all classes have their fields. False if the work is refused.
 export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    let lenders = new Search();
+    lenders.beginLenders();
     const syntax = bindings.syntax();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
@@ -686,6 +816,9 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
         const contract = is<CallableHeader>(header) ? header.external : null;
         if (contract === null || !is<CallableHeader>(header)) {
             continue;
+        }
+        if (!lenders.sources(bindings, headers, id, header, reports)) {
+            return false;
         }
         const places = resultPlaces(bindings, headers, id, header.signature, reports);
         if (places === null) {
@@ -726,5 +859,6 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
             headers.completeRules(contract, effects.applied(effects.ends, reason, work));
         }
     }
+    move(lenders).publishLenders(headers);
     return true;
 }

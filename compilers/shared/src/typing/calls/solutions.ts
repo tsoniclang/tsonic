@@ -27,7 +27,7 @@ import { Inference } from "../inference/inference.js";
 import { silent } from "../inference/interfaces.js";
 import { LiteralInput, WrittenNumber } from "../values/literals.js";
 import type { Overloads } from "../inference/overloads.js";
-import { quotedInput, quotedNode } from "./quoting.js";
+import { namedQuote, quotedInput, quotedNode } from "./quoting.js";
 import { ArraySite, waiting } from "./waiting.js";
 
 // The array literal with this number.
@@ -90,7 +90,7 @@ export class Solution {
         }
         for (let index: uint32 = 0; index < this.invocation.quoted; index += 1) {
             const arrow = ungroup(context.bindings.syntax(), this.invocation.quotedArgument(context.bindings, index));
-            if (!resolveWritten(context, arrow, reports)) {
+            if (namedQuote(context, arrow) === null && !resolveWritten(context, arrow, reports)) {
                 sound = false;
             }
         }
@@ -212,9 +212,9 @@ export class Solution {
                 if (context.headers.types().kind(value.type).same(kindNever)) {
                     continue;
                 }
-                const site = context.bindings.syntax().span(node);
                 const wanted = solution.input(i);
-                if (silent(context, wanted, value.type, site, reports)) {
+                const subject = context.observed(rows, operand);
+                if (silent(context, wanted, subject, node, reports)) {
                     continue;
                 }
                 given = value.type;
@@ -263,7 +263,9 @@ export class Solution {
                 return false;
             }
             const node = invocation.quotedArgument(context.bindings, index);
-            if (solution.match(context, input.type, ungroup(context.bindings.syntax(), node), node, reports)) {
+            const named = namedQuote(context, node);
+            const given: TypeId | NodeId = named === null ? ungroup(context.bindings.syntax(), node) : named.type;
+            if (solution.match(context, input.type, given, node, reports)) {
                 continue;
             }
             if (!reports.stopped()) {
@@ -295,6 +297,9 @@ export class Solution {
         const node = this.invocation.call;
         const site = context.bindings.syntax().span(node);
         const bounds = solution.call.bounds(context, node, reports);
+        if (!solution.refresh(context, site, reports)) {
+            return false;
+        }
         while (!reports.stopped()) {
             let questions = createList<Question>();
             for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
@@ -373,6 +378,13 @@ export class Solution {
             inputs.append(this.invocation.place(context, call, i).type);
         }
         let solution = new Inference(context.headers.types(), call, move(inputs));
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+            const id = this.value(i);
+            if (id !== null && context.headers.types().open(rows.expressions.at(id).type)) {
+                const observed = context.observed(rows, id);
+                solution.observe(context.headers.editTypes(), i, observed);
+            }
+        }
         if (!this.evidence(context, rows, solution, false, reports) || !this.counted(context, solution, reports)) {
             return null;
         }
@@ -395,7 +407,7 @@ export class Solution {
         if (call.claims && !this.claims(context, rows, solution, reports)) {
             return null;
         }
-        const selected = solution.complete(context, this.invocation.call, reports);
+        const selected = solution.complete(context, rows, this.invocation.call, reports);
         if (selected === null) {
             return null;
         }

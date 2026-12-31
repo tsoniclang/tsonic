@@ -1,7 +1,18 @@
 /** [lld]
  * Owns: The third walk, for bodies with a suspension. The per-operation heads extend only as far as a recorded
  *   crossing. A missing head means an empty chain. The walk finds values that live across one, and a suspension while
- *   the body is being closed
+ *   the body is being closed.
+ *
+ * On a target whose AsyncSequence end can wait, check a permitted wait
+ * at the end itself, even in a body with no explicit wait. Follow each
+ * reachable guard outcome in release order. Earlier ends have run and
+ * the current duty is consumed. Preserve pending results, errors,
+ * replacements, later ends and their backing on success and failure.
+ * As at an explicit wait, count every combination of possible flags at the end, even when different arms set them.
+ * A live MustNotSuspend value here gives SUSPEND03. A skipped end,
+ * active close or an immediate protocol adds no crossing.
+ * Implicit end crossings check the same backing and follow later reads. They never add
+ * survivors to explicit frames or change the suspension classification of a body.
  * Excludes: Loans
  */
 
@@ -104,7 +115,13 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         design();
     }
 
-    leave(this: mut<Suspension>, facts: Facts<Slot, Mark>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(
+        this: mut<Suspension>,
+        facts: mut<Facts<Slot, Mark>>,
+        scope: ScopeId,
+        edge: Edge,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 

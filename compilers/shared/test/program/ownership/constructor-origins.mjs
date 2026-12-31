@@ -15,7 +15,7 @@ const fields = `
     }
 `;
 
-export function checkConstructorOrigins(check, accepted) {
+function suppliedOrigins(check, accepted) {
     test("a field can have no loans for one supplied constructor and a nested loan for another", () => {
         accepted(
             check({
@@ -50,19 +50,22 @@ export function checkConstructorOrigins(check, accepted) {
             }
         `;
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
             [["LOAN02", "ref.item.x"]],
         );
     });
+}
 
+export function checkConstructorOrigins(check, accepted) {
+    suppliedOrigins(check, accepted);
     function source(text, code, site) {
         const result = check({ "entry.ts": text });
         if (!code) {
             return accepted(result);
         }
-        assert.equal(result.program, null, text);
+        assert.equal(result.assembly, null, text);
         assert.deepEqual(
             result.diagnostics.map(d => d.code),
             [code],
@@ -109,6 +112,43 @@ export function checkConstructorOrigins(check, accepted) {
             "ORIGIN02",
             "() => a",
         );
+    });
+
+    test("a field with no source requires an independent callback through a constructor and a list", () => {
+        const fixed = `type Read = () => string;
+            class Reader {
+                readonly read: origins<Read, never>;
+                constructor(f: owned<Read>) { this.read = move(f); }
+            }
+            function install(items: mut<Reader[]>, f: owned<Read>): void {
+                items.push(new Reader(move(f)));
+            }
+            function take(items: mut<Reader[]>): origins<Reader, never> { return items.remove(0); }
+            export function run(word: string): string {
+                let items: Reader[] = [];
+                install(items, () => "ready");
+                return take(items).read();
+            }`;
+        source(fixed);
+        source(fixed.replace('() => "ready"', "() => word"), "ORIGIN02");
+        source(fixed.replace("origins<Read, never>", "origins<Read, f>"), "ORIGIN02");
+    });
+
+    test("a pooled loan of another field is not a loan of a guaranteed independent field", () => {
+        const text = `type Read = () => string;
+            class Pair {
+                fixed: origins<Read, never>;
+                other: origins<Read, other>;
+                constructor(other: owned<Read>) { this.fixed = () => "fixed"; this.other = move(other); }
+            }
+            export function take(items: mut<Pair[]>): origins<Read, never> {
+                let item = items.remove(0);
+                const answer = move(item.fixed);
+                item.fixed = () => "restored";
+                return move(answer);
+            }`;
+        source(text);
+        source(text.replaceAll("item.fixed", "item.other"), "ORIGIN02");
     });
 
     test("empty origins also apply to a loan in a closed type argument", () => {

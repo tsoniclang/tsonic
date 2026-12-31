@@ -30,8 +30,8 @@ function admitted(tickets: Set<uint32>, number: uint32): boolean {
 
 export function allowed(number: uint32): boolean {
     let tickets = new Set<uint32>();
-    tickets.push(12);
-    tickets.push(15);
+    tickets.insert(12);
+    tickets.insert(15);
     return admitted(tickets, number);
 }
 ```
@@ -57,11 +57,11 @@ A [for…of loop](../functions/for-of.md) visits each key once in insertion orde
 ```ts {file="stops.ts" call="route()" gives='"Pier, Market"'}
 export function route(): string {
     let stops = new Set<string>();
-    stops.push("Market");
-    stops.push("Pier");
-    stops.push("Pier");
+    stops.insert("Market");
+    stops.insert("Pier");
+    stops.insert("Pier");
     stops.remove("Market");
-    stops.push("Market");
+    stops.insert("Market");
 
     let result: string[] = [];
     for (const name of stops) { result.push(name); }

@@ -1,25 +1,29 @@
-import { resultType, scalarInput } from "../../layout/loan.js";
+import { resultType, scalarInput, storedInput } from "../../layout/loan.js";
+import { armType } from "../../layout/shape.js";
+import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey } from "@core/storage/key";
+import type { DispatchRequest } from "../../layout/requirements.js";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Alternatives } from "../../layout/view.js";
 import { Dispatch, Receiver } from "../../tree/tree.js";
-import { mode, parameter } from "../slots/variable.js";
+import { mode, parameter } from "../frame/bindings.js";
 
 export function delivery(
     program: Program,
     layout: mut<Layout>,
     choices: Alternatives,
-    type: uint32,
+    request: DispatchRequest,
     slot: uint32,
 ): Dispatch | null {
+    const type = request.type;
     const signature = choices.requirement(program, type, slot);
     let result = layout.select(program, signature.result);
     if (result === null) {
         return null;
     }
-    result = resultType(result, signature.content.read(), signature.content.owned(), false);
+    result = resultType(result, signature.content.read(), signature.content.owned(), request.descriptor);
     let row = new Dispatch(type, result);
     row.slot = slot;
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
@@ -34,8 +38,9 @@ export function delivery(
     if (!choices.deliveries.containsKey(type)) {
         return move(row);
     }
-    for (const index of choices.deliveries[type]) {
-        const item = program.delivery(new Id<DeliveryKey>(index));
+    // The receiver keeps the original tag even when the request is for a wider view.
+    for (const tag of choices.deliveries[type]) {
+        const item = program.delivery(new Id<DeliveryKey>(tag));
         const id = program.at(item.functions, slot);
         const own = program.instance(id).signature;
         const first = program.input(program.at(own.inputs, 0));
@@ -43,8 +48,14 @@ export function delivery(
         if (concrete === null) {
             return null;
         }
-        row.receivers.push(new Receiver(index, concrete, mode(first.content, concrete.interior)));
-        row.targets.push(id.position);
+        row.receivers.push(new Receiver(tag, concrete, mode(first.content, concrete.interior)));
+        const method = choices.selected.facts.bodies.instance(id);
+        row.targets.push(method);
+        const body = choices.selected.body(method, new Host());
+        const receiver = body.signature.receiver;
+        if (receiver !== null && storedInput(body, receiver, armType(layout.shapes, item.concrete))) {
+            row.receiversKept.insert(method);
+        }
     }
     return move(row);
 }

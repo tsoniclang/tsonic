@@ -74,7 +74,7 @@ class Probe
         list.Add(1);
         ListBlock<int,Value> next = default;
         next.Add(2);
-        try { list.Set(next.Take()); throw new Exception("missing failure"); }
+        try { try { list.End(); } finally { list = next.Take(); } throw new Exception("missing failure"); }
         catch (Fault error) when (error.Message == "1") {}
         if (next.HasStorage || list.Count() != 1 || list.Element(0) != 2) { throw new Exception("transfer"); }
         list.End();

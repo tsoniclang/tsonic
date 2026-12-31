@@ -24,6 +24,7 @@
   "devDependencies": {
     "@tsonic/host": "file:../shared",
     "@tsonic/javascript": "file:../js",
-    "@tsonic/node-js": "file:../../libs/modules/node/js"
+    "@tsonic/node-js": "file:../../libs/modules/node/js",
+    "@tsonic/platform-js": "file:../../libs/platform/js"
   }
 }

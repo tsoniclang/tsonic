@@ -3,7 +3,8 @@ import { Assembly } from "./packages/assemblies";
 import { Item } from "./links";
 import { Spellings } from "./packages/identity";
 
-export function head(source: Assembly, path: string, names: Spellings): Item {
+/** [lld] ownership is the evidence of an end, recorded for every type. Only Tsonic.Native.Owner turns the head into an owner. */
+export function head(source: Assembly, path: string, names: Spellings, ownership: string): Item {
     design();
 }
 

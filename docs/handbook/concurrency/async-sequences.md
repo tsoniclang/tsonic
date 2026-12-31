@@ -10,11 +10,11 @@ An `async function*` can both wait for work with `await` and deliver an item wit
 
 ```ts {file="readings.ts" call="await peak()" gives="21"}
 import { AsyncSequence } from "lang:sequences";
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function* readings(): AsyncSequence<int32> {
     yield 18;
-    await schedulerWait(1);
+    await wait(1);
     yield 21;
 }
 
@@ -119,12 +119,12 @@ Here the caller needs three names. The source has four, then an error. Filling t
 
 ```ts {file="page.ts" call='[await page(3), await page(5)]' gives='["Ana, Raj, Li", "Ana, Raj, Li, Dan (Lost connection)"]'}
 import { AsyncSequence } from "lang:sequences";
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function* names(): AsyncSequence<string> {
     yield "Ana";
     yield "Raj";
-    await schedulerWait(1);
+    await wait(1);
     yield "Li";
     yield "Dan";
     throw new Error("Lost connection");

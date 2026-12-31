@@ -60,8 +60,8 @@ export class OutputModules {
         }
         // A structural alias has no generated type of its own. Keep its messages with the source module.
         let aliases = new IdList<Attribute>();
-        for (let i: uint32 = 0; i < rowCount(order.selection.attributes); i += 1) {
-            const id = rowAt(order.selection.attributes, i);
+        for (let i: uint32 = 0; i < rowCount(order.selection.facts.attributes); i += 1) {
+            const id = rowAt(order.selection.facts.attributes, i);
             const row = program.attributes.at(id);
             const marker = row.core;
             if (marker === null || !marker.same(attrDeprecated)) {
@@ -103,7 +103,7 @@ export class OutputModules {
 
     private members(this: mut<OutputModules>, program: Program, order: OutputOrder): void {
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
-            if (!order.selection.index.body(i)) {
+            if (!order.selection.facts.index.body(i)) {
                 continue;
             }
             const id = new Id<InstanceKey>(i);

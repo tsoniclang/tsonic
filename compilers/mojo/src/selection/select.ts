@@ -1,4 +1,3 @@
-// LLD 10. Match each reached external and callback once before emission.
 import { Id } from "@base/identity/id";
 import type { ExternalId, ExternalKey } from "@core/storage/key";
 import { is, move, type mut, type uint32 } from "@platform/core";
@@ -14,6 +13,8 @@ import type { TypeRow } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 import type { OutputOrder } from "./exports.js";
 import { Edge, FunctionLinks, type SuppliedLinks } from "./links.js";
+
+// LLD 10. Match each reached external and callback once before emission.
 
 function bindCallbacks(
     program: Program,
@@ -94,7 +95,7 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
     let result = new FunctionLinks(program, supplied);
     let next: uint32 = 0;
     for (let i: uint32 = 0; i < order.providers.count(); i += 1) {
-        const use = rowAt(order.selection.demand, order.providers.at(i));
+        const use = rowAt(order.selection.facts.demand, order.providers.at(i));
         const key = use.subject;
         if (is<Id<TypeRow>>(key)) {
             const problem = result.selectType(program, supplied, key);

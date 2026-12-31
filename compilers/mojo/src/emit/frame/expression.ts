@@ -19,6 +19,7 @@ import { IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js
 import type { BinaryOperator, UnaryOperator } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
+import { operatorIs, operatorIsNot, operatorNot } from "../../tree/operator.js";
 
 export type ExpressionId = Id<Expression>;
 
@@ -29,13 +30,13 @@ export function temporaryName(tree: Tree, value: ExpressionId): boolean {
 }
 
 export function reference(tree: mut<Tree>, binding: Id<Binding>): ExpressionId {
-    return tree.expressions.add(new Reference(binding));
+    return tree.addExpression(new Reference(binding));
 }
 export function text(tree: mut<Tree>, value: string): ExpressionId {
-    return tree.expressions.add(new TextLiteral(value));
+    return tree.addExpression(new TextLiteral(value));
 }
 export function truth(tree: mut<Tree>, value: boolean): ExpressionId {
-    return tree.expressions.add(new TruthLiteral(value));
+    return tree.addExpression(new TruthLiteral(value));
 }
 
 export function binary(
@@ -44,16 +45,31 @@ export function binary(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId {
-    return tree.expressions.add(new Binary(operator, left, right));
+    return tree.addExpression(new Binary(operator, left, right));
+}
+
+// The opposite of a condition, without a second `not`.
+export function negated(tree: mut<Tree>, operand: ExpressionId): ExpressionId {
+    const row = tree.expressions.at(operand);
+    if (is<Unary>(row) && row.operator.same(operatorNot)) {
+        return row.operand;
+    }
+    if (is<Binary>(row) && (row.operator.same(operatorIs) || row.operator.same(operatorIsNot))) {
+        const opposite = row.operator.same(operatorIs) ? operatorIsNot : operatorIs;
+        const left = row.left;
+        const right = row.right;
+        return binary(tree, opposite, left, right);
+    }
+    return unary(tree, operatorNot, operand);
 }
 
 export function unary(tree: mut<Tree>, operator: UnaryOperator, operand: ExpressionId): ExpressionId {
-    return tree.expressions.add(new Unary(operator, operand));
+    return tree.addExpression(new Unary(operator, operand));
 }
 
 export function invoke(tree: mut<Tree>, callee: ExpressionId, inputs: IdList<Expression>): ExpressionId {
     const run = tree.expressions.run(inputs);
-    return tree.expressions.add(new Invoke(callee, run, false));
+    return tree.addExpression(new Invoke(callee, run, false));
 }
 
 export function invoke1(tree: mut<Tree>, callee: ExpressionId, input: ExpressionId): ExpressionId {
@@ -94,28 +110,35 @@ export function invoke3(
 }
 
 export function integer(tree: mut<Tree>, value: uint32): ExpressionId {
-    return tree.expressions.add(new IntegerLiteral(0, value, false));
+    return tree.addExpression(new IntegerLiteral(0, value, false));
 }
 export function member(tree: mut<Tree>, value: ExpressionId, name: string): ExpressionId {
-    return tree.expressions.add(new Member(value, name, null));
+    return tree.addExpression(new Member(value, name, null));
 }
 export function load(tree: mut<Tree>, pointer: ExpressionId, change: boolean | null): ExpressionId {
-    return tree.expressions.add(new Load(pointer, change));
+    return tree.addExpression(new Load(pointer, change));
 }
 export function take(tree: mut<Tree>, place: ExpressionId): ExpressionId {
-    return tree.expressions.add(new Take(place));
+    return tree.addExpression(new Take(place));
 }
 export function named(tree: mut<Tree>, name: string, value: ExpressionId): ExpressionId {
-    return tree.expressions.add(new Named(name, value));
+    return tree.addExpression(new Named(name, value));
 }
 export function typeValue(tree: mut<Tree>, type: Id<Type>): ExpressionId {
-    return tree.expressions.add(new TypeValue(type));
+    return tree.addExpression(new TypeValue(type));
 }
 
 // `value.name()`
 export function method0(tree: mut<Tree>, value: ExpressionId, name: string): ExpressionId {
     const callee = member(tree, value, name);
     return invoke0(tree, callee);
+}
+
+// `value.name()`, a method of the runtime that shows a place inside `value`.
+export function shown(tree: mut<Tree>, value: ExpressionId, name: string): ExpressionId {
+    const callee = member(tree, value, name);
+    const run = tree.expressions.run(new IdList<Expression>());
+    return tree.addExpression(new Invoke(callee, run, true));
 }
 
 export function method1(tree: mut<Tree>, value: ExpressionId, name: string, input: ExpressionId): ExpressionId {
@@ -126,7 +149,7 @@ export function method1(tree: mut<Tree>, value: ExpressionId, name: string, inpu
 // [a, b]
 export function list(tree: mut<Tree>, items: IdList<Expression>): ExpressionId {
     const run = tree.expressions.run(items);
-    return tree.expressions.add(new ListLiteral(run));
+    return tree.addExpression(new ListLiteral(run));
 }
 
 export function method2(

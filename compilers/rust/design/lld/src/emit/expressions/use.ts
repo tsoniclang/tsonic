@@ -1,0 +1,27 @@
+/** [lld]
+ * Owns: The observation of a place and the consumption of a value at its use.
+ * Excludes: The selection of the place itself.
+ */
+
+import { design } from "../../../design.js";
+import { Point } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { Use } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep an owned save intact until delivery. For a direct mutable read without a place use wholeBacking to mark an owned root mutable. Respect the receiving mode of an unsaved copy and retain any saved observation before addressing it. */
+export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Observe, convert, save and hand off one evaluated use, each at its own event. With an owner the caller continues that event itself. */
+export function finishUse(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    child: ExpressionId | null,
+    owner: Point | null,
+): ExpressionId | null {
+    design();
+}

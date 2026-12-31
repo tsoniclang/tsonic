@@ -8,35 +8,43 @@ import { refusedSignatures, signatures } from "../../support/signatures.mjs";
 
 // The cases and their runner belong to the repository of the shared compiler.
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
-const { calledCases, runCalls } = await load("runner.mjs");
+const { calledCases, part, runCalls } = await load("runner.mjs");
 const { checkForms } = await load("evidence/check.mjs");
 
 test("the output of every shared case gives the results of its calls", async context => {
-    const cases = await calledCases();
+    const every = await calledCases();
     const warnings = new Map([
-        ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:22: warning: Try double"]],
+        // The source overwrites both initial functions before calling the replacements.
+        [
+            "records/part-calls:an-assignment",
+            [
+                "app/entry.mojo:6:9: warning: assignment to 'a' was never used; assign to '_' instead?",
+                "app/entry.mojo:7:9: warning: assignment to 'b' was never used; assign to '_' instead?",
+            ],
+        ],
+        ["modules/attributes/places:stacked-generic", ["app/entry.mojo:4:12: warning: Try double"]],
         [
             "modules/attributes/places:members-and-constructor",
             [
-                "app/entry.mojo:14:14: warning: Use Counter",
-                "app/entry.mojo:14:20: warning: Use Counter",
-                "app/entry.mojo:14:23: warning: use create",
-                "app/entry.mojo:15:22: warning: read",
-                "app/entry.mojo:21:15: warning: Use Counter",
+                "app/entry.mojo:23:14: warning: Use Counter",
+                "app/entry.mojo:23:20: warning: Use Counter",
+                "app/entry.mojo:23:23: warning: use create",
+                "app/entry.mojo:24:15: warning: read",
             ],
         ],
     ]);
     for (const name of warnings.keys()) {
         assert.ok(
-            cases.some(row => row.name === name),
+            every.some(row => row.name === name),
             name,
         );
     }
+    const cases = part(every);
     const { ran, wrong } = await runCalls(compiler(), cases, { runAll: rows => runAll(rows, warnings) });
     context.diagnostic(ran + " cases ran");
     assert.equal(wrong.length, 0, wrong.map(text => JSON.stringify(text) + ",").join("\n"));
     assert.equal(ran, cases.length);
-    context.diagnostic(checkForms(cases));
+    context.diagnostic(checkForms(every));
 });
 
 test("tasks and sequences end with their owners on Mojo", async context => {
@@ -70,7 +78,7 @@ test("every accepted case with an entry has an output, and Mojo accepts those th
     const wrong = [],
         rows = [],
         counts = { emitted: 0, "without an entry": 0, "with links that stand in": 0 };
-    for await (const { name, projects, hold, linked, failed } of emittedCases()) {
+    for await (const { name, projects, hold, linked, failed } of emittedCases("", part)) {
         if (failed !== undefined) {
             wrong.push(name + ": " + failed);
             continue;
@@ -318,15 +326,14 @@ test("a branch inside nested loops resumes with both counters and the accumulate
     ];
     const { projects } = projectsOf({ source, library: true, turn: true, accepted: ["run"] });
     const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
-    for (const field of ["total", "outer", "inner"]) {
-        assert.match(text, new RegExp("var " + field + ": Keep\\[Int32\\]"));
-    }
-    const waits = [...text.matchAll(/if waits\(\w+\.base\.head, (\d+)\):\s+return stepwaits/g)].map(match => match[1]);
-    assert.equal(new Set(waits).size, 2);
-    assert.equal(waits.length, 2);
-    for (const point of waits) {
-        assert.match(text, new RegExp("resume == " + point + "\\b"));
-    }
+    const frame = text.match(/struct run_frame\(Suspended\):[\s\S]*?\n\n\n/)?.[0] ?? "";
+    // The three counters live over a wait, and each is a plain field.
+    assert.equal([...frame.matchAll(/^    var local_\d+: Int32$/gm)].length, 3);
+    const waits = [...frame.matchAll(/\.attach\(self\.base\.head, (\d+), [^\n]*return stepwaits/g)].map(
+        match => match[1],
+    );
+    assert.deepEqual(waits, ["1", "2"]);
+    assert.match(frame, /if self\.base\.head\.state == 1 or \w+:/);
     const calls = [{ call: "run", gives: 42 }];
     const row = { name: "nested loops", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
     const { ran, wrong } = await runCalls(compiler(), [row], { runAll });
@@ -336,7 +343,7 @@ test("a branch inside nested loops resumes with both counters and the accumulate
 
 test("a spare element keeps the address computed before the next argument", async () => {
     const source = [
-        'function read(s: string, n: uint32): uint32 { return (s === "a" ? 1 : 4) + n; }',
+        'function read(s: string, n: uint32): uint32 { const k: uint32 = s === "a" ? 1 : 4; return k + n; }',
         "function shift(i: mut<uint32>): uint32 { i += 1; return i; }",
         "function index(i: uint32): uint32 { return i; }",
         "export function run(xs: string[], i: uint32): uint32 {",
@@ -346,10 +353,10 @@ test("a spare element keeps the address computed before the next argument", asyn
     ].join("\n");
     const { projects } = projectsOf({ source, accepted: ["run"], library: true });
     const text = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
-    // The index and the address it selects must both be ready before shift mutates j.
+    // The index is taken and checked before shift changes j. No call changes the list, so the element is read at the call.
     assert.match(
         text,
-        /var (\w+): UInt32 = index\(\w+\)\s+var (\w+): [^\n]*checkedelement\(viewlist\(xs\), \1,[^\n]*\s+ref (\w+) = \2\[\]\s+.*read.*\(\3, shift\(j\)\)/,
+        /var (\w+): UInt32 = index\(\w+\)\s[\s\S]*checkindex\(\1, [\s\S]*var (\w+): UInt32 = shift\(j\)\s[^\n]*`read`\(xs\[\1\], \2\)/,
     );
     assert.doesNotMatch(text, /var \w+: String =/);
     const calls = [{ call: "run", with: [["a", "long"], 0], gives: 2 }];

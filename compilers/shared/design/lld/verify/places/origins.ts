@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: What a written value may depend on: ORIGIN02
+ * Data and work: A field promising no loans also excludes hidden loans.
+ *   Require independence at the source of an opaque input through the
+ *   ordinary retention check. A direct loan has no such discharge.
  * Excludes: Inference of origins in a signature
  */
 
@@ -16,6 +19,11 @@ export class Origins {
         design();
     }
 
+    /** [lld]
+     * Reject a store into a borrowed value if the loan or a cell on the way
+     * comes from that same borrowed container. Compare the nearest enclosing
+     * dereferences. Keep unrelated external backing and return checks distinct.
+     */
     admits(ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Admission {
         design();
     }

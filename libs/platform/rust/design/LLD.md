@@ -28,11 +28,15 @@ Use `std::primitive::f64` operations in `src/math.ts`. Preserve argument
 order for atan2, signed zeros, infinities and NaNs. Use ln, ln_1p and
 exp_m1 directly. No policy for Math belongs here.
 
-In `src/clock.ts` read a normalized seconds and nanoseconds pair from
-the real-time Unix clock or the one stable monotonic clock. Reject a
-fraction outside 0 through 999999999 and an out-of-range signed result.
-For negative seconds, combine the fraction with the preceding second
-before subtraction so the minimum representable result is valid.
+Bind `src/clock.ts` to the Rust clock in `src/native/clock.rs`.
+Read wall time with SystemTime on either side of UNIX_EPOCH. Apply the
+sign to the full nanosecond magnitude before checking the int64 range,
+including its negative endpoint. Measure elapsed time from one shared
+Instant origin initialized before the first interval reading. Use the
+same origin on all threads and for every deadline. The absolute origin
+of a monotonic interval is private. Preserve the overflow failure.
+Check both signs, the signed limits and a pair of elapsed readings.
+
 In `src/diagnostics.ts` use the executing target's forced backtrace.
 Return the complete native display text as a single string. Formatting
 and placement in a console record belong to the caller. Do not send a
@@ -145,8 +149,35 @@ The native `Executor` in `src/native/loop.rs` may clone its existing
 `Rc` to retain the caller's slot table across a Rust suspension. Every
 reference sees the same entries on the same thread. The source owner
 remains noncopyable. Only the driver closes it, once, after retirement.
+A reservation of a thread or an executor publishes one cleanup job that
+takes the executor as its one input. Closing an executor passes that
+executor to each job after it refuses new initializations. The end of a
+thread passes a new unused executor, which a job of a thread never reads.
 Check that a native clone sees a slot published through the original
 and that a single close retires that slot once.
+
+Each reserve overload derives the key from the closed allocation type.
+Only the private binding takes a numeric key. Check the typed cell for
+vacancy before publication in any scope.
+The native process table checks the Rust type of every published
+allocation under its language type key. It accepts only Send + Sync
+process roots. Keep local entries inside the actual thread or executor
+table. Hold the reserved typed cell until publication or rollback. Never
+recover an allocation by casting an untyped pointer. Retire detached
+jobs once in reverse order after releasing the table borrow.
+
+Lock.enter returns a Grant borrowing that exact Lock. The grant alone
+holds the standard mutex guard. The lock has no stored grant. Move the
+guard into the condition wait and restore it before returning, including
+poison recovery. Keep the holder marker clear while unlocked. A failed
+identity check retains the guard. Before taking the guard, resolve the
+lock identity under its grant. Reuse an installed number even when the
+process sequence has reached its last value. If no new number remains,
+return a failure without changing the grant or enrolling the waiter.
+Only Drop releases the acquisition, on the acquiring thread. When the
+guard is present, clear the holder under the lock and set the option
+to None in place. Avoid moving the guard out to end it. Mark the drop
+method inline across the provider crate boundary.
 
 For the scalar credential queries call the matching libc getuid,
 geteuid, getgid or getegid from a safe Tsonic function. Each accepts
@@ -191,10 +222,6 @@ inside the typed function with its exact arguments. No pointer is
 retained. On the documented failure return capture last_os_error
 immediately and throw that native error. Preserve kind and number.
 
-* clock_gettime writes one initialized timespec. Both fields are
-  integers and zero is valid on both targets. Construct the native
-  value with zeroed before passing its exclusive loan. Use CLOCK_REALTIME
-  for epoch time, CLOCK_MONOTONIC for intervals. Check §2 bounds.
 * kill takes an exact pid and signal including zero. Return true on
   success. A failed call is an error. Keep user validation in common.
 * setuid, seteuid, setgid and setegid each receive one numeric identity.
@@ -222,7 +249,7 @@ See [transfers and borrowed descriptors](descriptors.md#12-transfers) for §§12
 
 ## N1. Network records and name service
 
-Use the data of common/LLD-network.md §6.3 in src/network/types.ts.
+Use the data of libs/common/design/LLD-network.md §6.3 in src/network/types.ts.
 The platform has no dependency on common. Keep the representation in
 one place per selected supplier. The immutable options carry no policy.
 Packet carries its sender and the count written into the caller’s byte slice.
@@ -375,7 +402,7 @@ the pointer design. Check that the handle is neither Send nor Sync.
 
 ## W1. Filesystem notifications
 
-Use the ownership described in common/LLD.md, Filesystem watch ownership.
+Use the ownership described in libs/common/design/LLD.md, Filesystem watch ownership.
 In common/src/fs/source.rust.ts the public port owns the one nonblocking notification
 descriptor. Keep the registration index behind a mutex in Watch. Hold a
 lease on the port throughout a poll. Open every descriptor into a File
@@ -619,7 +646,7 @@ resource queries. Other native classes require their own justification.
 
 ## S4. Signal subscriptions
 
-The sole handwritten module is `platform-rust/src/native.rs`. The signal
+The signal handler lives in `libs/platform/rust/src/native/native.rs`. The signal
 functions install and restore a disposition. The C handler can
 interrupt any thread. Save and restore errno. Use a checked slot lookup,
 an acquire load and one nonblocking one-byte write. Never allocate, lock,
@@ -666,8 +693,8 @@ prior read lease after reinstallation, without disturbing the new owner.
 
 ### S2.1. Descriptor and account imports
 
-Select poll with an explicit system branch before checking the count
-type. Pass nfds_t as uint64 on Linux and uint32 on Darwin. Each
+Use the single platform wait in native/descriptor.rs. Convert the row count
+to the selected libc nfds_t without truncation. Each
 setgroups call takes the slice beginning at zero. Both calls preserve
 the empty list. Keep all passwd and group pointer outputs in the
 dedicated system/accounts module. Import this module last in process.ts
@@ -686,8 +713,8 @@ fails before any observation or mutation of the OS.
 
 ### S4.2. Resolve the signal module
 
-Import `../native` from process/signals.ts. Re-export Previous, install
-and restore from `./native.rs` in src/native.ts. Read the crate through
+Import `../native` from process/signals.ts. In src/native.ts, re-export Previous
+and bind install and restore from `./native/lib.rs`. Read the crate through
 the ordinary Rust reader. Install
 takes two int32 values and returns Previous. This opaque owner holds
 the exact libc sigaction, including private fields. Store it once in
@@ -697,11 +724,11 @@ with their native OS error. Neither re-enters Tsonic. The serialized
 caller owns the checks and lifetimes of §S4. Expose only the two functions and the opaque
 type to rustdoc. Keep the handler private and its bytes unchanged.
 
-Make src/native.rs the library root of the platform_rust crate. Its
+Use src/native/lib.rs as the library root of the platform_rust crate. Its
 Cargo.toml selects the 2024 edition and libc 0.2. Ship the manifest
 and the offline Cargo.lock with the package. The rule on the Tsonic
 prepare wrapper states the spawn condition. Check the 61 lines and the approved
-digest at the crate root. No extra native module. Check offline build,
+digest of src/native/native.rs. No extra native module for signals. Check offline build,
 the inventory and selection of install, restore and prepare by the writer.
 
 ### S2.3. Operation selection and nullable OS errors
@@ -1144,8 +1171,7 @@ Never use unsafe to discard the reader's failure or reentry facts.
 
 #### S2.11.2. System-specific worker declarations
 
-Use the selected libc widths of clockid_t, nfds_t and the resource
-selector. Pass RLIMIT_AS directly to getrlimit on both systems. Keep
+Use the selected libc width of the resource selector. Pass RLIMIT_AS directly to getrlimit on both systems. Keep
 the fixed-system choices at the calls whose names differ. Require each
 active name and explicit re-export. Omit only imports whose uses the
 shared system choice has proved inactive.
@@ -1253,3 +1279,10 @@ and failure. A failure of endthread supersedes the job failure just as
 a failing finally does. Preserve that result in the existing join handle.
 The generated adapter owns the rejection path of a failed spawn.
 Test a successful job and a failing job with a failing slot retirement.
+
+A job of the pool reports nothing. Its caller has gone on, and the
+completion callback inside the job takes the result and the error of the
+work. The binding still admits a job that fails, because a checked void
+function can fail. Such a failure has no receiver. The worker panics with
+its text inside `tsonic_runtime::native`, which aborts the process. No
+program and no driver may rely on it.

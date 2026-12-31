@@ -1,3 +1,4 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { resourceTarget } from "../../../src/lowering/expressions/resources.js";
 import { ResourceCall } from "../../../src/typing/rows/expressions.js";
 import { OrderChoice, relaxed } from "../../../src/types/builtins/orders.js";
@@ -102,7 +103,7 @@ const type = new Id<TypeRow>(0);
 const other = new Id<TypeRow>(1);
 
 function operands(): BodyRows {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.places.add(new Place(left, new Run<Step, BodyPool>(0, 0), type));
     rows.places.add(new Place(right, new Run<Step, BodyPool>(0, 0), type));
     return move(rows);
@@ -202,10 +203,10 @@ function control(rows: mut<BodyRows>): boolean {
     const loop = new Id<LoopMark>(0);
     const input = rows.taken.add(right);
     const args = rows.pool.single(input);
-    const chosen = new ValueTarget(left, null, true);
+    const chosen = new ValueTarget(left, null, mutablePassing);
     const call = new Call(result, chosen, args);
     return (
-        chosen.exclusive &&
+        chosen.mode.mutable() &&
         matches(rows, call, 2, true) &&
         matches(rows, new Scope(new Id<ScopeMark>(1), body), 0, false) &&
         matches(rows, new Choose(a, body, body), 1, false) &&
@@ -256,7 +257,7 @@ export function pathInputs(): boolean {
 }
 
 function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | null, z: PassingMode | null): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     let ids = new IdList<Taken>();
     if (x !== null) {
         ids.append(rows.taken.add(left));
@@ -395,14 +396,15 @@ export function indexedUses(): boolean {
     const steps = rows.pool.run(path);
     const nested = rows.places.add(new Place(left, steps, type));
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    const write = rows.operations.add(new OperationRow(origin, new Write(nested, second, null)));
+    const write = proofOperation(rows, new OperationRow(origin, new Write(nested, second, null)));
     const arg = rows.taken.add(second);
     const args = rows.pool.single(arg);
-    const call = rows.operations.add(
-        new OperationRow(origin, new Call(result, new ValueTarget(left, null, false), args)),
+    const call = proofOperation(
+        rows,
+        new OperationRow(origin, new Call(result, new ValueTarget(left, null, readPassing), args)),
     );
     const empty = new Run<Slot, BodyPool>(0, 0);
-    const body = new Body(move(rows), empty, empty, null, new Block(0, 0));
+    const body = proofBody(move(rows), empty, empty, null, new Block(0, 0));
     const store = orderedUses(body, write);
     if (rowCount(store) !== 4 || !rowAt(store, 0).action.same(useRead) || !rowAt(store, 1).action.same(useRead)) {
         return false;
@@ -430,14 +432,14 @@ export function indexedUses(): boolean {
 }
 
 export function returnUses(): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const mark = new Id<ScopeMark>(0);
     const slot = rows.slots.add(new Slot(resultSlot, type, ownedPassing, null, mark));
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    const value = rows.operations.add(new OperationRow(origin, new Leave(new ReturnExit(slot))));
-    const nothing = rows.operations.add(new OperationRow(origin, new Leave(new ReturnExit(null))));
+    const value = proofOperation(rows, new OperationRow(origin, new Leave(new ReturnExit(slot))));
+    const nothing = proofOperation(rows, new OperationRow(origin, new Leave(new ReturnExit(null))));
     const empty = new Run<Slot, BodyPool>(0, 0);
-    const body = new Body(move(rows), empty, empty, new Result(type, ownedPassing), new Block(0, 0));
+    const body = proofBody(move(rows), empty, empty, new Result(type, ownedPassing), new Block(0, 0));
     const returned = orderedUses(body, value);
     if (rowCount(returned) !== 1 || rowCount(orderedUses(body, nothing)) !== 0) {
         return false;

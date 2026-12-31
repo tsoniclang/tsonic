@@ -72,19 +72,28 @@ A type that only supports `Clone` still requires the explicit operation.
 
 ## Preserve a value that might need finishing
 
-A type without a bound can have a [required finish operation](../errors/finish.md). Even a call that happens to use a number cannot make it valid to discard any `T`.
+A type without a bound can have a [required finish operation](../errors/finish.md). The compiler checks this for the type that each use supplies. Discarding a number is valid. Discarding a transaction loses a value that somebody has to finish.
 
 ```ts {file="discard.ts" refused="FINISH02"}
+import { finish } from "lang:classes";
+
+class Transaction {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @finish commit(this: owned<Transaction>): void {}
+}
+
 function discard<T>(item: owned<T>): void {}
 
 export function tidy(): void {
     discard(4);
+    discard(new Transaction(7));
 }
 ```
 
 ```errors
-function discard<T>(item: owned<T>): void {}
-                                           ^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation. A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Clone>.
+discard(new Transaction(7));
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
 Hand the value back, store it for the caller or give it to another owner. For a slot that must discard old contents a copy bound rules out types with a finish obligation.
@@ -194,9 +203,13 @@ The bound checks the type. This call runs on the current thread. The compiler de
 Use `Add` when two inputs and their sum have the same type. Combine bounds with `&` when the function uses several operations.
 
 ```ts {file="calculate.ts" call='result()' gives='6'}
-import { Add, Subtract, Multiply, Divide, Remainder } from "lang:capabilities";
+import {
+    Add, Subtract, Multiply, Divide, Remainder,
+} from "lang:capabilities";
 
-function calculate<T extends Add & Subtract & Multiply & Divide & Remainder>(x: T, y: T): T {
+function calculate<
+    T extends Add & Subtract & Multiply & Divide & Remainder
+>(x: T, y: T): T {
     return ((x + y) * y - x) / y % x;
 }
 

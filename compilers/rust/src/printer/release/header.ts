@@ -1,5 +1,7 @@
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
+import { concat } from "../../platform/format.js";
+import { lifetimeArguments } from "../names.js";
 import type { Writer } from "../writer.js";
 
 export function endCall(fails: boolean, executor: boolean): string {
@@ -19,15 +21,27 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
     out.text(")");
 }
 
-export function releaseHeader(
-    out: mut<Writer>,
-    name: string,
-    fails: boolean,
-    executor: string | null,
-    changes: boolean,
-): void {
+// The number of actions or arms up to which a release carries the hint.
+export const smallRelease: uint32 = 8;
+
+export class ReleaseForm implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly executor: string | null;
+    readonly changes: boolean;
+    readonly small: boolean;
+    constructor(fails: boolean, executor: string | null, changes: boolean, small: boolean) {
+        this.fails = fails;
+        this.executor = executor;
+        this.changes = changes;
+        this.small = small;
+    }
+}
+
+// The writer names the executor only if the body uses it, so every caller ends with out.endExecutor() behind that body.
+export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
+    const executor = form.executor;
     out.line();
-    out.text(fails ? "impl tsonic_runtime::TryRelease" : "impl tsonic_runtime::Release");
+    out.text(form.fails ? "impl tsonic_runtime::TryRelease" : "impl tsonic_runtime::Release");
     if (executor !== null) {
         out.text("With<");
         out.text(executor);
@@ -35,16 +49,19 @@ export function releaseHeader(
     }
     out.text(" for ");
     out.text(name);
-    out.text(fails ? " { fn try_release" : " { fn release");
+    out.text(form.small ? " { #[inline] fn " : " { fn ");
+    out.text(form.fails ? "try_release" : "release");
     if (executor !== null) {
         out.text("_with");
     }
-    out.text(changes ? "(mut self" : "(self");
+    out.text(form.changes ? "(mut self" : "(self");
     if (executor !== null) {
-        out.text(", ts0_executor: &");
+        out.text(", ");
+        out.beginExecutor();
+        out.text(": &");
         out.text(executor);
     }
-    out.text(fails ? ") -> Result<(), tsonic_runtime::Failure> {" : ") {");
+    out.text(form.fails ? ") -> Result<(), tsonic_runtime::Failure> {" : ") {");
 }
 
 export function queueName(group: uint32 | null): string {
@@ -54,40 +71,63 @@ export function queueName(group: uint32 | null): string {
     return groupName(group);
 }
 
+// What implements the step of a group. The rows of a tied group share one lifetime.
+export class StepOwner implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly lifetimes: uint32;
+    readonly tied: boolean;
+    constructor(name: string, lifetimes: uint32, tied: boolean) {
+        this.name = name;
+        this.lifetimes = lifetimes;
+        this.tied = tied;
+    }
+}
+
+// The body follows. Its caller ends with endStep, which knows whether the body used the work stack and the executor.
 export function header(
     out: mut<Writer>,
-    name: string,
+    owner: StepOwner,
     fails: boolean,
     executor: string | null,
     group: uint32 | null,
 ): void {
-    const queue = queueName(group);
-    releaseHeader(out, name, fails, executor, false);
-    out.text(
-        executor === null
-            ? " tsonic_runtime::release_steps(self)"
-            : " tsonic_runtime::release_steps_with(self, ts0_executor)",
-    );
+    const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
+    const name = concat(owner.name, lifetimeArguments(owner.lifetimes, "'_"));
+    releaseHeader(out, name, new ReleaseForm(fails, executor, false, false));
+    out.text(executor === null ? " tsonic_runtime::release_steps(self" : " tsonic_runtime::release_steps_with(self");
+    endTail(out, executor !== null);
     if (!fails) {
         out.text('.expect("infallible release")');
     }
     out.text(" } }");
+    out.endExecutor();
     out.line();
-    out.text("impl tsonic_runtime::Step<");
+    out.text(owner.tied ? "impl<'a> tsonic_runtime::Step<" : "impl tsonic_runtime::Step<");
     out.text(queue);
     if (executor !== null) {
         out.text(", &");
         out.text(executor);
     }
     out.text("> for ");
-    out.text(name);
-    out.text(" { fn step(#[allow(unused_mut)] mut self, steps: &mut tsonic_runtime::Steps<");
-    out.text(queue);
-    if (executor !== null) {
-        out.text(", &");
-        out.text(executor);
-    }
-    out.text(">) -> Result<(), tsonic_runtime::Failure> {");
+    out.text(owner.tied ? concat(owner.name, lifetimeArguments(owner.lifetimes, "'a")) : name);
+    out.text(" { fn step(#[allow(unused_mut)] mut self, ");
+    out.beginSteps();
     out.depth += 1;
     out.line();
+}
+
+export function endStep(out: mut<Writer>, tied: boolean, executor: string | null, group: uint32 | null): void {
+    out.depth -= 1;
+    out.line();
+    out.text("} }");
+    const queue = tied ? concat(queueName(group), "<'a>") : queueName(group);
+    out.endSteps(concat(stepsType(queue, executor), " {"));
+}
+
+export function stepsType(queue: string, executor: string | null): string {
+    const context = executor === null ? "" : concat(", &", executor);
+    return concat(
+        concat(": &mut tsonic_runtime::Steps<", queue),
+        concat(context, ">) -> Result<(), tsonic_runtime::Failure>"),
+    );
 }

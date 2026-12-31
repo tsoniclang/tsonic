@@ -11,15 +11,15 @@ struct _Shape[T: AnyType](TrivialRegisterPassable):
         pass
 
 
-comptime _Unit[n: Int] = (
-    UInt8 if n == 1 else UInt16 if n == 2 else UInt32 if n == 4 else
-    UInt64 if n == 8 else UInt128
+comptime _unit[n: Int]: DType = (
+    DType.uint8 if n == 1 else DType.uint16 if n == 2 else DType.uint32 if n == 4 else
+    DType.uint64 if n == 8 else DType.uint128
 )
 
 
 struct Packed[T: Movable, alignment: Int, high: Int, low: Int](Copyable, Movable):
     """Storage for exactly one field. Its size includes the original tail padding."""
-    comptime Unit = _Unit[Self.alignment]
+    comptime Unit = Scalar[_unit[Self.alignment]]
     comptime extent = size_of[Self.T]()
     comptime count = Self.extent // Self.alignment
     var data: Array[Self.Unit, Self.count]
@@ -37,45 +37,29 @@ struct Packed[T: Movable, alignment: Int, high: Int, low: Int](Copyable, Movable
         _store(placeas[Array[UInt8, Self.extent]](self.data), at, value)
 
 
-# A source can have unwritten padding. Dispatch by the native field type.
-# The marker carries only a type, never a reference to a projected value.
-@always_inline
-def _leaves[D: Int, S: Int, dtype: DType](
-    mut dest: Array[UInt8, D], start: Int, source: Array[UInt8, S], offset: Int,
-    shape: _Shape[Scalar[dtype]],
-):
-    comptime for i in range(size_of[Scalar[dtype]]()):
-        dest[start + i] = source[offset + i]
+# Mojo chooses an overload before it knows the type of a field, so one function asks reflection for the native type.
+comptime _whole[name: StaticString]: Bool = (
+    name == "std.builtin.bool.Bool" or name.startswith("std.simd.SIMD[")
+    or name.startswith("std.collections.array.Array[")
+)
 
 
-@always_inline
-def _leaves[D: Int, S: Int, T: AnyType, count: Int](
-    mut dest: Array[UInt8, D], start: Int, source: Array[UInt8, S], offset: Int,
-    shape: _Shape[Array[T, count]],
-):
-    for i in range(count):
-        var delta = i * size_of[T]()
-        _leaves(dest, start + delta, source, offset + delta, _Shape[T]())
-
-
-@always_inline
-def _leaves[D: Int, S: Int, T: Movable, a: Int, hi: Int, lo: Int](
-    mut dest: Array[UInt8, D], start: Int, source: Array[UInt8, S], offset: Int,
-    shape: _Shape[Packed[T, a, hi, lo]],
-):
-    _leaves(dest, start, source, offset, _Shape[T]())
-
-
+# A record can have unwritten padding between its fields, so its fields go one by one. A number has no padding. An array goes
+# whole, also the gaps between the fields of its records: the bytes are only stored, and nothing reads or compares a gap.
 @always_inline
 def _leaves[D: Int, S: Int, T: AnyType](
     mut dest: Array[UInt8, D], start: Int, source: Array[UInt8, S], offset: Int,
     shape: _Shape[T],
 ):
     comptime layout = reflect[T]
-    comptime fields = layout.field_types()
-    comptime for i in range(layout.field_count()):
-        comptime delta = layout.field_offset[index=i]()
-        _leaves(dest, start + delta, source, offset + delta, _Shape[fields[i]]())
+    comptime if _whole[layout.name[qualified_builtins=True]()]:
+        comptime for i in range(size_of[T]()):
+            dest[start + i] = source[offset + i]
+    else:
+        comptime fields = layout.field_types()
+        comptime for i in range(layout.field_count()):
+            comptime delta = layout.field_offset[index=i]()
+            _leaves(dest, start + delta, source, offset + delta, _Shape[fields[i]]())
 
 
 @always_inline

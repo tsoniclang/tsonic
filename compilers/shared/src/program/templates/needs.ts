@@ -20,7 +20,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import type { HeaderTasks } from "../../signatures/headers/headers.js";
 import { NeedHeader } from "../../signatures/inputs/inputs.js";
 import { Binary, Call, Conditional, Construct, Index, Member } from "../../syntax/nodes/expression.js";
-import { ArrayType } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import { Literal, literalThis, typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
@@ -283,17 +283,6 @@ export class Needs {
               : subject.position;
         this.scan(bindings, tasks, first, end);
         this.locals(bindings, first, end, step.needed);
-        if (step.size === null) {
-            return;
-        }
-        for (let i = first; i < end; i += 1) {
-            const site = new Id<Node>(i);
-            const id = bindings.memberAt(site);
-            const use = bindings.memberSite(site);
-            if (id !== null && use !== null) {
-                appendRow<Step>(this.found, new Question(use, id, true, step.size));
-            }
-        }
     }
 
     // A question by itself has no local of its function at hand.
@@ -414,7 +403,7 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId, ne
             !bindings.computedExtent(site) &&
             (data.role.same(typeNameRole) || data.role.same(typeHeadName))
         ) {
-            if (is<TypeBinder>(bindings.typeTarget(site))) {
+            if (!is<TypeApplication>(source) && is<TypeBinder>(bindings.typeTarget(site))) {
                 return running;
             }
             if (bindings.inputSource(site) === null) {
@@ -424,6 +413,12 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId, ne
         const value = bindings.reads(site) ? bindings.value(site) : bindings.inputSource(site);
         if (is<ParameterValue | QuotedValue | BinderValue>(value)) {
             return running;
+        }
+        if (is<ConstantValue>(value) && bindings.quotedConstant(bindings.definition(value.owner))) {
+            continue;
+        }
+        if (is<LocalValue>(value) && bindings.quotedConstant(value.site)) {
+            continue;
         }
         if (is<ConstantValue>(value) && bindings.associated(value.owner) !== null) {
             return running;

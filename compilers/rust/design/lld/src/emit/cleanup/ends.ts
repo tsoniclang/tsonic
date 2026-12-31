@@ -1,0 +1,35 @@
+/** [lld]
+ * Owns: Native consumption at a selected end, and duty flag updates.
+ * Excludes: Inferring an end from native reachability.
+ */
+
+import { design } from "../../../design.js";
+import { type CleanupInput } from "./input.js";
+import { type Change } from "@program/targets/control/events";
+import { type EndFailure } from "../../tree/statement.js";
+import type { Source } from "../frame/source.js";
+import { type mut } from "@platform/core";
+import { type List } from "@platform/list";
+import { type End, EndValue } from "@program/targets/control/cleanup";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+
+/** [lld] End a value with a known expression, such as the old value of an exchange that has installed its replacement. */
+export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
+    design();
+}
+
+/** [lld] End a value at its supplied location, a removed interval from high to low after shortening, an unclaimed offer or explicit physical storage. Keep the original site. A structure of any depth ends by the loop of its own release, not by one nested drop for each level. */
+export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
+    design();
+}
+
+/** [lld] Whether this end takes the fields of a separated holder one by one and two or more of them can fail. A common
+ * installation then has no single Result of the old value. */
+export function endsInParts(frame: Frame, page: Source, end: EndValue): boolean {
+    design();
+}
+
+/** [lld] Sample each unless guard before the corresponding writes, then execute just the enabled writes in order. Never resample an entry condition after a write. */
+export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
+    design();
+}

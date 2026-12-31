@@ -87,6 +87,11 @@ export class Points {
         design();
     }
 
+    /** [lld] Innermost active close, through the pending finalizers of the frame. */
+    activeClose(frame: uint32): OperationId | null {
+        design();
+    }
+
     hasClosing(): boolean {
         design();
     }

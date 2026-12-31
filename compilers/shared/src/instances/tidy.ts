@@ -1,10 +1,16 @@
+import { Call } from "../core/operations/call.js";
+import type { DirectRows, Run } from "../core/storage/run.js";
+import { type Constant, type ConstantId, ScalarConstant } from "../core/storage/constant.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
+import { type Specialization, Occurrences } from "./occurrences.js";
+import { sealStructure } from "./structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import { Body, BodyRows } from "../core/bodies/body.js";
 import { type Capture, Widen } from "../core/operations/build.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
-import { type Operation, OperationRow } from "../core/operations/operation.js";
+import { type Operation, type OperationId, OperationRow } from "../core/operations/operation.js";
 import type { NamedElement } from "../core/operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../core/storage/place.js";
 import { Borrow, Copy, Move } from "../core/operations/transfer.js";
@@ -20,9 +26,9 @@ import {
     type owned,
     type uint32,
 } from "../platform/core.js";
-import { allOf, type Kept } from "./kept.js";
-import { Renumbering } from "./renumber.js";
-import { complete, Uses } from "./uses.js";
+import { allOf, type Kept } from "./retention/kept.js";
+import { Renumbering } from "./retention/renumber.js";
+import { complete, Uses } from "./retention/uses.js";
 
 function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<Arena<Row>>, row: Row): void {
     for (let i: uint32 = 0; i < marks.count(); i += 1) {
@@ -34,7 +40,22 @@ function filled<Row extends ImplicitlyCopyable>(marks: Uint32Vector, count: mut<
 
 // Apply exactly the same storage read and Widen as for a multi-arm
 // narrowing known before instantiation. Keep the original destination.
-function converted(rows: mut<BodyRows>, origin: Origin, op: Operation): void {
+function converted(rows: mut<BodyRows>, origin: Origin, op: Operation, ids: Occurrences, id: OperationId): void {
+    if (is<Call>(op)) {
+        const change: borrow<Specialization | Renumbering> = ids.change;
+        const storage = is<Renumbering>(change) ? change.kept.result(id) : null;
+        const output = op.result;
+        if (storage === null || output === null) {
+            throw new Error("Expected a projected call result");
+        }
+        const target: Slot = rows.slots.at(output);
+        const input = rows.slots.add(new Slot(temporarySlot, storage, target.content, null, target.scope));
+        const invocation = new Call(input, op.target, op.inputs);
+        rows.record(new OperationRow(origin, invocation), ids.link(id, 0));
+        const result = new Widen(output, storage, target.type, input);
+        rows.record(new OperationRow(new Origin(origin.node, roleWritten), result), ids.link(id, 1));
+        return;
+    }
     const place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : null;
     const output = is<Borrow>(op) ? op.result : is<Copy>(op) ? op.result : is<Move>(op) ? op.result : null;
     if (output === null || place === null) {
@@ -48,17 +69,71 @@ function converted(rows: mut<BodyRows>, origin: Origin, op: Operation): void {
         : is<Copy>(op)
           ? new Copy(input, place)
           : new Move(input, place);
-    rows.operations.add(new OperationRow(origin, read));
+    rows.record(new OperationRow(origin, read), ids.link(id, 0));
     const result = new Widen(output, storage, target.type, input);
-    rows.operations.add(new OperationRow(new Origin(origin.node, roleWritten), result));
+    rows.record(new OperationRow(new Origin(origin.node, roleWritten), result), ids.link(id, 1));
+}
+
+function predicateLiteral(
+    constants: Arena<Constant>,
+    range: Run<Constant, DirectRows>,
+    marks: mut<Uint32Vector>,
+    answer: boolean,
+): Id<Constant> {
+    for (let i: uint32 = 0; i < range.count; i += 1) {
+        const id = new Id<Constant>(range.first + i);
+        const literal = constants.at(id);
+        const flag = is<ScalarConstant>(literal) ? literal.value.booleanValue() : null;
+        if (flag !== null && flag === answer) {
+            marks.replace(i, 1);
+            return id;
+        }
+    }
+    throw new Error("Missing boolean constant for a retained predicate");
+}
+
+export class PredicateLiterals {
+    private yes: ConstantId | null;
+    private no: ConstantId | null;
+
+    constructor() {
+        this.yes = null;
+        this.no = null;
+    }
+
+    require(
+        this: mut<PredicateLiterals>,
+        uses: Uses,
+        constants: Arena<Constant>,
+        range: Run<Constant, DirectRows>,
+        marks: mut<Uint32Vector>,
+    ): void {
+        if (this.yes === null && uses.retained().needsLiteral(true)) {
+            this.yes = predicateLiteral(constants, range, marks, true);
+        }
+        if (this.no === null && uses.retained().needsLiteral(false)) {
+            this.no = predicateLiteral(constants, range, marks, false);
+        }
+    }
+
+    at(answer: boolean): ConstantId | null {
+        return answer ? this.yes : this.no;
+    }
 }
 
 // Writes the rows that are used, in their old order and without gaps. The numbers of constants, types, arrows and called
 // functions do not change.
-export function tidy(body: Body, kept: Kept, uses: Uses): Body {
+export function tidy(
+    body: Body,
+    kept: Kept,
+    uses: Uses,
+    stamps: mut<BodyStamps>,
+    literals: PredicateLiterals | null,
+): Body {
     const rows: borrow<BodyRows> = body.rows;
     const numbers = new Renumbering(rows, uses, kept);
-    let result = new BodyRows();
+    let result = new BodyRows(stamps.next());
+    const ids = new Occurrences(body, result, numbers);
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         if (uses.slots.at(i) === 0) {
             continue;
@@ -83,7 +158,12 @@ export function tidy(body: Body, kept: Kept, uses: Uses): Body {
     }
     for (let i: uint32 = 0; i < rows.taken.count(); i += 1) {
         if (uses.taken.at(i) !== 0) {
-            result.taken.add(numbers.input(rows.taken.at(new Id<Taken>(i))));
+            const input = new Id<Taken>(i);
+            const next = result.taken.add(numbers.input(rows.taken.at(input)));
+            const binder = rows.binder(input);
+            if (binder !== null) {
+                result.supply(next, binder, kept.supplied(i) ?? rows.live(input));
+            }
         }
     }
     for (let i: uint32 = 0; i < rows.captures.count(); i += 1) {
@@ -104,16 +184,25 @@ export function tidy(body: Body, kept: Kept, uses: Uses): Body {
             continue;
         }
         const row = rows.operations.at(id);
-        const operation = numbers.operation(result, id, row.operation);
+        const answer = kept.chosen(id);
+        const literal = answer === null || literals === null ? null : literals.at(answer);
+        if (answer !== null && literal === null) {
+            throw new Error("Missing selected choice operand");
+        }
+        const operation = numbers.operation(result, id, row.operation, literal);
+        if (numbers.first(id).position !== result.operations.count()) {
+            throw new Error("Inconsistent operation position in compaction");
+        }
         if (kept.width(id) === 2) {
-            converted(result, row.origin, operation);
+            converted(result, row.origin, operation, ids, id);
         } else {
-            result.operations.add(new OperationRow(row.origin, operation));
+            result.record(new OperationRow(row.origin, operation), ids.link(id, 0));
         }
     }
     const root = numbers.list(result, 0);
     const inputs = numbers.slotsOf(result.pool, body.inputs);
     const captures = numbers.slotsOf(result.pool, body.captures);
+    sealStructure(ids, result);
     return new Body(move(result), inputs, captures, body.result, root);
 }
 
@@ -135,18 +224,18 @@ function placed(rows: BodyRows): boolean {
 }
 
 // For a body that was just written. Only a declared name can be idle there, with the rows for it. It reserves nothing.
-export function withoutIdleNames(body: owned<Body>): Body {
+export function withoutIdleNames(body: owned<Body>, stamps: mut<BodyStamps>): Body {
     if (placed(body.rows)) {
         return move(body);
     }
     const all = allOf(body);
-    return withoutIdleRows(move(body), all);
+    return withoutIdleRows(move(body), all, stamps);
 }
 
 // Closing a body can leave rows idle, including transfers of a result that has become void.
-export function withoutIdleRows(body: owned<Body>, kept: Kept): Body {
+export function withoutIdleRows(body: owned<Body>, kept: Kept, stamps: mut<BodyStamps>): Body {
     const uses = new Uses(body, kept);
     return !kept.expanded && kept.count === body.rows.operations.count() && complete(uses)
         ? move(body)
-        : tidy(body, kept, uses);
+        : tidy(body, kept, uses, stamps, null);
 }

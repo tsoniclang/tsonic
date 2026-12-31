@@ -4,7 +4,7 @@ import type { ExternalKey } from "@core/storage/key";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { type ImplicitlyCopyable, type owned } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import { type TakeBack } from "../selection/entries.js";
@@ -34,6 +34,7 @@ export class JavaScriptBinding implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Use Facts.entries, the selected signature and actual JS passing convention for each public entry. */
 export function exportRows(
     program: Program,
     layout: Layout,

@@ -12,7 +12,7 @@ import { CaptureSlot, constantSlot, Slot, type SlotId, SlotUse } from "../core/s
 import { Copy, Write } from "../core/operations/transfer.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { Calculation } from "../types/domains/arithmetic.js";
+import { Calculation, IntegerOverflow } from "../types/domains/arithmetic.js";
 import { kindBoolean, kindString, kindArray, numeric } from "../types/domains/domains.js";
 import { arithmeticFails, conversionFails, isMinimum, shiftWidth } from "../types/builtins/faults.js";
 import type { Types } from "../types/formation/formation.js";
@@ -25,7 +25,7 @@ import {
     NumericOperation,
     platformPower,
 } from "../types/domains/operators.js";
-import type { TypeId } from "../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import type { Relocation } from "./relocate.js";
 
 export class InvalidShift {
@@ -52,7 +52,10 @@ export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmet
             return new Compare(op.result, form, compareTruth, op.left, right);
         }
     }
-    const operation = op.operation.close(types.numericDomain(type));
+    const destination = is<Id<TypeRow>>(form) ? types.numericDomain(map.type(form)) : null;
+    const operand = op.left;
+    const source = destination !== null && is<Id<Constant>>(operand) ? map.literal(operand, op.operation.type) : type;
+    const operation = op.operation.close(types.numericDomain(source), destination);
     if (is<NumericConversion>(operation)) {
         return new Convert(op.result, operation, op.left, op.fails);
     }
@@ -112,7 +115,8 @@ export class Numbers {
             return row.value.bits;
         }
         if (is<StaticConstant>(row)) {
-            return types.staticValue(map.type(row.term)).bits;
+            const value = types.staticValue(map.type(row.term));
+            return is<string>(value) ? null : value.bits;
         }
         if (is<OpenNumber>(row)) {
             return row.value(types.numericDomain(map.type(row.type))).bits;
@@ -221,7 +225,7 @@ export class Numbers {
         map: mut<Relocation>,
         op: Arithmetic,
         position: uint32,
-    ): InvalidShift | null {
+    ): InvalidShift | IntegerOverflow | null {
         const operation = new NumericOperation(op.operator, op.domain, op.policy);
         const left = this.value(types, map, op.left);
         const right = this.value(types, map, op.right);
@@ -231,7 +235,10 @@ export class Numbers {
         }
         if (left !== null && right !== null && !platformPower(op.operator, op.domain)) {
             let calculation = new Calculation();
-            const result = calculation.calculate(op.operator, op.domain, left, right);
+            const result = calculation.calculate(operation, left, right);
+            if (is<IntegerOverflow>(result)) {
+                return result;
+            }
             this.record(op.result, result);
             if (op.fails && result !== null) {
                 map.prove(position);
@@ -242,7 +249,13 @@ export class Numbers {
         return null;
     }
 
-    single(this: mut<Numbers>, types: Types, map: mut<Relocation>, op: Convert | Unary, position: uint32): void {
+    single(
+        this: mut<Numbers>,
+        types: Types,
+        map: mut<Relocation>,
+        op: Convert | Unary,
+        position: uint32,
+    ): IntegerOverflow | null {
         let calculation = new Calculation();
         if (is<Convert>(op)) {
             const bits = this.value(types, map, op.operand);
@@ -251,7 +264,7 @@ export class Numbers {
                 if (op.fails && !conversionFails(new NumericConversion(op.from, op.to, op.policy), null)) {
                     map.prove(position);
                 }
-                return;
+                return null;
             }
             const result = calculation.convert(bits, op.from, op.to);
             this.record(op.result, result);
@@ -261,8 +274,14 @@ export class Numbers {
         } else {
             const bits = this.value(types, map, op.operand);
             if (bits !== null) {
-                this.record(op.result, calculation.calculate(op.operator, op.domain, bits, null));
+                const operation = new NumericOperation(op.operator, op.domain, op.policy);
+                const result = calculation.calculate(operation, bits, null);
+                if (is<IntegerOverflow>(result)) {
+                    return result;
+                }
+                this.record(op.result, result);
             }
         }
+        return null;
     }
 }

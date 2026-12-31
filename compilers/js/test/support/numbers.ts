@@ -1,8 +1,9 @@
-import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Arithmetic, Convert, Unary } from "@core/operations/compute";
-import type { Place } from "@core/storage/place";
-import type { Slot } from "@core/storage/slot";
+import { SourceSite } from "@program/rows/program";
+import { Homes } from "../../src/emit/frame/bindings.js";
+import { nativeLimits } from "../../src/emit/cleanup/ordered.js";
+import { routineSource } from "../../src/emit/module.js";
+import { Layout } from "../../src/layout/layout.js";
 import {
     domainInt8,
     domainInt16,
@@ -53,11 +54,18 @@ import type { JavaScriptRequest } from "../../src/selection/request.js";
 export function links(request: JavaScriptRequest): Links {
     const modules = new OutputModules(request.program, request.selection);
     const functions = new FunctionLinks(request.program, new Shapes(request.program), new SuppliedLinks());
-    return new Links(request.program, request.selection.entries, request, move(modules), move(functions));
+    return new Links(request.program, request.selection.facts.entries, request, move(modules), move(functions));
 }
 
 export function createModule(request: JavaScriptRequest, linked: Links): origins<Link, linked> {
     return new Link(request.program, linked, 0);
+}
+
+export function numericFrame(request: JavaScriptRequest, link: mut<Link>): origins<Frame, link> {
+    const layout = new Layout(request.program, request.selection, false, false);
+    const source = routineSource(request.program, layout, request.bodies.at(0));
+    const homes = new Homes(link, source);
+    return new Frame(link, move(homes), nativeLimits(source), source.body.emission(source.cleanup));
 }
 
 function domain(name: string): NumericDomain {
@@ -141,54 +149,43 @@ function publish(link: mut<Link>, name: string, body: Routine): void {
 }
 
 // Use the selected arithmetic rule. A proof of safety removes the failure edge.
-export function add(link: mut<Link>, name: string, operation: string, type: string, mode: string): void {
-    publishNumber(link, name, NumericOperation.select(operator(operation), domain(type)), operation, mode);
+export function add(frame: mut<Frame>, name: string, operation: string, type: string, mode: string): void {
+    publishNumber(frame, name, NumericOperation.select(operator(operation), domain(type)), operation, mode);
 }
 
-export function addConversion(link: mut<Link>, name: string, from: string, to: string, mode: string): void {
-    publishNumber(link, name, convertingTo(domain(from), domain(to)), "Convert", mode);
+export function addConversion(frame: mut<Frame>, name: string, from: string, to: string, mode: string): void {
+    publishNumber(frame, name, convertingTo(domain(from), domain(to)), "Convert", mode);
 }
 
 function publishNumber(
-    link: mut<Link>,
+    frame: mut<Frame>,
     name: string,
     rule: NumericOperation | NumericConversion,
     operation: string,
     mode: string,
 ): void {
-    const left = link.tree.bindings.add(new Binding("a"));
-    const right = link.tree.bindings.add(new Binding("b"));
+    const left = frame.link.tree.bindings.add(new Binding("a"));
+    const right = frame.link.tree.bindings.add(new Binding("b"));
     let inputs = new IdList<Binding>();
     inputs.append(left);
     inputs.append(right);
-    const parameters = link.tree.bindings.run(inputs);
-    let frame = new Frame(link, 0);
-    frame.settle(left);
-    frame.settle(right);
+    const parameters = frame.link.tree.bindings.run(inputs);
+    frame.link.tree.settle(left);
+    frame.link.tree.settle(right);
     const first = reference(frame.link.tree, left);
     const second = reference(frame.link.tree, right);
-    const fault = mode === "sure" ? null : new FaultSite(operation, 3, 7);
-    const result = new Id<Slot>(2);
-    const input = new Id<Place>(0);
+    const site = new SourceSite("app", "src/main.ts", 3, 7);
+    const fault = mode === "sure" ? null : new FaultSite(operation, site);
     if (is<NumericConversion>(rule)) {
-        const row = new Convert(result, rule, input, mode !== "sure");
-        const value = convert(frame, row, first, fault);
+        const value = convert(frame, rule, first, fault);
         frame.statement(new Return(value));
     } else {
         const one = operation === "Negate" || operation === "Complement";
-        const value = one
-            ? single(frame, new Unary(result, rule, input), first)
-            : arithmetic(
-                  frame,
-                  new Arithmetic(result, rule, input, new Id<Place>(1), mode !== "sure"),
-                  first,
-                  second,
-                  fault,
-              );
+        const value = one ? single(frame, rule, first) : arithmetic(frame, rule, first, second, fault);
         frame.statement(new Return(value));
     }
     const body = frame.finish();
-    publish(link, name, new Routine(parameters, body));
+    publish(frame.link, name, new Routine(parameters, body));
 }
 
 export function print(link: mut<Link>): string {

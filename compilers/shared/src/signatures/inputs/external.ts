@@ -1,3 +1,4 @@
+import { StaticInput, ValueInput } from "../../types/formation/bounds.js";
 import { AboveMinimum, None, Required, Residual } from "../../source/conditions.js";
 import { beside } from "../../names/declarations/declaration.js";
 // The contract of an external operation: what is stated about its declaration, and the careful value for everything else.
@@ -386,11 +387,13 @@ class Stated {
         if (accepts !== null && accepts.kernel) {
             return new CallRule(true, new CallTiming(false, false), null, true, false);
         }
+        // For executor-free retirement the selected suppliers must prove this promise.
+        const local = this.executor !== null && !(this.executor.owner ?? true);
         const errors = accepts !== null && accepts.errors;
         return new CallRule(
             true,
             new CallTiming(calls.later, calls.overlapping),
-            errors ? null : "a function that must not fail is not supported yet",
+            errors || local ? null : "a function that must not fail is not supported yet",
             false,
             false,
         );
@@ -671,12 +674,12 @@ function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint3
             head.receiver === null ||
             count !== 0 ||
             arity !== 2 ||
-            types.bounds.binderDomain(head.declaration, 0) !== null
+            !is<ValueInput>(types.bounds.domain(head.declaration, 0))
         ) {
             return false;
         }
-        const size = types.bounds.binderDomain(head.declaration, 1);
-        return size !== null && types.kind(size).same(kindUInt32);
+        const size = types.bounds.domain(head.declaration, 1);
+        return is<StaticInput>(size) && types.kind(size.domain).same(kindUInt32);
     }
     if (role === "atomic" || role === "atomicBits") {
         return head.receiver !== null && head.owner !== null && types.argumentCount(head.owner) !== 0;
@@ -826,11 +829,7 @@ function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types
 
 function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink | null): OperationRule {
     const unsupported: string | null =
-        whole.thread !== null
-            ? "a function that belongs to the thread of an input is not supported yet"
-            : whole.independent === null
-              ? "the native declaration does not state a calling thread"
-              : null;
+        whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet" : null;
     // Project a premise for the call only. The reader's evidence stays
     // unknown for provider comparison and cannot validate a platform role.
     const condition = (whole.requires ?? new Requires(new Required())).premise();
@@ -930,8 +929,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         return invalidContract(reports, site);
     }
     if (whole.independent === null && item.place.start === null) {
-        reports.report(Finding.plain(issueEXTERNAL01, site, null));
-        return null;
+        return invalidContract(reports, site);
     }
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);

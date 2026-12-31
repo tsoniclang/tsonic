@@ -1,16 +1,19 @@
+import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";
-import { storage, type StorageUses } from "@program/targets/selection/storage";
-import { CaptureSlot, isResult, type Slot } from "@core/storage/slot";
-import type { Selection } from "@program/targets/selection/selection";
+import { rowCount } from "@platform/list";
+import { BindingRef } from "@core/bodies/structure";
+import { Host } from "@program/targets/control/bodies";
+import type { Selection } from "@program/targets/control/select";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Type } from "../tree/type.js";
+import type { Declarations } from "./platform.js";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindUnion, kindArray, kindSlice } from "@types/domains/domains";
+import { kindUnion, kindArray } from "@types/domains/domains";
 import { identity, fieldAt, ownStruct, platformOwner } from "./class.js";
 
 // All product fields and union data arms coexist. A managed link cuts
@@ -115,16 +118,16 @@ function measure(
 // arguments even if that field stores the elements in an array.
 // Keep the ownership cycle decision in the shared contents table.
 function recursiveContainer(program: Program, selected: Selection, type: TypeId): boolean {
-    const group = selected.contents.group(type);
+    const group = selected.facts.contents.group(type);
     if (group === null || identity(program, type)) {
         return false;
     }
-    for (let e = selected.contents.first(type); e !== 0; e = selected.contents.next(e)) {
-        const field = selected.contents.edge(e);
+    for (let e = selected.facts.contents.first(type); e !== 0; e = selected.facts.contents.next(e)) {
+        const field = selected.facts.contents.edge(e);
         if (!field.owned) {
             continue;
         }
-        const next = selected.contents.group(field.type);
+        const next = selected.facts.contents.group(field.type);
         if (next === null || next !== group) {
             continue;
         }
@@ -137,44 +140,46 @@ function recursiveContainer(program: Program, selected: Selection, type: TypeId)
 
 // A saved slice needs a backing array from the creation of its origin.
 // The shared loan edges already connect views, fields and direct calls.
-function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>, addressed: Addressed): void {
-    let origins = zeros(selected.loans.nodes.count());
-    let arrays = new Map<uint32, uint32>();
-    for (let b: uint32 = 0; b < selected.bodies.count; b += 1) {
-        if (!selected.index.body(b)) {
+function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>): void {
+    const facts: borrow<Facts> = selected.facts;
+    const count = facts.bodies.count + facts.kernels.additionalHosts();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (i < facts.bodies.count && !facts.index.body(i)) {
             continue;
         }
-        const code = selected.bodies.code(program, b);
-        const form = selected.bodies.form(program, b);
-        for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-            const slot = new Id<Slot>(i);
-            const entry = code.body.slot(slot);
-            const kind = program.types.kind(entry.type);
-            const node = selected.loans.nodes.slot(b, slot);
-            if (kind.same(kindArray)) {
-                arrays.set(node, entry.type.position);
-            }
-            if (!kind.same(kindSlice)) {
-                continue;
-            }
-            if (addressed.elements.contains(program.types.argument(entry.type, 0).position)) {
-                origins.replace(node, 1);
-            }
-            if (form.waits || form.yields || is<CaptureSlot>(entry.role) || isResult(entry)) {
-                origins.replace(node, 1);
-            }
-            for (let edge = selected.loans.firstFrom(node); edge !== 0; edge = selected.loans.nextFrom(edge)) {
-                if (selected.loans.edge(edge - 1).to >= selected.loans.nodes.outside) {
-                    origins.replace(node, 1);
-                }
+        const body = selected.body(i, new Host());
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const binding = body.binding(new BindingRef(body.owner, j));
+            if (binding.storage.requiresBacking && program.types.kind(binding.type).same(kindArray)) {
+                flags.replace(binding.type.position, 1);
             }
         }
     }
-    selected.loans.towardsOrigins(origins, zeros(selected.loans.edgeCount()));
-    for (const row of arrays) {
-        if (origins.at(row.key) !== 0) {
-            flags.replace(row.value, 1);
+}
+
+// A union and the same union with null are one struct, so they have one placement.
+// Only one of them can be in a cycle.
+function joinNullable(
+    program: Program,
+    addressed: Addressed,
+    flags: mut<Uint32Vector>,
+    sizes: mut<Uint32Vector>,
+): void {
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const plain = program.types.withoutAbsence(type);
+        if (plain.same(type)) {
+            continue;
         }
+        const first = flags.at(i);
+        const second = flags.at(plain.position);
+        const inline = addressed.inline.contains(i) || addressed.inline.contains(plain.position);
+        const placed: uint32 = first === 1 || second === 1 ? 1 : inline || first + second === 0 ? 0 : 2;
+        const size = placed !== 0 ? 2 : sizes.at(i) > sizes.at(plain.position) ? sizes.at(i) : sizes.at(plain.position);
+        flags.replace(i, placed);
+        flags.replace(plain.position, placed);
+        sizes.replace(i, size);
+        sizes.replace(plain.position, size);
     }
 }
 
@@ -183,7 +188,6 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
     readonly addressed: Addressed;
-    readonly uses: StorageUses;
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
@@ -191,11 +195,10 @@ export class ShapeTable {
     aggregates: Type[];
 
     constructor(program: Program, selected: Selection) {
-        this.uses = storage(program, selected);
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
         this.addressed = new Addressed(program, selected);
-        lastingRows(program, selected, flags, this.addressed);
+        lastingRows(program, selected, flags);
         let pending: Measure[] = [];
         let sizes = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -221,13 +224,15 @@ export class ShapeTable {
                 measure(program, type, flags, sizes, pending);
             }
         }
-        // Size-based indirection would break the physical stride.
+        // An indirection would break the physical stride. The elements of an addressed array stay in its
+        // bytes, whatever the locals of that type ask for.
         for (const id of this.addressed.inline) {
-            if (flags.at(id) === 2) {
+            if (flags.at(id) === 2 || program.types.kind(new Id<TypeRow>(id)).same(kindArray)) {
                 flags.replace(id, 0);
             }
         }
-        selected.contents.owned().spread(platform);
+        joinNullable(program, this.addressed, flags, sizes);
+        selected.facts.contents.owned().spread(platform);
         this.platformEnd = move(platform);
         this.placement = move(flags);
         this.sizes = move(sizes);
@@ -240,14 +245,14 @@ export class Shapes {
     readonly program: borrow<Program, program>;
     readonly table: borrow<ShapeTable, table>;
     readonly selected: borrow<Selection, selected>;
-    readonly declarations: borrow<Map<string, string>, declarations>;
+    readonly declarations: borrow<Declarations, declarations>;
     readonly owners: borrow<Map<uint32, string>, owners>;
     constructor(
         program: Program,
         table: ShapeTable,
         selected: Selection,
         owners: Map<uint32, string>,
-        declarations: Map<string, string>,
+        declarations: Declarations,
     ) {
         this.declarations = declarations;
         this.owners = owners;

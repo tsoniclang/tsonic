@@ -1,13 +1,14 @@
 import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
-import { qualified } from "./platform.js";
+import { qualified, type Declarations } from "./platform.js";
 import { distinct, reserveStorage } from "../tree/item.js";
+import { reserveRuntime } from "../tree/names.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
 import { Literal } from "../tree/expression.js";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { Cleanup } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
@@ -162,7 +163,7 @@ export function blockKind(kind: Kind): boolean {
 export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
     const kind = shapes.program.types.kind(type);
     if (kind.same(kindInterface) || kind.same(kindCallable)) {
-        return shapes.selected.hasDuty(type) || shapes.table.platformEnd.at(type.position) !== 0;
+        return shapes.selected.facts.hasDuty(type) || shapes.table.platformEnd.at(type.position) !== 0;
     }
     return produces(kind) || blockKind(kind);
 }
@@ -181,7 +182,7 @@ export function prepareShapes(
     program: Program,
     selected: Selection,
     owners: Map<uint32, string>,
-    declarations: Map<string, string>,
+    declarations: Declarations,
 ): ShapeTable {
     let table = new ShapeTable(program, selected);
     let indices = zeros(program.types.count());
@@ -189,13 +190,23 @@ export function prepareShapes(
     const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
     reserveStorage(used);
+    reserveRuntime(used);
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
             continue;
         }
+        if (!program.types.withoutAbsence(type).same(type)) {
+            continue;
+        }
         aggregates.push(calculate(shapes, type, productName(shapes, type, used)));
         indices.replace(i, aggregates.len());
+    }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const plain = program.types.withoutAbsence(new Id<TypeRow>(i));
+        if (plain.position !== i) {
+            indices.replace(i, indices.at(plain.position));
+        }
     }
     table.indices = move(indices);
     table.aggregates = move(aggregates);
@@ -289,6 +300,12 @@ export function wide(shapes: Shapes, id: TypeId): boolean {
     );
 }
 
+// The value of a vector: its lanes without a header, in place or behind an immutable range.
+export function packedLanes(program: Program, id: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
+    return row !== null && roleSimdPacked.same(row.form.runtime) && inlineCount(program, id) !== null;
+}
+
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     if (clrHandle(program, id)) {
@@ -342,7 +359,8 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
     if (roleSimdPacked.same(row.form.runtime) && count !== null && item !== null && program.types.kind(arg).numeric()) {
-        const inline = fits(shapes, arg, count);
+        // The lanes of an element in raw memory lie in its bytes.
+        const inline = shapes.table.addressed.inline.contains(id.position) || fits(shapes, arg, count);
         const name = inline ? `V${count}<${item.keyword}>` : `global::System.ReadOnlyMemory<${item.keyword}>`;
         let packed = new Type(name);
         packed.inlineStorage = inline ? name : "";
@@ -383,8 +401,38 @@ export function backedElement(program: Program, id: TypeId, type: Type): boolean
     return ownStruct(program, id) && type.copyMethod() && !type.indirect;
 }
 
-export function foreignType(): Type {
-    let type = new Type("global::Tsonic.Runtime.Foreign");
+export function structOwner(shapes: Shapes, type: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = shapes.program.classLayout(type);
+    const key = row === null ? null : row.form.external;
+    return key !== null && platformOwner(shapes.program, type) && shapes.declarations.value(key);
+}
+
+function structName(shapes: Shapes, type: TypeId): string {
+    const program: borrow<Program> = shapes.program;
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    const key = row === null ? null : row.form.external;
+    const linked = key === null ? null : shapes.declarations.get(key);
+    const path = linked === null ? null : qualified(linked.split("\u0060")[0]);
+    if (path === null) {
+        throw new Error("A struct owner without its CLR name");
+    }
+    let args: string[] = [];
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        const part = elementType(shapes, program.types.argument(type, i));
+        if (part === null) {
+            throw new Error("A struct owner needs closed arguments");
+        }
+        args.push(part.keyword);
+    }
+    return "global::" + path + (args.len() === 0 ? "" : "<" + args.join(", ") + ">");
+}
+
+export function foreignType(shapes: Shapes, owner: TypeId): Type {
+    const inline = structOwner(shapes, owner);
+    let type = new Type(
+        inline ? `global::Tsonic.Runtime.ForeignValue<${structName(shapes, owner)}>` : "global::Tsonic.Runtime.Foreign",
+    );
+    type.foreignValue = inline;
     type.moveOnly = true;
     type.retained = true;
     return type;
@@ -433,7 +481,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
         taskType(shapes, type) ??
         sequenceType(shapes, type);
     if (part === null && platformOwner(program, type)) {
-        part = foreignType();
+        part = foreignType(shapes, type);
     }
     if (part === null) {
         if (!ownStruct(program, type) && !kind.same(kindUnion)) {
@@ -543,7 +591,7 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
             ? `V${count}<${part.keyword}>`
             : "";
     const tracked =
-        shapes.selected.hasDuty(element) ||
+        shapes.selected.facts.hasDuty(element) ||
         shapes.table.platformEnd.at(element.position) !== 0 ||
         (part.storage() && (part.inlineStorage.isEmpty() || part.ownsElements()));
     const block = storage.isEmpty()
@@ -568,7 +616,7 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
 export function armType(shapes: Shapes, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
     if (platformOwner(program, arm)) {
-        return foreignType();
+        return foreignType(shapes, arm);
     }
     const plain = selectedPlain(shapes, arm) ?? elementCarrier(shapes, arm) ?? handleValue(shapes, arm);
     if (plain !== null) {
@@ -591,12 +639,12 @@ export function managedType(): Type {
 
 function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): string {
     const row = shapes.program.classLayout(id);
-    const alias = shapes.selected.names.alias(id);
+    const alias = shapes.selected.facts.names.alias(id);
     const source =
         row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
     const name = source.isEmpty() ? `T${id.position}` : source;
     // Only generated siblings or a product's own nested declarations
-    // share its declaration space. The runtime is a separate namespace.
+    // share its declaration space. The names of the runtime are taken already.
     if (
         name === "M0" ||
         name === "Start" ||

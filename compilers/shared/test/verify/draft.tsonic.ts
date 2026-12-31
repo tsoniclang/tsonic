@@ -1,9 +1,10 @@
+import { proofOperation, ProofScope } from "../lowering/proof.tsonic.js";
 import { Id } from "../../src/base/identity/id.js";
 import { Arena } from "../../src/base/identity/arena.js";
 import { IdList } from "../../src/base/identity/list.js";
 import type { Block } from "../../src/core/storage/block.js";
 import { type Body, Result } from "../../src/core/bodies/body.js";
-import { Builder } from "../../src/core/bodies/builder.js";
+import { LocalDeclaration, Builder } from "../../src/core/bodies/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/operations/build.js";
 import { Call, type Target, ValueTarget } from "../../src/core/operations/call.js";
 import { Arithmetic, Test } from "../../src/core/operations/compute.js";
@@ -46,7 +47,7 @@ import {
     TargetStep,
 } from "../../src/core/storage/place.js";
 import { Run, type BodyPool } from "../../src/core/storage/run.js";
-import { localSlot, Slot, type SlotId, SlotName } from "../../src/core/storage/slot.js";
+import { Slot, type SlotId, SlotName } from "../../src/core/storage/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/operations/transfer.js";
 import { domainInt32 } from "../../src/names/declarations/standard.js";
 import { type borrow, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
@@ -54,12 +55,13 @@ import { rowAt } from "../../src/platform/list.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
 import { opAdd, opDivide } from "../../src/syntax/tokens/operators.js";
 import { NumericOperation } from "../../src/types/domains/operators.js";
-import { ownedPassing, type TypeId, type TypeRow } from "../../src/types/rows/type-rows.js";
+import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../src/types/rows/type-rows.js";
 import { modeOf, type Shape, names, slotAt, type Types, typeAt, at } from "./model.tsonic.js";
 
 // A body that a test writes, operation by operation.
 export class Draft {
     builder: Builder;
+    readonly proof: ProofScope;
     blocks: Arena<Block>;
     current: IdList<OperationRow>;
     taken: IdList<Taken>;
@@ -73,8 +75,10 @@ export class Draft {
     named: IdList<NamedElement>;
     type: TypeId;
 
-    constructor() {
-        this.builder = new Builder();
+    constructor(types: mut<Types>) {
+        let builder = new Builder(types.stamps.next());
+        this.proof = new ProofScope(builder, at(0));
+        this.builder = move(builder);
         this.blocks = new Arena<Block>();
         this.current = new IdList<OperationRow>();
         this.taken = new IdList<Taken>();
@@ -95,17 +99,17 @@ export class Draft {
 
     add(this: mut<Draft>, operation: Operation): void {
         const node = this.builder.rows.operations.count();
-        this.builder.rows.operations.add(new OperationRow(at(node), operation));
+        proofOperation(this.builder.rows, new OperationRow(at(node), operation));
     }
 
     receiver(this: mut<Draft>, operation: Operation): void {
         const node = new Id<Node>(this.builder.rows.operations.count());
-        this.builder.rows.operations.add(new OperationRow(new Origin(node, roleReceiver), operation));
+        proofOperation(this.builder.rows, new OperationRow(new Origin(node, roleReceiver), operation));
     }
 }
 
-export function createDraft(): Draft {
-    return new Draft();
+export function createDraft(types: mut<Types>): Draft {
+    return new Draft(types);
 }
 
 export function input(draft: mut<Draft>, type: uint32, content: string): void {
@@ -120,7 +124,11 @@ export function result(draft: mut<Draft>, type: uint32, content: string): void {
 
 export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
     const name = draft.name();
-    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope), true);
+    draft.builder.local(
+        typeAt(type),
+        modeOf(content),
+        new LocalDeclaration(name, new Id<ScopeMark>(scope), true, draft.proof.root),
+    );
 }
 
 export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void {
@@ -142,11 +150,16 @@ export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boo
     if (named) {
         name = draft.name();
     }
-    draft.builder.rows.slots.add(new Slot(localSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
+    draft.builder.local(
+        typeAt(type),
+        ownedPassing,
+        new LocalDeclaration(name, new Id<ScopeMark>(scope), true, draft.proof.root),
+    );
 }
 
 export function scope(draft: mut<Draft>): uint32 {
-    return draft.builder.scope().position;
+    const parent = draft.builder.root;
+    return draft.builder.scope(parent).position;
 }
 export function loop(draft: mut<Draft>): uint32 {
     return draft.builder.loop().position;
@@ -344,7 +357,7 @@ export function awaits(draft: mut<Draft>, result: uint32 | null, task: uint32): 
 // `known` is the number of a closure that the value is known to be.
 export function callValue(draft: mut<Draft>, result: uint32 | null, callee: uint32, known: uint32 | null): void {
     const body = known === null ? null : new Id<ClosureKey>(known);
-    call(draft, result === null ? null : slotAt(result), new ValueTarget(slotAt(callee), body, false));
+    call(draft, result === null ? null : slotAt(result), new ValueTarget(slotAt(callee), body, readPassing));
 }
 
 export function capture(draft: mut<Draft>, type: uint32, content: string): void {
@@ -439,7 +452,8 @@ export function leaveThrow(draft: mut<Draft>, error: uint32): void {
 
 export function finish(draft: owned<Draft>, root: uint32): Body {
     const row = blockAt(draft, root);
-    const spare = new Builder();
+    draft.proof.close(draft.builder);
+    const spare = new Builder(draft.builder.rows.owner);
     const builder = move(draft.builder);
     draft.builder = move(spare);
     return move(builder).finish(row, draft.result);

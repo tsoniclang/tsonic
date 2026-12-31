@@ -1,6 +1,8 @@
 /** [lld]
  * Data and work: `Scanner` with current token, its start and end, trivia line break, the number of open braces and
  *   restorable cursor
+ * When testing a call angle, a record can begin after an entry opening, an intersection sign,
+ * extends or a question mark. The parser validates the interior of each trial.
  * Excludes: grammar recovery
  */
 

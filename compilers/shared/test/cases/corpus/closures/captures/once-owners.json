@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "rule": "a once function ends an owner that it holds exactly once, called or not",
+      "cases": [
+        { "name": "called-and-never-called", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 51111 }] },
+        { "name": "argument-and-invocation", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11811 }] },
+        {
+          "name": "two-suppliers-of-one-type", "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true, true, false], "gives": 51 },
+            { "call": "run", "with": [false, true, false], "gives": 31 },
+            { "call": "run", "with": [true, true, true], "gives": 11 },
+            { "call": "run", "with": [false, true, true], "gives": 11 },
+            { "call": "run", "with": [true, false, false], "gives": 1 },
+            { "call": "run", "with": [false, false, false], "gives": 1 }
+          ]
+        }
+      ]
+    }
+  ]
+}

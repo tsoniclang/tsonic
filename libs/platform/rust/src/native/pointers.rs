@@ -28,7 +28,7 @@ pub unsafe fn free_block<T>(first: Pointer<T>, count: u32) {
 
 /// # Safety
 /// The live disjoint ranges fit count and the source holds initialized plain values.
-pub unsafe fn copy_prefix<T: Copy>(target: Pointer<T>, source: Pointer<T>, count: u32) {
+pub unsafe fn copy_prefix<T>(target: Pointer<T>, source: Pointer<T>, count: u32) {
     // SAFETY: the raw contract gives disjoint readable and writable ranges.
     unsafe { ptr::copy_nonoverlapping(source.as_ptr(), target.as_ptr(), count as usize) };
 }

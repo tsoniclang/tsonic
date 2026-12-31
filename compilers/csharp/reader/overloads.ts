@@ -5,6 +5,7 @@ import { Item, Link, SourceBinding } from "./links";
 import { scalar } from "./forms";
 import { Omission } from "./reasons";
 import {
+    changesOwner,
     parameter,
     methodItem,
     requireStaticUse,
@@ -99,6 +100,7 @@ export class Group {
         let link = new Link(source.id, path, name, method);
         link.signature = sig.native();
         link.instance = instance;
+        link.exclusive = instance && changesOwner(source, method);
         link.raw = source.raw;
         if (source.raw && sig.generic === 1 && link.signature.contains("*<M0>")) {
             if (genericParameters(source, method, 1) !== "<M0 extends Plain>") {

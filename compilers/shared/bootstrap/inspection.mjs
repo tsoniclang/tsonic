@@ -132,7 +132,7 @@ export function parseFile(path, bytes) {
 }
 export function inspectProject(project) {
     const result = engine.inspectProject(project);
-    const program = result.check?.program;
+    const program = result.check?.assembly?.program;
     return wrap(program ? engine.inspectionChecked(result.source, program.types) : result);
 }
 export function outcome(view) {

@@ -95,7 +95,7 @@ return count * rate;
 Copy the rate into a local inside the arrow before its first wait. Each call now owns its rate and quantity. The same arrow can start another task before the first ends.
 
 ```ts {file="invoice.ts" call="await invoice()" gives='"First 24, second 40, total 64"'}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 function line(label: string, cents: int32): string {
     return `${label} ${cents}`;
@@ -105,7 +105,7 @@ export async function invoice(): Task<string> {
     const rate = 8;
     const total = move(async (count: int32): Task<int32> => {
         const unit = rate;
-        await schedulerWait(1);
+        await wait(1);
         return count * unit;
     });
 

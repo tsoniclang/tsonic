@@ -1,5 +1,11 @@
 /** [lld]
  * Owns: `Facts` from the journal, with a flag for each subject that a list asks for.
+ * Before emitting actions collect roots that live through a pause. For
+ * each destination in those roots combine the checked states across all
+ * entries of that operation. Use FirstStore or Occupied when definite.
+ * Reserve the subject's flag for Conditional, including plain releases,
+ * before emitting changes for any store, move or installation. Sample it
+ * at each replacement before the new value is installed.
  * Excludes: Decisions
  */
 
@@ -33,6 +39,19 @@ export class Publication {
         design();
     }
 
+    /** [lld]
+     * Record the guard use for every transfer sharing an end, including
+     * those that reuse its previously allocated action.
+     * Bind the fieldless receiver that the root statement opens at body entry.
+     * For each completed direct receiver write take the proof from its own
+     * settled point. Preserve the conditional case under that same start when
+     * some visits were already whole. Fieldless entry is unconditional. Neither
+     * evaluation failures nor replacement starts carry that proof.
+     * For each reached write, union priorWrite of Replacement.before
+     * across its settled starts. Include trivial types and installs after
+     * failed ends. FirstStore answers only whether there is an old occupant.
+     * A move followed by a refill can have both FirstStore and a prior write.
+     */
     run(this: mut<Publication>, survivors: Survivors, outcomes: List<Outcome>): boolean {
         design();
     }

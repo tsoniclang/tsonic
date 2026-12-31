@@ -4,6 +4,7 @@
  */
 
 import { design } from "../design.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import type { Body } from "../core/bodies/body.js";
 import { type Constant } from "../core/storage/constant.js";
@@ -68,23 +69,39 @@ export function varies(types: Types, bodies: List<Body>, constants: Arena<Consta
 export class Template {
     readonly whole: Part;
     readonly range: Range;
+    /** [lld] Ask again for a type partition or a choice whose truth can depend
+     * on a static argument, including an integer used through a comparison. */
     readonly undecided: boolean;
 
     constructor(types: Types, whole: owned<Part>, constants: Arena<Constant>, range: Range) {
         design();
     }
 
-    static of(
-        types: Types,
-        input: owned<GroupCode>,
+    /**
+     * [lld] Select a narrower part only when a decision changed. Reusing whole as the input still requires
+     * substitution with fresh owners on every build, including identity applications and operand expansions.
+     */
+    part<Q extends Question>(
+        question: mut<Q>,
         constants: Arena<Constant>,
-        range: Range,
         reports: mut<Reports>,
-    ): Template | null {
+        stamps: mut<BodyStamps>,
+    ): Part | null {
         design();
     }
+}
 
-    part<Q extends Question>(question: mut<Q>, constants: Arena<Constant>, reports: mut<Reports>): Part | null {
-        design();
-    }
+/**
+ * [lld] Consume the proved group once. Select the whole template with its actual closure range and constant
+ * slice, using the project's stamps for tidy. The caller constructs Template from this part, types and range.
+ * Retain paths for selection only. No Verified object crosses into a new closed instance.
+ */
+export function templatePart(
+    input: owned<GroupCode>,
+    constants: Arena<Constant>,
+    range: Range,
+    reports: mut<Reports>,
+    stamps: mut<BodyStamps>,
+): Part | null {
+    design();
 }

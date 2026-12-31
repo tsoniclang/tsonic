@@ -5,9 +5,8 @@ import {
     Action,
     type ActionId,
     ByFlag,
-    Empty,
     EndRemaining,
-    FailedEnd,
+    FirstStore,
     Flag,
     FlagChange,
     Install,
@@ -17,23 +16,22 @@ import {
     Replace,
     RunEnd,
     Select,
-    Shorten,
     Start,
     type StartId,
-    Suspend,
 } from "../../../src/core/bodies/release.js";
+import type { Child } from "../../../src/core/bodies/links.js";
+import { Store, Update } from "../../../src/core/bodies/statements.js";
+import { StatementRef } from "../../../src/core/bodies/structure.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Value } from "../../../src/core/bodies/ways.js";
-import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { Cleanup } from "../../../src/core/storage/layout.js";
-import { type ScopeId, ScopeMark } from "../../../src/core/storage/marks.js";
+import { ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place } from "../../../src/core/storage/place.js";
-import { is, type mut, type uint32 } from "../../../src/platform/core.js";
+import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, rowAt, rowCount } from "../../../src/platform/list.js";
-import type { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import type { Region } from "../../../src/program/targets/control/regions.js";
-import type { Projection, Retained } from "../../../src/program/targets/control/releases.js";
+import { Actions, Flags, Initializations, type Retained } from "../../../src/program/targets/control/exits.js";
+import { carriesWork } from "../../../src/program/targets/control/signals.js";
 import { TypeRow } from "../../../src/types/rows/type-rows.js";
 
 // Compare requests in their original domains. A place and a step at the same
@@ -103,15 +101,112 @@ function mark(rows: mut<Uint32Vector>, pos: uint32): boolean {
     return true;
 }
 
+// Start at the normal edge of the write. A first store can contribute
+// changes there only in the same wait and close, with one immediate
+// installation and no separate store, failure or intervening end.
+function sameContext(a: Start, b: Start): boolean {
+    const w = a.waiting;
+    const v = b.waiting;
+    const c = a.closing;
+    const d = b.closing;
+    return (w === null ? v === null : v !== null && w.same(v)) && (c === null ? d === null : d !== null && c.same(d));
+}
+
+function installations(code: Verified, starts: mut<Uint32Vector>, actions: mut<Uint32Vector>): void {
+    const tree = code.body.structure();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const completed = code.start(id);
+        const edge = completed.site;
+        if (!is<Edge>(edge) || !edge.way.same(wayCompleted) || !is<Possible>(code.answer(id))) {
+            continue;
+        }
+        const siblings = code.starts(edge.operation);
+        for (let j: uint32 = 0; j < siblings.count; j += 1) {
+            const other = code.at(siblings, j);
+            const before = code.start(other);
+            const site = before.site;
+            if (!is<Replace>(site) || !sameContext(before, completed) || !is<FirstStore>(code.replaced(other))) {
+                continue;
+            }
+            const answer = code.answer(other);
+            if (!is<Possible>(answer) || code.exits(other).count !== 0) {
+                continue;
+            }
+            const first = code.route(answer.route).first;
+            if (first === null) {
+                continue;
+            }
+            const step = code.action(first);
+            const work = step.work;
+            if (
+                !is<Install>(work) ||
+                !work.write.same(edge.operation) ||
+                step.then !== null ||
+                is<Possible>(step.failure)
+            ) {
+                continue;
+            }
+            const node = tree.link(site.write).point.node;
+            if (
+                is<StatementRef>(node) &&
+                is<Store<Child> | Update<Child>>(rowAt(tree.statements, node.position).kind)
+            ) {
+                continue;
+            }
+            starts.replace(other.position, i + 1);
+            actions.replace(first.position, i + 1);
+        }
+    }
+}
+
+// Compare the actual destination of each change and its original order
+// within the entering snapshot, including a start and install joined there.
+class ChangeOrder {
+    private readonly starts: Uint32Vector;
+    private readonly actions: Uint32Vector;
+    private readonly order: Uint32Vector;
+
+    constructor(code: Verified) {
+        let starts = zeros(code.startCount());
+        let actions = zeros(code.actionCount());
+        installations(code, starts, actions);
+        this.starts = move(starts);
+        this.actions = move(actions);
+        let order = zeros(code.changeCount());
+        let index = code.changeCount();
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            const run = code.action(new Id<Action>(i)).changes;
+            for (let j: uint32 = 0; j < run.count; j += 1) {
+                index += 1;
+                order.replace(code.at(run, j).position, index);
+            }
+        }
+        this.order = move(order);
+    }
+
+    owner(at: StartId | ActionId): StartId | ActionId {
+        const to = is<Id<Start>>(at) ? this.starts.at(at.position) : this.actions.at(at.position);
+        return to === 0 ? at : new Id<Start>(to - 1);
+    }
+
+    position(id: Id<FlagChange>): uint32 {
+        const rank = this.order.at(id.position);
+        return rank === 0 ? id.position : rank;
+    }
+}
+
 // Revisit the original rows until no new obligation survives. This uses no
 // target graph, no projection indices and no assumptions about action order.
 class Expected {
+    private readonly placements: ChangeOrder;
     private work: Uint32Vector;
     private suffix: Uint32Vector;
     private flags: Uint32Vector;
     private starts: Uint32Vector;
 
     constructor(program: Program, code: Verified, list: List<Retained>) {
+        this.placements = new ChangeOrder(code);
         this.work = zeros(code.actionCount());
         this.suffix = zeros(code.actionCount());
         this.flags = zeros(code.flagCount());
@@ -125,15 +220,16 @@ class Expected {
         while (changed) {
             changed = this.steps(code);
             for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
-                const change = code.change(new Id<FlagChange>(i));
-                if (!this.read(change.flag)) {
+                const id = new Id<FlagChange>(i);
+                const change = code.change(id);
+                if (!code.observed(id) || !this.read(change.flag)) {
                     continue;
                 }
                 const guard = change.unless;
                 if (guard !== null && mark(this.flags, guard.position)) {
                     changed = true;
                 }
-                const at = change.at;
+                const at = this.placements.owner(change.at);
                 if (is<Id<Action>>(at)) {
                     if (mark(this.suffix, at.position)) {
                         changed = true;
@@ -182,26 +278,30 @@ class Expected {
         return this.flags.at(id.position) !== 0;
     }
 
-    check(code: Verified, view: Projection): string | null {
+    check(code: Verified, actions: Actions, view: Flags): string | null {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const id = new Id<Action>(i);
-            if (view.work(id) !== (this.work.at(i) !== 0)) {
+            if (actions.work(id) !== (this.work.at(i) !== 0)) {
                 return "different retained action";
             }
-            if (view.fails(id) !== is<Possible>(code.action(id).failure)) {
+            if (actions.fails(id) !== is<Possible>(code.action(id).failure)) {
                 return "different failure";
             }
         }
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
             const answer = code.answer(id);
+            // Guard changes are indexed even for an impossible start.
+            // Only a possible departure can run them. Check the full
+            // change index independently below, including impossible starts.
             const needed =
                 is<Possible>(answer) && (this.starts.at(i) !== 0 || this.needed(code.route(answer.route).first));
-            if (view.matters(id) !== needed) {
+            const visible = carriesWork(code, actions, id) || (is<Possible>(answer) && view.changes(id).count() !== 0);
+            if (visible !== needed) {
                 return "different work at start";
             }
         }
-        if (!this.order(code, view)) {
+        if (!this.order(code, actions, view)) {
             return "different flag scope or order";
         }
         if (!this.changes(code, view)) {
@@ -210,11 +310,11 @@ class Expected {
         return null;
     }
 
-    private order(code: Verified, view: Projection): boolean {
+    private order(code: Verified, actions: Actions, view: Flags): boolean {
         let positions = zeros(code.body.scopeCount());
         for (let i: uint32 = 0; i < code.flagCount(); i += 1) {
             const id = new Id<Flag>(i);
-            if (view.reads(id) !== this.read(id)) {
+            if (actions.reads(id.position) !== this.read(id)) {
                 return false;
             }
             if (!this.read(id)) {
@@ -238,7 +338,7 @@ class Expected {
 
     // Compute each change's rank from its peers. Guarded changes must see
     // the entering values even when an unconditional write clears a guard.
-    private changes(code: Verified, view: Projection): boolean {
+    private changes(code: Verified, view: Flags): boolean {
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             count += view.changes(new Id<Start>(i)).count();
@@ -250,36 +350,34 @@ class Expected {
         for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
             const id = new Id<FlagChange>(i);
             const change = code.change(id);
-            if (!this.read(change.flag)) {
+            if (!code.observed(id) || !this.read(change.flag)) {
                 continue;
             }
             expected += 1;
-            const at = change.at;
+            const at = this.placements.owner(change.at);
             const rows = view.changes(at);
             let rank: uint32 = 0;
-            let passed = false;
-            const run = is<Id<Action>>(at) ? code.action(at).changes : null;
-            const n = run === null ? code.changeCount() : run.count;
-            for (let j: uint32 = 0; j < n; j += 1) {
-                const other = run === null ? new Id<FlagChange>(j) : code.at(run, j);
-                if (other.same(id)) {
-                    passed = true;
-                    continue;
-                }
+            for (let j: uint32 = 0; j < code.changeCount(); j += 1) {
+                const other = new Id<FlagChange>(j);
                 const peer = code.change(other);
-                const point = peer.at;
-                if (is<Id<Start>>(at) && (!is<Id<Start>>(point) || !point.same(at))) {
+                const point = this.placements.owner(peer.at);
+                if (
+                    is<Id<Start>>(at)
+                        ? !is<Id<Start>>(point) || !point.same(at)
+                        : !is<Id<Action>>(point) || !point.same(at)
+                ) {
                     continue;
                 }
-                if (!this.read(peer.flag)) {
+                if (!code.observed(other) || !this.read(peer.flag)) {
                     continue;
                 }
                 const guarded = change.unless !== null;
-                if ((peer.unless !== null) === guarded ? !passed : !guarded) {
+                const earlier = this.placements.position(other) < this.placements.position(id);
+                if ((peer.unless !== null) === guarded ? earlier : !guarded) {
                     rank += 1;
                 }
             }
-            if (!passed || rank >= rows.count() || !rows.at(rank).same(id)) {
+            if (rank >= rows.count() || !rows.at(rank).same(id)) {
                 return false;
             }
         }
@@ -287,146 +385,11 @@ class Expected {
     }
 }
 
-// Ascend the enclosing operations instead of using the implementation's
-// interval calculation. A start in a child block protects its parent operation.
-function inside(outline: Outline, region: Region, start: Start): boolean {
-    const site = start.site;
-    const op = is<Edge>(site)
-        ? site.operation
-        : is<Replace>(site)
-          ? site.write
-          : is<Shorten>(site)
-            ? site.call
-            : is<Suspend>(site)
-              ? site.operation
-              : null;
-    if (op === null) {
-        return true;
-    }
-    let spot = outline.spot(op);
-    while (spot.block !== region.block.position) {
-        const parent = outline.owner(spot.block);
-        if (parent === 0) {
-            return true;
-        }
-        spot = outline.spot(new Id<OperationRow>(parent - 1));
-    }
-    return region.first <= spot.position && spot.position < region.after;
-}
-
-function belongs(code: Verified, outline: Outline, id: StartId, scope: ScopeId): boolean {
-    const site = code.start(id).site;
-    if (is<FailedEnd>(site) && code.action(site.action).scope.same(scope)) {
-        return true;
-    }
-    if (is<Empty>(site)) {
-        const local = outline.scopeOf(site.block.position);
-        if (local !== null && local.same(scope)) {
-            return true;
-        }
-    }
-    const exits = code.exits(id);
-    for (let i: uint32 = 0; i < exits.count; i += 1) {
-        if (code.exit(code.at(exits, i)).scope.same(scope)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function partition(code: Verified, region: Region): boolean {
-    let seen = zeros(code.routeCount());
-    for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
-        const item = rowAt(region.cases, i);
-        if (item.number !== i || item.starts.count() === 0 || !mark(seen, item.answer.route.position)) {
-            return false;
-        }
-        for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-            const answer = code.answer(item.starts.at(j));
-            if (!is<Possible>(answer) || !answer.route.same(item.answer.route)) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-function interval(code: Verified, outline: Outline, view: Projection, scope: ScopeId): string | null {
-    const region = view.region(scope);
-    let starts = zeros(code.startCount());
-    let exits = zeros(code.startCount());
-    if (region !== null) {
-        const block = outline.scope(scope);
-        if (region.block.position !== block || region.first > region.after || region.after > outline.size(block)) {
-            return "bad interval";
-        }
-        if (!partition(code, region)) {
-            return "bad case partition";
-        }
-        for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
-            const item = rowAt(region.cases, i);
-            for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-                if (!mark(starts, item.starts.at(j).position)) {
-                    return "start appears twice";
-                }
-            }
-        }
-        for (let i: uint32 = 0; i < region.exits.count(); i += 1) {
-            if (!mark(exits, region.exits.at(i).position)) {
-                return "boundary appears twice";
-            }
-        }
-    }
-    let first: uint32 | null = null;
-    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
-        const id = new Id<Start>(i);
-        const answer = code.answer(id);
-        if (!is<Possible>(answer) || !belongs(code, outline, id, scope)) {
-            if (starts.at(i) !== 0 || exits.at(i) !== 0) {
-                return "foreign start";
-            }
-            continue;
-        }
-        const start = code.start(id);
-        const site = start.site;
-        if (region === null) {
-            if (view.matters(id) || is<FailedEnd>(site)) {
-                return "unprotected departure";
-            }
-            if (first !== null && first !== answer.route.position) {
-                return "missing distinct cases";
-            }
-            first = answer.route.position;
-            continue;
-        }
-        if (starts.at(i) === 0 || !inside(outline, region, start)) {
-            return "uncovered departure";
-        }
-        const boundary = is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted));
-        if (boundary !== (exits.at(i) !== 0)) {
-            return "different boundary transfers";
-        }
-    }
-    return null;
-}
-
-export function compareStorage(
-    program: Program,
-    code: Verified,
-    outline: Outline,
-    list: List<Retained>,
-    view: Projection,
-): string | null {
+// Individual proof actions, flags and remaining parts are below the
+// binding-based target interface. Check their demand graph directly.
+export function compareStorage(program: Program, code: Verified, list: List<Retained>): string | null {
     const expected = new Expected(program, code, list);
-    const mismatch = expected.check(code, view);
-    if (mismatch !== null) {
-        return mismatch;
-    }
-    for (let i: uint32 = 0; i < code.body.scopeCount(); i += 1) {
-        const problem = interval(code, outline, view, new Id<ScopeMark>(i));
-        if (problem !== null) {
-            return problem;
-        }
-    }
-    return null;
+    const actions = new Actions(program, code, list, null);
+    const flags = new Flags(code, actions, new Initializations(code));
+    return expected.check(code, actions, flags);
 }

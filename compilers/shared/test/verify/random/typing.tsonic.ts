@@ -1,3 +1,4 @@
+import { selectedFacts } from "../../program/selected-facts.tsonic.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
 import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
@@ -11,6 +12,18 @@ import { Trials } from "../../../src/typing/context/trials.js";
 import { SourceProject, type Progress } from "../../../src/project/project.js";
 import { ModuleKey } from "../../../src/source/project.js";
 import { SourceLimits, AnalysisLimits, EvaluationLimits } from "../../../src/source/limits.js";
+
+function lastRoutine(bindings: Bindings): DeclarationId {
+    for (let i = bindings.count(); i > 0; i -= 1) {
+        const id = bindings.declarationAt(i - 1);
+        const row = bindings.declaration(id);
+        const data = bindings.syntax().production(row.definition);
+        if (row.parent === null && is<Routine>(data) && data.body !== null) {
+            return id;
+        }
+    }
+    throw new Error("No top-level routine in the test input");
+}
 
 // Inspect the last routine so preceding declarations are available to calls.
 function check(bindings: Bindings, reports: mut<Reports>): string {
@@ -26,7 +39,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
         throw new Error("Header publication failed");
     }
     let headers = tasks.publish(reports);
-    const declaration = bindings.declarationAt(bindings.count() - 1);
+    const declaration = lastRoutine(bindings);
     const result = headers.bodyResult(declaration);
     if (result === null) {
         throw new Error("No result");
@@ -110,7 +123,7 @@ export function diagnosis(bytes: owned<InputBytes>, start: uint32, end: uint32):
 
 import { Id } from "../../../src/base/identity/id.js";
 import { InstanceKey } from "../../../src/core/storage/key.js";
-import { spelling } from "../../../src/names/declarations/declaration.js";
+import { spelling, type DeclarationId } from "../../../src/names/declarations/declaration.js";
 import { type borrow } from "../../../src/platform/core.js";
 import { rowAt, rowCount } from "../../../src/platform/list.js";
 import { Promises } from "../../../src/program/loans/promises.js";
@@ -122,7 +135,7 @@ import { declaredSignature } from "../../../src/program/types/declarations.js";
 import { Layouts } from "../../../src/program/types/layouts.js";
 import type { Headers } from "../../../src/signatures/contracts/completed.js";
 import { CallableHeader } from "../../../src/signatures/types/publication.js";
-import { Constructor } from "../../../src/syntax/nodes/declaration.js";
+import { Constructor, Routine } from "../../../src/syntax/nodes/declaration.js";
 import { noArguments, type TypeId } from "../../../src/types/rows/type-rows.js";
 import { Selected } from "../../../src/typing/rows/targets.js";
 
@@ -194,7 +207,7 @@ function originsOf(bindings: Bindings, headers: mut<Headers>, type: TypeId, repo
 }
 
 function layoutOf(bindings: Bindings, headers: mut<Headers>, kind: uint32, reports: mut<Reports>): string {
-    const last = bindings.declarationAt(bindings.count() - 1);
+    const last = lastRoutine(bindings);
     const fn = headers.at(last);
     if (!is<CallableHeader>(fn)) {
         return "entry";
@@ -389,7 +402,7 @@ export function nestedEnds(program: Program): string {
     return "ok";
 }
 
-import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { ById, type Choice, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import { laidOut } from "../../../src/core/storage/layout.js";
@@ -398,7 +411,7 @@ import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 export function demandEvidence(program: Program): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return "selection";
     }

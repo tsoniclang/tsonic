@@ -22,7 +22,20 @@ function operation(site) {
     if (site.id.startsWith("boundary#")) {
         return site.id.slice("boundary#".length);
     }
-    if (site.instance !== "app" || site.source !== "boundary") {
+    if (site.instance !== "app") {
+        return null;
+    }
+    if (site.source === "entry" && site.name === "read" && site.declaringClass === null) {
+        return "read";
+    }
+    if (site.source === "native.ts") {
+        if (site.declaringClass === "Cell") {
+            return site.constructs ? "Cell.constructor" : site.name === "get" ? "Cell.echo" : null;
+        }
+        if (site.name !== "abs" && site.name !== "same" && site.name !== "first") {
+            return null;
+        }
+    } else if (site.source !== "boundary") {
         return null;
     }
     if (site.name === "abs") {
@@ -82,7 +95,7 @@ export function linkBoundary(program, options, linked = new Set()) {
         used.add("boundary#" + key);
     }
     for (const { id, name, instance, source } of api.externalClasses(program)) {
-        const authored = instance === "app" && source === "boundary";
+        const authored = instance === "app" && (source === "boundary" || (source === "native.ts" && name === "Cell"));
         if (!authored && !id.startsWith("boundary#") && (!used.size || !local.has(id))) {
             continue;
         }
@@ -97,7 +110,7 @@ const classes = read("operations"),
     callbacks = read("callbacks");
 
 // The release programs have one synchronous sequence of Int32.
-const started = sequence => `
+export const started = sequence => `
 from tsonic_runtime.frame import takeitem
 from tsonic_types import ${sequence}
 

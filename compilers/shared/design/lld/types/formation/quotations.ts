@@ -1,14 +1,21 @@
 /** [lld]
- * Owns: the rows of such an arrow, and the same rows with the types of an instance
+ * Owns: checked arrow trees, named references and the ordered arguments of each selected call.
+ * Intern trees by typed input positions, literals, field names, operators and child links relative to the
+ * start of the tree. Source positions serve diagnostics. A forwarded parameter denotes its enclosing
+ * argument until projection. Intern the complete ordered list after replacing parameters and closing types.
+ * Use hashes to find candidate trees and tuples. Compare their contents before sharing any entry.
+ * Keep the arrow of each use separate from its structural key. A forwarded input inherits the caller's arrow.
  * Must not: hold an arrow that somebody can call
  */
 
 import { design } from "../../design.js";
+import type { List } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { OpenNumber } from "../builtins/open-numbers.js";
-import type { TypeId, TypeList, TypeRange } from "../rows/type-rows.js";
+import { Quotes } from "../rows/type-rows.js";
+import type { TypeId, TypeList } from "../rows/type-rows.js";
 import type { Scalar } from "../domains/value.js";
 
 export class ReadInput implements ImplicitlyCopyable {
@@ -71,15 +78,15 @@ export class Quotation implements ImplicitlyCopyable {
 
 export type QuotationId = Id<Quotation>;
 
-export class Quotes implements ImplicitlyCopyable {
-    readonly place: NodeId;
-    readonly first: QuotationId;
-    readonly count: uint32;
-
-    constructor(place: NodeId, first: QuotationId, count: uint32) {
+/** [lld] A position among the quotation parameters of the enclosing callable. */
+export class QuoteSlot implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) {
         design();
     }
 }
+
+export type QuoteRef = QuotationId | QuoteSlot;
 
 export class ClosedTypes {
     constructor() {
@@ -151,31 +158,32 @@ export class QuotedArguments {
         design();
     }
 
-    find(place: NodeId, owner: TypeId | null, actuals: TypeRange): Quotes | null {
+    /** [lld] Publish a checked tree, retaining one row for equivalent trees. */
+    intern(this: mut<QuotedArguments>, source: Quotations, id: QuotationId): QuotationId {
         design();
     }
 
-    at(place: NodeId, owner: TypeId | null, actuals: TypeRange): Quotes {
+    bind(this: mut<QuotedArguments>, declaration: NodeId, id: QuotationId): void {
         design();
     }
 
-    keep(
-        this: mut<QuotedArguments>,
-        owner: TypeId | null,
-        actuals: TypeRange,
-        source: Quotations,
-        quotes: Quotes,
-    ): void {
+    named(declaration: NodeId): QuotationId | null {
         design();
     }
 
-    close(
-        this: mut<QuotedArguments>,
-        owner: TypeId | null,
-        actuals: TypeRange,
-        quotes: Quotes,
-        map: ClosedTypes,
-    ): void {
+    pack(this: mut<QuotedArguments>, inputs: List<QuoteRef>, places: NodeList): Quotes {
+        design();
+    }
+
+    place(quotes: Quotes, position: uint32): NodeId {
+        design();
+    }
+
+    at(quotes: Quotes, position: uint32): QuoteRef {
+        design();
+    }
+
+    close(this: mut<QuotedArguments>, enclosing: Quotes | null, quotes: Quotes, map: ClosedTypes): Quotes {
         design();
     }
 }

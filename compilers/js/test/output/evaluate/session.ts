@@ -39,7 +39,7 @@ function object(cell: Cell): ObjectId {
 }
 
 export function evaluateEntry(request: JavaScriptRequest, position: uint32): Answer {
-    const entry = rowAt(request.selection.entries, position);
+    const entry = rowAt(request.selection.facts.entries, position);
     let ready = new PairIndex();
     for (let i: uint32 = 0; i < request.program.constants(); i += 1) {
         ready.insert(i, 0, request.program.constant(new Id<ModuleConstantKey>(i)).value.position);

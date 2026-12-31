@@ -106,7 +106,7 @@
         },
         {
           "name": "known-out-range-index-closed-2",
-          "refused": [{ "code": "INDEX01", "at": "N-1", "start": 67, "end": 70, "expected": 0, "actual": 4294967295, "related": [{ "at": "a", "start": 65, "end": 66 }, { "at": "at(a)", "start": 111, "end": 116 }] }]
+          "refused": [{ "code": "CONST03", "at": "N-1", "start": 67, "end": 70, "expected": "uint32", "reason": "The integer result does not fit the selected type.", "related": [{ "at": "at(a)", "start": 111, "end": 116 }] }]
         }
       ]
     },

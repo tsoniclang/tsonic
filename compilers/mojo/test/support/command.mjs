@@ -4,7 +4,7 @@ import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { commandPackage } from "../../build/command-package.mjs";
-import { limited, limitedAsync, scratch } from "./build.mjs";
+import { limited, limitedCompiler, scratch } from "./build.mjs";
 import { environment } from "./environment.mjs";
 
 function javascriptRoot() {
@@ -25,7 +25,7 @@ export async function buildCommand(name, entry) {
     if (entry) {
         cpSync(entry, join(own, "src/backend/command/main.ts"));
     }
-    const made = await limitedAsync(process.execPath, [compiler, own], own);
+    const made = await limitedCompiler(process.execPath, [compiler, own], own);
     if (made.code !== 0) {
         throw new Error(made.errors.slice(0, 4000));
     }
@@ -62,6 +62,11 @@ function writeChanged(path, change) {
 }
 
 // The printed invocation in the environment of the client.
+// The words of a printed line. A path with a space stands in quotes.
+function wordsOf(line) {
+    return line.match(/(?:'[^']*'|\\'|[^\s'])+/g).map(word => word.replace(/'([^']*)'|\\(')/g, "$1$2"));
+}
+
 export function buildLine(at, out, options = []) {
     const words = out.split("\n").find(text => text.startsWith("mojo build "));
     if (!words) {
@@ -70,7 +75,7 @@ export function buildLine(at, out, options = []) {
     const root = join(at, ".pixi/envs/default");
     return [
         join(root, "bin/mojo"),
-        ["build", "-I", join(root, "lib/mojo"), ...(options.flags ?? options), ...words.split(" ").slice(2)],
+        ["build", "-I", join(root, "lib/mojo"), ...(options.flags ?? options), ...wordsOf(words).slice(2)],
     ];
 }
 

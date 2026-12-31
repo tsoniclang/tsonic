@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
-import { application, moduleSource, sdkTargets } from "../support/project.mjs";
+import { application, markedSource, sdkTargets } from "../support/project.mjs";
 import { host } from "../../build/command-package.mjs";
 import { groups, probes } from "./cases.mjs";
 
@@ -100,7 +100,7 @@ for (const group of Object.keys(groups)) {
         });
         copyFileSync(join(dir, "Hand.cs"), join(cwd, "Hand.cs"));
         copyFileSync(join(import.meta.dirname, "Measure.cs"), join(cwd, "Measure.cs"));
-        writeFileSync(join(cwd, "Driver.cs"), driver(moduleSource(cwd), rows));
+        writeFileSync(join(cwd, "Driver.cs"), driver(markedSource(cwd), rows));
         execFileSync("dotnet", ["run", "--project", project, "-c", "Release", ...sdkTargets(cwd)], {
             cwd,
             stdio: "inherit",

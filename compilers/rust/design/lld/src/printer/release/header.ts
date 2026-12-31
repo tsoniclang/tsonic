@@ -1,0 +1,72 @@
+/** [lld]
+ * Owns: Shared release signatures, calls and executor arguments.
+ * Excludes: Choosing ownership, control flow or evaluation order.
+ */
+
+import { design } from "../../../design.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import type { Writer } from "../writer.js";
+
+export function endCall(fails: boolean, executor: boolean): string {
+    design();
+}
+
+export function endTail(out: mut<Writer>, executor: boolean): void {
+    design();
+}
+
+/** [lld] The form of one release function: whether it can fail, its executor, whether it changes the owner and whether it is small enough for `#[inline]`. */
+export class ReleaseForm implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly executor: string | null;
+    readonly changes: boolean;
+    readonly small: boolean;
+    constructor(fails: boolean, executor: string | null, changes: boolean, small: boolean) {
+        design();
+    }
+}
+
+/** [lld] The number of actions or arms up to which a generated release has `#[inline]`. */
+export const smallRelease: uint32 = 8;
+
+export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
+    design();
+}
+
+export function queueName(group: uint32 | null): string {
+    design();
+}
+
+/** [lld]
+ * What implements the step of a group. In a tied group a value on the work stack holds a loan. Then the queue has one lifetime, and
+ * the owner names the same for each of its own: `impl<'a> Step<EndGroup0<'a>> for Left<'a, 'a>`.
+ */
+export class StepOwner implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly lifetimes: uint32;
+    readonly tied: boolean;
+    constructor(name: string, lifetimes: uint32, tied: boolean) {
+        design();
+    }
+}
+
+/** [lld] Open `try_release` and the step of one owner. The caller writes the body and then calls endStep. */
+export function header(
+    out: mut<Writer>,
+    owner: StepOwner,
+    fails: boolean,
+    executor: string | null,
+    group: uint32 | null,
+): void {
+    design();
+}
+
+/** [lld] Close a step. Only now are the names of the work stack and of the executor written, if the body used them. */
+export function endStep(out: mut<Writer>, tied: boolean, executor: string | null, group: uint32 | null): void {
+    design();
+}
+
+/** [lld] The input type and the result of a step of this queue. */
+export function stepsType(queue: string, executor: string | null): string {
+    design();
+}

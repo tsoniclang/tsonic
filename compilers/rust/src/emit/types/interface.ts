@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import type { Requirement } from "@core/storage/layout";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { sendable, shareable } from "@names/declarations/standard";
@@ -14,11 +15,11 @@ import { kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { viewName } from "../../layout/view.js";
 import { routinePath } from "../../selection/members.js";
-import { lendsInput } from "../../layout/origins.js";
-import { SliceView, Trait, TraitEnd, TraitCall, TraitMethod } from "../../tree/item.js";
+import { signatureLending } from "../../layout/origins.js";
+import { SliceView, Trait, TraitCall, TraitEnd, TraitMethod } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
-import { type Forms, contentType, valueType } from "./typing.js";
+import { type Forms, contentType, lentType, valueType } from "./typing.js";
 
 function method(
     tree: mut<Tree>,
@@ -33,14 +34,21 @@ function method(
     }
     const receiver = forms.program.input(forms.program.at(signature.inputs, 0));
     const access = receiver.content.owned() ? "owned" : receiver.content.mutable() ? "mut" : "read";
+    let lending = signatureLending(forms.program, forms.layout, signature);
+    const own = lending.input(0);
+    if (own.content === null || own.content !== 0) {
+        // The trait has no name for what is inside of its receiver.
+        lending.merge();
+    }
     let inputs = new IdList<Type>();
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = forms.program.input(forms.program.at(signature.inputs, i));
-        const type = contentType(tree, forms, input.type, input.content, lendsInput(forms.program, signature, i));
+        const type = contentType(tree, forms, input.type, input.content, false);
         if (type === null) {
             return null;
         }
-        inputs.append(tree.types.add(type));
+        const lent = lentType(tree, type, lending, lending.input(i));
+        inputs.append(tree.types.add(lent));
     }
     const plain = forms.layout.plainMethod(forms.program, key);
     const receives = forms.layout.requirementExecutor(key);
@@ -51,33 +59,34 @@ function method(
         }
         inputs.append(tree.types.add(executor));
     }
-    const result = contentType(
-        tree,
-        forms,
-        signature.result,
-        signature.content,
-        forms.program.types.binding(signature.origins).count() !== 0,
-    );
-    if (result === null) {
+    const bare = contentType(tree, forms, signature.result, signature.content, false);
+    if (bare === null) {
         return null;
     }
+    const lends = forms.program.types.binding(signature.origins).count() !== 0;
+    const result = lends ? lentType(tree, bare, lending, lending.result()) : bare;
     const run = tree.types.run(inputs);
     if (id === null) {
         let item = new TraitMethod(null, run, result, access, plain);
-        item.borrowsSelf = lendsInput(forms.program, signature, 0);
+        item.borrowsSelf = own.bound();
         return item;
     }
     const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
-    const body = forms.layout.selection.bodies.instance(id);
+    const body = forms.layout.selection.facts.bodies.instance(id);
     const forwards = bodyExecutor(forms.layout.selection, body);
     if (forwards && !receives) {
         return null;
     }
     const count = forwards ? signature.inputs.count : signature.inputs.count - 1;
-    const call = new TraitCall(path, invocationEffect(forms, instance, body), false, count);
+    const call = new TraitCall(
+        path,
+        invocationEffect(forms, forms.layout.selection.body(body, new Host())),
+        false,
+        count,
+    );
     let item = new TraitMethod(call, run, result, access, plain);
-    item.borrowsSelf = lendsInput(forms.program, signature, 0);
+    item.borrowsSelf = own.bound();
     return item;
 }
 
@@ -103,6 +112,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     let finish = new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id));
     finish.group = plan.group(id);
     let declaration = new Trait(viewName(id), null, declared, finish);
+    declaration.lifetime = forms.layout.lifetime(id);
     declaration.send = forms.program.threadQualified(id, sendable);
     declaration.sync = forms.program.threadQualified(id, shareable);
     let parents = new IdList<string>();

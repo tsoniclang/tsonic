@@ -4,16 +4,19 @@
  * number operands must have the same type. Two strings admit addition. Preserve the known
  * divisor and failure facts. A bound by itself supplies neither a domain nor a literal type.
  * Excludes: Machine arithmetic
+ * Supply scalarChoices with the scoped operand. Restrict to numeric domains for arithmetic and check
+ * every remaining choice. A concrete scalar uses the same operation checks. A slot request uses the
+ * ordinary member path.
  */
 
 import { design } from "../../design.js";
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type BinaryOperator, type UnaryOperator } from "../../syntax/tokens/operation-roles.js";
 import { type NumericOperator } from "../../syntax/tokens/operators.js";
 import type { NumericBits } from "../../platform/bits.js";
-import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { type SelectedOperation } from "../../types/builtins/open-numbers.js";
 import { type Relation } from "../../types/domains/operators.js";
@@ -34,16 +37,16 @@ export function orderedRelation(operator: NumericOperator): Relation | null {
     design();
 }
 
-export function secondType(types: Types, operator: NumericOperator, first: TypeId): TypeId {
+export function secondType(context: Context, operator: NumericOperator, first: TypeId): TypeId {
     design();
 }
 
 export class ArithmeticRequest implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly operator: NumericOperator;
+    readonly operator: NumericOperator | WrappingOperator;
     readonly expected: Expectation;
 
-    constructor(node: NodeId, operator: NumericOperator, expected: Expectation) {
+    constructor(node: NodeId, operator: NumericOperator | WrappingOperator, expected: Expectation) {
         design();
     }
 }
@@ -58,10 +61,20 @@ export function shiftInRange(
     design();
 }
 
-export function canFail(types: Types, operation: SelectedOperation, right: NumericBits | null): boolean {
+export function canFail(context: Context, operation: SelectedOperation, right: NumericBits | null): boolean {
     design();
 }
 
+/** [lld]
+ * For a wrapping declaration require one integer domain or one finite all-integer
+ * parameter. Reject a mixed pair, float, user slot or bad exponent. Keep the declaration
+ * in an OpenOperation or select NumericOperation.wrapping now. For ordinary arithmetic
+ * use NumericOperation.select after normal operator resolution. Negation of an operand
+ * is distinct from forming the signed minimum literal.
+ * On a missing arithmetic capability for an open operand, identify the type and operator.
+ * A parameter can ask for the capability. A bound on the arguments of a constructor
+ * does not promise the operation on the applied type.
+ */
 export function arithmetic(
     context: Context,
     request: ArithmeticRequest,

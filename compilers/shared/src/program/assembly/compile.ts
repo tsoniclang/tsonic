@@ -1,3 +1,4 @@
+import { BodyStamps } from "../../core/bodies/structure.js";
 import type { EntryPoints } from "../rows/driver.js";
 import { bindProviders } from "../../signatures/relations/providers.js";
 import { admitNative } from "./native.js";
@@ -17,17 +18,26 @@ import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { moduleQuotes } from "../applications/translation.js";
 import { bindDeviceBodies, compareForms } from "../../signatures/relations/form.js";
 import { checkPublicForms } from "../../signatures/relations/portable.js";
-import { InspectedHeaders } from "../../signatures/types/annotations.js";
+import { InspectedHeaders } from "../../signatures/types/publication.js";
 import { type HeaderTasks, resolveHeaders } from "../../signatures/headers/headers.js";
 import type { NodeList } from "../../syntax/nodes/node.js";
 import type { Sources } from "../templates/sources.js";
 import type { Types } from "../../types/formation/formation.js";
 import { QuotedArguments } from "../../types/formation/quotations.js";
 import { declaredField } from "../../types/domains/steps.js";
-import { ClassType, ConstructorType, InterfaceType, Signature, type TypeRow } from "../../types/rows/type-rows.js";
+import {
+    ClassType,
+    ConstructorType,
+    InterfaceType,
+    SelectedCall,
+    Signature,
+    StaticCalculation,
+    type TypeRow,
+} from "../../types/rows/type-rows.js";
 import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
@@ -44,7 +54,7 @@ import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
 import { Order } from "../evaluation/prerequisites.js";
-import { Program, ProgramRows } from "../rows/program.js";
+import { Assembly, Program, ProgramRows } from "../rows/program.js";
 import { publishClassForms } from "../types/declarations.js";
 import { Rounds } from "./rounds.js";
 import { prepareKernels } from "./kernels.js";
@@ -109,6 +119,9 @@ function constructors(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, reports:
     if (!bindDeviceBodies(bindings, headers, reports)) {
         return false;
     }
+    if (!moduleQuotes(bindings, headers, reports)) {
+        return false;
+    }
     if (syntax.modules !== syntax.formEnd() && !compareForms(bindings, headers, reports)) {
         return false;
     }
@@ -132,14 +145,12 @@ export class Evidence {
 
 // Where the program starts. A library has no main function.
 class Start {
-    sources: Sources | null;
     readonly entries: EntryPoints;
     // The places of `code`, in the order of the texts among the files.
     readonly places: NodeList;
 
     constructor(entries: EntryPoints, places: owned<NodeList>) {
         this.entries = entries;
-        this.sources = null;
         this.places = move(places);
     }
 }
@@ -159,51 +170,62 @@ function independent(
     constants.independent(bindings, headers, bodies, new Remains(move(helpers), false), reports);
 }
 
-// After a refusal, use the same body checks to find independent type errors.
+// Entry resolution and publication use these same root and row tables.
+class Entries {
+    readonly roots: borrow<Roots, roots>;
+    rows: mut<ProgramRows, rows>;
+
+    constructor(roots: Roots, rows: mut<ProgramRows>) {
+        this.roots = roots;
+        this.rows = rows;
+    }
+}
+
 function build(
     bindings: mut<Bindings>,
     tasks: mut<HeaderTasks>,
-    roots: Roots,
-    rows: mut<ProgramRows>,
+    output: mut<Entries>,
+    bodies: mut<Bodies>,
     reports: mut<Reports>,
-): Start | Bodies {
-    let bodies = new Bodies(roots.wrappers);
-    if (reports.inspecting) {
-        bodies.observe();
-    }
+): Start | null {
+    const roots: borrow<Roots> = output.roots;
+    let rows: mut<ProgramRows> = output.rows;
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!declarations(bindings, tasks, bodies, constants, reports)) {
-        return move(bodies);
+        return null;
     }
     if (reports.hasErrors()) {
         independent(bindings, tasks, bodies, constants, reports);
-        return move(bodies);
+        return null;
     }
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) {
-        return move(bodies);
+        return null;
     }
     if (reports.hasErrors()) {
-        return move(bodies);
+        return null;
     }
     if (!constructors(bindings, tasks, reports)) {
-        return move(bodies);
+        return null;
     }
     const helpers = reachable(bindings, tasks, bodies, constants, reports);
     if (helpers === null) {
-        return move(bodies);
+        return null;
     }
     let made = new Made();
-    if (!reports.hasErrors() && (bindings.makes() || tasks.types().computes())) {
+    if (
+        !reports.hasErrors() &&
+        (bindings.makes() || tasks.types().calculations.hasDeferred() || tasks.types().calculations.waiting())
+    ) {
         const reader = bindings.syntax().file(roots.positions.at(0)).parsed.unit().key().instance;
         let rounds = new Rounds(bindings, tasks, bodies, constants, made);
         if (!rounds.run(reader, reports) && !reports.hasErrors()) {
-            return move(bodies);
+            return null;
         }
     }
     if (reports.hasErrors()) {
         let partial = tasks.view();
         constants.independent(bindings, partial, bodies, new Remains(move(helpers), true), reports);
-        return move(bodies);
+        return null;
     }
     // No declaration comes after this.
     let headers = tasks.publish(reports);
@@ -213,7 +235,7 @@ function build(
         const file = bindings.syntax().file(roots.positions.at(0));
         const entry = application(bindings, headers, file, reports);
         if (entry === null) {
-            return move(bodies);
+            return null;
         }
         main = demand.reserveDefinition(headers, entry, reports);
     } else {
@@ -222,57 +244,57 @@ function build(
         }
         const entries = reserveExports(bindings, headers, roots.positions, demand, reports);
         if (entries === null) {
-            return move(bodies);
+            return null;
         }
         rows.entries = move(entries);
         rows.aliases = aliasesOf(bindings, headers, roots);
     }
     if (reports.stopped() || reports.hasErrors()) {
-        return move(bodies);
+        return null;
     }
     let driver = new DriverBindings();
     if (!driver.resolve(roots, headers, demand, rows, reports)) {
-        return move(bodies);
+        return null;
     }
     if (reports.hasErrors() || reports.stopped()) {
-        return move(bodies);
+        return null;
     }
     if (!constants.finish(demand, headers, bodies, rows, reports)) {
-        return move(bodies);
+        return null;
     }
     const places = made.places();
     demand.answers.made = move(made);
     if (!bodies.prove(bindings, headers, reports)) {
-        return move(bodies);
+        return null;
     }
     if (!bodies.collect(bindings, headers, demand, rows, reports)) {
-        return move(bodies);
+        return null;
     }
     if (!demand.contracts(headers, reports)) {
-        return move(bodies);
+        return null;
     }
     if (!bodies.finish(0, headers, demand, rows, reports)) {
-        return move(bodies);
+        return null;
     }
     publishClassForms(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) {
-        return move(bodies);
+        return null;
     }
     if (reports.hasErrors() || reports.stopped()) {
-        return move(bodies);
+        return null;
     }
-    let result = new Start(driver.points(main), move(places));
-    if (reports.inspecting) {
-        result.sources = move(bodies).intoSources();
-    }
-    return move(result);
+    return new Start(driver.points(main), move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
     const syntax = bindings.syntax();
     const node = bindings.nameNode(id);
-    // Comparison-only forms have names but no sites in the emitted program.
-    rows.addName(id, spelling(syntax, node), syntax.outlined(node) ? null : new Origin(node, roleWritten));
+    // Only program modules, the language body and generated text own
+    // sites. Type-only modules and comparison forms contribute names.
+    const file = syntax.unitOf(node);
+    const body = syntax.language();
+    const published = file < syntax.modules || (body !== null && file === body) || syntax.computed(node);
+    rows.addName(id, spelling(syntax, node), published ? new Origin(node, roleWritten) : null);
 }
 
 // Closed types, class constants and external members can name a class without a layout.
@@ -288,6 +310,12 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
         }
         if (is<InterfaceType>(shape)) {
             name(bindings, shape.declaration, rows);
+        }
+        if (is<StaticCalculation>(shape)) {
+            const call = shape.operation;
+            if (is<SelectedCall>(call)) {
+                name(bindings, call.target, rows);
+            }
         }
         if (is<ConstructorType>(shape)) {
             name(bindings, shape.declaration, rows);
@@ -323,7 +351,7 @@ export function compile(
     roots: Roots,
     reports: mut<Reports>,
     evidence: mut<Evidence>,
-): Program | null {
+): Assembly | null {
     const requests = requestsOf(bindings, reports);
     if (requests === null || !admitNative(bindings, requests.early, reports)) {
         return null;
@@ -335,22 +363,25 @@ export function compile(
     let tasks: HeaderTasks = move(resolved);
     preparePrimitives(tasks.editTypes());
     let rows = new ProgramRows();
-    let start = build(bindings, tasks, roots, rows, reports);
-    if (is<Bodies>(start)) {
+    let stamps = new BodyStamps();
+    let bodies = new Bodies(roots.wrappers, stamps);
+    if (reports.inspecting) {
+        bodies.observe();
+    }
+    let entries = new Entries(roots, rows);
+    const ready = build(bindings, tasks, entries, bodies, reports);
+    if (ready === null) {
         if (!reports.stopped()) {
-            start.refused(bindings, tasks, reports);
+            bodies.refused(bindings, tasks, reports);
             if (reports.inspecting) {
-                evidence.sources = move(start).intoSources();
+                evidence.sources = move(bodies).intoSources();
                 evidence.types = move(tasks).intoTypes(reports, evidence.headers);
             }
         }
         return null;
     }
-    let ready: Start = move(start);
     if (reports.inspecting) {
-        const sources = move(ready.sources);
-        ready.sources = null;
-        evidence.sources = move(sources);
+        evidence.sources = move(bodies).intoSources();
     }
     if (!bindings.syntax().admitPass(chargePublication, reports)) {
         return null;
@@ -390,5 +421,5 @@ export function compile(
     if (!validateProgram(program)) {
         throw new Error("Invalid checked program");
     }
-    return move(program);
+    return new Assembly(move(program), move(stamps));
 }

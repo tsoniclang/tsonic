@@ -13,7 +13,7 @@ import type { Operation, OperationId, OperationRow } from "../../core/operations
 import type { Parts } from "../../core/operations/parts.js";
 import type { Place, PlaceId, Taken } from "../../core/storage/place.js";
 import type { Run, BodyPool } from "../../core/storage/run.js";
-import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
+import { isResult, isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Move, Write } from "../../core/operations/transfer.js";
 import { issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
@@ -29,7 +29,16 @@ import { dutyNothing } from "../state/evidence.js";
 import type { Fallible } from "../obligations/fallible.js";
 import { hole, setState, settle, stateOf, mergedHolding } from "../obligations/holdings.js";
 import { Known, rouse } from "../obligations/known.js";
-import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "../places/journal.js";
+import {
+    Departure,
+    Drain,
+    Fill,
+    FinalizerEntry,
+    Misuse,
+    Pause,
+    ReceiverInstall,
+    Replacement,
+} from "../places/journal.js";
 import { Escapes } from "../effects/escapes.js";
 import { type ListId, noReleases } from "../places/lists.js";
 import type { Recording } from "../state/recording.js";
@@ -38,7 +47,18 @@ import { abandoning, contribution, replaced, replacedPart, Request } from "../re
 import { givenBy } from "../state/returns.js";
 import type { Rule } from "../effects/rule.js";
 import { Standing } from "../releases/standing.js";
-import { empty, full, incomplete, lesser, maybe, present, type State, unfinished, whole } from "../state/state.js";
+import {
+    empty,
+    full,
+    incomplete,
+    lesser,
+    maybe,
+    present,
+    type State,
+    unfinished,
+    vacated,
+    whole,
+} from "../state/state.js";
 import { FieldSubject, type Subject, type SubjectId, type Target } from "../state/subjects.js";
 import { delivered, enclosed, keepCaptures, listed, stored } from "../obligations/unfinished.js";
 import type { Departing } from "../effects/waiting.js";
@@ -253,7 +273,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     private clear(this: mut<Ownership>, held: mut<Holdings>, subject: SubjectId, operation: OperationId): void {
         vacate(this.records.subjects, held, subject);
-        setState(this.records.subjects, held, subject, empty());
+        // A staging slot ends at handoff. A moved binding can be refilled
+        // in the same lifetime, even on a later visit to this statement.
+        const slot = this.body.slot(this.records.subjects.root(subject));
+        setState(this.records.subjects, held, subject, isTemporary(slot) ? empty() : vacated());
         settle(this.records.subjects, held, subject);
         if (this.recorded(subject)) {
             this.records.note(new Drain(subject, operation));
@@ -461,7 +484,21 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (all && isResult(this.body.rows.slots.at(root))) {
             this.stored = operation;
         }
-        return this.fill(held, target.subject, operation, reports);
+        const receiver = this.records.receiverAt(row.place);
+        if (receiver === null) {
+            return this.fill(held, target.subject, operation, reports);
+        }
+        if (!this.charge(this.records.subjects.parts(receiver), operation, reports)) {
+            return false;
+        }
+        // Only the destination can change from missing to full at this install.
+        const before = stateOf(this.records.subjects, held, target.subject);
+        if (!this.fill(held, target.subject, operation, reports)) {
+            return false;
+        }
+        const ready = hole(this.records.subjects, held, receiver) === null;
+        this.records.note(new ReceiverInstall(before, ready));
+        return true;
     }
 
     private divide(
@@ -555,7 +592,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         );
     }
 
-    leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const kept = this.records.recording;
         // A value that is not there does not get out, so the edge has no finding of its own.
         if (this.unfounded(held, edge)) {
@@ -648,19 +685,19 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     ): boolean {
         const slot = waiting.slot;
         const edge = waiting.edge;
-        if (edge === null) {
-            return true;
-        }
         if (slot !== null && waiting.failing) {
             setState(this.records.subjects, held, this.records.subjects.slot(slot), full());
-        } else if (slot !== null) {
+        } else if (slot !== null && edge !== null) {
             const writer = this.writers.at(edge.operation.position);
             if (writer !== 0) {
                 this.records.returns.wait(slot, new Id<OperationRow>(writer - 1));
             }
         }
         if (waiting.waits) {
-            this.records.note(new Pause(protect, edge, slot));
+            this.records.note(new FinalizerEntry(protect, held.logged()));
+            if (edge !== null) {
+                this.records.note(new Pause(protect, edge, slot));
+            }
         }
         return true;
     }

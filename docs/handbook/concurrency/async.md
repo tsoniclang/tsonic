@@ -160,12 +160,12 @@ export async function agrees(): Task<boolean> {
 
 ## Wait for work that has no result
 
-A timer is useful for spacing retries. The [Node timer library](../libraries/globals.md) provides `schedulerWait`. It takes a number of milliseconds and returns `Task<void>`. Waiting tells you the timer has ended.
+A timer is useful for spacing retries. The module `node:timers/promises` provides [`setTimeout`](../libraries/globals.md#wait-between-attempts). The example imports it as `wait`. It takes a number of milliseconds and returns `Task<void>`. Waiting tells you the timer has ended.
 
 This desk checks for a seat up to three times. The example models a seat that first becomes available on the second check.
 
 ```ts {file="desk.ts" call="await reserve()" gives='"Seat 8 on check 2"'}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function freeSeat(attempt: int32): Task<int32 | null> {
     if (attempt < 2) {
@@ -175,7 +175,7 @@ async function freeSeat(attempt: int32): Task<int32 | null> {
 }
 
 async function pause(): Task<void> {
-    await schedulerWait(1);
+    await wait(1);
 }
 
 export async function reserve(): Task<string> {

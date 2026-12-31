@@ -148,7 +148,7 @@ export class OutputStructs {
         this.positions = zeros(program.types.count());
         this.used = order.types;
         this.pending = new PendingGroups(program, layout, order.types);
-        const codes: borrow<TypeNames> = order.selection.names;
+        const codes: borrow<TypeNames> = order.selection.facts.names;
         const duplicates = repeated(program, codes);
         const common = program.modules();
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {

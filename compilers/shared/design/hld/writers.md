@@ -1,6 +1,6 @@
 # Interface for the four writers
 
-[Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/selection/selection.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
+[Typed bodies](bodies.md) · [Internal Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/control/select.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
 
 Use this interface for JavaScript, C#, Rust and Mojo. Program owns closed
 meaning and all possible routes. Selection owns the reachable subset and
@@ -10,6 +10,9 @@ one Program. Keep its original site through specialization and selection.
 A null optional field means the stated absence. A missing required answer
 is a publication failure. No writer retries by checking syntax or by
 matching the name of a type.
+
+Storage flags alone never require an end, a wrapper or a field, and a
+plain value without an end stays a plain local.
 
 ## Native export identity
 
@@ -50,7 +53,8 @@ or the promise is insufficient.
 ## Reusing native inspection documents
 
 The [shared command](../../../../cli/command/design/21-command.md#5-what-a-target-gives)
-owns one per-user cache of successful native inspection documents.
+owns one store of successful native inspection documents. It stands
+beside the installed packages.
 Apply the same rule to every reader, installation and package, including
 the standard libraries. A target determines what its tool reads and how
 to interpret its document. Shared owns the key, reuse decision, storage
@@ -60,7 +64,10 @@ document to reuse needs no cache entry.
 
 **Unit of reuse.** At the normal point of demand, resolve the selected
 module and package instance for the current request. Ask the reader for
-the inputs to one tool result. Reuse only that result. Bind it afresh
+the inputs to one tool result. Reuse only that result. Keep it in the form
+that the reader works with, without the fields that it never reads. A hit
+then neither starts the tool nor reads, parses and indexes what the tool
+printed. Bind it afresh
 under the current request, including qualification, version and format
 checks, input registration, diagnostics and original source sites.
 Never persist a Program id, a checked binding, a selection or a release
@@ -68,7 +75,10 @@ decision. A hit cannot make an absent installation available, avoid a
 required tool or restore check, authorize an invocation, or start a tool
 for an unused module.
 
-**Identity.** Use a versioned, unambiguous encoding of the following
+**Identity.** An entry has a question and inputs. The question is everything
+that is known before the tool runs. The inputs are the files and variables
+that the tool used, each with its contents. An entry applies if the question
+is the same text and every input has the same contents. Use a versioned, unambiguous encoding of the following
 inputs and a content digest. Preserve ordered lists. Sort sets and graph
 rows by their complete identities. Visit each resolved node once and
 record the directed edges, including cycles.
@@ -87,16 +97,37 @@ record the directed edges, including cycles.
   when neither original file changed. A complete conservative input set
   is sufficient. If the reader cannot account for the inputs, do the
   ordinary inspection without reading or publishing a reusable entry.
+- An entry keeps the digest of each input file, and its state: device, file
+  number, size, modification time and change time. A file in the recorded
+  state has the recorded contents and is not read again, because a write sets
+  the change time and no program can choose it. A file in another state is
+  read and its digest compared. Record no state whose change time is less
+  than two seconds old. For a folder compare the names in it. A file that
+  was absent is an input too. An entry stops to apply when it appears.
 
 | Reader | Inputs that must be accounted for |
 | --- | --- |
 | Mojo | The selected `mojo doc` input, package contents, imports and their resolution beside the source and through the actual include paths, toolchain and standard modules. The same operation serves a single file, an installed package and std. |
-| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the locked offline graph, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/lld/06-libraries.md). An unaccounted build script or procedural macro prevents reuse. |
-| C# | When reusing a metadata document, first validate the effective SDK project and restore state. Include the selected framework, assemblies and resolved reference closure. Keep missing and stale assembly diagnostics. |
+| Rust | Inspect core and std under the actual toolchain, sysroot and target. For crates preserve the part of the locked offline graph below the crate, package instances, features, Cargo configuration and native or generated inputs of [Rust part 6](../../../rust/design/hld/06-libraries.md). Inputs of the sources, of a build script and of a procedural macro are those that Cargo itself uses to decide whether it compiles a crate again. A build script that names none counts with every file of its package. |
+| C# | The reader reads the metadata of the assemblies itself. The store has the report of the source inspector: its inputs are the properties and the `Using` items of the evaluated projects, the C# sources of these projects and of the program, the compile references, the inspector, and the compiler and the version of the SDK. The evaluation of a project by MSBuild is never stored. Its answer can depend on every file, folder and variable of the computer. Keep missing and stale assembly diagnostics. |
 | JavaScript | Apply the same rule to any reusable reader document. Keep dependency resolution and source locations specific to this installation. |
 
-**Read and publication.** Keep the store private to the user, outside
-project inputs, generated output and published packages. A lookup checks
+**Place.** The store is `node_modules/.cache/tsonic` in the nearest
+`node_modules` at or above the folder of `tsonic.json`. Take the real folder of that `node_modules`. The packages of
+one workspace share it, and a project below uses that of its parent. Tsonic
+makes no other folder for it and writes nothing to the home folder of the
+user. The store is outside project inputs, generated output and published
+packages. It goes when `node_modules` goes. Any part of it can be deleted at
+any time. There is no command and no setting for it. Without such a
+`node_modules`, inspect without a store.
+
+An entry has the place `<target>/<package>/<version>/<digest>`. The digest is
+that of the package source, features and platform. A changed input or
+toolchain thereby replaces the entry in its place. On publication remove the
+versions of the same package that the current project does not use, so that
+the folder does not grow with each update.
+
+**Read and publication.** A lookup checks
 the complete identity, schema, length and content digest and validates
 the document through the normal reader. A missing, partial, incompatible
 or corrupt entry is a miss. Do not replay cached paths or diagnostics
@@ -105,7 +136,7 @@ effective inputs and a document independent of the old location.
 
 On a miss use the ordinary reader and its existing trust, execution and
 workspace limits. Rust probes and build products remain under
-`target/tsonic/read`. The shared store is the sole persistent reuse
+`target/tsonic/read`, which holds work in progress only. The shared store is the sole persistent reuse
 decision for the document. Do not maintain a second target index that
 can accept it independently. Cache no failure, incomplete output or
 answer with unreproducible diagnostics. Preserve the original tool failure
@@ -124,7 +155,7 @@ hosts. Count actual tool runs and compare selected declarations, registered
 inputs, findings with locations and output bytes. Include a fresh project
 using the same installation, two versions, an import cycle, a changed
 transitive file with preserved timestamps, a nearer import, removal,
-toolchain and std changes, changed flags, incomplete dependency knowledge,
+toolchain and std changes, a deleted store, changed flags, incomplete dependency knowledge,
 a failing tool, corrupt and interrupted writes and concurrent readers.
 An unchanged complete hit skips the expensive inspection. A changed
 dependency invalidates every affected document. An independent document
@@ -136,16 +167,25 @@ remains reusable when its full key still matches.
    project. Resolve the active source edges under [module resolution](../../../../docs/language/LANGUAGE.md#project-and-names)
    before native discovery. Bind once. The same selected declarations feed
    verification, constant evaluation, emission and linking.
-2. Obtain the immutable `Program` from the [frontend](../../../../docs/guide/frontend.md). Index operations within
-   each verified body. Read `Run<Row, Family>` only through its owner.
-   Use `program.at` for ProgramPool, `body.at` for BodyPool and
-   `verified.at` for VerifiedPool. For example, with `body = verified.body`
-   read a call input as `body.taken(body.at(call.inputs, i))`. A run
-   stores only its first offset and count. The family is a static type.
-   No writer sees open instances, evaluates the slash factory or invents
-   missing effects for a described function.
-3. Call `select(program, choices)` once per output. The shared compiler owns that
-   fixed point. Use `selection.bodies` for body numbers, `index` for
+2. Obtain the assembly and its immutable program from the [frontend](../../../../docs/guide/frontend.md).
+   The command passes that same assembly to `Target.emit` as `mut<Assembly>`
+   in every target. Only shared selection advances its stamp source. Keep the
+   program read-only and take any lasting program loan after selection.
+   A writer can read selected declarations and layouts. For a body it
+   uses only the [typed interface](bodies.md#2-interface), including for
+   generated code, kernels, waits and producers. The shared compiler alone
+   indexes proof operations and reads verification pools. No open instance,
+   slash factory or inferred foreign effect crosses this boundary.
+3. Call `select(assembly, choices)` once per output. Selection closes
+   [Facts](../lld/program/targets/selection/facts.ts) before publishing
+   any body. Use `selection.body(number, domain)` for executable meaning.
+   Use `selection.frameCircle(body)` for the group of host frames that
+   would contain one another. Acyclic bodies have no group. A directly
+   awaited local task call contributes an edge even inside a loop and
+   even when the task cannot use local storage. Only compare group
+   numbers from the same selection.
+   Read the following fields on `selection.facts`. Use `bodies` only for
+   body numbers, `index` for
    membership, `demand` for home, reason and first site, `dispatch` for
    indirect suppliers, `outside` for crossing direction, `contents` for
    exposure, `loans` for backing, `ends` and `failures` for the chosen
@@ -153,10 +193,67 @@ remains reusable when its full key still matches.
    code and `attributes` for emitted annotations. Never combine answers
    from different selections. Unsupported selected requirements identify
    the first use and the missing target facility. No partial output.
-4. Emit reached layouts, constants, external links and closed code exactly
-   once per id and domain. Use the body's control routes for handlers,
-   replacements, failure while ending, close and residual work. A platform
-   optimization must preserve the same exits and first-fault locations.
+4. Visit each reached id and domain once. Emit the selected layouts,
+   constants, external links and closed code. For each body start at its
+   root block and follow typed children. Use the attached transfers and
+   [scoped cleanup](bodies.md#5-one-cleanup-per-scope) for handlers,
+   replacements, failed ends, close and residual work. Preserve the same
+   exits and first-fault locations through native representation choices.
+
+Shared dispatch supplies every selected function and interface delivery that can reach each type, following reached conversions in their forward direction. Keep the original supplier identity across any number of conversions. Visit each supplier and destination pair once, including on converging paths and cycles. Use `facts.dispatch.callable(i)` for each link below `count()` to obtain the callable type and its selected body number or external identity. Skip other destinations. Use `deliveryId(i)` and `deliveryType(i)` below `deliveryCount()` for each original delivery and the interface view that can receive it. This includes views without methods. For every method shared links its implementation to the corresponding requirement of each view.
+
+The conversion itself has a separate identity. Use `callableCount()`, `supplierType(i)` and `seenType(i)` for the distinct direct callable widening pairs. Use `interfaceCount()`, `interfaceSupplier(i)` and `interfaceSeen(i)` for the corresponding pairs of interface views. A change of view introduces no new concrete supplier. Shared owns dispatch node numbers. Use `facts.kernels.additionalHosts()` for the extra host numbers, `facts.contents.owned()` to propagate native storage requirements through ownership, and `Supply.at` and `Supply.repeated` to match selected external demands to supplied links.
+
+## Common writer outline
+
+Use this outline below each compiler's `src/emit`. The [five reads](bodies.md#2-interface) are the complete body interface. Names in the right column are functions. A row with several functions groups closely related operations. The names apply to JavaScript, Mojo, Rust and C# wherever the work is the same. Native tree building, type layout, ABI, adapters, runtime, names and printing remain local to the target.
+
+| File | Functions |
+| --- | --- |
+| body.ts | writeBody |
+| frame/source.ts | selectedBody |
+| frame/bindings.ts | binding, retained |
+| frame/events.ts | eventAt, outcomesAt |
+| frame/frame.ts | Frame holds the native output under construction |
+| expressions/expression.ts | writeExpression, writeUse, writeLiteral, writeRead, writeProjection, writeTypeTest, writeCast, writeScalar, writeNegate, writeCompare, writePrefix, writeConditional, writeShortCircuit, writeCoalesce, writeConstruct, writeFill, writeInterpolate, writeFunctionValue, writeCall, writeStart, writeWait |
+| expressions/construction.ts | installField, appendRange, installGroup |
+| expressions/calls.ts | handoff, invoke |
+| expressions/places.ts | selectPlace, observe, save |
+| statements/statement.ts | writeStatement, writeSequence, writeEvaluate, writeDeclare, writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit, writeBranch, writeChoose, writeLoop, writeTraversal, writeProtected, writeReturnValue, writeThrowValue, writeBreakLoop, writeContinueLoop, writeCloseBody, writeOffer |
+| statements/iteration.ts | request, deliver, exhaust, close |
+| statements/stores.ts | replace, install |
+| statements/exits.ts | depart, arrive |
+| cleanup/entries.ts | projectCleanup, enterCleanup |
+| cleanup/ordered.ts | writeOrdered |
+| cleanup/general.ts | writeGeneral |
+| cleanup/ends.ts | writeEnd, applyChanges |
+| suspension/resume.ts | suspend, resume |
+| suspension/close.ts | closeUnopened, closePaused |
+
+### Direction of calls
+
+1. `writeBody` obtains the closed instance or closure through `selectedBody`, which calls `selection.body(number, domain)`. Use the selected host number for each distinct binding and the dense selected device number in the device domain. Name parameters, captures, implicit inputs and result from the selected signature. `binding` reads `body.binding(id)` in the order of `SelectedBody.bindings`, choosing each native home once. `projectCleanup` calls `body.cleanup(retained, through)` once for that representation. For a garbage-collected target without physical release obligations the set is empty. Observable ends and guard changes remain.
+2. `writeStatement` starts at the root. It reads `body.statement(id)` and dispatches by kind. `writeUse` handles an operand edge. `writeExpression` reads `body.expression(id)` and dispatches by kind. Keep each mutually recursive family in its dispatch file. For `writeOrdered`, `writeGeneral` and `installGroup`, this rule takes precedence over the file table above when they belong to a mutually recursive family. The remaining files take the corresponding selected facts and native fragments without importing a dispatcher. Statements call expressions. Expressions never call statements. A function value refers to a separately selected body.
+3. Keep source order, including the location of each prefix inside its parent. Emit `writePatternCheck` at its own sequence position, after any preceding defaults. Select a store's destination once. Only the writing arm of `Store.condition` evaluates the right side, replaces and installs. Grow in place only with the supplied permission for that matching store. Visit a call's callee, receiver and inputs in that order before its handoff. Enter each decision arm, loop phase, handler and finalizer only at the specified edge. `eventAt` uses the point's node family and phase for a direct read. `outcomesAt` selects the supplied waiting and closing context.
+4. At `depart`, and at every other start, sample the guards of the projected first entry before its changes. Apply each change once there, also when no work follows. An enabled end applies its own changes immediately before the end. `writeOrdered` follows the supplied suffix. `writeGeneral` follows supplied actions and guard edges. A failing end takes the residual departure. When the old end fails, the required installation still runs once. Arrival never installs again. `arrive` transfers the surviving result or failure. Prefer native scope and transfer when they express the whole answer. Suspension uses the same entries for cancellation and close.
+5. Only the private native representation and its spelling vary. Additional native operations live below these functions. There is no parallel visitor over verification instructions and no writer pass to rediscover a construct, an effect or a lifetime.
+
+Follow every supplied `Outcomes.replacement` once at its phase, including ends of contents removed by a call or assignment, and take its own failure path if an end fails even when the operation has no direct `failed` outcome. A `pop` hands the item to its consumer without ending it.
+
+Every row of a finalizer's `Sequence.enter` continues locally without transfer work, so a native `finally` that preserves the pending transfer runs `Region.initial` once on entry and follows the body's events in their active context.
+When an event inside that finalizer has several native groups, select the group by the innermost active `Waiting.entry` in each original row's context, which is present and unique to one group at that event.
+
+### Checking emitted outcomes
+
+Start one `body.emission(cleanup)` record in the writer frame with the cleanup projection used to emit this body. The record tracks every non-null signal of each reachable event in each selected context, including `Impossible`. Selection determines reachability separately for each phase. An unreachable event has no obligations and recording a signal for it is an error.
+
+Shared credits native order for a sequential `completed` outcome. This covers `ContinueHere` and an ordinary completion to the verified structured successor when this projection has no work on the way there. Faults, payloads, continuations, resumption of a pending transfer and receiver or item delivery require explicit handling. So do all other signals, even a jump with empty cleanup. Use the point named on the operation or its operand. Never infer a successor from phase numbers or mark outstanding events in a final pass.
+
+At the operation handling a signal call `handle(event, row, signal, how)` for that one signal. Record explicit work with `writtenSignal`, a transfer or fallthrough supplied by the target with `nativeSignal`, and a checked impossible outcome with `impossibleSignal`. Use the checked index or the actual native group for that event. A read, preflight pass or group comparison discharges nothing. In particular a direct failure decision never covers replacement.
+
+When native switch labels implement the equalities of one arm from `Arm.constants`, call `labels(body, cleanup, id, index)` at that operation. It covers just the arm's key evaluations and decision, including the joint test for grouped keys. Evaluate the subject once and handle the guard and body separately. A writer emitting comparisons handles their signals individually.
+
+Call `check()` before accepting every emitted body, including suspended bodies and device code. Any unmet obligation is a compiler error. Keep the negative test that reads all signals and skips just the replacement of a clearing call, and compare actual ordered cleanup independently.
 
 ## Types and instructions
 
@@ -178,8 +275,10 @@ MachineOp     = Storage(action) | Interior(action) | Atomic(action)
 Order         = Relaxed | Acquire | Release | AcqRel | SeqCst
 ```
 
-Read the selected target of a call with `selection.index.target(body, operation, call)`. For a machine instruction this is the original `Call.target`. Read `program.driverRoots` for the checked inputs and `selection.driver` for the reached subset. The call holds the result slot and
-ordered `Taken` inputs. The type is the closed carrier for the first
+Read the target on the selected call expression. A machine call carries its
+closed action. Use `program.driverRoots` for the checked inputs and
+`selection.facts.driver` for the reached subset. The call owns its result and
+ordered input uses. The type is the closed carrier for the first
 three families, the storage or scalar operand type for list, slice and
 scalar, the constructed Error for error conversion and the declared place
 type for exchange of a value. Only ReplaceValue may have `view`, the
@@ -219,8 +318,8 @@ a call to a method called clone.
 | --- | --- |
 | Explicit clone | A direct or interface call for a hook or a checked structural body. Plain representation duplication alone uses Copy. Follow the ordinary failure edge and prefix cleanup. |
 | Imported receiver and order overloads | One selected instance, slot call or external, with receiver first. No extension lookup, tag decoding or overload choice during emission. |
-| `x.value`, `x[k]` on a user class | Call the chosen read or change method once into a loan slot. TargetStep denotes the referent. Reuse that loan for the entire update. No payload step, repeated call or projected move. |
-| User iteration, including Map and Set | Scope over the source and cursor, loop with one ordinary advance call and absence test, fresh item binding and ordered departures. ResultOrigin carries the substituted backing. No entry type, key/value step or special Advance variant. |
+| `x.value`, `x[k]` on a user class | Call the chosen read or change method once. The typed place names its loan and referent. Reuse that loan for the entire update. No payload step, repeated call or projected move. |
+| User iteration, including Map and Set | Traversal over the source and cursor with one ordinary advance call per request, absence test, fresh item binding, substituted backing and ordered departures. No entry type, key/value step or special Advance variant. |
 | Map lookup, membership, replacement, ordering | Ordinary search body, branches, addresses and results. No Find, presence query or target hash contract. |
 | Checked arithmetic and extent wrappers | Reachable library body using scalar operations and explicit checks or an acknowledged bound with its test check. No lexical policy propagation or privileged index type. |
 | Text methods, positions, regex, reflection records and unknown values | Ordinary classes, records, constants, calls and selected native boundaries. Slash produces constant data. An AST request is discharged before executable publication. No pattern constant, position walk, table generator or dynamic-value switch in a writer. |
@@ -288,7 +387,7 @@ starts after these layouts and may rely on their facts.
 ```text
 Driver = (start: InstanceId?, install: InstanceId?, frame: InstanceId?, report: InstanceId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
-Selection.driver = Driver
+Selection.facts.driver = Driver
 ```
 
 `executor` names the described class whose method has the `receiver`
@@ -315,7 +414,7 @@ or separate driver discovery by a writer.
 Build the checked `start` as a call to the profile's selected `launch`
 overload with `main`. Exactly when a `launch` input exists, the compiler
 admits a private source module with no path from a user import or ambient
-list. Import the registered launch export, and the application main for
+list. Import the registered launch export and the separately registered worker export when supplied. Both belong to the same driver module. Import application main for
 `start`. Check, lower and verify these functions once with the rest of the
 sources. Attribute the generated module to the registration of `launch`.
 The order of descriptions never changes a path or a finding. Without
@@ -328,13 +427,13 @@ At an executor receiver callback pass the receiver as its hidden executor.
 With a `launch` input, emit for a fresh callback an ordinary private call at the evaluation of
 that input. Its two possible bodies take and return the same owned
 once-only Send job. `plain(job)` returns `move(job)`. `fresh(job)` returns
-the closure `() => launch(job)` with the job moved into it. Both consume
+the closure `() => worker(job)` with the job moved into it. Generate this alternative only for a registered worker. A worker enters, drains and closes its own executor without applying program status. Both consume
 the same input once and have the same immediate effects. Neither may
 fail, suspend, invoke the job or leave an additional completion duty.
 If a later argument fails, retire the returned value in its normal place.
 
-For a retained one-shot native input, inspect the possible suppliers at
-that selected operation and input through `Suppliers.input`. Keep each
+For a fresh worker input, inspect the possible suppliers at
+the selected call and input through its attached supplier answer. Keep each
 supplier's source, its invoked body and the executor demands of invoking
 it and of ending the owned captures without invocation. An unresolved
 path establishes no proof. Two actions with the same type can have
@@ -356,22 +455,46 @@ type can have different executor requirements. An outside or mutably
 aliased source still prevents a closed proof. Include the calls and
 releases of the suppliers. Select `fresh` if
 any supplier needs an executor, otherwise `plain`. Reject unresolved
-suppliers. An `executor` input without `launch` was refused at admission.
-Store the choice by body and
-operation in the shared selection. Read `selection.index.target(body,
-operation, call)` for the ordinary selected target. All discovery, effect,
+suppliers. If a selected job needs a fresh executor without a registered worker, report `Missing driver worker` at that submission. A plain job needs no worker registration. Reject an `executor` or `worker` input without `launch` at admission.
+Store the choice by body and call occurrence in the shared selection.
+Publish the selected target on that call. All discovery, effect,
 release and writer reads use that same decision. The unused alternative
 contributes no demand or edges at this site. Keep verified rows immutable.
 The writer passes the supplied value on unchanged. Rejection must retire
-it once. Close only the executor made by launch. End thread slots at
+it once. Close only the executor made by the selected entry. End thread slots at
 thread exit.
+
+For retained one-shot local actions the declaration distinguishes two
+contracts. Both consume an owned once-only action with no arguments
+and no result, keep it and invoke it once later on this thread. Neither
+uses a worker wrapper, borrows the submitting stack or supplies a reason
+to give the publication call an executor. Check the actual suppliers at
+the selected call, including the independent end of each environment.
+Refuse an unresolved set. Never decide from the function type alone.
+
+* With `executor: "owner"` and `accepts: "native"`, the native owner
+  supplies its live executor at retirement exactly when
+  `Invocation.ownerExecutor(i)` holds. The index counts written inputs,
+  excluding the receiver. An ordinary action runs without that argument.
+  The reservation itself is not the executor.
+* With `executor: "none"` and `accepts: "no"`, the owner has no executor
+  and cannot accept a failure. Refuse a supplier whose invocation or
+  captured end needs an executor or can fail. The finding identifies
+  the call and directs the author to an executor scope.
+
+On every platform, distinguish executor and thread publication by these
+declarations. Stop initialization before removing entries in reverse
+publication order. Remove each before running its job outside the lock.
+A lookup during close may fail. Continue on failure and preserve normal
+cleanup precedence. Destroy the executor only after its actions. Drain
+thread slots at actual thread exit. No process action is scheduled.
 
 Supply the calling executor as a hidden argument exactly on selected
 calls with `needsExecutor`. Read that Boolean on the closed external
-effects, `selection.needsExecutor(body)` on BodyList indices,
-`selection.needsExecutorValue(type)` on closed callable types for indirect
-calls and forwarded values, `selection.needsExecutorRequirement(id)` on
-interface requirements and `selection.needsExecutorRelease(type)` on
+effects, `selection.facts.needsExecutor(body)` on BodyList indices,
+`selection.facts.needsExecutorValue(type)` on closed callable types for indirect
+calls and forwarded values, `selection.facts.needsExecutorRequirement(id)` on
+interface requirements and `selection.facts.needsExecutorRelease(type)` on
 closed ends. Each query reads the same invocation graph. Seed it
 from suspension, background and described caller-executor work,
 even a zero-input call. Propagate over direct calls, all possible indirect
@@ -381,6 +504,35 @@ its own executor. Keep this distinct from `startsTask` and thread affinity.
 The driver package owns waiting, ports, timers, idle accounting, shutdown
 and listeners. Its ordinary call edges select only the implementation
 actually used. No hidden second event loop.
+
+### Native callbacks that keep the calling executor
+
+An ordinary native callback has the same declared arguments for every
+supplier of its closed type. The native trait's `invoke(self, …)` takes
+only the source arguments after the receiver. Its consuming `end(self)`
+takes no other input. The wrapper supplies the original executor to
+the selected dispatch or end only when that operation needs it. Keep
+the separate contracts for Entry and Transfer.
+
+Borrow the executor for a confined call. For an owned callback that
+can outlive the call, retain the state only if its invocation or end
+needs that executor. One acquisition on handoff and one release on
+end suffice. Each dispatch borrows the held view. Other callbacks and
+ordinary driver calls acquire no handle. A handle survives a move of
+the driver and keeps its state alive, including the fact of closure.
+Only the driver closes that state.
+
+The provider withdraws registration before cleanup and admits no new
+call after detach or shutdown. On the owning thread, end once after
+the last active call, even on cancellation or when never invoked. Run
+an end needing live resources before retiring those resources. Keep
+the platform's refusal at a closed slot or reservation. A late call in
+violation of the provider contract creates no new source failure effect.
+Never choose a replacement executor or reopen a closed one.
+
+Exercise a moved driver, an attempt after close, end without invocation
+and one close with outstanding handles. Use shared cases for operations
+expressible by a program and native runtime tests for driver internals.
 
 ### Installed driver inputs
 
@@ -394,6 +546,7 @@ imports and re-exports.
 | Slot | Import from the wrapper | Export | Declaration and check |
 | --- | --- | --- | --- |
 | `launch` | `common:executor/driver` | `launch` | Two common overloads accept the synchronous and asynchronous entry respectively. |
+| `worker` | `common:executor/driver` | `worker` | One ordinary synchronous function consumes a zero-argument once-only job returning void. |
 | `install` | `common:tasks/install` | `install` | One common function owns the [suspension handoff](#suspension-on-the-owner). |
 | `frame` | `common:tasks/frame` | `frame` | One common function admits a [pending frame](#pending-frames) on its owner. |
 | `report` | `common:executor/loop` | `reportUncaught` | The common executor receives a failed background statement after cleanup. |
@@ -437,7 +590,7 @@ entering the package and the returned stop crossing back to its caller.
 A normal call to the package function alone does not select the driver
 slot. No package name, method search or second scheduler is involved.
 
-Use `selection.driver.install` as an instance id. Pass the caller executor
+Use `selection.facts.driver.install` as an instance id. Pass the caller executor
 when its body requires it. Supply null for a missing question. Invoke
 once and keep the returned stop action on the waiting frame. The adapter
 keeps the typed result and continuation. The package owns registration,
@@ -486,7 +639,7 @@ ends. A later await transfers the pending work to the waiting chain, or
 takes the stored outcome. Retire the old wake before transfer or close.
 Never poll from an installer or run two drivers for the same task.
 
-Use `selection.index.retainsTask(body, operation)` at a reached Call
+Use the selected call’s task retention answer
 with an owned task result. Register after success only if the result is
 pending and has no root. A local binding, a stored field or passing the
 task on as data can keep it. Temporary moves into an immediate await,
@@ -578,7 +731,7 @@ Register `report` as a private synchronous function with a body, no
 receiver, no type or quoted inputs and the signature
 `(error: owned<Error>, task: boolean) => void`. Check the registration
 even when unused. Only a reached core `Background` requests
-`selection.driver.report`. A missing binding fails selection at that
+`selection.facts.driver.report`. A missing binding fails selection at that
 statement. A retained call, an explicit `task.background` or an
 ordinary call to the same package function alone leaves the slot empty.
 On failed admission, finish cleanup and pass the final error, including

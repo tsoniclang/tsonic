@@ -150,10 +150,10 @@ export function run(): void { let c = new Controller("a"); c.save("b"); }`;
             ],
         });
         const checked = api.checkSource(project);
-        assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+        assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
         const choices = api.createChoices();
         api.selectEntry(choices, 0);
-        const request = prepared(api, checked.program, choices);
+        const request = prepared(api, checked.assembly, choices);
         const { diagnostic, project: emitted } = api.emitJavaScript(request, api.createOptions(false));
         assert.equal(emitted, null);
         assert.equal(diagnostic.code, "JS_ATTR");

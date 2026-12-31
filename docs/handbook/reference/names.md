@@ -7,19 +7,22 @@ spec: ["LANGUAGE.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md"]
 ## Find the declaration a name selects
 
 Local declarations come first, then declarations and imports of the file, then the [automatic imports](../modules/package-settings.md) of the package.
-The following tables assume the settings written by `init`. A name outside
-those settings needs an import.
+The following tables assume the [settings for the common library](../start/install.md#turn-on-the-common-library).
+A name outside those settings needs an import.
 
 | Module | Names |
 | --- | --- |
 | `lang:defaults` | Numbers except `bfloat16`, ownership operations and types, `char`, `is`, `Task`, `Error` and `Slice` |
-| `common:prelude` | Text, patterns, maps, sets, hashing and `Index` |
-| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend` and `NonNull` |
+| `lang:basics` and `lang:collections` | `char`, `is`, `Task` and `Error`, and `Slice`. Both are part of `lang:defaults` |
+| `common:prelude` | Text, patterns, maps, sets, hashing, `Index` and the three types that `ast` needs |
+| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend`, `NonNull`, `Add`, `Subtract`, `Multiply`, `Divide` and `Remainder` |
 | `lang:classes` | `reference`, `drop` and `finish` |
 | `lang:sequences` | `Sequence` and `AsyncSequence` |
-| `lang:arithmetic` | `operators` |
-| `lang:comptime` | `typefn`, `comptime`, `code` and `has` |
+| `lang:arithmetic` | `operators`, `wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower` |
+| `lang:comptime` | `typefn`, `condition`, `comptime`, `code` and `has` |
 | `lang:ast` and `common:ast` | Import `ast` and `typeid` from the former and the description types from the latter |
+| `lang:attributes` | [`attr`, `inline`, `align`, `packed`, `cname`, `deprecated` and `native`](../compile-time/attributes.md) |
+| `lang:storage`, `lang:cell` and `lang:atomic` | Operations on [blocks, cells and words](../collections/blocks.md) for a collection of your own |
 | `lang:unsafe` | `unsafe` and `Unsafe` |
 
 Use `import { bfloat16 } from "lang:numbers"` for that number type.
@@ -52,12 +55,16 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 
 | Names | Example | Meaning |
 | --- | --- | --- |
-| `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
-| `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
+| `int8`, `int16`, `int32`, `int64`, `int128` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
+| `uint8`, `uint16`, `uint32`, `uint64`, `uint128` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
 | `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
+| `add` from `common:wrapping` | `add(count, 1)` | [Keep the low bits](../basics/arithmetic.md#recognise-overflow) |
+| `Wrapping` from `common:wrapping` | `new Wrapping<uint32>(0)` | [An integer whose operators wrap](../basics/arithmetic.md#use-wrapping-values-with-operators) |
 | `add` from `common:checked` | `add(count, 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
+| `index`, `indexMut`, `deref`, `derefMut` | `[operators.deref]` | Members of `operators` for [brackets](../collections/indexed.md) and [`.value`](../types/operators.md#give-access-to-the-content-with-value) |
+| `clone`, `iterate`, `next` | `[operators.next]` | Members of `operators` for [a copy](../ownership/copying.md) and [a loop](../collections/cursors.md) |
 
 A numeric name in a type position selects the type. In a call it converts one number. The separate function `parseInt32(text)` returns `null` on a failed conversion.
 
@@ -83,7 +90,7 @@ export function packs(text: string): int32 | null {
 | `clone` | `point.clone()` | Request a [copy](../ownership/copying.md) |
 | `replace` from `common:ownership` | `replace(jobs, [])` | [Exchange a value](../ownership/replace.md) and receive the old one |
 | `is` | `is<int32>(id)` | [Test a type](../types/patterns.md) |
-| `has` | `has<{ id: int32 }>(row)` | [Test for public fields](../types/patterns.md) |
+| `has` | `has<{ id: int32 }>(row)` | [Test for public fields](../types/patterns.md) or [another condition](../generics/conditions.md) |
 
 ## Declare a permission or a responsibility
 
@@ -143,8 +150,8 @@ export function ticket(line: string): string {
     const ticket: RegExp = /AB[0-9]+/;
     const found: Match | null = ticket.find(line);
     if (found === null) { return ""; }
-    const start: Position = found.start();
-    return line.slice(start, found.end());
+    const from: Position = found.start();
+    return line.slice(from, found.end());
 }
 ```
 
@@ -180,6 +187,7 @@ export function ticket(line: string): string {
 | Name | What to look for |
 | --- | --- |
 | `typefn` | A [type constructor bound](../generics/type-constructors.md) such as `typefn<1>` |
+| `condition` | A parameter that [stands for a condition](../generics/conditions.md#take-a-condition-as-an-argument) |
 | `comptime` | [Evaluate an expression](../compile-time/comptime.md) or require a [static argument](../generics/values.md) |
 | `ast` | [Describe a type](../compile-time/ast.md) with `ast<T>()` or receive an expression through `ast<F>` |
 | `code` | [Generate a function](../compile-time/code.md) from one arrow in text |

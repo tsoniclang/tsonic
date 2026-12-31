@@ -80,7 +80,6 @@ export function main(): void {
     const h = File.OpenHandle("src/main.ts", FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.None);
     const file = adopt(h);
     hold(file);
-    close(file);
     if (!h.IsClosed()) { throw new Error("lost close"); }
 }
 `;
@@ -107,11 +106,15 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     const path = join(cwd, "node_modules/@tsonic/platform-csharp/src/io.ts");
     const source = readFileSync(path, "utf8");
     assert.ok(source.includes("binds: NativeLease.file"));
-    writeFileSync(path, source.replace("binds: NativeLease.file", "binds: NativeLease.socket"));
-    writeFileSync(
-        join(cwd, "src/main.ts"),
-        endpointProgram.replace(/    const resource:[^}]+/, "    resourceOf(lease); return 1;\n"),
+    const wrong = source.replace("binds: NativeLease.file", "binds: NativeLease.socket");
+    assert.notEqual(wrong, source);
+    writeFileSync(path, wrong);
+    const discard = endpointProgram.replace(
+        /    const resource:[\s\S]*?return -1;\n/,
+        "    resourceOf(lease);\n    return 1;\n",
     );
+    assert.notEqual(discard, endpointProgram);
+    writeFileSync(join(cwd, "src/main.ts"), discard);
     const bad = spawnSync(process.execPath, [entry, "build"], { cwd, timeout: 60000, encoding: "utf8" });
     assert.equal(bad.status, 1);
     assert.match(bad.stderr + bad.stdout, /CSHARP_LINK/);
@@ -264,9 +267,12 @@ export function main(): void { check(null); }`,
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     if (sdkTargets(cwd).length) {
-        assert.doesNotMatch(
-            readFileSync(join(cwd, "out/csharp/Tsonic.targets"), "utf8"),
-            /RawStorage\.cs|AllowUnsafeBlocks/,
+        // The raw file of the platform package is the only unit of the storage assembly.
+        const targets = readFileSync(join(cwd, "out/csharp/Tsonic.targets"), "utf8");
+        assert.doesNotMatch(targets, /generated\/RawStorage\.cs/);
+        assert.deepEqual(
+            [...targets.matchAll(/<_TsonicUnit Include="[^"]*\/([^"/]+)"/g)].map(match => match[1]),
+            ["Pointers.cs"],
         );
     }
     assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);

@@ -69,7 +69,36 @@ export function localLiteral(type: Type, high: uint32, value: uint32): Literal {
     return new Literal(type, new NumericBits(0, 0, high, value));
 }
 
-export type Operand = TextLiteral | Reference | Literal | Aggregate;
+export class Child implements ImplicitlyCopyable {
+    readonly index: uint32;
+    constructor(index: uint32) {
+        this.index = index;
+    }
+}
+
+export type Operand = TextLiteral | Reference | Literal | Aggregate | Child;
+
+export class Conditional {
+    byRef: boolean;
+    readonly condition: uint32;
+    readonly yes: uint32;
+    readonly no: uint32;
+    constructor(condition: uint32, yes: uint32, no: uint32) {
+        this.byRef = false;
+        this.condition = condition;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Await {
+    readonly value: uint32;
+    readonly job: boolean;
+    constructor(value: uint32, job: boolean) {
+        this.value = value;
+        this.job = job;
+    }
+}
 
 export class Binary {
     left: Operand;
@@ -80,7 +109,10 @@ export class Binary {
     floating: boolean;
     text: boolean;
 
-    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
+    readonly modular: boolean;
+
+    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null, modular: boolean) {
+        this.modular = modular;
         this.left = move(left);
         this.operator = operator;
         this.right = move(right);
@@ -99,7 +131,6 @@ export class Negated {
 }
 
 export class View implements ImplicitlyCopyable {
-    local: uint32 | null;
     readonly armIndex: uint32;
     readonly source: uint32;
     readonly own: boolean;
@@ -107,7 +138,6 @@ export class View implements ImplicitlyCopyable {
     readonly concrete: uint32;
     constructor(armIndex: uint32, source: uint32, own: boolean, type: Type, concrete: uint32) {
         this.type = type;
-        this.local = null;
         this.concrete = concrete;
         this.armIndex = armIndex;
         this.source = source;
@@ -116,7 +146,8 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
-    operation: uint32 | null;
+    readonly requiresExecutor: boolean;
+    lexical: boolean;
     retainsTask: boolean;
     slot: uint32 | null;
     native: boolean;
@@ -126,9 +157,11 @@ export class Invoke {
     arguments: Operand[];
     modes: string[];
     address: boolean;
-    constructor(method: uint32) {
-        this.operation = null;
+    callOnly: boolean;
+    constructor(method: uint32, requiresExecutor: boolean) {
+        this.requiresExecutor = requiresExecutor;
         this.retainsTask = false;
+        this.lexical = false;
         this.slot = null;
         this.native = false;
         this.direct = true;
@@ -137,6 +170,7 @@ export class Invoke {
         this.arguments = [];
         this.modes = [];
         this.address = false;
+        this.callOnly = false;
     }
 }
 
@@ -173,7 +207,42 @@ export class MachineUnit {
     }
 }
 
+export class Syntax {
+    readonly parts: string[];
+    readonly children: uint32[];
+    projection: boolean;
+    constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        this.projection = false;
+        this.parts = move(parts);
+        this.children = move(children);
+    }
+}
+
+export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    let step = new Syntax(move(parts), move(children));
+    step.projection = true;
+    return move(step);
+}
+
+export class FieldAccess {
+    readonly receiver: uint32;
+    readonly owner: string;
+    readonly field: uint32;
+    constructor(receiver: uint32, owner: string, field: uint32) {
+        this.receiver = receiver;
+        this.owner = owner;
+        this.field = field;
+    }
+}
+
 export type Expression =
+    | FieldAccess
+    | Syntax
+    | Conditional
+    | Await
+    | BoundFailure
+    | TaskStart
+    | AsyncReader
     | MachineUnit
     | View
     | Environment
@@ -212,7 +281,10 @@ export class Cast {
     readonly truncating: boolean;
     via: string;
 
-    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean) {
+    readonly modular: boolean;
+
+    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean, modular: boolean) {
+        this.modular = modular;
         this.type = type;
         this.symbol = symbol;
         this.value = move(value);
@@ -318,28 +390,11 @@ export class TextCall {
 }
 
 // A load has no replacement. A conditional exchange also has a comparand.
-export class CaptureValue implements ImplicitlyCopyable {
-    readonly source: uint32;
-    readonly loan: boolean;
-    readonly take: boolean;
-    constructor(source: uint32, loan: boolean, take: boolean) {
-        this.source = source;
-        this.loan = loan;
-        this.take = take;
-    }
-}
-
 export class Environment {
-    stack: boolean;
-    releases: boolean;
     readonly method: uint32;
-    readonly local: uint32 | null;
-    captures: CaptureValue[];
-    constructor(method: uint32, local: uint32 | null) {
+    captures: uint32[];
+    constructor(method: uint32) {
         this.method = method;
-        this.local = local;
-        this.stack = false;
-        this.releases = false;
         this.captures = [];
     }
 }
@@ -349,3 +404,19 @@ export function fieldMember(product: uint32, index: uint32): Member {
     part.product = product;
     return part;
 }
+
+export class AsyncReader {
+    readonly cursor: uint32;
+    constructor(cursor: uint32) {
+        this.cursor = cursor;
+    }
+}
+
+export class TaskStart {
+    readonly task: uint32;
+    constructor(task: uint32) {
+        this.task = task;
+    }
+}
+
+export class BoundFailure {}

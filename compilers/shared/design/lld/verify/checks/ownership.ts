@@ -49,15 +49,30 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         design();
     }
 
+    /** [lld]
+     * Moving or consuming an installed value leaves its subject vacated
+     * for the rest of this lifetime, including across joins and loop
+     * back edges. Keep this distinction in Replacement.before even
+     * when the old value needs no end. Forget it on leaving the scope.
+     * A fresh declaration on reentry starts over. An incoming parameter
+     * is already filled. Only a successful installation counts, including
+     * one required on failure of the displaced occupant's end.
+     */
     take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
 
+    /** [lld]
+     * At each direct receiver field installation record the incoming field state
+     * before filling it. A join may admit both a whole and a split receiver.
+     * Record whether the filled receiver now passes the whole-loan check. Include trivial fields. A failing old end also passes this installation.
+     * Provisional loop walks issue no observations.
+     */
     give(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         design();
     }
 
-    leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    leave(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         design();
     }
 
@@ -69,6 +84,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         design();
     }
 
+    /** [lld] Record the ownership log position at finalizer entry with any pending payload installed. */
     arrive(
         this: mut<Ownership>,
         held: mut<Holdings>,

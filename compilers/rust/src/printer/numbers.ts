@@ -1,6 +1,7 @@
 import type { uint32 } from "@platform/core";
+import { findUnits } from "@platform/strings";
 import { character } from "./words.js";
-import { concat, decimal, integerDigits } from "../platform/format.js";
+import { binaryDigits, concat, decimal, integerDigits } from "../platform/format.js";
 import type { Literal } from "../tree/literal.js";
 
 function bytes(word: uint32): string {
@@ -26,10 +27,24 @@ export function numberText(value: Literal, grouped: boolean): string {
     if (name === "bool") {
         return value.bits.word3 === 0 ? "false" : "true";
     }
-    if (name === "f64") {
-        return concat(concat("f64::from_bits(", integerDigits(value.bits.word2, value.bits.word3, false)), ")");
+    if (name === "f64" || name === "f32") {
+        const bits = value.bits;
+        const single = name === "f32";
+        const top = single ? bits.word3 : bits.word2;
+        const mask: uint32 = single ? 0x7f80_0000 : 0x7ff0_0000;
+        if ((top & mask) === mask) {
+            const raw = single ? decimal(bits.word3) : integerDigits(bits.word2, bits.word3, false);
+            return concat(concat(name, "::from_bits("), concat(raw, ")"));
+        }
+        const negativeZero = top === 0x8000_0000 && (single || bits.word3 === 0);
+        const digits = negativeZero ? "-0" : binaryDigits(bits.word2, bits.word3, single);
+        if (grouped || single) {
+            const typed = concat(digits, name);
+            return grouped && top >= 0x8000_0000 ? concat(concat("(", typed), ")") : typed;
+        }
+        return findUnits(digits, ".", 0) === null && findUnits(digits, "e", 0) === null ? concat(digits, ".0") : digits;
     }
-    if (name === "f32" || name === "tsonic_runtime::F16" || name === "tsonic_runtime::BF16") {
+    if (name === "tsonic_runtime::F16" || name === "tsonic_runtime::BF16") {
         return concat(concat(name, "::from_bits("), concat(decimal(value.bits.word3), ")"));
     }
     if (name === "u128" || name === "i128") {

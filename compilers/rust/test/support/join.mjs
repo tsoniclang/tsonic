@@ -57,6 +57,9 @@ impl Answer for tsonic_runtime::Text {
 impl<T: Answer> Answer for tsonic_runtime::Owned<T> {
     fn json(&self) -> String { self.get().json() }
 }
+impl<T: Answer + tsonic_runtime::TryReleaseWith<E>, E> Answer for tsonic_runtime::OwnedWith<T, E> {
+    fn json(&self) -> String { self.get().json() }
+}
 impl<T: Answer> Answer for Option<T> {
     fn json(&self) -> String { self.as_ref().map_or_else(|| String::from("null"), Answer::json) }
 }
@@ -124,17 +127,18 @@ function batch(rows, release) {
         );
         dependencies.push(`${name} = { path = "${name}" }`);
         if (row.calls.length) {
-            lines.push(name + "::ts0_client::client(heap::measure);");
+            lines.push(`if first <= ${index} { println!("#${index}"); ${name}::ts0_client::client(heap::measure); }`);
         }
     }
+    const sources = new Map(rows.map(({ output }, index) => [index, output.files]));
     if (checkOnly) {
         const members = rows.map((_, index) => "case_" + index);
         writeFileSync(
             join(folder, "Cargo.toml"),
             `[workspace]\nresolver = "3"\nmembers = ${JSON.stringify(members)}\n`,
         );
-        const { rejected } = buildCalls(folder, release, true);
-        return rejected ? { rejected } : { answers: rows.map(() => []) };
+        const { rejected, warnings } = buildCalls(folder, release, true, sources);
+        return rejected ? { rejected, warnings } : { answers: rows.map(() => []), warnings };
     }
     writeFileSync(
         join(folder, "Cargo.toml"),
@@ -155,11 +159,12 @@ ${dependencies.join("\n")}
 fn main() {
     drop(std::io::stdout().lock());
     let _owner = std::thread::current();
+    let first = std::env::args().nth(1).map_or(0, |word| word.parse::<usize>().unwrap());
     ${lines.join("\n    ")}
 }
 `,
     );
-    const built = buildCalls(folder, release, false);
+    const built = buildCalls(folder, release, false, sources);
     if (built.rejected) {
         return built;
     }
@@ -167,48 +172,96 @@ fn main() {
     if (model) {
         assert.ok(["stacked", "tree"].includes(model), model);
     }
-    const run = model ? miri(folder, model === "tree") : execute(folder, built.executable, []);
-    assert.equal(run.status, 0, run.stderr);
-    assert.equal(run.stderr, "");
-    const answers = run.stdout
-        .trimEnd()
-        .split("\n")
-        .map(line => JSON.parse(line));
-    assert.equal(
-        answers.length,
-        rows.reduce((count, row) => count + row.calls.length, 0),
-    );
-    return { answers: rows.map(row => answers.splice(0, row.calls.length)) };
+    const start = first =>
+        model ? miri(folder, model === "tree", execute, [first]) : execute(folder, built.executable, [String(first)]);
+    return { ...runRows(rows, start), warnings: built.warnings };
+}
+
+// A program that stops with a panic ends the process. Each case first prints a line with
+// its number, so the last one names the case that stopped. The same executable goes on
+// with the case after it.
+export function runRows(rows, start) {
+    const answers = [];
+    const stopped = new Map();
+    while (answers.length < rows.length) {
+        const first = answers.length;
+        const run = start(first);
+        const found = new Map();
+        let last = first;
+        for (const line of run.stdout.split("\n").filter(line => line !== "")) {
+            if (line.startsWith("#")) {
+                last = Number(line.slice(1));
+                found.set(last, []);
+            } else {
+                found.get(last).push(JSON.parse(line));
+            }
+        }
+        const failed = run.status !== 0;
+        const end = failed ? last : rows.length;
+        for (let index = first; index < end; index += 1) {
+            const results = found.get(index) ?? [];
+            assert.equal(results.length, rows[index].calls.length, rows[index].name);
+            answers.push(results);
+        }
+        if (!failed) {
+            assert.equal(run.stderr, "");
+            break;
+        }
+        stopped.set(last, run.stderr.trim());
+        answers.push(null);
+    }
+    return { answers, stopped };
 }
 
 // Re-number a smaller group after each rejection. Keep row names and
 // original indices so a second failure cannot displace an earlier one.
-export function groups(rows, compile) {
+// A caller that passes `failures` gets them there, with the results of all other rows.
+export function groups(rows, compile, failures = null) {
     const results = new Array(rows.length);
-    const failures = [];
+    const found = failures ?? [];
+    const authored = { unused_variables: new Set(), unused_assignments: new Set() };
     for (let start = 0; start < rows.length; start += 32) {
         let pending = rows.slice(start, start + 32).map((row, i) => ({ row, index: start + i }));
         while (pending.length) {
-            const { answers, rejected } = compile(pending.map(item => item.row));
+            const { answers, rejected, warnings, stopped = new Map() } = compile(pending.map(item => item.row));
+            for (const [i, diagnostics] of warnings ?? []) {
+                for (const warning of diagnostics) {
+                    authored[warning.code].add(JSON.stringify([pending[i].index, warning]));
+                }
+            }
             if (!rejected) {
                 assert.equal(answers.length, pending.length);
-                pending.forEach(({ index }, i) => {
+                pending.forEach(({ row, index }, i) => {
                     results[index] = answers[i];
+                    if (stopped.has(i)) {
+                        found.push(row.name + " " + stopped.get(i));
+                    }
                 });
                 break;
             }
             assert.ok(rejected.size > 0);
             for (const [i, diagnostic] of rejected) {
                 assert.ok(pending[i], "invalid Cargo case index " + i);
-                failures.push(pending[i].row.name + " " + diagnostic);
+                found.push(pending[i].row.name + " " + diagnostic);
             }
             pending = pending.filter((_, i) => !rejected.has(i));
         }
     }
-    assert.equal(failures.length, 0, failures.join("\n"));
+    if (authored.unused_variables.size || authored.unused_assignments.size) {
+        console.info(
+            "Rust source warnings",
+            "unused_variables",
+            authored.unused_variables.size,
+            "unused_assignments",
+            authored.unused_assignments.size,
+        );
+    }
+    if (failures === null) {
+        assert.equal(found.length, 0, found.join("\n"));
+    }
     return results;
 }
 
-export function runAll(rows, release = process.env.TSONIC_RUST_CASE_RELEASE === "1") {
-    return groups(rows, batchRows => batch(batchRows, release));
+export function runAll(rows, release = process.env.TSONIC_RUST_CASE_RELEASE === "1", failures = null) {
+    return groups(rows, batchRows => batch(batchRows, release), failures);
 }

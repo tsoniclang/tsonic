@@ -8,14 +8,19 @@ export class Type {
     reference: boolean;
     value: boolean;
     definition: uint32;
-    parameter: boolean;
+    variable: string;
+
+    parameter(): boolean {
+        return !this.variable.isEmpty();
+    }
+
     constructor(name: string) {
         this.name = name;
         this.args = [];
         this.reference = false;
         this.value = false;
         this.definition = 0;
-        this.parameter = false;
+        this.variable = "";
     }
 
     native(): string {
@@ -73,7 +78,7 @@ export function decode(doc: Document, cursor: mut<Cursor>, depth: uint32): Type 
     }
     if (tag === 19 || tag === 30) {
         let variable = new Type((tag === 19 ? "T" : "M") + `${cursor.number()}`);
-        variable.parameter = true;
+        variable.variable = tag === 19 ? "type" : "method";
         return move(variable);
     }
     // Decode pointers so an unavailable overload still has an arity.

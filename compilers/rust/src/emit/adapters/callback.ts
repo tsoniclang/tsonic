@@ -34,12 +34,12 @@ export class CallbackInput {
 export function invokeCallback(
     tree: mut<Tree>,
     local: Id<Binding>,
-    ownedValue: boolean,
+    accessor: string | null,
     args: IdList<Expression>,
     form: ArrowForm,
 ): Id<Expression> {
     const held = tree.expressions.add(new Variable(local));
-    const functionRef = ownedValue ? tree.expressions.add(new Method(held, form.consumes ? "take" : "function")) : held;
+    const functionRef = accessor === null ? held : tree.expressions.add(new Method(held, accessor));
     const values = tree.expressions.run(args);
     let call = new Indirect(functionRef, values, form.plain ? null : true);
     call.form = form;

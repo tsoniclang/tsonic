@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Check the well-formedness and evidence of a candidate body, including each departure and crossing
+ * A closed body must not retain an association between an input and an inference binder.
  * Excludes: Production of the evidence
  */
 
@@ -25,6 +26,11 @@ export function validOperands(rows: BodyRows): boolean {
     design();
 }
 
+/** [lld]
+ * Check rows, operands, departures and evidence before following any links.
+ * For a closed candidate also require validPoints. An open template cannot
+ * discharge that check for a relocated body.
+ */
 export function validateBody(checked: Verified, closed: ClosedOperations | null): boolean {
     design();
 }

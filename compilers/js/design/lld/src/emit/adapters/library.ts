@@ -13,6 +13,7 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
     design();
 }
 
+/** [lld] Bind the checked external. For task.suspend insert the optional question and selected installer before the caller executor. */
 export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): void {
     design();
 }

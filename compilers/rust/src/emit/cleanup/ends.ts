@@ -1,0 +1,247 @@
+import { type CleanupInput, RangeCall } from "./input.js";
+import { Sequence, type StatementKind } from "@core/bodies/statements";
+import {
+    type Change,
+    type ItemDelivery,
+    ReturnResult,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
+import { ConstructorBody } from "@program/targets/control/bodies";
+import { assembleReceiver } from "../expressions/receiver.js";
+import { eventAt, returningReceiver } from "../frame/events.js";
+import { Part, PendingPart } from "../../tree/expression.js";
+import {
+    Branch,
+    Destroy,
+    End as EndCall,
+    type EndFailure,
+    Endings,
+    PassEnd,
+    Remember,
+    Return,
+    SaveEnd,
+} from "../../tree/statement.js";
+import type { Block } from "../../tree/block.js";
+import type { Source } from "../frame/source.js";
+import { Forms } from "../types/typing.js";
+import { fieldPlace } from "../values/storage.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
+import { BindingRef, samePoint } from "@core/bodies/structure";
+import { location, ownerValue } from "../expressions/places.js";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+
+// The end of a value with a known expression, such as the old value that an exchange has given.
+export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
+    endTyped(frame, page, end.type, failed, value);
+}
+
+function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFailure, given: ExpressionId): void {
+    const executor = page.layout.releaseExecutor(type) !== null;
+    const value = consumed(frame, given);
+    if (failed === null && !page.layout.releasing.throws(type)) {
+        const native = page.layout.drops(page.program, type);
+        if (native || page.layout.ends(type)) {
+            frame.statement(new Destroy(value, native, executor));
+        }
+    } else {
+        frame.statement(new EndCall(value, failed, executor));
+    }
+}
+
+// The end takes a separate field of a receiver out of its home.
+function consumed(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    const row = frame.tree.expressionAt(value);
+    if (!is<Part>(row) || row.whole) {
+        return value;
+    }
+    let part = row;
+    part.taken = true;
+    return frame.expression(part);
+}
+
+function failingFields(page: Source, root: BindingRef): uint32 {
+    const fields = page.program.fieldsOf(page.body.binding(root).type);
+    let count: uint32 = 0;
+    if (fields !== null) {
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = page.program.field(page.program.at(fields, i));
+            if (field.content.owned() && page.layout.ends(field.type) && page.layout.releasing.throws(field.type)) {
+                count += 1;
+            }
+        }
+    }
+    return count;
+}
+
+export function endsInParts(frame: Frame, page: Source, end: EndValue): boolean {
+    const root = end.value.root;
+    return (
+        is<BindingRef>(root) &&
+        rowCount(end.value.path) === 0 &&
+        frame.separated.any(root.position) &&
+        failingFields(page, root) > 1
+    );
+}
+
+// Several failing ends record their failures, and the last one leaves by the way of the holder.
+function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
+    if (failed === null || is<Remember>(failed) || failingFields(page, root) < 2) {
+        return writeFields(frame, page, root, failed);
+    }
+    if (is<SaveEnd>(failed)) {
+        throw new Error("The ends of separated fields have no single result");
+    }
+    let last: Block;
+    if (is<PassEnd>(failed)) {
+        frame.begin();
+        frame.statement(new Return(null, false, true));
+        last = frame.end();
+    } else {
+        last = failed;
+    }
+    frame.begin();
+    writeFields(frame, page, root, new Remember());
+    const ends = frame.end();
+    frame.statement(new Endings(ends, last));
+}
+
+// The end of a holder whose fields have left it in part. Only a field with an end of its own needs a statement.
+function writeFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
+    const type = page.body.binding(root).type;
+    const fields = page.program.fieldsOf(type);
+    if (fields === null) {
+        throw new Error("A separated holder has no fields");
+    }
+    const forms = new Forms(page.program, page.layout);
+    for (let i = fields.count; i > 0; i -= 1) {
+        const field = page.program.field(page.program.at(fields, i - 1));
+        if (!field.content.owned() || !page.layout.ends(field.type)) {
+            continue;
+        }
+        const name = frame.separated.find(root.position, i - 1);
+        const holder = frame.local(root);
+        const value = name === null ? fieldPlace(frame.tree, forms, holder, type, i - 1) : frame.tree.read(name);
+        endTyped(frame, page, field.type, page.layout.releasing.throws(field.type) ? failed : null, value);
+    }
+}
+
+// While a finalizer runs, the result that waits for it stands in the pending slot and no longer in its own binding.
+function pendingValue(frame: mut<Frame>, page: Source, id: BindingRef): ExpressionId | null {
+    const active = frame.context;
+    if (!frame.insideFinalizer || active === null) {
+        return null;
+    }
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(active.body).kind;
+    if (!is<Sequence>(node)) {
+        return null;
+    }
+    const enter = eventAt(page.body, node.enter).at(active.context);
+    const pending = rowAt(enter.context.waiting, 0).pending;
+    const held = pending.payload;
+    if (
+        !is<ReturnResult>(pending.reason) ||
+        held === null ||
+        held.position !== id.position ||
+        returningReceiver(page.body, pending)
+    ) {
+        return null;
+    }
+    frame.usesPending = true;
+    const name = frame.name(held);
+    return frame.expression(new PendingPart(active.body.position, name));
+}
+
+// The end of one selected value.
+export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndFailure, input: CleanupInput): void {
+    if (is<EndValue>(end)) {
+        const child = input;
+        const root = end.value.root;
+        if (
+            is<BindingRef>(child) &&
+            is<BindingRef>(root) &&
+            root.position === child.position &&
+            rowCount(end.value.path) === 0
+        ) {
+            frame.statement(new EndCall(null, failed, false));
+            return;
+        }
+        const form = page.body.form;
+        const assembled = frame.assembled;
+        if (
+            !assembled &&
+            is<ConstructorBody>(form) &&
+            is<BindingRef>(root) &&
+            form.receiver.position === root.position &&
+            rowCount(end.value.path) === 0
+        ) {
+            // The parts were written on ways that only this end's own test brings together.
+            assembleReceiver(frame, page, true);
+        }
+        const whole = is<BindingRef>(root) && rowCount(end.value.path) === 0 ? root : null;
+        if (whole !== null && frame.separated.any(whole.position)) {
+            return endFields(frame, page, whole, failed);
+        }
+        const value =
+            whole === null
+                ? location(frame, page, end.value)
+                : (pendingValue(frame, page, whole) ?? ownerValue(frame, whole, true, false));
+        endHeld(frame, page, end, failed, value);
+        frame.assembled = assembled;
+    } else if (is<EndOffer>(end)) {
+        const action = new EndCall(null, failed, false);
+        frame.statement(action);
+    } else if (is<EndRange>(end)) {
+        if (!is<RangeCall>(input) || !samePoint(input.at, end.bounds)) {
+            throw new Error("Range end has no matching Rust invocation");
+        }
+        let action = new EndCall(input.value, failed, false);
+        action.range = true;
+        frame.statement(action);
+    } else {
+        const direct = frame.directTarget(end.binding);
+        if (direct !== null && rowCount(page.layout.selection.environment(direct)) === 0) {
+            // The value is a native function. It has no storage of its own.
+            return;
+        }
+        const offered = frame.offered;
+        if (offered !== null && offered.position === end.binding.position) {
+            return;
+        }
+        if (frame.separated.any(end.binding.position)) {
+            return endFields(frame, page, end.binding, null);
+        }
+        // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.
+        const type = page.body.binding(end.binding).type;
+        const native = page.layout.drops(page.program, type);
+        const own = !native && page.layout.ends(type) && !page.layout.releasing.throws(type);
+        const executor = own && page.layout.releaseExecutor(type) !== null;
+        if (native || own) {
+            const value = pendingValue(frame, page, end.binding) ?? frame.local(end.binding);
+            frame.statement(new Destroy(value, native, executor));
+        }
+    }
+}
+
+export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const change = rowAt(changes, i);
+        const target = frame.flag(change.guard);
+        const except = change.unless;
+        if (except === null) {
+            frame.mark(target, change.value);
+        } else {
+            const key = frame.flag(except);
+            const test = frame.tree.read(key);
+            frame.begin();
+            frame.mark(target, change.value);
+            const no = frame.end();
+            frame.begin();
+            const yes = frame.end();
+            frame.statement(new Branch(test, yes, no));
+        }
+    }
+}

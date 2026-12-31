@@ -1,0 +1,15 @@
+/** [lld]
+ * Owns: One Rust module for the selected layout and body identities.
+ * Excludes: Reading verification instructions or deciding program behavior.
+ */
+
+import { design } from "../../design.js";
+import type { Program } from "@program/rows/program";
+import type { Refusal } from "@program/targets/refusal";
+import type { Layout } from "../layout/layout.js";
+import type { OutputModule } from "../selection/modules.js";
+import { Tree } from "../tree/tree.js";
+
+export function emitModule(program: Program, file: OutputModule, layout: Layout): Tree | Refusal {
+    design();
+}

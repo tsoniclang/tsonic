@@ -1,6 +1,12 @@
 /** [lld]
  * Data and work: the text of a whole type for people, also of an open one; it asks for the names of declarations
+ * Write an abstract application with its constructor parameter and every argument in order.
  * Excludes: identity
+ * For an applied constructor template, render the normalized type as a whole, including holes.
+ * A forwarding alias has the same text as its target. Use the declaration name for a constructor
+ * without an applied template. Render the normalized condition and selected application. Escape exact
+ * text and char values reversibly before display truncation. A displayed type or truncated diagnostic
+ * is never an identity key.
  */
 
 import { design } from "../../design.js";

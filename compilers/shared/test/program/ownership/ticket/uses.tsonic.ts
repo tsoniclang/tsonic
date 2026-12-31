@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../../../../src/core/bodies/structure.js";
 import {
     ClassForm,
     ClassLayout,
@@ -55,7 +56,7 @@ import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../.
 import { ticketFrame } from "./frame.tsonic.js";
 
 // The ticket body awaits tick. Its selected executor is external and independent of Ticket.
-export function ticketDriver(types: mut<Types>, rows: mut<ProgramRows>, site: Origin): Driver {
+export function ticketDriver(stamps: mut<BodyStamps>, types: mut<Types>, rows: mut<ProgramRows>, site: Origin): Driver {
     const name = new Id<Declaration>(2);
     const type = types.nominal(name, new IdList<TypeRow>(), kindNominal);
     rows.addName(name, "Executor", site);
@@ -64,7 +65,7 @@ export function ticketDriver(types: mut<Types>, rows: mut<ProgramRows>, site: Or
     rows.addClass(new ClassLayout(site, type, "Executor", form, new Run<Field, ProgramPool>(0, 0)));
     rows.addEvidence(type, false, false);
     rows.addCleanup(new Cleanup(type, null, new Run<CleanupPart, ProgramPool>(0, 0)));
-    return new Driver(new DriverBodies(null, null, ticketFrame(types, rows, site), null), type, null, null);
+    return new Driver(new DriverBodies(null, null, ticketFrame(stamps, types, rows, site), null), type, null, null);
 }
 
 function oneUse(
@@ -129,10 +130,10 @@ export function saved(f: mut<Facts>, change: string): Run<LivePlace, VerifiedPoo
     if (change === "circular" || change === "cycle") {
         const self = new Id<Support>(f.supports.count());
         const next = change === "cycle" ? new Id<Support>(self.position + 1) : self;
-        const parent = new SupportDetails(next, new Run<Step, VerifiedPool>(0, 0), true);
+        const parent = new SupportDetails(next, new Run<Step, VerifiedPool>(0, 0), true, false);
         rights.append(f.supports.add(new Support(place, place, readPassing, parent, null)));
         if (change === "cycle") {
-            const back = new SupportDetails(self, new Run<Step, VerifiedPool>(0, 0), true);
+            const back = new SupportDetails(self, new Run<Step, VerifiedPool>(0, 0), true, false);
             rights.append(f.supports.add(new Support(place, place, readPassing, back, null)));
         }
     }

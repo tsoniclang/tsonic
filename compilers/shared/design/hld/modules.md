@@ -29,12 +29,12 @@ The last column names the test folder relative to `test`.
 | types/domains | Defines the permitted operations and exact arithmetic of each scalar domain | arithmetic domains integers literals numbers operators steps value | types |
 | types/rows | Defines how a type and the inputs it refers to are represented | carrier described environments origins records sequences type-names type-rows unions | types |
 | types/builtins | Determines the signature and possible failure of an operation on a type | faults open-numbers operations orders | types |
-| types/formation | Checks bounds and interns closed and open types including quotations | bounds formation quotations static | types |
-| types/relations | Determines how a type changes or compares under a supplied binding | keys origin-projection patterns relations requirements substitution type-text | types |
+| types/formation | Checks bounds and interns closed and open types including quotations | bounds equations formation quotations scalar-choices static | types |
+| types/relations | Determines how a type changes or compares under a supplied binding | keys matching origin-projection patterns relations requirements substitution type-text | types |
 | signatures/inputs | Determines which values and loans a declaration accepts | atomic bounded categories external inputs kinds loan-contents numeric-bounds origin-paths origins runtime static supply type-syntax | signatures |
 | signatures/types | Resolves the declared types needed before a signature can be published | annotations ast-types capabilities publication results storage threads | signatures |
 | signatures/contracts | Completes the callable contract of each declaration | applications completed contracts defaults interfaces overloads scalar-calls | signatures |
-| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | constructor-bounds counterpart crossing declared-text form growth operator-bounds places portable providers releases shape-bounds shapes | signatures |
+| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | conditions constructor-bounds counterpart crossing declared-text form growth operator-bounds outputs places portable providers reduction releases shape-bounds shapes | signatures |
 | signatures/descriptions | Determines the order and callback obligations of foreign descriptions | callbacks described graph slash | signatures |
 | signatures/headers | Drives header collection and provides specialized signatures | headers specialize | signatures |
 | flow | Propagates path facts through branches, regions and joins | deltas facts paths regions routes seeds | verify |
@@ -56,8 +56,8 @@ The last column names the test folder relative to `test`.
 | typing/bodies | Drives checking of a whole body and publishes its result | check forwarding fragment | program/typing |
 | core/storage | Defines the storage and identities referenced by core operations | block constant delivery key layout marks origin packed place pool run signature slot | program |
 | core/operations | Defines the closed union of operations, including control exits and transfers | build call compute control machine operation parts split transfer | program |
-| core/bodies | Builds and traverses the control structure of a verified body | body builder edge element-uses fillers function inputs release uses verified walk ways | program |
-| lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | construction errors frame required | program |
+| core/bodies | Builds and traverses the control structure of a verified body | body builder children edge expressions fillers function inputs links release statements structure uses verified walk ways | program |
+| lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | construction errors frame invocation occurrences required | program |
 | lowering/values | Produces the operand or result of a built-in expression | conditions operators values | program/typing |
 | lowering/places | Identifies storage and transfers ownership or access to it | clones pins places transfers unions | program/ownership |
 | lowering/calls | Supplies the receiver and arguments in the form required by the selected call | calls interfaces joining | program/typing |
@@ -65,11 +65,12 @@ The last column names the test folder relative to `test`.
 | lowering/statements | Turns a typed statement into control edges and storage effects | lower | program/typing |
 | verify/state | Defines the facts that a verification step receives and leaves behind | arms entries evidence inside makers recording remainder returns scopes state storage subjects supports | verify |
 | verify/effects | Computes the ways a body can finish, escape or wait | callers course crossings effects escapes frames outcome rule suppliers waiting | verify |
-| verify/places | Determines the storage an access reaches and the loans it can affect | access chains conditions conflicts demands journal lists origins overlap pins prefixes records splits supply uses | verify |
+| verify/places | Determines the storage an access reaches and the loans it can affect | access chains conditions conflicts demands holders journal lists origins overlap pins prefixes records splits supply uses | verify |
 | verify/obligations | Determines which values must remain available or be discharged on a path | arrival blame closing fallible holdings installing known parts quiet threads unfinished | verify |
 | verify/releases | Determines how control edges discharge the obligations of a scope | handover publish release retention routes standing suspension | verify |
 | verify/checks | Runs the verification rules over a body and commits the resulting facts | coverage occupancy scan verify ways | verify |
 | instances | Specializes a verified template and normalizes its closed operations | checks keys part question relocate shared-fields substitute template tidy witnesses | program |
+| instances/retention | Keeps the operations, occurrences and storage of a specialized body and renumbers their references | kept renumber retained uses | instances |
 | evaluate/state | Maintains the state and resource consumption of a running evaluation | account activity constants frame location machine memory outcome source value | evaluate/client |
 | evaluate/operations | Computes an operation result from the values held by the interpreter | atomics build compute computed describe interior lists parts scalars storage transfer | evaluate |
 | evaluate/control | Determines the next operation and unwinds a completed or failing call | result run | evaluate |
@@ -77,12 +78,11 @@ The last column names the test folder relative to `test`.
 | program/projection | Interprets a choice in a template under a particular application | answers applications decisions deliveries | program |
 | program/types | Calculates layouts and type contents used by the closed program | contents declarations layouts outside placement public-names type-contents type-text | program |
 | program/targets | Determines which operations and storage a target must retain | refusal releasing reliances supply | program/ownership |
-| program/targets/selection | Select entries and close their demands over checked rows | cycles demand dispatch ends invocations jobs ready selection storage suppliers | program/ownership |
-| program/targets/control | Projects required work and destinations and proves where frames may live | cases exits flags frames regions releases stays storage | program/ownership |
-| program/reads | Projects slot access, deferred reads, construction runs and list intervals | chain construction guard nesting pattern | program |
+| program/targets/selection | Select entries and close their demands over checked rows | cycles demand dispatch ends facts invocations jobs kernel-links ready storage suppliers task-fields transfers | program/ownership |
+| program/targets/control | Delivers selected typed bodies, projects scoped cleanup and proves where frames may live | bodies cleanup events exits frames select stays storage | program/ownership |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | flow nodes promises sources table | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | clones demand entries instantiate pending requirements sites targets translation | program/entry |
-| program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies groups initializers needs remaining requests templates | program |
+| program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies groups initializers needs remaining requests sources templates | program |
 | program/search | Discovers the bodies and generated functions required by each entry | activations bodies waiting walk | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | constants outcomes prerequisites | program |
 | program/assembly | Produces the closed program after all required bodies have been checked | compile native-evidence | program/entry |
@@ -148,12 +148,12 @@ External library imports have their own contracts.
 | typing/bodies | base/identity, diagnostics, flow, names/bindings, names/declarations, platform, signatures/headers, signatures/types, source, syntax/nodes, syntax/tokens, types/domains, types/formation, types/relations, types/rows, typing/branches, typing/choices, typing/closures, typing/context, typing/expressions, typing/inference, typing/inputs, typing/patterns, typing/places, typing/resources, typing/rows, typing/statements |
 | core/storage | base/identity, base/order, names/declarations, platform, source, syntax/nodes, types/builtins, types/domains, types/rows |
 | core/operations | base/identity, core/storage, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/formation, types/rows |
-| core/bodies | base/identity, core/operations, core/storage, platform, source, types/rows |
-| lowering/frame | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, syntax/nodes, types/domains, types/formation, types/rows, typing/context, typing/rows |
-| lowering/values | base/identity, core/operations, core/storage, lowering/frame, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
+| core/bodies | base/identity, core/operations, core/storage, platform, source, types/builtins, types/domains, types/formation, types/rows |
+| lowering/frame | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, syntax/nodes, types/domains, types/rows, typing/context, typing/rows |
+| lowering/values | base/identity, core/bodies, core/operations, core/storage, lowering/frame, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/places | base/identity, core/bodies, core/operations, core/storage, lowering/frame, lowering/values, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/rows |
-| lowering/calls | base/identity, core/operations, core/storage, lowering/frame, lowering/values, platform, types/rows, typing/rows |
-| lowering/expressions | base/identity, core/operations, core/storage, lowering/calls, lowering/frame, lowering/places, lowering/values, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/rows, typing/rows |
+| lowering/calls | base/identity, core/bodies, core/operations, core/storage, lowering/frame, lowering/values, platform, types/rows, typing/rows |
+| lowering/expressions | base/identity, core/bodies, core/operations, core/storage, lowering/calls, lowering/frame, lowering/places, lowering/values, names/declarations, platform, syntax/nodes, syntax/tokens, types/builtins, types/domains, types/rows, typing/rows |
 | lowering/statements | base/identity, core/bodies, core/operations, core/storage, diagnostics, lowering/calls, lowering/expressions, lowering/frame, lowering/places, lowering/values, platform, syntax/nodes, types/builtins, types/domains, types/rows, typing/context, typing/rows |
 | verify/state | base/identity, base/text, core/bodies, core/operations, core/storage, flow, platform, source, types/rows |
 | verify/effects | base/identity, core/bodies, core/operations, core/storage, diagnostics, flow, platform, types/rows, verify/state |
@@ -161,7 +161,8 @@ External library imports have their own contracts.
 | verify/obligations | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/places, verify/state |
 | verify/releases | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/obligations, verify/places, verify/state |
 | verify/checks | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/rows, verify/effects, verify/obligations, verify/places, verify/releases, verify/state |
-| instances | base/identity, base/text, core/bodies, core/operations, core/storage, diagnostics, flow, platform, source, types/builtins, types/domains, types/formation, types/relations, types/rows |
+| instances | base/identity, base/text, core/bodies, core/operations, core/storage, diagnostics, flow, instances/retention, platform, source, types/builtins, types/domains, types/formation, types/relations, types/rows |
+| instances/retention | base/identity, core/bodies, core/operations, core/storage, platform, types/domains, types/rows |
 | evaluate/state | base/identity, base/order, core/bodies, core/operations, core/storage, platform, types/domains, types/formation, types/rows |
 | evaluate/operations | base/identity, core/bodies, core/operations, core/storage, evaluate/state, names/declarations, platform, types/builtins, types/domains, types/formation, types/rows |
 | evaluate/control | base/identity, core/bodies, core/operations, core/storage, evaluate/operations, evaluate/state, platform, types/domains, types/rows |
@@ -170,9 +171,8 @@ External library imports have their own contracts.
 | program/types | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, lowering/expressions, names/declarations, names/resolution, platform, program/projection, program/rows, signatures/contracts, signatures/inputs, signatures/relations, signatures/types, source, syntax/nodes, syntax/tokens, types/domains, types/formation, types/relations, types/rows, typing/rows, verify/state |
 | program/targets | base/identity, base/text, core/storage, names/declarations, names/resolution, platform, program/rows, program/targets/control, program/targets/selection, program/types, signatures/contracts, signatures/types, types/domains, types/formation, types/rows, typing/rows |
 | program/targets/selection | base/identity, base/order, core/bodies, core/operations, core/storage, platform, program/loans, program/rows, program/types, source, types/domains, types/rows |
-| program/targets/control | base/identity, base/order, core/bodies, core/operations, core/storage, platform, program/rows, program/targets/selection, types/domains, types/rows |
-| program/reads | base/identity, base/text, core/bodies, core/operations, core/storage, names/declarations, platform, program/rows, types/domains, types/rows |
-| program/loans | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, names/resolution, platform, program/projection, program/reads, program/rows, program/types, signatures/contracts, signatures/types, source, types/domains, types/relations, types/rows, typing/rows, verify/state |
+| program/targets/control | base/identity, base/order, base/text, core/bodies, core/operations, core/storage, platform, program/rows, program/targets/selection, types/domains, types/rows |
+| program/loans | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, names/resolution, platform, program/projection, program/rows, program/types, signatures/contracts, signatures/types, source, types/domains, types/relations, types/rows, typing/rows, verify/state |
 | program/applications | base/identity, base/order, base/text, core/bodies, core/operations, core/storage, diagnostics, instances, lowering/expressions, lowering/frame, lowering/places, lowering/statements, names/bindings, names/declarations, names/modules, names/resolution, platform, program/loans, program/projection, program/rows, program/types, signatures/contracts, signatures/descriptions, signatures/headers, signatures/relations, signatures/types, source, syntax/events, syntax/nodes, syntax/tokens, syntax/tree, types/builtins, types/domains, types/formation, types/relations, types/rows, typing/bodies, typing/context, typing/places, typing/rows, verify/checks, verify/effects, verify/state |
 | program/templates | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, instances, lowering/expressions, lowering/frame, lowering/statements, names/bindings, names/declarations, names/resolution, platform, program/applications, program/projection, program/rows, program/targets, signatures/contracts, signatures/headers, signatures/inputs, signatures/types, source, syntax/nodes, syntax/tokens, syntax/tree, types/domains, types/formation, types/rows, typing/context, typing/rows, verify/checks, verify/effects, verify/obligations, verify/places, verify/releases, verify/state |
 | program/search | base/identity, base/order, core/bodies, core/operations, core/storage, diagnostics, instances, names/bindings, names/declarations, names/resolution, platform, program/applications, program/projection, program/rows, program/templates, program/types, signatures/contracts, signatures/headers, signatures/inputs, signatures/types, source, syntax/nodes, syntax/tree, types/domains, types/rows, typing/context, typing/rows, verify/obligations, verify/places |

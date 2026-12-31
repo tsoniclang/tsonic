@@ -43,5 +43,5 @@ attr(native({ binds: fatal, thread: "any", requires: "nothing", fails: false, re
 });
 export declare function damaged(message: string): never;
 
-attr(native({ binds: trace, thread: "any", requires: "nothing", fails: true, reenters: false }));
+attr(native({ binds: trace, thread: "any", requires: "nothing", fails: false, reenters: false }));
 export declare function stack(): string;

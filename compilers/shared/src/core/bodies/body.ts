@@ -1,8 +1,23 @@
-import type { Id } from "../../base/identity/id.js";
+import { type BodyStamp, type Point, StatementRef } from "./structure.js";
+import {
+    StructureRows,
+    type ExpressionRow,
+    type Link,
+    type Local,
+    type ScopeRow,
+    type StatementRow,
+    Structure,
+} from "./links.js";
+import { Sequence } from "./statements.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { appendRow, createList, type List, editRow, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { Id } from "../../base/identity/id.js";
 import { Arena } from "../../base/identity/arena.js";
 import type { IdList } from "../../base/identity/list.js";
 import {
     type borrow,
+    Error,
     type ImplicitlyCopyable,
     is,
     move,
@@ -19,14 +34,72 @@ import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
 import type { Slot, SlotId } from "../storage/slot.js";
-import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
-// The rows that lowering writes. After that they belong to a `Body` and nothing can change them.
+// Family-local positions can coincide. Keep separate keys without packing
+// either the position or the phase into fewer than 32 bits.
+class Recording {
+    private statements: PairIndex;
+    private expressions: PairIndex;
+    private counts: Uint32Vector;
+    private links: List<Link>;
+
+    constructor() {
+        this.statements = new PairIndex();
+        this.expressions = new PairIndex();
+        this.counts = new Uint32Vector(0xffff_ffff);
+        this.links = createList<Link>();
+    }
+
+    next(point: Point): uint32 {
+        const node = point.node;
+        const index = is<StatementRef>(node)
+            ? this.statements.lookup(node.position, point.phase)
+            : this.expressions.lookup(node.position, point.phase);
+        return index === null ? 0 : this.counts.at(index);
+    }
+
+    add(this: mut<Recording>, link: Link, position: uint32): void {
+        const point = link.point;
+        const node = point.node;
+        if (position !== rowCount(this.links) || link.position !== this.next(point)) {
+            throw new Error("Operation and phase ordinals must be consecutive");
+        }
+        const next = this.counts.count();
+        const index = is<StatementRef>(node)
+            ? this.statements.insert(node.position, point.phase, next)
+            : this.expressions.insert(node.position, point.phase, next);
+        if (index === null) {
+            this.counts.append(1);
+        } else {
+            this.counts.replace(index, link.position + 1);
+        }
+        appendRow(this.links, link);
+    }
+
+    take(this: owned<Recording>, count: uint32): List<Link> {
+        if (rowCount(this.links) !== count) {
+            throw new Error("Missing operation link");
+        }
+        const emptyLinks = createList<Link>();
+        const links = move(this.links);
+        this.links = move(emptyLinks);
+        return move(links);
+    }
+}
+
+// The proof operations and their links have a single append path. Sealing
+// replaces the construction indices with the typed tree in the same owner.
 export class BodyRows {
+    readonly owner: BodyStamp;
+    // While building there is exactly one movable recording. Sealing consumes
+    // it through popRow so a mutable borrower cannot move a field out of this.
+    private state: List<Recording> | Structure;
     slots: Arena<Slot>;
     steps: Arena<Step>;
     members: Arena<MemberField>;
     places: Arena<Place>;
+    private inferred: PairIndex;
     taken: Arena<Taken>;
     captures: Arena<Capture>;
     elements: Arena<NamedElement>;
@@ -35,11 +108,16 @@ export class BodyRows {
     loops: Arena<LoopMark>;
     pool: Pool<BodyPool>;
 
-    constructor() {
+    constructor(owner: BodyStamp) {
+        this.owner = owner;
+        let recording = createList<Recording>();
+        appendRow(recording, new Recording());
+        this.state = move(recording);
         this.slots = new Arena<Slot>();
         this.steps = new Arena<Step>();
         this.members = new Arena<MemberField>();
         this.places = new Arena<Place>();
+        this.inferred = new PairIndex();
         this.taken = new Arena<Taken>();
         this.captures = new Arena<Capture>();
         this.elements = new Arena<NamedElement>();
@@ -47,6 +125,95 @@ export class BodyRows {
         this.scopes = new Arena<ScopeMark>();
         this.loops = new Arena<LoopMark>();
         this.pool = new Pool<BodyPool>();
+    }
+
+    private checkOwner(point: Point): void {
+        const node = point.node;
+        if (is<StatementRef>(node)) {
+            if (node.owner.serial !== this.owner.serial) {
+                throw new Error("Foreign statement point");
+            }
+        } else if (node.owner.serial !== this.owner.serial) {
+            throw new Error("Foreign expression point");
+        }
+    }
+
+    supply(this: mut<BodyRows>, input: Id<Taken>, binder: uint32, live: TypeId | null): void {
+        if (this.inferred.insert(input.position, 0, binder) !== null) {
+            throw new Error("Duplicate inferred input");
+        }
+        if (live !== null) {
+            this.inferred.insert(input.position, 1, live.position);
+        }
+    }
+    binder(input: Id<Taken>): uint32 | null {
+        return this.inferred.lookup(input.position, 0);
+    }
+    live(input: Id<Taken>): TypeId | null {
+        const value = this.inferred.lookup(input.position, 1);
+        return value === null ? null : new Id<TypeRow>(value);
+    }
+    hasSupplies(): boolean {
+        return this.inferred.count() !== 0;
+    }
+
+    nextOrdinal(point: Point): uint32 {
+        this.checkOwner(point);
+        const state: borrow<List<Recording> | Structure> = this.state;
+        if (is<Structure>(state)) {
+            throw new Error("Expected an open point in this body");
+        }
+        return rowAt(state, 0).next(point);
+    }
+
+    record(this: mut<BodyRows>, row: OperationRow, link: Link): OperationId {
+        this.checkOwner(link.point);
+        let state: mut<List<Recording> | Structure> = this.state;
+        if (is<Structure>(state)) {
+            throw new Error("Cannot record in a foreign or sealed body");
+        }
+        editRow(state, 0).add(link, this.operations.count());
+        return this.operations.add(row);
+    }
+
+    seal(
+        this: mut<BodyRows>,
+        root: StatementRef,
+        statements: owned<List<StatementRow>>,
+        expressions: owned<List<ExpressionRow>>,
+        bindings: owned<List<Local>>,
+        scopes: owned<List<ScopeRow>>,
+    ): void {
+        if (
+            root.owner.serial !== this.owner.serial ||
+            root.position >= rowCount(statements) ||
+            !is<Sequence>(rowAt(statements, root.position).kind) ||
+            rowCount(bindings) !== this.slots.count() ||
+            rowCount(scopes) !== this.scopes.count() ||
+            rowCount(scopes) === 0
+        ) {
+            throw new Error("Incomplete body structure");
+        }
+        let state: mut<List<Recording> | Structure> = this.state;
+        if (is<Structure>(state)) {
+            throw new Error("Body already sealed");
+        }
+        const recording = popRow(state);
+        const links = move(recording).take(this.operations.count());
+        this.state = new Structure(
+            this.owner,
+            root,
+            new StructureRows(move(statements), move(expressions), move(bindings), move(scopes)),
+            move(links),
+        );
+    }
+
+    structure(): borrow<Structure, this> {
+        const state: borrow<List<Recording> | Structure> = this.state;
+        if (!is<Structure>(state)) {
+            throw new Error("Unsealed body");
+        }
+        return state;
     }
 
     block(this: mut<BodyRows>, operations: IdList<OperationRow>): Block {
@@ -88,6 +255,9 @@ export class Body {
         result: Result | null,
         root: Block,
     ) {
+        if (rows.structure().owner.serial !== rows.owner.serial) {
+            throw new Error("Wrong structure owner");
+        }
         this.rootScope = rootScope();
         this.error = null;
         this.rows = move(rows);
@@ -95,6 +265,10 @@ export class Body {
         this.captures = captures;
         this.result = result;
         this.root = root;
+    }
+
+    structure(): borrow<Structure, this> {
+        return this.rows.structure();
     }
 
     at<T>(run: Run<T, BodyPool>, position: uint32): Id<T> {

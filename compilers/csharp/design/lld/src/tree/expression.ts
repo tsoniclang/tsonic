@@ -18,6 +18,7 @@ export class Member implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A native variable or constant and its ordered field or element selectors. */
 export class Reference {
     descriptor: boolean;
     lend: boolean;
@@ -50,18 +51,50 @@ export function localLiteral(type: Type, high: uint32, value: uint32): Literal {
     design();
 }
 
-export type Operand = TextLiteral | Reference | Literal | Aggregate;
+/** [lld] Index of a child in the same routine. Constants retain only literal, aggregate or constant reference operands. */
+export class Child implements ImplicitlyCopyable {
+    readonly index: uint32;
+    constructor(index: uint32) {
+        design();
+    }
+}
+
+export type Operand = TextLiteral | Reference | Literal | Aggregate | Child;
+
+/** [lld] Keep the two alternatives at their C# conditional evaluation points. */
+export class Conditional {
+    /** [lld] Both arms provide a place. */
+    byRef: boolean;
+    readonly condition: uint32;
+    readonly yes: uint32;
+    readonly no: uint32;
+    constructor(condition: uint32, yes: uint32, no: uint32) {
+        design();
+    }
+}
+
+/** [lld] Await one selected native operation, with its continuation in the containing block. */
+export class Await {
+    readonly value: uint32;
+    /** [lld] A language job needs its owner's gate. Native iteration supplies its own awaitable. */
+    readonly job: boolean;
+    constructor(value: uint32, job: boolean) {
+        design();
+    }
+}
 
 export class Binary {
     left: Operand;
     readonly operator: string;
     right: Operand;
     readonly cast: Type | null;
+    /** [lld] This C# expression requires an unchecked scope, including its result cast. */
+    readonly modular: boolean;
     pointerIdentity: boolean;
     floating: boolean;
     text: boolean;
 
-    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null) {
+    constructor(left: owned<Operand>, operator: string, right: owned<Operand>, cast: Type | null, modular: boolean) {
         design();
     }
 }
@@ -74,8 +107,8 @@ export class Negated {
 }
 
 export class View implements ImplicitlyCopyable {
-    local: uint32 | null;
     readonly armIndex: uint32;
+    /** [lld] Actual source home. A borrow uses the prepared managed descriptor or range. */
     readonly source: uint32;
     readonly own: boolean;
     readonly type: Type;
@@ -86,7 +119,10 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
-    operation: uint32 | null;
+    /** [lld] Copy Invocation.requiresExecutor at the call. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */
+    readonly requiresExecutor: boolean;
+    /** [lld] A direct call of the named local declaration has no receiver, dispatch or stored callable. */
+    lexical: boolean;
     retainsTask: boolean;
     slot: uint32 | null;
     native: boolean;
@@ -96,7 +132,9 @@ export class Invoke {
     arguments: Operand[];
     modes: string[];
     address: boolean;
-    constructor(method: uint32) {
+    /** [lld] The result does not outlive its statement or its ref struct local. */
+    callOnly: boolean;
+    constructor(method: uint32, requiresExecutor: boolean) {
         design();
     }
 }
@@ -129,7 +167,39 @@ export class MachineUnit {
     }
 }
 
+/** [lld] Native member access, index, conversion or call. Spelling fragments alternate with child indices. No statement or shared row is stored here. */
+export class Syntax {
+    readonly parts: string[];
+    readonly children: uint32[];
+    /** [lld] A place step has its receiver first and optionally a checked index. Other fragments cannot extend a stored path. */
+    projection: boolean;
+    constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        design();
+    }
+}
+
+/** [lld] Mark a location projection at construction. Its first operand supplies the base. */
+export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {
+    design();
+}
+
+export class FieldAccess {
+    readonly receiver: uint32;
+    readonly owner: string;
+    readonly field: uint32;
+    constructor(receiver: uint32, owner: string, field: uint32) {
+        design();
+    }
+}
+
 export type Expression =
+    | FieldAccess
+    | Syntax
+    | Conditional
+    | Await
+    | BoundFailure
+    | TaskStart
+    | AsyncReader
     | MachineUnit
     | View
     | Environment
@@ -163,9 +233,11 @@ export class Cast {
     readonly symbol: string;
     value: Operand;
     readonly truncating: boolean;
+    /** [lld] The selected unary operation or conversion requires unchecked syntax. */
+    readonly modular: boolean;
     via: string;
 
-    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean) {
+    constructor(type: Type, symbol: string, value: owned<Operand>, truncating: boolean, modular: boolean) {
         design();
     }
 }
@@ -242,22 +314,11 @@ export class TextCall {
     }
 }
 
-export class CaptureValue implements ImplicitlyCopyable {
-    readonly source: uint32;
-    readonly loan: boolean;
-    readonly take: boolean;
-    constructor(source: uint32, loan: boolean, take: boolean) {
-        design();
-    }
-}
-
 export class Environment {
-    stack: boolean;
-    releases: boolean;
     readonly method: uint32;
-    readonly local: uint32 | null;
-    captures: CaptureValue[];
-    constructor(method: uint32, local: uint32 | null) {
+    /** [lld] Prepared slot in capture order. Borrowed fields use an actual managed descriptor. */
+    captures: uint32[];
+    constructor(method: uint32) {
         design();
     }
 }
@@ -265,3 +326,22 @@ export class Environment {
 export function fieldMember(product: uint32, index: uint32): Member {
     design();
 }
+
+/** [lld] Transfer the evaluated producer to a native asynchronous reader using this routine's flow. */
+export class AsyncReader {
+    readonly cursor: uint32;
+    constructor(cursor: uint32) {
+        design();
+    }
+}
+
+/** [lld] Transfer an already evaluated job to the selected background root. An ordinary start is its task expression. */
+export class TaskStart {
+    readonly task: uint32;
+    constructor(task: uint32) {
+        design();
+    }
+}
+
+/** [lld] A bounds failure at the supplied expression site, before the invalid access. */
+export class BoundFailure {}

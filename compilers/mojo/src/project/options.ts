@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { appendRow, createList, type List } from "@platform/list";
-import { ById, ByName, type Choice } from "@program/targets/selection/selection";
+import { ById, ByName, type Choice } from "@program/targets/control/select";
 import type { ModuleKey } from "@source/project";
 import type { mut, uint32 } from "@platform/core";
 import type { Entry } from "@program/rows/boundary";

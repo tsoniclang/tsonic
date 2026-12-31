@@ -1,26 +1,24 @@
-import type { InterfaceBuild } from "@core/operations/build";
-import type { OperationId } from "@core/operations/operation";
-import type { Plan } from "../slots/plan.js";
-import type { Routine } from "../../tree/routine.js";
-import { Type } from "../../tree/type.js";
-import { View } from "../../tree/expression.js";
-import { Assign } from "../../tree/statement.js";
+import type { Expression } from "../../tree/expression.js";
+import { View, Reference } from "../../tree/expression.js";
+import { Declare } from "../../tree/statement.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Cast } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 
-export function view(plan: Plan, id: OperationId, row: InterfaceBuild, routine: mut<Routine>): boolean {
-    const source = row.value.position;
-    const result = row.result.position;
-    const delivery = plan.program.delivery(row.delivery);
-    const type = routine.slots[source].type;
-    if (row.access.mutable()) {
-        return false;
+export function view(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
+    const delivery = node.delivery;
+    if (delivery === null) {
+        throw new Error("Missing interface delivery");
     }
-    let value = new View(row.delivery.position, source, row.access.owned(), type, delivery.concrete.position);
-    if (!type.view && plan.localCells.contains(id.position)) {
-        value.local = id.position;
-        routine.cells.set(id.position, new Type("global::Tsonic.Runtime.Frame"));
+    const concrete = source.program.delivery(delivery).concrete;
+    const type = frame.routine.expressionTypes[value];
+    const row: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Reference>(row) && !row.constant) {
+        const local = row.slot;
+        return frame.add(new View(delivery.position, local, node.value.mode.owned(), type, concrete.position));
     }
-    let assign = new Assign(result, value);
-    assign.install = row.access.owned() && routine.slots[result].type.storage();
-    routine.add(move(assign));
-    return true;
+    const local = frame.temporary(type, "receiver");
+    frame.emit(new Declare(local, value, false));
+    return frame.add(new View(delivery.position, local, node.value.mode.owned(), type, concrete.position));
 }

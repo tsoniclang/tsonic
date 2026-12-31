@@ -10,6 +10,7 @@ export function returned(output: Transport, call: string): string {
     design();
 }
 
+/** [lld] Print the adapter of a native function. An input that the native side keeps is taken from the caller and stays open after the call, also when its executor comes from the receiver. Any other callback is closed when the call returns. */
 export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     design();
 }

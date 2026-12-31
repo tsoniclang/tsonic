@@ -193,6 +193,41 @@ impl<T> Drop for Owned<T> {
     }
 }
 
+/// The same owner for a value whose release needs an executor. It keeps a
+/// clone of the executor of the entry that made the value.
+pub struct OwnedWith<T: TryReleaseWith<E>, E> {
+    value: Option<T>,
+    executor: E,
+}
+
+impl<T: TryReleaseWith<E>, E> OwnedWith<T, E> {
+    pub fn new(value: T, executor: E) -> Self {
+        Self { value: Some(value), executor }
+    }
+
+    pub fn get(&self) -> &T { self.value.as_ref().unwrap() }
+
+    pub fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
+
+    /// The receiving adapter takes over the complete planned release.
+    #[must_use]
+    pub fn transfer(mut self) -> T { self.value.take().unwrap() }
+
+    pub fn release(mut self) -> Result<(), Failure> {
+        self.value.take().unwrap().try_release_with(&self.executor)
+    }
+}
+
+impl<T: TryReleaseWith<E>, E> Drop for OwnedWith<T, E> {
+    fn drop(&mut self) {
+        if let Some(value) = self.value.take() {
+            if let Err(error) = value.try_release_with(&self.executor) {
+                crate::start::unhandled(error);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod public_owners {
     use super::*;
@@ -221,6 +256,31 @@ mod public_owners {
         }
         let failure = Owned::new((), fail).release().unwrap_err();
         assert_eq!(failure.place(), "entry");
+    }
+
+    struct Ending(Rc<Cell<usize>>, bool);
+
+    impl TryReleaseWith<usize> for Ending {
+        fn try_release_with(self, executor: &usize) -> Result<(), Failure> {
+            self.0.set(self.0.get() + executor);
+            if self.1 { Err(Failure::new(crate::Text::literal("release"), "entry")) } else { Ok(()) }
+        }
+    }
+
+    #[test]
+    fn exactly_one_release_path_with_an_executor() {
+        let log = Rc::new(Cell::new(0));
+        drop(OwnedWith::new(Ending(log.clone(), false), 1));
+        assert_eq!(log.get(), 1);
+        OwnedWith::new(Ending(log.clone(), false), 10).release().unwrap();
+        assert_eq!(log.get(), 11);
+        let value = OwnedWith::new(Ending(log.clone(), false), 100).transfer();
+        assert_eq!(log.get(), 11);
+        value.try_release_with(&100).unwrap();
+        assert_eq!(log.get(), 111);
+        let failure = OwnedWith::new(Ending(log.clone(), true), 1000).release().unwrap_err();
+        assert_eq!(failure.place(), "entry");
+        assert_eq!(log.get(), 1111);
     }
 }
 

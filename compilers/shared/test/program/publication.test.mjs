@@ -29,8 +29,8 @@ function candidate(source) {
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
-    return result.program;
+    assert.ok(result.assembly.program);
+    return result.assembly.program;
 }
 
 function damage(program, name, change) {
@@ -423,4 +423,244 @@ test("P1 validates every step from the type of its parent", () => {
             prior.type = path.type;
         });
     }
+});
+
+test("a coalesced literal must decide presence with its own active arm or the corresponding boolean", () => {
+    for (const [type, fallback] of [
+        ["boolean", "true"],
+        ["int32", "0"],
+    ]) {
+        const program = candidate(`
+            function empty(): ${type} | null { return null; }
+            export function run(): ${type} { return comptime(empty()) ?? ${fallback}; }
+        `);
+        damage(program, "run", rows => {
+            const choice = rows.operations.rows.find(row => row.operation.value.test).operation.value;
+            const literals = rows.state.value.expressions.filter(row => row.kind.value.constant);
+            assert.equal(literals.length, 2);
+            // true has the wrong truth value. Integer zero has the right bits but the wrong type.
+            const given = rows.operations.rows.find(
+                row => row.operation.value.value?.value?.position === literals[1].kind.value.constant.position,
+            );
+            choice.test = structuredClone(given.operation.value.value);
+        });
+        damage(program, "run", rows => {
+            const question = rows.operations.rows.find(row => row.operation.value.arms).operation.value;
+            assert.equal(question.arms.count, 1);
+            const absence = program.rows.constants.rows.find(
+                row => row.value.type && Object.keys(row.value).length === 1,
+            );
+            rows.pool.positions.rows[question.arms.first] = absence.value.type.position;
+        });
+    }
+});
+
+test("a spread can widen a field only at its own projection", () => {
+    const program = candidate(`
+        type Record = { id: int32, nick: string | null };
+        export function run(): string {
+            const input = { id: 1, nick: "b" };
+            const output: Record = { ...input };
+            return output.nick ?? "-";
+        }
+    `);
+    damage(program, "run", rows => {
+        const conversion = rows.operations.rows.findIndex(row => row.operation.value.from && row.operation.value.to);
+        assert.ok(conversion >= 0);
+        const tree = rows.state.value;
+        // The spread owns the conversion. The read of the field has the type before it.
+        const from = rows.operations.rows[conversion].operation.value.from.position;
+        const field = tree.expressions.find(row => row.type.position === from && row.kind.value.part).kind.value.part
+            .value;
+        assert.equal(field.position, 1);
+        field.position = 0;
+    });
+});
+
+const choices = `
+    class A { x: int32; constructor() { this.x = 5; } }
+    class B { y: int32; constructor() { this.y = 7; } }
+    function first(on: boolean): A | null { return on ? new A() : null; }
+`;
+
+function runRows(program) {
+    assert.equal(client.valid(program), true);
+    return program.rows.instances.facts.find(row => row.name === "run").code.body.rows;
+}
+
+function armConversion(rows, child) {
+    const tree = rows.state.value;
+    const cast = tree.expressions[child.expression.position];
+    const operand = cast.kind.value.value;
+    assert.equal(cast.kind.value.numeric, null);
+    assert.equal(cast.kind.value.delivery, null);
+    const input = tree.expressions[operand.expression.position];
+    const conversions = tree.links.flatMap(({ point }, index) =>
+        point.node.value.position === child.expression.position && point.phase === operand.take.phase
+            ? [rows.operations.rows[index].operation.value]
+            : [],
+    );
+    assert.equal(conversions.length, 1);
+    assert.deepEqual(conversions[0].from, input.type);
+    assert.deepEqual(conversions[0].to, cast.type);
+    return input.kind.value;
+}
+
+test("coalescing observes one call and converts only an expanded present payload", () => {
+    for (const result of ["A", "A | null", "A | B", "A | B | null"]) {
+        const expanded = result.includes("B");
+        const program = candidate(
+            choices +
+                `
+            function second(): ${result} { return new ${expanded ? "B" : "A"}(); }
+            export function run(on: boolean): ${result} {
+                const value = first(on) ?? second();
+                return move(value);
+            }
+        `,
+        );
+        const rows = runRows(program);
+        const expressions = rows.state.value.expressions;
+        const form = child => expressions[child.expression.position].kind.value;
+        const calls = expressions.filter(row => row.kind.value.invoke);
+        assert.equal(calls.length, 2);
+        const branch = expressions.find(row => row.kind.value.yes || row.kind.value.fallback).kind.value;
+        if (expanded) {
+            assert.ok(form(branch.test).types);
+            assert.ok(form(form(branch.test).value).invoke);
+            const payload = armConversion(rows, branch.yes);
+            assert.ok(payload.part.value.type);
+            assert.ok(form(payload.base).root);
+            assert.ok(form(branch.no).invoke);
+            damage(program, "run", body => {
+                const all = body.state.value.expressions;
+                const select = all.find(row => row.kind.value.yes).kind.value;
+                const cast = all[select.yes.expression.position];
+                cast.type = all[cast.kind.value.value.expression.position].type;
+            });
+        } else {
+            assert.ok(form(branch.left).invoke);
+            assert.ok(form(branch.fallback).invoke);
+        }
+    }
+});
+
+test("the present payload of a bare coalescence has its own acquisition", () => {
+    const program = candidate(
+        choices +
+            `
+        export function run(on: boolean): A {
+            return first(on) ?? new A();
+        }
+    `,
+    );
+    const row = rows => rows.state.value.expressions.find(item => item.kind.value.fallback);
+    const join = row(runRows(program)).kind.value;
+    assert.ok(join.acquire);
+    assert.notDeepEqual(join.acquire, join.left.decision);
+    for (const replace of [() => null, value => value.left.decision, value => value.fallback.take]) {
+        damage(program, "run", rows => {
+            const value = row(rows).kind.value;
+            value.acquire = replace(value);
+        });
+    }
+});
+
+test("a bare coalescence cannot silently add an alternative to the present payload", () => {
+    const program = candidate(
+        choices +
+            `
+        export function run(on: boolean): A | B | null {
+            const chosen = first(on) ?? new A();
+            return move(chosen);
+        }
+    `,
+    );
+    damage(program, "run", rows => {
+        const join = rows.state.value.expressions.find(row => row.kind.value.fallback);
+        const result = program.rows.instances.facts.find(row => row.name === "run").signature.result;
+        assert.notDeepEqual(join.type, result);
+        join.type = result;
+    });
+});
+
+test("narrower fallback, distinct conditional arms and conditional store own their conversions", () => {
+    const program = candidate(
+        choices +
+            `
+        function wide(on: boolean): A | B | null { return on ? new B() : null; }
+        export function run(on: boolean): A | B {
+            const value = wide(on) ?? new A();
+            return move(value);
+        }
+    `,
+    );
+    const rows = runRows(program);
+    const bare = rows.state.value.expressions.find(row => row.kind.value.fallback);
+    assert.ok(armConversion(rows, bare.kind.value.fallback));
+    const conditional = runRows(
+        candidate(
+            choices +
+                `
+        export function run(on: boolean): A | B { return on ? new A() : new B(); }
+    `,
+        ),
+    );
+    const branch = conditional.state.value.expressions.find(row => row.kind.value.yes).kind.value;
+    armConversion(conditional, branch.yes);
+    armConversion(conditional, branch.no);
+    const store = runRows(
+        candidate(
+            choices +
+                `
+        export function run(on: boolean): A | B | null {
+            let value: A | B | null = first(on);
+            value ??= new B();
+            return move(value);
+        }
+    `,
+        ),
+    );
+    const assignment = store.state.value.statements.find(row => row.kind.value.condition?.presence);
+    armConversion(store, assignment.kind.value.value);
+});
+
+test("an unchecked finalizer cannot claim a selected exit", () => {
+    const program = candidate("export function run(): int32 { try { return 1; } finally {} }");
+    damage(program, "run", rows => {
+        const block = rows.state.value.statements.find(row => row.kind.value.finalizer);
+        assert.equal(block.kind.value.leavesFinalizer, false);
+        block.kind.value.leavesFinalizer = true;
+    });
+});
+
+test("raw protected children cannot claim a selected offer", () => {
+    for (const part of ["body", "handler", "finalizer"]) {
+        const program = candidate(
+            'export function run(): int32 { try { throw new Error("x"); } catch { return 1; } finally {} }',
+        );
+        damage(program, "run", rows => {
+            const block = rows.state.value.statements.find(row => row.kind.value.finalizer);
+            assert.equal(block.kind.value.offers[part], false);
+            block.kind.value.offers[part] = true;
+        });
+    }
+});
+
+test("a store requires its recorded destination and rejects a different place from its write", () => {
+    const program = candidate(`
+        export function run(a: int32, b: int32): int32 { let x = a; x = b; return x; }
+    `);
+    const store = rows => rows.state.value.statements.find(row => row.kind.value.replace);
+    assert.ok(store(runRows(program)).destination);
+    damage(program, "run", rows => {
+        store(rows).destination = null;
+    });
+    damage(program, "run", rows => {
+        const row = store(rows);
+        const selected = rows.places.rows[row.destination.position];
+        const other = rows.places.rows.findIndex(place => place.root.value.position !== selected.root.value.position);
+        assert.ok(other >= 0);
+        row.destination = { position: other };
+    });
 });

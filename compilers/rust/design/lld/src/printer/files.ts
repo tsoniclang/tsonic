@@ -1,0 +1,46 @@
+/** [lld]
+ * Owns: A generated file.
+ * Excludes: Reading verification instructions or deciding program behavior.
+ */
+import type { List } from "@platform/list";
+import type { owned, uint32 } from "@platform/core";
+import { design } from "../../design.js";
+
+export class RustVariant {
+    readonly owner: string;
+    readonly name: string;
+    readonly payload: string;
+
+    constructor(owner: string, name: string, payload: string) {
+        design();
+    }
+}
+
+/** [lld] A source declaration or write on the indicated one-based native line. */
+export class Authored {
+    readonly line: uint32;
+    readonly word: string;
+    readonly declaration: boolean;
+    readonly write: boolean;
+    constructor(line: uint32, word: string, declaration: boolean, write: boolean) {
+        design();
+    }
+}
+
+export class RustFile {
+    readonly authored: List<Authored>;
+    readonly path: string;
+    readonly text: string;
+    readonly variants: List<RustVariant>;
+    readonly statics: List<string>;
+
+    constructor(
+        path: string,
+        text: string,
+        variants: owned<List<RustVariant>>,
+        statics: owned<List<string>>,
+        authored: owned<List<Authored>>,
+    ) {
+        design();
+    }
+}

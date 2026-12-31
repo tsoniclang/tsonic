@@ -56,6 +56,11 @@ export class Bindings {
     memberSite(node: NodeId): NodeId | null {
         design();
     }
+    // [lld] Field suffix after the bound constant, in source order.
+    memberPath(node: NodeId): string {
+        design();
+    }
+
     memberUses(): borrow<IdList<Node>> {
         design();
     }
@@ -93,6 +98,13 @@ export class Bindings {
     }
 
     hasReferences(): boolean {
+        design();
+    }
+    /** [lld]
+     * The spelling on the described item, before local renaming. Use the
+     * declaration name when the definition has no description.
+     */
+    publishedName(id: DeclarationId): string {
         design();
     }
     importedValue(site: NodeId): ValueBinding | null {
@@ -266,6 +278,10 @@ export class Bindings {
     ownerOf(node: NodeId): DeclarationId | null {
         design();
     }
+    hole(site: NodeId): boolean {
+        design();
+    }
+
     wildcardOwner(site: NodeId): NodeId | null {
         design();
     }
@@ -308,6 +324,10 @@ export class Bindings {
         design();
     }
 
+    /** [lld] The direct ast<F> annotation on a single immutable binding, resolved by its language declaration. */
+    quotedConstant(node: NodeId): boolean {
+        design();
+    }
     quoted(parameter: NodeId): boolean {
         design();
     }

@@ -1,6 +1,7 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
-import { Parameter, Routine } from "../../syntax/nodes/declaration.js";
+import { Local } from "../../syntax/nodes/statement.js";
+import { ModuleConstant, Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import { routineRequirement } from "../../syntax/tokens/declaration-roles.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -8,13 +9,20 @@ import { GroupedType, TypeApplication } from "../../syntax/nodes/type-syntax.js"
 import { parameters } from "./inputs.js";
 import { ParameterValue, QuotedValue } from "../declarations/symbol.js";
 
-// The name before `<` in the type of a parameter, or null.
+// The name before `<` in a direct annotation, or null.
 export function modeName(syntax: Syntax, parameter: NodeId): NodeId | null {
     const data = syntax.production(parameter);
-    if (!is<Parameter>(data) || data.annotation === null) {
+    const annotation = is<Parameter>(data)
+        ? data.annotation
+        : is<Local>(data)
+          ? data.annotation
+          : is<ModuleConstant>(data)
+            ? data.annotation
+            : null;
+    if (annotation === null) {
         return null;
     }
-    let node = data.annotation.of(parameter);
+    let node = annotation.of(parameter);
     while (true) {
         const type = syntax.production(node);
         if (is<GroupedType>(type)) {

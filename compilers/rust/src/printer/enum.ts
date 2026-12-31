@@ -1,7 +1,7 @@
 import { concat } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { typeSpelling } from "./names.js";
-import { endCall, endTail, releaseHeader } from "./release/header.js";
+import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -10,12 +10,9 @@ import type { Writer } from "./writer.js";
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     const name = is<LoanEnum>(row) ? row.name : row.name;
-    if (tree.usage.privateTypes && !tree.usage.names(concat("crate::tsonic_types::", name))) {
-        return;
-    }
+    out.text("#[allow(dead_code)]");
+    out.line();
     if (is<LoanEnum>(row)) {
-        out.text("#[allow(dead_code)]");
-        out.line();
         out.text("#[derive(Clone, Copy)]");
         out.line();
     } else if (row.copies.allowed) {
@@ -38,9 +35,6 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
             recursive = true;
         }
         out.line();
-        if (!is<LoanEnum>(row)) {
-            out.text("#[allow(dead_code)] ");
-        }
         typeSpelling(out, arm.name);
         out.text(arm.name);
         out.text("(");
@@ -62,7 +56,8 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
 }
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    releaseHeader(out, row.name, row.fails, row.executor, false);
+    const form = new ReleaseForm(row.fails, row.executor, false, row.arms.count <= smallRelease);
+    releaseHeader(out, row.lifetime ? concat(row.name, "<'_>") : row.name, form);
     out.text(" match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
@@ -84,4 +79,5 @@ function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
     out.depth -= 1;
     out.line();
     out.text("} } }");
+    out.endExecutor();
 }

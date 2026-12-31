@@ -51,24 +51,25 @@ type Numbers = Store<Queue>;
 
 Use a bracketed requirement as above, or choose a constructor that accepts every type.
 
-## Write the requirement without a parameter name
+## Name an entry
 
-The position already identifies the input. A named entry looks like a tuple component and is refused.
+An entry can have a label. A later entry or the condition on the result can then refer to it. The label has no meaning outside of the list.
 
-```ts {file="named.ts" refused="SYN03"}
+```ts {file="label.ts" call='rank()' gives='1'}
 import { typefn } from "lang:comptime";
 
 interface Ranked { rank(): int32; }
-type Board<F extends typefn<[T: Ranked]>> = F<Job>;
 class Job implements Ranked { rank(): int32 { return 1; } }
-```
-
-```errors
 type Board<F extends typefn<[T: Ranked]>> = F<Job>;
-                              ^ SYN03 expected RBracket found : The next token does not match the required syntax.
+type Slot<T> = { next: T };
+
+export function rank(): int32 {
+    const jobs: Board<Slot> = { next: new Job() };
+    return jobs.next.rank();
+}
 ```
 
-Leave out the name. Entries cannot be optional or collect remaining arguments. A constructor accepting every type also accepts each ranked type.
+Entries cannot be optional or collect remaining arguments. A constructor accepting every type also accepts each ranked type.
 
 ```ts {file="plain.ts" call='rank()' gives='1'}
 import { typefn } from "lang:comptime";
@@ -102,7 +103,75 @@ export function caption(): string {
 }
 ```
 
-At least one entry must have a bound. For two unrestricted arguments write `typefn<2>`. Entries describe types, so they cannot be static values, type constructors or names that depend on another parameter.
+At least one entry must have a bound or a label. For two unrestricted arguments write `typefn<2>`.
+
+## Take a size or another constructor
+
+An entry can ask for a static value. Here `F` needs a length, and `Four` supplies it.
+
+```ts {file="size.ts" call='length()' gives='4'}
+import { comptime, typefn } from "lang:comptime";
+
+class Buffer<N extends comptime<uint32>> {
+    length(): uint32 { return N; }
+}
+
+type Four<F extends typefn<[N: comptime<uint32>]>> = F<4>;
+
+export function length(): uint32 {
+    const cells: Four<Buffer> = new Buffer<4>();
+    return cells.length();
+}
+```
+
+An entry can also ask for a type constructor.
+
+```ts {file="constructor.ts" call='item()' gives='7'}
+import { typefn } from "lang:comptime";
+
+type Box<T> = { item: T };
+type Apply<M extends typefn<1>, T> = M<T>;
+type Make<H extends typefn<[M: typefn<1>, T: _]>> = H<Box, int32>;
+
+export function item(): int32 {
+    const made: Make<Apply> = { item: 7 };
+    return made.item;
+}
+```
+
+## Promise something about the result
+
+The second argument of `typefn` is a condition on every type that `F` can make. The body may rely on it.
+
+```ts {file="result.ts" call='twice()' gives='"4 4"'}
+import { Clone } from "lang:capabilities";
+import { typefn } from "lang:comptime";
+
+type Same<T extends Clone> = T;
+
+function pair<F extends typefn<[T: Clone], Clone>>(
+    item: F<int32>
+): origins<F<int32>[], never> {
+    const second = item.clone();
+    return [second.clone(), move(second)];
+}
+
+export function twice(): string {
+    const items = pair<Same>(4);
+    return `${items[0]} ${items[1]}`;
+}
+```
+
+The compiler checks the promise for every argument that the list allows, not only for the ones this program uses. Without the bound on its argument, `Same` could not promise a result that can be cloned.
+
+```ts {file="promise.ts" refused="KIND02"}
+import { Clone } from "lang:capabilities";
+import { typefn } from "lang:comptime";
+
+type Open<T> = T;
+type Copies<F extends typefn<1, Clone>, T> = F<T>;
+type Row = Copies<Open, int32>;
+```
 
 ## Accept a wider set of numbers
 

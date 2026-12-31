@@ -95,20 +95,99 @@ The last digits of `81.0 ** 0.5` can vary by target. For a square root use [`Mat
 
 ## Recognise overflow
 
-Overflow means that the mathematical result falls outside the range of its type. Integer addition, subtraction, multiplication, negation and powers wrap around at the width of that type. A `uint8` counter has 256 possible states.
+Overflow means that the mathematical result falls outside the range of its type. For integer addition, subtraction, multiplication, negation and powers, what happens then depends on the target and build. The compiler rejects an overflowing operation on constant operands, even inside a branch that never runs.
+
+Use `common:wrapping` for a counter that starts again at zero after 255.
 
 ```ts {file="dial.ts" call="tick(255)" gives="0"}
+import { add } from "common:wrapping";
+
 export function tick(counter: uint8): uint8 {
-    return counter + 1;
+    return add(counter, 1);
 }
 ```
 
-A signed number wraps from its largest to its smallest value. The smallest signed number also wraps when you negate it or divide it by −1. The remainder of that division is zero.
+Wrapping addition also takes a signed number from its largest value to its smallest. Division has its own rule. The smallest signed number divided by −1 gives that same number, with remainder zero.
 
 ```ts {file="meter.ts" call="[next(127), opposite(-128)]" gives="[-128, -128]"}
-export function next(n: int8): int8 { return n + 1; }
+import { add } from "common:wrapping";
+
+export function next(n: int8): int8 { return add(n, 1); }
 export function opposite(n: int8): int8 { return n / -1; }
 ```
+
+| Function in `common:wrapping` | Mathematical operation |
+| --- | --- |
+| `add(a, b)` | `a + b` |
+| `subtract(a, b)` | `a - b` |
+| `multiply(a, b)` | `a * b` |
+| `negate(a)` | `-a` |
+| `power(a, n)` | `a ** n` with an exponent of type `uint32` |
+
+Each function keeps the low bits that fit the integer type of its arguments. An argument that is itself a calculation follows the ordinary rule. In `add(a, b * c)` only the addition wraps. For a wrapping product use `add(a, multiply(b, c))`.
+
+```ts {file="mix.ts" call="mix(200, 3, 100)" gives="244"}
+import { add, multiply } from "common:wrapping";
+
+export function mix(a: uint8, b: uint8, c: uint8): uint8 {
+    return add(a, multiply(b, c));
+}
+```
+
+The product 300 keeps 44 in eight bits. The sum is 244.
+
+### Import the operations from the language
+
+`common:wrapping` passes on five operations of the language. The module `lang:arithmetic` has them under longer names. Use those in a project without the common library, or in a file that has its own `add`.
+
+```ts {file="edges.ts" call="edges(250, 10)" gives="[4, 240, 196, 6, 36]"}
+import {
+    wrappingAdd, wrappingMultiply, wrappingNegate,
+    wrappingPower, wrappingSubtract
+} from "lang:arithmetic";
+
+export function edges(a: uint8, b: uint8): uint8[] {
+    return [
+        wrappingAdd(a, b),
+        wrappingSubtract(a, b),
+        wrappingMultiply(a, b),
+        wrappingNegate(a),
+        wrappingPower(a, 2),
+    ];
+}
+```
+
+The sum 260 keeps 4 in eight bits.
+
+### Use wrapping values with operators
+
+`Wrapping<T>` holds one integer in the read-only field `value`. Its `+`, `-` and `*` always wrap. Use it when many operations in a row must wrap, or to choose wrapping for a [generic function](../generics/capabilities.md#require-an-arithmetic-operation) that needs `Add`, `Subtract` or `Multiply`.
+
+```ts {file="checksum.ts" call='checksum("Tea")' gives="83952"}
+import { Wrapping } from "common:wrapping";
+
+export function checksum(text: string): uint32 {
+    let sum = new Wrapping<uint32>(0);
+    const factor = new Wrapping<uint32>(31);
+    for (const c of text) {
+        sum = sum * factor + new Wrapping<uint32>(c.code);
+    }
+    return sum.value;
+}
+```
+
+### Overflow in constants
+
+The compiler knows the result when all operands are constants. It refuses a result outside the type.
+
+```ts {file="limit.ts" refused="CONST03"}
+export function limit(full: boolean): int8 {
+    const top: int8 = 127;
+    return full ? top + 1 : 0;
+}
+```
+
+The refusal does not depend on `full`. Use `add` from `common:wrapping` to get −128 here.
 
 ## Stop on overflow
 
@@ -122,7 +201,7 @@ export function tick(counter: uint8): uint8 {
 }
 ```
 
-An ordinary `count + 1` inside a function still wraps. Use `add` inside the function to report overflow to its caller.
+Use `add` inside the function that performs the addition to report overflow to its caller.
 
 ```ts {file="counter.ts" call="next(255)" throws="The result does not fit the type"}
 import { add } from "common:checked";

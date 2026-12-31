@@ -3,6 +3,7 @@
  *   `OperationSupport`, and the device facts of an external class in `DeviceClass`
  * Keep an explicit requires fact distinct from the residual text. An explicit
  * "nothing" is stated without a residual. Preserve both on application.
+ * Compare the whole executor contract of an input. In particular a local end with no executor differs from a live owner and from synchronous receiver entry.
  * Excludes: Author identity
  */
 

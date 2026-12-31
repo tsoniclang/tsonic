@@ -3,7 +3,7 @@
 Use the [writer interface](../../../shared/design/hld/writers.md)
 and [public contracts](../../../shared/test/cases/public-contracts.test.mjs).
 Dispatch an intrinsic only through `MachineTarget`. Feed it
-the selected closed type, prepared operands in Taken order, source site,
+the selected closed type, prepared operands in input order, source site,
 result destination, and the selected end and clone where applicable.
 Those operands are stable locals or already evaluated places. Changes
 to backing or cleanup must never repeat user expressions. Shared validates
@@ -11,10 +11,10 @@ call shapes, atomic elements and order pairs once before publication.
 C# checks whether the selected representation can implement the operation
 and refuses an unsupported representation at the demand site.
 
-Use `selection.index.target(bodyNumber, operationId, call)` for emission,
-placement and job preparation. Read operands in order from the verified
-body with `body.taken(body.at(call.inputs, i))`. Read verification runs
-with `verified.at` and program runs with `program.at`. Dispatch by
+Read `Invocation.target` on the selected call expression. `writeCall`
+visits callee, receiver and inputs before `handoff`. `invoke` delegates
+a machine target to `emitMachine` with the prepared values and the
+invocation event. Use its check and its own failure departure. Dispatch by
 action before requesting a carrier. Compare payload-free actions and
 carrier kinds with their named constants.
 Use `layout/carrier.ts` for Storage, Interior and Atomic, `selection/machine.ts`
@@ -142,7 +142,7 @@ The project supplies `program.driverRoots` by declaration id. A private
 module exists exactly when a `launch` input exists. It contains plain
 and fresh and, for an application, a synchronous zero-input void start
 calling the selected launch overload with main. Entry selection and
-adapter selection consume only the reached `selection.driver` identities. Start names the reached wrapper instance. Absent start enters the selected main directly. Library entry
+adapter selection consume only the reached `selection.facts.driver` identities. Start names the reached wrapper instance. Absent start enters the selected main directly. Library entry
 uses the exported signature and caller executor. Resolve
 host and claim by their ExternalIds to the selected adapters.
 A present slot has exactly one link, absent slots cause no discovery.
@@ -152,7 +152,7 @@ A suspension call uses its own external adapter and effects.needsExecutor.
 The driver carries the closed executor type. The selected package handles
 uncaught failures through its frame. Host preserves the payload. Claim takes exclusive
 access and can succeed once. Supply the same hidden executor only when
-the closed effect or selection.needsExecutor(body) says so, including
+the closed effect or the selected executor input says so, including
 zero-input calls and callbacks. A worker gets its own executor. The
 package owns all pumping, shutdown and idle work.
 

@@ -111,8 +111,11 @@ export const runtimeTakeTask = new RuntimeFunction(libraryFile, "takeTask");
 export const runtimeObserved = new RuntimeFunction(libraryFile, "observed");
 export const runtimeAbandon = new RuntimeFunction(libraryFile, "abandon");
 export const runtimeReturnIterator = new RuntimeFunction(libraryFile, "returnIterator");
+export const runtimeGuardSequence = new RuntimeFunction(iterableFile, "guardSequence");
 export const runtimeGuardInputs = new RuntimeFunction(iterableFile, "guardInputs");
 export const runtimeAsyncItems = new RuntimeFunction(iterableFile, "asyncItems");
+export const runtimeOpen = new RuntimeFunction(iterableFile, "openItems");
+export const runtimeOpenAsync = new RuntimeFunction(iterableFile, "openAsyncItems");
 export const runtimeItemsOf = new RuntimeFunction(iterableFile, "itemsOf");
 
 // A typed machine action selects its helper while the writer runs.

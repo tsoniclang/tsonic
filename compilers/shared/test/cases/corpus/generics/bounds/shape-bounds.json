@@ -4,6 +4,19 @@
       "rule": "a type without the fields of a bound cannot stand for the type parameter",
       "cases": [
         {
+          "name": "shape-bound-requires-member",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
           "name": "field-missing", "library": true,
           "refused": [{ "code": "BOUND01", "at": "a", "start": 116, "end": 117, "related": [{ "at": "T extends { name: string }", "start": 22, "end": 48 }] }]
         },
@@ -31,7 +44,11 @@
           "name": "two-types-for-one-name", "library": true,
           "refused": [{ "code": "BIND01", "at": "{ name: int32 }", "start": 51, "end": 66, "related": [{ "at": "{ name: string }", "start": 32, "end": 48 }] }]
         },
-        { "name": "alias-of-no-record", "library": true, "refused": [{ "code": "KIND01", "at": "Id", "start": 49, "end": 51 }] },
+        {"name": "alias-of-no-record", "library": true, "accepted": []},
+        {
+          "name": "alias-int32-wrong-type", "library": true,
+          "refused": [{"code": "BOUND01", "at": "int16", "start": 56, "end": 61, "related": [{"at": "F extends I", "start": 23, "end": 34}]}]
+        },
         {
           "name": "method-that-asks-for-more-fields", "library": true,
           "refused": [{ "code": "IMPL02", "at": "take", "start": 112, "end": 116, "related": [{ "at": "take", "start": 21, "end": 25 }] }]

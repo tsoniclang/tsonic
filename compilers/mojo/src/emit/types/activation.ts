@@ -1,265 +1,173 @@
-import { positionType } from "../values/position.js";
-import { Graph } from "@base/order/graph";
-import { ClosureBuild } from "@core/operations/build";
-import { Call } from "@core/operations/call";
-import { childOf } from "../frame/placement.js";
-import { type FrameName, FrameOrigins } from "../../selection/frames.js";
-import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import type { Body } from "@core/bodies/body";
-import { taskForm } from "@core/bodies/function";
-import { Advance, Await } from "@core/operations/control";
 import type { ClosureKey } from "@core/storage/key";
-import type { Slot, SlotId } from "@core/storage/slot";
-import type { Verified } from "@core/bodies/verified";
-import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
-import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
-import type { Layout } from "../../layout/layout.js";
+import { type Frame } from "../frame/frame.js";
+import { concreteField, heldAs, heldChange, holding, fieldName } from "../frame/held.js";
+import { captureIndex, inputFor } from "../../selection/frames.js";
+import { fieldForm, type Home } from "../frame/bindings.js";
+import { capturedName, captureName, environmentPointer } from "./environment.js";
+import { flagField } from "../cleanup/entries.js";
 import {
-    runtimeAddressof,
-    runtimeHead,
-    runtimeStoredcell,
-    runtimeUnopened,
-    runtimeAddress,
-    runtimeBase,
-    runtimeBeginsequence,
-    runtimeFailure,
-    runtimeMakeframe,
-    runtimePlaceas,
-    runtimePlaceat,
-    runtimeRunframe,
-    runtimeStep,
-    runtimeStepped,
-    runtimeSuspended,
-    runtimeValueas,
-} from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
-import { absent } from "../../tree/literal.js";
-import { type Expression, receiver } from "../../tree/expression.js";
-import {
-    copyNever,
-    ElementTrait,
-    FunctionItem,
-    Method,
-    StructEnd,
-    StructField,
-    StructForm,
-    StructItem,
-} from "../../tree/item.js";
-import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
-import { intrinsicNoneType, intrinsicOptional } from "../../tree/intrinsic.js";
-import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
-import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
-import { ending } from "../releases/ending.js";
-import { captureCount, capturedInput, environmentType, environmentPointer, settleCaptures } from "./environment.js";
-import {
-    type ExpressionId,
+    load,
+    truth,
+    method0,
+    invoke3,
     integer,
     invoke,
     invoke0,
     invoke1,
-    invoke2,
     member,
-    method0,
     method1,
     named,
     reference,
+    take,
     typeValue,
+    type ExpressionId,
 } from "../frame/expression.js";
-import type { FrameFields } from "../slots/field.js";
-import { Frame, heldAs, heldValue, holding, inputHeld } from "../frame/frame.js";
-import { Incoming, inputName, inputSlot } from "../slots/incoming.js";
-import type { Link } from "../frame/link.js";
-import { movedOut } from "../slots/moved.js";
-import { type Plan, planBody } from "../slots/plan.js";
-import { inputField, traversal } from "./traversal.js";
-import { sourceRoutine, writeStatements } from "../routine.js";
-import { Source } from "../frame/source.js";
-import { innerType } from "../control/suspend.js";
+import { intrinsicBool } from "../../tree/intrinsic.js";
+import { type ImplicitlyCopyable, type borrow, is, type uint32, type mut } from "@platform/core";
+import { terminalScope, writeTerminal } from "../cleanup/ordered.js";
+import { plainType } from "../../layout/shape.js";
+import { settle } from "../expressions/places.js";
 import {
-    changesLoans,
-    contentType,
-    frameType,
-    frameParameter,
-    inputsType,
-    pointerTo,
-    closeLoan,
-    frameInput,
-    loopParameter,
-    readsLoans,
-    storeType,
-    usesOrigin,
-    valueType,
-} from "./typing.js";
+    runtimeStartTask,
+    runtimeBase,
+    runtimeFailure,
+    runtimeMakeframe,
+    runtimeRunframe,
+    runtimeStep,
+    runtimeStepped,
+    runtimeSuspended,
+    runtimePlaceat,
+} from "../../runtime/catalog.js";
+import { Specialize, receiver, type Expression } from "../../tree/expression.js";
+import { type Signature, Task, type SelectedBody } from "@program/targets/control/bodies";
+import type { Suspension } from "@program/targets/control/events";
+import type { Reading } from "../frame/source.js";
+import { traversal } from "./traversal.js";
+import { absent } from "../../tree/literal.js";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { BindingRef } from "@core/bodies/structure";
+import { rowAt, rowCount, type List } from "@platform/list";
+import type { TypeId } from "@types/rows/type-rows";
+import { Binding } from "../../tree/binding.js";
+import { copyNever, ElementTrait, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
+import type { Run } from "../../tree/run.js";
+import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
+import { conventionChange, Outcome, type Type, type Parameter } from "../../tree/type.js";
+import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
+import { ending } from "../releases/ending.js";
+import { readsCaptured, sourceRoutine } from "../routine.js";
+import { writeStatement } from "../statements/statement.js";
+import { initialClose } from "../suspension/resume.js";
+import { cellInput, closeLoan, frameInput, frameType, frameParameter, valueType } from "./typing.js";
+import type { Link } from "../frame/link.js";
+import { Routine } from "../../tree/routine.js";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 
-function arrowOf(link: Link, body: uint32): Id<ClosureKey> | null {
-    const first = link.layout.bodies.instances;
-    return body < first ? null : new Id<ClosureKey>(body - first);
-}
-
-// Ask the same native type constructors as the fields. Type arguments of
-// nominal types count, even where the source operation was a scalar read.
-function includeType(origins: mut<FrameOrigins>, index: uint32, link: Link, type: Id<Type>): void {
-    if (usesOrigin(link, type, false)) {
-        origins.reads.replace(index, 1);
+export class FrameMethods implements ImplicitlyCopyable {
+    readonly step: Routine;
+    readonly close: Routine | null;
+    // Whether the frame holds the address of its environment.
+    readonly captured: boolean;
+    constructor(step: Routine, close: Routine | null, captured: boolean) {
+        this.step = step;
+        this.close = close;
+        this.captured = captured;
     }
-    if (usesOrigin(link, type, true)) {
-        origins.changes.replace(index, 1);
-    }
 }
-
-function storedOrigins(
+export function activation(
     link: mut<Link>,
-    source: Source,
-    plan: Plan,
-    origins: mut<FrameOrigins>,
-    parents: mut<Graph>,
+    reading: Reading,
+    storage: List<Home>,
+    fields: Uint32Vector,
+    routines: FrameMethods,
 ): void {
-    const step = origins.index(source.body, false);
-    const inputs = origins.index(source.body, true);
-    const inner = valueType(link, innerType(source));
-    includeType(origins, step, link, inner);
-    const arrow = arrowOf(link, source.body);
-    if (arrow !== null && captureCount(source.program, arrow) !== 0) {
-        const pointer = environmentPointer(link, arrow);
-        includeType(origins, step, link, pointer);
-        includeType(origins, inputs, link, pointer);
-    }
-    for (let i: uint32 = 0; i < source.code.body.inputs.count; i += 1) {
-        const row = source.slot(inputSlot(source, i));
-        const type = contentType(link, row.type, row.content);
-        includeType(origins, inputs, link, type);
-    }
-    for (let i: uint32 = 0; i < source.code.body.slotCount(); i += 1) {
-        const slot = new Id<Slot>(i);
-        if (!plan.homes.field(slot)) {
+    const body: borrow<SelectedBody> = reading.body;
+    const step = routines.step;
+    const inner = link.program.types.argument(body.signature.result.type, 0);
+    let rows = new IdList<StructField>();
+    const outer = link.inside;
+    link.inside = true;
+    const first = baseType(link, body);
+    rows.append(link.tree.fields.add(new StructField("base", first)));
+    for (let i: uint32 = 0; i < rowCount(reading.cleanup.regions); i += 1) {
+        const region = rowAt(reading.cleanup.regions, i);
+        if (region === null) {
             continue;
         }
-        if (link.names.elements.positions.landing(source.body, slot) !== null) {
-            continue;
-        }
-        const row = source.slot(slot);
-        const type = contentType(link, row.type, row.content);
-        includeType(origins, step, link, type);
-    }
-    for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        const op = source.code.body.row(id).operation;
-        if (is<ClosureBuild>(op) && op.captures.count !== 0 && !source.layout.environments.block(op.body)) {
-            const type = environmentType(link, op.body);
-            includeType(origins, step, link, type);
-        }
-        if (!is<Call>(op)) {
-            continue;
-        }
-        const child = childOf(link, source, id, op);
-        if (child === null) {
-            continue;
-        }
-        parents.connect(origins.index(child.body, child.pending), step);
-        if (child.request) {
-            parents.connect(origins.index(child.body, false), step);
+        for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
+            const initial = rowAt(region.initial, j);
+            const flag = flagField(initial.guard.scope.position, initial.guard.position);
+            const type = link.plain(intrinsicBool);
+            rows.append(link.tree.fields.add(new StructField(flag, type)));
         }
     }
-}
-
-// Type requests here are private to planning. They neither cause imports
-// nor force the emission of descriptors in a module of the output.
-export function frameOrigins(link: mut<Link>, program: Program, layout: Layout): FrameOrigins {
-    const count = layout.bodies.count;
-    let origins = new FrameOrigins(count);
-    let parents = new Graph(count * 2);
-    for (let body: uint32 = 0; body < count; body += 1) {
-        if (!link.names.frames.has(body)) {
+    for (let i: uint32 = 0; i < rowCount(storage); i += 1) {
+        const field = rowAt(storage, i);
+        if (fields.at(i) === 0 || field.field === null || field.type === null) {
             continue;
         }
-        const code: borrow<Verified> = layout.bodies.code(program, body);
-        let source = new Source(program, layout, code, body);
-        const plan = planBody(source, link);
-        storedOrigins(link, source, plan, origins, parents);
+        const row = rowAt(body.bindings, i);
+        const type = fieldForm(link, row, field);
+        rows.append(link.tree.fields.add(new StructField(fieldName(field.field), type)));
     }
-    parents.spread(origins.reads);
-    parents.spread(origins.changes);
-    return move(origins);
-}
-
-// The fields for the slots that live across a point, and for the inputs.
-function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
-    for (let position: uint32 = 0; position < source.code.body.slotCount(); position += 1) {
-        const slot = new Id<Slot>(position);
-        if (!plan.homes.field(slot)) {
-            continue;
-        }
-        const row = source.slot(slot);
-        const landing = frame.link.names.elements.positions.landing(source.body, slot);
-        if (landing !== null) {
-            const width = positionType(frame.link, landing.paths);
-            const optional = frame.link.typeOf1(intrinsicOptional, width);
-            const none = frame.link.tree.expressions.add(absent);
-            const saved = frame.field(inputName(source.wanted(slot)) ?? "position", optional, none);
-            if (saved === null) {
-                throw new Error("A position needs its waiting frame");
-            }
-            frame.bindPosition(slot, saved);
-            frame.fields.stores(slot);
-            continue;
-        }
-        frame.link.inside = true;
-        const kept = contentType(frame.link, row.type, row.content);
-        const inside = storeType(frame.link, kept, plan.homes.keeps(slot));
-        frame.link.inside = false;
-        const given = contentType(frame.link, row.type, row.content);
-        const outside = storeType(frame.link, given, plan.homes.keeps(slot));
-        const callee = typeValue(frame.link.tree, outside);
-        const empty = invoke0(frame.link.tree, callee);
-        const field = frame.field(inputName(source.wanted(slot)) ?? "part", inside, empty);
-        if (field === null) {
-            throw new Error("A body that waits without a frame");
-        }
-        const held = heldAs(frame.link, row.type, row.content);
-        frame.bindSpace(slot, field, held, plan.homes.keeps(slot));
-        frame.fields.stores(slot);
+    const key = body.id;
+    if (is<Id<ClosureKey>>(key) && routines.captured) {
+        const type = environmentPointer(link, key);
+        rows.append(link.tree.fields.add(new StructField(capturedName, type)));
     }
-}
-
-// The frame stays in place. Both the step and the release routines see wildcard origins.
-function framePlace(link: mut<Link>, body: uint32): ExpressionId {
-    const self = link.tree.expressions.add(receiver);
-    const form = frameType(link, body);
-    return link.tree.types.at(form).inputs.count === 0 ? self : applied(link, runtimePlaceas, form, self);
-}
-
-// def step(mut self, loop: Self.Executor) raises Failure -> Step: return load_step(self, loop)
-function stepping(link: mut<Link>, source: Source, inlined: boolean): Method {
-    const body = source.body;
-    let inputs = new IdList<Parameter>();
-    const argument = source.looped || source.form.same(taskForm) ? frameParameter(link, inputs, source.looped) : null;
-    const loop = source.looped ? argument : null;
-    const whole = framePlace(link, body);
-    const binding = link.step(body);
-    const callee = reference(link.tree, binding);
-    const call = loop === null ? invoke1(link.tree, callee, whole) : invoke2(link.tree, callee, whole, loop);
-    let statements = new IdList<Statement>();
-    statements.append(link.tree.addStatement(new Return(call)));
-    const step = link.runtimeType(runtimeStep);
-    const error = link.runtimeType(runtimeFailure);
-    const parameters = link.tree.parameters.run(inputs);
-    return new Method(
-        "step",
-        conventionChange,
+    link.inside = outer;
+    let methods = new IdList<Method>();
+    const action = is<Task>(body.form) ? new Method("step", conventionChange, null, step) : traversal(body, step);
+    methods.append(link.tree.methods.add(action));
+    const close = routines.close;
+    if (close !== null) {
+        methods.append(link.tree.methods.add(new Method("close", conventionChange, null, close)));
+    }
+    if (is<Task>(body.form) && link.layout.releasing.has(inner)) {
+        const drop = dropping(link, body.number, inner);
+        methods.append(link.tree.methods.add(drop));
+    }
+    const position = link.names.frames.number(body.number, null) - 1;
+    const waits = link.names.frames.dispatched(link.program, link.layout, position);
+    const bindingTrait = link.runtime(waits ? runtimeSuspended : runtimeStepped);
+    let trait: ElementTrait | Id<Binding> = bindingTrait;
+    if (waits) {
+        const loan = closeLoan(link, body.number);
+        const owner = frameInput(link, loan).type;
+        const looped = link.layout.looped(body.number);
+        const input = frameInput(link, looped).type;
+        trait = new ElementTrait(bindingTrait, input, "StepInput", owner);
+    }
+    const form = new StructForm(
+        link.names.frames.origins.reading(body.number, false),
+        link.names.frames.origins.changing(body.number, false),
+        copyNever,
         null,
-        new Routine(parameters, new Outcome(step, error), link.tree.block(statements), inlined, null),
+        trait,
     );
+    const name = link.frame(body.number);
+    const members = link.tree.fields.run(rows);
+    const all = link.tree.methods.run(methods);
+    link.item(new StructItem(name, form, members, all, null));
 }
 
-// def drop(mut self, loop: Self.Executor) raises Failure: the unread answer of an ended task. A producer closes its item at IfReady.
+function baseType(link: mut<Link>, body: SelectedBody): Id<Type> {
+    const inner = link.program.types.argument(body.signature.result.type, 0);
+    const value = valueType(link, inner);
+    const binding = link.runtime(runtimeBase);
+    return link.typeOf1(binding, value);
+}
 function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inputs = new IdList<Parameter>();
     const demanding = closeLoan(link, body);
     const loop = frameParameter(link, inputs, demanding);
-    const self = framePlace(link, body);
-    const base = member(link.tree, self, "base");
+    const self = link.tree.addExpression(receiver);
+    const field = member(link.tree, self, "base");
+    const result = valueType(link, type);
+    const binding = link.runtime(runtimeBase);
+    const form = link.typeOf1(binding, result);
+    const base = concreteField(link, form, field);
     const kept = member(link.tree, base, "value");
     const value = method0(link.tree, kept, "take");
     const statement = ending(link, type, value, demanding ? loop : null);
@@ -280,336 +188,185 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     );
 }
 
-// A leaf producer can suspend at Start and Yield without stepping another frame.
-// Inline its step so that Mojo need not pass the whole frame out and back per item.
-function innermost(source: Source): boolean {
-    const form = source.layout.bodies.form(source.program, source.body);
-    if (!form.yields) {
-        return false;
-    }
-    const rows: borrow<Body> = source.code.body;
-    for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
-        const operation = rows.row(id).operation;
-        if (is<Advance>(operation) || is<Await>(operation)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function writeFrame(link: mut<Link>, source: Source, fields: FrameFields, inner: TypeId): void {
-    let rows = new IdList<StructField>();
-    link.inside = true;
-    const value = valueType(link, inner);
-    link.inside = false;
-    const base = link.runtime(runtimeBase);
-    const first = link.typeOf1(base, value);
-    rows.append(link.tree.fields.add(new StructField("base", first)));
-    for (let position: uint32 = 0; position < fields.count(); position += 1) {
-        const field = fields.row(position);
-        rows.append(link.tree.fields.add(new StructField(field.name, field.type)));
-    }
-    let methods = new IdList<Method>();
-    const step = stepping(link, source, innermost(source));
-    methods.append(link.tree.methods.add(step));
-    if (source.form.same(taskForm) && link.layout.releasing.has(inner)) {
-        const drop = dropping(link, source.body, inner);
-        methods.append(link.tree.methods.add(drop));
-    }
-    const suspended = source.looped || source.form.same(taskForm);
-    const bindingTrait = link.runtime(suspended ? runtimeSuspended : runtimeStepped);
-    let trait: ElementTrait | Id<Binding> = bindingTrait;
-    if (suspended) {
-        const loan = closeLoan(link, source.body);
-        const owner = frameInput(link, loan).type;
-        const stepInput = source.looped ? owner : link.plain(intrinsicNoneType);
-        trait = new ElementTrait(bindingTrait, stepInput, "StepInput", owner);
-    }
-    const form = new StructForm(
-        link.names.frames.origins.reading(source.body, false),
-        link.names.frames.origins.changing(source.body, false),
-        copyNever,
-        null,
-        trait,
-    );
-    const binding = link.frame(source.body);
-    const all = link.tree.fields.run(rows);
-    const steps = link.tree.methods.run(methods);
-    link.item(new StructItem(binding, form, all, steps, null));
-}
-
-// load_frame(base=Base[String](), name=Keep[String]())
-function emptyFrame(
-    link: mut<Link>,
-    fields: FrameFields,
-    form: Id<Type>,
-    inner: TypeId,
-    saved: ExpressionId | null,
-): ExpressionId {
-    const value = valueType(link, inner);
-    const binding = link.runtime(runtimeBase);
-    const type = link.typeOf1(binding, value);
-    const base = typeValue(link.tree, type);
-    let inputs = new IdList<Expression>();
-    const empty = invoke0(link.tree, base);
-    inputs.append(named(link.tree, "base", empty));
-    for (let position: uint32 = 0; position < fields.count(); position += 1) {
-        const field = fields.row(position);
-        const value = position === 0 && saved !== null ? saved : field.value;
-        inputs.append(named(link.tree, field.name, value));
-    }
-    const formRow = typeValue(link.tree, form);
-    return invoke(link.tree, formRow, inputs);
-}
-
-// Only arguments and the environment enter the unopened record. A loan
-// that arrives by reference must be retained by its native address.
-function argument(link: mut<Link>, source: Source, incoming: Incoming, position: uint32): ExpressionId {
-    const slot = source.slot(inputSlot(source, position));
-    const input = reference(link.tree, incoming.bindings.at(position));
-    if (slot.content.owned()) {
-        return movedOut(link, slot.type, input);
-    }
-    const held = heldAs(link, slot.type, slot.content);
-    const loan = inputHeld(link, slot.type, slot.content);
-    return loan.same(heldValue) ? holding(link, input, held) : input;
-}
-
-function optionalCell(link: mut<Link>, incoming: mut<Incoming>, name: string, type: Id<Type>): ExpressionId {
-    const optional = link.typeOf1(intrinsicOptional, type);
-    const home = link.tree.bindings.add(new Binding(name));
-    let parameter = new Parameter(conventionRead, home, optional);
-    parameter.defaultNone = true;
-    incoming.parameters.append(link.tree.parameters.add(parameter));
-    return reference(link.tree, home);
-}
-
-function handle(link: mut<Link>, result: TypeId, at: ExpressionId): Return {
-    const type = valueType(link, result);
-    const callee = typeValue(link.tree, type);
-    const value = invoke1(link.tree, callee, at);
-    return new Return(value);
-}
-
-function captured(link: Link, source: Source): boolean {
-    const arrow = arrowOf(link, source.body);
-    return arrow !== null && captureCount(source.program, arrow) !== 0;
-}
-
-// At Start the inputs are still the only live values. Both the first
-// request and Start.closed enter the same frame with those inputs.
-function start(link: mut<Link>, source: Source, fields: FrameFields, incoming: mut<Incoming>): Method {
-    let parameters = new IdList<Parameter>();
-    const type = link.layout.result(link.program, source.body);
-    const loan = link.layout.releaseLooped(type);
-    const loop = frameParameter(link, parameters, loan);
-    const body = beginFrame(link, source, fields, incoming, loop);
-    const address = link.runtimeType(runtimeAddress);
-    const routine = new Routine(
-        link.tree.parameters.run(parameters),
-        new Outcome(address, null),
-        link.tree.block(body),
-        true,
-        null,
-    );
-    return new Method("start", conventionEnd, null, routine);
-}
-
-function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming: mut<Incoming>): IdList<Statement> {
-    const body = source.body;
-    const index = link.names.frames.number(body, link.gpu.host) - 1;
-    const form = inputsType(link, index);
-    let rows = new IdList<StructField>();
+function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, loop: ExpressionId | null): Routine {
+    const body: borrow<SelectedBody> = reading.body;
+    const form = frameType(frame.link, body.number);
+    const base = baseType(frame.link, body);
+    const sig: borrow<Signature> = body.signature;
+    const init = typeValue(frame.link.tree, base);
+    const head = invoke0(frame.link.tree, init);
+    let ready = true;
     let args = new IdList<Expression>();
-    const header = link.runtimeType(runtimeHead);
-    rows.append(link.tree.fields.add(new StructField("header", header)));
-    const head = typeValue(link.tree, header);
-    args.append(invoke0(link.tree, head));
-    const address = link.runtimeType(runtimeAddress);
-    const home = link.typeOf1(intrinsicOptional, address);
-    rows.append(link.tree.fields.add(new StructField("home", home)));
-    args.append(optionalCell(link, incoming, "home", address));
-    if (captured(link, source)) {
-        const saved = fields.row(0);
-        rows.append(link.tree.fields.add(new StructField("captured", saved.type)));
-        args.append(saved.value);
-    }
-    let end: StructEnd | null = null;
-    for (let i: uint32 = 0; i < incoming.bindings.count(); i += 1) {
-        const slot = source.slot(inputSlot(source, i));
-        if (slot.content.owned() && link.layout.releasing.requiresPlan(slot.type)) {
-            end = new StructEnd(null, null);
+    args.append(named(frame.link.tree, "base", head));
+    for (let i: uint32 = 0; i < rowCount(reading.cleanup.regions); i += 1) {
+        const region = rowAt(reading.cleanup.regions, i);
+        if (region === null) {
+            continue;
         }
-        link.inside = true;
-        const type = contentType(link, slot.type, slot.content);
-        link.inside = false;
-        rows.append(link.tree.fields.add(new StructField(inputField(i), type)));
-        args.append(argument(link, source, incoming, i));
+        for (let j: uint32 = 0; j < rowCount(region.initial); j += 1) {
+            const initial = rowAt(region.initial, j);
+            const flag = flagField(initial.guard.scope.position, initial.guard.position);
+            const input = truth(frame.link.tree, initial.initialRead && initial.value);
+            args.append(named(frame.link.tree, flag, input));
+        }
     }
-    let methods = new IdList<Method>();
-    const open = start(link, source, fields, incoming);
-    methods.append(link.tree.methods.add(open));
-    const unopened = link.runtime(runtimeUnopened);
-    const loan = link.layout.releaseLooped(link.names.frames.row(index).result);
-    const input = frameInput(link, loan);
-    const trait = new ElementTrait(unopened, input.type, "Executor", null);
-    const shape = new StructForm(
-        link.names.frames.origins.reading(body, true),
-        link.names.frames.origins.changing(body, true),
-        copyNever,
-        end,
-        trait,
-    );
-    const name = link.inputsAt(index);
-    const stored = link.tree.fields.run(rows);
-    const entries = link.tree.methods.run(methods);
-    link.item(new StructItem(name, shape, stored, entries, null));
-    const callee = typeValue(link.tree, form);
-    const empty = invoke(link.tree, callee, args);
-    const number = integer(link.tree, index + 1);
-    const pointer = pointerTo(link, form, true);
-    const cell = optionalCell(link, incoming, "pending", pointer);
-    const at = runtimeCall3(link, runtimeMakeframe, empty, number, cell);
-    const type = link.names.frames.row(index).result;
-    const result = handle(link, type, at);
-    let statements = new IdList<Statement>();
-    statements.append(link.tree.addStatement(result));
-    return move(statements);
-}
-
-// Construct the request frame at the checked call, or from a record taken
-// on the first request. A saved cell can only be used by its own producer.
-function beginFrame(
-    link: mut<Link>,
-    source: Source,
-    fields: FrameFields,
-    incoming: mut<Incoming>,
-    opened: ExpressionId | null,
-): IdList<Statement> {
-    const row: FrameName = link.names.frames.at(source.body);
-    const inner = innerType(source);
-    let statements = new IdList<Statement>();
-    const form = frameType(link, source.body);
-    const self = link.tree.expressions.add(receiver);
-    const capture = opened !== null && captured(link, source) ? member(link.tree, self, "captured") : null;
-    const empty = emptyFrame(link, fields, form, inner, capture);
-    const number = integer(link.tree, link.names.frames.number(source.body, link.gpu.host));
-    let cell: ExpressionId;
-    if (opened === null) {
-        const pointer = pointerTo(link, form, true);
-        cell = optionalCell(link, incoming, "home", pointer);
-    } else {
-        const supplied = member(link.tree, self, "home");
-        cell = applied(link, runtimeStoredcell, form, supplied);
-    }
-    const made = runtimeCall3(link, runtimeMakeframe, empty, number, cell);
-    const at = link.tree.bindings.add(new Binding("at"));
-    const address = link.runtimeType(runtimeAddress);
-    statements.append(link.tree.addStatement(new Variable(at, address, made)));
-    for (let position: uint32 = 0; position < incoming.bindings.count(); position += 1) {
-        const id: SlotId = inputSlot(source, position);
-        const slot = source.slot(id);
-        let value: ExpressionId;
-        if (opened === null) {
-            value = argument(link, source, incoming, position);
-        } else {
-            const input = member(link.tree, self, inputField(position));
-            value = slot.content.owned() ? movedOut(link, slot.type, input) : input;
-            // start consumes Self, but the request frame uses the fixed entry origins.
-            if (!slot.content.owned() || readsLoans(link, slot.type) || changesLoans(link, slot.type)) {
-                const formOfInput = contentType(link, slot.type, slot.content);
-                value = applied(link, runtimeValueas, formOfInput, value);
+    for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
+        const field = rowAt(frame.storage, i);
+        if (frame.fields.at(i) === 0 || field.type === null || field.field === null) {
+            continue;
+        }
+        const environment = frame.environment;
+        const captured = captureIndex(sig, i);
+        if (environment !== null && !field.guarded && captured !== null) {
+            const place = member(frame.link.tree, environment, captureName(captured));
+            const key = body.id;
+            const kept = is<Id<ClosureKey>>(key) && frame.link.layout.environments.kept(key, captured);
+            const input = kept ? method0(frame.link.tree, place, "take") : place;
+            args.append(named(frame.link.tree, fieldName(field.field), input));
+            continue;
+        }
+        const source = inputFor(sig, i);
+        if (source !== null) {
+            if (field.guarded) {
+                ready = false;
+            } else {
+                const key = fieldName(field.field);
+                const value = wrapperInput(reading, frame, source, new BindingRef(body.owner, i));
+                args.append(named(frame.link.tree, key, value));
+                continue;
             }
         }
-        const name = reference(link.tree, at);
-        const place = applied(link, runtimePlaceat, form, name);
-        const field = member(link.tree, place, fields.slot(id));
-        const filled = method1(link.tree, field, "fill", value);
-        statements.append(link.tree.addStatement(new Evaluate(filled, true)));
+        const make = typeValue(frame.link.tree, field.type);
+        const value = invoke0(frame.link.tree, make);
+        args.append(named(frame.link.tree, fieldName(field.field), value));
     }
-    const pointer = reference(link.tree, at);
-    const loop = source.looped
-        ? (opened ?? incoming.loop)
-        : source.form.same(taskForm)
-          ? link.tree.expressions.add(absent)
-          : null;
-    const run =
-        loop === null
-            ? applied(link, runtimeBeginsequence, form, pointer)
-            : applied2(link, runtimeRunframe, form, pointer, loop);
-    statements.append(link.tree.addStatement(new Evaluate(run, true)));
-    const nameRow = reference(link.tree, at);
-    const result = opened === null ? handle(link, row.result, nameRow) : new Return(nameRow);
-    statements.append(link.tree.addStatement(result));
-    return move(statements);
-}
-
-// A nested visitor can capture this address for the step, but cannot capture a frame with wildcard origins.
-function stepPlace(frame: mut<Frame>, source: Source, self: Id<Binding>, form: Id<Type>): ExpressionId {
-    const place = reference(frame.link.tree, self);
-    if (!source.visits || frame.link.tree.types.at(form).inputs.count === 0) {
-        return place;
+    const outside = frame.environment;
+    if (outside !== null && readsCaptured(frame, sig)) {
+        const pointer = holding(frame.link, outside, heldChange);
+        args.append(named(frame.link.tree, capturedName, pointer));
     }
-    const address = runtimeCall(frame.link, runtimeAddressof, place);
-    const type = frame.link.runtimeType(runtimeAddress);
-    const at = frame.keep(address, type);
-    return applied(frame.link, runtimePlaceat, form, at);
-}
-
-// The function of the source for a body that waits or that gives a sequence. It adds the struct of the frame and the function with
-// the code.
-export function activation(link: mut<Link>, program: Program, layout: Layout, body: uint32): Routine {
-    if (link.names.frames.at(body).run !== null) {
-        const arrow = arrowOf(link, body);
-        traversal(link, program, layout, body, arrow);
+    const makeFrame = typeValue(frame.link.tree, form);
+    const value = invoke(frame.link.tree, makeFrame, args);
+    const number = integer(frame.link.tree, frame.link.names.frames.number(body.number, null));
+    if (ready && is<Task>(body.form)) {
+        const argument = loop ?? frame.link.tree.addExpression(absent);
+        const inner = frame.link.program.types.argument(sig.result.type, 0);
+        const resultType = valueType(frame.link, inner);
+        let types = new IdList<Type>();
+        types.append(resultType);
+        const run = frame.link.tree.types.run(types);
+        const start = frame.link.runtime(runtimeStartTask);
+        const callee = frame.link.tree.addExpression(new Specialize(start, run));
+        const task = invoke3(frame.link.tree, callee, value, number, argument);
+        frame.statement(new Return(task));
+        const initial = frame.end();
+        return sourceRoutine(frame.link, body, inputs, initial);
     }
-    const code: borrow<Verified> = layout.bodies.code(program, body);
-    let source = new Source(program, layout, code, body);
-    const plan = planBody(source, link);
-    const inner = innerType(source);
-    let frame = new Frame(link, code.body.slotCount());
-    const self = frame.link.tree.bindings.add(new Binding("frame"));
-    const form = frameType(frame.link, body);
-    const place = stepPlace(frame, source, self, form);
-    frame.fields.frame = place;
-    let extra = new IdList<Parameter>();
-    const arrow = arrowOf(frame.link, body);
-    if (arrow !== null && captureCount(program, arrow) !== 0) {
-        const given = capturedInput(frame.link, arrow, extra);
-        frame.link.inside = true;
-        const type = environmentPointer(frame.link, arrow);
-        frame.link.inside = false;
-        const pointer = frame.field("captured", type, given);
-        if (pointer !== null) {
-            settleCaptures(frame, source, arrow, pointer);
+    const address = runtimeCall2(frame.link, runtimeMakeframe, value, number);
+    const target = frame.temporary(address, false);
+    for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
+        if (frame.fields.at(i) === 0 || !rowAt(frame.storage, i).guarded) {
+            continue;
+        }
+        const source = inputFor(sig, i);
+        if (source !== null) {
+            inputField(reading, frame, target, new BindingRef(body.owner, i), source);
         }
     }
-    let incoming = new Incoming(frame.link, source, extra);
-    slotFields(frame, source, plan);
-    let inputs = new IdList<Parameter>();
-    inputs.append(frame.link.tree.parameters.add(new Parameter(conventionChange, self, form)));
-    frame.loop = source.looped ? loopParameter(frame.link, inputs) : null;
-    writeStatements(frame, source, plan);
-    const block = frame.finish();
-    const pending = frame.link.names.frames.at(body).inputs !== null;
-    const statements = pending
-        ? unopened(frame.link, source, frame.fields, incoming)
-        : beginFrame(frame.link, source, frame.fields, incoming, null);
-    writeFrame(frame.link, source, frame.fields, inner);
-    const step = frame.link.runtimeType(runtimeStep);
-    const error = frame.link.runtimeType(runtimeFailure);
-    const routine = new Routine(
-        frame.link.tree.parameters.run(inputs),
-        new Outcome(step, error),
-        block,
-        innermost(source),
-        null,
-    );
-    const binding = frame.link.step(body);
-    frame.link.item(new FunctionItem(binding, routine));
-    const parameters = frame.link.tree.parameters.run(incoming.parameters);
-    const given = frame.link.names.frames.at(body).result;
-    const result = valueType(frame.link, given);
-    const start = frame.link.tree.block(statements);
-    return sourceRoutine(frame.link, body, parameters, new Outcome(result, null), start);
+    if (is<Task>(body.form)) {
+        const argument = loop ?? frame.link.tree.addExpression(absent);
+        const start = applied2(frame.link, runtimeRunframe, form, target, argument);
+        frame.statement(new Evaluate(start, true));
+    }
+    const output = valueType(frame.link, sig.result.type);
+    const type = typeValue(frame.link.tree, output);
+    const result = invoke1(frame.link.tree, type, target);
+    frame.statement(new Return(result));
+    const code = frame.end();
+    return sourceRoutine(frame.link, body, inputs, code);
+}
+function inputField(
+    reading: Reading,
+    frame: mut<Frame>,
+    target: ExpressionId,
+    id: BindingRef,
+    source: BindingRef,
+): void {
+    const field = rowAt(frame.storage, id.position).field;
+    if (field === null || !rowAt(frame.storage, id.position).guarded) {
+        return;
+    }
+    const input = wrapperInput(reading, frame, source, id);
+    const form = frameType(frame.link, reading.body.number);
+    const storage = applied(frame.link, runtimePlaceat, form, target);
+    const place = member(frame.link.tree, storage, fieldName(field));
+    const fill = method1(frame.link.tree, place, "fill", input);
+    frame.statement(new Evaluate(fill, true));
+}
+export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>): Routine {
+    const entryLoop = frame.loop;
+    const terminal = terminalScope(reading, frame);
+    frame.terminal = terminal;
+    const body: borrow<SelectedBody> = reading.body;
+    let parameters = new IdList<Parameter>();
+    const demanding = frame.link.layout.looped(body.number);
+    const position = frame.link.names.frames.number(body.number, null) - 1;
+    if (frame.link.names.frames.dispatched(reading.program, frame.link.layout, position)) {
+        frame.loop = frameParameter(frame.link, parameters, demanding);
+    }
+    const initial: borrow<Suspension | null> = body.initial;
+    if (initial !== null) {
+        initialClose(reading, frame, initial);
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.homes); i += 1) {
+        const init = rowAt(body.signature.homes, i);
+        if (rowAt(frame.storage, init.home.position).field === null) {
+            const from = frame.local(init.input);
+            const value = plainType(reading.program, body.binding(init.home).type)
+                ? from
+                : method0(frame.link.tree, from, "copy");
+            settle(reading, frame, init.home, value);
+        }
+    }
+    writeStatement(reading, frame, body.root);
+    const code = frame.end();
+    const signature = frame.link.tree.parameters.run(parameters);
+    const result = frame.link.runtimeType(runtimeStep);
+    const failure = frame.link.runtimeType(runtimeFailure);
+    const step = new Routine(signature, new Outcome(result, failure), code, false, null);
+    let close: Routine | null = null;
+    if (terminal !== null) {
+        let closing = new IdList<Parameter>();
+        frame.loop = frameParameter(frame.link, closing, demanding);
+        frame.begin();
+        writeTerminal(reading, frame, terminal);
+        const block = frame.end();
+        const params = frame.link.tree.parameters.run(closing);
+        close = new Routine(params, new Outcome(null, failure), block, false, null);
+    }
+    const routines = new FrameMethods(step, close, frame.environment !== null && readsCaptured(frame, body.signature));
+    activation(frame.link, reading, frame.storage, frame.fields, routines);
+    frame.loop = entryLoop;
+    frame.begin();
+    return wrapper(reading, frame, inputs, entryLoop);
+}
+
+function wrapperInput(reading: Reading, frame: mut<Frame>, source: BindingRef, id: BindingRef): ExpressionId {
+    const name = frame.name(source);
+    const value = reference(frame.link.tree, name);
+    const row = reading.body.binding(id);
+    const input = reading.body.binding(source);
+    const pointer = cellInput(frame.link, input.type, input.mode);
+    if (source.position !== id.position) {
+        const place = pointer ? load(frame.link.tree, value, false) : value;
+        return plainType(reading.program, row.type) ? place : method0(frame.link.tree, place, "copy");
+    }
+    if (pointer) {
+        return value;
+    }
+    if (!row.mode.owned()) {
+        const held = heldAs(frame.link, row.type, row.mode);
+        return holding(frame.link, value, held);
+    }
+    return plainType(reading.program, row.type) ? value : take(frame.link.tree, value);
 }

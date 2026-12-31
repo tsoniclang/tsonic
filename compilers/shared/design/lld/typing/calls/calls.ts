@@ -1,8 +1,13 @@
 /** [lld]
+ * A direct binder head denotes a conversion only if it is a type parameter and all choices
+ * are numeric. Use the same arity, argument and result rules as a named numeric domain.
+ * A static type application has zero ordinary operands. Preserve the actual
+ * argument list node for both written forms and use ordinary family selection.
  * Owns: Selection of a declared function and input expectations
  * Excludes: Runtime dispatch
  */
 
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { design } from "../../design.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -11,7 +16,7 @@ import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Family } from "../../names/declarations/symbol.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { type Child, Siblings } from "../../syntax/nodes/children.js";
+import { type Siblings } from "../../syntax/nodes/children.js";
 import { Call, Construct } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -91,7 +96,7 @@ export class Invocation implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly call: NodeId;
     readonly inputs: Siblings;
-    readonly supplied: Child | null;
+    readonly supplied: NodeId | null;
     readonly expected: TypeId | null;
     readonly quoted: uint32;
     readonly operator: OperatorUse | null;
@@ -100,7 +105,7 @@ export class Invocation implements ImplicitlyCopyable {
     constructor(
         node: NodeId,
         call: NodeId,
-        data: Call | Construct | Siblings | CallArguments | OperatorUse,
+        data: Call | TypeApplication | Construct | Siblings | CallArguments | OperatorUse,
         expected: TypeId | null,
     ) {
         design();
@@ -220,6 +225,7 @@ export class Invocation implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] A quoted read has no callable value. Relate the error to its declaration. */
     through(
         context: Context,
         rows: TypedRows,

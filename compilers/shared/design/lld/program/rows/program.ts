@@ -5,9 +5,12 @@
  * After layouts settle, close native bounds once per type and capability. Read the signature
  * premises and the actual closed fields. Never derive a new permission from a representation.
  * Excludes: Checking a driver or broker signature
+ * Expose the closed result and existing selected targets only. A writer sees neither a deferred
+ * requirement nor pending evaluation through the program interface.
  */
 
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
 import type { PackedPlacement } from "../../core/storage/packed.js";
@@ -193,6 +196,19 @@ export class ProgramRows {
     }
 }
 
+/** [lld] Carry one project's immutable proof and its separately advancing allocation source together. */
+export class Assembly {
+    /** [lld] All queries and selections borrow the same closed program. */
+    readonly program: Program;
+    /** [lld] Only fresh body ownership consumes a serial. Never clone or reset the source. */
+    stamps: BodyStamps;
+
+    /** [lld] Assembly transfers the original counter after the last build loan ends. */
+    constructor(program: owned<Program>, stamps: owned<BodyStamps>) {
+        design();
+    }
+}
+
 export class Program {
     kernels: Kernels;
     attributes: Attributes;
@@ -369,12 +385,15 @@ export class Program {
     }
 }
 
+/** [lld] A half-open range in the originating package instance and source module. */
 export class SourceSite implements ImplicitlyCopyable {
     readonly instance: string;
     readonly source: string;
     readonly start: uint32;
+    /** [lld] Exclusive end in the same source coordinates as start. */
+    readonly end: uint32;
 
-    constructor(instance: string, source: string, start: uint32) {
+    constructor(instance: string, source: string, start: uint32, end: uint32) {
         design();
     }
 }
@@ -390,6 +409,10 @@ export class Refusal implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Use program.site(origin) and its module for both endpoints, including pattern origins,
+ * foreign declarations and inlined operations. Never substitute a caller's end offset.
+ */
 export function siteOf(program: Program, origin: Origin): SourceSite {
     design();
 }

@@ -1,0 +1,41 @@
+/** [lld]
+ * Owns: The value of an expression at its published event, and the exits its last operation takes.
+ * Excludes: Choosing the ways or evaluating operands.
+ */
+
+import { design } from "../../../design.js";
+import { type mut } from "@platform/core";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Point } from "@core/bodies/structure";
+import type { Source } from "../frame/source.js";
+
+/** [lld] Preserve evaluation before the named change or normal join. Stage once only when work follows. */
+export function afterValue(frame: mut<Frame>, page: Source, value: ExpressionId, at: Point | null): ExpressionId {
+    design();
+}
+
+/** [lld] Consume failed and replacement at their own phases. An effective content end writes the invocation once and completes with unit. */
+export function checkedValue(
+    frame: mut<Frame>,
+    page: Source,
+    at: Point,
+    value: ExpressionId,
+    unit: boolean,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] A part of a construction never arrives. Keep its effect and hand over a value that is never reached. */
+export function neverBuilt(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The arm of a short circuit whose answer is known, with the installation that belongs to it. */
+export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, install: Point | null): ExpressionId {
+    design();
+}
+
+/** [lld] Two references to one object of the program. */
+export function sameObject(frame: mut<Frame>, left: ExpressionId, right: ExpressionId): ExpressionId {
+    design();
+}

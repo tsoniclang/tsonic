@@ -5,7 +5,6 @@ spec: ["LANGUAGE.md", "RESOURCES.md"]
 ---
 
 Use the [Node package for your backend](../modules/packages.md).
-On Rust enable the [`http` feature](../rust/libraries.md#enable-the-features-you-use).
 The server and client run in one program, so you need only one
 [platform run command](../command-line/build.md).
 

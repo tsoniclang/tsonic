@@ -83,6 +83,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
 - [Collections of your own](collections/indexed.md)
+- [A loop over a class of your own](collections/cursors.md)
 - [Blocks and cells](collections/blocks.md)
 - [Walk a tree](collections/trees.md)
 
@@ -92,13 +93,16 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Generic classes](generics/classes.md)
 - [Bounds on type parameters](generics/bounds.md)
 - [Bounds of numeric types](generics/numbers.md)
+- [Conditions and alternatives](generics/conditions.md)
 - [Public fields as a bound](generics/fields.md)
 - [Capabilities as bounds](generics/capabilities.md)
+- [Requirements without an object](generics/static-requirements.md)
 - [Inference and default types](generics/inference.md)
 - [Finding types from results and claims](generics/claims.md)
 - [Values as type parameters](generics/values.md)
 - [Type constructors](generics/type-constructors.md)
 - [Bounds for type constructors](generics/constructor-bounds.md)
+- [Types that depend on a condition](generics/conditional-types.md)
 
 ### Ownership
 
@@ -138,6 +142,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Producing a sequence](concurrency/sequences.md)
 - [Waiting for a sequence](concurrency/async-sequences.md)
 - [Threads and data races](concurrency/threads.md)
+- [Channels and scoped threads](concurrency/channels.md)
 - [Reading and writing an atomic value](concurrency/atomic.md)
 - [Mutex guards and condition variables](concurrency/locks.md)
 - [Sharing ownership](concurrency/shared.md)
@@ -166,6 +171,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Writing a source library](modules/writing-libraries.md)
 - [Binding a platform operation](modules/platform-bindings.md)
 - [Declaring an outside function](modules/external.md)
+- [Choosing a native form](modules/native-forms.md)
 - [Writing a native file](modules/native-files.md)
 - [Classes from outside the program](modules/external-classes.md)
 - [Checking a condition before an unsafe call](modules/unsafe.md)
@@ -257,3 +263,4 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Compiler errors](reference/errors.md)
 - [Limits on programs and compilation](reference/limits.md)
 - [Compilation targets](reference/targets.md)
+- [Parameters and borrows in the generated code](reference/generated-code.md)

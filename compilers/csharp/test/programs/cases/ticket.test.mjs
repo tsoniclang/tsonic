@@ -64,7 +64,8 @@ sealed class TicketSource : IDisposable, IEnumerator<int>
 }
 `;
 
-function execute(program, input) {
+function execute(assembly, input) {
+    const { program } = assembly;
     const options = api.createOptions();
     api.supplySourceClass(options, "Executor", "System.Threading.CancellationTokenSource");
     options.identity = "case";
@@ -73,7 +74,7 @@ function execute(program, input) {
     for (const { id } of api.externals(program)) {
         api.supplySerialSource(program, options, id, "TicketSource", id);
     }
-    const { project, diagnostic } = api.emitCSharp(program, options);
+    const { project, diagnostic } = api.emitCSharp(assembly, options);
     assert.equal(diagnostic, null);
     const cwd = temporaryDirectory("csharp-ticket-");
     application(cwd);
@@ -90,14 +91,15 @@ function execute(program, input) {
 }
 
 test("missing or duplicate CLR executor declarations fail at the binding boundary", () => {
-    const program = api.ticketProgram();
+    const assembly = api.ticketAssembly();
+    const { program } = assembly;
     const options = api.createOptions();
     options.internalOnly = true;
     api.selectEntry(options, 0);
     for (const { id } of api.externals(program)) {
         api.supplySerialSource(program, options, id, "TicketSource", id);
     }
-    const { project, diagnostic } = api.emitCSharp(program, options);
+    const { project, diagnostic } = api.emitCSharp(assembly, options);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "CSHARP_LINK");
     assert.match(diagnostic.message, /executor/);
@@ -108,7 +110,8 @@ test("missing or duplicate CLR executor declarations fail at the binding boundar
 });
 
 test("binding tick precedes public Ticket layout and gives the remedy at the first use", () => {
-    const program = api.ticketProgram();
+    const assembly = api.ticketAssembly();
+    const { program } = assembly;
     for (const internalOnly of [false, true]) {
         for (const count of [0, 1, 2]) {
             const options = api.createOptions();
@@ -120,11 +123,11 @@ test("binding tick precedes public Ticket layout and gives the remedy at the fir
                     api.supplySerialSource(program, options, id, "TicketSource" + i, id);
                 }
             }
-            const { project, diagnostic } = api.emitCSharp(program, options);
+            const { project, diagnostic } = api.emitCSharp(assembly, options);
             if (count !== 1) {
                 assert.equal(project, null);
                 assert.equal(diagnostic.code, "CSHARP_LINK");
-                assert.deepEqual(diagnostic.site, { instance: "ticket", source: "run", start: 400 });
+                assert.deepEqual(diagnostic.site, { instance: "ticket", source: "run", start: 400, end: 401 });
                 assert.match(
                     diagnostic.message,
                     count === 0
@@ -144,12 +147,12 @@ test("binding tick precedes public Ticket layout and gives the remedy at the fir
 });
 
 test("checked Ticket keeps the pending route through finally and ends the owner once", () => {
-    assert.deepEqual(execute(api.ticketProgram(), "ticket"), [
+    assert.deepEqual(execute(api.ticketAssembly(), "ticket"), [
         "more check tick more record end ok",
         "more check record end check_error",
         "more check tick close record end ok",
     ]);
-    assert.deepEqual(execute(api.failingTicketProgram(), "new HeldTicket { ticket = ticket }"), [
+    assert.deepEqual(execute(api.failingTicketAssembly(), "new HeldTicket { ticket = ticket }"), [
         "more check tick more record endTicket hook end end_error",
         "more check record endTicket hook end end_error",
         "more check tick close record endTicket hook end end_error",

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { Lock, WaitSet } from "../src/native/threads.js";
 import { Executor, arm, ring, watch, changed, sleep, timeNow, reserveExecutor } from "../src/native/loop.js";
 
 test("the callback runs later on the owner and two notifications request one turn", async () => {
@@ -117,4 +118,74 @@ test("beforeExit retires an unsupported wait and reports unfinished main only", 
         assert.equal(result.status, main ? 13 : 0, result.stderr);
         assert.equal(result.stdout, "retire\n");
     }
+});
+
+test("a failed wait keeps its grant and each lock reuses its own grant", () => {
+    const waitSet = new WaitSet();
+    const lock = new Lock();
+    const first = lock.enter();
+
+    assert.throws(() => lock.enter(), /already held/);
+    assert.throws(() => waitSet.wait([first], 0), /only JavaScript thread/);
+    assert.throws(() => lock.enter(), /already held/);
+
+    const other = new Lock();
+    const otherGrant = other.enter();
+    assert.notEqual(otherGrant, first);
+    assert.equal(waitSet.wait([otherGrant], 0), false);
+    assert.throws(() => lock.enter(), /already held/);
+    assert.throws(() => other.enter(), /already held/);
+
+    first.release();
+    const reacquired = lock.enter();
+    assert.equal(reacquired, first);
+    assert.throws(() => lock.enter(), /already held/);
+    assert.throws(() => other.enter(), /already held/);
+
+    reacquired.release();
+    const last = lock.enter();
+    assert.equal(last, first);
+    assert.throws(() => other.enter(), /already held/);
+
+    last.release();
+    otherGrant.release();
+
+    const otherReacquired = other.enter();
+    assert.equal(otherReacquired, otherGrant);
+    otherReacquired.release();
+});
+
+test("a cancelled claim can be retried and an occupied slot cannot be republished", () => {
+    const table = {};
+    const owner = new Executor();
+    const ticket = reserveExecutor(table, 7, owner);
+    assert.equal(ticket.current(), null);
+    assert.throws(() => reserveExecutor(table, 7, owner), /Recursive/);
+    ticket.release();
+    const fresh = reserveExecutor(table, 7, owner);
+    const idObject = {};
+    const retired = [];
+    const retireCallback = executor => {
+        retired.push(executor);
+    };
+    fresh.publish(idObject, retireCallback);
+    const occupied = reserveExecutor(table, 7, owner);
+    assert.equal(occupied.current(), idObject);
+    let replacementRetired = 0;
+    assert.throws(
+        () =>
+            occupied.publish({}, () => {
+                replacementRetired++;
+            }),
+        /no longer vacant/,
+    );
+    occupied.release();
+    const live = reserveExecutor(table, 7, owner);
+    assert.equal(live.current(), idObject);
+    live.release();
+    owner.close();
+    owner.close();
+    assert.equal(retired.length, 1);
+    assert.equal(retired[0], owner);
+    assert.equal(replacementRetired, 0);
 });

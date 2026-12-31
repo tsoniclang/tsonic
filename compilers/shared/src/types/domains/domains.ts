@@ -121,6 +121,8 @@ export const kindInterface = new Kind(new Builtin(13));
 export const kindWildcard = new Kind(new Builtin(14));
 export const kindVariable = new Kind(new Builtin(15));
 export const kindApplication = new Kind(new Builtin(16));
+export const kindCondition = new Kind(new Builtin(17));
+export const kindBoundEntry = new Kind(new Builtin(18));
 
 export function numeric(kind: Kind): NumericDomain | null {
     return kind.domain();
@@ -185,6 +187,12 @@ export function labelOf(kind: Kind): TypeKind {
     if (kind.same(kindApplication)) {
         return "Application";
     }
+    if (kind.same(kindCondition)) {
+        return "Condition";
+    }
+    if (kind.same(kindBoundEntry)) {
+        return "BoundEntry";
+    }
     throw new Error("Expected a type");
 }
 
@@ -239,6 +247,14 @@ export function libraryKind(declaration: CoreDeclaration): Kind {
         throw new Error("Expected library declaration");
     }
     return new Kind(value);
+}
+
+// Static arguments include every fixed-width integer, boolean, char and string.
+export function staticKind(kind: Kind): boolean {
+    const domain = numeric(kind);
+    return (
+        kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || (domain !== null && !floating(domain))
+    );
 }
 
 export function atomicDomain(kind: Kind): boolean {

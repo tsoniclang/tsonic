@@ -79,7 +79,9 @@ function samples(width: number, signed: boolean): bigint[] {
     return [least, least + 1n, -1n, 0n, 1n, 2n, 7n, limit - 2n, limit - 1n];
 }
 
-function fails(run: (calculation: Calculation) => NumericBits | null): boolean {
+function fails(
+    run: (calculation: Calculation) => NumericBits | import("../owners/client.mjs").IntegerOverflow | null,
+): boolean {
     return run(new Calculation()) === null;
 }
 
@@ -97,7 +99,7 @@ test("an operation can fail if some value of its unknown operands makes it fail"
             for (const right of rights) {
                 const answer = arithmeticFails(operation, right);
                 for (const left of values) {
-                    const failed = fails(it => it.calculate(operator, domain, left, right));
+                    const failed = fails(it => it.calculate(operation, left, right));
                     if (failed) {
                         some = true;
                     }
@@ -109,7 +111,9 @@ test("an operation can fail if some value of its unknown operands makes it fail"
         for (const operator of [opNegate, opComplement]) {
             for (const value of values) {
                 assert.equal(
-                    fails(it => it.calculate(operator, domain, value, null)),
+                    fails(it =>
+                        it.calculate(new NumericOperation(operator, domain, policy(operator, domain)), value, null),
+                    ),
                     false,
                 );
             }

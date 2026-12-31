@@ -132,7 +132,8 @@ export function inventory(path, source, shipped = false) {
     let owner;
     for (const [i, line] of lines.entries()) {
         const sourceLine = code(line, state);
-        if (/^\S/.test(sourceLine)) {
+        // The line that closes the head of a function belongs to it.
+        if (/^[^\s)]/.test(sourceLine)) {
             owner = /^def (\w+)/.exec(sourceLine)?.[1];
         }
         for (const match of sourceLine.matchAll(marker)) {

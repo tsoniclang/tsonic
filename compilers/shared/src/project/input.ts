@@ -171,15 +171,12 @@ function validRoute(route: Route): boolean {
 }
 
 function driverText(driver: DriverSource): string {
-    const name = driver.launch;
     let source = createText();
-    appendText(source, "import { ");
-    appendText(source, name);
-    appendText(source, ' as drive } from "implementation";\n');
     if (driver.start) {
+        appendText(source, "import { ");
+        appendText(source, driver.launch);
+        appendText(source, ' as drive } from "implementation";\n');
         appendText(source, 'import { main } from "application";\n');
-    }
-    if (driver.start) {
         appendText(source, "export function start(): void { drive(main); }\n");
     }
     appendText(
@@ -188,10 +185,16 @@ function driverText(driver: DriverSource): string {
     );
     appendText(source, "type Job = once<() => void> & Send;\n");
     appendText(source, "export function plain(job: owned<Job>): Job { return move(job); }\n");
-    appendText(
-        source,
-        "export function fresh(job: owned<Job>): Job { return move((): void => { drive(move(job)); }); }\n",
-    );
+    const worker = driver.worker;
+    if (worker !== null) {
+        appendText(source, "import { ");
+        appendText(source, worker);
+        appendText(source, ' as work } from "implementation";\n');
+        appendText(
+            source,
+            "export function fresh(job: owned<Job>): Job { return move((): void => { work(move(job)); }); }\n",
+        );
+    }
     return finishText(source);
 }
 
@@ -212,6 +215,7 @@ export class Admitted {
     private routes: PairIndex;
     private round: uint32;
     private modules: uint32;
+    private includes: uint32;
     private mappings: uint32;
     private targets: uint32;
     private refusals: uint32;
@@ -232,6 +236,7 @@ export class Admitted {
         this.routes = new PairIndex();
         this.round = 0;
         this.modules = 0;
+        this.includes = 0;
         this.mappings = 0;
         this.targets = 0;
         this.refusals = 0;
@@ -301,15 +306,17 @@ export class Admitted {
         if (!this.readModules(input.inputs, problems)) {
             return false;
         }
-        if (first) {
-            if (
-                !this.selectRoots(input.roots, true, problems) ||
-                !problems.admitRows(rowCount(input.includes), reports) ||
-                !this.selectRoots(input.includes, false, problems)
-            ) {
-                return false;
-            }
+        if (first && !this.selectRoots(input.roots, true, problems)) {
+            return false;
         }
+        const includes = rowCount(input.includes);
+        if (
+            !problems.admitRows(includes - this.includes, reports) ||
+            !this.selectRoots(input.includes, false, problems)
+        ) {
+            return false;
+        }
+        this.includes = includes;
         // The description of a target is read once, and a mapping can lead to one of its modules.
         if (last) {
             appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
@@ -408,7 +415,7 @@ export class Admitted {
         entries: boolean,
         problems: mut<Problems>,
     ): boolean {
-        for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
+        for (let position: uint32 = entries ? 0 : this.includes; position < rowCount(keys); position += 1) {
             const key = rowAt(keys, position);
             if (!entries && !key.valid()) {
                 return this.refused(InputIssue.row("include"), problems);
@@ -438,7 +445,7 @@ export class Admitted {
         last: boolean,
         problems: mut<Problems>,
     ): boolean {
-        if (rowCount(inputs) > 7) {
+        if (rowCount(inputs) > 8) {
             return this.refused(InputIssue.row("driver"), problems);
         }
         for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
@@ -446,6 +453,7 @@ export class Admitted {
             const slot = input.slot;
             if (
                 slot !== "launch" &&
+                slot !== "worker" &&
                 slot !== "install" &&
                 slot !== "frame" &&
                 slot !== "report" &&
@@ -482,15 +490,22 @@ export class Admitted {
     // below can use this private package and neither points back into it.
     private driverSource(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>): boolean {
         let launchInput: DriverInput | null = null;
+        let worker: DriverInput | null = null;
         let executor: DriverInput | null = null;
         for (let i: uint32 = 0; i < rowCount(input.drivers); i += 1) {
             const row = rowAt(input.drivers, i);
             if (row.slot === "launch") {
                 launchInput = row;
             }
+            if (row.slot === "worker") {
+                worker = row;
+            }
             if (row.slot === "executor") {
                 executor = row;
             }
+        }
+        if (worker !== null && (launchInput === null || worker.key.compare(launchInput.key) !== 0)) {
+            return this.refused(InputIssue.description(worker.key, null, "driver"), problems);
         }
         if (launchInput === null) {
             if (executor === null) {
@@ -508,7 +523,13 @@ export class Admitted {
             owner = finishText(pieces);
         }
         const key = new ModuleKey(owner, "", 0);
-        const driver = new DriverSource(key, registration, name, input.application);
+        const driver = new DriverSource(
+            key,
+            registration,
+            name,
+            worker === null ? null : worker.exported,
+            input.application,
+        );
         const text = driverText(driver);
         const bytes = byteLength(text);
         if (bytes === null) {

@@ -46,6 +46,33 @@ export class WorkAt {
         design();
     }
 
+    /** [lld]
+     * Require an observation for this completed receiver write. At a shared point
+     * some incoming visit must have lacked the field and every visit must now be whole.
+     */
+    completesReceiver(point: uint32): boolean {
+        design();
+    }
+
+    /** [lld]
+     * At a completing install, did some incoming visit already have
+     * a whole receiver? Use the same settled visits as completesReceiver.
+     * A join must retain both possibilities. Any incomplete result rules
+     * out completion and therefore also conditional completion.
+     */
+    conditionalReceiver(point: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Enumerate the settled pre-store states before emitting any transfer. */
+    storeCount(): uint32 {
+        design();
+    }
+
+    stored(index: uint32): Replacement {
+        design();
+    }
+
     replacement(points: Points, point: uint32): Replacement {
         design();
     }

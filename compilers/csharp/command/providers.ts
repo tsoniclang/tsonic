@@ -1,13 +1,49 @@
 import { projectsAt } from "./setup";
 import { selectedPack, ProjectReference, targetFramework, framework, type Project } from "../reader/packages/sdk";
 import { holds } from "@command/settings/paths";
-import { jsonOf } from "@command/package/metadata";
+import { jsonOf, ObjectValue } from "@command/package/metadata";
 import { readFileSync, realpathSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join as joinPath, relative } from "node:path";
 import { content } from "../reader/packages/digest";
 import { projectImage } from "../reader/packages/assets";
 import { Inputs, Reference } from "../reader/packages/record";
 import { listed, quoted } from "@command/output/json";
+
+// The part of an evaluation that `inspection/Fields.cs` reads. The rest, such as the times of the files, would make another
+// question to the store without another answer.
+const inspectedProperties: string[] = [
+    "Nullable",
+    "CheckForOverflowUnderflow",
+    "TargetPath",
+    "DisableTransitiveProjectReferences",
+    "DefineConstants",
+    "LangVersion",
+];
+const inspectedMetadata: string[] = ["Identity", "Alias", "Static"];
+
+function fieldsOf(row: ObjectValue, names: string[]): string {
+    let fields: string[] = [];
+    for (const name of names) {
+        fields.push(quoted(name) + ":" + quoted(row.text(name)));
+    }
+    return "{" + fields.join(",") + "}";
+}
+
+function inspectedPart(evaluation: string): string {
+    const whole = jsonOf(evaluation);
+    const properties = whole.object("Properties");
+    const items = whole.object("Items");
+    if (properties === null || items === null) {
+        throw new Error("Incomplete SDK evaluation");
+    }
+    let usings: string[] = [];
+    for (const row of items.list("Using")) {
+        if (is<ObjectValue>(row)) {
+            usings.push(fieldsOf(row, inspectedMetadata));
+        }
+    }
+    return `{"Properties":${fieldsOf(properties, inspectedProperties)},"Items":{"Using":${listed(usings)}}}`;
+}
 
 export class ProjectFiles {
     readonly files: string[];
@@ -28,7 +64,7 @@ export class ProjectFiles {
                 references.push(quoted(edge));
             }
         }
-        return `{"path":${quoted(project)},"references":${listed(references)},"files":${listed(inputs)},"sdk":${this.evaluation}}`;
+        return `{"path":${quoted(project)},"references":${listed(references)},"files":${listed(inputs)},"sdk":${inspectedPart(this.evaluation)}}`;
     }
 }
 
@@ -177,7 +213,7 @@ export class Providers {
         if (folder.isEmpty()) {
             return;
         }
-        const file = join(folder, "package.json");
+        const file = joinPath(folder, "package.json");
         const info = jsonOf(readFileSync(file, "utf8"));
         this.inputs.insert(file);
         const name = info.text("name") + "@" + info.text("version");

@@ -118,6 +118,5 @@ export const sequenceRecord = new SequenceRole("RecordType");
 export const sequenceRecordField = new SequenceRole("RecordField");
 // `[A, B]` in `typefn<[A, B]>`. An entry has its bounds, and none for `_`.
 export const sequenceEntries = new SequenceRole("ConstructorEntries");
-export const sequenceEntry = new SequenceRole("ConstructorEntry");
 export const sequenceImplements = new SequenceRole("Implements");
 export const sequenceConstructorTarget = new SequenceRole("ConstructorTarget");

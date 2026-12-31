@@ -5,7 +5,19 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("./", import.meta.url));
 export const printing = readFileSync(join(root, "console.tsonic.ts"), "utf8");
-export const applications = ["background", "deep", "foreign", "holes", "lent", "mixed", "nulls", "primes", "weak"];
+export const applications = [
+    "background",
+    "deep",
+    "dispatch",
+    "foreign",
+    "guards",
+    "holes",
+    "lent",
+    "mixed",
+    "nulls",
+    "primes",
+    "weak",
+];
 assert.deepEqual(
     readdirSync(root, { withFileTypes: true })
         .filter(entry => entry.isDirectory())
@@ -16,6 +28,13 @@ assert.deepEqual(
 
 // Each entry names an accepted case of the rule exercised by the application.
 export const applicationRules = new Map([
+    [
+        "guards",
+        [
+            "loans/origins/remaining-places:guard-with-a-private-permit",
+            "loans/origins/remaining-places:extract-from-guarded-class",
+        ],
+    ],
     ["primes", ["modules/projects/entries:private-helper-before-main"]],
     ["lent", ["modules/projects/entries:async-main"]],
 ]);

@@ -1,3 +1,4 @@
+import { binaryDigits } from "../platform/format.js";
 import type { Literal } from "../tree/expression.js";
 
 import type { Symbols } from "./types.js";
@@ -26,11 +27,30 @@ export function numberText(value: Literal, symbols: Symbols | null): string {
     if (name === "bool") {
         return value.bits.word3 === 0 ? "false" : "true";
     }
-    if (name === "float") {
-        return `global::System.BitConverter.UInt32BitsToSingle(${value.bits.word3}U)`;
-    }
-    if (name === "double") {
-        return `global::System.BitConverter.UInt64BitsToDouble(((${value.bits.word2}UL << 32) | ${value.bits.word3}UL))`;
+    if (name === "float" || name === "double") {
+        const single = name === "float";
+        const bits = value.bits;
+        const top = single ? bits.word3 : bits.word2;
+        const mask: uint32 = single ? 0x7f80_0000 : 0x7ff0_0000;
+        if ((top & mask) !== mask) {
+            const negativeZero = top === 0x8000_0000 && (single || bits.word3 === 0);
+            const text = negativeZero ? "-0" : binaryDigits(bits.word2, bits.word3, single);
+            if (single) {
+                return text + "f";
+            }
+            return text.contains(".") || text.contains("e") ? text : text + ".0";
+        }
+        // Attribute arguments must be constant expressions in the CLR metadata.
+        if (symbols === null) {
+            if ((top & 0x7fff_ffff) !== mask || (!single && bits.word3 !== 0)) {
+                return name + ".NaN";
+            }
+            return name + (top >= 0x8000_0000 ? ".NegativeInfinity" : ".PositiveInfinity");
+        }
+        if (single) {
+            return `global::System.BitConverter.UInt32BitsToSingle(${bits.word3}U)`;
+        }
+        return `global::System.BitConverter.UInt64BitsToDouble(((${bits.word2}UL << 32) | ${bits.word3}UL))`;
     }
     const digits = value.digits.isEmpty() ? `${value.bits.word3}` : value.digits;
     if (name === "int") {

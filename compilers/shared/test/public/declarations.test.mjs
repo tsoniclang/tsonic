@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
+import * as host from "@tsonic/host";
+import { frontendEntries } from "@tsonic/host/build";
 
 function declarations(file) {
     const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
@@ -27,19 +29,38 @@ function publicType(type) {
         .replace(/\b\w+\b/g, name => names.get(name) ?? name);
 }
 
-function functions(file) {
+function functions(file, render = publicType) {
     return new Map(
         declarations(file)
             .filter(ts.isFunctionDeclaration)
-            .map(fn => [
-                fn.name.text,
-                [fn.parameters.map(p => [p.name.getText(), publicType(p.type)]), publicType(fn.type)],
-            ]),
+            .map(fn => [fn.name.text, [fn.parameters.map(p => [p.name.getText(), render(p.type)]), render(fn.type)]]),
     );
 }
 
+test("the portable entry matches the full engine contract, including private inspection projections", async () => {
+    const written = functions("src/index.ts", type => type.getText());
+    assert.deepEqual(
+        written,
+        functions("design/lld/index.ts", type => type.getText()),
+    );
+    assert.deepEqual([...written.keys()].sort(), (await frontendEntries()).sort());
+});
+
 test("the package declares the exact inputs and outputs of the portable entry", () => {
-    assert.deepEqual(functions("bootstrap/host.d.ts"), functions("src/index.ts"));
+    const declared = functions("bootstrap/host.d.ts");
+    const inspection = functions("bootstrap/inspection.d.ts");
+    for (const name of ["createInspectionProject", "parseFile", "inspectProject"]) {
+        declared.set(name, inspection.get(name));
+    }
+    const exposed = new Map([...functions("src/index.ts")].filter(([name]) => Object.hasOwn(host, name)));
+    // The adapter owns the opaque Inspection handle and all queries on it.
+    for (const [name, signature] of exposed) {
+        if (name === "parseFile" || name === "inspectProject") {
+            assert.equal(signature[1], "InspectionView");
+            signature[1] = "Inspection";
+        }
+    }
+    assert.deepEqual(declared, exposed);
 });
 
 test("the declared fields match the public rows", () => {
@@ -84,12 +105,15 @@ test("the declarations refuse a wrong caller", () => {
     assert.deepEqual(
         refusals([
             api +
-                "declare const p: api.SourceProject; const r = api.checkSource(p); if (r.program) api.programEntries(r.program);",
+                "declare const p: api.SourceProject; const r = api.checkSource(p); if (r.assembly) api.programEntries(r.assembly.program);",
             api + "declare const p: api.Program; api.checkSource(p);",
             api + "api.checkSource();",
             api + "api.programModules({});",
             'import { References } from "@tsonic/host/dist/checked/references.js";',
+            api + 'const view = api.parseFile("lib.ts", new Uint8Array()); api.files(view);',
+            api + 'const view = api.parseFile("lib.ts", new Uint8Array()); api.inspectionFiles(view);',
+            api + "declare const p: api.SourceProject; api.files(p);",
         ]),
-        [null, 2345, 2554, 2345, 2307],
+        [null, 2345, 2554, 2345, 2307, null, 2339, 2345],
     );
 });

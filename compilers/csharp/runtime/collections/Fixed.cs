@@ -63,7 +63,6 @@ internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
     public static Fixed<T,S> Duplicate(Fixed<T,S> source) => source;
     public static void Release(ref Fixed<T,S> source) => source = default;
     internal void End() => this = default;
-    internal void Set(Fixed<T,S> next) => this = next;
     internal Fixed<T,S> Take()
     {
         var result = this;
@@ -166,12 +165,6 @@ internal struct OwnedFixed<T,S,Policy> : StoredValue<OwnedFixed<T,S,Policy>>
         var result = this;
         this = default;
         return result;
-    }
-
-    internal void Set(OwnedFixed<T,S,Policy> next, Policy policy = default)
-    {
-        try { End(policy); }
-        finally { this = next; }
     }
 
     internal readonly OwnedFixed<T,S,Policy> Copy() => Duplicate(this);

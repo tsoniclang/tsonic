@@ -1,5 +1,5 @@
 import type { BodyRows } from "../core/bodies/body.js";
-import type { Test } from "../core/operations/compute.js";
+import type { OperationId } from "../core/operations/operation.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { kindBoolean } from "../types/domains/domains.js";
@@ -37,9 +37,9 @@ export interface Question {
     // Whether there are closed types. Without them nothing has to be kept about a place.
     closed(): boolean;
     // `left` is what earlier tests have left at the place. Null if the work is refused.
-    test(this: mut<this>, rows: BodyRows, row: Test, left: TypeId | null, reports: mut<Reports>): Division | null;
+    test(this: mut<this>, rows: BodyRows, id: OperationId, left: TypeId | null, reports: mut<Reports>): Division | null;
     // The value of a type parameter that stands for one. Null if it has none.
-    term(this: mut<this>, term: TypeId, reports: mut<Reports>): Scalar | null;
+    term(this: mut<this>, term: TypeId, reports: mut<Reports>): Scalar | string | null;
     // The name of a field of a class or a record.
     field(type: TypeId, position: uint32): string;
     // Whether a value of the type has one member only. A change of such a value leaves the union around it as it is.

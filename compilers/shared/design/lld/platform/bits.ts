@@ -23,6 +23,10 @@ export class NumericBits implements ImplicitlyCopyable {
         design();
     }
 
+    hash(): uint32 {
+        design();
+    }
+
     same(other: NumericBits): boolean {
         design();
     }

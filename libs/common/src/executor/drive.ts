@@ -1,11 +1,16 @@
 import { now } from "platform:clock";
-import { eventOwner } from "../events/program";
+import { currentOwner } from "../events/program";
 import { notifyEnding } from "../process/status";
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
 import { Wake as Writer, arm as open, posted as register, wait, shutdown } from "./broker";
 import { Port, type Posted } from "./posts";
-import type { Loop } from "./loop";
+import { Loop, run } from "./loop";
+import { enter } from "./entry";
+import { once } from "lang:ownership";
+import { finishProgram } from "platform:process";
+import { Cell } from "../cell";
+import { Rc } from "../rc";
 
 export class Wake implements Clone {
     private readonly writer: Writer;
@@ -65,7 +70,7 @@ function drain(loop: Loop): void {
                 if (!notified) {
                     notified = true;
                     try {
-                        notifyEnding(eventOwner(), true, 0);
+                        notifyEnding(currentOwner(), true, 0);
                     } catch (error) {
                         loop.report(move(error), false);
                     }
@@ -84,6 +89,23 @@ function drain(loop: Loop): void {
     }
 }
 
+export function start(body: owned<once<() => void>>): void {
+    // The entry owns its captures. Keep the result outside the executor
+    // slots that close retires. Failure in enter or close wins.
+    const status = new Rc<Cell<int32>>(new Cell<int32>(0));
+    const result = status.clone();
+    enter(
+        move((): void => {
+            body();
+            result.value.set(run());
+        }),
+    );
+    const code = status.value.get();
+    if (code !== 0) {
+        finishProgram(code);
+    }
+}
+
 export function drive(loop: Loop): int32 {
     drain(loop);
     loop.ended();
@@ -92,7 +114,7 @@ export function drive(loop: Loop): int32 {
     } catch (error) {
         loop.report(move(error), true);
     }
-    const code = notifyEnding(eventOwner(), false, loop.failed() ? 1 : 0);
+    const code = notifyEnding(currentOwner(), false, loop.failed() ? 1 : 0);
     loop.checkFailure();
     return code;
 }

@@ -15,9 +15,9 @@ export function size(s: string, t: string, local: boolean): uint32 {
     return 0;
 }`);
     assert.equal(diagnostic, null);
-    const root = project.files.find(file => file.path === "lib.rs").text;
-    const signature = root.match(/pub fn size\([^)]+\)/)?.[0];
-    assert.equal(signature?.match(/&\s*tsonic_runtime::Text/g)?.length, 2, root);
+    const code = project.files.map(file => file.text).join("\n");
+    const signature = code.match(/pub fn size\([^)]+\)/)?.[0];
+    assert.equal(signature?.match(/&\s*tsonic_runtime::Text/g)?.length, 2, code);
     runClient(
         project,
         `
@@ -38,7 +38,7 @@ fn main() {
 test("a generated position and a slice retain a local source after its frame ends", () => {
     const { project, diagnostic } = emit(
         `
-import { Position } from "common:text";
+import { Position, end, find, findLast, slice, start } from "common:text";
 function keep(prefix: string): Position {
     const s = prefix + "😀b";
     const p = s.find("😀", s.start());
@@ -55,7 +55,11 @@ export function main(): void {
     const p = keep("π");
     const part = tail("λ");
     const q = p.next();
-    if (p.code() !== 128512 || q === null || q.code() !== 98 || part !== "😀b") throw new Error("retired source");
+    const face = p.code();
+    if (face === null || face !== 128512 || part !== "😀b") throw new Error("retired source");
+    if (q === null) throw new Error("no next position");
+    const letter = q.code();
+    if (letter === null || letter !== 98) throw new Error("wrong next position");
     const r = q.previous();
     if (r === null || r.compare(p) !== 0) throw new Error("lost position");
     try { part.offset8(p); } catch (error) { return; }

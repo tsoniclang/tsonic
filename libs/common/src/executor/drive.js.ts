@@ -3,7 +3,9 @@ import { Clone } from "lang:capabilities";
 import { Bell, arm as open, changed as notify, ring, watch, sleep, unfinished } from "platform:turns";
 import { slot } from "../threads/slot";
 import { executor } from "platform:loop";
-import { Loop, create, posted as register } from "./loop";
+import { Loop, create, run, posted as register } from "./loop";
+import { enter } from "./entry";
+import { once } from "lang:ownership";
 import type { Posted } from "./posts";
 
 export { timeNow } from "platform:turns";
@@ -102,6 +104,16 @@ function turn(idle: boolean, library: boolean): boolean {
     }
     loop.checkFailure();
     return false;
+}
+
+// Node owns process.exitCode. The watch continues after entry returns.
+export function start(body: owned<once<() => void>>): void {
+    enter(
+        move((): void => {
+            body();
+            run();
+        }),
+    );
 }
 
 export function drive(loop: Loop): int32 {

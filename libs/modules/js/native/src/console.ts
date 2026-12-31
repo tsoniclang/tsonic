@@ -12,7 +12,7 @@ import { writeStandard } from "common:process/output";
 import { hrtime } from "common:process/current";
 
 function line(fd: int32, text: string): void {
-    writeStandard(fd, indentConsoleText(text, defaultState().depth()) + "\n");
+    writeStandard(fd, indentConsoleText(text, defaultState().value.depth()) + "\n");
 }
 
 function warning(text: string): void {
@@ -20,7 +20,7 @@ function warning(text: string): void {
 }
 
 function elapsed(label: string, finish: boolean): void {
-    const text = defaultState().elapsed(label, hrtime(), finish, false);
+    const text = defaultState().value.elapsed(label, hrtime(), finish, false);
     if (text === null) {
         warning(missingTimer(label, finish));
     } else {
@@ -67,14 +67,14 @@ export class console {
         console.count("default");
     }
     static count(label: string): void {
-        line(1, defaultState().count(label));
+        line(1, defaultState().value.count(label));
     }
 
     static countReset(): void {
         console.countReset("default");
     }
     static countReset(label: string): void {
-        if (!defaultState().reset(label)) {
+        if (!defaultState().value.reset(label)) {
             warning(missingCounter(label));
         }
     }
@@ -83,7 +83,7 @@ export class console {
         console.time("default");
     }
     static time(label: string): void {
-        if (!defaultState().start(label, hrtime())) {
+        if (!defaultState().value.start(label, hrtime())) {
             warning(duplicateTimer(label));
         }
     }
@@ -105,14 +105,14 @@ export class console {
         if (parts.len() !== 0) {
             line(1, parts.join(" "));
         }
-        defaultState().enter();
+        defaultState().value.enter();
     }
 
     static groupCollapsed(...parts: Slice<string>): void {
         console.group(...parts);
     }
     static groupEnd(): void {
-        defaultState().leave();
+        defaultState().value.leave();
     }
     static dir(text: string): void {
         line(1, quoteText(text));

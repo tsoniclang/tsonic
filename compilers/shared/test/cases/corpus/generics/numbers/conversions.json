@@ -1,0 +1,196 @@
+{
+  "rules": [
+    {
+      "rule": "an explicit conversion must work for every choice of its numeric parameters",
+      "cases": [
+        {
+          "name": "digit-uint32-uint64-uint128",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "generic-narrow-widen-negative",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 43
+            }
+          ]
+        },
+        {
+          "name": "float64-to-uint8-failure",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 257
+            }
+          ]
+        },
+        {
+          "name": "value-parameter-shadows-type-parameter",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 42
+            }
+          ]
+        },
+        {
+          "name": "each-destination-reads-the-digits",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "integer-reads-a-floating-token",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": -6
+            }
+          ]
+        },
+        {
+          "name": "fault-in-one-destination",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 300
+            }
+          ]
+        },
+        {
+          "name": "one-parameter-has-one-choice",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "one-member-is-a-record",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "I",
+              "start": 89,
+              "end": 90,
+              "related": [
+                {
+                  "at": "I extends uint32 | Point",
+                  "start": 40,
+                  "end": 64
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "one-member-is-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "I",
+              "start": 63,
+              "end": 64,
+              "related": [
+                {
+                  "at": "I extends uint32 | string",
+                  "start": 13,
+                  "end": 38
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "one-member-cannot-fit",
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM01",
+              "at": "128",
+              "start": 53,
+              "end": 56,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "bare-fraction-needs-a-conversion",
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM01",
+              "at": "3.7",
+              "start": 55,
+              "end": 58,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "no-operand",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "I()",
+              "start": 51,
+              "end": 54,
+              "related": [
+                {
+                  "at": "I",
+                  "start": 51,
+                  "end": 52
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

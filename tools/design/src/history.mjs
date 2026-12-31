@@ -62,7 +62,14 @@ function reader(components) {
         const { root, folders } = sourceTree(c.source);
         const design = local(c.design);
         const sourceRoot = folders[0] ? dirname(local(join(root, folders[0]))) : local(root);
-        return { name: c.name, source: { root: sourceRoot, folders }, design, root: dirname(design) };
+        return {
+            name: c.name,
+            dependency: c.dependency,
+            repository: c.repository,
+            source: { root: sourceRoot, folders },
+            design,
+            root: dirname(design),
+        };
     });
     return (ref, required = false) => {
         const files = blobs(
@@ -92,6 +99,9 @@ function reader(components) {
         }
         return paths.map(c => ({
             name: c.name,
+            dependency: c.dependency,
+            repository: c.repository,
+            grouped: c.source.folders[0] !== "",
             design: select(c.design),
             source: sourceFiles(c.source, source),
             hld: select(c.root, name => name === "HLD.md" || (/^hld\/[^/]+$/.test(name) && markdown(name))),
@@ -171,6 +181,9 @@ export function changes(next, parents) {
         ),
     );
     for (const [i, component] of next.entries()) {
+        if (component.dependency) {
+            continue;
+        }
         const before = parents.map(p => p[i]);
         for (const f of newTexts(component, before)) {
             findings.push({ ...f, component: component.name });
@@ -245,7 +258,7 @@ export async function history(components, range, moving) {
     const final = get(head, true);
     for (const c of final) {
         assertSkeleton(c.name + "/lld", c.prose.keys());
-        if (!c.design.size || !c.source.size) {
+        if ((!c.design.size && !(c.dependency && c.name === "command")) || !c.source.size) {
             throw Error(c.name + " missing source or design at " + head);
         }
     }

@@ -1,9 +1,11 @@
 import { quoted } from "@command/output/json";
-import { cleaned } from "@command/settings/paths";
+import { installedAt } from "@command/package/npm";
+import { cleaned, forward } from "@command/settings/paths";
 import { commandLine, pathArgument } from "@command/output/line";
 import { realpathSync } from "node:fs";
-import { relative } from "node:path";
-import { Json } from "../reader/json";
+import { join as joinPath, relative } from "node:path";
+import { cwd } from "node:process";
+import { Json, jsonOf } from "../reader/json";
 import { roots, cargoGraph } from "../reader/tool";
 
 // Cargo resolves the target path from the directory of the manifest.
@@ -36,8 +38,23 @@ export function projectIssue(folder: string, output: string, start: boolean): st
 
 export const handbook = "https://tsonic.org/handbook/rust/build/";
 
+// npm can install a package in any parent folder. Without the package its installation is the first step.
+export function addition(name: string, crate: string, folder: string): string {
+    const path = installedAt(name, folder);
+    if (path === null) {
+        return commandLine(["npm", "install", name]);
+    }
+    const at = pathArgument(forward(relative(folder, joinPath(path, crate))));
+    return commandLine(["cargo", "add", "--path", at]);
+}
+
 export function setup(): string {
-    return `Use Rust 1.98.1 or newer. In a new application run cargo init --bin --name app.
+    const folder = cwd();
+    return `Use Rust 1.98.1 or newer. In a new folder run cargo init --bin --name app
+for an application or cargo init --lib for a library.
+npm init -y
+npm install --save-dev tsonic @tsonic/rust
+npm install @tsonic/common
 Use only trusted dependencies. Even during check, Rustdoc can run their
 build scripts and procedural macros with your permissions.
 Move the unused src/main.rs outside src. Keep edition = "2024" in [package].
@@ -47,8 +64,8 @@ name = "app"
 path = "out/rust/main.rs"
 
 For library output use [lib] with path = "out/rust/lib.rs" instead of [[bin]].
-cargo add --path node_modules/@tsonic/rust/runtime
-cargo add --path node_modules/@tsonic/platform-rust
+${addition("@tsonic/rust", "runtime", folder)}
+${addition("@tsonic/platform-rust", "", folder)}
 cargo add libc@0.2
 Add each native library as a direct path dependency before fetching.
 cargo fetch
@@ -218,7 +235,7 @@ export class CargoEdges {
                 result.error = rows[0] + "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies.";
                 return move(result);
             }
-            this.graph = new Json(move(rows), 1);
+            this.graph = jsonOf(rows, 1, false);
         }
         const app: borrow<Json | null> = this.graph;
         if (app === null) {
@@ -234,7 +251,7 @@ export class CargoEdges {
                 result.error = rows[0];
                 return move(result);
             }
-            const producer = new Json(move(rows), 1);
+            const producer = jsonOf(rows, 1, false);
             resolvedImport(app, producer, this.project, result);
         }
         return move(result);

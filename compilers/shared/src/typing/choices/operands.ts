@@ -1,7 +1,16 @@
+import { namedQuote } from "../calls/quoting.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueLINK07, issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../../diagnostics/codes.js";
+import {
+    issueCONST03,
+    issueLINK07,
+    issueAST05,
+    issueBODY05,
+    issueCODE01,
+    issueLOCAL01,
+} from "../../diagnostics/codes.js";
+import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
@@ -44,7 +53,7 @@ import {
     kindUnion,
     kindVoid,
 } from "../../types/domains/domains.js";
-import { OpenNumber, OpenOperation } from "../../types/builtins/open-numbers.js";
+import { OpenNumber, OpenOperation, type SelectedOperation } from "../../types/builtins/open-numbers.js";
 import { relationEqual, relationNotEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
@@ -53,7 +62,6 @@ import { absenceTest } from "../values/patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "../context/context.js";
 import {
-    BoundCalculation,
     Calculation,
     Choice,
     Comparison,
@@ -79,8 +87,8 @@ import { fitNumber, Unfit } from "../values/literals.js";
 import { refusedValue } from "../calls/externals.js";
 import { AwaitSite } from "../resources/suspension.js";
 import { Selected } from "../rows/targets.js";
-import { noArguments, type TypeRow } from "../../types/rows/type-rows.js";
-import { decisive } from "../inputs/static.js";
+import { noArguments, StaticValue, type TypeRow } from "../../types/rows/type-rows.js";
+import { associated, decisive } from "../inputs/static.js";
 import { CallableHeader, ClassHeader, ConstantHeader } from "../../signatures/types/publication.js";
 import { typeParameterCount } from "../../names/bindings/inputs.js";
 import {
@@ -95,6 +103,54 @@ import {
 
 const onlyCalled = "A function with an ast parameter can only be called. Each call gives it another body.";
 const calledOnly = "`code` is not a value. It can only be called.";
+
+export class NumericResult implements ImplicitlyCopyable {
+    private readonly node: NodeId;
+    private readonly operation: SelectedOperation;
+    private readonly left: ExpressionId;
+    private readonly right: ExpressionId | null;
+    private readonly fails: boolean;
+
+    constructor(
+        node: NodeId,
+        operation: SelectedOperation,
+        left: ExpressionId,
+        right: ExpressionId | null,
+        fails: boolean,
+    ) {
+        this.node = node;
+        this.operation = operation;
+        this.left = left;
+        this.right = right;
+        this.fails = fails;
+    }
+
+    record(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const operation = this.operation;
+        const node = this.node;
+        const left = this.left;
+        const right = this.right;
+        const fails = this.fails;
+        if (is<OpenOperation>(operation)) {
+            return rows.expression(node, operation.type, new OpenCalculation(operation, left, right, fails));
+        }
+        const result = context.headers.types().existingPrimitive(new Kind(operation.domain));
+        const meaning: UnaryCalculation | Calculation =
+            right === null ? new UnaryCalculation(operation, left) : new Calculation(operation, left, right, fails);
+        const computed = rows.expression(node, result, meaning);
+        const overflow = rows.known.overflow(computed);
+        if (overflow !== null) {
+            const advice = new Advice(
+                issueCONST03,
+                overflow.domain.name(),
+                null,
+                "The integer result does not fit the selected type.",
+            );
+            reports.report(Finding.advised(advice, context.bindings.syntax().span(node), null));
+        }
+        return computed;
+    }
+}
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -130,15 +186,15 @@ export class Request implements ImplicitlyCopyable {
         return new Request(node, expected, this.waits && expected === null);
     }
 
-    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>, conversion: boolean): ExpressionId {
         const types = context.headers.types();
         const expected = this.expected;
         const target =
-            expected !== null && (types.numbers(expected) !== null || types.kind(expected).same(kindUnion))
+            expected !== null && (context.finite(expected, true) || types.kind(expected).same(kindUnion))
                 ? expected
                 : null;
         const syntax = context.bindings.syntax();
-        const scalar = fitNumber(syntax, types, this.node, target, reports);
+        const scalar = fitNumber(context, this.node, target, reports, conversion);
         if (is<Unfit>(scalar)) {
             const member = scalar.member;
             const place =
@@ -236,8 +292,17 @@ export class Request implements ImplicitlyCopyable {
         if (is<Family>(value)) {
             return this.function(context, rows, value, reports);
         }
+        const named = namedQuote(context, this.node);
+        if (named !== null) {
+            const quoted = context.bindings.quotedClass();
+            const header = quoted === null ? null : context.headers.at(quoted);
+            if (!is<ClassHeader>(header)) {
+                throw new Error("Missing class of a quoted arrow");
+            }
+            return rows.expression(this.node, header.type, new QuotedRead(named.source, named.declaration));
+        }
         if (is<ConstantValue>(value)) {
-            return this.constant(context, rows, value);
+            return this.constant(context, rows, value, reports);
         }
         if (is<BinderValue>(value)) {
             const term = context.headers.typeAt(value.site);
@@ -246,14 +311,18 @@ export class Request implements ImplicitlyCopyable {
             }
             const domain = types.staticDomain(term);
             if (domain === null) {
-                throw new Error("Missing static domain");
+                reports.report(Finding.expected(issueBODY05, syntax.span(this.node), syntax.span(value.site), "Value"));
+                return faulty(context, rows, this.node);
             }
             if (!types.open(term)) {
                 return rows.expression(this.node, domain, types.staticValue(term));
             }
             if (context.application !== null) {
-                const argument = types.argument(context.application.actuals, types.variable(term).position);
-                return rows.expression(this.node, domain, types.staticValue(argument));
+                const argument = context.headers.project(context.application, term, reports, syntax.span(this.node));
+                if (argument === null || !is<StaticValue>(context.headers.types().at(argument).shape)) {
+                    return faulty(context, rows, this.node);
+                }
+                return rows.expression(this.node, domain, context.headers.types().staticValue(argument));
             }
             return rows.expression(this.node, domain, new StaticRead(term, value.site));
         }
@@ -263,12 +332,7 @@ export class Request implements ImplicitlyCopyable {
             return faulty(context, rows, this.node);
         }
         if (is<QuotedValue>(value)) {
-            const quoted = context.bindings.quotedClass();
-            const header = quoted === null ? null : context.headers.at(quoted);
-            if (!is<ClassHeader>(header)) {
-                throw new Error("Missing class of a quoted arrow");
-            }
-            return rows.expression(this.node, header.type, new QuotedRead(value.position));
+            return faulty(context, rows, this.node);
         }
         const local = rows.locals.resolve(value);
         if (local === null) {
@@ -288,26 +352,36 @@ export class Request implements ImplicitlyCopyable {
         return rows.expression(this.node, type, new Read(local));
     }
 
-    // A constant of a module.
-    private constant(context: Context, rows: mut<TypedRows>, value: ConstantValue): ExpressionId {
-        const selection = context.bindings.memberSite(this.node) === null;
-        const term = selection ? context.headers.term(value.owner) : context.constant(value.owner);
+    // Only the complete selection is a request. Its intermediate receiver
+    // can be a record for which there is no scalar value to interpose.
+    private constant(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        value: ConstantValue,
+        reports: mut<Reports>,
+    ): ExpressionId {
         const header = context.headers.at(value.owner);
         if (!is<ConstantHeader>(header)) {
             return faulty(context, rows, this.node);
         }
+        const type = header.type;
+        const term = context.headers.term(value.owner);
         if (context.bindings.associated(value.owner) !== null) {
             if (term === null) {
                 return faulty(context, rows, this.node);
             }
-            if (selection || context.application === null) {
-                return rows.expression(
-                    this.node,
-                    header.type,
-                    new StaticRead(term, context.bindings.definition(value.owner)),
-                );
+            const definition = context.bindings.definition(value.owner);
+            if (context.bindings.memberSite(this.node) === null) {
+                return rows.expression(this.node, type, new StaticRead(term, definition));
             }
-            return rows.expression(this.node, header.type, context.headers.types().staticValue(term));
+            const known = associated(context, this.node, term, reports);
+            if (known === null) {
+                return faulty(context, rows, this.node);
+            }
+            if (is<StaticValue>(context.headers.types().at(known).shape)) {
+                return rows.expression(this.node, type, context.headers.types().staticValue(known));
+            }
+            return rows.expression(this.node, type, new StaticRead(known, definition));
         }
         const position = context.headers.module(value.owner);
         if (position === null) {
@@ -390,12 +464,7 @@ export class Request implements ImplicitlyCopyable {
         if (operation === null) {
             return faulty(context, rows, this.node);
         }
-        if (is<OpenOperation>(operation)) {
-            const open = new OpenCalculation(operation, input, null, false);
-            return rows.expression(this.node, operation.type, open);
-        }
-        const result = types.existingPrimitive(new Kind(operation.domain));
-        return rows.expression(this.node, result, new UnaryCalculation(operation, input));
+        return new NumericResult(this.node, operation, input, null, false).record(context, rows, reports);
     }
 }
 
@@ -477,10 +546,6 @@ export class Operands implements ImplicitlyCopyable {
         if (operator === null) {
             throw new Error("Expected a numeric operator");
         }
-        const bound = context.headers.operatorFor(first.type, operator, second.type);
-        if (bound !== null) {
-            return rows.expression(node, bound.result, new BoundCalculation(bound, this.left, this.right));
-        }
         if (operator.same(opAdd) && joins(context, first, second)) {
             if (!sound(context, first, second, reports)) {
                 return faulty(context, rows, node);
@@ -501,19 +566,16 @@ export class Operands implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return faulty(context, rows, node);
         }
-        const right = rows.known.bits(rows.expressions, this.right);
-        // A comparison cannot fail.
-        const fails = relation === null && canFail(types, operation, right);
-        if (is<OpenOperation>(operation)) {
-            const open = relation === null ? operation : new OpenOperation(relation, operation.type);
-            const type = relation === null ? operation.type : logical;
-            return rows.expression(node, type, new OpenCalculation(open, this.left, this.right, fails));
-        }
         if (relation !== null) {
+            if (is<OpenOperation>(operation)) {
+                const open = new OpenOperation(relation, operation.type);
+                return rows.expression(node, logical, new OpenCalculation(open, this.left, this.right, false));
+            }
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }
-        const result = types.existingPrimitive(new Kind(operation.domain));
-        return rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
+        const right = rows.known.bits(rows.expressions, this.right);
+        const fails = canFail(context, operation, right);
+        return new NumericResult(node, operation, this.left, this.right, fails).record(context, rows, reports);
     }
 
     choice(

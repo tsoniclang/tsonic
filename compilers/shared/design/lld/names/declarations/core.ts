@@ -1,6 +1,8 @@
 /** [lld]
  * Data and work: Index the names of the language by spelling with their home module, type and value roles
  * Excludes: inferring a standard operation from a user name
+ * Register condition in lang:comptime. Remove the five numeric operator entries
+ * as privileged bounds. Keep WrappingOperator and the canonical operator keys.
  */
 
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -71,7 +73,23 @@ class Decoration implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Each public modular declaration names the arithmetic instruction it selects.
+ * Register wrappingAdd, wrappingSubtract, wrappingMultiply, wrappingNegate and wrappingPower
+ * in lang:arithmetic with Add, Subtract, Multiply, Negate and Power respectively. These are
+ * values in the catalog, distinct from operator bounds and from carrier primitives.
+ */
+export class WrappingOperator implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly operator: NumericOperator;
+
+    constructor(name: string, operator: NumericOperator) {
+        design();
+    }
+}
+
 type Meaning =
+    | WrappingOperator
     | Primitive
     | NumericDomain
     | Library
@@ -79,20 +97,10 @@ type Meaning =
     | PlainCapability
     | ThreadCapability
     | Operation
-    | NumericOperator
     | Qualifier
     | Decoration
     | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
-
-export class OperatorRequirement implements ImplicitlyCopyable {
-    readonly site: NodeId;
-    readonly operator: NumericOperator;
-
-    constructor(site: NodeId, operator: NumericOperator) {
-        design();
-    }
-}
 
 export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;
@@ -116,10 +124,6 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isPlain(): boolean {
         design();
     }
-    operatorRequirement(): NumericOperator | null {
-        design();
-    }
-
     isCapability(): boolean {
         design();
     }
@@ -154,6 +158,15 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isCodeOperation(): boolean {
         design();
     }
+    /** [lld] Read only the bound declaration, including an alias or re-export of it. */
+    wrapping(): WrappingOperator | null {
+        design();
+    }
+
+    isCondition(): boolean {
+        design();
+    }
+
     isOperatorTable(): boolean {
         design();
     }

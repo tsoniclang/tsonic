@@ -1,3 +1,4 @@
+import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
 import { callerParameter, externalExecutor } from "../../layout/driver.js";
@@ -5,43 +6,45 @@ import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
-import { lendsInput } from "../../layout/origins.js";
+import { signatureLending } from "../../layout/origins.js";
 import { internal } from "../../selection/diagnostic.js";
 import type { Run } from "../../tree/run.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
+import type { Types } from "@types/formation/formation";
+import type { TypeId } from "@types/rows/type-rows";
 import { rowAt, rowCount } from "@platform/list";
 import { findUnits, lastUnits, sliceUnits, unitLength } from "@platform/strings";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { constantAccess, type Link, type Links } from "../../selection/links.js";
-import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
+import { type Link, type Links, constantAccess } from "../../selection/links.js";
+import { arrowPath, externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
 import {
     Adapt,
     Callback,
-    Indirect,
-    Converted,
     Completion,
     type Expression,
     Foreign,
     ForeignName,
+    Indirect,
     Launch,
     NativeResult,
     Variable,
 } from "../../tree/expression.js";
-import { Convention, Effects, Routine, requestsOnly, walkOnly } from "../../tree/routine.js";
-import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
+import { Convention, Effects, Routine } from "../../tree/routine.js";
+import { Assign, Declare, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
-import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js";
-import { children, convert, Side } from "./conversion.js";
+import { Forms, contentType, lentType, nativeArgument, rustPath } from "../types/typing.js";
+import { Side, children, convert } from "./conversion.js";
 
-function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
-    return new Effects(fails, new Convention(false, false, false, isolated), null, inline, 0);
+// Each bridge is one call, so rustc may inline it into the module of its caller.
+function nativeEffects(fails: boolean, isolated: boolean): Effects {
+    return new Effects(fails, new Convention(false, false, false, isolated), null, true);
 }
 
 // One wrapper per demanded closed form. Callers retain the signature
@@ -69,14 +72,20 @@ export function foreign(
             forms,
             id,
             inputs,
-            nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime), true),
+            nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime)),
         );
     }
     const boundResult = program.types.binding(signature.origins).count() !== 0;
-    const result = contentType(tree, forms, signature.result, signature.content, boundResult);
-    if (result === null) {
+    if (program.types.kind(signature.result).same(kindCallable)) {
+        tree.usage.store(arrowPath(signature.result));
+    }
+    exposes(tree, program, signature.result, false);
+    const bare = contentType(tree, forms, signature.result, signature.content, false);
+    if (bare === null) {
         return internal("native result", site);
     }
+    const lending = signatureLending(program, forms.layout, signature);
+    const result = boundResult ? lentType(tree, bare, lending, lending.result()) : bare;
 
     const close = link.close === null ? null : rustPath(tree, link.close);
     const resultForm = links.conversion(link, signature.inputs.count);
@@ -87,7 +96,7 @@ export function foreign(
     let rows = new IdList<Statement>();
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
-    const place = placeText(program, external.origin);
+    const place = placeText(program, site);
     const native = tree.expressions.add(new Foreign(target, args.values, premise, args.worker));
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
@@ -95,8 +104,8 @@ export function foreign(
         const slot = tree.bindings.add(new Binding(null, null, false, null));
         adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
-        rows.append(tree.addStatement(new Declare(parameter)));
-        rows.append(tree.addStatement(new Assign(slot, value)));
+        rows.append(tree.addStatement(new Declare(parameter), 0));
+        rows.append(tree.addStatement(new Assign(slot, value), 0));
         value = tree.expressions.add(new Variable(slot));
     }
     const completion = link.completion;
@@ -114,32 +123,16 @@ export function foreign(
     if (converted === null) {
         return new Refusal("RUST_LINK", "Result conversion does not match the declared Rust return type", site);
     }
-    const entries = forms.layout.rounds.nativeEntries(id.position);
-    if (entries !== requestsOnly) {
-        const direct = nativeWalk(tree, converted);
-        if (direct === null || result.inner === null) {
-            return internal("native traversal", site);
-        }
-        const fails = external.rules.effects.mayFail;
-        let walk = new IdList<Statement>();
-        walk.append(tree.addStatement(new Return(direct, fails, false)));
-        const block = tree.block(walk);
-        const type = new Type("native-walk", result.inner, null, null);
-        tree.items.add(
-            new Routine(externalWalk(id), inputs, type, block, nativeEffects(fails, premise !== null, true)),
-        );
-        if (entries === walkOnly) {
-            return null;
-        }
-    }
     let call = converted;
     if (link.waits) {
-        call = tree.expressions.add(new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter));
+        call = tree.expressions.add(
+            new Launch(converted, forms.layout.releasePolicy(idResult), "start", adapter, false),
+        );
     }
     const fails = external.rules.effects.mayFail;
-    rows.append(tree.addStatement(new Return(call, fails, false)));
+    rows.append(tree.addStatement(new Return(call, fails, false), 0));
     const body = tree.block(rows);
-    let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false));
+    let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
     routine.scoped = receiverJob(program, id);
     tree.items.add(routine);
     return null;
@@ -219,15 +212,6 @@ function resultConversion(result: string): string | null {
     return !constant && element === "string" ? "copy-string" : element;
 }
 
-function nativeWalk(tree: mut<Tree>, value: Id<Expression>): Id<Expression> | null {
-    const row = tree.expressions.at(value);
-    if (!is<Converted>(row)) {
-        return null;
-    }
-    const form = row.container === "iterator-result" ? "walk-result" : "walk";
-    return tree.expressions.add(new Converted(row.source, row.local, form, row.body, row.close));
-}
-
 function receiverJob(program: Program, id: ExternalId): boolean {
     const row = program.external(id);
     if (!row.signature.receiver || row.signature.inputs.count !== 2) {
@@ -251,6 +235,32 @@ function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<E
     const result = tree.expressions.add(invoke);
     const bindings = tree.bindings.run(names);
     return tree.expressions.add(new Callback(variable, callback, bindings, result, false));
+}
+
+// The functions that native code calls through a value of this type. It calls a function that it is given and gives the
+// inputs of that function. A function from native code reverses both.
+function exposes(tree: mut<Tree>, program: Program, type: TypeId, given: boolean): void {
+    const types: borrow<Types> = program.types;
+    const kind = types.kind(type);
+    if (kind.same(kindList)) {
+        return exposes(tree, program, types.argument(type, 0), given);
+    }
+    if (kind.same(kindUnion)) {
+        for (let i: uint32 = 0; i < types.memberCount(type); i += 1) {
+            exposes(tree, program, types.member(type, i), given);
+        }
+        return;
+    }
+    if (!kind.same(kindCallable)) {
+        return;
+    }
+    if (given) {
+        tree.usage.invoke(arrowPath(type));
+    }
+    for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
+        exposes(tree, program, types.parameterType(type, i), !given);
+    }
+    exposes(tree, program, types.resultType(type), given);
 }
 
 class Arguments {
@@ -280,6 +290,7 @@ function argumentsOf(
     let parameters = new IdList<Parameter>();
     let argumentsList = new IdList<Expression>();
     let worker: ArrowForm | null = null;
+    const lending = signatureLending(program, forms.layout, signature);
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
         if (link !== null && links.conversion(link, i) === once) {
@@ -294,15 +305,16 @@ function argumentsOf(
             continue;
         }
         const scoped = receiverJob(program, id);
-        const type =
+        const bare =
             scoped && i === 0
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, lendsInput(program, signature, i));
-        if (type === null) {
+                  : contentType(tree, forms, input.type, input.content, false);
+        if (bare === null) {
             return internal("native argument", site);
         }
+        const type = lentType(tree, bare, lending, lending.input(i));
         const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
@@ -336,7 +348,8 @@ function argumentsOf(
             argumentsList.append(variable);
             continue;
         }
-        let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
+        exposes(tree, program, input.type, true);
+        let side = new Side(input.type, type, true, !lending.input(i).bound(), null);
         side.executor = external.rules.input(i).executor;
         side.retained = external.rules.input(i).retained;
         // A by-value native parameter may receive a read loan of a Copy

@@ -1,12 +1,15 @@
 /** [lld]
  * Owns: Closed scalar facts for tests, shifts and immutable locals
  * Excludes: Executing a user function
+ * Fold only a known scalar with its checked operation. Text may be a closed argument but has no
+ * NumericBits. A pending term is not a zero or a reason to skip checking an operand.
  */
 
 import { design } from "../../design.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { type mut, type uint32 } from "../../platform/core.js";
+import type { IntegerOverflow } from "../../types/domains/arithmetic.js";
 import { Scalar } from "../../types/domains/value.js";
 import { type KnownBody, type ExpressionId, type Meaning, type TypedExpression } from "./expressions.js";
 import type { LocalId, Locals } from "./locals.js";
@@ -58,6 +61,17 @@ export class Known {
         design();
     }
 
+    /** [lld]
+     * Read the outcome recorded for this expression itself. On constant operands record
+     * Calculation.calculate once with the full operation. Keep an IntegerOverflow instead
+     * of a scalar, even if the expression is in an untaken arm. It cannot supply bits to
+     * its parent. An unknown operand or a normal fault supplies no overflow. Respect
+     * speculative marks and rewinds. Never use flow narrowing to invent a constant.
+     */
+    overflow(id: ExpressionId): IntegerOverflow | null {
+        design();
+    }
+
     constant(rows: Arena<TypedExpression>, id: ExpressionId): Value {
         design();
     }
@@ -78,7 +92,7 @@ export class Known {
         design();
     }
 
-    learn(this: mut<Known>, id: ExpressionId, value: Scalar): void {
+    learn(this: mut<Known>, id: ExpressionId, value: Scalar | string): void {
         design();
     }
 

@@ -13,17 +13,21 @@ import { DeclaredType, Family, firstSource } from "../../names/declarations/symb
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import { children } from "../../types/relations/substitution.js";
 import {
-    Application,
+    children,
+    singleChild,
+    StaticCalculation,
+    SelectedCall,
+    type TypeRange,
     ClassType,
     ConstructorType,
     InterfaceType,
-    Signature,
     type TypeId,
     type TypeRow,
     Variable,
 } from "../../types/rows/type-rows.js";
+import { ConstructorInput, StaticInput } from "../../types/formation/bounds.js";
+import { rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../contracts/completed.js";
 import {
     AliasHeader,
@@ -162,14 +166,26 @@ class Surface {
         const types = headers.types();
         const owner = variable.declaration;
         const slot = variable.position;
-        this.type(node, types.bounds.binderDomain(owner, slot));
-        this.type(node, types.bounds.shape(owner, slot));
-        this.type(node, types.bounds.defaultType(owner, slot));
-        if (!types.bounds.hasEntries(owner, slot)) {
-            return;
+        const domain = types.bounds.domain(owner, slot);
+        if (is<StaticInput>(domain)) {
+            this.type(node, domain.domain);
+        } else if (is<ConstructorInput>(domain)) {
+            this.type(node, domain.promise);
+            this.range(headers, node, domain.entries);
         }
-        for (let i: uint32 = 0; i < types.bounds.binderArity(owner, slot); i += 1) {
-            this.type(node, types.parameterAt(owner, types.bounds.entry(owner, slot, i)));
+        this.type(node, types.bounds.defaultType(owner, slot));
+        const formal = types.parameterAt(owner, slot);
+        if (formal !== null) {
+            const conditions = types.bounds.conditions(formal);
+            for (let i: uint32 = 0; i < rowCount(conditions); i += 1) {
+                this.type(node, rowAt(conditions, i).predicate);
+            }
+        }
+    }
+
+    private range(this: mut<Surface>, headers: Headers, node: uint32, parts: TypeRange): void {
+        for (let slot: uint32 = 0; slot < parts.count; slot += 1) {
+            this.type(node, headers.types().argument(parts, slot));
         }
     }
 
@@ -181,20 +197,22 @@ class Surface {
             this.dependency(node, shape.declaration.position);
         } else if (is<InterfaceType>(shape)) {
             this.dependency(node, shape.declaration.position);
-        } else if (is<Signature>(shape)) {
-            this.type(node, shape.result);
-        } else if (is<Application>(shape)) {
-            this.type(node, shape.head);
         } else if (is<ConstructorType>(shape)) {
-            this.type(node, shape.template);
+            this.dependency(node, shape.declaration.position);
+            this.range(headers, node, shape.entries);
         } else if (is<Variable>(shape)) {
             this.variable(headers, node, shape);
+        } else if (is<StaticCalculation>(shape)) {
+            const op = shape.operation;
+            if (is<SelectedCall>(op)) {
+                this.dependency(node, op.target.position);
+                this.range(headers, node, op.actuals);
+            }
         }
+        this.type(node, singleChild(shape));
         const parts = children(shape);
         if (parts !== null) {
-            for (let slot: uint32 = 0; slot < parts.count; slot += 1) {
-                this.type(node, types.argument(parts, slot));
-            }
+            this.range(headers, node, parts);
         }
         for (let i: uint32 = 0; i < headers.claimCount(type); i += 1) {
             const claim = headers.claim(type, i).environment;

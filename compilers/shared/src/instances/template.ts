@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
@@ -6,7 +7,7 @@ import { Call, EvaluationTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
 import { type Constant, TypeKeyConstant, StaticConstant } from "../core/storage/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
-import type { OperationRow } from "../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../core/operations/operation.js";
 import type { Run, DirectRows } from "../core/storage/run.js";
 import type { Verified } from "../core/bodies/verified.js";
 import type { Ways } from "../core/bodies/ways.js";
@@ -14,7 +15,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import { kindBoolean } from "../types/domains/domains.js";
+import { Choose } from "../core/operations/control.js";
 import type { Types } from "../types/formation/formation.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import type { Scalar } from "../types/domains/value.js";
@@ -84,14 +85,14 @@ class Unasked implements Question {
     test(
         this: mut<Unasked>,
         _rows: BodyRows,
-        _row: Test,
+        _id: OperationId,
         _left: TypeId | null,
         _reports: mut<Reports>,
     ): Division | null {
         return new Division(undecided, null, null);
     }
 
-    term(this: mut<Unasked>, _term: TypeId, _reports: mut<Reports>): Scalar | null {
+    term(this: mut<Unasked>, _term: TypeId, _reports: mut<Reports>): Scalar | string | null {
         return null;
     }
     field(_type: TypeId, _position: uint32): string {
@@ -135,7 +136,7 @@ class Proved implements Codes {
 
 // Whether closed types can answer this test.
 function asks(types: Types, rows: BodyRows, row: Test): boolean {
-    if (row.shape !== null || types.open(rows.places.at(row.place).type)) {
+    if (row.predicate !== null || types.open(rows.places.at(row.place).type)) {
         return true;
     }
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
@@ -176,18 +177,19 @@ export class Template {
     readonly undecided: boolean;
 
     constructor(types: Types, whole: owned<Part>, constants: Arena<Constant>, range: Range) {
-        let open = false;
+        let hasStatic = false;
         for (let i: uint32 = 0; i < whole.references.constants.count(); i += 1) {
-            const row = constants.at(whole.references.constants.at(i));
-            if (is<StaticConstant>(row) && types.kind(row.type).same(kindBoolean)) {
-                open = true;
+            if (is<StaticConstant>(constants.at(whole.references.constants.at(i)))) {
+                hasStatic = true;
+                break;
             }
         }
+        let open = false;
         for (let i: uint32 = 0; !open && i < whole.count(); i += 1) {
             const rows: borrow<BodyRows> = whole.body(i).rows;
             for (let j: uint32 = 0; !open && j < rows.operations.count(); j += 1) {
                 const op = rows.operations.at(new Id<OperationRow>(j)).operation;
-                if (is<Test>(op) && asks(types, rows, op)) {
+                if ((hasStatic && is<Choose>(op)) || (is<Test>(op) && asks(types, rows, op))) {
                     open = true;
                 }
             }
@@ -197,29 +199,13 @@ export class Template {
         this.range = range;
     }
 
-    // Uses the verified bodies up. What verification found out about them does not hold for an instance.
-    static of(
-        types: Types,
-        input: owned<GroupCode>,
-        constants: Arena<Constant>,
-        range: Range,
-        reports: mut<Reports>,
-    ): Template | null {
-        let closures = new IdList<ClosureKey>();
-        for (let i: uint32 = 1; i < input.count(); i += 1) {
-            closures.append(new Id<ClosureKey>(range.closures + i - 1));
-        }
-        const codes = new Proved(move(input));
-        let question = new Unasked();
-        const selection = select(question, codes, closures, constants, reports);
-        if (selection === null) {
-            return null;
-        }
-        return new Template(types, selection.part(codes, closures, constants, range.constants), constants, range);
-    }
-
     // What an instance contains. Null if it is the whole template, or if the work is refused.
-    part<Q extends Question>(question: mut<Q>, constants: Arena<Constant>, reports: mut<Reports>): Part | null {
+    part<Q extends Question>(
+        question: mut<Q>,
+        constants: Arena<Constant>,
+        reports: mut<Reports>,
+        stamps: mut<BodyStamps>,
+    ): Part | null {
         if (!this.undecided) {
             return null;
         }
@@ -228,6 +214,27 @@ export class Template {
         if (selection === null || !selection.changed) {
             return null;
         }
-        return selection.part(whole, whole.closures, constants, this.range.constants);
+        return selection.part(whole, whole.closures, constants, this.range.constants, stamps);
     }
+}
+
+// Uses the verified bodies up. What verification found out about them does not hold for an instance.
+export function templatePart(
+    input: owned<GroupCode>,
+    constants: Arena<Constant>,
+    range: Range,
+    reports: mut<Reports>,
+    stamps: mut<BodyStamps>,
+): Part | null {
+    let closures = new IdList<ClosureKey>();
+    for (let i: uint32 = 1; i < input.count(); i += 1) {
+        closures.append(new Id<ClosureKey>(range.closures + i - 1));
+    }
+    const codes = new Proved(move(input));
+    let question = new Unasked();
+    const selection = select(question, codes, closures, constants, reports);
+    if (selection === null) {
+        return null;
+    }
+    return selection.part(codes, closures, constants, range.constants, stamps);
 }

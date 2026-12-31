@@ -6,6 +6,7 @@ import { projectOf, readCases } from "../../cases/read.mjs";
 import { build as closeBody, compileChecker } from "../../verify/bodies.mjs";
 import { compileClient, inlineDeclarations } from "../build.mjs";
 import { storageTests } from "./projection.mjs";
+import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
 
 let api;
 before(async () => {
@@ -14,13 +15,25 @@ before(async () => {
 
 const range = count => Array.from({ length: count }, (_, i) => i);
 
+// The source check runs on the original project. Only the selected
+// execution plan needs a driver, including for suspended library roots.
+function comparePlans(project) {
+    const driver = withCaseDriver(api, caseFrame);
+    const selected = driver.checkSource(build(driver, project));
+    assert.ok(selected.assembly, "driver rejected accepted source");
+    driver.comparePlans(selected.assembly);
+}
+
 function compile(source, change = project => project) {
-    const { program, diagnostics } = api.checkSource(build(api, change(projectOf({ source, library: true }))));
+    const project = change(projectOf({ source, library: true }));
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         [...diagnostics].map(row => [row.code, row.site.start]),
         [],
     );
     assert.ok(program !== null);
+    comparePlans(project);
     return program;
 }
 
@@ -64,7 +77,8 @@ test("each function without a body has the one link with its id, and two or none
     );
     api.addModule(project, "app", "native.ts", Buffer.from(source));
     api.addRoot(project, "app", "entry.ts");
-    const { program, diagnostics } = api.checkSource(project);
+    const { assembly, diagnostics } = api.checkSource(project);
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         [...diagnostics].map(row => [row.code, row.site.start, row.reason]),
         [],
@@ -152,15 +166,18 @@ export function run(flag: boolean, t: owned<Task<void>>): int32 {
     }
 });
 
-test("in every shared case the projection preserves every departure with and without native storage", async () => {
+// bodies/coverage checks both public plans for every selected root.
+// This oracle also covers unselected bodies and individual proof demands.
+test("in every shared case proof actions and flags preserve each departure with and without native storage", async () => {
     const wrong = [];
     let bodies = 0;
     for (const { name, content } of await readCases()) {
         if (content.accepted === undefined) {
             continue;
         }
-        const { program } = api.checkSource(build(api, projectOf(content)));
-        assert.ok(program, name);
+        const { assembly } = api.checkSource(build(api, projectOf(content)));
+        assert.ok(assembly, name);
+        const program = assembly.program;
         for (const body of range(api.bodyCount(program))) {
             for (const all of [false, true]) {
                 const text = api.wrongIn(program, body, all);
@@ -204,7 +221,8 @@ function checkFailureCase(api, [name, owner, fails, body, helper = ""]) {
                 catch { return 1; }
                 return 0;
             }`;
-    const { program, diagnostics } = api.checkSource(build(api, projectOf({ source, turn: true, library: true })));
+    const { assembly, diagnostics } = api.checkSource(build(api, projectOf({ source, turn: true, library: true })));
+    const program = assembly?.program ?? null;
     assert.deepEqual(diagnostics, [], name);
     assert.ok(program, name);
     const ends = [...api.endings(program)];
@@ -379,7 +397,8 @@ test("an unselected signature alone does not demand its native class", () => {
             },
         ],
     };
-    const { program, diagnostics } = api.checkSource(build(api, projectOf(content)));
+    const { assembly, diagnostics } = api.checkSource(build(api, projectOf(content)));
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         [...diagnostics].map(d => d.code),
         [],
@@ -449,7 +468,8 @@ test("a device result and a closed argument select layouts without selecting hos
         },
     ];
     const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
-    const { program, diagnostics } = api.checkSource(build(api, project));
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         [...diagnostics].map(d => [d.code, d.reason]),
         [],
@@ -499,7 +519,8 @@ export declare function small(): void;
         { instance: "app", module: "edge", logical: "edge.ts", text: inlineDeclarations(edge, named) },
     ];
     const project = projectOf({ library: true, roots: [["app", "entry"]], modules });
-    const { program, diagnostics } = api.checkSource(build(api, project));
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         [...diagnostics].map(d => d.code),
         [],
@@ -740,8 +761,8 @@ function implementedDevice({
 
 test("device bodies bind the selected generic function and preserve the original sites", () => {
     const result = implementedDevice();
-    assert.ok(result.program, JSON.stringify([result.issue, result.diagnostics, result.limit]));
-    const p = result.program;
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.diagnostics, result.limit]));
+    const p = result.assembly?.program;
     assert.equal(api.selectedDevices(p, "run"), 3);
     const uses = [...api.deviceUses(p, "run")];
     assert.ok(uses.includes("Placement"), JSON.stringify(uses));
@@ -751,7 +772,7 @@ test("device bodies bind the selected generic function and preserve the original
     );
     assert.ok(!uses.some((item, i) => item === "Device" && uses[i + 1] === "pick"), JSON.stringify(uses));
     const noSite = implementedDevice({ place: false, signature: "self: Lane, value: T", body: "return value;" });
-    assert.ok(noSite.program, JSON.stringify([noSite.issue, noSite.diagnostics]));
+    assert.ok(noSite.assembly?.program, JSON.stringify([noSite.issue, noSite.diagnostics]));
 });
 
 test("a device body invokes the same static function supplied to the method", () => {
@@ -762,8 +783,8 @@ test("a device body invokes the same static function supplied to the method", ()
         body: "return combine(value, value);",
         call: "const n = x.pick<uint32>(1, (a, b) => a + b);",
     });
-    assert.ok(result.program, JSON.stringify([result.issue, result.diagnostics, result.limit]));
-    assert.equal(api.selectedDevices(result.program, "run"), 3);
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.diagnostics, result.limit]));
+    assert.equal(api.selectedDevices(result.assembly?.program, "run"), 3);
 });
 
 test("a device body needs a matching definition even on an unused method", () => {
@@ -778,7 +799,7 @@ test("a device body needs a matching definition even on an unused method", () =>
         { signature: "self: Lane, value: owned<T>, site: uint32" },
     ]) {
         const result = implementedDevice({ ...other, use: false });
-        assert.equal(result.program, null, JSON.stringify(other));
+        assert.equal(result.assembly, null, JSON.stringify(other));
         assert.ok(
             result.diagnostics.some(d => d.code === "EXTERNAL02"),
             JSON.stringify([other, result.issue, result.diagnostics]),

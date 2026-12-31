@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Selection of a move, a copy or a loan for a given use
  * Excludes: Conflicts between two uses
+ * Ownership checks take the expression id, so that a grant can consult the facts of
+ * the one place being used. Copying a declared input uses the lexical scope alone.
  */
 
 import { design } from "../../design.js";
@@ -23,6 +25,7 @@ export class Explicit implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Relate an invalid move or clone of a quotation to the name that supplied the checked arrow. */
     select(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         design();
     }
@@ -75,11 +78,11 @@ export class Grant implements ImplicitlyCopyable {
         design();
     }
 
-    accepts(context: Context, rows: TypedRows, given: TypedExpression, reports: mut<Reports>): boolean {
+    accepts(context: Context, rows: TypedRows, given: ExpressionId, reports: mut<Reports>): boolean {
         design();
     }
 
-    direct(context: Context, rows: TypedRows, value: TypedExpression, written: NodeId, reports: mut<Reports>): boolean {
+    direct(context: Context, rows: TypedRows, id: ExpressionId, written: NodeId, reports: mut<Reports>): boolean {
         design();
     }
 }

@@ -1,6 +1,11 @@
 /** [lld]
+ * Arithmetic and Unary retain the operator, domain and policy from one NumericOperation.
+ * The fails bit only describes a language fault. A target overflow never adds an error edge.
  * Owns: Scalar, membership and bound operations, including symbolic computation in a template
  * Excludes: scalar rules in types
+ * A Test carries its unresolved condition only in a template. Closing produces
+ * an ordinary partition of the input arms. Preserve the observation if the
+ * condition is constant. A closed Test carries no predicate.
  */
 
 import { design } from "../../design.js";
@@ -135,10 +140,10 @@ export class Test implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
     readonly arms: Run<TypeRow, BodyPool>;
-    readonly shape: TypeId | null;
+    readonly predicate: TypeId | null;
     readonly view: TypeId;
 
-    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow, BodyPool>, shape: TypeId | null, view: TypeId) {
+    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow, BodyPool>, predicate: TypeId | null, view: TypeId) {
         design();
     }
 }

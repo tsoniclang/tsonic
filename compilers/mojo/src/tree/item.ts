@@ -87,14 +87,17 @@ export class StructEnd implements ImplicitlyCopyable {
     readonly trait: Id<Binding> | null;
     // The type of the error of this function. Null if it cannot fail.
     readonly error: Id<Type> | null;
+    // The trait of a union that knows an end without its planned arms, or null.
+    readonly leaves: Id<Binding> | null;
 
-    constructor(trait: Id<Binding> | null, error: Id<Type> | null) {
+    constructor(trait: Id<Binding> | null, error: Id<Type> | null, leaves: Id<Binding> | null) {
         this.trait = trait;
         this.error = error;
+        this.leaves = leaves;
     }
 }
 
-// Walking and Suspended bind the executor along with the element or step input.
+// Suspended binds its owner executor separately from the step input.
 export class ElementTrait implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
     readonly element: Id<Type>;

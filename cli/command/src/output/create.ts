@@ -30,7 +30,13 @@ function write(folder: string, name: string, text: string): void {
 
 function settingsText(target: string, library: string | null): string {
     const first = library === null ? '"main": "src/main.ts"' : `"name": "${library}"`;
-    return `{\n    ${first},\n    "targets": ["${target}"]\n}\n`;
+    return `{
+    ${first},
+    "targets": ["${target}"],
+    "autoImport": ["lang:defaults", "common:prelude"],
+    "slash": { "module": "common:pattern", "export": "literal" }
+}
+`;
 }
 
 function pathRow(pattern: string, base: string, index: boolean): string {

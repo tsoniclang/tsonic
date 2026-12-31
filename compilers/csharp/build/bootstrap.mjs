@@ -7,42 +7,15 @@ import { compilerImports, dependency, root } from "./command-package.mjs";
 const js = dependency("javascript", "compilers/js");
 const load = path => import(pathToFileURL(join(js, path)));
 const { collect, accepted, prepared, providers, emitted, position, write } = await load("build/project.mjs");
-const { installedSources, described, startText } = await load("build/first-command.mjs");
+const { installedSources, described, startText, step } = await load("build/first-command.mjs");
 const { libraryLinks, planned } = await load("command/reader.mjs");
-
-function supply(api, options, [kind, ...args]) {
-    if (kind === "refuse") {
-        throw Error(args[0]);
-    }
-    if (kind === "fixed") {
-        const [id, value] = args;
-        if (value === null) {
-            api.linkNothing(options, id);
-        } else if (typeof value === "number") {
-            api.linkNumber(options, id, value);
-        } else if (typeof value === "string") {
-            api.linkText(options, id, value);
-        } else {
-            api.linkTruth(options, id, value);
-        }
-        return;
-    }
-    const operation = {
-        function: "linkFunction",
-        static: "linkStatic",
-        value: "linkValue",
-        object: "linkObject",
-        field: "linkField",
-    };
-    api[operation[kind]](options, ...args);
-}
 
 function link(api, request, options, context) {
     const { output, modules, uses, hosts } = context;
     const sites = providers(api, request);
     const rows = sites.map(site => ({ ...site, module: site.source }));
     for (const row of libraryLinks(output, uses, rows, modules)) {
-        supply(api, options, row);
+        step(api, options, row);
     }
     for (const site of sites) {
         if (site.runtime != null || site.instance !== "project") {
@@ -52,7 +25,7 @@ function link(api, request, options, context) {
         if (file === undefined) {
             throw Error("No compiler host for " + site.id);
         }
-        api.linkFunction(options, site.id, "native", planned(output, file), "named", site.name);
+        step(api, options, ["function", site.id, "native", planned(output, file), "named", site.name]);
     }
 }
 

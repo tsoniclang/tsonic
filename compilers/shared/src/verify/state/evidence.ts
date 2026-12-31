@@ -78,14 +78,17 @@ export class Placing implements ImplicitlyCopyable {
     readonly nested: boolean;
     // It can be behind a loan in the value. A function lends nothing that it has captured, so nothing is behind one.
     readonly behind: boolean;
+    // A path to the requested type can cross the contents of an UnsafeCell.
+    readonly interior: boolean;
     // The cost of the answer.
     readonly work: uint32;
 
-    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, work: uint32) {
+    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, interior: boolean, work: uint32) {
         this.holds = holds;
         this.lasts = lasts;
         this.nested = nested;
         this.behind = behind;
+        this.interior = interior;
         this.work = work;
     }
 }
@@ -152,6 +155,7 @@ export interface Evidence {
     unreliable(type: TypeId): boolean;
     // A standalone producer whose only end obligation is its close.
     delayed(type: TypeId): boolean;
+    waitsAtEnd(type: TypeId, closing: boolean): boolean;
     // Only an instance knows the answer.
     doubtful(type: TypeId): boolean;
     // Whether it owns a function or an interface value. Nobody knows what the release of that runs.

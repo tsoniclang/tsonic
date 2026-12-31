@@ -1,41 +1,34 @@
-import { roleAcknowledged } from "@core/storage/origin";
+import type { Facts } from "@program/targets/selection/facts";
+import type { Source } from "../frame/source.js";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
-import type { Selection } from "@program/targets/selection/selection";
-import { bodyExecutor } from "../../layout/driver.js";
-import type { Slot } from "@core/storage/slot";
-import type { Body } from "@core/bodies/body";
-import { Id } from "@base/identity/id";
-import type { IdList } from "@base/identity/list";
-import { Call } from "@core/operations/call";
+import type { Program } from "@program/rows/program";
+import { rowAt } from "@platform/list";
+import { IdList } from "@base/identity/list";
+import type { Call } from "@core/bodies/expressions";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import { eventAt } from "../frame/events.js";
+import { placeText } from "../frame/link.js";
+import { Growth, MachineElement } from "../../tree/instruction.js";
+import { Adapt, type Expression, Field, Instruction, Load } from "../../tree/expression.js";
+import type { Run } from "../../tree/run.js";
 import {
     Atomic,
-    validMachineShape,
-    validWord,
-    cloneOf,
-    Interior,
-    interiorInspect,
+    ErrorAction,
     ListAction,
     MachineTarget,
+    cloneOf,
+    errorNativeError,
     listAppendOwned,
     listPop,
+    projection,
+    validMachineShape,
+    validWord,
 } from "@core/operations/machine";
-
-import type { OperationId } from "@core/operations/operation";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
-import type { Program } from "@program/rows/program";
-import { placeText } from "../frame/link.js";
-import type { Ending } from "../releases/ending.js";
-import { optionalLoan } from "../adapters/conversion.js";
-import { contentType, Forms } from "../types/typing.js";
-import { lift } from "../values/union.js";
-import { pointer } from "../../layout/loan.js";
 import { pointerClass } from "../../layout/class.js";
-import { Adapt, Address, type Expression } from "../../tree/expression.js";
-import type { Run } from "../../tree/run.js";
-import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
-import type { Tree } from "../../tree/tree.js";
-import { MachineElement, Growth } from "../../tree/instruction.js";
-import { Instruction } from "../../tree/expression.js";
+import { kindUnion } from "@types/domains/domains";
 
 function instruction(
     target: MachineTarget,
@@ -57,22 +50,36 @@ function instruction(
     return new Instruction(op, inputs, element, place, growth);
 }
 
-function lower(
-    program: Program,
-    ending: Ending,
+// The library takes its own error object, without the guard of its release.
+function resourceContent(frame: mut<Frame>, values: IdList<Expression>): Run<Expression> {
+    let content = new IdList<Expression>();
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        content.append(frame.expression(new Field(values.at(i), "0")));
+    }
+    return frame.tree.expressions.run(content);
+}
+
+export function machineCall(
+    frame: mut<Frame>,
+    page: Source,
     target: MachineTarget,
-    id: OperationId,
-    inputs: Run<Expression>,
-): Instruction | null {
-    const layout: borrow<Layout> = ending.frame.layout;
-    const selection: borrow<Selection> = layout.selection;
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+): ExpressionId | null {
+    const layout: borrow<Layout> = page.layout;
+    const selection: borrow<Facts> = layout.selection.facts;
+    const program: borrow<Program> = page.program;
     const op = target.operation;
     const clone = cloneOf(op);
     let growth: Growth | null = null;
     if (clone !== null) {
         const body = selection.bodies.instance(clone);
-        const instance = program.instance(clone);
-        growth = new Growth(layout.routines.at(clone), selection.failures.body(body), bodyExecutor(selection, body));
+        growth = new Growth(
+            layout.routines.at(clone),
+            selection.failures.body(body),
+            selection.needsExecutor(body),
+            null,
+        );
     }
     const carrier = program.types.carrier(target.type);
     const type =
@@ -87,63 +94,31 @@ function lower(
     // Other typed operations select their representation by element.
     let kind = program.types.kind(type);
     if (is<ListAction>(op) && listAppendOwned.same(op.action)) {
-        const body: borrow<Body> = ending.code.body;
-        const call = body.row(id).operation;
-        if (!is<Call>(call)) {
-            return null;
-        }
-        const source = body.taken(body.at(call.inputs, 2));
-        if (!is<Id<Slot>>(source)) {
-            return null;
-        }
-        kind = program.types.kind(body.slot(source).type);
+        const source = rowAt(call.inputs, 2);
+        kind = program.types.kind(page.body.expression(source.expression).type);
     }
     const executor = policy !== 0 && layout.releaseExecutor(type) !== null;
     const element = new MachineElement(carrier, kind, pointerClass(program, type), policy, executor);
-    const place = placeText(program, ending.code.body.row(id).origin);
-    return instruction(target, inputs, element, place, growth);
-}
-
-export function machineCall(
-    tree: mut<Tree>,
-    ending: Ending,
-    target: MachineTarget,
-    id: OperationId,
-    inputs: IdList<Expression>,
-): Statement | null {
-    const program: borrow<Program> = ending.program;
-    const row = ending.code.body.row(id).operation;
-    if (!is<Call>(row)) {
+    const place = placeText(program, eventAt(page.body, call.invoke).site);
+    const inputs =
+        is<ErrorAction>(op) && errorNativeError.same(op.action)
+            ? resourceContent(frame, values)
+            : frame.tree.expressions.run(values);
+    const native = instruction(target, inputs, element, place, growth);
+    if (native === null || (native.premise !== null && !call.target.acknowledged)) {
         return null;
     }
-    const value = lower(program, ending, target, id, tree.expressions.run(inputs));
-    if (value === null || (value.premise !== null && !ending.code.body.row(id).origin.role.same(roleAcknowledged))) {
-        return null;
+    if (native.premise !== null) {
+        frame.tree.moduleBoundary = true;
     }
-    const result = tree.expressions.add(value);
-    const slot = row.result;
-    if (slot === null) {
-        return new Evaluate(result);
+    const result = frame.expression(native);
+    const lent = projection(target);
+    if (lent !== null && lent.read() && kind.same(kindUnion)) {
+        // The result refers to the stored union. Its user makes the loan of the arms from that place.
+        return frame.expression(new Load(result, true));
     }
-    const op = target.operation;
-    if (is<Interior>(op) && interiorInspect.same(op.action)) {
-        const output = ending.code.body.slot(slot);
-        if (!pointer(program, output.type, output.content, ending.frame.layout)) {
-            const forms = new Forms(program, ending.frame.layout);
-            const represented = contentType(tree, forms, output.type, output.content, false);
-            const read = tree.dereference(result);
-            if (represented !== null && optionalLoan(tree, represented)) {
-                const loan = tree.expressions.add(new Address(read, false, true));
-                return new Assign(ending.frame.name(slot), tree.expressions.add(new Adapt(loan, "option-read")));
-            }
-            return new Assign(ending.frame.name(slot), read);
-        }
-    }
-    if (is<ListAction>(op) && listPop.same(op.action)) {
-        const element = program.types.argument(target.type, 0);
-        const output = ending.code.body.slot(slot).type;
-        const forms = new Forms(program, ending.frame.layout);
-        return new Assign(ending.frame.name(slot), lift(tree, forms, element, output, result));
-    }
-    return new Assign(ending.frame.name(slot), result);
+    // A list stores its items plainly. An optional value of the same type keeps a boxed one.
+    return is<ListAction>(op) && listPop.same(op.action) && layout.boxes.has(type)
+        ? frame.expression(new Adapt(result, "option-block"))
+        : result;
 }

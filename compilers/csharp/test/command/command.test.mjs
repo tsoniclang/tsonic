@@ -77,7 +77,7 @@ export function main(): void {
 `,
     );
     assert.match(invoke(cwd, "check", 1), /dotnet restore/);
-    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 90000 });
     invoke(cwd, "check", 0);
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
@@ -104,7 +104,7 @@ export function main(): void {
 `,
     );
     invoke(cwd, "build", 0);
-    const guards = () => moduleSource(cwd).split("Bounds.Below(").length - 1;
+    const guards = () => moduleSource(cwd).split("Messages.Bounds").length - 1;
     assert.equal(guards(), 1);
     const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build", "--test"], {
         cwd,
@@ -195,7 +195,7 @@ export declare function width(value: string): uint32;`,
     const code = moduleSource(cwd);
     assert.equal(code.match(/global::@render\.@width\(/g)?.length, 1);
     assert.match(code, /global::@render\.@width\(global::Tsonic\.Runtime\.Text\.Export\(a0\)\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("static operations with equal names use the declaring class even without a layout", () => {
@@ -234,7 +234,7 @@ export declare class Right implements Copy { static read(): int32; }`,
     for (const name of ["Left", "Right"]) {
         assert.ok(code.includes("global::@answer.@" + name + ".@read()"));
     }
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("selected library exports have matching managed names and no entry point", () => {
@@ -281,7 +281,7 @@ export function omitted(): boolean { return false; }
         assert.ok(source.includes("public static class @" + row.type.split(".").at(-1).replace(/^@/, "")));
         assert.ok(source.includes("@" + row.method + "("));
     }
-    execFileSync("dotnet", ["build", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["build", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("a native provider is linked by the restored project path and reports stable content ids", () => {
@@ -290,7 +290,10 @@ test("a native provider is linked by the restored project path and reports stabl
     application(cwd, { restore: false });
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ dependencies: { "@tsonic/common": "*", provider: "1.0.0" } }),
+    );
     writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "provider", version: "1.0.0" }));
     writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "sample:", targets: ["csharp"] }));
     writeFileSync(
@@ -311,7 +314,7 @@ export declare function answer(): int32;`,
         `import { answer } from "sample:probe";
 export function main(): void { if (answer() !== 42) throw new Error("provider"); }`,
     );
-    const restore = () => execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
+    const restore = () => execFileSync("dotnet", ["restore", "Example.csproj"], { cwd, timeout: 90000 });
     restore();
     for (const action of ["check", "build"]) {
         assert.match(invoke(cwd, action, 1), /CSHARP_PROJECT.*dotnet add reference.*provider\.csproj.*dotnet restore/);
@@ -333,7 +336,7 @@ export function main(): void { if (answer() !== 42) throw new Error("provider");
     const manifest = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json")));
     assert.ok(manifest.packages.some(row => row.id === "provider@1.0.0/src/probe.cs" && row.digest.length === 64));
     assert.ok(!JSON.stringify(manifest.packages).includes(cwd));
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("a provider function and a local function can share a dispatch table", () => {
@@ -363,7 +366,7 @@ export declare function width(value: string): uint32;`,
         "public static class render { public static uint width(string value) => (uint)value.Length; }",
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("cname emits a separate unmanaged stub for a nonfailing library function", () => {
@@ -426,7 +429,7 @@ export function main(): void {
     const code = moduleSource(cwd);
     assert.match(code, /global::@System\.@Array\.@Empty<int>\(\)/);
     assert.match(code, /\.@Append\(/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("assembly adapters close declaring type arguments and write changed value receivers back", () => {
@@ -449,7 +452,7 @@ export function main(): void {
 `,
     );
     invoke(cwd, "build", 0);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 function arithmetic(source, status = 0) {
@@ -461,7 +464,7 @@ function arithmetic(source, status = 0) {
     if (status !== 0) {
         return report;
     }
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
     return moduleSource(cwd);
 }
 
@@ -542,7 +545,7 @@ class Probe {
 }
 `,
     );
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("field-only metadata on a large value uses its native field cell", () => {

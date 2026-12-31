@@ -1,3 +1,4 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
 import {
@@ -8,7 +9,7 @@ import {
     listPush,
     SliceAction,
 } from "../../../src/core/operations/machine.js";
-import { Call } from "../../../src/core/operations/call.js";
+import { Call, type Target } from "../../../src/core/operations/call.js";
 import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
 import {
@@ -27,25 +28,55 @@ import { appendText, createText, finishText } from "../../../src/platform/unicod
 import type { Program } from "../../../src/program/rows/program.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
-import { is, move, type borrow, type mut, type uint32 } from "../../../src/platform/core.js";
-import { nesting, ordered, late, Site } from "../../../src/program/reads/nesting.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../../../src/platform/core.js";
+import { BindingRef, ExpressionRef } from "../../../src/core/bodies/structure.js";
+import {
+    AppendRange,
+    Call as InvocationExpression,
+    Construct,
+    Projection,
+    Read,
+    Wait,
+} from "../../../src/core/bodies/expressions.js";
+import type { Child, Pause } from "../../../src/core/bodies/links.js";
+import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
+import type { Assembly } from "../../../src/program/rows/program.js";
+import { Host, type Invocation, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
+import type { Use as Operand } from "../../../src/program/targets/control/events.js";
+import { ById, type Choice, type Entry, select, SelectionIssue } from "../../../src/program/targets/control/select.js";
 import { fillPrefixes } from "../../../src/verify/places/prefixes.js";
 import { ticketProgram } from "../../program/ownership/ticket.tsonic.js";
 import { failingTicketProgram } from "../../program/ownership/ending.tsonic.js";
 
-export function placedTicket(failure: boolean, delayed: boolean): boolean {
+export function placedTicket(failure: boolean): boolean {
     const program = failure ? failingTicketProgram() : ticketProgram();
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
-    const choices = nesting(code, delayed ? late : ordered);
-    const guard = choices.at(new Site(new Id<OperationRow>(5), 0));
-    if (guard === null || guard.producer.position !== 4 || !guard.here || guard.original !== null) {
+    const tree = code.body.structure();
+    const call = tree.link(new Id<OperationRow>(4)).point;
+    const guard = tree.link(new Id<OperationRow>(5)).point;
+    const request = tree.link(new Id<OperationRow>(10)).point;
+    const wait = tree.link(new Id<OperationRow>(11)).point;
+    const task = request.node;
+    const owner = wait.node;
+    if (!is<ExpressionRef>(task) || !is<ExpressionRef>(owner) || task.position === owner.position) {
         return false;
     }
-    const awaitInput = choices.at(new Site(new Id<OperationRow>(11), 0));
+    const row = rowAt(tree.expressions, owner.position);
+    if (!is<Wait<Child, Pause>>(row.kind) || row.kind.task.expression.position !== task.position) {
+        return false;
+    }
+    const from = call.node;
+    const test = guard.node;
+    const frame = code.frameRow(new Id<Frame>(0));
     return (
-        (awaitInput === null || !awaitInput.here) &&
-        !choices.spares(new Id<OperationRow>(10)) &&
-        choices.at(new Site(new Id<OperationRow>(5), 1)) === null
+        is<ExpressionRef>(from) &&
+        is<ExpressionRef>(test) &&
+        from.position === test.position &&
+        call.phase < guard.phase &&
+        code.uses(new Id<OperationRow>(5)).count === 1 &&
+        row.kind.waiting.suspend.phase === wait.phase &&
+        frame.point.position === 11 &&
+        frame.outstanding !== null
     );
 }
 
@@ -100,6 +131,68 @@ function part(code: Verified, id: Id<OperationRow>): string {
     return listPush.same(action.action) ? "push" : listAppend.same(action.action) ? "append" : "other";
 }
 
+export function partCount(program: Program): uint32 {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
+        if (part(code, new Id<OperationRow>(i)) === "part") {
+            count += 1;
+        }
+    }
+    return count;
+}
+
+function spreadSource(code: Verified, range: AppendRange<Child>): string {
+    const tree = code.body.structure();
+    const node = rowAt(tree.expressions, range.source.expression.position);
+    let source = range.source.expression;
+    if (!range.whole) {
+        if (!is<InvocationExpression<Child, Target>>(node.kind)) {
+            throw new Error("Expected the written slice");
+        }
+        const target = node.kind.target;
+        if (
+            !is<MachineTarget>(target) ||
+            !is<SliceAction>(target.operation) ||
+            !slicePart.same(target.operation.action) ||
+            rowCount(node.kind.inputs) !== 2
+        ) {
+            throw new Error("Expected the written slice with its lower bound");
+        }
+        source = rowAt(node.kind.inputs, 0).expression;
+    } else if (is<Projection<Child>>(node.kind)) {
+        source = node.kind.base.expression;
+    }
+    const read = rowAt(tree.expressions, source.position);
+    if (!is<Read>(read.kind) || !is<BindingRef>(read.kind.root)) {
+        throw new Error("Expected a list binding");
+    }
+    const name = rowAt(tree.bindings, read.kind.root.position).name;
+    if (name === null) {
+        throw new Error("Spread lost its original binding");
+    }
+    return name;
+}
+
+function ranges(code: Verified): string {
+    const tree = code.body.structure();
+    let result = createText();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const expression = rowAt(tree.expressions, i);
+        if (!is<Construct<Child>>(expression.kind)) {
+            continue;
+        }
+        for (let j: uint32 = 0; j < rowCount(expression.kind.parts); j += 1) {
+            const range = rowAt(expression.kind.parts, j);
+            if (is<AppendRange<Child>>(range)) {
+                appendText(result, range.whole ? " whole " : " slice ");
+                appendText(result, spreadSource(code, range));
+            }
+        }
+    }
+    return finishText(result);
+}
+
 export function constructionTrace(program: Program): string {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     let result = createText();
@@ -132,6 +225,7 @@ export function constructionTrace(program: Program): string {
         }
         appendText(result, "]");
     }
+    appendText(result, ranges(code));
     return finishText(result);
 }
 
@@ -197,7 +291,7 @@ export function stores(program: Program): string {
 }
 
 import { IdList } from "../../../src/base/identity/list.js";
-import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
+import { Body, Result } from "../../../src/core/bodies/body.js";
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Place, type PlaceId, type Step } from "../../../src/core/storage/place.js";
 import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
@@ -224,7 +318,7 @@ import {
 import { addField, addType, Answers, at, typeAt, Types } from "../model.tsonic.js";
 
 function copiedInputs(size: uint32): Body {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     let slots = new IdList<Slot>();
     let ids = new IdList<OperationRow>();
@@ -235,11 +329,11 @@ function copiedInputs(size: uint32): Body {
     }
     for (let i: uint32 = 0; i < size; i += 1) {
         const result = rows.slots.add(new Slot(temporarySlot, typeAt(0), ownedPassing, null, rootScope()));
-        ids.append(rows.operations.add(new OperationRow(at(i), new Copy(result, new Id<Place>(i % 2)))));
+        ids.append(proofOperation(rows, new OperationRow(at(i), new Copy(result, new Id<Place>(i % 2)))));
     }
     const block = rows.block(ids);
     const inputs = rows.pool.run(slots);
-    return new Body(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, block);
+    return proofBody(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, block);
 }
 
 // At the last point each even copy came from input zero, each odd copy
@@ -403,7 +497,7 @@ function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
     const finish = facts.releases.add(new Release(owner, typeAt(0), always, false));
     const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
     const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
-    const details = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false);
+    const details = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false, false);
     const support = facts.supports.add(new Support(owner, backing, mutablePassing, details, null));
     const access = new UseDetails(
         new None(),
@@ -420,7 +514,7 @@ function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
 // A Select on the completed edge has a common suffix after either arm.
 // Only its last end touches the prefix when the stored place is selected.
 export function prefixAfterSelect(same: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const value = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, scope));
     const other = rows.slots.add(new Slot(new InputSlot(1), typeAt(0), ownedPassing, null, scope));
@@ -429,17 +523,20 @@ export function prefixAfterSelect(same: boolean): boolean {
     const place = rows.places.add(new Place(value, new Run<Step, BodyPool>(0, 0), typeAt(0)));
     const sibling = rows.places.add(new Place(other, new Run<Step, BodyPool>(0, 0), typeAt(0)));
     const changed = same ? place : sibling;
-    const read = rows.operations.add(new OperationRow(new Origin(at(0).node, roleImplicitCopy), new Copy(copy, place)));
+    const read = proofOperation(
+        rows,
+        new OperationRow(new Origin(at(0).node, roleImplicitCopy), new Copy(copy, place)),
+    );
     const item = rows.taken.add(copy);
     const parts = rows.pool.single(item);
-    const join = rows.operations.add(new OperationRow(at(1), new Join(result, parts)));
-    const write = rows.operations.add(new OperationRow(at(2), new Write(place, result, null)));
+    const join = proofOperation(rows, new OperationRow(at(1), new Join(result, parts)));
+    const write = proofOperation(rows, new OperationRow(at(2), new Write(place, result, null)));
     let ids = new IdList<OperationRow>();
     ids.append(read);
     ids.append(join);
     ids.append(write);
     const block = rows.block(ids);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     let facts = new Facts(neverFails);
     const choice = suffix(facts, sibling, changed);
     const first = facts.starts.add(new Start(new Edge(read, wayCompleted), null, null));
@@ -512,17 +609,17 @@ import type { Subject } from "../../../src/verify/state/subjects.js";
 // Two live locals, one with a known field. A failed result loses only
 // its slot and field. A normal scope end also clears the other local.
 export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes: uint32): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     rows.scopes.add(new ScopeMark());
     const scope = rows.scopes.add(new ScopeMark());
     const first = rows.slots.add(new Slot(localSlot, typeAt(0), ownedPassing, null, scope));
     const second = rows.slots.add(new Slot(localSlot, typeAt(1), ownedPassing, null, scope));
     let ids = new IdList<OperationRow>();
     const inner = rows.block(ids);
-    const end = rows.operations.add(new OperationRow(at(3), new Scope(scope, inner)));
+    const end = proofOperation(rows, new OperationRow(at(3), new Scope(scope, inner)));
     ids.append(end);
     const block = rows.block(ids);
-    const body = new Body(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
+    const body = proofBody(move(rows), new Run<Slot, BodyPool>(0, 0), new Run<Slot, BodyPool>(0, 0), null, block);
     let types = new Types();
     addType(types, "nothing", false, "");
     addField(types, 1, "owned");
@@ -573,17 +670,17 @@ import { Departure } from "../../../src/verify/places/journal.js";
 // A constructor with a whole receiver (no fields) and one owned input.
 // If input cleanup fails, the receiver has not reached the caller.
 export function receiverOnFailure(fails: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const root = rows.scopes.add(new ScopeMark());
     const input = rows.slots.add(new Slot(new InputSlot(0), typeAt(0), ownedPassing, null, root));
     const result = rows.slots.add(new Slot(resultSlot, typeAt(1), ownedPassing, null, root));
     let ids = new IdList<OperationRow>();
-    ids.append(rows.operations.add(new OperationRow(at(0), new Begin(result, typeAt(1)))));
-    const leave = rows.operations.add(new OperationRow(at(1), new Leave(new ReturnExit(result))));
+    ids.append(proofOperation(rows, new OperationRow(at(0), new Begin(result, typeAt(1)))));
+    const leave = proofOperation(rows, new OperationRow(at(1), new Leave(new ReturnExit(result))));
     ids.append(leave);
     const block = rows.block(ids);
     const inputs = rows.pool.single(input);
-    const body = new Body(
+    const body = proofBody(
         move(rows),
         inputs,
         new Run<Slot, BodyPool>(0, 0),
@@ -795,31 +892,6 @@ export function awaits(program: Program): string {
     return finishText(result);
 }
 
-export function widenedField(program: Program): boolean {
-    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
-    const choices = nesting(code, late);
-    for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
-        const id = new Id<OperationRow>(i);
-        if (!is<Call>(code.body.row(id).operation)) {
-            continue;
-        }
-        const answer = choices.at(new Site(id, 0));
-        if (answer === null || answer.original === null) {
-            return false;
-        }
-        const original = answer.original;
-        const copy = code.body.row(original.copy).operation;
-        if (!is<Copy>(copy) || !original.place.same(copy.place) || original.via.count !== 2) {
-            return false;
-        }
-        return (
-            is<Widen>(code.body.row(choices.via(original.via, 0)).operation) &&
-            is<Borrow>(code.body.row(choices.via(original.via, 1)).operation)
-        );
-    }
-    return false;
-}
-
 export function closesRequest(program: Program): boolean {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     if (code.frameRowCount() !== 1) {
@@ -844,26 +916,46 @@ export function closesRequest(program: Program): boolean {
     return owner !== null && owner.same(task) && is<Always>(release.when) && !release.plain;
 }
 
-export function readsOriginalArgument(program: Program, order: uint32): boolean {
-    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
-    const choices = nesting(code, late);
-    for (let i: uint32 = code.body.rows.operations.count(); i !== 0; i -= 1) {
+// The useful distinction at an invocation is whether the original place
+// remains available through handoff or the argument requires a saved value.
+function direct(input: Operand): boolean {
+    return input.place !== null && input.save === null;
+}
+
+function inspectCall(body: SelectedBody, code: Verified, order: uint32): boolean {
+    // Expression positions are preorder. The last call in evaluation
+    // order is the outer call even when a later argument calls a helper.
+    for (let i: uint32 = code.body.operationCount(); i > 0; i -= 1) {
         const id = new Id<OperationRow>(i - 1);
-        if (!is<Call>(code.body.row(id).operation)) {
+        const site = code.body.structure().link(id).point;
+        const node = site.node;
+        if (!is<ExpressionRef>(node) || !is<Call>(code.body.row(id).operation) || !code.reached(id)) {
             continue;
         }
-        const answer = choices.at(new Site(id, order));
-        if (answer === null || answer.original === null) {
-            return false;
+        const row = body.expression(new ExpressionRef(body.owner, node.position));
+        if (!is<InvocationExpression<Operand, Invocation>>(row.kind) || row.kind.invoke.phase !== site.phase) {
+            continue;
         }
-        const original = answer.original;
-        const copy = code.body.row(original.copy).operation;
-        return (
-            is<Copy>(copy) &&
-            original.place.same(copy.place) &&
-            original.via.count === 1 &&
-            is<Borrow>(code.body.row(choices.via(original.via, 0)).operation)
-        );
+        const receiver: borrow<Operand | null> = row.kind.receiver;
+        if (receiver !== null && order === 0) {
+            return direct(receiver);
+        }
+        const index = receiver === null ? order : order - 1;
+        if (index < rowCount(row.kind.inputs)) {
+            return direct(rowAt(row.kind.inputs, index));
+        }
     }
     return false;
+}
+
+export function readsOriginalArgument(assembly: mut<Assembly>, order: uint32): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const answer = select(assembly, choices);
+    if (is<SelectionIssue>(answer)) {
+        throw new Error(answer.reason);
+    }
+    const id = assembly.program.entry(0).instance;
+    const code: borrow<Verified> = assembly.program.instance(id).code;
+    return inspectCall(answer.body(id.position, new Host()), code, order);
 }

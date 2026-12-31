@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { OutputModule } from "../selection/modules.js";
@@ -18,14 +18,15 @@ export function functionNote(tree: mut<Tree>, program: Program, id: InstanceId, 
 }
 
 export function inputNote(tree: mut<Tree>, source: Source, position: uint32, binding: Id<Binding>): void {
-    if (source.body >= source.layout.bodies.instances) {
+    const id = source.body.id;
+    if (!is<Id<InstanceKey>>(id)) {
         return;
     }
     const program: borrow<Program> = source.program;
     if (program.attributes.count() === 0) {
         return;
     }
-    const origin = program.instance(new Id<InstanceKey>(source.body)).origin;
+    const origin = program.instance(id).origin;
     const row = program.attributes.parameter(origin, position, attrDeprecated);
     if (row !== null) {
         tree.deprecate(binding, program.attributes.text(row));

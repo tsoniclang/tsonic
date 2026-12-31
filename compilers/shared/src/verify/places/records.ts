@@ -1,15 +1,20 @@
-import { CaptureSlot, isTemporary, type SlotId } from "../../core/storage/slot.js";
+import { Id } from "../../base/identity/id.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { ScopeId } from "../../core/storage/marks.js";
+import { FieldStep, type PlaceId } from "../../core/storage/place.js";
+import { CaptureSlot, isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Edge } from "../../core/bodies/edge.js";
-import type { OperationId } from "../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Facts } from "../../flow/facts.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import { dutyRelease, type Evidence } from "../state/evidence.js";
-import { type Entry, Journal, Misuse } from "./journal.js";
+import { dutyPlain, dutyRelease, type Evidence } from "../state/evidence.js";
+import { Departure, type Entry, Journal, Misuse, Replacement } from "./journal.js";
 import { Comparisons } from "./demands.js";
-import { Lists } from "./lists.js";
+import { ForkStep, type ListRow, Lists, type ListStep, OwnerStep } from "./lists.js";
 import { everything, Points, type Recording } from "../state/recording.js";
 import { Returns } from "../state/returns.js";
 import { Scopes } from "../state/scopes.js";
@@ -39,6 +44,10 @@ export class Records {
     spilled: Span | null;
     // What stored the results that wait for a finalizer.
     returns: Returns;
+    // By exact departure point and scope. Zero in the scope column denotes replacement.
+    private ranks: PairIndex;
+    private sites: PairIndex;
+    private operations: PairIndex;
 
     constructor(body: Body, evidence: Evidence, judges: boolean, request: Span | null) {
         this.request = request;
@@ -56,6 +65,120 @@ export class Records {
         this.recording = everything;
         this.spilled = null;
         this.returns = new Returns(body);
+        this.ranks = new PairIndex();
+        this.sites = new PairIndex();
+        this.operations = new PairIndex();
+    }
+
+    receiverAt(place: PlaceId): SubjectId | null {
+        const receiver = this.scopes.receiver;
+        if (receiver === null) {
+            return null;
+        }
+        const row = this.body.place(place);
+        const root = row.root;
+        if (!is<Id<Slot>>(root) || !root.same(receiver) || row.steps.count !== 1) {
+            return null;
+        }
+        const step = this.body.step(this.body.at(row.steps, 0));
+        return is<FieldStep>(step) ? this.subjects.slot(receiver) : null;
+    }
+
+    // One-based step of the first possible wait. A fork tests the presence of a single
+    // owner, so the waiting duties of both arms have that owner's release rank.
+    private waitingStep(step: Id<ListStep>, found: Uint32Vector): uint32 {
+        const row: ListStep = this.lists.step(step);
+        if (is<ForkStep>(row)) {
+            const first = found.at(row.first.position);
+            return first !== 0 ? first : found.at(row.second.position);
+        }
+        if (is<OwnerStep>(row)) {
+            const type = this.subjects.type(row.subject);
+            if (!this.evidence.waitsAtEnd(type, false) || this.subjects.lenient(row.subject).same(dutyPlain)) {
+                return 0;
+            }
+        } else if (row.plain || !this.evidence.waitsAtEnd(this.body.place(row.place).type, false)) {
+            return 0;
+        }
+        return step.position + 1;
+    }
+
+    // The list graph points backwards. Solve shared suffixes once. No frame is
+    // attached to a list, so the permission above is for ordinary execution.
+    private firstWaits(): Uint32Vector {
+        let found = new Uint32Vector(this.lists.count());
+        for (let i: uint32 = 0; i < this.lists.count(); i += 1) {
+            const list: ListRow = this.lists.at(new Id<ListRow>(i));
+            const at: uint32 = list.step === null ? 0 : this.waitingStep(list.step, found);
+            const later: uint32 = list.rest === null ? 0 : found.at(list.rest.position);
+            found.append(at !== 0 ? at : later);
+        }
+        return move(found);
+    }
+
+    indexWaits(this: mut<Records>): void {
+        if (this.lists.count() <= 1 || !this.evidence.form().waits) {
+            return;
+        }
+        const found = this.firstWaits();
+        for (let i: uint32 = 0; i < this.journal.count(); i += 1) {
+            const entry = this.journal.at(i);
+            if (is<Departure>(entry)) {
+                const at = found.at(entry.releases.position);
+                if (at === 0 || !this.recordWait(i, entry.edge.operation)) {
+                    continue;
+                }
+                const point = this.journal.pointAt(i);
+                if (entry.log === null) {
+                    this.sites.insert(point, 1, entry.edge.operation.position);
+                    continue;
+                }
+                const step: ListStep = this.lists.step(new Id<ListStep>(at - 1));
+                if (!is<OwnerStep>(step)) {
+                    throw new Error("A scope can only end a tracked owner");
+                }
+                const slot = this.subjects.root(step.subject);
+                const prefix = found.at(entry.waited.position) !== 0;
+                const next: uint32 = prefix ? 0 : this.scopes.rank(slot) + 1;
+                this.ranks.insert(point, entry.scope.position + 1, next);
+            } else if (is<Replacement>(entry)) {
+                if (found.at(entry.releases.position) !== 0 && this.recordWait(i, entry.operation)) {
+                    const point = this.journal.pointAt(i);
+                    this.ranks.insert(point, 0, 0);
+                }
+            }
+        }
+    }
+
+    private recordWait(this: mut<Records>, index: uint32, operation: OperationId): boolean {
+        const point = this.journal.pointAt(index);
+        if (this.points.activeClose(this.points.frame(point)) !== null) {
+            return false;
+        }
+        this.operations.insert(operation.position, 0, 1);
+        this.sites.insert(point, 0, operation.position);
+        return true;
+    }
+
+    hasEndWait(): boolean {
+        return this.sites.count() !== 0;
+    }
+
+    waitRank(point: uint32 | null, scope: ScopeId | null): uint32 | null {
+        return point === null ? null : this.ranks.lookup(point, scope === null ? 0 : scope.position + 1);
+    }
+
+    waitsOnLoss(point: uint32 | null): boolean {
+        return point !== null && this.sites.lookup(point, 1) !== null;
+    }
+
+    waitOperation(point: uint32): OperationId | null {
+        const site = this.sites.lookup(point, 0);
+        return site === null ? null : new Id<OperationRow>(site);
+    }
+
+    mayWait(operation: OperationId): boolean {
+        return this.operations.lookup(operation.position, 0) !== null;
     }
 
     needsFrame(id: SlotId): boolean {

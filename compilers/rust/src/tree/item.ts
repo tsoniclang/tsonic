@@ -97,6 +97,8 @@ export class NativeDrop implements ImplicitlyCopyable {
 
 export class Cleanup implements ImplicitlyCopyable {
     group: uint32 | null;
+    // A caller that knows the end cannot fail ends the value without a result.
+    certain: boolean;
     readonly actions: Block;
     readonly fails: boolean;
 
@@ -105,6 +107,7 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly executor: string | null;
     constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
         this.group = null;
+        this.certain = false;
         this.executor = executor;
         this.changes = changes;
         this.recursive = recursive;
@@ -123,14 +126,14 @@ export class CopyForm implements ImplicitlyCopyable {
 }
 
 export class StructForm implements ImplicitlyCopyable {
-    lifetime: boolean;
+    lifetimes: uint32;
     readonly copies: CopyForm;
     readonly identity: boolean;
     readonly access: uint32 | null;
     readonly words: uint32 | null;
     readonly finish: boolean;
     constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean, words: uint32 | null) {
-        this.lifetime = false;
+        this.lifetimes = 0;
         this.words = words;
         this.finish = finish;
         this.access = access;
@@ -196,12 +199,17 @@ export class Notice implements ImplicitlyCopyable {
 }
 
 export class StaticValue implements ImplicitlyCopyable {
+    // A home for a constant of one body. Every other one is a module constant and is read by its name.
+    local: boolean;
+    readonly constant: boolean;
     readonly index: uint32;
     readonly type: Type;
     readonly value: Id<Expression>;
     readonly lazy: boolean;
 
-    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean) {
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean, constant: boolean) {
+        this.local = false;
+        this.constant = constant;
         this.index = index;
         this.type = type;
         this.value = value;
@@ -233,7 +241,34 @@ export class SliceView implements ImplicitlyCopyable {
     }
 }
 
+// One bound of a promise, on the actual type of the application.
+export class ThreadCondition implements ImplicitlyCopyable {
+    readonly type: Id<Type>;
+    readonly send: boolean;
+    constructor(type: Id<Type>, send: boolean) {
+        this.type = type;
+        this.send = send;
+    }
+}
+
+// The implementation of Send or Sync that a class promises for itself.
+export class ThreadImplementation implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly send: boolean;
+    readonly lifetimes: uint32;
+    readonly conditions: Run<ThreadCondition>;
+    readonly place: string;
+    constructor(name: string, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>, place: string) {
+        this.name = name;
+        this.send = send;
+        this.lifetimes = lifetimes;
+        this.conditions = conditions;
+        this.place = place;
+    }
+}
+
 export type Item =
+    | ThreadImplementation
     | SliceView
     | NativeAlias
     | LoanEnum
@@ -328,9 +363,12 @@ export class Arrow implements ImplicitlyCopyable {
 
     readonly form: ArrowForm;
     readonly suppliers: Run<Supplier>;
+    // The first input is the group of a scope, and the captured loans of the closures outlive its region.
+    scoped: boolean;
     constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm, suppliers: Run<Supplier>) {
         this.firstCase = 0;
         this.afterCases = 0;
+        this.scoped = false;
         this.suppliers = suppliers;
         this.form = form;
         this.name = name;
@@ -400,8 +438,10 @@ export class Trait implements ImplicitlyCopyable {
 
     send: boolean;
     sync: boolean;
+    lifetime: boolean;
     constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
         this.parents = null;
+        this.lifetime = false;
         this.send = false;
         this.sync = false;
         this.name = name;

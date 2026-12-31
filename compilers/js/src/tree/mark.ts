@@ -3,12 +3,15 @@ import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 
 // A place in one of the source files. The line and the column begin with 0, and a column counts units of UTF-16.
 export class Mark implements ImplicitlyCopyable {
+    // The file that a source map names, and the module as its package names it.
     readonly source: string;
+    readonly module: string;
     readonly line: uint32;
     readonly column: uint32;
 
-    constructor(source: string, line: uint32, column: uint32) {
+    constructor(source: string, module: string, line: uint32, column: uint32) {
         this.source = source;
+        this.module = module;
         this.line = line;
         this.column = column;
     }

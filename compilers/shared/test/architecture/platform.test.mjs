@@ -191,6 +191,10 @@ const textModule = `
 // The host primitives recognize just two bit patterns. Any wrong precision, word or order fails the constant request.
 async function checkHost(files) {
     files.set("fixture/text.ts", textModule);
+    files.set(
+        "frontend/platform/words.ts",
+        'export function hashPair(left: uint32, right: uint32): uint32 { throw new Error("unexpected hash"); }',
+    );
     files.set("frontend/platform/bits.ts", await readFile("src/platform/bits.ts", "utf8"));
     files.set("frontend/platform/core.ts", "export type { Copy as ImplicitlyCopyable, uint32 };");
     files.set(
@@ -223,7 +227,7 @@ async function checkHost(files) {
         [],
     );
     assert.deepEqual([checked.issue, checked.limit], [null, null]);
-    assert.ok(checked.program);
+    assert.ok(checked.assembly?.program);
 }
 
 test("the ordinary host sources execute for each indexing convention", async () => {

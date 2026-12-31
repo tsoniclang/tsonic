@@ -10,7 +10,7 @@ $ new
 > Set up the platform project yourself.
 > npm init -y
 > npm install --save-dev tsonic @tsonic/javascript
-> npm install @tsonic/globals-js @tsonic/node-js
+> npm install @tsonic/common @tsonic/globals-js @tsonic/node-js
 > npx tsonic new js
 > In tsonic.json use "targets": ["js"]
 > https://tsonic.org/handbook/javascript/build/
@@ -30,7 +30,7 @@ $ new
 > Set up the platform project yourself.
 > npm init -y
 > npm install --save-dev tsonic @tsonic/javascript
-> npm install @tsonic/globals-js @tsonic/node-js
+> npm install @tsonic/common @tsonic/globals-js @tsonic/node-js
 > npx tsonic new js
 > In tsonic.json use "targets": ["js"]
 > https://tsonic.org/handbook/javascript/build/

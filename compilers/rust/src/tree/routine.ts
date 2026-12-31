@@ -18,30 +18,16 @@ export class Convention implements ImplicitlyCopyable {
     }
 }
 
-export const requestsOnly: uint32 = 0;
-export const walkOnly: uint32 = 1;
-export const bothEntries: uint32 = 2;
-export const localRequests: uint32 = 3;
-export const localBoth: uint32 = 4;
-
 export class Effects implements ImplicitlyCopyable {
     readonly callsSelf: boolean;
     readonly acknowledged: boolean;
     readonly fails: boolean;
     readonly inline: boolean;
-    readonly entries: uint32;
     readonly waits: boolean;
     readonly yields: boolean;
     readonly attributes: Run<Mark> | null;
 
-    constructor(
-        fails: boolean,
-        convention: Convention,
-        attributes: Run<Mark> | null,
-        inline: boolean,
-        entries: uint32,
-    ) {
-        this.entries = entries;
+    constructor(fails: boolean, convention: Convention, attributes: Run<Mark> | null, inline: boolean) {
         this.callsSelf = convention.callsSelf;
         this.acknowledged = convention.acknowledged;
         const waits = convention.waits;
@@ -75,8 +61,18 @@ export class RoutineName implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
+    prefix: Block | null;
+    prefixExits: boolean;
+    // The body never waits and borrows inputs of its caller, so it runs at the call and the task holds only its result.
+    ready: boolean;
     scoped: boolean;
-    holdsExecutor: boolean;
+    // The body of a scope: its captured loans outlive the region of the group that it receives.
+    outlives: boolean;
+    hasExecutor: boolean;
+
+    ownerLifetimes: uint32;
+    // Their names in Tree.lifetimes, if the implementation declares them.
+    ownerNames: uint32 | null;
     readonly item: RoutineName;
     readonly inputs: Run<Parameter>;
     readonly result: Type;
@@ -85,7 +81,13 @@ export class Routine implements ImplicitlyCopyable {
 
     constructor(name: string | RoutineName, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
         this.scoped = false;
-        this.holdsExecutor = false;
+        this.outlives = false;
+        this.prefix = null;
+        this.prefixExits = false;
+        this.ready = false;
+        this.hasExecutor = false;
+        this.ownerLifetimes = 0;
+        this.ownerNames = null;
         this.item = is<string>(name) ? new RoutineName("", name, null, name) : name;
         this.inputs = inputs;
         this.result = result;

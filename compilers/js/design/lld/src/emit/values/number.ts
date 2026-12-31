@@ -1,13 +1,10 @@
 import { design } from "../../../design.js";
 import type { Link } from "../frame/link.js";
-import type { Arithmetic, Convert, Unary } from "@core/operations/compute";
-import { IdList } from "@base/identity/list";
+import type { NumericOperation, NumericConversion, Relation } from "@types/domains/operators";
 import { type NumericDomain } from "@names/declarations/standard";
 import { type NumericOperator } from "@syntax/tokens/operators";
 import { NumericBits } from "@platform/bits";
-import { type Relation } from "@types/domains/operators";
 import { type mut } from "@platform/core";
-import type { Expression } from "../../tree/expression.js";
 import { type BinaryOperator } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ExpressionId } from "../frame/expression.js";
@@ -25,10 +22,6 @@ export function wideLiteral(tree: mut<Tree>, domain: NumericDomain, bits: Numeri
     design();
 }
 
-export function appendLimits(tree: mut<Tree>, domain: NumericDomain, inputs: mut<IdList<Expression>>): void {
-    design();
-}
-
 export function symbol(operator: NumericOperator): BinaryOperator {
     design();
 }
@@ -41,9 +34,10 @@ export function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId
     design();
 }
 
+/** [lld] Apply width, signedness and the selected binary policy after both operands. */
 export function arithmetic(
     frame: mut<Frame>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     site: FaultSite | null,
@@ -51,15 +45,27 @@ export function arithmetic(
     design();
 }
 
-export function single(frame: mut<Frame>, operation: Unary, operand: ExpressionId): ExpressionId {
+/** [lld] Apply the unary numeric operation in its closed domain. */
+export function single(frame: mut<Frame>, operation: NumericOperation, operand: ExpressionId): ExpressionId {
     design();
 }
 
+/** [lld] Preserve the selected conversion policy and fault range. */
 export function convert(
     frame: mut<Frame>,
-    conversion: Convert,
+    conversion: NumericConversion,
     value: ExpressionId,
     site: FaultSite | null,
 ): ExpressionId {
+    design();
+}
+
+/** [lld] Reduce a wide sum, difference or product and keep its exact expression in Frame.exact. */
+function reduced(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] The operand of a sum or difference without its own last reduction. The outer reduction gives the same number. A product keeps the reduction of its operands. */
+function exact(frame: Frame, value: ExpressionId): ExpressionId {
     design();
 }

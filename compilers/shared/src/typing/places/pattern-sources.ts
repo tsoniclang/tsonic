@@ -6,11 +6,12 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
+import { rowCount } from "../../platform/list.js";
 import { ClassHeader, FieldHeader } from "../../signatures/types/publication.js";
 import { Field } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { externalClass } from "../../syntax/nodes/production.js";
-import { hasElements, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
+import { hasElements, kindApplication, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
@@ -89,11 +90,10 @@ export function divisible(context: Context, type: TypeId, named: boolean): boole
     if (!named) {
         return hasElements(kind);
     }
-    if (!kind.same(kindVariable)) {
+    if (!kind.same(kindVariable) && !kind.same(kindApplication)) {
         return kind.same(kindNominal) || kind.same(kindRecord);
     }
-    const variable = types.variable(type);
-    return types.bounds.shape(variable.declaration, variable.position) !== null;
+    return rowCount(types.bounds.conditions(context.declared(type))) !== 0;
 }
 
 export function refuseParts(

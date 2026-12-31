@@ -3,6 +3,7 @@
  *   question about a body
  */
 
+import type { TypeId } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import type { Span } from "../../source/span.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -71,6 +72,11 @@ export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList
     design();
 }
 
+/** [lld]
+ * Use Bodies.searchFragment and searchDefinition for trial activation,
+ * and Bodies.lowerOperand for each committed operand. Both paths borrow
+ * the project stamp source. Keep evaluation on the same verified operations.
+ */
 export class PrivateGroup {
     constructor(bindings: Bindings, inputs: Initializers, reached: Reached, asked: Asked | null) {
         design();
@@ -104,6 +110,11 @@ export class PrivateGroup {
         design();
     }
     caller(site: NodeId): NodeId | null {
+        design();
+    }
+
+    /** [lld] An applied calculation publishes its value under this closed term. */
+    calculation(position: uint32): TypeId | null {
         design();
     }
 

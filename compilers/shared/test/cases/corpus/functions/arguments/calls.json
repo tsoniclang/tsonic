@@ -200,6 +200,10 @@
     {
       "rule": "A function can have the name of a test",
       "cases": [{ "name": "a-function-named-has", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] }]
+    },
+    {
+      "rule": "a function with a receiver takes it as an ordinary input too",
+      "cases": [{ "name": "a-receiver-is-an-ordinary-input", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 127204 }] }]
     }
   ]
 }

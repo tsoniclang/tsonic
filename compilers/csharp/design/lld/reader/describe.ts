@@ -22,7 +22,8 @@ export class Library {
         design();
     }
 
-    include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string): void {
+    /** [lld] ownership is the evidence of an end of the type at path. Supply a native class binding for a directly imported disposable CLR type as well as a project type. This identity is for explicit binds. The ordinary declaration still follows the inferred category. Only a project type supplies source fields and methods. */
+    include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string, ownership: string): void {
         design();
     }
 

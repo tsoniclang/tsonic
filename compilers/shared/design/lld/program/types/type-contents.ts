@@ -94,6 +94,12 @@ export class TypeEdge implements ImplicitlyCopyable {
     readonly support: boolean;
     readonly signature: boolean;
     readonly exposure: boolean;
+    /** [lld]
+     * Use each field's declared content, including structural records whose
+     * closed layout comes from Types.fieldAccess. A read or mutable field
+     * supplies support and cannot own or inline its referent. Union arms
+     * carry their value by ownership.
+     */
     readonly access: PassingMode | null;
 
     constructor(path: PartPath, type: TypeId, access: PassingMode | null, inline: boolean, signature: boolean) {
@@ -128,6 +134,22 @@ export class TypeContents {
         design();
     }
     interfaces(type: TypeId): boolean {
+        design();
+    }
+    /** [lld]
+     * Seed the declaring class when any field is restricted. Propagate once
+     * through the existing owned contents graph, including cycles. Include
+     * the type itself. Borrowing an object does not incorporate its state.
+     */
+    hasRestrictedField(type: TypeId): boolean {
+        design();
+    }
+    /** [lld]
+     * On the same graph include a declared cleanup hook at the type or at
+     * any owned descendant. An infallible hook counts. Structural teardown
+     * alone, native layout and the reachability of a call do not seed a hook.
+     */
+    hasExplicitHook(type: TypeId): boolean {
         design();
     }
     directDuty(type: TypeId): boolean {

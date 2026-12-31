@@ -621,6 +621,8 @@ class Writer {
             row.divide ? "Divide" : "Add",
             [this.slots[row.left]],
             [this.slots[row.right]],
+            // Match the reference's signed 32-bit addition even for an INT_MAX draw.
+            { wrapping: !row.divide },
         );
     }
     call(row) {

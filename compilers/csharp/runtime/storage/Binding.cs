@@ -56,16 +56,6 @@ internal struct Binding : PendingAction
     internal static Binding Box<T, Action>(uint delivery, T value)
         where Action : struct, PendingAction => new(delivery, new Frame<T, Action>(value), true);
 
-    // Stays proves the prior lifetime ended before this construction.
-    internal static Binding Local<T, Action>(uint target, ref Frame? slot, T value)
-        where Action : struct, PendingAction
-    {
-        var cell = (Frame<T, Action>)(slot ??= new Frame<T, Action>(default!));
-        cell.Value = value;
-        cell.Next = 0;
-        return new(target, cell, true);
-    }
-
     internal T Consume<T>()
     {
         ref T slot = ref Data<T>();
@@ -93,12 +83,6 @@ internal struct Binding : PendingAction
         var old = this;
         this = default;
         return old;
-    }
-
-    internal void Set(Binding value)
-    {
-        End();
-        this = value;
     }
 
     internal void End()

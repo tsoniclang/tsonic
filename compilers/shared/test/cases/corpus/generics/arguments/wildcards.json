@@ -36,17 +36,76 @@
         { "name": "recognition-follows-resolved-operation-through-1", "accepted": true },
         {
           "name": "recognition-follows-resolved-operation-through-2",
-          "refused": [{ "code": "BIND02", "at": "_", "start": 60, "end": 61, "related": [] }]
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<Pair<_,string>>",
+              "start": 54,
+              "end": 70,
+              "expected": 0,
+              "actual": 1,
+              "related": [
+                {
+                  "at": "is",
+                  "start": 52,
+                  "end": 54
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "recognition-follows-resolved-operation-through-3",
-          "refused": [{ "code": "BIND02", "at": "_", "start": 66, "end": 67, "related": [] }]
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<Pair<_,string>>",
+              "start": 60,
+              "end": 76,
+              "expected": 0,
+              "actual": 1,
+              "related": [
+                {
+                  "at": "is",
+                  "start": 27,
+                  "end": 29
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "recognition-follows-resolved-operation-through-4",
-          "refused": [{ "code": "BIND02", "at": "_", "start": 57, "end": 58, "related": [] }]
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<Pair<_,string>>",
+              "start": 51,
+              "end": 67,
+              "expected": 0,
+              "actual": 1,
+              "related": [
+                {
+                  "at": "is",
+                  "start": 49,
+                  "end": 51
+                }
+              ]
+            }
+          ]
         },
-        { "name": "recognition-follows-resolved-operation-through-5", "refused": [{ "code": "BIND02", "at": "_", "start": 32, "end": 33 }] },
+        {
+          "name": "recognition-follows-resolved-operation-through-5",
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "Pair<_,string>",
+              "start": 27,
+              "end": 41,
+              "related": []
+            }
+          ]
+        },
         {
           "name": "recognition-resolved-operation-shadow-output", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [true], "gives": 7 }, { "call": "run", "with": [false], "gives": 8 }]

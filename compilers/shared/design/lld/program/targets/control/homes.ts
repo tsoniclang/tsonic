@@ -1,0 +1,184 @@
+/** [lld]
+ * Owns: Binding homes, slot state, traversal counters and cleanup storage for one selected body.
+ * Compute requirements from verified operations, supports, releases and frames once.
+ * Distinguish proof slots from actual producers. Preserve the slot identities used by cleanup.
+ * Excludes: Choosing expression access or a native layout.
+ */
+
+import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
+import type { Fillers } from "../../../core/bodies/fillers.js";
+import type { Support } from "../../../core/bodies/release.js";
+import type { Transfers } from "../selection/transfers.js";
+import type { Id } from "../../../base/identity/id.js";
+import type { Verified, Use } from "../../../core/bodies/verified.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { BindingRef, BodyStamp, ScopeRef } from "../../../core/bodies/structure.js";
+import type { Program } from "../../rows/program.js";
+import type { Slot, SlotId } from "../../../core/storage/slot.js";
+import type { borrow, mut, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Facts } from "../selection/facts.js";
+import type { Outline } from "../../rows/outline.js";
+import type { Initializations } from "./exits.js";
+
+/** [lld]
+ * One row per verified slot. Combine selected loan writes with captures,
+ * conditional presence, live parts, use counts and support across pauses.
+ * Each dependent selector or backing is also a demand. Keep the rights
+ * at their source slot. Also attach the whole loan rights of a verified
+ * transfer to its local destination. A choice between two loans supplies
+ * both alternatives even when the destination is never read. Exclude
+ * transfers into parts, owned values and rights for nested parts.
+ * Mark the backing of a result as escaping.
+ */
+export class SlotState {
+    /** [lld]
+     * A closure holds a loan of the binding. Owned capture inputs count
+     * their read or move at acquisition and do not share the source.
+     * A later owned capture cannot erase another closure's loan.
+     */
+    captured: boolean;
+    changed: boolean;
+    conditional: boolean;
+    partial: boolean;
+    /** [lld]
+     * Mark an owned CaptureSlot on a verified consuming Take of its
+     * whole occupant. Include both a direct slot and its unprojected
+     * place. Exclude reads, loans, writes, cleanup and proper parts.
+     */
+    takesWholeCapture: boolean;
+    /** [lld]
+     * Prove read-only use of an incoming receiver or parameter during
+     * the existing walk of reachable verified uses. Include projections,
+     * supporting loans, entry transfers, failure and cleanup. Allow plain
+     * reads and comparisons of their values. A detached scalar field
+     * copy is a read even when the scalar is returned. Do not treat
+     * a loan, a whole input copy or a non-scalar part as detached.
+     * A write to any part, a move, a stored or returned input, capture,
+     * address identity or transfer to an unproved consumer rules out
+     * the proof. A separate owned entry home does not establish read-only
+     * use. Do not infer the answer from the passing mode or absence of
+     * whole replacement.
+     */
+    readOnlyInput: boolean;
+    suspended: boolean;
+    advance: SlotId | null;
+    escapes: boolean;
+    written: boolean;
+    rights: List<Support>;
+    demands: uint32;
+    backing: boolean;
+
+    constructor() {
+        design();
+    }
+
+    /** [lld]
+     * Require one demand with no competing right, backing, conditional
+     * presence, partial use, capture, escape or suspension. This only
+     * admits the interval proof. It does not establish the consumer.
+     */
+    direct(): boolean {
+        design();
+    }
+}
+
+/** [lld] Preserve the order of structure bindings followed by proof-only slots. */
+export class Homes {
+    /** [lld] Proof slot of each non-synthetic binding. */
+    readonly slots: Uint32Vector;
+    /** [lld] One-based scope reference for each proof scope. */
+    readonly scopes: Uint32Vector;
+    /** [lld] Direct completion ownership shared by departures and cleanup. */
+    readonly initial: Initializations;
+    /** [lld] Number of verified value uses of each slot, excluding puts. */
+    readonly consumers: Uint32Vector;
+    /** [lld] One operation order for cleanup supplies, reads, handoffs and updates. */
+    readonly outline: Outline;
+
+    /** [lld]
+     * Obtain the verified body by number from this selection and use
+     * the program's closed types to distinguish detached scalar reads.
+     * Index scope and slot identities once, rejecting duplicate locals.
+     * Close frame requirements before deciding which installs may use a computed value.
+     * For each suspended traversal retain its checked element index or lowered scalar
+     * counter, marking that counter suspended and written before testing any supply.
+     */
+    constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
+        design();
+    }
+
+    /** [lld]
+     * For a stable borrowed copy, require an uncaptured slot and a
+     * direct synchronous body whose result cannot extend the loan.
+     * Callers establish source stability through handoff and exclude
+     * retention by the verified use.
+     */
+    localInput(program: Program, selected: Facts, code: Verified, source: OperationId, site: OperationId): boolean {
+        design();
+    }
+
+    /** [lld] Read the closed facts at this slot in the indexed body. */
+    /** [lld]
+     * Require a unique use of each supporting slot outside repeated
+     * activations, with no pending right, escape or suspended reference.
+     */
+    lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {
+        design();
+    }
+
+    state(slot: SlotId): borrow<SlotState, this> {
+        design();
+    }
+
+    /** [lld] A release or installation needs this slot and no structural producer supplies it. */
+    required(position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] This slot has a binding producer, including a separate installation or a frame delivery. */
+    supplied(slot: SlotId): boolean {
+        design();
+    }
+
+    /** [lld]
+     * A separate installation can consume its own computed value only for
+     * a single-use temporary with no capture, suspension or backing duty.
+     * Require the verified maker and write, in order at the same occurrence
+     * or joined at the child's exact acquisition point.
+     * For Store.value also admit the exact child of an unconditional
+     * store with no previous operand. Its only consumer must be the
+     * checked write. Prove the interval from the maker to that write.
+     * Require every reached replacement route to start with its Install,
+     * with no end, selection or other work before it. Preserve the named
+     * source on all routes if any one needs it, including after a failed end.
+     */
+    computed(write: OperationId): boolean {
+        design();
+    }
+
+    /** [lld]
+     * Account for selected transfers exactly as for destructive loads.
+     * An input must own its value and moving a field leaves a partial owner.
+     */
+    transferred(this: mut<Homes>, transfers: Transfers): void {
+        design();
+    }
+
+    /** [lld] Stamp the selected binding of this proof slot. */
+    binding(owner: BodyStamp, slot: SlotId): BindingRef {
+        design();
+    }
+
+    /** [lld] Require the enclosing scope of the slot in this selection. */
+    scope(owner: BodyStamp, slot: Slot): ScopeRef {
+        design();
+    }
+
+    /** [lld] The counter paired with this live source, if any, in the same body. */
+    progress(source: BindingRef): BindingRef | null {
+        design();
+    }
+}

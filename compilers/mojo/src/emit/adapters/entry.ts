@@ -1,9 +1,7 @@
-// LLD 10. Executor.enter consumes a zero-input job. The native receiver
-// lends itself to invoke, including while the job's captures are retired.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { Error, move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure } from "../../runtime/catalog.js";
@@ -15,9 +13,12 @@ import { Evaluate, Protect, type Statement } from "../../tree/statement.js";
 import { conventionEnd, conventionRead, Outcome, Parameter } from "../../tree/type.js";
 import { type ExpressionId, invoke1, member, method0, method1, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { fieldEnding } from "../releases/ending.js";
+import { fieldEnding, takenField } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
 import { changesLoans, readsLoans, valueType } from "../types/typing.js";
+
+// LLD 10. Executor.enter consumes a zero-input job. The native receiver
+// lends itself to invoke, including while the job's captures are retired.
 
 function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method {
     const name = link.tree.bindings.add(new Binding("executor"));
@@ -25,30 +26,35 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
     let parameters = new IdList<Parameter>();
     parameters.append(link.tree.parameters.add(new Parameter(conventionRead, name, type)));
     const executor = reference(link.tree, name);
-    const self = link.tree.expressions.add(receiver);
-    const action = member(link.tree, self, "operation");
+    const self = link.tree.addExpression(receiver);
+    const field = member(link.tree, self, "operation");
+    let statements = new IdList<Statement>();
+    // The call of a function that is called once ends its captures itself.
+    const ends = link.layout.releasing.requiresPlan(operation) && !link.program.callableOnce(operation);
+    const action = ends ? takenField(link, operation, field, statements) : field;
     const call = link.layout.valueLooped(operation)
         ? method1(link.tree, action, "call", executor)
         : method0(link.tree, action, "call");
-    let statements = new IdList<Statement>();
-    add(link, statements, new Evaluate(call, true));
-    let body = link.tree.block(statements);
-    if (link.layout.releasing.requiresPlan(operation)) {
+    let calling = new IdList<Statement>();
+    add(link, calling, new Evaluate(call, true));
+    if (ends) {
         const end = fieldEnding(link, operation, action, executor);
         let cleanup = new IdList<Statement>();
         add(link, cleanup, end);
         const last = link.tree.block(cleanup);
-        statements.clear();
-        add(link, statements, new Protect(body, null, last));
-        body = link.tree.block(statements);
+        const called = link.tree.block(calling);
+        add(link, statements, new Protect(called, null, last));
+    } else {
+        statements = move(calling);
     }
+    const body = link.tree.block(statements);
     const args = link.tree.parameters.run(parameters);
     const result = new Outcome(null, link.runtimeType(runtimeFailure));
     return new Method("invoke", conventionEnd, null, new Routine(args, result, body, false, null));
 }
 
 function entryType(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Binding> {
-    const executor = link.layout.selected.driver.executor;
+    const executor = link.layout.selected.facts.driver.executor;
     if (executor === null) {
         throw new Error("A receiver entry needs the selected executor type");
     }

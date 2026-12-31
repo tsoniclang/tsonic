@@ -2,6 +2,10 @@
 
 From the root build the shared compiler with `npm --prefix compilers/shared run build`.
 Run `npm run design -- check`. The tool uses the compiler of the calling checkout.
+The tool reads every file with this built compiler. It first compares the
+sources and the bootstrap of the package with the fingerprint that the build left in `dist/build.json`.
+If they differ, it stops and names the build command. An older
+build reports names that the sources have as missing.
 `npm run design -- generate` creates missing design files from the public
 surface, including private constructors, storage that gives a result its borrowed
 origins and dependencies needed by constants.
@@ -29,13 +33,22 @@ skeleton keep both prefixes so `command/target.ts` can import
 and Git ranges use the same selection. A single path without a folder
 list keeps its existing paths relative to that directory.
 
-Include shared when checking a writer that uses it. Supply
-`--component command cli/command/src cli/command/design/lld` when a
-writer imports the common command. With that component present,
-`@command/project/answer` resolves to `project/answer.ts` in command.
-All other `@` paths still resolve in shared. Apply this choice to
-source, design, restrictions and each revision of a Git range. A missing
-module in the selected component is an error.
+For a grouped writer at `compilers/{js,csharp,rust,mojo}`, a check includes
+the adjacent shared design and command interface as dependencies. Compare
+only the requested components. An explicit shared or command component always
+takes precedence and a missing module fails. Resolve `@command/project/answer`
+to `project/answer.ts` in command and the remaining `@` paths in shared.
+Use the command skeleton when maintained. Where the common command has only
+a prose design, derive its dependency surface in memory with the same
+declaration selection as generation. This does not check the command against
+a design. Never synthesize the writer or shared designs. For other layouts,
+supply dependencies with explicit `--component` arguments.
+
+Resolve relative imports of native host replacements at their build location.
+Another host replacement takes priority. A shared platform sibling such as
+`platform/text.ts` keeps its original declaration identity. Do not expose
+platform siblings to ordinary writer modules. Use the same resolution for
+signatures and compilation, in the working tree and at each Git revision.
 
 `check` reads the working files. With `--range BASE..HEAD` it reads committed
 trees from Git, without changing the checkout. An error names the file,
@@ -124,7 +137,10 @@ refused tree with another parser's statements.
 
 Within each matched declaration and block, find the retained statements and
 ordinary comments in order. Extra implementation steps are allowed. Only
-the standalone statement `design();` stands for omitted work. A kept
+the standalone statement `design();` stands for omitted work. Resolve the
+stub against the root of the complete component, preserving the source folder
+prefixes even when checking just one nested writer declaration. A local
+function of the same name remains a real step. A kept
 `close();` after `flush();` passes with logging between. Reversing them or
 moving the comment on the close into a conditional fails.
 
@@ -158,6 +174,12 @@ cell grants no other folder. The longest matching row owns each file.
 Imports within a folder are free. Check private files and re-exports too.
 In shared, `@folder/file` refers to a shared module. In a writer it crosses
 the component boundary.
+The build supplies the writer's formatting module at `src/platform/format.ts`
+(`platform/format.ts` relative to a standalone source root). Resolve the
+relative request from its importer. Only this exact missing writer module
+is external to the folder table. A local file at that path follows the
+usual grant checks and takes precedence in design compilation. A supplied
+formatter cannot justify a grant to the whole source root.
 With a row granting `verify` access to `flow`, an import from `flow` passes.
 An import from `lowering`, a row naming a nonexistent folder or a grant
 that no import uses fails.

@@ -1,0 +1,202 @@
+/** [lld]
+ * Owns: Native forms for selected types, loans and ends.
+ * Excludes: Inferring source obligations from uses or walking a body.
+ */
+
+import { design } from "../../design.js";
+import { type Requirement } from "@core/storage/layout";
+import type { Selection } from "@program/targets/control/select";
+import type { ClosureId, InstanceId } from "@core/storage/key";
+import { pointer, viewAddress } from "./loan.js";
+import { Boxes } from "./box.js";
+import type { Mark } from "../tree/attribute.js";
+import { type FieldName, FieldNames, type StructNames } from "./class.js";
+import { type List } from "@platform/list";
+import { Id } from "@base/identity/id";
+import { type borrow, type ImplicitlyCopyable, type mut, type origins, type owned, type uint32 } from "@platform/core";
+import { Environments } from "./environment.js";
+import { ArrowForm } from "../tree/type.js";
+import { type PassingMode, type TypeId } from "@types/rows/type-rows";
+import { type Uint32Vector } from "@base/identity/uint32-vector";
+import type { Program } from "@program/rows/program";
+import { Releasing } from "@program/targets/releasing";
+import type { RoutineName } from "../tree/routine.js";
+
+export class RoutineNames {
+    constructor(count: uint32, closures: uint32) {
+        design();
+    }
+    place(this: mut<RoutineNames>, id: ClosureId, path: string): void {
+        design();
+    }
+    closure(id: ClosureId): string {
+        design();
+    }
+    add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
+        design();
+    }
+    at(id: InstanceId): RoutineName {
+        design();
+    }
+}
+
+export class ItemNames {
+    readonly structs: StructNames;
+    readonly routines: RoutineNames;
+
+    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>) {
+        design();
+    }
+}
+
+export class EntryContext {
+    readonly test: boolean;
+    readonly names: ItemNames;
+    constructor(test: boolean, names: owned<ItemNames>) {
+        design();
+    }
+}
+
+export class Layout {
+    /** [lld] For the lifetimes of a struct and of a signature. */
+    readonly program: borrow<Program, program>;
+    bitwise(type: TypeId): boolean {
+        design();
+    }
+
+    carriesLoan(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Whether the selected Rust storage actually names a lifetime. Shared loan duties remain unchanged. */
+    lifetime(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] How many lifetimes the type names. 0 without a loan. The types inside are counted before the type that holds them. */
+    lifetimeCount(type: TypeId): uint32 {
+        design();
+    }
+    /** [lld] Through its fields, arms and elements, also behind a loan. */
+    containsItself(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] An exclusive reference or a native type inside of it fixes a lifetime, so Rust does not shorten it. */
+    fixesLifetimes(type: TypeId): boolean {
+        design();
+    }
+    independent(type: TypeId): boolean {
+        design();
+    }
+    sliced(type: TypeId): boolean {
+        design();
+    }
+
+    fields: FieldNames;
+    readonly attributes: List<Mark>;
+    readonly boxes: Boxes;
+    readonly test: boolean;
+    lazyConstants: Uint32Vector;
+
+    ends(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Pass the selected executor at release unless the task, the sequence or the asynchronous sequence already owns it from the factory. */
+    releaseExecutor(type: TypeId): string | null {
+        design();
+    }
+
+    requirementExecutor(key: Id<Requirement>): boolean {
+        design();
+    }
+
+    /** [lld] Whether a Rust result of this type keeps a loan up to the end of a match: it carries a loan and has something to
+     * end natively. Asked by emit/expressions/results for the form of a failure. */
+    outlivesArm(type: TypeId): boolean {
+        design();
+    }
+
+    drops(program: Program, type: TypeId): boolean {
+        design();
+    }
+
+    plainArrow(program: Program, type: TypeId): boolean {
+        design();
+    }
+    plainMethod(program: Program, key: Id<Requirement>): boolean {
+        design();
+    }
+    readonly selection: borrow<Selection, selection>;
+    readonly structs: borrow<StructNames, context>;
+    readonly routines: borrow<RoutineNames, context>;
+    environments: Environments;
+    arrow(program: Program, type: TypeId): ArrowForm {
+        design();
+    }
+    /** [lld] Native representation of selected release groups and their effects. */
+    readonly releasing: origins<Releasing, selection>;
+    /** The other union with the same enum, with or without `null`. The type itself without one. */
+    partner(type: TypeId): TypeId {
+        design();
+    }
+
+    constructor(
+        program: Program,
+        attributes: owned<List<Mark>>,
+        context: EntryContext,
+        selection: Selection,
+        fields: owned<List<FieldName>>,
+    ) {
+        design();
+    }
+
+    /** [lld] Apply the rule of the plain types to a loan as this program represents it. A slice needs no address of its own, and a callable value without an environment is a function pointer. */
+    pointer(type: TypeId, mode: PassingMode): boolean {
+        design();
+    }
+
+    /** [lld] Whether a read of the value lends an address. Slices always do. */
+    viewAddress(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] How a task ends a result that nobody claims: 0 nothing to end, 1 it cannot fail, 2 it can fail, 3 it needs the
+     * executor. Called wherever a task starts, a value is yielded or a function starts a task for a table. */
+    releasePolicy(output: TypeId): uint32 {
+        design();
+    }
+}
+
+/** [lld] The names of one field, counted from 1 in the struct. */
+export class FieldLifetimes implements ImplicitlyCopyable {
+    /** [lld] 0 if the field is no loan. */
+    readonly address: uint32;
+    /** [lld] The first name of the content and how many it has. In a loan for reading of a union or a slice it is the name of the address. */
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(address: uint32, first: uint32, count: uint32) {
+        design();
+    }
+}
+
+/** [lld] The type whose struct names the lifetimes: the payload of an optional, otherwise the type itself. */
+export function aggregate(program: Program, type: TypeId): TypeId {
+    design();
+}
+
+/** [lld] How many lifetimes stand inside of a value of this type. 0 without a loan. */
+export function insideCount(program: Program, layout: Layout, type: TypeId): uint32 {
+    design();
+}
+
+/** [lld] Walk the fields in order up to this one. */
+export function fieldLifetimes(program: Program, layout: Layout, type: TypeId, position: uint32): FieldLifetimes {
+    design();
+}
+
+/** [lld] Whether the struct of a type takes over names. False for a native type, a packed class, a type without fields and a type that
+ * contains itself, which have one name. */
+export function namesFields(program: Program, layout: Layout, type: TypeId): boolean {
+    design();
+}

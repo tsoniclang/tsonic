@@ -14,3 +14,14 @@ export function printTypes(
 export function unionLoans(declarations: Struct[]): string {
     design();
 }
+
+/** [lld] Typed CLR union members for disjoint handout-safe arms. Constructors and getters use the same payload fields as direct projections. */
+export function unionMembers(
+    lines: mut<string[]>,
+    name: string,
+    tags: uint32[],
+    fields: string[],
+    nested: boolean,
+): void {
+    design();
+}

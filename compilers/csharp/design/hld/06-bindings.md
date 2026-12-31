@@ -183,7 +183,7 @@ and claim. A fixed system test becomes a constant. A portable target
 uses the checked system branch.
 
 Bind a representation operation only at its checked discriminant and
-closed signature. Require one validated link. Never discover a service
+closed signature. A type argument enters it by its metadata name, a scalar as `System.Int32`. Require one validated link. Never discover a service
 by package path or spelling. Other services, including timers, thread
 entry, file operations and stack capture, are ordinary bodies or native
 links. They introduce no request into selection.
@@ -370,6 +370,49 @@ Keep the compilation digest on that module so a missing declaration
 is diagnosed against the import. A declaration in a sibling file does
 not satisfy that import or extend an installed namespace.
 
+## Struct owners
+
+A struct owner stays inline. ForeignValue<T> in `storage/ForeignValue.cs`
+holds the struct and one bit that says whether the place still owns it.
+A default struct has no agreed meaning in provider code, so a vacant
+place never calls Dispose. No operation creates an object or boxes the struct.
+
+| Source use | Generated argument |
+| --- | --- |
+| owned input | `a0.Value`, then `a0.Detach()` after the last conversion that can fail |
+| `mut` input | `ref a0.Value` |
+| read input | `in a0.Read` |
+| method that changes the struct | `a0.Value.leave()` |
+| readonly method | `a0.Read.held()` |
+| result | `ForeignValue<Grant>.Create(call)` |
+| end | `End()` calls `Dispose` on the stored struct through its type parameter |
+
+A by-value struct parameter takes ownership. A lent input requires a `ref`
+or `in` parameter. A link that would lend by value is refused, because
+the callee would hold a second owner. A lent optional struct owner has
+no CLR form and is refused too. ScopeBody accepts classes only.
+
+There are two sources of ownership, with one rule each for classes and
+structs.
+
+| Source | Evidence in the metadata |
+| --- | --- |
+| The reader infers an owner | The type names Tsonic.Native.Owner directly |
+| The author states `category: "owner"` and `release: "platform"` | The type or one of its base classes implements System.IDisposable |
+
+A stated owner can therefore wrap a type of .NET that nobody can change:
+FileStream, whose base class Stream implements the interface, is held by
+Foreign, and AsyncFlowControl or MemoryHandle stays inline. Dispose is the
+end in both cases. IDisposable alone never makes the reader infer an owner:
+such a type stays a copyable handle until an author states its end.
+
+The reader walks the base classes through the inspected assemblies and
+records the result with the type link, together with the form of the
+type. The writer refuses a stated owner without this evidence with
+CSHARP_LINK, "Grant has an end, and its native type does not implement
+IDisposable." A method of a disposable struct that is not readonly needs a
+`mut` receiver, for stated and for inferred owners alike.
+
 ## Bounded provider signatures
 
 Shared 14 §4 and [part 5a](05a-executor-boundary.md#bounded-native-inputs)
@@ -398,8 +441,12 @@ invokes every join before returning. Borrowed data stays in the checked
 managed owner through the join. No borrowed stack reference enters the
 worker delegate. Do not recover a closure by adjacency.
 
-A provider class directly deriving from the runtime Owner base is a
-noncopyable platform owner with IDisposable cleanup. Use its actual
+A provider class or struct that names Tsonic.Native.Owner directly among
+its interfaces is a noncopyable platform owner. Owner extends
+IDisposable, and Dispose is its end. The inspected source image must
+define that interface. IDisposable alone, an inherited implementation or
+an interface of the same name in another assembly gives no ownership. The reader
+takes the evidence from the interface rows. Use its actual
 reader identity for the class, each generic application and each
 member. Forward the exact payload representation as a generic argument,
 including a type with a release policy. Check every method and owner
@@ -415,7 +462,11 @@ inputs, a handoff and a returned failure.
 ### Stored arguments of a copyable handle
 
 Close a generic source handle over the physical types of all stored
-arguments. A copy aliases the same CLR object and ends no payload.
+arguments. Select this contract by owner before examining record-shaped
+arguments or results for ordinary product conversion. For example, an
+allocation with a record payload returns `&T1` from its accessor.
+Substitute the record for `T1` and preserve the byref marker. Reject
+a mismatched signature without retrying as a product. A copy aliases the same CLR object and ends no payload.
 Emit a constructor as a call with the checked argument list, including
 an empty list. Transfer an owned argument in its selected representation, including
 its cleanup duty. A method returning it by value transfers that duty

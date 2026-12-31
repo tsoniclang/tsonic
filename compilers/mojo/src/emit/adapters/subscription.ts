@@ -1,5 +1,3 @@
-// LLD 05 §5. The package owns registration and turns. The sole native
-// continuation owns its delivery cell and the stop returned by install.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId, InstanceId } from "@core/storage/key";
@@ -43,6 +41,9 @@ import { valueOf } from "../types/receiver.js";
 import { inputForm, loopParameter, origin, pointerTo, valueType } from "../types/typing.js";
 import { missingValue, someValue } from "../values/arm.js";
 import { applied, runtimeCall, runtimeCalls } from "./apply.js";
+
+// LLD 05 §5. The package owns registration and turns. The sole native
+// continuation owns its delivery cell and the stop returned by install.
 
 // Both arities install the same callback and return the same stop type.
 export function inputType(link: Link, install: InstanceId, position: uint32): TypeId {
@@ -91,7 +92,7 @@ function callback(link: mut<Link>, id: ExternalId, type: TypeId, end: boolean): 
         body.append(link.tree.addStatement(new Evaluate(call, true)));
     }
     const binding = entryName(link, end ? "end_delivery_" : "deliver_", id);
-    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.failures.value(type);
+    const raises = end ? link.layout.releasing.throws(type) : link.layout.selected.facts.failures.value(type);
     const failure = raises ? link.runtimeType(runtimeFailure) : null;
     const parameters = link.tree.parameters.run(inputs);
     const statements = link.tree.block(body);
@@ -230,7 +231,7 @@ export function subscribe(
     loop: ExpressionId | null,
     given: IdList<Expression>,
 ): ExpressionId {
-    const install = link.layout.selected.driver.install;
+    const install = link.layout.selected.facts.driver.install;
     if (install === null || loop === null) {
         throw new Error("Selected task suspension lacks its installer or caller executor");
     }

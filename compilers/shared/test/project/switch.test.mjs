@@ -22,7 +22,8 @@ function result(source) {
 }
 
 function check(source) {
-    const { diagnostics, program, limit } = result(header + source);
+    const { diagnostics, assembly, limit } = result(header + source);
+    const program = assembly?.program ?? null;
     return {
         accepted: program !== null && program !== undefined,
         limit: limit?.dimension,

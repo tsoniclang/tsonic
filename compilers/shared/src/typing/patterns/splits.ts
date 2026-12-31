@@ -117,7 +117,7 @@ export class Halving implements ImplicitlyCopyable {
         const row: TypedExpression = rows.expressions.at(id);
         if (
             is<Faulty>(row.meaning) ||
-            !grant.accepts(context, rows, row, reports) ||
+            !grant.accepts(context, rows, id, reports) ||
             !lasting(context, rows, id, reports)
         ) {
             return null;

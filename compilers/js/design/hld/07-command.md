@@ -13,7 +13,7 @@ package folder, even when several paths identify the same installation.
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `main` | the start | everything else |
-| `target` | dispatch of command questions, including delegation of installed Tsonic packages to the shared `command/package/npm.ts` | the answers |
+| `target` | dispatch of command questions, including delegation of installed Tsonic packages to the shared `cli/command/src/package/npm.ts` | the answers |
 | `settings` | `worker` and the call to the shared `readExports` | `output`, which every target has |
 | `describe`, `links` | one call for each word of a step | the form of the answer in JavaScript |
 | `maps` | the text of a source map ([part 9](09-source-maps.md#3-files-of-the-output)) | the mappings |
@@ -28,7 +28,7 @@ For a fixed field of a data class the reader reports the form of the value as `t
 
 ## 2. Settings
 
-Pass `--test` to the emitter. Apply P0 `Bound` in both modes. Keep its failure edge even when omitting an acknowledged check.
+Pass `--test` to the emitter. `BoundCheck.policy` selects Proven, AlwaysCheck or TestOnly. Keep evaluation of both operands in either mode and preserve the selected failure edge when a test is emitted.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ or writes `package.json`.
 
 ## 4. Check and build
 
-Give part 1 empty application choices. For libraries pass ordered `ByName(root, name)` requests or all published `ById` entries when the filter is absent. Report P24’s first issue, including `Repeated`, at its zero-based position or whole request for null.
+Pass `mut<Assembly>` to `emit` and `prepareJavaScript`. Give part 1 empty application choices. For libraries pass ordered `ByName(root, name)` requests or all published `ById` entries when the filter is absent. Report P24’s first issue, including `Repeated`, at its zero-based position or whole request for null.
 
 - `check` finds everything that `build` finds and writes nothing.
 - Both hosts use `read` for requested bindings and `link` for selected sites. Follow explicit and star re-exports for each requested name. Record each file spelling before resolving symlinks. Omit Node built-ins. In `links` pass the input paths to `output.uses` in discovery order. Shared part 21 checks both spellings and real paths.
@@ -80,7 +80,7 @@ The program consists of the frontend, `src`, `command` of `tsonic` and `command`
 | Build | By | Result |
 | --- | --- | --- |
 | the first compiler | the installed release 0.2.0, from the frontend and `src` | a folder in `.temp`. Nothing of it is in the package. |
-| the package, a part of `npm run build` | the first compiler, with `build/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. | `dist/compiler` |
+| the package, a part of `npm run build` | the first compiler, with `build/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. A library has the same package identity as in the command, `name@version:node_modules/name`. | `dist/compiler` |
 | by the command itself, a test | `node build/command-package.mjs FOLDER` writes the same sources as one package, with the exports in `tsonic.json`, and `tsonic-js build` builds it | the same modules as in `dist/compiler`. The build of the package writes no source maps, because the archive has no sources, and it names the native files and the sources of `@tsonic/node-js` from another folder. |
 
 The first build and the self-build use the same checked external metadata, word validation and bindings. For `new Box(x)` use the declaration's constructor role to write `new Box(x)`. Never parse a provider id to tell a method from a constructor.

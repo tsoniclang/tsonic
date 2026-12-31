@@ -1,0 +1,14 @@
+export class Key { n: int32; constructor() { this.n = 2; } }
+export class Permit { private readonly key: borrow<Key>; constructor(k: Key) { this.key = k; } }
+export function enter(k: Key): origins<Permit, k> { return new Permit(k); }
+export class Item { run: origins<() => int32, run>; constructor(run: owned<() => int32>) { this.run = move(run); } }
+export class Rows {
+    items: Item[];
+    constructor(x: owned<Item>) { this.items = [move(x)]; }
+    take(this: mut<Rows>): origins<Item, this> { return this.items.remove(0); }
+}
+export class Data {
+    rows: Rows;
+    constructor(x: owned<Item>) { this.rows = new Rows(move(x)); }
+    empty(): boolean { return this.rows.items.len() === 0; }
+}

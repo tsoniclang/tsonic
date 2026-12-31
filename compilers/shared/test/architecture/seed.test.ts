@@ -345,8 +345,10 @@ test("the inventory sees type edges and re-exports, and refuses dynamic loading"
 
 test("only the checked source contract is exported", async () => {
     const contract = await import("@tsonic/host");
-    const surface = readFileSync("bootstrap/host.d.ts", "utf8");
-    const names = [...surface.matchAll(/^export function (\w+)/gm)].map(match => match[1]);
+    const names = ["host", "inspection"].flatMap(part => {
+        const surface = readFileSync("bootstrap/" + part + ".d.ts", "utf8");
+        return [...surface.matchAll(/^export function (\w+)/gm)].map(match => match[1]);
+    });
     assert.deepEqual(Object.keys(contract).sort(), names.sort());
 
     for (const specifier of [

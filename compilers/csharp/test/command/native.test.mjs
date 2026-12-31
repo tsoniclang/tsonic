@@ -43,8 +43,8 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/Text\.Extend\(ref v\d+, value\);/g)?.length, 2);
-    assert.doesNotMatch(code, /Text\.Extend\(ref v\d+, [\w@]+\.(?:Copy|Take)\(\)\)/);
+    assert.equal(code.match(/Text\.Extend\(ref [\w@.]+, value\);/g)?.length, 2);
+    assert.doesNotMatch(code, /Text\.Extend\(ref [\w@.]+, [\w@]+\.(?:Copy|Take)\(\)\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -228,7 +228,10 @@ test("the installed provider uses its actual file-scoped namespace", () => {
     const lib = join(cwd, "node_modules/provider");
     mkdirSync(join(lib, "src"), { recursive: true });
     const put = (name, value) => writeFileSync(join(lib, name), JSON.stringify(value));
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ dependencies: { provider: "1.0.0" } }));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ dependencies: { "@tsonic/common": "*", provider: "1.0.0" } }),
+    );
     put("package.json", { name: "provider", version: "1.0.0" });
     put("tsonic.json", { name: "sample:", targets: ["csharp"] });
     writeFileSync(
@@ -391,7 +394,7 @@ export declare function rows(): Item[];`,
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
     writeFileSync(part, source.replace("Item[] rows", "Item[] other"));
-    assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*missing public static member/);
+    assert.match(invoke(cwd, "build", 1), /EXTERNAL02 .*No matching static native member for ProviderApi\.rows\./);
     writeFileSync(part, source.replace("Item[] rows", "System.IDisposable[] rows"));
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK.*expected catalog.Item\[\].*found System.IDisposable\[\]/);
 });
@@ -740,7 +743,7 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     // The caller also concatenates a field to form the ticket's text.
-    // Only the reading methods are candidates for spare call inputs.
+    // A reading method passes the field on without acquiring it again.
     const readers = [
         ...code.matchAll(
             /internal (?:static )?(?:readonly )?uint (?:readNative|mutNative|readPlain|mutPlain)(?:_\d+)?\([^]*?\n    \}/g,
@@ -748,10 +751,9 @@ export function main(): void {
     ];
     assert.equal(readers.length, 8);
     for (const [reader] of readers) {
-        assert.match(reader, / = ref @?this\.source(?:\.Value)?;/);
         assert.doesNotMatch(reader, /\.source(?:\.Value)?\.Copy\(\)/);
     }
-    assert.match(code, / = ref @?this\.Data<Ticket(?:_\d+)?>\(\)\.source;/);
+    assert.match(code, / = @?this\.Data<Ticket(?:_\d+)?>\(\)\.source;/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -830,14 +832,14 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/\.MoveNext\(out turn/g)?.length, 3);
-    assert.equal(code.match(/\.Step\(out turn/g)?.length, 3);
-    assert.equal(code.match(/finally \{ if \(!more\d+\) v\d+\.End\(\); \}/g)?.length, 3);
+    assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
+    // A loop with an early exit closes its cursor only while it is open.
+    assert.equal(code.match(/\bv\d+\.End\(\);/g)?.length, 3);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.doesNotMatch(code, /\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length, 1);
-    assert.match(code, /unchecked\(\(long\)\(v\d+ % 2L\)\)/);
-    assert.match(code, /unchecked\(\(long\)\(v\d+ \/ 2L\)\)/);
+    assert.match(code, /yield return \(?n % 2L\)?;/);
+    assert.match(code, /yield return \(?n \/ 2L\)?;/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -859,7 +861,7 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.match(code, /ref readonly Text (v\d+) = ref path\.root;[^;]*return Text\.Equal\([^,]+, \1\);/);
+    assert.match(code, /return Text\.Equal\(dir, path\.root\);/);
     assert.doesNotMatch(code, /path\.root\.Copy\(\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

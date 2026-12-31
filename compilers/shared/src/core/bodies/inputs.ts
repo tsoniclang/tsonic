@@ -201,7 +201,9 @@ function call<S extends InputSink>(out: mut<S>, body: BodyRows, call: Call): voi
     const target = call.target;
     if (is<ValueTarget>(target)) {
         const callee = target.callee;
-        if (is<Id<Slot>>(callee)) {
+        if (target.mode.owned()) {
+            taken(out, callee);
+        } else if (is<Id<Slot>>(callee)) {
             slot(out, callee);
         } else {
             out.constant(callee, false);

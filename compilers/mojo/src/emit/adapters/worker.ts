@@ -1,38 +1,32 @@
-// Part 5 §13. The same consuming job feeds the pool and the dedicated start.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
+import { invoke0, invoke1, invoke2, member, method0, named, reference, take, typeValue } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { ending, fieldEnding, takenField } from "../releases/ending.js";
+import { add } from "../releases/stepped.js";
+import { movedOut } from "../slots/moved.js";
+import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, Handler, Protect, Return, type Statement } from "../../tree/statement.js";
-import { conventionEnd, conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
-import {
-    type ExpressionId,
-    invoke0,
-    invoke1,
-    invoke2,
-    member,
-    method0,
-    named,
-    reference,
-    take,
-    typeValue,
-} from "../frame/expression.js";
-import type { Link } from "../frame/link.js";
-import { movedOut } from "../slots/moved.js";
-import { ending } from "../releases/ending.js";
-import { add } from "../releases/stepped.js";
-import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
+import { Evaluate, Handler, Protect, Return } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
+import { conventionEnd, conventionOwn, Outcome, Parameter } from "../../tree/type.js";
+import type { Type } from "../../tree/type.js";
+
+// Part 5 §13. The same consuming job feeds the pool and the dedicated start.
 
 function field(link: mut<Link>, name: string): ExpressionId {
-    const self = link.tree.expressions.add(receiver);
+    const self = link.tree.addExpression(receiver);
     return member(link.tree, self, name);
 }
 
@@ -41,8 +35,7 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
     let body = new IdList<Statement>();
     if (link.layout.releasing.requiresPlan(operation)) {
         const action = field(link, "operation");
-        const moved = movedOut(link, operation, action);
-        const end = ending(link, operation, moved, null);
+        const end = fieldEnding(link, operation, action, null);
         add(link, body, end);
     }
     if (body.count() === 0) {
@@ -82,9 +75,18 @@ function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: External
     return invoke2(link.tree, make, value, retire);
 }
 
-function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Statement {
-    const action = field(link, "operation");
-    const call = method0(link.tree, action, "call");
+function perform(
+    link: mut<Link>,
+    operation: TypeId,
+    result: Id<Type>,
+    id: ExternalId,
+    statements: mut<IdList<Statement>>,
+): void {
+    const place = field(link, "operation");
+    // The call of a function that is called once ends its captures itself.
+    const ends = link.layout.releasing.requiresPlan(operation) && !link.program.callableOnce(operation);
+    const action = ends ? takenField(link, operation, place, statements) : place;
+    const call = method0(link.tree, action, link.layout.launched(operation) ? launchName : "call");
     const output = link.program.types.resultType(operation);
     const make = typeValue(link.tree, result);
     let body = new IdList<Statement>();
@@ -100,9 +102,8 @@ function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Exter
     add(link, body, new Return(success));
 
     let cleanup = new IdList<Statement>();
-    if (link.layout.releasing.requiresPlan(operation)) {
-        const moved = movedOut(link, operation, action);
-        const release = ending(link, operation, moved, null);
+    if (ends) {
+        const release = fieldEnding(link, operation, action, null);
         add(link, cleanup, release);
     }
     const block = link.tree.block(body);
@@ -116,23 +117,23 @@ function perform(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Exter
     add(link, catchBody, new Return(report));
     const handler = new Handler(failure, link.tree.block(catchBody));
     if (last === null) {
-        return new Protect(block, handler, null);
+        add(link, statements, new Protect(block, handler, null));
+        return;
     }
     let protectedCall = new IdList<Statement>();
     add(link, protectedCall, new Protect(block, null, last));
     const guarded = link.tree.block(protectedCall);
-    return new Protect(guarded, handler, null);
+    add(link, statements, new Protect(guarded, handler, null));
 }
 
 function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Method {
     let body = new IdList<Statement>();
-    if (link.layout.valueLooped(operation)) {
+    if (link.layout.valueLooped(operation) && !link.layout.launched(operation)) {
         throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);
     const report = link.typeOf1(name, result);
-    const invoke = perform(link, operation, report, id);
-    add(link, body, invoke);
+    perform(link, operation, report, id, body);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);
     return new Method("run", conventionEnd, null, new Routine(empty, new Outcome(report, null), block, false, null));
@@ -202,3 +203,6 @@ export function workType(link: mut<Link>, work: ExpressionId): Id<Type> {
     const binding = callee.binding;
     return link.plain(binding);
 }
+
+// The call on a thread of its own, without the executor of a caller.
+export const launchName = "launch";

@@ -2,7 +2,7 @@ import type { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import { rowAt, rowCount } from "@platform/list";
 import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
@@ -10,6 +10,28 @@ import { type Kind, kindSlice, kindUnion } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "./release.js";
 import { absence, dispatched, onlyArm, scalar, scalarUnion } from "./union.js";
+
+// Native class arguments carry their own origins. Only loans declared by
+// this owner add origin parameters to the struct itself.
+export class NativeOrigins implements ImplicitlyCopyable {
+    readonly reads: boolean;
+    readonly changes: boolean;
+
+    constructor(program: Program, type: TypeId) {
+        const layout = program.classLayout(type);
+        let reads = false;
+        let changes = false;
+        if (layout !== null) {
+            for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+                const access = program.field(program.at(layout.fields, i)).content;
+                reads = reads || access.read();
+                changes = changes || access.mutable();
+            }
+        }
+        this.reads = reads;
+        this.changes = changes;
+    }
+}
 
 // What a loan is in Mojo.
 class LoanForm implements ImplicitlyCopyable {
@@ -86,8 +108,8 @@ export class Loans {
     constructor(program: Program, selection: Selection, places: Graph) {
         this.kept = zeros(program.types.count());
         this.cells = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-            const type = rowAt(selection.demand, i).subject;
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const type = rowAt(selection.facts.demand, i).subject;
             if (!is<Id<TypeRow>>(type)) {
                 continue;
             }

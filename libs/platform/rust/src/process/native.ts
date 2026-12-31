@@ -125,7 +125,7 @@ class Attributes {
     }
 }
 
-// One nonrecursive grant guards the plain attributes. No borrow survives leave or reaches final restoration.
+// One nonrecursive grant guards the plain attributes. The loan ends before the grant releases the lock.
 export class TerminalState implements Unsafe<Send>, Unsafe<Sync> {
     private readonly lock: Lock;
     private readonly attributes: UnsafeCell<Attributes>;
@@ -136,15 +136,9 @@ export class TerminalState implements Unsafe<Send>, Unsafe<Sync> {
     }
 
     update(enabled: boolean | null): boolean {
-        if (!this.lock.enter()) {
-            throw new Error("Recursive terminal mode change");
-        }
-        try {
-            // No reference to the attributes survives the held grant.
-            return unsafe(() => access(this.attributes)).update(enabled);
-        } finally {
-            unsafe(() => this.lock.leave());
-        }
+        const grant = this.lock.enter();
+        // The grant stays live through the update and ends on either exit.
+        return unsafe(() => access(this.attributes)).update(enabled);
     }
 }
 

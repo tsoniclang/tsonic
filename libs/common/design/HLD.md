@@ -5,7 +5,9 @@
 An operation has one public owner. Use the language for built-in operations and import a subject for additional behavior. Program services can consume value and delivery modules. Shared implementations sit below both. An HTTP service can accept a live URL without making address parsing depend on the service. Callback registration, synchronous access and task delivery warrant distinct interfaces only where lifetime or behavior differs.
 
 
-The package `@tsonic/globals-native` supplies `js:` from `globals-native`. The package `@tsonic/node-native` supplies `node:` from `node-native`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
+The package `@tsonic/globals-native` supplies `js:` from `libs/modules/js/native`. The package `@tsonic/node-native` supplies `node:` from `libs/modules/node/native`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
+
+For [integer arithmetic](../../../docs/language/VALUES.md#explicit-integer-operations), `common:wrapping` re-exports the public modular operations and supplies a class `Wrapping<T>` for generic arithmetic. An application can define the same exports and class. `common:checked` checks one operation per call and reports a language error. Neither choice changes arithmetic inside argument expressions.
 
 ## Source ownership
 
@@ -46,7 +48,7 @@ The libraries repository also owns `globals-js` and `node-js`. They call Node di
 
 ## Repository layout
 
-Place each provider directly under libs using the unscoped package name. Keep shared runtime and library sources under `common`. Place the design in `common/HLD.md` and `common/LLD.md`. Move each tree intact before adjusting relative paths. Keep the native source check under the repository's test directory.
+Place the `js:` and `node:` providers under `libs/modules`, platform packages under `libs/platform` and public library packages under `libs/packages`. Keep shared runtime and library sources in `libs/common/src` and their [design](LLD.md) in `libs/common/design`. Keep the [native source check](../../test/architecture/native-files.test.mjs) under `libs/test`.
 
 ## Dependency direction
 

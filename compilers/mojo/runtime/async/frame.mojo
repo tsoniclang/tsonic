@@ -13,6 +13,13 @@ from .task import Held
 comptime FrameRef = Pointer[NoneType, MutUnsafeAnyOrigin]
 
 
+trait Leaving(Movable):
+    """A union with a planned release. The plan ends an arm that needs it, so what is left has nothing to end."""
+
+    def leave(deinit self):
+        ...
+
+
 struct Keep[T: Movable](Movable):
     """The storage of a variable that knows whether something is in it. What is left in it ends with it, except a value whose release
     is planned: the generated code takes that out."""
@@ -37,6 +44,12 @@ struct Keep[T: Movable](Movable):
         comptime if conforms_to(Self.T, Movable & Deinitable):
             if self.value:
                 _ = self.value.take().open()
+        elif conforms_to(Self.T, Leaving):
+            if self.value:
+                self.value.take().open().leave()
+        else:
+            self.value^.deinit_assert_empty()
+            self.value = None
 
     @always_inline
     def at(ref self) -> ref[origin_of(self.value.value().value)] Self.T:
@@ -51,6 +64,44 @@ struct Keep[T: Movable](Movable):
     @always_inline
     def take(mut self) -> Self.T:
         return self.value.take().open()
+
+
+struct KeepMaybe[T: Movable](Movable):
+    """The storage of a variable of `T | null` whose release is planned. Its own absence says that nothing is in it."""
+
+    var value: Optional[Self.T]
+
+    @always_inline
+    def __init__(out self):
+        self.value = None
+
+    @always_inline
+    def __deinit__(deinit self):
+        self.value^.deinit_assert_empty()
+
+    @always_inline
+    def there(self) -> Bool:
+        return Bool(self.value)
+
+    @always_inline
+    def empty(mut self):
+        self.value^.deinit_assert_empty()
+        self.value = None
+
+    @always_inline
+    def at(ref self) -> ref[self.value] Optional[Self.T]:
+        return self.value
+
+    @always_inline
+    def fill(mut self, var value: Optional[Self.T]):
+        self.value^.deinit_assert_empty()
+        self.value = value^
+
+    @always_inline
+    def take(mut self) -> Optional[Self.T]:
+        var given = self.value^
+        self.value = None
+        return given^
 
 
 @fieldwise_init
@@ -74,6 +125,7 @@ struct Head(Movable):
     var ended: Bool
     # The body runs only its cleanup.
     var closing: Bool
+    var resume_close: Bool
     # The task or the sequence that this one waits for and owns, and the frame that waits for this one.
     var inner: Optional[Address]
     var waiter: Optional[Address]
@@ -89,12 +141,26 @@ struct Head(Movable):
         self.answered = False
         self.ended = False
         self.closing = False
+        self.resume_close = True
         self.inner = None
         self.waiter = None
         self.wake = None
         self.registration = None
         self.rejecting = False
         self.failure = None
+
+    @always_inline
+    def end_child(mut self) raises Failure:
+        """The close chain took the child. Consume its failure at the selected end."""
+        if self.failure:
+            raise self.failure.take()
+
+
+# What `step` of a frame gives.
+comptime Step = UInt8
+comptime stepwaits = Step(0)
+comptime stepitem = Step(1)
+comptime stepends = Step(2)
 
 
 struct Base[T: Movable](Movable):
@@ -107,12 +173,11 @@ struct Base[T: Movable](Movable):
         self.head = Head()
         self.value = Keep[Self.T]()
 
-
-# What `step` of a frame gives.
-comptime Step = UInt8
-comptime stepwaits = Step(0)
-comptime stepitem = Step(1)
-comptime stepends = Step(2)
+    @always_inline
+    def completed(mut self, var value: Self.T) -> Step:
+        """Publish the owned result before reporting completion to the poller."""
+        self.value.fill(value^)
+        return stepends
 
 
 trait Unopened(Movable):
@@ -139,6 +204,10 @@ trait Suspended(Deinitable, Movable):
 
     def step(mut self, loop: Self.StepInput) raises Failure -> Step:
         ...
+
+    def close(mut self, loop: Self.StepInput) raises Failure:
+        """Run a common terminal suffix once, after either step or child failure."""
+        pass
 
     def drop(mut self, loop: Self.Executor) raises Failure:
         """The release of a result or an item that nobody took, if it is planned."""
@@ -232,15 +301,34 @@ def runframe[F: Suspended](home: FrameRef, loop: F.StepInput):
     """Run one step. Only the owner poll resumes a waiting parent."""
     var at = home.unsafe_origin_cast[MutUntrackedOrigin]()
     ref head = headat(at)
+    ref frame = placeat[F](at)
+    var terminal = True
     try:
-        var found = placeat[F](at).step(loop)
-        if found == stepwaits:
-            return
-        head.ended = found == stepends
+        try:
+            var found = frame.step(loop)
+            terminal = found == stepends
+            if found == stepwaits:
+                return
+        finally:
+            if terminal:
+                frame.close(loop)
+        head.ended = terminal
     except failure:
         head.failure = failure^
         head.ended = True
     head.answered = True
+
+
+def _close_open[F: Suspended](at: Address, loop: F.StepInput) raises Failure:
+    ref head = headat(at)
+    ref frame = placeat[F](at)
+    try:
+        if head.resume_close:
+            if frame.step(loop) != stepends:
+                abort("a defect of the compiler: a pause during close")
+        head.end_child()
+    finally:
+        frame.close(loop)
 
 
 def closeframe[F: Suspended](home: FrameRef, loop: F.Executor) raises Failure:
@@ -250,19 +338,14 @@ def closeframe[F: Suspended](home: FrameRef, loop: F.Executor) raises Failure:
     ref frame = placeat[F](at)
     try:
         if head.ended:
-            if head.answered and not head.failure:
+            if head.answered:
                 frame.drop(loop)
         else:
-            var found: Step
             comptime if F.StepInput == NoneType:
                 var empty: NoneType = None
-                found = frame.step(rebind[F.StepInput](empty))
+                _close_open[F](at, rebind[F.StepInput](empty))
             else:
-                found = frame.step(rebind[F.StepInput](loop))
-            if found != stepends:
-                abort("a defect of the compiler: a pause during close")
-            if head.failure:
-                raise head.failure.take()
+                _close_open[F](at, rebind[F.StepInput](loop))
     finally:
         # A refused retained start keeps just its outer allocation for the failure.
         if not head.rejecting:
@@ -368,11 +451,16 @@ def taketask[E: AnyType, //, T: Movable, F: Deinitable & Movable = NoneType](
 ) raises Failure -> T:
     """The result of a task that has ended. The task is gone."""
     ref base = placeat[Base[T]](at)
-    base.head.answered = False
     if base.head.failure:
         var failure = base.head.failure.take()
-        freeended[F](at, loop, close)
+        if base.value.there():
+            # The task computed a result before terminal cleanup failed.
+            close(at, loop)
+        else:
+            base.head.answered = False
+            freeended[F](at, loop, close)
         raise failure^
+    base.head.answered = False
     var value = base.value.take()
     freeended[F](at, loop, close)
     return value^
@@ -383,6 +471,8 @@ def received[E: AnyType, //, T: Movable, F: Deinitable & Movable = NoneType](
     mut head: Head, loop: E, close: CloseFrame[E],
 ) raises Failure -> T:
     # Completion transfers the pending task once.
+    head.state = 0
+    head.resume_close = True
     return taketask[T, F](head.inner.take(), loop, close)
 
 
@@ -436,12 +526,50 @@ struct Task[T: Movable](Movable, not Deinitable else "a defect of the compiler: 
             _reject(self.at, loop, close, failure^)
         return self.at
 
+    @always_inline
+    def attach[E: AnyType](
+        deinit self, mut head: Head, state: UInt32, loop: E, close: CloseFrame[E], resume_close: Bool = False,
+    ) -> Bool:
+        """Attach one task and keep its selected cancellation convention until delivery."""
+        head.inner = self^.takeover(loop, close)
+        head.resume_close = resume_close
+        return waits(head, state)
+
     def refused[E: AnyType](deinit self, loop: E, close: CloseFrame[E], var failure: Failure) -> Self:
         _reject(self.at, loop, close, failure^)
         return Self(self.at)
 
     def release[E: AnyType](deinit self, loop: E, close: CloseFrame[E]) raises Failure:
         endframe(self.at, loop, close)
+
+
+@always_inline
+def ready_task[T: Movable](var value: T, number: UInt32) -> Task[T]:
+    """A task with no suspension retains only its completed answer."""
+    var answer = Base[T]()
+    answer.value.fill(value^)
+    answer.head.ended = True
+    answer.head.answered = True
+    return Task[T](makeframe(answer^, number))
+
+
+@always_inline
+def failed_task[T: Movable](var failure: Failure, number: UInt32) -> Task[T]:
+    var answer = Base[T]()
+    answer.head.failure = failure^
+    answer.head.ended = True
+    answer.head.answered = True
+    return Task[T](makeframe(answer^, number))
+
+
+@always_inline
+def start_task[F: Suspended, //, T: Movable](
+    var frame: F, number: UInt32, loop: F.StepInput,
+) -> Task[T]:
+    """Install a complete activation before exposing its address to the eager step."""
+    var at = makeframe(frame^, number)
+    runframe[F](at, loop)
+    return Task[T](at)
 
 
 struct AsyncSequence[T: Movable](Movable, not Deinitable else "a defect of the compiler: a sequence that is not closed"):
@@ -622,9 +750,10 @@ def _retire[E: AnyType, W: Movable, S: Movable](at: Address, loop: E, cancel: Bo
 
 def _revoke[E: AnyType](at: Address, loop: E, cancel: Bool) raises Failure:
     ref head = headat(at)
+    # A direct owner can install a wake without a package registration.
+    head.wake = None
     if not head.registration:
         return
-    head.wake = None
     var storage = head.registration.take()
     try:
         ref registration = placeat[_Registration[E]](storage.at)

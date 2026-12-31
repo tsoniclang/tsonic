@@ -1,0 +1,23 @@
+/** [lld]
+ * Owns: Choose the form under the checked access and support.
+ * Excludes: Inferring source obligations from uses or walking a body.
+ */
+
+import { design } from "../../design.js";
+import { type PassingMode, type TypeId } from "@types/rows/type-rows";
+import type { ResultMode } from "@types/rows/origins";
+import type { Program } from "@program/rows/program";
+
+/** [lld] The way a callable value hands over its result. */
+export function resultPassing(access: ResultMode): PassingMode {
+    design();
+}
+
+export function pointer(program: Program, type: TypeId, mode: PassingMode): boolean {
+    design();
+}
+
+/** [lld] Whether a read union or sliced interface contains a native pointer in any selected alternative. */
+export function viewAddress(program: Program, type: TypeId): boolean {
+    design();
+}

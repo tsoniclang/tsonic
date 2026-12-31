@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runClient } from "../support/build.mjs";
+import { heap, runClient } from "../support/build.mjs";
 import { checkClient, emit } from "./source.mjs";
 
 test("a Rust caller can distinguish direct tasks, returned task owners and plain results", () => {
@@ -23,13 +23,13 @@ fn main() {
     assert_eq!(library::plain(), 2);
     let executor = &library::case_driver::Executor;
     let ready = library::tsonic_driver::independent(library::work().unwrap(), executor).unwrap();
-    let ready = ready.retain(true, |_, _, _| panic!("ready registration")).unwrap();
+    let ready = ready.independent(|_, _, _| panic!("ready registration")).unwrap();
     ready.close().unwrap();
     let declined = tsonic_runtime::task::subscription(|_| Ok(Box::new(|live| {
         assert!(live);
         Err(tsonic_runtime::fault::bounds("close after refusal"))
     }))).unwrap();
-    let failure = declined.retain(true, |_, _, independent| {
+    let failure = declined.independent(|_, _, independent| {
         assert!(independent);
         Err(tsonic_runtime::fault::bounds("refuse"))
     });
@@ -51,7 +51,7 @@ fn main() {
     library::later().release().unwrap();
     library::case_driver::finish(async {
         assert!(matches!(library::work()?.wait().await, Delivered(4)));
-        let task = unsafe { library::later().transfer() };
+        let task = library::later().transfer();
         assert!(matches!(task.wait().await, Delivered(4)));
         Ok(())
     }).unwrap();
@@ -105,7 +105,7 @@ fn main() {
                 if fail { Failed(tsonic_runtime::fault::bounds("child")) } else { Delivered(5) }
             }, |_| Ok(()))?;
             let parent = library::run(Owned::new(child, TryRelease::try_release), &library::case_driver::Executor)${arrow ? "" : "?"};
-            let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
+            let task = ${arrow ? "parent.transfer()" : "parent"};
             let answer = task.wait().await;
             assert!(matches!(answer, Delivered(n) if n == (if fail { 3 } else { 7 })));
         }
@@ -124,14 +124,14 @@ export function run(): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /call: \|_env\| tsonic_runtime::task::started\(closure_\d+\(\), /);
+    assert.match(text, /let work = [\w:]+closure_\d+;\s*return tsonic_runtime::task::started\(work\(\), /);
     runClient(
         project,
         `
 fn main() {
     library::run().release().unwrap();
     library::case_driver::finish(async {
-        let task = unsafe { library::run().transfer() };
+        let task = library::run().transfer();
         let failure = task.wait().await;
         assert!(matches!(failure, tsonic_runtime::task::Delivery::Failed(e) if e.message().as_str() == "inside"));
         Ok(())
@@ -182,5 +182,75 @@ export async function expression(): Task<int32> { return await fail(); }`);
         use tsonic_runtime::task::Delivery::Failed;
         assert!(matches!(library::statement(&library::case_driver::Executor)?.wait().await, Failed(_)));
         assert!(matches!(library::expression(&library::case_driver::Executor)?.wait().await, Failed(_)));`,
+    );
+});
+
+test("a public result whose release starts a task keeps the executor of its entry", () => {
+    const { project, diagnostic } = emit(
+        `
+import { drop } from "lang:classes";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+type Log = Arc<Atomic<int32>>;
+async function ready(): Task<void> {}
+async function turn(before: owned<Task<void>>): Task<void> { await move(before); }
+export class Holder {
+    n: int32;
+    log: Log;
+    constructor(n: int32, log: owned<Log>) { this.n = n; this.log = move(log); }
+    @drop end(this: mut<Holder>): void { this.log.value.fetchAdd(1); const task = turn(ready()); }
+}
+async function make(n: int32, log: owned<Log>): Task<Holder> { return new Holder(n, move(log)); }
+async function outer(n: int32, log: owned<Log>): Task<Task<Holder>> { return make(n, move(log)); }
+export function log(): Log { return new Arc<Atomic<int32>>(new Atomic<int32>(0)); }
+export function ended(log: Log): int32 { return log.value.load(); }
+export function plain(n: int32, log: Log): Holder { return new Holder(n, log.clone()); }
+export function now(n: int32, log: Log): Task<Holder> { return make(n, log.clone()); }
+export function nested(n: int32, log: Log): Task<Task<Holder>> { return outer(n, log.clone()); }
+export async function later(n: int32, log: Log): Task<Holder> { return new Holder(n, log.clone()); }
+export function pass(holder: owned<Holder>): Holder { return move(holder); }
+export function eat(holder: owned<Holder>): int32 { return holder.n; }`,
+    );
+    assert.equal(diagnostic, null);
+    runClient(
+        project,
+        `
+${heap.split("\n")[0]}
+use tsonic_runtime::task::Delivery::Delivered;
+fn owners() {
+    use library::*;
+    let executor = &case_driver::Executor;
+    let log = log().unwrap();
+    let log = log.get();
+    drop(plain(1, log, executor).unwrap());
+    assert_eq!(ended(log), 1);
+    drop(now(2, log, executor).unwrap());
+    assert_eq!(ended(log), 2);
+    drop(nested(3, log, executor).unwrap());
+    assert_eq!(ended(log), 3);
+    drop(later(4, log, executor).unwrap());
+    assert_eq!(ended(log), 4);
+    pass(plain(5, log, executor).unwrap(), executor).release().unwrap();
+    assert_eq!(eat(plain(6, log, executor).unwrap(), executor).unwrap(), 6);
+    assert_eq!(ended(log), 6);
+    case_driver::finish(async {
+        let Delivered(first) = nested(7, log, executor)?.transfer().wait().await else { panic!() };
+        let Delivered(holder) = first.wait().await else { panic!() };
+        assert_eq!(ended(log), 6);
+        assert_eq!(eat(tsonic_runtime::OwnedWith::new(holder, executor.clone()), executor)?, 7);
+        let Delivered(holder) = later(8, log, executor)?.wait().await else { panic!() };
+        assert_eq!(ended(log), 7);
+        drop(holder);
+        assert_eq!(ended(log), 8);
+        let Delivered(holder) = later(9, log, executor)?.wait().await else { panic!() };
+        assert_eq!(eat(holder, executor)?, 9);
+        Ok(())
+    }).unwrap();
+    assert_eq!(ended(log), 9);
+}
+fn main() {
+    owners();
+    heap::measure(owners);
+}`,
     );
 });

@@ -1,3 +1,4 @@
+import { wrappingSubtract } from "lang:arithmetic";
 // Little-endian words. A single extra word holds the carry of each step.
 export class Natural {
     private words: uint32[];
@@ -108,7 +109,7 @@ export class Natural {
                 debt += uint64(other.words[i]);
             }
             const value = uint64(this.words[i]);
-            this.words[i] = uint32(value - debt);
+            this.words[i] = uint32(wrappingSubtract(value, debt));
             debt = value < debt ? 1 : 0;
         }
         while (this.words.len() !== 0 && this.words[this.words.len() - 1] === 0) {

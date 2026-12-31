@@ -1,8 +1,7 @@
 // The commands. A backend gives its target, and its `main` ends with the code that comes back.
 import { checkSource, programModules } from "@index";
-import type { SourceSite } from "@program/rows/program";
+import type { Assembly, Program, SourceSite } from "@program/rows/program";
 import { type List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
 import type { ModuleRow } from "@public/program";
 import { readFileSync } from "node:fs";
@@ -209,8 +208,11 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         say("Checked 0 modules");
         return done;
     }
-    for (let i: uint32 = 0; i < plan.imports.len() && collecting.findings.none(); i += 1) {
-        collecting.wrapperImport(plan.imports[i], target);
+    // A package that writes nothing starts nothing.
+    for (let i: uint32 = 0; writes && i < plan.imports.len() && collecting.findings.none(); i += 1) {
+        if (plan.imports[i].driver) {
+            collecting.wrapperImport(plan.imports[i], target);
+        }
     }
     if (collecting.findings.none()) {
         collecting.run(target, plan);
@@ -224,7 +226,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     } catch (error) {
         return defect(error.message);
     }
-    if (check.program === null) {
+    if (check.assembly === null) {
         let lines: string[] = [];
         checkLines(lines, check, collecting, target.name());
         complain(lines.join("\n"));
@@ -234,13 +236,13 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         plan.packagePaths(row.instance, row.folder, row.sources());
     }
     if (writes) {
-        return finish(target, check.program, plan, collecting);
+        return finish(target, check.assembly, plan, collecting);
     }
     say(`Checked ${collecting.modules()} modules`);
     return done;
 }
 
-function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting): int32 {
+function finish<T extends Target>(target: mut<T>, assembly: mut<Assembly>, plan: Plan, collecting: Collecting): int32 {
     let archives = new Archives();
     for (const row of collecting.libraries.packages) {
         archives.register(row);
@@ -252,13 +254,13 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     for (const path of collecting.files()) {
         output.uses(path);
     }
-    target.emit(program, plan, output);
+    target.emit(assembly, plan, output);
     const failure = output.failure;
     if (failure !== null) {
         return defect(failure);
     }
     if (output.refusals.len() > 0) {
-        return report(refused(program, output));
+        return report(refused(assembly.program, output));
     }
     const place = shown(plan.output);
     const name = target.name();

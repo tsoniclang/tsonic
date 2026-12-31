@@ -1,9 +1,10 @@
+import type { Dispatch } from "@program/targets/selection/dispatch";
+import { Host } from "@program/targets/control/bodies";
 import type { Layout } from "../../layout/layout.js";
-import type { Environments } from "../../layout/environment.js";
+import { type Environments, environmentName } from "../../layout/environment.js";
 import type { Closure } from "@core/bodies/function";
-import { Arity } from "../../tree/type.js";
+import { Arity, type Type } from "../../tree/type.js";
 import { ClosureCase, FunctionValue } from "../../tree/expression.js";
-import { environmentName } from "../../layout/environment.js";
 import type { ClosureKey } from "@core/storage/key";
 import { invocationEffect } from "../adapters/plain.js";
 import { bodyExecutor, executorReference, valueExecutor } from "../../layout/driver.js";
@@ -11,24 +12,30 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
 import type { borrow, mut, uint32 } from "@platform/core";
-import { readPassing, mutablePassing, ownedPassing, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { lends } from "../../layout/origins.js";
-import { arrowName, supplierTag, arrowPath } from "../../selection/names.js";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { resultPassing } from "../../layout/loan.js";
+import { Lending } from "../../layout/origins.js";
+import { arrowName, arrowPath, supplierTag } from "../../selection/names.js";
 import { Arrow, Supplier } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Type } from "../../tree/type.js";
-import { contentType, type Forms } from "./typing.js";
+import { type Forms, contentType, lentType } from "./typing.js";
 
-export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
+export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolean): boolean {
     let inputs = new IdList<Type>();
+    const origins = forms.program.types.resultBinding(id);
+    const output = forms.program.types.resultType(id);
+    let given = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < forms.program.types.parameterCount(id); i += 1) {
-        const input = forms.program.types.parameterType(id, i);
-        const access = forms.program.types.parameterAccess(id, i);
-        const type = contentType(tree, forms, input, access, lends(forms.program.types.resultBinding(id), false, i));
+        given.append(forms.program.types.parameterType(id, i));
+    }
+    const lending = new Lending(forms.layout, output, origins, given, false);
+    for (let i: uint32 = 0; i < given.count(); i += 1) {
+        const type = contentType(tree, forms, given.at(i), forms.program.types.parameterAccess(id, i), false);
         if (type === null) {
             return false;
         }
-        inputs.append(tree.types.add(type));
+        const lent = lentType(tree, type, lending, lending.input(i));
+        inputs.append(tree.types.add(lent));
     }
     if (valueExecutor(forms.layout.selection, id)) {
         const executor = executorReference(tree, forms.layout);
@@ -37,31 +44,26 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
         }
         inputs.append(tree.types.add(executor));
     }
-    const access = forms.program.types.resultBinding(id).access;
-    const mode = access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
-    const result = contentType(
-        tree,
-        forms,
-        forms.program.types.resultType(id),
-        mode,
-        forms.program.types.resultBinding(id).count() !== 0,
-    );
-    if (result === null) {
+    const mode = resultPassing(forms.program.types.resultBinding(id).access);
+    const bare = contentType(tree, forms, output, mode, false);
+    if (bare === null) {
         return false;
     }
+    const result = origins.count() !== 0 ? lentType(tree, bare, lending, lending.result()) : bare;
     const run = tree.types.run(inputs);
-    const form = forms.layout.arrow(forms.program, id);
+    let form = forms.layout.arrow(forms.program, id);
+    form.bound = form.bound && exposed;
     const group = form.group;
     if (group !== null) {
         tree.queues.group(group, form.executor);
     }
     let suppliers = new IdList<Supplier>();
-    const pairs: borrow<PairIndex> = forms.layout.environments.suppliers;
-    for (let i: uint32 = 0; i < pairs.count(); i += 1) {
-        if (pairs.leftAt(i) !== id.position || form.pointer) {
+    const pairs: borrow<Dispatch> = forms.layout.selection.facts.dispatch;
+    for (let i: uint32 = 0; i < pairs.callableCount(); i += 1) {
+        if (!pairs.seenType(i).same(id)) {
             continue;
         }
-        const from = new Id<TypeRow>(pairs.rightAt(i));
+        const from = pairs.supplierType(i);
         const source = forms.layout.arrow(forms.program, from);
         tree.usage.name(arrowPath(from));
         tree.usage.invoke(arrowPath(from));
@@ -74,6 +76,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
     }
     const cases = tree.suppliers.run(suppliers);
     let row = new Arrow(arrowName(id), run, result, form, cases);
+    row.scoped = given.count() !== 0 && forms.layout.environments.group(given.at(0)) && form.borrowed;
     row.firstCase = tree.closures.count();
     environments(tree, forms, id);
     row.afterCases = tree.closures.count();
@@ -92,12 +95,12 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
             continue;
         }
         const id = new Id<ClosureKey>(names.rightAt(i));
-        const body = layout.selection.bodies.closure(id);
-        if (!records.stored(body) || records.independent(type, body)) {
+        const body = layout.selection.facts.bodies.closure(id);
+        if (!tree.usage.constructs(environmentName(id)) || records.independent(type, body)) {
             continue;
         }
         const closure: borrow<Closure> = forms.program.closure(id);
-        const action = invocationEffect(forms, closure, body);
+        const action = invocationEffect(forms, layout.selection.body(body, new Host()));
         const arity = new Arity(
             closure.signature.inputs.count,
             valueExecutor(layout.selection, type),
@@ -105,8 +108,8 @@ function environments(tree: mut<Tree>, forms: Forms, type: TypeId): void {
         );
         const form = layout.arrow(forms.program, type);
         const entry = new FunctionValue(arrowPath(type), layout.routines.closure(id), arity, action, form);
-        tree.closures.add(
-            new ClosureCase(entry, environmentName(id), records.local(body), records.lifetime(body, true)),
-        );
+        let item = new ClosureCase(entry, environmentName(id), form.group === null, records.lifetime(body, true));
+        item.mutates = records.mutates(id);
+        tree.closures.add(item);
     }
 }

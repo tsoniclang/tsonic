@@ -19,9 +19,12 @@ import {
     issueCALL02,
     issueCALL03,
     issueINDEX01,
+    issueCONST03,
     issueNUM04,
     issueUNSAFE03,
 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
+import { IntegerOverflow } from "../types/domains/arithmetic.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -48,6 +51,7 @@ export class Locations implements ImplicitlyCopyable {
 }
 
 export interface Sites {
+    operation(origin: Origin): Span;
     shift(origin: Origin): Locations;
     index(row: Bound, origin: Origin): Locations;
     // The place of a split or an end of a slice, by its position among the inputs, and the whole call.
@@ -71,6 +75,16 @@ export class Dimensions {
         this.constants = constants;
         this.sites = sites;
         this.site = site;
+    }
+
+    overflow(issue: IntegerOverflow, origin: Origin, reports: mut<Reports>): void {
+        const advice = new Advice(
+            issueCONST03,
+            issue.domain.name(),
+            null,
+            "The integer result does not fit the selected type.",
+        );
+        reports.report(Finding.advised(advice, this.sites.operation(origin), this.site));
     }
 
     shift(count: InvalidShift, origin: Origin, reports: mut<Reports>): void {
@@ -218,12 +232,19 @@ export function checks(
         const op = is<OpenCompute>(written) ? closed(types, map, written) : written;
         if (is<Arithmetic>(op)) {
             const issue = numbers.pair(types, map, op, i);
-            if (issue !== null) {
+            if (is<IntegerOverflow>(issue)) {
+                dimensions.overflow(issue, row.origin, reports);
+                valid = false;
+            } else if (issue !== null) {
                 dimensions.shift(issue, row.origin, reports);
                 valid = false;
             }
         } else if (is<Unary | Convert>(op)) {
-            numbers.single(types, map, op, i);
+            const overflow = numbers.single(types, map, op, i);
+            if (overflow !== null) {
+                dimensions.overflow(overflow, row.origin, reports);
+                valid = false;
+            }
         } else if (is<Copy | Write>(op)) {
             numbers.transferred(types, map, op);
         } else if (is<Call>(op)) {
@@ -257,12 +278,11 @@ export function checks(
         if (!dimensions.called(types, map, numbers, row, reports)) {
             valid = false;
         }
-        // The closed members are asked for a shape later.
         if (!is<Test>(op)) {
             continue;
         }
-        if (op.shape !== null) {
-            continue;
+        if (op.predicate !== null) {
+            throw new Error("Predicate survived selection");
         }
         let arms = new IdList<TypeRow>();
         for (let j: uint32 = 0; j < op.arms.count; j += 1) {

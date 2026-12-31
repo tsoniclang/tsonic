@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Equations between two types, and the solution so far with the source of each
  * Excludes: Choosing the member of a union
+ * Propose only an entire nominal class head of matching kinds and arity after normalization. Fill its
+ * arguments by the ordinary equations. A supplied or claim-determined head takes precedence. Never
+ * abstract some positions, invert an unknown constructor or drop an original equation. An equality
+ * can supply a missing value type when every successful alternative agrees.
  */
 
 import { design } from "../../design.js";
@@ -24,7 +28,7 @@ export class Slot implements ImplicitlyCopyable {
     }
 }
 
-export class UnionEquation implements ImplicitlyCopyable {
+export class InputEquation implements ImplicitlyCopyable {
     readonly pattern: TypeId;
     readonly actual: TypeId;
     readonly site: NodeId;
@@ -37,7 +41,10 @@ export class UnionEquation implements ImplicitlyCopyable {
 export class Slots {
     filled: uint32;
     clash: NodeId | null;
-    unions: List<UnionEquation>;
+    unions: List<InputEquation>;
+    // [lld] Keep abstract applications with their source in each trial.
+    // [lld] Revisit these only in the second choice after direct evidence settles.
+    applications: List<InputEquation>;
 
     constructor(declaration: DeclarationId) {
         design();
@@ -58,7 +65,7 @@ export class Slots {
         design();
     }
 
-    takeUnions(this: mut<Slots>): List<UnionEquation> {
+    takeUnions(this: mut<Slots>): List<InputEquation> {
         design();
     }
 
@@ -91,6 +98,16 @@ export class Equations {
     }
 
     arrow(this: mut<Equations>, context: Context, pattern: TypeId, arrow: NodeId): void {
+        design();
+    }
+
+    proposeHead(
+        this: mut<Equations>,
+        context: mut<Context>,
+        slots: mut<Slots>,
+        equation: InputEquation,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 

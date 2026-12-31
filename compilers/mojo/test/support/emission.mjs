@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import * as api from "@tsonic/mojo";
 import { caseApi, driverSite, linkDriver } from "./adapter.mjs";
 import { linkBoundary, boundaryFiles } from "./boundary.mjs";
-import { targetFiles } from "./target.mjs";
+import { runtimeSite, targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
 
 const load = name => import(new URL("../test/cases/" + name, import.meta.resolve("@tsonic/host/build")));
@@ -26,7 +26,7 @@ function linkAll(options, program) {
     const used = linkBoundary(program, options, linked);
     for (const site of api.externals(program)) {
         const { id, fails, declaringClass, constructs, name, inputs } = site;
-        if (linked.has(id)) {
+        if (linked.has(id) || runtimeSite(site)) {
             continue;
         }
         linked.add(id);
@@ -46,13 +46,13 @@ function linkAll(options, program) {
     return used;
 }
 
-function emitted(program, positions) {
+function emitted(assembly, positions) {
     const options = api.createOptions();
     for (const position of positions) {
         api.selectEntry(options, position);
     }
-    const used = linkAll(options, program);
-    const { project, diagnostic } = api.emitMojo(program, options);
+    const used = linkAll(options, assembly.program);
+    const { project, diagnostic } = api.emitMojo(assembly, options);
     if (diagnostic !== null) {
         return { diagnostic };
     }
@@ -73,20 +73,21 @@ export function projectsOf(content) {
     const ambient = Object.fromEntries(instances.map(instance => [instance, ["lang:all"]]));
     const source = targetFiles(projectOf({ ambient, ...content }));
     const result = api.checkSource(build(caseApi, source)),
-        { program } = result;
-    if (program === null) {
+        { assembly } = result;
+    if (assembly === null) {
         const outcome = outcomeOf(api, result);
         const details = outcome.refused?.map(row => [row.code, row.reason]) ?? outcome;
         throw new Error("The case is refused: " + JSON.stringify(details));
     }
     // An application has its main. A library with no entries must refuse an empty selection.
+    const { program } = assembly;
     const entries = api.programEntries(program);
     const rounds = content.library ? entryGroups(entries, content.accepted) : [[]];
-    if (rounds.length === 0 && emitted(program, []).diagnostic?.code !== "MOJO_EXPORT") {
+    if (rounds.length === 0 && emitted(assembly, []).diagnostic?.code !== "MOJO_EXPORT") {
         throw new Error("A library without an entry is not refused");
     }
     const projects = rounds.map(positions => {
-        const { project, diagnostic } = emitted(program, positions);
+        const { project, diagnostic } = emitted(assembly, positions);
         if (diagnostic !== null) {
             throw new Error(diagnostic.code + " " + diagnostic.message);
         }
@@ -112,8 +113,8 @@ export function projectsOf(content) {
 }
 
 // Hold every export of an uncovered selection. Stand-in links allow emission only.
-export async function* emittedCases(start = "") {
-    for (const { name, content } of [...(await readCases()), ...(await localCases())]) {
+export async function* emittedCases(start = "", choose = rows => rows) {
+    for (const { name, content } of choose([...(await readCases()), ...(await localCases())])) {
         if (content.accepted === undefined || !name.startsWith(start)) {
             continue;
         }

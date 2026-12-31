@@ -344,7 +344,7 @@ export class Workers {
             if (!this.headers.requireThread(syntax, claim, this.reports)) {
                 return this.refuse(supply.transfer, site);
             }
-            rows.requestBound(claim.type, claim.capability);
+            rows.requestBound(slot.type, claim.capability);
         }
         return true;
     }

@@ -1,0 +1,343 @@
+import assert from "node:assert/strict";
+import { readCases } from "../../../cases/read.mjs";
+import { checked, selection } from "../readings.mjs";
+
+function statement(api, body, index) {
+    const root = api.textStatement(body, body.root).kind.value;
+    return api.textStatement(body, root.children[index]);
+}
+
+function immediateStore(api, body, index) {
+    const row = statement(api, body, index);
+    assert.equal(api.variantStatement(row.kind), "Store");
+    const store = row.kind.value;
+    assert.equal(store.value.save, null);
+    const at = row.events.find(event => event.point.phase === store.replace.phase);
+    const key = at.outcomes.value.replacement;
+    for (const projection of [api.textCleanup, api.textFullCleanup]) {
+        const install = projection(body).entries[key.position].install;
+        assert.deepEqual(install.at, store.install);
+        assert.equal(install.source, null);
+    }
+}
+
+function result(api, body) {
+    const returned = statement(api, body, 0).kind.value.value;
+    return api.textExpression(body, returned.expression).kind;
+}
+
+export function directOperands(api) {
+    const source = `
+        class Box {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            half(this: Box): int32 { return this.n; }
+            sum(this: Box): int32 { return this.half() + this.half(); }
+        }
+        export function run(x: int32): int32 {
+            let total: int32 = 1;
+            total = total + x;
+            return new Box(total).sum();
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    immediateStore(api, api.textBody(selected, "run", null), 1);
+    immediateStore(api, api.textMethod(selected, "constructor", null), 0);
+    const body = api.textMethod(selected, "sum", null);
+    const sum = result(api, body);
+    assert.equal(api.variantExpression(sum), "Scalar");
+    const { left, right, compute } = sum.value;
+    assert.notDeepEqual(left.expression, right.expression);
+    for (const operand of [left, right]) {
+        const call = api.textExpression(body, operand.expression);
+        assert.equal(api.variantExpression(call.kind), "Call");
+        assert.equal(operand.save, null);
+        assert.deepEqual(operand.handoff, compute);
+    }
+}
+
+export async function orderedText(api) {
+    const cases = await readCases(["text/templates"]);
+    const { content } = cases.find(row => row.name.endsWith(":saved-sibling"));
+    for (const name of ["run", "nested", "joined", "lentBeforeSave"]) {
+        const body = api.textBody(selection(api, content, name), name, null);
+        const row = body.rows.expressions.find(item => api.variantExpression(item.kind) === "Interpolate");
+        const parts = row.kind.value.parts;
+        const effects = parts.filter(part =>
+            ["Call", "Scalar"].includes(api.variantExpression(body.rows.expressions[part.expression.position].kind)),
+        );
+        assert.equal(effects.length, 2, name);
+        assert.ok(effects[0].save, name);
+        assert.equal(effects[1].save, null, name);
+        if (name === "run" || name === "lentBeforeSave") {
+            assert.deepEqual(
+                parts.map(part => part.save !== null),
+                [true, true, true, false],
+            );
+        }
+    }
+}
+
+// Keep the earlier computation and the later saved read. Give the temporary
+// for the integer computation the incompatible type of the enclosing text.
+export function missingObservation(api) {
+    const text = "`start:${bump(n) + 10}:${n}:${bump(n)}:end`";
+    const source = `
+        function bump(n: mut<int32>): int32 {
+            n += 1;
+            return n;
+        }
+        export function run(): string {
+            let n: int32 = 1;
+            return ${text};
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const body = api.textBody(api.textSelection(assembly, "run"), "run", null);
+    const row = body.rows.expressions.find(item => api.variantExpression(item.kind) === "Interpolate");
+    const parts = row.kind.value.parts;
+    assert.ok(parts[1].save && parts[3].save);
+    const binding = api.entryStructure(assembly).bindings[parts[1].save.position];
+    const slots = api.entryCode(assembly).body.rows.slots.rows;
+    const temporary = slots[binding.slot.position];
+    const result = slots.find(slot => slot.role.value.label === "result");
+    assert.equal(temporary.role.value.label, "temporary");
+    assert.notEqual(temporary.type.position, result.type.position);
+    temporary.type = result.type;
+    const issue = api.publicationIssue(assembly);
+    assert.equal(issue?.reason, "Missing result storage before a saved operand");
+    assert.equal(source.slice(issue.site.start, issue.site.end), text);
+}
+
+export async function earlierOperand(api) {
+    const cases = await readCases(["functions/arguments/operand-order"]);
+    const shapes = {
+        addition: "Scalar",
+        comparison: "Compare",
+        text: "Interpolate",
+        call: "Call",
+        record: "Construct",
+        array: "Construct",
+    };
+    const checked = new Set();
+    for (const { name, content } of cases) {
+        const [place, operation] = name.split(":")[1].split("-");
+        const selected = selection(api, content, "run");
+        const loan = place === "loan";
+        const body = api.textBody(selected, loan ? "observe" : "run", null);
+        const parent = statement(api, body, loan ? 0 : 1).kind.value;
+        const child = shapes[operation] === "Construct" ? parent.initial : parent.value;
+        const row = api.textExpression(body, child.expression).kind;
+        assert.equal(api.variantExpression(row), shapes[operation], name);
+        const value = row.value;
+        const first =
+            operation === "call"
+                ? value.inputs[0]
+                : operation === "text"
+                  ? value.parts[0]
+                  : shapes[operation] === "Construct"
+                    ? value.parts[0].value.value
+                    : value.left;
+        assert.equal(api.variantAccess(first.access), "CopyValue", name);
+        assert.ok(first.save, name);
+        assert.notDeepEqual(first.save, first.place.root.value, name);
+        assert.notDeepEqual(first.observe, first.handoff, name);
+        checked.add(place + "-" + operation);
+    }
+    for (const place of ["local", "field", "element", "loan"]) {
+        for (const operation of Object.keys(shapes)) {
+            assert.ok(checked.has(place + "-" + operation));
+        }
+    }
+}
+
+export function lentOperand(api) {
+    for (const input of ["Path", "owned<Path>"]) {
+        const source = `
+            class Path {
+                n: int32;
+                constructor(n: int32) { this.n = n; }
+                copy(this: Path): Path { return new Path(this.n); }
+            }
+            function open(path: ${input}): int32 { return path.n; }
+            export function run(path: Path): int32 { return open(path.copy()); }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const call = result(api, body);
+        assert.equal(api.variantExpression(call), "Call");
+        const [arg] = call.value.inputs;
+        assert.equal(arg.save === null, input === "owned<Path>", input);
+        if (input === "Path") {
+            assert.deepEqual(arg.save, arg.wholeBacking.root.value);
+        }
+    }
+}
+
+export function strictArguments(api) {
+    const indices = Array.from({ length: 32 }, (_, i) => i);
+    const parameters = indices.map(i => "value" + i + ": owned<int32>").join(", ");
+    const argumentsInOrder = indices.map(i => "piece(" + i + ")").join(", ");
+    const source = `
+        function piece(x: owned<int32>): int32 { return x; }
+        function combine(${parameters}): int32 { return value0; }
+        export function run(): int32 { return combine(${argumentsInOrder}); }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const { inputs } = result(api, body).value;
+    assert.equal(inputs.length, indices.length);
+    for (const i of indices) {
+        const use = inputs[i];
+        assert.equal(api.variantExpression(api.textExpression(body, use.expression).kind), "Call");
+        assert.equal(use.save, null, "piece " + i);
+    }
+}
+
+export function preservedOperand(api) {
+    const source = `import { started } from "./boundary";
+        function* pending(): Sequence<int32> { yield 1; }
+        function next(fail: boolean): int32 {
+            if (fail) { throw new Error("next"); }
+            return 1;
+        }
+        function consume(value: owned<Sequence<int32>>, n: owned<int32>): int32 { return n; }
+        export function run(fail: boolean): int32 { return consume(started(pending()), next(fail)); }
+    `;
+    const selected = selection(api, { library: true, boundary: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const [owner, other] = result(api, body).value.inputs;
+    assert.equal(api.textExpression(body, other.expression).kind.value.target.fails, true);
+    assert.ok(owner.save, "failure of the next argument must end the first");
+}
+
+export async function separatedFields(api) {
+    const cases = await readCases(["loans/access/changed-fields", "ownership/transfers/backing"]);
+    const wanted = new Map([
+        ["tag-after-arms", [1]],
+        ["tag-after-loop", [1]],
+        ["rule-40a-l14", [0]],
+        ["keyed-view-written-key-names-list", [1, 2]],
+        ["keyed-view-out-of-order-fields", [1, 2]],
+    ]);
+    for (const { name, content } of cases) {
+        const id = name.split(":")[1];
+        if (!wanted.has(id)) {
+            continue;
+        }
+        const body = api.textBody(selection(api, content, "run"), "run", null);
+        const sequence = api.textStatement(body, body.root).kind.value;
+        const result = api.textStatement(body, sequence.children.at(-1)).kind.value.value;
+        const kind = api.textExpression(body, result.expression).kind;
+        const uses = id.startsWith("tag-")
+            ? [kind.value.left]
+            : id.startsWith("keyed-")
+              ? [kind.value.parts[6], kind.value.parts[8]]
+              : [result];
+        const fields = wanted.get(id);
+        assert.equal(uses.length, fields.length, name);
+        for (const [n, child] of uses.entries()) {
+            const cut = child.separated;
+            assert.ok(cut, name);
+            assert.equal(cut.index, n, name);
+            assert.deepEqual(cut.point, uses[0].separated.point, name);
+            const node = cut.point.node;
+            const row =
+                api.variantOccurrence(node) === "StatementRef"
+                    ? api.textStatement(body, node.value)
+                    : api.textExpression(body, node.value);
+            const event = row.events[cut.point.phase];
+            assert.deepEqual(event.point, cut.point, name);
+            assert.ok(event.reachable, name);
+            assert.equal(event.separations.length, fields.length, name);
+            const path = event.separations[cut.index];
+            assert.equal(path.path.length, 1, name);
+            assert.equal(api.variantComponent(path.path[0]), "FieldPath", name);
+            assert.equal(path.path[0].value.index, fields[n], name);
+            assert.notDeepEqual(child.observe, cut.point, name);
+        }
+        wanted.delete(id);
+    }
+    assert.equal(wanted.size, 0);
+}
+
+export async function nestedFieldLoans(api) {
+    const cases = await readCases(["ownership/activation/hook-receivers"]);
+    const { content } = cases.find(row => row.name.endsWith(":drop-hook-field-mutation-observable"));
+    const assembly = checked(api, content);
+    const selected = api.textSelection(assembly, "run");
+    assert.equal(api.mutablePart(assembly, selected, "W", 0), "H");
+    assert.equal(api.mutablePart(assembly, selected, "H", 1), "Out");
+    assert.equal(api.mutablePart(assembly, selected, "H", 0), null);
+}
+
+export function foldedDecision(api) {
+    const source = `
+        import { Plain } from "lang:capabilities";
+        import { comptime } from "lang:comptime";
+        function kind<T extends Plain>(): uint8 {
+            return comptime(is<T>(uint8(0))) ? 1 : 0;
+        }
+        export function read(): uint8 { return kind<uint8>() + kind<uint16>(); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    assert.equal(api.publicationIssue(assembly), null);
+    const literals = [];
+    for (let i = 0; i < api.checkedInstances(assembly); i++) {
+        const tree = api.instanceStructure(assembly, i);
+        for (const row of tree.expressions) {
+            const value = row.kind.value;
+            if (value?.constant && value.install) {
+                assert.equal(api.phaseName(row.site.phases[value.install.phase]), "Install");
+                literals.push(value);
+            }
+        }
+    }
+    assert.equal(literals.length, 2);
+    const [first, other] = literals;
+    assert.notDeepEqual(first.constant, other.constant);
+    const saved = first.install.phase;
+    first.install.phase = saved + 1;
+    assert.ok(api.publicationIssue(assembly), "a different installation point");
+    first.install.phase = saved;
+    const original = first.constant;
+    first.constant = other.constant;
+    assert.ok(api.publicationIssue(assembly), "a different folded boolean");
+    first.constant = original;
+    assert.equal(api.publicationIssue(assembly), null);
+}
+
+export function sharedAlternatives(api) {
+    const types = `
+        type Score = { score: int32 };
+        type Player = { first: boolean; score: int32 };
+        function points<T>(x: T): int32 { if (has<Score>(x)) return x.score; return 0; }
+    `;
+    for (const [type, count] of [
+        ["int32", 0],
+        ["Score | null", 1],
+        ["Score | Player | null", 2],
+    ]) {
+        const source = types + `export function read(x: ${type}): int32 { return points<${type}>(x); }`;
+        const selected = selection(api, { library: true, source }, "read");
+        const body = api.textBody(selected, "points", null);
+        const fields = body.rows.expressions.filter(
+            row =>
+                row.reachable &&
+                api.variantExpression(row.kind) === "Projection" &&
+                row.kind.value.part.value.name === "score",
+        );
+        assert.equal(fields.length, count === 0 ? 0 : 1, type);
+        if (count === 0) {
+            continue;
+        }
+        const field = fields[0];
+        const part = field.kind.value.part.value;
+        assert.equal(part.members.length, count, type);
+        assert.ok(
+            part.members.every(member => member.field !== null),
+            type,
+        );
+        assert.deepEqual(part, field.place.path.at(-1).value, type);
+    }
+}

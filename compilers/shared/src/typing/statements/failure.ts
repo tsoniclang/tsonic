@@ -42,12 +42,12 @@ export function thrown(
     }
     const value: TypedExpression = rows.expressions.at(id);
     if (nativeError(context, value.type)) {
-        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, value, reports)) {
+        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, id, reports)) {
             return null;
         }
         return new Throw(rows.expression(node, type, new ErrorValue(id, true)));
     }
-    if (Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)) {
+    if (Grant.binding(ownedPassing, type).accepts(context, rows, id, reports)) {
         Destination.value(type, node).fits(context, rows, source, value, reports);
     }
     return new Throw(id);

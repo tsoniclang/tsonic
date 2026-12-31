@@ -20,8 +20,8 @@ const approved = [
     [
         "platform/csharp/src/native/Diagnostics.cs",
         113,
-        "7813a55a9e3855f6ba7644376e7cbcfe0da928edf4c3c3bbfd042e821dd88f0d",
-        "Claude and Ada, 29 December 2026, host failure interface",
+        "a82ff556c669c361b9e09882e8d2b667105f3b23a20b92e7318c2dc896f6f7d5",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Hash.cs",
@@ -32,20 +32,20 @@ const approved = [
     [
         "platform/csharp/src/native/Interop.cs",
         15,
-        "9708e24d2c337d8ba3e708e379960e864f93a73936344d7b5803b8b35e3ec7dd",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        "dfaca9d62c5ae0dc5c804ff82e53b13933dd4ec6de22c6348eb5c6aa69748977",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Io.cs",
         132,
-        "3f904ef0b48543dba8f0d8d7a64e594fa35b831d89f20f1e9608f8e3637926bd",
-        "Claude and Ada, 29 December 2026, A-2895. The two borrowed handles are static functions of the lease.",
+        "39b5ee3ab9247a4025d4a6fa371eb7e577a91a62b62f470a5a5ba10049c468f7",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Loop.cs",
-        233,
-        "51f2d52098eebaeced7eb33d255631a5c332c6393256f74586e0faccf04fb32d",
-        "Claude and Ada, 29 December 2026, 523, executor last.",
+        236,
+        "2215bf031fd0a427d2156ff7ab0d3f800050ad5b26ce4442bc78606694e1c205",
+        "Claude and Ada, 31 December 2026, Owner is an interface.",
     ],
     [
         "platform/csharp/src/native/Pointers.cs",
@@ -61,15 +61,15 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        25,
-        "c3cb83a5bcdf9ba51ce079c68887501d9d97d327120e64980680ac95dceb03a0",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        27,
+        "cd4c1ce53cec608ef782e56d0a71300a5d1dffbf6bd72a181b5061a0e1248068",
+        "Claude and Ada, 30 December 2026, B-2805 and B-2808, count UTF-8 bytes without an encoding buffer.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
-        211,
-        "1b3d295f5f2e8e02622e424747b90e712f69cfc10f3a4b84899524335eab878b",
-        "Claude and Ada, 29 December 2026, A-2735 and B-2259, 9f1f61a0. Platform C# LLD §16, scope failures after joins.",
+        227,
+        "9d53aebb1ee2d4c2ede57ac62a00ad44eaea84aa950126ee42d91c0fc659dd48",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/csharp/src/native/WordAccess.cs",
@@ -104,8 +104,8 @@ const approved = [
     [
         "platform/js/src/native/loop.js",
         170,
-        "b05de7c0e7e32cd795df113b66e1ff78d7316803889a34d71cace7ceb24a98d7",
-        "Claude and Ada, 29 December 2026, host turns and library lifetime A-2900.",
+        "24c95674cf58c74e1286fb5a6b00c3713b6edc65dcfd4a256a3589d840a45706",
+        "Claude and Ada, 31 December 2026, pass the executor to retirement and release.",
     ],
     [
         "platform/js/src/native/pattern.js",
@@ -121,9 +121,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/threads.js",
-        25,
-        "4b71d3b7f48f8381d38884e3a275d2153df7022c056615b6a5e967483c6a8182",
-        "Claude and Ada, 29 December 2026, 339, A-2624 and A-2627, c99d6c6 and coordination/signatures/js-native-loop.txt.",
+        32,
+        "d22ea906a9d2a5c665ce3ad70cea63c154ecf89e7afaba86a0b21029b584cc84",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/js/src/native/words.js",
@@ -169,9 +169,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/loop.mojo",
-        264,
-        "54032d282b7a99c2dcfde0d9f3b617be6b73c7a62a9ecfd7bc05a42089a5f068",
-        "Claude and Ada, 29 December 2026, A-2848. Reserve a slot on the trailing caller executor.",
+        269,
+        "8dbcd22da73595697c5918277d205c5416704029d6d885c83b5cd5524c550fab",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/mojo/src/native/pointers.mojo",
@@ -187,9 +187,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/threads.mojo",
-        293,
-        "57d576e2b78451e46d3c1c3e7eb75377fd2cd6e3a21f1fdf7a5bc1219fb66369",
-        "Claude and Ada, 29 December 2026, A-2848 and A-2850. Stable join rights and a synchronous scope callback.",
+        319,
+        "4c3fdcdc8bb9393c5c6fb85b1a44991a0c6350418b589c2779441e5f4c4fd9f8",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/mojo/src/native/word_ops.mojo",
@@ -199,9 +199,21 @@ const approved = [
     ],
     [
         "platform/rust/src/native/allocation.rs",
-        79,
-        "86da579ad844a9a966cc9b1455dbc264929c7b9476e7c42fb784921e640b8e09",
-        "Claude and Ada, 29 December 2026, A-2870. Allocation identity.",
+        76,
+        "3d4f284e8f50927c5a5b208f3e9f519f1ddcc54a99a603e3b0b062973e9bbed0",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
+    ],
+    [
+        "platform/rust/src/native/clock.rs",
+        47,
+        "ca53ff7364a323c20bc917275e199caa7233e474ba1f0a8bb56db07e5c9a6317",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
+    ],
+    [
+        "platform/rust/src/native/descriptor.rs",
+        147,
+        "df61b6e5ec1011ae6fad2869409dd28ebcf6d792d7a14ebcb9324532b6f0714d",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/rust/src/native/diagnostics.rs",
@@ -223,21 +235,21 @@ const approved = [
     ],
     [
         "platform/rust/src/native/io.rs",
-        79,
-        "e9f1a830d340a6ee0f2eabf9eb3d3e980d826a4d71d3fff902df59f45168c8c7",
-        "Claude and Ada, 29 December 2026, A-2870. Endpoint identity after close.",
+        145,
+        "5338992dddbd896c1a960f418e8e7c5b80ec45bffafd529cf19776688adb66ae",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/rust/src/native/lib.rs",
-        15,
-        "703a38d582af4599504fa7dc7ce0d802fd910e81032429a610a75714eb5156f0",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        17,
+        "a1298d9900d3ac1960a4a340cc248624e7734b41e1c371516043503625c3c125",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/rust/src/native/loop.rs",
-        241,
-        "ba74bf3fe610b11f050f06b6d53f510bd169a1b53cb8d7cd4c0dd7e77ac9be92",
-        "Claude and Ada, 29 December 2026, A-2870. Executor table lifetime and thread retirement.",
+        256,
+        "a1d8629922cf10ef1b005e30fdf81da5cdcdd480d565aef253dcdcf61c303764",
+        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
     ],
     [
         "platform/rust/src/native/native.rs",
@@ -248,20 +260,20 @@ const approved = [
     [
         "platform/rust/src/native/pointers.rs",
         48,
-        "e7dfb35c73ab0d956b9dd2fec151729074bd074676318f7c73fb34eb69df505e",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        "9fc0ba8afce9a491dc8a0d6fc93d6897a96ef1d3de964a6923efee725552b1f4",
+        "Claude and Ada, 31 December 2026, plain prefix copy under the raw contract.",
     ],
     [
         "platform/rust/src/native/text.rs",
         18,
-        "cbd0ab3bf996575882403a4e714c5c53f08c50400913d0e058a2f6124150725e",
+        "02ad8285da308b72ab8dd100dfafa56296ef6e375693a5c44e9fad359a31dd86",
         "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
     ],
     [
         "platform/rust/src/native/threads.rs",
-        165,
-        "4a0f750b26f118da0a310cc5db9310df5688127472f58d740e828f549018e90c",
-        "Claude and Ada, 29 December 2026, A-2870. Thread outcome, retirement and notifications.",
+        205,
+        "277270db5e037da411cea91c48a8801996a59872177f74bee83df79c96893798",
+        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
     ],
     [
         "platform/rust/src/native/word_ops.rs",

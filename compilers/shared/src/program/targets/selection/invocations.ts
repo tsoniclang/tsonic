@@ -99,6 +99,10 @@ export class CallScope {
 
 type Walks = (program: Program, bodies: BodyList, body: uint32) => Uint32Vector;
 
+function constantNode(nodes: Nodes, selected: DemandIndex | null, id: Id<Constant>): uint32 {
+    return nodes.count + (selected === null ? id.position : selected.constantPosition(id));
+}
+
 // Who calls and releases what in the whole program. An edge goes from what is used to who uses it.
 export class Invocations {
     private readonly nodes: Nodes;
@@ -114,7 +118,8 @@ export class Invocations {
     constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         const nodes = scope.dispatch.nodes;
         this.nodes = nodes;
-        this.graph = new Graph(nodes.count);
+        const values = selected === null ? program.values() : selected.constantCount();
+        this.graph = new Graph(nodes.count + values);
         this.unknown = zeros(nodes.count);
         this.starts = zeros(nodes.count);
         this.executor = zeros(nodes.count);
@@ -132,7 +137,7 @@ export class Invocations {
     // Unknown foreign work is not by itself a request for an executor ABI.
     executorDemand(): Reached {
         let marks = zeros(this.graph.count());
-        for (let node: uint32 = 0; node < marks.count(); node += 1) {
+        for (let node: uint32 = 0; node < this.nodes.count; node += 1) {
             if (this.executor.at(node) !== 0) {
                 marks.replace(node, 1);
             }
@@ -214,14 +219,15 @@ export class Invocations {
                         this.unknown.replace(body, 1);
                     }
                 } else if (selected !== null && is<Call>(operation)) {
-                    this.call(program, rows, body, selected.call(body, id, operation));
+                    this.call(program, rows, body, selected.call(body, id, operation), scope);
                 } else {
                     this.operation(program, rows, body, operation);
                 }
                 if (is<ClosureBuild>(operation)) {
                     this.arrow(rows, operation);
                 }
-                this.read(program, operands, rows, body, operation);
+                operands.read(rows, operation);
+                this.read(program, operands, body, selected);
             }
             this.released(code, body, walks, waits);
             if (drives) {
@@ -236,11 +242,13 @@ export class Invocations {
     }
 
     // Who reads one of the constants or calls one of the external functions. Each list has one for a row that counts.
-    uses(constants: Uint32Vector, externals: Uint32Vector): Reached {
+    uses(constants: Uint32Vector, externals: Uint32Vector, selected: DemandIndex | null): Reached {
         let begins = zeros(this.graph.count());
-        for (let row: uint32 = 0; row < constants.count(); row += 1) {
-            if (constants.at(row) !== 0) {
-                begins.replace(this.nodes.constant(new Id<Constant>(row)), 1);
+        const count = selected === null ? constants.count() : selected.constantCount();
+        for (let row: uint32 = 0; row < count; row += 1) {
+            const position = selected === null ? row : selected.constantAt(row).position;
+            if (position < constants.count() && constants.at(position) !== 0) {
+                begins.replace(this.nodes.count + row, 1);
             }
         }
         for (let row: uint32 = 0; row < externals.count(); row += 1) {
@@ -261,8 +269,8 @@ export class Invocations {
 
     private reached(begins: Uint32Vector, unknown: Uint32Vector): Reached {
         let marks = zeros(this.graph.count());
-        for (let node: uint32 = 0; node < marks.count(); node += 1) {
-            if (begins.at(node) !== 0 || unknown.at(node) !== 0) {
+        for (let node: uint32 = 0; node < begins.count(); node += 1) {
+            if (begins.at(node) !== 0 || (node < unknown.count() && unknown.at(node) !== 0)) {
                 marks.replace(node, 1);
             }
         }
@@ -321,20 +329,21 @@ export class Invocations {
     }
 
     private constants(this: mut<Invocations>, program: Program, selected: DemandIndex | null): void {
-        for (let position: uint32 = 0; position < program.values(); position += 1) {
-            const id = new Id<Constant>(position);
-            if (selected !== null && !selected.constant(id)) {
-                continue;
-            }
+        const values = selected === null ? program.values() : selected.constantCount();
+        for (let position: uint32 = 0; position < values; position += 1) {
+            const id = selected === null ? new Id<Constant>(position) : selected.constantAt(position);
             const row = program.value(id);
-            const to = this.nodes.constant(id);
+            const to = this.nodes.count + position;
             if (is<AggregateConstant>(row)) {
                 for (let part: uint32 = 0; part < row.components.count; part += 1) {
-                    this.graph.connect(this.nodes.constant(program.at(row.components, part)), to);
+                    this.graph.connect(constantNode(this.nodes, selected, program.at(row.components, part)), to);
                 }
             } else if (is<FilledConstant>(row)) {
                 for (let part: uint32 = 0; part < row.changes.count; part += 1) {
-                    this.graph.connect(this.nodes.constant(program.component(program.at(row.changes, part)).value), to);
+                    this.graph.connect(
+                        constantNode(this.nodes, selected, program.component(program.at(row.changes, part)).value),
+                        to,
+                    );
                 }
             }
         }
@@ -403,18 +412,16 @@ export class Invocations {
     private read(
         this: mut<Invocations>,
         program: Program,
-        operands: mut<Operands>,
-        rows: Body,
+        operands: Operands,
         body: uint32,
-        operation: Operation,
+        selected: DemandIndex | null,
     ): void {
-        operands.read(rows, operation);
         for (let position: uint32 = 0; position < operands.values.count(); position += 1) {
-            this.graph.connect(this.nodes.constant(operands.values.at(position)), body);
+            this.graph.connect(constantNode(this.nodes, selected, operands.values.at(position)), body);
         }
         for (let position: uint32 = 0; position < operands.globals.count(); position += 1) {
             const global = program.constant(operands.globals.at(position));
-            this.graph.connect(this.nodes.constant(global.value), body);
+            this.graph.connect(constantNode(this.nodes, selected, global.value), body);
         }
     }
 
@@ -453,7 +460,7 @@ export class Invocations {
 
     private operation(this: mut<Invocations>, program: Program, rows: Body, body: uint32, operation: Operation): void {
         if (is<Call>(operation)) {
-            this.call(program, rows, body, operation);
+            this.call(program, rows, body, operation, null);
         } else if (is<Background>(operation)) {
             this.starts.replace(body, 1);
         } else if (is<Await>(operation)) {
@@ -468,13 +475,27 @@ export class Invocations {
         }
     }
 
-    private call(this: mut<Invocations>, program: Program, rows: Body, body: uint32, call: Call): void {
+    private call(
+        this: mut<Invocations>,
+        program: Program,
+        rows: Body,
+        body: uint32,
+        call: Call,
+        scope: CallScope | null,
+    ): void {
         const target = call.target;
         if (is<Id<InstanceKey>>(target)) {
             this.graph.connect(target.position, body);
         } else if (is<Id<ExternalKey>>(target)) {
             this.graph.connect(this.nodes.external(target), body);
         } else if (is<ValueTarget>(target)) {
+            if (scope !== null && scope.callerDemand) {
+                const closure = scope.dispatch.directClosure(body, target);
+                if (closure !== null) {
+                    this.graph.connect(scope.bodies.closure(closure), body);
+                    return;
+                }
+            }
             this.value(valueType(program, rows, target.callee), body);
         } else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken(rows.at(call.inputs, 0)));

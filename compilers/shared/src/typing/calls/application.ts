@@ -1,3 +1,4 @@
+import { readPassing, mutablePassing, ownedPassing } from "../../types/rows/type-rows.js";
 import { boundFresh, boundReceiver } from "../../source/facts.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueACCESS02 } from "../../diagnostics/codes.js";
@@ -151,7 +152,13 @@ export class Apply implements ImplicitlyCopyable {
         }
         if (is<ResourceUse>(target)) {
             const result = target.apply(context, rows, node, given, reports);
-            return result === null ? faulty(context, rows, node) : result;
+            if (result === null) {
+                return faulty(context, rows, node);
+            }
+            if (this.invocation.acknowledged()) {
+                rows.acknowledge(result);
+            }
+            return result;
         }
         if (is<SpreadList>(target)) {
             const result = target.apply(context, rows, node, given, reports);
@@ -252,7 +259,7 @@ export class Apply implements ImplicitlyCopyable {
         const receiver = target.receiver;
         const access = target.target.header.receiver;
         if (receiver !== null && access !== null && access.mutable()) {
-            context.flow.exclusive(rows, receiver, site, reports);
+            context.flow.exclusive(context.headers.types(), rows, receiver, site, reports);
         }
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = invocation.site(context.bindings, target.target.declaration, i);
@@ -330,6 +337,7 @@ export class Apply implements ImplicitlyCopyable {
         let inputs = new IdList<TypedExpression>();
         let valid = true;
         let callee = target.callee;
+        let mode = readPassing;
         if (context.headers.types().callableOnce(target.type)) {
             const taken = takeCallee(context, rows, callee, reports);
             if (taken === null) {
@@ -339,8 +347,10 @@ export class Apply implements ImplicitlyCopyable {
                 emptied(context, rows, callee, site, reports);
             }
             callee = taken;
+            mode = ownedPassing;
         } else if (rows.changes(callee)) {
-            context.flow.exclusive(rows, callee, site, reports);
+            mode = mutablePassing;
+            context.flow.exclusive(context.headers.types(), rows, callee, site, reports);
         }
         for (let i: uint32 = 0; i < invocation.count(); i += 1) {
             const argument = invocation.argument(context.bindings, i);
@@ -362,7 +372,7 @@ export class Apply implements ImplicitlyCopyable {
             return faulty(context, rows, node);
         }
         const result = context.headers.types().resultType(target.type);
-        const call = rows.valueCall(callee, inputs);
+        const call = rows.valueCall(callee, inputs, mode);
         const id = rows.expression(node, result, call);
         return noteFunction(context, rows, id);
     }
@@ -397,14 +407,14 @@ export class Apply implements ImplicitlyCopyable {
         const valid = grant.mode.mutable()
             ? !is<Faulty>(value.meaning) &&
               given.input.fits(context, rows, source, value, reports) &&
-              grant.direct(context, rows, value, source, reports)
-            : grant.accepts(context, rows, value, reports) &&
+              grant.direct(context, rows, id, source, reports)
+            : grant.accepts(context, rows, id, reports) &&
               given.input.fits(context, rows, source, value, reports) &&
               (given.joined || settled(context, rows, id, reports));
         const site = context.bindings.syntax().span(this.invocation.call);
         if (grant.mode.mutable()) {
             if (given.exclusive) {
-                context.flow.exclusive(rows, id, site, reports);
+                context.flow.exclusive(context.headers.types(), rows, id, site, reports);
             } else {
                 rows.write(id);
             }

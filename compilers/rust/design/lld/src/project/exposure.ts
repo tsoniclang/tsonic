@@ -1,0 +1,40 @@
+/** [lld]
+ * Owns: Public type aliases for selected entry signatures.
+ * Excludes: Reading verification instructions or deciding program behavior.
+ */
+
+import { design } from "../../design.js";
+import { type mut } from "@platform/core";
+import { type List } from "@platform/list";
+import type { Module } from "@program/rows/boundary";
+import type { Program } from "@program/rows/program";
+import type { TypeNames } from "@program/types/public-names";
+import type { Layout } from "../layout/layout.js";
+import type { OutputStructs } from "../selection/structs.js";
+import type { Tree } from "../tree/tree.js";
+import { RustPublicType } from "./manifest.js";
+
+export class Spellings {
+    constructor() {
+        design();
+    }
+    add(this: mut<Spellings>, name: string, home: Module | null): void {
+        design();
+    }
+    get(name: string, home: Module | null): string {
+        design();
+    }
+    helper(name: string, home: Module | null, suffix: string): string {
+        design();
+    }
+}
+
+export function exposeTypes(
+    root: mut<Tree>,
+    program: Program,
+    structs: OutputStructs,
+    layout: Layout,
+    names: TypeNames,
+): List<RustPublicType> {
+    design();
+}

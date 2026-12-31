@@ -65,10 +65,14 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
     }
 }
 
-function safety(item: mut<Item>, docs: string): void {
-    item.link.unsafe = true;
+// The Safety section of the documentation, empty if there is none.
+function safetySection(docs: string): string {
     const parts = ("\n" + docs).split("\n# Safety\n");
-    const text = parts.len() < 2 ? "" : parts[1].split("\n# ")[0].trim();
+    return parts.len() < 2 ? "" : parts[1].split("\n# ")[0].trim();
+}
+
+function safety(item: mut<Item>, text: string): void {
+    item.link.unsafe = true;
     if (text.isEmpty()) {
         item.whole("requires", "required");
     } else {
@@ -108,6 +112,8 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
     let seen = new Set<string>();
     let providers: string[] = [];
     let position: uint32 = 0;
+    // An unsafe function has stated its condition already. A safe one that takes a raw address stays a safe call.
+    let stated = item.link.unsafe;
     for (const pair of j.children(list)) {
         const name = nameOf(j, pair, position, forms.scalarOwner);
         const receiver = name === "this";
@@ -147,11 +153,11 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         }
         const raw = forms.doc.pointer(parameter(j, pair));
         if (raw !== 0) {
-            if (!item.link.unsafe) {
-                safety(
-                    item,
-                    "The address is valid for the call only. Check count, layout and initialization on every exit.",
-                );
+            if (!stated) {
+                stated = true;
+                const text =
+                    "The address is valid for the call only. Check count, layout and initialization on every exit.";
+                item.facts.push(new Fact("whole", 0, "requires", "text", text));
             }
             if (j.field(raw, "is_mutable") === "true" && (!input.pointer || input.conversion === "raw-output")) {
                 const mode = input.conversion === "raw-write" ? "contents" : "replace";
@@ -298,7 +304,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     }
     const nativeSafety = j.field(header, "is_unsafe");
     if (nativeSafety === "true") {
-        safety(item, j.field(row, "docs"));
+        safety(item, safetySection(j.field(row, "docs")));
     } else if (nativeSafety !== "false") {
         item.reason = "missing Rust call safety";
         return;

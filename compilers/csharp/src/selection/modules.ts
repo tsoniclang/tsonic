@@ -1,11 +1,11 @@
 import { internal } from "./diagnostic.js";
 import { rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Assembly, Program } from "@program/rows/program";
+import type { Selection } from "@program/targets/control/select";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { kindVoid } from "@types/domains/domains";
 import type { CSharpOptions } from "./options.js";
-import { selectExports } from "./exports.js";
+import { selectExports } from "./public/exports.js";
 
 export class CSharpSelection {
     readonly main: uint32 | null;
@@ -17,8 +17,9 @@ export class CSharpSelection {
     }
 }
 
-export function selectProgram(program: Program, options: CSharpOptions): CSharpSelection | Refusal {
-    const selected = selectExports(program, options);
+export function selectProgram(assembly: mut<Assembly>, options: CSharpOptions): CSharpSelection | Refusal {
+    const selected = selectExports(assembly, options);
+    const program: borrow<Program> = assembly.program;
     if (is<Refusal>(selected)) {
         return selected;
     }
@@ -29,12 +30,12 @@ export function selectProgram(program: Program, options: CSharpOptions): CSharpS
     if (program.main === null) {
         return new CSharpSelection(null, move(selected));
     }
-    const main = selected.driver.start ?? program.main;
-    const body = selected.bodies.instance(main);
+    const main = selected.facts.driver.start ?? program.main;
+    const body = selected.facts.bodies.instance(main);
     const instance = program.instance(main);
     if (
-        !selected.index.body(body) ||
-        selected.needsExecutor(body) ||
+        !selected.facts.index.body(body) ||
+        selected.facts.needsExecutor(body) ||
         !program.types.kind(instance.signature.result).same(kindVoid) ||
         instance.signature.inputs.count !== 0
     ) {
@@ -45,8 +46,8 @@ export function selectProgram(program: Program, options: CSharpOptions): CSharpS
 
 // Device work is located by the checked demand, including launches hidden by a provider.
 function deviceUse(program: Program, selected: Selection): Refusal | null {
-    for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-        const row = rowAt(selected.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
+        const row = rowAt(selected.facts.demand, i);
         if (row.reason === "Placement" || row.reason === "Device" || row.reason === "DeviceCode") {
             return new Refusal(
                 "CSHARP_LINK",

@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut } from "../../platform/core.js";
@@ -38,14 +39,14 @@ import type { TypedRows } from "../rows/body.js";
 import { OperatorUse } from "../calls/calls.js";
 import type { Context } from "../context/context.js";
 import { fail } from "../branches/exits.js";
-import { BoundCalculation, type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
+import { type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import { joins, sound } from "../branches/joining.js";
 import { writtenNumber } from "../values/literals.js";
 import { Request } from "../choices/operands.js";
 import { arithmetic, ArithmeticRequest, canFail, secondType, shiftInRange } from "../values/operators.js";
 import { uncertain } from "../branches/releases.js";
-import { fixedInput, operatorOverloads, type Overloads } from "../inference/overloads.js";
+import { fixedInput, operatorOverloads, requiredOperation, type Overloads } from "../inference/overloads.js";
 import { Peers } from "../values/peers.js";
 import { checkExpression } from "../expressions/spine.js";
 import { Combine, Extend, Update } from "../rows/statements.js";
@@ -120,7 +121,9 @@ export class CompoundWrite implements ImplicitlyCopyable {
                 : fixedInput(context, overloads, 1);
         }
         const types = context.headers.types();
-        return shift(this.operator) || types.numbers(type) !== null ? secondType(types, this.operator, type) : null;
+        return shift(this.operator) || numericChoices(types, context.declared(type), false) !== null
+            ? secondType(context, this.operator, type)
+            : null;
     }
 
     check(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Update | Extend | Combine | null {
@@ -138,17 +141,8 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (is<Faulty>(value.meaning)) {
             return null;
         }
-        const bound = context.headers.operatorFor(left.type, this.operator, value.type);
-        if (bound !== null) {
-            const call = rows.expression(this.node, bound.result, new BoundCalculation(bound, this.place, expression));
-            if (context.exits.active) {
-                rows.fail(call);
-                const site = context.bindings.syntax().span(this.node);
-                fail(context, site, reports);
-            }
-            return this.combine(context, rows, call, reports);
-        }
-        const overloads = operatorOverloads(context, this.operator, left.type, value.type);
+        const required = requiredOperation(context, rows, this.place, this.operator, reports);
+        const overloads = required ?? operatorOverloads(context, this.operator, left.type, value.type);
         if (overloads !== null) {
             return this.declared(context, rows, overloads, expression, reports);
         }
@@ -158,7 +152,13 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (!sound(context, left, value, reports)) {
             return null;
         }
-        context.flow.exclusive(rows, this.place, context.bindings.syntax().span(this.target), reports);
+        context.flow.exclusive(
+            context.headers.types(),
+            rows,
+            this.place,
+            context.bindings.syntax().span(this.target),
+            reports,
+        );
         return new Extend(this.place, expression);
     }
 
@@ -180,13 +180,19 @@ export class CompoundWrite implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return null;
         }
-        const fails = canFail(context.headers.types(), selected, rows.known.bits(rows.expressions, expression));
+        const fails = canFail(context, selected, rows.known.bits(rows.expressions, expression));
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(this.node);
             rows.fail(expression);
             fail(context, site, reports);
         }
-        context.flow.exclusive(rows, this.place, context.bindings.syntax().span(this.target), reports);
+        context.flow.exclusive(
+            context.headers.types(),
+            rows,
+            this.place,
+            context.bindings.syntax().span(this.target),
+            reports,
+        );
         return new Update(this.place, selected, expression, fails);
     }
 
@@ -217,13 +223,19 @@ export class CompoundWrite implements ImplicitlyCopyable {
             return null;
         }
         const type = rows.expressions.at(this.place).type;
-        if (!Grant.binding(ownedPassing, type).accepts(context, rows, result, reports)) {
+        if (!Grant.binding(ownedPassing, type).accepts(context, rows, call, reports)) {
             return null;
         }
         if (!Destination.value(type, this.target).fits(context, rows, this.node, result, reports)) {
             return null;
         }
-        context.flow.exclusive(rows, this.place, context.bindings.syntax().span(this.target), reports);
+        context.flow.exclusive(
+            context.headers.types(),
+            rows,
+            this.place,
+            context.bindings.syntax().span(this.target),
+            reports,
+        );
         if (uncertain(context, type)) {
             rows.replace(this.place);
         }

@@ -1,69 +1,606 @@
-import type { BodyForm } from "@core/bodies/function";
-import type { Uses } from "./source.js";
-import type { ConstructionPlan } from "../../selection/constructors.js";
-import type { Verified } from "@core/bodies/verified";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "@platform/core";
+import {
+    Assign,
+    Declare,
+    Evaluate,
+    Finish,
+    Hold,
+    HoldArm,
+    Jump,
+    LoopHead,
+    type Resume,
+    type Statement,
+    Storage,
+    localJump,
+    repeatLoop,
+    Return,
+} from "../../tree/statement.js";
+import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
+import { IdList } from "@base/identity/list";
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { PairIndex } from "@base/identity/pair-index";
+import { Binding } from "../../tree/binding.js";
+import { Parameter, Type } from "../../tree/type.js";
+import { environmentName } from "../../layout/environment.js";
+import { concat } from "../../platform/format.js";
+import { Forms, contentType } from "../types/typing.js";
+import type { Source } from "./source.js";
+import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
+import type { ClosureId, ClosureKey } from "@core/storage/key";
+import {
+    type BindingRef,
+    type ExpressionRef,
+    Point,
+    type ScopeRef,
+    StatementRef,
+    samePoint,
+} from "@core/bodies/structure";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
+import type { Block } from "../../tree/block.js";
+import type { Home } from "./bindings.js";
+import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { isResult, type SlotId } from "@core/storage/slot";
-import type { Layout } from "../../layout/layout.js";
-import type { borrow, ImplicitlyCopyable, uint32 } from "@platform/core";
-import type { Binding } from "../../tree/binding.js";
+import { Address, Element, type Expression, Field, Load, Truth, Variable } from "../../tree/expression.js";
+import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
+import { SeparatedFields } from "./separated.js";
+import type { PassingMode } from "@types/rows/type-rows";
 
-// The routine reserves one consecutive run of bindings in slot order.
-export class Frame implements ImplicitlyCopyable {
-    readonly uses: borrow<Uses, uses>;
-    readonly layout: borrow<Layout, layout>;
-    readonly test: boolean;
-    readonly waits: boolean;
-    readonly yields: boolean;
+export type ExpressionId = Id<Expression>;
+
+export class FinalizerRoute implements ImplicitlyCopyable {
+    readonly entry: FinalizeAt;
+    readonly resume: Resume;
+    readonly after: Point | null;
+    readonly raises: boolean;
+    constructor(entry: FinalizeAt, resume: Resume, after: Point | null, raises: boolean) {
+        this.entry = entry;
+        this.resume = resume;
+        this.after = after;
+        this.raises = raises;
+    }
+}
+
+// The store whose value is being written, and its place.
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    readonly place: ExpressionId;
+
+    constructor(store: StatementRef, place: ExpressionId) {
+        this.store = store;
+        this.place = place;
+    }
+}
+
+// The last write of a flag: its place in the open blocks, its statement and the value.
+class FlagWrite implements ImplicitlyCopyable {
+    readonly at: uint32;
+    readonly statement: uint32;
+    readonly value: boolean;
+
+    constructor(at: uint32, statement: uint32, value: boolean) {
+        this.at = at;
+        this.statement = statement;
+        this.value = value;
+    }
+}
+
+export class Frame {
+    growing: Growing | null;
+    emission: Emission;
+    tree: mut<Tree, tree>;
+    readonly owner: uint32;
+    readonly storage: List<Home>;
+    context: FinalizeAt | null;
+    /** The item that a yield hands over while it waits. The sequence ends it, also when it closes. */
+    offered: BindingRef | null;
+    usesPending: boolean;
+    insideFinalizer: boolean;
+    // The first route of the protected body that is being written.
+    firstRoute: uint32;
+    boundary: StatementRef | Point | null;
+    prefix: Block | null;
+    prefixExits: boolean;
+    assembled: boolean;
+    callsSelf: boolean;
+    private leaves: boolean;
+    private boundScopes: Uint32Vector;
+    private blocks: Uint32Vector;
+    private pending: IdList<Statement>;
+    private choices: uint32;
+    private branches: uint32;
+    private starts: PairIndex;
+    private reservations: IdList<Statement>;
+    private guardedSaves: PairIndex;
+    private lentArms: PairIndex;
+    private direct: PairIndex;
+    private flags: PairIndex;
+    private flagRows: PairIndex;
+    private flagWrites: List<FlagWrite>;
+    private parts: PairIndex;
+    private handlers: PairIndex;
+    sample: PairIndex;
+    routes: List<FinalizerRoute>;
+    private loops: Uint32Vector;
+    private labels: uint32;
+    private labelsAtLoop: Uint32Vector;
+    private exits: Uint32Vector;
+    private continues: Uint32Vector;
+    arms: HeldArms;
+    separated: SeparatedFields;
+    // The number of expressions at the last statement of each open block.
+    private settled: Uint32Vector;
+    environment: Id<Binding> | null;
     readonly first: uint32;
-
-    readonly fields: uint32;
-    readonly assembled: boolean;
-    readonly object: SlotId | null;
-
-    constructor(first: uint32, plan: ConstructionPlan, form: BodyForm, layout: Layout, uses: Uses) {
-        this.layout = layout;
-        this.test = layout.test;
-        this.uses = uses;
-        this.yields = form.yields;
-        this.waits = form.waits;
-        this.first = first;
-        this.object = plan.object;
-        this.fields = plan.fields;
-        this.assembled = plan.assembled;
+    bindDirect(this: mut<Frame>, home: BindingRef, value: ExpressionRef, target: ClosureId): void {
+        this.direct.insert(home.position, 0, target.position);
+        this.direct.insert(value.position, 1, target.position);
+    }
+    directRecord(value: ExpressionRef): boolean {
+        return this.direct.lookup(value.position, 1) !== null;
+    }
+    directTarget(home: BindingRef): ClosureId | null {
+        const target = this.direct.lookup(home.position, 0);
+        return target === null ? null : new Id<ClosureKey>(target);
+    }
+    binds(scope: ScopeRef): boolean {
+        return (
+            scope.owner.serial === this.owner &&
+            scope.position < this.boundScopes.count() &&
+            this.boundScopes.at(scope.position) !== 0
+        );
+    }
+    name(id: BindingRef): Id<Binding> {
+        if (id.owner.serial !== this.owner || id.position >= rowCount(this.storage)) {
+            throw new Error("Invalid Rust binding reference");
+        }
+        return new Id<Binding>(this.first + id.position);
+    }
+    // How the checked program holds the value at this name. Null for a name of the writer.
+    private heldMode(page: Source, name: Id<Binding>): PassingMode | null {
+        const index = name.position - this.first;
+        const named = name.position >= this.first && index < rowCount(this.storage);
+        return named ? rowAt(page.body.bindings, index).mode : null;
+    }
+    // Whether the checked program holds a shared loan at this name.
+    lentRead(page: Source, name: Id<Binding>): boolean {
+        const mode = this.heldMode(page, name);
+        return mode !== null && mode.read();
+    }
+    // Rust moves a changing loan where it copies a shared one.
+    lentChange(page: Source, name: Id<Binding>): boolean {
+        const mode = this.heldMode(page, name);
+        return mode !== null && mode.mutable();
+    }
+    expression(this: mut<Frame>, value: Expression): ExpressionId {
+        return this.tree.expressions.add(value);
+    }
+    flag(this: mut<Frame>, guard: Guard): Id<Binding> {
+        const scope = guard.scope.position;
+        const found = this.flags.lookup(scope, guard.position);
+        if (found !== null) {
+            return new Id<Binding>(found);
+        }
+        const id = this.tree.bindings.add(new Binding(null, "live", false, null));
+        this.flags.insert(scope, guard.position, id.position);
+        return id;
+    }
+    // Writes a flag, unless this block has just given it the same value.
+    mark(this: mut<Frame>, name: Id<Binding>, value: boolean): void {
+        const row = this.flagRows.lookup(name.position, 0);
+        const last = row === null ? null : rowAt(this.flagWrites, row);
+        const start = this.blocks.at(this.blocks.count() - 1);
+        if (last !== null && last.value === value && last.at >= start && last.at < this.pending.count()) {
+            if (this.pending.at(last.at).position === last.statement) {
+                return;
+            }
+        }
+        const place = this.pending.count();
+        const truth = this.expression(new Truth(value));
+        this.statement(new Assign(name, truth));
+        if (this.pending.count() > place) {
+            const write = new FlagWrite(place, this.pending.at(place).position, value);
+            if (row === null) {
+                this.flagRows.insert(name.position, 0, rowCount(this.flagWrites));
+                appendRow(this.flagWrites, write);
+            } else {
+                replaceRow(this.flagWrites, row, write);
+            }
+        }
+    }
+    type(this: mut<Frame>, page: Source, id: BindingRef): Type {
+        const closure = this.directTarget(id);
+        if (closure !== null) {
+            return new Type(concat("crate::tsonic_types::", environmentName(closure)), null, null, null);
+        }
+        const binding = page.body.binding(id);
+        const forms = new Forms(page.program, page.layout);
+        const type = contentType(this.tree, forms, binding.type, binding.mode, false);
+        if (type === null) {
+            throw new Error("Missing Rust storage type");
+        }
+        return type;
     }
 
-    field(position: uint32): Id<Binding> {
-        return new Id<Binding>(this.first - this.fields + position);
+    constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.first = tree.bindings.count() - rowCount(storage);
+        this.tree = tree;
+        this.owner = body.owner.serial;
+        this.emission = body.emission(cleanup);
+        this.storage = move(storage);
+
+        this.context = null;
+        this.offered = null;
+        this.usesPending = false;
+        this.insideFinalizer = false;
+        this.firstRoute = 0;
+        this.boundary = null;
+        this.prefix = null;
+        this.prefixExits = false;
+        this.assembled = false;
+        this.callsSelf = false;
+        this.leaves = false;
+        this.boundScopes = new Uint32Vector(0xffff_ffff);
+        this.blocks = new Uint32Vector(0xffff_ffff);
+        this.pending = new IdList<Statement>();
+        this.choices = 0;
+        this.branches = 0;
+        this.starts = new PairIndex();
+        this.reservations = new IdList<Statement>();
+        this.guardedSaves = new PairIndex();
+        this.lentArms = new PairIndex();
+        this.direct = new PairIndex();
+        this.flags = new PairIndex();
+        this.flagRows = new PairIndex();
+        this.flagWrites = createList<FlagWrite>();
+        this.parts = new PairIndex();
+        this.handlers = new PairIndex();
+        this.sample = new PairIndex();
+        this.routes = createList<FinalizerRoute>();
+        this.loops = new Uint32Vector(0xffff_ffff);
+        this.labels = 0;
+        this.labelsAtLoop = new Uint32Vector(0xffff_ffff);
+        this.exits = new Uint32Vector(0xffff_ffff);
+        this.continues = new Uint32Vector(0xffff_ffff);
+        this.arms = new HeldArms();
+        this.separated = new SeparatedFields();
+        this.separated.open();
+        this.settled = new Uint32Vector(0xffff_ffff);
+        const written = this.tree.expressions.count();
+        this.settled.append(written);
+        this.growing = null;
+        this.environment = null;
+        this.blocks.append(0);
+        this.arms.open(0);
+        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+            const binding = rowAt(body.bindings, i);
+            if (binding.declaration === null) {
+                continue;
+            }
+            const scope = binding.scope.position;
+            this.boundScopes.extend(scope + 1);
+            this.boundScopes.replace(scope, 1);
+        }
+    }
+    // A labelled block separates a loop from a jump inside of the block.
+    openLabel(this: mut<Frame>): void {
+        this.labels += 1;
+    }
+    closeLabel(this: mut<Frame>): void {
+        this.labels -= 1;
+    }
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+        this.loops.append(label);
+        this.arms.openLoop(this.pending.count());
+        this.labelsAtLoop.append(this.labels);
+        this.exits.extend(label + 1);
+        this.continues.extend(label + 1);
+        this.exits.replace(label, 0);
+        this.continues.replace(label, direct ? 0 : 1);
+    }
+    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+        this.labelsAtLoop.pop();
+        this.arms.closeLoop();
+        if (this.loops.pop() !== label) {
+            throw new Error("Unbalanced Rust loop");
+        }
+        return new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
+    }
+    cross(this: mut<Frame>, at: StatementRef | Point): void {
+        const cut = this.boundary;
+        if (cut === null) {
+            return;
+        }
+        if (is<StatementRef>(cut)) {
+            if (!is<StatementRef>(at) || at.owner.serial !== cut.owner.serial || at.position !== cut.position) {
+                return;
+            }
+        } else if (!is<Point>(at) || !samePoint(cut, at)) {
+            return;
+        }
+        // The supplied cut lies on the straight path. Enclosing lexical
+        // scopes close in the continuation at their original departures.
+        const rows = this.written(0);
+        const prefix = this.tree.block(rows);
+        this.prefix = prefix;
+        this.pending.truncate(0);
+        this.arms.clear();
+        for (let i: uint32 = 0; i < this.blocks.count(); i += 1) {
+            this.blocks.replace(i, 0);
+        }
+        this.boundary = null;
     }
 
-    building(slot: SlotId): boolean {
-        const object = this.object;
-        return object !== null && object.same(slot);
+    crossValue(this: mut<Frame>, at: Point | null, value: ExpressionId, inPlace: boolean): ExpressionId {
+        const cut = this.boundary;
+        if (at === null || !is<Point>(cut) || !samePoint(cut, at)) {
+            return value;
+        }
+        const expression = this.tree.expressionAt(value);
+        let staged = value;
+        if (!inPlace && (!is<Variable>(expression) || this.tree.bindings.at(expression.name).capture !== null)) {
+            const name = this.fresh();
+            this.statement(new Hold(name, value));
+            staged = this.tree.read(name);
+        }
+        this.cross(at);
+        return staged;
     }
 
-    // A finalizer can replace an ordinary result without a language
-    // release. Keep Rust ownership until the selected return takes it.
-    pending(code: Verified, slot: SlotId): boolean {
-        // The traversal source is absent during a request, after exhaustion
-        // and on failure. Only an Item restores it before executing the body.
-        if (this.uses.producer(slot)) {
-            return true;
+    statement(this: mut<Frame>, value: owned<Statement>): void {
+        if (this.boundary !== null && is<Finish>(value)) {
+            this.prefixExits = true;
         }
-        if (this.building(slot)) {
-            return false;
+        if (is<Return | Finish>(value)) {
+            this.leaves = true;
         }
-        if (this.layout.rounds.consumer(this.uses.body) && isResult(code.body.slot(slot))) {
-            return true;
+        const depth = this.loops.count();
+        if (is<Jump>(value) && (value.target === "break 'outer" || value.target === "break 'step")) {
+            const label = value.label;
+            const stop = value.target === "break 'outer";
+            const direct = this.continues.at(label) === 0;
+            const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
+            if (direct && inside && this.loops.at(depth - 1) === label) {
+                this.pending.append(this.tree.addStatement(localJump(label, stop), depth));
+                return;
+            }
+            if (stop || direct) {
+                this.exits.replace(label, 1);
+                if (!stop) {
+                    this.pending.append(this.tree.addStatement(repeatLoop(label), depth));
+                    return;
+                }
+            } else {
+                this.continues.replace(label, 2);
+            }
         }
-        if (code.waitingCount() === 0) {
-            return false;
-        }
-        const row = code.body.slot(slot);
-        return isResult(row) && !this.layout.releasing.has(row.type);
+        this.pending.append(this.tree.addStatement(value, depth));
+        const last = this.settled.count() - 1;
+        const written = this.tree.expressions.count();
+        this.settled.replace(last, written);
     }
-
-    name(slot: SlotId): Id<Binding> {
-        return new Id<Binding>(this.first + slot.position);
+    // A name for the field, which every later use in this block starts at.
+    separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
+        const name = this.tree.bindings.add(new Binding(null, "field", false, null));
+        this.separated.add(root.position, field, name);
+        return name;
+    }
+    // Whether an expression without a statement of its own can change this local.
+    pendingChange(root: BindingRef): boolean {
+        const name = this.name(root);
+        for (let i = this.settled.at(this.settled.count() - 1); i < this.tree.expressions.count(); i += 1) {
+            const row = this.tree.expressions.at(new Id<Expression>(i));
+            if (is<Address>(row) && row.mutable && this.reaches(row.place, name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    private reaches(place: ExpressionId, name: Id<Binding>): boolean {
+        let at = place;
+        while (true) {
+            const row = this.tree.expressions.at(at);
+            if (is<Variable>(row)) {
+                return row.name.same(name);
+            }
+            if (is<Field>(row)) {
+                at = row.object;
+            } else if (is<Element>(row)) {
+                at = row.list;
+            } else if (is<Load>(row)) {
+                at = row.pointer;
+            } else {
+                return false;
+            }
+        }
+    }
+    // Keeps the effects of a value that nothing reads.
+    discard(this: mut<Frame>, value: ExpressionId): void {
+        if (!this.tree.quiet(value)) {
+            this.statement(new Evaluate(value));
+        }
+    }
+    // Every way through the function passes a call that stands before its first exit.
+    recurse(this: mut<Frame>): void {
+        if (this.blocks.count() === 1 && !this.leaves) {
+            this.callsSelf = true;
+        }
+    }
+    local(this: mut<Frame>, id: BindingRef): ExpressionId {
+        const name = this.name(id);
+        return this.tree.read(name);
+    }
+    enterBranch(this: mut<Frame>, inside: boolean): void {
+        if (inside) {
+            this.branches += 1;
+        }
+    }
+    leaveBranch(this: mut<Frame>, inside: boolean): void {
+        if (inside) {
+            this.branches -= 1;
+        }
+    }
+    startValue(this: mut<Frame>, id: BindingRef): void {
+        this.starts.insert(id.position, 0, this.branches);
+    }
+    // The local that this whole store reaches on every path from its declaration, before any read.
+    unreadStart(this: mut<Frame>, place: Use): Id<Binding> | null {
+        const location: borrow<Location | null> = place.place;
+        if (location === null || rowCount(location.path) !== 0) {
+            return null;
+        }
+        const root = location.root;
+        if (!is<BindingRef>(root)) {
+            return null;
+        }
+        const depth = this.starts.lookup(root.position, 0);
+        if (depth === null || depth !== this.branches) {
+            return null;
+        }
+        const name = this.name(root);
+        return this.tree.reads(name) === 0 ? name : null;
+    }
+    // A value or an ending that read the start after all leaves it as it is.
+    replaceStart(this: mut<Frame>, start: Id<Binding> | null, reads: uint32): void {
+        if (start !== null && this.tree.reads(start) === reads) {
+            this.tree.leaveStart(start);
+        }
+    }
+    openChoice(this: mut<Frame>): void {
+        this.choices += 1;
+    }
+    guardedSave(id: BindingRef): boolean {
+        return this.guardedSaves.lookup(id.position, 0) !== null;
+    }
+    saveOwner(this: mut<Frame>, page: Source, id: BindingRef, value: ExpressionId): void {
+        const name = this.name(id);
+        if (this.choices === 0) {
+            this.statement(new Hold(name, value));
+            return;
+        }
+        const parameter = new Parameter(name, this.type(page, id));
+        if (this.tree.bindings.at(name).manual) {
+            this.guardedSaves.insert(id.position, 0, 1);
+            this.reservations.append(this.tree.addStatement(new Storage(parameter, false), 0));
+        } else {
+            this.reservations.append(this.tree.addStatement(new Declare(parameter), 0));
+        }
+        // The declaration is evaluated afresh on each visit to the choice.
+        this.pending.append(this.tree.addStatement(new Assign(name, value), 0));
+    }
+    // The owner that the arm of a choice saves is lent, because the other arm lends its value.
+    lendArm(this: mut<Frame>, owner: BindingRef): void {
+        this.lentArms.insert(owner.position, 0, 1);
+    }
+    lentArm(owner: BindingRef): boolean {
+        return this.lentArms.lookup(owner.position, 0) !== null;
+    }
+    // A name that stands before the outermost choice, whose arms give it its value.
+    reserve(this: mut<Frame>, parameter: Parameter): void {
+        this.reservations.append(this.tree.addStatement(new Declare(parameter), 0));
+    }
+    closeChoice(this: mut<Frame>): void {
+        this.choices -= 1;
+        if (this.choices === 0) {
+            for (let i: uint32 = 0; i < this.reservations.count(); i += 1) {
+                this.pending.append(this.reservations.at(i));
+            }
+            this.reservations.truncate(0);
+        }
+    }
+    begin(this: mut<Frame>): void {
+        this.blocks.append(this.pending.count());
+        this.arms.open(this.pending.count());
+        this.separated.open();
+        this.settled.append(this.tree.expressions.count());
+    }
+    // The match of a held arm stands only where a second use below the arm needs it.
+    private written(this: mut<Frame>, start: uint32): IdList<Statement> {
+        this.arms.settle(this.tree, start);
+        let block = new IdList<Statement>();
+        for (let i: uint32 = start; i < this.pending.count(); i += 1) {
+            const row = this.tree.statementAt(this.pending.at(i));
+            if (!is<HoldArm>(row) || this.tree.holds.at(row.match).parts.count !== 0) {
+                block.append(this.pending.at(i));
+            }
+        }
+        return move(block);
+    }
+    // A use of a place whose root is a binding, before its address is formed. While a changing loan below an arm lives, a later
+    // access below the same arm goes through the match that holds it.
+    reachArms(this: mut<Frame>, place: Location, value: ExpressionId | null, loan: PassingMode | null): void {
+        const rows = value === null ? null : armRows(this.tree, place, value);
+        const changing = loan !== null && loan.mutable();
+        const written = rows !== null && writesArm(this.tree, rows.at(rows.count() - 1));
+        const access = new ArmAccess(this.pending.count(), value, changing || written);
+        const covered = this.arms.reach(this.tree, place, rows, access);
+        if (rows === null || !changing) {
+            return;
+        }
+        for (let i: uint32 = covered; i < rows.count(); i += 1) {
+            const prefix = armPrefix(place, i);
+            if (prefix === null) {
+                return;
+            }
+            const match = this.arms.add(this.tree, move(prefix), this.pending.count());
+            const last = this.arms.count() - 1;
+            this.arms.enter(this.tree, last, place, rows.at(i), access);
+            this.statement(new HoldArm(match));
+        }
+    }
+    reachWhole(this: mut<Frame>, root: BindingRef): void {
+        this.arms.reachWhole(root, this.pending.count());
+    }
+    releaseArms(this: mut<Frame>, from: uint32): void {
+        this.arms.release(from, this.pending.count());
+    }
+    end(this: mut<Frame>): Block {
+        const start = this.blocks.pop();
+        const block = this.written(start);
+        this.arms.close(start);
+        this.separated.close();
+        this.settled.pop();
+        this.pending.truncate(start);
+        return this.tree.block(block);
+    }
+    existingPart(id: BindingRef, index: uint32): Id<Binding> | null {
+        const found = this.parts.lookup(id.position, index);
+        return found === null ? null : new Id<Binding>(found);
+    }
+    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+        const found = this.existingPart(id, index);
+        if (found !== null) {
+            return found;
+        }
+        const key = this.tree.bindings.add(new Binding(null, "part", false, null));
+        this.parts.insert(id.position, index, key.position);
+        return key;
+    }
+    fresh(this: mut<Frame>): Id<Binding> {
+        return this.tree.bindings.add(new Binding(null, null, false, null));
+    }
+    handler(this: mut<Frame>, index: uint32, error: BindingRef | null): Id<Binding> {
+        const found = this.handlers.lookup(index, 0);
+        if (found !== null) {
+            return new Id<Binding>(found);
+        }
+        const key = error === null ? this.fresh() : this.name(error);
+        this.handlers.insert(index, 0, key.position);
+        return key;
+    }
+    catches(this: mut<Frame>, index: uint32): void {
+        this.handlers.insert(index, 1, 1);
+    }
+    caught(index: uint32): boolean {
+        return this.handlers.lookup(index, 1) !== null;
     }
 }

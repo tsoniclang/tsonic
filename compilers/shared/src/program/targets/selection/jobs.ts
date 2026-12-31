@@ -644,11 +644,13 @@ export class Jobs {
     private choices: List<InstanceId>;
     // The failed deferred call, even if a driver request failed in the same round.
     issue: UseSite | null;
+    missingWorker: boolean;
 
     constructor() {
         this.sites = createList<UseSite>();
         this.choices = createList<InstanceId>();
         this.issue = null;
+        this.missingWorker = false;
     }
 
     defer(this: mut<Jobs>, context: Context, target: InstanceId, site: UseSite): boolean {
@@ -696,7 +698,9 @@ export class Jobs {
             }
             const target = needed ? context.program.rows.freshJob : context.program.rows.plainJob;
             if (target === null) {
-                throw new Error("Expected both admitted job wrappers");
+                this.issue = this.site(i);
+                this.missingWorker = true;
+                return;
             }
             appendRow(this.choices, target);
         }

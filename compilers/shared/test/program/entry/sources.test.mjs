@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { portable } from "../../../bootstrap/project.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { limits } from "../../cases/read.mjs";
-import { formats } from "../../../bootstrap/target-sources.mjs";
+import { formats, selfBuildSources } from "../../../bootstrap/target-sources.mjs";
 
 const instance = "@tsonic/host";
 
@@ -28,8 +28,13 @@ async function own(edit = (path, text) => text, probe = null) {
         files.some(({ bytes }) => /from "tsonic\//.test(bytes.toString())),
         false,
     );
+    // The bootstrap declaration is opaque. Here Value can carry a loan
+    // through the rows of the same List that every native compiler uses.
+    const list = (await selfBuildSources("utf8")).get("frontend/platform/list.ts");
+    assert.equal(typeof list, "string");
     for (const file of files) {
-        file.bytes = Buffer.from(edit(file.path, file.bytes.toString()));
+        const text = file.path === "platform/list.ts" ? list : file.bytes.toString();
+        file.bytes = Buffer.from(edit(file.path, text));
     }
     const modules = files.map(({ path, bytes }) => ({ instance, module: path, logical: path, path, bytes }));
     if (probe !== null) {
@@ -57,14 +62,26 @@ test("the compiler accepts its own sources, with the names of the language and w
     const { roots, result } = await own(),
         outcome = outcomeOf(host, result);
     assert.deepEqual(outcome.refused ?? outcome.invalid ?? outcome.limited ?? [], []);
-    const modules = host.programModules(result.program),
-        entries = host.programEntries(result.program);
+    const modules = host.programModules(result.assembly?.program),
+        entries = host.programEntries(result.assembly?.program);
     assert.deepEqual(modules.map(row => [row.instance, row.module]).sort(), roots.map(path => [instance, path]).sort());
     for (const { root, name } of entries) {
         assert.ok(root < modules.length, name);
     }
     const names = new Set(entries.map(row => row.name));
     assert.ok(names.has("checkSource") && names.has("fits"));
+});
+
+test("a list in a generic compiler record needs its origin when two inputs can supply it", async () => {
+    const path = "core/bodies/expressions.ts";
+    const { result } = await own((name, text) =>
+        name === path ? text.replace("effects: origins<List<U>, effects>", "effects: List<U>") : text,
+    );
+    const { refused } = outcomeOf(host, result);
+    assert.deepEqual(
+        refused?.map(row => [row.code, row.module]),
+        [["ORIGIN01", [instance, path]]],
+    );
 });
 
 test("one changed expression in its sources is refused at its place, and nothing else", async () => {

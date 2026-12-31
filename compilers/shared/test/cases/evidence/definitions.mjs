@@ -50,6 +50,22 @@ function readDefinitions(extra) {
     return { classes, unions, kinds, conversions };
 }
 
+// Predicates exist in the type store for checking a subject. Constructor
+// holes and equation heads belong to the binder and alias solver. None
+// of them describes a value in the selected body.
+export const checkingForms = [
+    "Type/Equal",
+    "Type/Claim",
+    "Type/Fields",
+    "Type/Capability",
+    "Type/Together",
+    "Type/Either",
+    "Type/BoundEntry",
+    "Type/EquationHead",
+    "Kind/kindCondition",
+    "Kind/kindBoundEntry",
+];
+
 function formDefinitions(classes, unions, kinds, conversions) {
     function members(name) {
         if (unions.has(name)) {
@@ -114,6 +130,7 @@ function formDefinitions(classes, unions, kinds, conversions) {
     );
     // Closed bodies have no open operations or type-level arguments.
     for (const name of [
+        ...checkingForms,
         "Operation/OpenCompute",
         "Operation/Quoted",
         "Type/Variable",

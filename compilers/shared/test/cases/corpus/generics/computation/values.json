@@ -1,0 +1,374 @@
+{
+  "rules": [
+    {
+      "rule": "Static string arguments compare by decoded content without Unicode normalization.",
+      "cases": [
+        {
+          "name": "static-string-escape-identity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Distinct supplementary scalar char arguments are distinct static types.",
+      "cases": [
+        {
+          "name": "static-char-supplementary-identity",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A typed zero-input static sum computes the same dimension in aliases and value expressions.",
+      "cases": [
+        {
+          "name": "joined-dimension-static-sum",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A closed function application in an extent preserves argument order, domain, and result at every use.",
+      "cases": [
+        {
+          "name": "ordered-static-demands",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 55
+            }
+          ]
+        },
+        {
+          "name": "repeated-equal-demand",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 10
+            }
+          ]
+        },
+        {
+          "name": "boolean-static-domain",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "true",
+              "start": 162,
+              "end": 166,
+              "related": [
+                {
+                  "at": "A extends comptime<uint32>",
+                  "start": 55,
+                  "end": 81
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "extent-mismatch-negative",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "six",
+              "start": 463,
+              "end": 466,
+              "related": [
+                {
+                  "at": "values: float32[5]",
+                  "start": 245,
+                  "end": 263
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A numeric argument cannot supply a static string parameter.",
+      "cases": [
+        {
+          "name": "static-string-domain-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "2",
+              "start": 106,
+              "end": 107,
+              "related": [
+                {
+                  "at": "Text extends comptime<string>",
+                  "start": 53,
+                  "end": 82
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A multi-scalar string literal cannot supply a static char parameter.",
+      "cases": [
+        {
+          "name": "static-char-domain-refusal",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "\"ab\"",
+              "start": 106,
+              "end": 110,
+              "related": [
+                {
+                  "at": "Ch extends comptime<char>",
+                  "start": 55,
+                  "end": 80
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A function with an ordinary input cannot be applied as a zero-input static type computation.",
+      "cases": [
+        {
+          "name": "ordinary-input-function-in-type-application",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "identity<3>",
+              "start": 155,
+              "end": 166,
+              "expected": 1,
+              "actual": 0,
+              "related": [
+                {
+                  "at": "identity",
+                  "start": 51,
+                  "end": 59
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An out-of-range static sum used as a dimension is reported at the static request.",
+      "cases": [
+        {
+          "name": "static-sum-overflow-in-dimension",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "A + B",
+              "start": 134,
+              "end": 139,
+              "expected": "uint32",
+              "reason": "The integer result does not fit the selected type.",
+              "related": [
+                {
+                  "at": "sum<4294967295, 1>",
+                  "start": 165,
+                  "end": 183
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The selected operation and its operands determine a size independently of its sites",
+      "cases": [
+        {
+          "name": "repeated-call-size",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The same body closes over complete decoded string values including long shared prefixes",
+      "cases": [
+        {
+          "name": "distinct-static-names",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Two equal static calls denote one array extent across a move.",
+      "cases": [
+        {
+          "name": "statics-two-calls-equal-array-size",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Distinct static calculations two(N) and three(N) do not give compatible array extents.",
+      "cases": [
+        {
+          "name": "statics-two-versus-three-array-size-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "move(xs)",
+              "start": 311,
+              "end": 319,
+              "expected": "Array",
+              "actual": "Array",
+              "expectedSource": "int32[three(N)]",
+              "actualSource": "int32[two(N)]",
+              "related": [
+                {
+                  "at": "int32[b]",
+                  "start": 300,
+                  "end": 308
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Addition calculation identity keeps N+1 distinct from 1+N for array extents.",
+      "cases": [
+        {
+          "name": "statics-addition-order-distinct-refused",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "move(xs)",
+              "start": 191,
+              "end": 199,
+              "expected": "Array",
+              "actual": "Array",
+              "expectedSource": "int32[Add(1, N)]",
+              "actualSource": "int32[Add(N, 1)]",
+              "related": [
+                {
+                  "at": "int32[b]",
+                  "start": 180,
+                  "end": 188
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A delayed integer fit checks the range. An explicit integer cast wraps before the fit.",
+      "cases": [
+        {
+          "name": "delayed-implicit-fit",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "item",
+              "start": 197,
+              "end": 201,
+              "related": [
+                {
+                  "at": "narrow<256>()",
+                  "start": 252,
+                  "end": 265
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "delayed-explicit-cast",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -173,7 +173,7 @@ function expression(state, scope, depth) {
         case 14:
             return routine(state, state.r.chance(60) ? "arrow" : "anonymous", scope, depth + 1);
         default:
-            return { kind: "yield", value: state.r.chance(70) ? sub() : null };
+            return { kind: "yield", value: sub() };
     }
 }
 
@@ -272,7 +272,7 @@ export function generate(seed) {
     const items = [];
     const top = { names: [], star: false, loops: [], blocks: [], loop: false };
     const kinds = Array.from({ length: 1 + r.below(6) }, () =>
-        r.pick(["function", "function", "constant", "import", "start", "export", "reexport"]),
+        r.pick(["function", "function", "constant", "import", "expression", "export", "reexport"]),
     );
     const bindings = kinds.map(kind => (["function", "constant", "import"].includes(kind) ? declare(state) : null));
     top.names = bindings.filter(Boolean);
@@ -295,7 +295,13 @@ export function generate(seed) {
         } else if (kind === "export" && top.names.length) {
             items.push({ kind: "export", binding: r.pick(top.names), name: exported });
         } else {
-            items.push({ kind: "start", value: expression(state, top, 1) });
+            items.push({
+                kind: "function",
+                binding: declare(state),
+                parameters: [],
+                star: false,
+                body: [{ kind: "evaluate", value: expression(state, top, 1) }],
+            });
         }
     });
     return items;

@@ -27,7 +27,7 @@ function emit(program, names) {
         [...names].sort(),
     );
     for (const { id, name } of api.externals(request)) {
-        api.linkFunction(options, id, "native", "../ticket.mjs", "named", name);
+        api.linkFunction(options, id, "native", api.libraryExport("../ticket.mjs", "named", name));
     }
     const output = api.emitJavaScript(request, options);
     assert.equal(output.internal, null);
@@ -57,7 +57,7 @@ const provider = `
 // The task is a native promise. There is no caller close at the await.
 // The separate generator test covers return() queued behind the outstanding request.
 test("the published Ticket program takes the normal, check-error and delivery-error paths", async () => {
-    const project = emit(api.ticketProgram(), ["more", "check", "tick", "record"]);
+    const project = emit(api.ticketAssembly(), ["more", "check", "tick", "record"]);
     // Plain Ticket has an ownership transition and no visible end.
     assert.doesNotMatch(project.files[0].text, /\bnull\s*\(/);
     for (const fault of ["none", "check", "delivery"]) {
@@ -86,7 +86,7 @@ test("the published Ticket program takes the normal, check-error and delivery-er
 });
 
 test("the Ticket hook closes an unread sequence once and its failure supersedes check", async () => {
-    const project = emit(api.failingTicketProgram(), ["more", "check", "tick", "record", "endTicket"]);
+    const project = emit(api.failingTicketAssembly(), ["more", "check", "tick", "record", "endTicket"]);
     assert.doesNotMatch(project.files[0].text, /\bnull\s*\(/);
     for (const fault of ["none", "end", "both"]) {
         const path = await store(project, {

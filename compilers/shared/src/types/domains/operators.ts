@@ -14,7 +14,9 @@ import {
     opShiftRightUnsigned,
     opSubtract,
     type NumericOperator,
+    shift,
 } from "../../syntax/tokens/operators.js";
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
 import { Error, type ImplicitlyCopyable } from "../../platform/core.js";
@@ -44,6 +46,16 @@ export const faultOrder = new Fault("Order", "The end is before the start");
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock or asks a match, so only a backend uses these two.
 
+export function arithmeticFault(operator: NumericOperator, domain: NumericDomain): Fault | null {
+    if (floating(domain)) {
+        return null;
+    }
+    if (operator.same(opDivide) || operator.same(opRemainder)) {
+        return faultZeroDivisor;
+    }
+    return shift(operator) ? faultShiftRange : null;
+}
+
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;
 
@@ -57,7 +69,8 @@ class ArithmeticPolicy implements ImplicitlyCopyable {
 
 export type { ArithmeticPolicy };
 
-const modeExact = new ArithmeticPolicy("Exact");
+export const modeExact = new ArithmeticPolicy("Exact");
+export const modeTarget = new ArithmeticPolicy("Target");
 export const modeWrapping = new ArithmeticPolicy("Wrapping");
 export const modeIEEE = new ArithmeticPolicy("IEEE");
 
@@ -70,11 +83,11 @@ export function policy(operator: NumericOperator, domain: NumericDomain): Arithm
         operator.same(opAdd) ||
         operator.same(opSubtract) ||
         operator.same(opMultiply) ||
-        operator.same(opDivide) ||
-        operator.same(opRemainder) ||
-        operator.same(opShiftLeft) ||
         operator.same(opPower)
     ) {
+        return modeTarget;
+    }
+    if (operator.same(opDivide) || operator.same(opRemainder) || operator.same(opShiftLeft)) {
         return modeWrapping;
     }
     return modeExact;
@@ -89,6 +102,13 @@ export class NumericOperation implements ImplicitlyCopyable {
         this.operator = operator;
         this.domain = domain;
         this.policy = policy;
+    }
+
+    static wrapping(declaration: WrappingOperator, domain: NumericDomain): NumericOperation {
+        if (floating(domain)) {
+            throw new Error("Expected an integer domain");
+        }
+        return new NumericOperation(declaration.operator, domain, modeWrapping);
     }
 
     // The operation that an operator of the source means in this domain. For an unsigned type `>>>` is `>>`.

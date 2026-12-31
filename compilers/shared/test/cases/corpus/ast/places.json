@@ -7,9 +7,9 @@
           "name": "an-ast-parameter-in-a-function-that-runs", "graph": true, "library": true,
           "refused": [
             { "code": "AST01", "at": "names(test)", "start": 193, "end": 204, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "test", "start": 199, "end": 203, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "test", "start": 422, "end": 426, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "test", "start": 534, "end": 538, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }
+            { "code": "AST01", "at": "test", "start": 199, "end": 203, "related": [{"at": "test: ast<(x: int32) => boolean>", "start": 142, "end": 174}], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "test", "start": 422, "end": 426, "related": [{"at": "test: ast<(x: int32) => boolean>", "start": 312, "end": 344}], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "test", "start": 534, "end": 538, "related": [{"at": "test: ast<(x: int32) => boolean>", "start": 457, "end": 489}], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }
           ]
         },
         {

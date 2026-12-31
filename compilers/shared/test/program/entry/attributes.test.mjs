@@ -26,8 +26,8 @@ function compile(text) {
         [...result.diagnostics].map(row => [row.code, row.site.start]),
         [],
     );
-    assert.ok(result.program, result.limit?.dimension ?? result.issue);
-    return result.program;
+    assert.ok(result.assembly?.program, result.limit?.dimension ?? result.issue);
+    return result.assembly?.program;
 }
 
 test("attributes keep marker and argument sites in source order and use written parameter positions", () => {
@@ -154,9 +154,10 @@ test("the imported marker controls repetition through an alias and defaults to a
         markers = first + ", " + second;
     const repeated = described(markers, [["string", true]]);
     assert.deepEqual(repeated.diagnostics, []);
-    assert.deepEqual(api.subjects(repeated.program), ["Person", "Person"]);
+    assert.deepEqual(api.subjects(repeated.assembly?.program), ["Person", "Person"]);
     for (const repeat of [undefined, false]) {
-        const { source, program, diagnostics } = described(markers, [["string", repeat]]);
+        const { source, assembly, diagnostics } = described(markers, [["string", repeat]]);
+        const program = assembly?.program ?? null;
         assert.equal(program, null);
         assert.deepEqual(
             diagnostics.map(d => [d.code, d.site.start, d.related.map(site => site.start)]),
@@ -173,12 +174,14 @@ test("marker overloads prefer the default numeric domain independently of declar
         [small, preferred],
         [preferred, small],
     ]) {
-        const { program, diagnostics } = described("Mark(1), Mark(2)", items);
+        const { assembly, diagnostics } = described("Mark(1), Mark(2)", items);
+        const program = assembly?.program ?? null;
         assert.deepEqual(diagnostics, []);
         assert.deepEqual(api.subjects(program), ["Person", "Person"]);
     }
     // Neither candidate is the default. Both can represent 1.
-    const { source, program, diagnostics } = described("Mark(1)", [small, ["uint16", false]]);
+    const { source, assembly, diagnostics } = described("Mark(1)", [small, ["uint16", false]]);
+    const program = assembly?.program ?? null;
     assert.equal(program, null);
     assert.deepEqual(
         diagnostics.map(d => [d.code, d.site.start]),

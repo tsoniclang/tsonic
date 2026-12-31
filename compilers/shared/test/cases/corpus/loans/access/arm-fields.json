@@ -1,0 +1,104 @@
+{
+  "rules": [
+    {
+      "rule": "Loans of several fields below one arm of a union can live at the same time, also where one starts later.",
+      "cases": [
+        {
+          "name": "two-loans-and-a-later-one",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1149
+            }
+          ]
+        },
+        {
+          "name": "two-loans-in-one-call",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 62
+            }
+          ]
+        },
+        {
+          "name": "another-arm-in-one-branch",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 477
+            }
+          ]
+        },
+        {
+          "name": "the-union-is-read-in-a-loop",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 27
+            }
+          ]
+        },
+        {
+          "name": "an-arm-inside-of-an-arm",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 247
+            }
+          ]
+        },
+        {
+          "name": "a-returned-loan-and-a-read",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 43
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a shared loan of one part lives beside a changing loan of its neighbour, also across a read of the whole union",
+      "cases": [
+        {
+          "name": "neighbours-below-one-field", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 17 }]
+        },
+        {
+          "name": "a-shared-loan-beside-a-changing-one", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-shared-loan-after-a-changing-one", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        }
+      ]
+    }
+  ]
+}

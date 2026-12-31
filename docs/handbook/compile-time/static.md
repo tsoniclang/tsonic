@@ -50,7 +50,28 @@ export function seats(): uint32 {
 
 Here `count` is an `int32`. Its value fits `uint32`, the type that `size` requires. A negative answer would be an error. The rule also works for module constants. Ordinary assignments and calls still have their usual types.
 
-In a construction you can write the calculation between the brackets. A type or a static argument needs a literal or a name. You can use a field of a constant, such as `int32[page.w]`.
+In a construction you can write the calculation between the brackets. A type or a static argument needs a literal, a name or a call of a generic function without ordinary inputs. You can use a field of a constant, such as `int32[page.w]`.
+
+```ts {file="joined.ts" call='width()' gives='5'}
+import { comptime } from "lang:comptime";
+
+function sum<
+    A extends comptime<uint32>, B extends comptime<uint32>
+>(): uint32 {
+    return A + B;
+}
+
+type Joined<
+    A extends comptime<uint32>, B extends comptime<uint32>
+> = int32[sum<A, B>];
+
+export function width(): uint32 {
+    const row: Joined<2, 3> = [1, 2, 3, 4, 5];
+    let count: uint32 = 0;
+    for (const item of row) { count += 1; }
+    return count;
+}
+```
 
 ```ts {file="rows.ts" call='width()' gives='8'}
 import { comptime } from "lang:comptime";
@@ -67,7 +88,7 @@ function columns<N extends comptime<uint32>>(): uint32 {
 export function width(): uint32 { return columns<4>(); }
 ```
 
-Size expressions use the arithmetic of their type. When `N` is zero, `N - 1` on `uint32` wraps to 4,294,967,295. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. Only the selected arm is evaluated.
+Size expressions use the arithmetic of their type. When `N` is zero, the compiler rejects `N - 1` on `uint32`, even in an untaken arm. To keep the size at zero in that case, select the amount to subtract first, as in `new int32[N - (N === 0 ? 0 : 1)]()`.
 
 A function call used only as an ordinary index or shift count still runs with the program. Write [comptime](comptime.md) there to require an answer earlier.
 

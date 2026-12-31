@@ -19,6 +19,7 @@ import {
     subjectReceiver,
     subjectWhole,
 } from "../../source/facts.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { Member } from "../../syntax/nodes/expression.js";
 // Resolve the provider separately from the source contract. Resolve class identities before
 // comparing any member or function, including one declared earlier than its result class.
@@ -41,10 +42,20 @@ import { Sides } from "./counterpart.js";
 import { Forms, publicMember } from "./form.js";
 
 function refuse(bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
     const node = bindings.nativeReference(id) ?? bindings.definition(id);
-    reports.report(
-        Finding.plain(issueEXTERNAL02, bindings.syntax().span(node), bindings.syntax().span(bindings.nameNode(id))),
-    );
+    const form = syntax.production(node);
+    let reason: string | null = null;
+    if (is<Member>(form)) {
+        let text = createText();
+        appendText(text, "No matching static native member for ");
+        appendText(text, spelling(syntax, form.receiver.of(node)));
+        appendText(text, ".");
+        appendText(text, spelling(syntax, form.name.of(node)));
+        appendText(text, ".");
+        reason = finishText(text);
+    }
+    reports.report(Finding.hinted(issueEXTERNAL02, syntax.span(node), syntax.span(bindings.nameNode(id)), reason));
     return false;
 }
 
@@ -252,8 +263,8 @@ function equivalent(sides: Sides, id: DeclarationId, target: DeclarationId, form
         b !== null &&
         author !== null &&
         provider !== null &&
-        forms.callable(sides, id, target) &&
-        safe(sides.headers.rules(a), sides.headers.rules(b), items.at(author), items.at(provider))
+        safe(sides.headers.rules(a), sides.headers.rules(b), items.at(author), items.at(provider)) &&
+        forms.callable(sides, id, target)
     );
 }
 
@@ -283,8 +294,7 @@ function candidate(sides: Sides, id: DeclarationId, forms: Forms): Family | null
     return is<Family>(value) ? value : null;
 }
 
-function match(sides: Sides, id: DeclarationId, reports: mut<Reports>): DeclarationId | null {
-    let forms = new Forms(reports);
+function match(sides: Sides, id: DeclarationId, forms: mut<Forms>): DeclarationId | null {
     forms.native();
     const owner = sides.bindings.provider(id);
     if (owner !== null) {
@@ -427,7 +437,7 @@ function nativeReference(bindings: Bindings, id: DeclarationId): uint32 | null {
     return is<NativeValue>(value) ? value.position : null;
 }
 
-export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports: mut<Reports>): boolean {
+export function bindProviders(bindings: mut<Bindings>, headers: mut<Headers>, reports: mut<Reports>): boolean {
     if (!bindings.hasReferences()) {
         return true;
     }
@@ -484,11 +494,13 @@ export function bindProviders(bindings: mut<Bindings>, headers: Headers, reports
         if (bindings.nativeReference(id) === null && !pairedMember(bindings, id)) {
             continue;
         }
-        const target = match(new Sides(bindings, headers), id, reports);
+        let forms = new Forms(reports);
+        const target = match(new Sides(bindings, headers), id, forms);
+        const excluded = target !== null && forms.excluded(bindings, headers) !== null;
         if (reports.stopped()) {
             return false;
         }
-        if (target === null) {
+        if (target === null || excluded) {
             return refuse(bindings, id, reports);
         }
         if (bindings.provider(id) === null) {

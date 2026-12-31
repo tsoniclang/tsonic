@@ -43,7 +43,7 @@ export function marks(
 ): Run<Mark> {
     let ids = new IdList<Mark>();
     for (let i: uint32 = 0; i < rowCount(layout.attributes); i += 1) {
-        const row = program.attributes.at(rowAt(layout.selection.attributes, i));
+        const row = program.attributes.at(rowAt(layout.selection.facts.attributes, i));
         const mark = rowAt(layout.attributes, i);
         if (mark.name === "notice" || mark.name === "packed") {
             continue;

@@ -16,6 +16,7 @@ import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
 import type { Category, RuntimeRole } from "../../source/facts.js";
 import type { Origin } from "./origin.js";
+import type { StepId } from "../../types/domains/steps.js";
 import type { CallSignature } from "./signature.js";
 import type { Run, ProgramPool } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
@@ -58,6 +59,8 @@ export class FieldDeclaration implements ImplicitlyCopyable {
 export class Field implements ImplicitlyCopyable {
     // Null for a field of a record, which has no declaration.
     readonly origin: Origin | null;
+    // As `ResultBinding.field` names it.
+    readonly step: StepId;
     readonly name: string;
     readonly type: TypeId;
     readonly content: PassingMode;
@@ -66,8 +69,9 @@ export class Field implements ImplicitlyCopyable {
     // It is declared `private`.
     readonly restricted: boolean;
 
-    constructor(declaration: FieldDeclaration | null, name: string, type: TypeId, content: PassingMode) {
+    constructor(declaration: FieldDeclaration | null, step: StepId, name: string, type: TypeId, content: PassingMode) {
         this.origin = declaration === null ? null : declaration.origin;
+        this.step = step;
         this.name = name;
         this.type = type;
         this.content = content;

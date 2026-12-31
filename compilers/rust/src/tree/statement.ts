@@ -1,37 +1,76 @@
-import type { Part } from "./expression.js";
+import type { Expression, Part, VariantPath } from "./expression.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Run } from "./run.js";
 import type { Block } from "./block.js";
-import type { Expression, VariantPath } from "./expression.js";
-import type { Parameter } from "./type.js";
+import type { Parameter, Type } from "./type.js";
 import type { Id } from "@base/identity/id";
 
 export class Declare implements ImplicitlyCopyable {
+    authored: boolean;
     readonly variable: Parameter;
 
     constructor(variable: Parameter) {
+        this.authored = false;
         this.variable = variable;
     }
 }
 
 export class Hold implements ImplicitlyCopyable {
+    authored: boolean;
+    annotation: Type | null;
     variant: VariantPath | null;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
     constructor(target: Id<Binding>, value: Id<Expression>) {
+        this.authored = false;
+        this.annotation = null;
         this.variant = null;
         this.target = target;
         this.value = value;
     }
 }
 
+// A part of an arm and the name that lends it. The place selects the part from the union.
+export class HeldPart implements ImplicitlyCopyable {
+    readonly name: Id<Binding>;
+    readonly place: Id<Expression>;
+    readonly write: boolean;
+
+    constructor(name: Id<Binding>, place: Id<Expression>, write: boolean) {
+        this.name = name;
+        this.place = place;
+        this.write = write;
+    }
+}
+
+// One match that lends several parts of one arm. Without a part nothing needs it.
+export class HeldMatch implements ImplicitlyCopyable {
+    readonly parts: Run<HeldPart>;
+
+    constructor(parts: Run<HeldPart>) {
+        this.parts = parts;
+    }
+}
+
+export class HoldArm implements ImplicitlyCopyable {
+    readonly match: Id<HeldMatch>;
+
+    constructor(match: Id<HeldMatch>) {
+        this.match = match;
+    }
+}
+
 export class Assign implements ImplicitlyCopyable {
+    assembly: boolean;
+    authored: boolean;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
     constructor(target: Id<Binding>, value: Id<Expression>) {
+        this.authored = false;
+        this.assembly = false;
         this.target = target;
         this.value = value;
     }
@@ -39,20 +78,20 @@ export class Assign implements ImplicitlyCopyable {
 
 export class Evaluate implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    stops: boolean;
 
     constructor(value: Id<Expression>) {
         this.value = value;
-        this.stops = false;
     }
 }
 
 export class Return implements ImplicitlyCopyable {
+    direct: boolean;
     readonly success: boolean;
     readonly failure: boolean;
     readonly value: Id<Expression> | null;
 
     constructor(value: Id<Expression> | null, success: boolean, failure: boolean) {
+        this.direct = false;
         this.success = success;
         this.failure = failure;
         this.value = value;
@@ -60,11 +99,11 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class MatchArm implements ImplicitlyCopyable {
-    readonly key: Id<Expression> | VariantPath;
+    readonly keys: Run<Expression>;
     readonly body: Block;
 
-    constructor(key: Id<Expression> | VariantPath, body: Block) {
-        this.key = key;
+    constructor(keys: Run<Expression>, body: Block) {
+        this.keys = keys;
         this.body = body;
     }
 }
@@ -105,27 +144,25 @@ export class Branch implements ImplicitlyCopyable {
 
 // One iterator per activation. Its request is inside the round's scope.
 export class Traversal implements ImplicitlyCopyable {
-    readonly request: uint32;
     readonly iterator: Id<Expression>;
-    constructor(request: uint32, iterator: Id<Expression>) {
-        this.request = request;
+    readonly item: Id<Binding>;
+    readonly index: Id<Binding> | null;
+    readonly copy: boolean;
+    readonly changing: boolean;
+    constructor(
+        iterator: Id<Expression>,
+        item: Id<Binding>,
+        index: Id<Binding> | null,
+        copy: boolean,
+        changing: boolean,
+    ) {
         this.iterator = iterator;
-    }
-}
-
-export class ReadNext implements ImplicitlyCopyable {
-    readonly request: uint32;
-    readonly target: Id<Binding>;
-    readonly item: string;
-    readonly exhausted: Block;
-    constructor(request: uint32, target: Id<Binding>, item: string, exhausted: Block) {
-        this.request = request;
-        this.target = target;
         this.item = item;
-        this.exhausted = exhausted;
+        this.index = index;
+        this.copy = copy;
+        this.changing = changing;
     }
 }
-
 export class LoopHead implements ImplicitlyCopyable {
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
@@ -166,10 +203,6 @@ export class Jump implements ImplicitlyCopyable {
     }
 }
 
-export function exitChoice(label: uint32): Jump {
-    return new Jump(label, "break 'choice");
-}
-
 export function localJump(label: uint32, exit: boolean): Jump {
     return exit ? new Jump(label, "break") : new Jump(label, "continue");
 }
@@ -187,10 +220,12 @@ export function nextIteration(label: uint32): Jump {
 }
 
 export class Store implements ImplicitlyCopyable {
+    authored: Id<Binding> | null;
     readonly place: Id<Expression>;
     readonly value: Id<Expression>;
 
     constructor(place: Id<Expression>, value: Id<Expression>) {
+        this.authored = null;
         this.place = place;
         this.value = value;
     }
@@ -246,10 +281,12 @@ export class Guarded implements ImplicitlyCopyable {
 }
 
 export class Storage implements ImplicitlyCopyable {
+    initial: Id<Expression> | null;
     readonly variable: Parameter;
     readonly input: boolean;
 
     constructor(variable: Parameter, input: boolean) {
+        this.initial = null;
         this.variable = variable;
         this.input = input;
     }
@@ -267,6 +304,40 @@ export class Offer implements ImplicitlyCopyable {
     }
 }
 
+export class NextItem implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly advance: Id<Expression>;
+    readonly exhausted: Block;
+    constructor(target: Id<Binding>, advance: Id<Expression>, exhausted: Block) {
+        this.target = target;
+        this.advance = advance;
+        this.exhausted = exhausted;
+    }
+}
+
+export class UnitChain implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly calls: Run<Expression>;
+    readonly owner: Id<Expression>;
+    readonly executor: boolean;
+
+    constructor(result: Id<Binding>, calls: Run<Expression>, owner: Id<Expression>, executor: boolean) {
+        this.result = result;
+        this.calls = calls;
+        this.owner = owner;
+        this.executor = executor;
+    }
+}
+
+export class CloseResult implements ImplicitlyCopyable {
+    readonly value: Id<Expression> | null;
+    readonly executor: boolean;
+    constructor(value: Id<Expression> | null, executor: boolean) {
+        this.value = value;
+        this.executor = executor;
+    }
+}
+
 export class RequestExits implements ImplicitlyCopyable {
     readonly exhausted: Block;
     readonly failed: Block | null;
@@ -278,18 +349,12 @@ export class RequestExits implements ImplicitlyCopyable {
     }
 }
 
-export const walkRound: uint32 = 1;
-export const runningRound: uint32 = 2;
-export const forwardRound: uint32 = 3;
-
 export class Request implements ImplicitlyCopyable {
     readonly source: Id<Binding>;
     readonly target: Id<Binding>;
     readonly waits: boolean;
     readonly exits: RequestExits;
-    readonly mode: uint32;
-    constructor(source: Id<Binding>, target: Id<Binding>, waits: boolean, exits: RequestExits, mode: uint32) {
-        this.mode = mode;
+    constructor(source: Id<Binding>, target: Id<Binding>, waits: boolean, exits: RequestExits) {
         this.source = source;
         this.target = target;
         this.waits = waits;
@@ -303,15 +368,15 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    readonly immediate: boolean;
+    readonly direct: boolean;
     constructor(
         task: Id<Expression>,
         target: Id<Binding> | null,
         failed: Block | null,
         closed: Block | null,
-        immediate: boolean,
+        direct: boolean,
     ) {
-        this.immediate = immediate;
+        this.direct = direct;
         this.task = task;
         this.target = target;
         this.failed = failed;
@@ -340,17 +405,40 @@ export class Endings implements ImplicitlyCopyable {
     }
 }
 
-export class End implements ImplicitlyCopyable {
-    readonly value: Id<Expression> | null;
+export class Remember implements ImplicitlyCopyable {}
+export class PassEnd implements ImplicitlyCopyable {}
+
+export class SaveEnd implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+
+    constructor(result: Id<Binding>) {
+        this.result = result;
+    }
+}
+
+export class ReportEnd implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
     readonly failed: Block | null;
-    readonly remember: boolean;
+
+    constructor(result: Id<Binding>, failed: Block | null) {
+        this.result = result;
+        this.failed = failed;
+    }
+}
+
+export type EndFailure = Remember | PassEnd | SaveEnd | Block | null;
+
+export class End implements ImplicitlyCopyable {
+    range: boolean;
+    readonly value: Id<Expression> | null;
+    readonly failed: EndFailure;
 
     readonly executor: boolean;
-    constructor(value: Id<Expression> | null, failed: Block | null, remember: boolean, executor: boolean) {
+    constructor(value: Id<Expression> | null, failed: EndFailure, executor: boolean) {
+        this.range = false;
         this.executor = executor;
         this.value = value;
         this.failed = failed;
-        this.remember = remember;
     }
 }
 
@@ -392,108 +480,44 @@ export class CatchError implements ImplicitlyCopyable {
 
 export class Group implements ImplicitlyCopyable {
     readonly body: Block;
-    constructor(body: Block) {
-        this.body = body;
-    }
-}
+    readonly scoped: boolean;
 
-export class PrefixArm implements ImplicitlyCopyable {
-    readonly name: Id<Binding>;
-    readonly source: uint32;
-    constructor(name: Id<Binding>, source: uint32) {
-        this.name = name;
-        this.source = source;
+    constructor(body: Block, scoped: boolean) {
+        this.body = body;
+        this.scoped = scoped;
     }
 }
 
 export class Grow implements ImplicitlyCopyable {
     readonly target: Id<Expression>;
     readonly suffix: Id<Expression>;
-    readonly active: PrefixArm | null;
-    readonly tag: VariantPath | null;
-    readonly items: Run<Expression> | null;
-    constructor(
-        target: Id<Expression>,
-        suffix: Id<Expression>,
-        active: PrefixArm | null,
-        tag: VariantPath | null,
-        items: Run<Expression> | null,
-    ) {
+    readonly borrowed: boolean;
+    constructor(target: Id<Expression>, suffix: Id<Expression>, borrowed: boolean) {
         this.target = target;
         this.suffix = suffix;
-        this.active = active;
-        this.tag = tag;
-        this.items = items;
-    }
-}
-
-// A null future reserves the pin. Its maker fills it at the actual call.
-// Concrete handles use type inference. Only the maker reserves storage.
-export const pinTask: uint32 = 2;
-export const pinSequence: uint32 = 3;
-export const pinAsyncSequence: uint32 = 4;
-export const directSequence: uint32 = 5;
-// A running producer takes the inputs directly. The request form either
-// stores a local future or owns a sequence with an independent frame.
-export const runningLocal: uint32 = 6;
-export const runningIndependent: uint32 = 7;
-export const immediateTask: uint32 = 8;
-
-export class Depart implements ImplicitlyCopyable {
-    readonly number: uint32;
-    readonly error: boolean;
-    readonly mode: uint32;
-    constructor(number: uint32, error: boolean, mode: uint32) {
-        this.mode = mode;
-        this.number = number;
-        this.error = error;
-    }
-}
-
-export class Visit implements ImplicitlyCopyable {
-    readonly loop: Repeat;
-    readonly request: Request;
-    readonly locals: Block;
-
-    readonly routes: Run<Resume>;
-
-    readonly relay: Offer | null;
-    constructor(loop: Repeat, request: Request, locals: Block, routes: Run<Resume>, relay: Offer | null) {
-        this.relay = relay;
-        this.routes = routes;
-        this.loop = loop;
-        this.request = request;
-        this.locals = locals;
-    }
-}
-
-export class PinnedFrame implements ImplicitlyCopyable {
-    readonly target: Id<Binding>;
-    readonly future: Id<Expression> | null;
-    readonly release: uint32;
-
-    readonly mode: uint32;
-    constructor(target: Id<Binding>, future: Id<Expression> | null, release: uint32, mode: uint32) {
-        this.mode = mode;
-        this.target = target;
-        this.future = future;
-        this.release = release;
+        this.borrowed = borrowed;
     }
 }
 
 export type Statement =
+    | IndexGuard
+    | PushItem
+    | JoinExit
+    | JoinBlock
     | Match
     | Choice
-    | Depart
-    | Visit
-    | PinnedFrame
     | Grow
+    | ReserveList
     | Offer
+    | NextItem
+    | UnitChain
+    | CloseResult
     | Request
     | CatchError
     | Group
     | Installed
     | Delivery
+    | ReportEnd
     | Endings
     | End
     | ErrorValue
@@ -505,6 +529,8 @@ export type Statement =
     | Pair
     | Pause
     | Resume
+    | CaughtValue
+    | AwaitResult
     | Finalized
     | Handled
     | Storage
@@ -514,12 +540,12 @@ export type Statement =
     | Store
     | Declare
     | Hold
+    | HoldArm
     | Assign
     | Evaluate
     | Return
     | Branch
     | Repeat
-    | ReadNext
     | Jump;
 
 // A waiting id is the discriminant of the labelled block's result.
@@ -527,7 +553,9 @@ export class Pause implements ImplicitlyCopyable {
     readonly target: uint32;
     readonly number: uint32;
     readonly failure: boolean;
-    constructor(target: uint32, number: uint32, failure: boolean) {
+    readonly payload: Id<Binding> | null;
+    constructor(target: uint32, number: uint32, failure: boolean, payload: Id<Binding> | null) {
+        this.payload = payload;
         this.target = target;
         this.number = number;
         this.failure = failure;
@@ -538,7 +566,9 @@ export class Resume implements ImplicitlyCopyable {
     readonly number: uint32;
     readonly body: Block;
     readonly error: boolean;
-    constructor(number: uint32, body: Block, error: boolean) {
+    readonly payload: Id<Binding> | null;
+    constructor(number: uint32, body: Block, error: boolean, payload: Id<Binding> | null) {
+        this.payload = payload;
         this.number = number;
         this.body = body;
         this.error = error;
@@ -554,11 +584,49 @@ export class Cases implements ImplicitlyCopyable {
     }
 }
 
+export class CaughtValue implements ImplicitlyCopyable {
+    readonly result: Id<Binding>;
+    readonly call: Id<Expression>;
+    readonly error: Id<Binding> | null;
+    readonly fallback: Id<Expression>;
+    constructor(result: Id<Binding>, call: Id<Expression>, error: Id<Binding> | null, fallback: Id<Expression>) {
+        this.result = result;
+        this.call = call;
+        this.error = error;
+        this.fallback = fallback;
+    }
+}
+
+export class AwaitResult implements ImplicitlyCopyable {
+    readonly child: Id<Expression>;
+    readonly name: Id<Binding>;
+    readonly output: Id<Expression>;
+    readonly owner: Id<Expression>;
+    readonly executor: boolean;
+    constructor(
+        child: Id<Expression>,
+        name: Id<Binding>,
+        output: Id<Expression>,
+        owner: Id<Expression>,
+        executor: boolean,
+    ) {
+        this.child = child;
+        this.name = name;
+        this.output = output;
+        this.owner = owner;
+        this.executor = executor;
+    }
+}
+
 export class Finalized implements ImplicitlyCopyable {
+    forward: boolean;
     readonly label: uint32;
     readonly body: Block;
     readonly finalizer: Block;
-    constructor(label: uint32, body: Block, finalizer: Block) {
+    readonly payloads: uint32;
+    constructor(label: uint32, body: Block, finalizer: Block, payloads: uint32) {
+        this.forward = false;
+        this.payloads = payloads;
         this.label = label;
         this.body = body;
         this.finalizer = finalizer;
@@ -579,11 +647,15 @@ export class Pair implements ImplicitlyCopyable {
 }
 
 export class Destination implements ImplicitlyCopyable {
+    optional: boolean;
+    flatten: boolean;
     readonly field: string;
     readonly gap: uint32;
     readonly target: Id<Binding>;
     readonly next: Id<Expression> | null;
     constructor(gap: uint32, target: Id<Binding>, next: Id<Expression> | null, field: string) {
+        this.optional = false;
+        this.flatten = false;
         this.field = field;
         this.next = next;
         this.gap = gap;
@@ -614,10 +686,13 @@ export class Remainder implements ImplicitlyCopyable {
 }
 
 export class BindingPattern implements ImplicitlyCopyable {
+    /** True if the pattern names every part. Another pattern ends with `..`. */
+    whole: boolean;
     readonly structure: string | null;
     readonly declare: boolean;
 
     constructor(structure: string | null, declare: boolean) {
+        this.whole = false;
         this.structure = structure;
         this.declare = declare;
     }
@@ -651,5 +726,58 @@ export class Installed implements ImplicitlyCopyable {
     constructor(part: Part, value: Id<Expression>) {
         this.part = part;
         this.value = value;
+    }
+}
+
+export class JoinBlock implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly target: Id<Binding> | null;
+    readonly body: Block;
+    constructor(label: uint32, target: Id<Binding> | null, body: Block) {
+        this.label = label;
+        this.target = target;
+        this.body = body;
+    }
+}
+
+export class JoinExit implements ImplicitlyCopyable {
+    readonly label: uint32;
+    readonly value: Id<Expression> | null;
+    constructor(label: uint32, value: Id<Expression> | null) {
+        this.label = label;
+        this.value = value;
+    }
+}
+
+export class PushItem implements ImplicitlyCopyable {
+    readonly target: Id<Expression>;
+    readonly value: Id<Expression>;
+    constructor(target: Id<Expression>, value: Id<Expression>) {
+        this.target = target;
+        this.value = value;
+    }
+}
+
+export class IndexGuard implements ImplicitlyCopyable {
+    readonly limit: Id<Expression>;
+    readonly index: uint32;
+    readonly failed: Block;
+    readonly site: string;
+    constructor(limit: Id<Expression>, index: uint32, failed: Block, site: string) {
+        this.limit = limit;
+        this.index = index;
+        this.failed = failed;
+        this.site = site;
+    }
+}
+
+export class ReserveList implements ImplicitlyCopyable {
+    readonly target: Id<Binding>;
+    readonly source: Id<Expression>;
+    readonly additional: uint32;
+    constructor(target: Id<Binding>, source: Id<Expression>, additional: uint32) {
+        this.target = target;
+        this.source = source;
+        this.additional = additional;
     }
 }

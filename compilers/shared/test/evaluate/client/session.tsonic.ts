@@ -41,7 +41,7 @@ import {
     Prohibited,
     Refused,
 } from "../../../src/evaluate/state/outcome.js";
-import { constantOf } from "../../../src/evaluate/control/result.js";
+import { constantOf, MutableStorage } from "../../../src/evaluate/control/result.js";
 import { run } from "../../../src/evaluate/control/run.js";
 import type { ConstantRows, Source } from "../../../src/evaluate/state/source.js";
 import type { TrailId } from "../../../src/evaluate/state/value.js";
@@ -317,8 +317,8 @@ export function store(session: mut<Session>): string {
         throw new Error("There is no value");
     }
     const result = constantOf(session.machine.memory, session.rows, session.account, produced);
-    if (is<Prohibited>(result)) {
-        session.outcome = result;
+    if (is<Prohibited | MutableStorage>(result)) {
+        session.outcome = is<Prohibited>(result) ? result : new Prohibited(null, false, null);
         return "prohibited";
     }
     if (is<Refused>(result)) {

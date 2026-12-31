@@ -20,7 +20,7 @@ const tools = new Map([
 ]);
 
 test("the runtime inventory covers every handwritten module", () => {
-    const doc = text("design/lld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
+    const doc = text("design/hld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
     const files = [...doc.matchAll(/^\| `([^`]+\.rs)` \| \S.+ \|$/gm)].map(match => match[1]).sort();
     const sources = folder =>
         readdirSync(folder, { recursive: true })
@@ -105,7 +105,7 @@ test("native compiler dependencies", async context => {
     await nativeCommand(folder, runtime, libs);
     const { selfBuildSources } = await import("@tsonic/host/build");
     const shared = await selfBuildSources("utf8");
-    assert.equal(shared.size, 5);
+    assert.equal(shared.size, 6);
     const sources = await nativeSources();
     for (const [path, body] of shared) {
         const file = join(folder, "src", path);
@@ -162,6 +162,8 @@ const libraries = new Map([
 
 function localPackages(root) {
     const paths = new Map([...tools].map(([name, path]) => [name, relative(root, resolve(path))]));
+    // @tsonic/platform-rust declares this package as its dependency.
+    paths.set("@tsonic/rust", relative(root, resolve(".")));
     for (const [name, path] of libraries) {
         paths.set(name, relative(root, resolve(libs, path)));
     }

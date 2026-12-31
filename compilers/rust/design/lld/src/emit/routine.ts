@@ -1,0 +1,23 @@
+/** [lld]
+ * Owns: Rust signatures, execution form and completion of one native item.
+ * Excludes: Converting a producer to a second entry by inspecting consumers.
+ */
+
+import { design } from "../../design.js";
+import type { mut } from "@platform/core";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Refusal } from "@program/targets/refusal";
+import type { Frame } from "./frame/frame.js";
+import type { Source } from "./frame/source.js";
+import type { Block } from "../tree/block.js";
+import type { Routine, Effects } from "../tree/routine.js";
+
+/** [lld] SequenceBody and AsyncSequence require a resumable producer. A Task requires a pinned activation exactly when canSuspend. Ordinary and ConstructorBody never do. */
+export function needsFrame(body: SelectedBody): boolean {
+    design();
+}
+
+/** [lld] Bind the selected implicit and authored parameters, result and failure type and put the completed block in its lexical, ready or pinned Rust form. */
+export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
+    design();
+}

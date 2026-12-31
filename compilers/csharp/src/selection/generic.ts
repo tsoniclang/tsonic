@@ -59,7 +59,7 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
         const id = program.at(actuals, i);
         if (program.types.kind(id).same(kindStaticValue)) {
             const value = program.types.staticValue(id);
-            if (!value.kind.same(kindUInt32)) {
+            if (is<string>(value) || !value.kind.same(kindUInt32)) {
                 return null;
             }
             args.values.push(value.bits.word3);

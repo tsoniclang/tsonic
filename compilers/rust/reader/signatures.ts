@@ -45,9 +45,59 @@ export function nameOf(j: Json, pair: uint32, position: uint32, primitive: boole
 }
 
 export function spelling(name: string): string {
-    const keywords =
-        " arguments await break case catch class const continue debugger default delete do else enum eval export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield ";
-    return keywords.split(" " + name + " ").len() > 1 ? name + "_" : name;
+    switch (name) {
+        case "arguments":
+        case "await":
+        case "break":
+        case "case":
+        case "catch":
+        case "class":
+        case "const":
+        case "continue":
+        case "debugger":
+        case "default":
+        case "delete":
+        case "do":
+        case "else":
+        case "enum":
+        case "eval":
+        case "export":
+        case "extends":
+        case "false":
+        case "finally":
+        case "for":
+        case "function":
+        case "if":
+        case "implements":
+        case "import":
+        case "in":
+        case "instanceof":
+        case "interface":
+        case "let":
+        case "new":
+        case "null":
+        case "package":
+        case "private":
+        case "protected":
+        case "public":
+        case "return":
+        case "static":
+        case "super":
+        case "switch":
+        case "this":
+        case "throw":
+        case "true":
+        case "try":
+        case "typeof":
+        case "var":
+        case "void":
+        case "while":
+        case "with":
+        case "yield":
+            return name + "_";
+        default:
+            return name;
+    }
 }
 
 export function scalar(name: string): string {

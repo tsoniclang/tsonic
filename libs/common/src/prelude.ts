@@ -44,3 +44,5 @@ export {
 export { RegExp, Match, Matches, MatchCursor, literal } from "./pattern";
 export { Map, Set, hash } from "./collections";
 export { Index } from "./index";
+export type { WithoutNull } from "./nullable";
+export { type TypeAst, type TypeReference, FunctionAst } from "./ast";

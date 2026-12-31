@@ -180,13 +180,14 @@ export function receiverEnd(program: Program): boolean {
     return false;
 }
 
-export function savedPlain(program: Program): boolean {
+export function closesOutstanding(program: Program): boolean {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     if (code.frameRowCount() !== 1) {
         return false;
     }
     const frame = code.frameRow(new Id<Frame>(0));
-    if (frame.live.count !== 0 || frame.outstanding === null) {
+    const outstanding = frame.outstanding;
+    if (frame.live.count !== 0 || outstanding === null) {
         return false;
     }
     const close = code.answer(frame.close);
@@ -197,12 +198,15 @@ export function savedPlain(program: Program): boolean {
     if (first === null) {
         return false;
     }
-    const second = code.action(first).then;
-    if (second === null) {
+    const action = code.action(first);
+    const work = action.work;
+    if (!is<RunEnd>(work) || action.then !== null) {
         return false;
     }
-    const work = code.action(second).work;
-    return is<RunEnd>(work) && code.release(work.step).plain;
+    const release = code.release(work.step);
+    const place = code.body.place(release.place);
+    const root = place.root;
+    return !release.plain && is<Id<Slot>>(root) && root.same(outstanding) && place.steps.count === 0;
 }
 
 // A failure inside cleanup first enters the local finalizer. The

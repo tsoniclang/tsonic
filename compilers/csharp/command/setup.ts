@@ -13,7 +13,10 @@ const exclude = '<Compile Remove="node_modules/**/*.cs" />';
 function create(library: boolean): string {
     const template = library ? "classlib" : "console";
     const source = library ? "Class1.cs" : "Program.cs";
-    return `dotnet new ${template} -n app -o . -f ${targetFramework}\nRemove the template ${source}.`;
+    return `dotnet new ${template} -n app -o . -f ${targetFramework}\nRemove the template ${source}.
+npm init -y
+npm install --save-dev tsonic @tsonic/csharp
+npm install @tsonic/common`;
 }
 
 function block(asynchronous: boolean, dependencies: boolean, fresh: boolean): string {

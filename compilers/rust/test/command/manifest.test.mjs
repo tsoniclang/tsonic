@@ -1,6 +1,15 @@
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import {
+    copyFileSync,
+    cpSync,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    readdirSync,
+    realpathSync,
+    writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { commandResult, commandsForInputs, supplyRuntime } from "./cli.mjs";
@@ -38,8 +47,8 @@ test("the command package finds its native files through linked script and outpu
     const { commandPackage } = await import(join(scripts, "command-package.mjs"));
     const { hostFile } = await import(join(scripts, "bootstrap.mjs"));
     const { sources, output } = await commandPackage(join(link, "package"));
-    const folder = join(output, "out/js");
-    const from = hostFile(sources, "src/backend/libraries/bytes.ts", folder);
+    const emitted = join(output, "out/js");
+    const from = hostFile(sources, "src/backend/libraries/bytes.ts", emitted);
     const bytes = await import(join(parent, "package/out/js", from));
     assert.equal(bytes.input, (await import("../../reader/bytes.mjs")).input);
 });
@@ -48,6 +57,14 @@ function fields(toml) {
     const folder = temporaryDirectory("tsonic-rust-manifest-");
     writeFileSync(join(folder, "Cargo.toml"), toml);
     return manifest(folder);
+}
+
+// One command asks Cargo once for each folder, so every changed manifest stands in a folder of its own.
+function changed(folder, path, text) {
+    const copy = temporaryDirectory("tsonic-rust-manifest-");
+    cpSync(folder, copy, { recursive: true });
+    writeFileSync(join(copy, path), text);
+    return copy;
 }
 
 test("the runtime is the crate in the installed backend", () => {
@@ -63,8 +80,13 @@ test("the runtime is the crate in the installed backend", () => {
     const path = `tsonic_runtime = { path = "./${runtime}" }`;
     writeFileSync(join(folder, "Cargo.toml"), head + path);
     assert.deepEqual(manifest(folder), ["", "2024", "1.98.1", "tsonic_runtime", version()]);
-    writeFileSync(join(folder, "Cargo.toml"), head + path.replace("{", '{ package = "other",'));
-    assert.equal(manifest(folder)[3], "");
+    const other = changed(folder, "Cargo.toml", head + path.replace("{", '{ package = "other",'));
+    assert.equal(manifest(other)[3], "");
+    // npm installs the packages of a workspace in the folder of the workspace.
+    const inner = join(folder, "members/app");
+    mkdirSync(inner, { recursive: true });
+    writeFileSync(join(inner, "Cargo.toml"), head + path.replace("./", "../../"));
+    assert.deepEqual(manifest(inner), ["", "2024", "1.98.1", "tsonic_runtime", version()]);
     assert.equal(fields(head + 'tsonic_runtime = "1"')[3], "");
     assert.notEqual(fields(head + "tsonic_runtime = {")[0], "");
 });
@@ -120,20 +142,28 @@ tsonic_runtime.workspace=true`;
     writeFileSync(local, child);
     const expected = ["", "2024", "1.98.1", "tsonic_runtime", version(), realpathSync(file)];
     assert.deepEqual(manifest(folder), expected);
-    writeFileSync(local, child.replace("[package]", '[package]\nworkspace="../.."'));
-    assert.deepEqual(manifest(folder), expected);
-    writeFileSync(local, child + "\ntsonic_runtime.optional=true");
-    assert.equal(manifest(folder)[3], "");
-    writeFileSync(file, parent.replace('edition="2024"', ""));
-    assert.match(manifest(folder)[0], /workspace.package.edition/);
+    const inside = "members/app/Cargo.toml";
+    const named = changed(root, inside, child.replace("[package]", '[package]\nworkspace="../.."'));
+    const declaring = realpathSync(join(named, "Cargo.toml"));
+    assert.deepEqual(manifest(join(named, "members/app")), [...expected.slice(0, -1), declaring]);
+    const optional = changed(root, inside, child + "\ntsonic_runtime.optional=true");
+    assert.equal(manifest(join(optional, "members/app"))[3], "");
+    const missing = changed(root, "Cargo.toml", parent.replace('edition="2024"', ""));
+    assert.match(manifest(join(missing, "members/app"))[0], /workspace.package.edition/);
 });
 
+// The entries of the common library in new settings. These projects do not install it.
+const common = {
+    autoImport: ["lang:defaults", "common:prelude"],
+    slash: { module: "common:pattern", export: "literal" },
+};
 const withoutTools = { ...process.env, PATH: "" };
 
 function setupText(lines) {
     assert.match(lines, /cargo init --bin --name app/);
-    assert.match(lines, /cargo add --path node_modules\/@tsonic\/rust\/runtime/);
-    assert.match(lines, /cargo add --path node_modules\/@tsonic\/platform-rust/);
+    // An installation in a parent folder counts, so the command depends on where the test runs.
+    assert.match(lines, /^(?:npm install @tsonic\/rust|cargo add --path \S*node_modules\/@tsonic\/rust\/runtime)$/m);
+    assert.match(lines, /^(?:npm install|cargo add --path) \S*@tsonic\/platform-rust$/m);
     assert.match(lines, /cargo add libc@0\.2/);
     assert.match(lines, /cargo build --release/);
     assert.match(lines, /build scripts/);
@@ -154,6 +184,7 @@ test("version, help and package creation need neither a Cargo project nor tools"
         assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")), {
             main: "src/main.ts",
             targets: ["rust"],
+            ...common,
         });
         assert.match(readFileSync(join(root, "src/main.ts"), "utf8"), /export function main/);
         const config = JSON.parse(readFileSync(join(root, "tsconfig.json"), "utf8"));
@@ -291,7 +322,7 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         function call(path) {
             write(
                 "src/main.ts",
-                'import { restricted } from "' +
+                'import { unsafe } from "lang:unsafe"; import { restricted } from "' +
                     path +
                     '"; export function main(): void { unsafe(() => restricted()); }',
             );
@@ -304,7 +335,7 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         function transfer(body, path = "calc") {
             write(
                 "src/main.ts",
-                'import { twice } from "calc"; import { restricted } from "' +
+                'import { drop } from "lang:classes"; import { Send } from "lang:capabilities"; import { move } from "lang:ownership"; import { unsafe } from "lang:unsafe"; import { twice } from "calc"; import { restricted } from "' +
                     path +
                     '";' +
                     "class Work { @drop end(this: mut<Work>): void { " +
@@ -323,7 +354,8 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         write(
             "src/local.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "program", requires: { text: "Call on the main thread." } }));
+import { restricted as nativeRestricted } from "./local.rs";
+attr(native({ binds: nativeRestricted, fails: false, thread: "program", requires: { text: "Call on the main thread." } }));
 export declare function restricted(): void;`,
         );
         write("src/local.rs", source);
@@ -341,7 +373,8 @@ test("a retained native callback carries an explicit static bound at its own pos
         write(
             "src/local.ts",
             `import { attr, native } from "lang:attributes";
-attr(native({ thread: "program", requires: "nothing", fails: false }),
+import { keep as nativeKeep } from "./local.rs";
+attr(native({ binds: nativeKeep, thread: "program", requires: "nothing", fails: false }),
     { f: native({ keeps: true, calls: ["later"], accepts: "native" }) });
 export declare function keep(n: int32, f: owned<() => int32>): void;`,
         );
@@ -435,10 +468,13 @@ test("a source library needs the Rust tools but only needs a manifest for a crat
         assert.deepEqual(JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8")), {
             name: "tools",
             targets: ["rust"],
+            ...common,
         });
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ name: "tools", targets: ["rust"] }));
         const source = join(root, "src/index.ts");
         assert.equal(readFileSync(source, "utf8"), "");
         writeFileSync(source, "export function two(): int32 { return 2; }");
+        supplyRuntime(root);
         commandResult(cmd, root, "check", 0);
         assert.match(commandResult(cmd, root, "build", 2), /nothing to build/);
         writeFileSync(source, 'import { twice } from "calc"; export function four(): int32 { return twice(2); }');
@@ -452,7 +488,7 @@ function missingCargo(cmd, root) {
     const message = commandResult(cmd, root, "check", 1);
     assert.match(message, /tsonic\.json RUST_VERSION .*Cargo\.toml/);
     assert.equal(message.match(/RUST_VERSION/g)?.length, 1);
-    assert.match(message, /cargo init --bin --name app/);
+    assert.match(message, /cargo init --bin --name app .*cargo init --lib/);
     assert.equal(message.split("https://tsonic.org/handbook/rust/build/").length, 2);
 }
 
@@ -460,6 +496,7 @@ test("both kinds of output validate Cargo even with no native imports", async ()
     for (const cmd of await commandsForInputs()) {
         const root = temporaryDirectory("rust output ");
         commandResult(cmd, root, "new", 0, withoutTools);
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
         supplyRuntime(root);
         missingCargo(cmd, root);
         const exports = { "src/main.ts": ["main"] };

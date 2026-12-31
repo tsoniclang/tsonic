@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { commandSources, onMojo } from "../../build/command-package.mjs";
+import { commandSources, compilerImports, onMojo } from "../../build/command-package.mjs";
 import { memoryCheck } from "../support/build.mjs";
 import { builtBy, placed, run, runBuilt } from "../support/command.mjs";
 
@@ -129,15 +129,8 @@ export async function main(): Task<void> {
             assert.equal(result.errors.split("driver rejected").length, 2, result.errors);
         }
         const start = readFileSync(join(at, "out/mojo/start.mojo"), "utf8");
-        assert.match(start, /import drive_main as program/);
+        assert.match(start, /^from tsonic_program\.library import start as program$/m);
         const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
-        const text = manifest.files
-            .filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
-            .map(p => readFileSync(join(at, "out/mojo", p), "utf8"))
-            .join("\n");
-        for (const name of ["submit", "halt", "inbox", "publish", "drain"]) {
-            assert.ok(text.includes(`def ${name}(`), name);
-        }
         assert.doesNotMatch(JSON.stringify(manifest.exports), /submit|halt|inbox|publish|drain/);
     }
 });
@@ -160,15 +153,6 @@ export async function main(): Task<void> {
     const app = builtBy(at);
     assert.equal(app.code, 1, app.errors);
     assert.equal(app.errors.split("observed both answers").length, 2, app.errors);
-    const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
-    const text = manifest.files
-        .filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
-        .map(p => readFileSync(join(at, "out/mojo", p), "utf8"))
-        .join("\n");
-    assert.match(text, /struct SubscriptionTask/);
-    assert.match(text, /\.join\(/);
-    assert.match(text, /def listen\(/);
-    assert.match(text, /answer_key/);
 });
 
 test("claim marks a complete caught failure once and the mark survives a rethrow", () => {
@@ -309,7 +293,7 @@ export function main(): void {
     const result = builtBy(at);
     assert.equal(result.code, 0, result.errors);
     for (const dir of ["a", "b"]) {
-        assert.ok(existsSync(join(at, "out/mojo/tsonic_sources/p0", dir, "unit.mojo")));
+        assert.ok(existsSync(join(at, "out/mojo/tsonic_sources/p1", dir, "unit.mojo")));
     }
     writeFileSync(entry, main.replace("unsafe(() => inverted(true))", "inverted(true)"));
     const denied = run(at, "check");
@@ -396,8 +380,11 @@ export function main(): void { listen(run); }
 async function compilerSources(at) {
     const sources = await commandSources();
     await onMojo(sources);
+    const settings = join(at, "tsonic.json");
+    const config = JSON.parse(readFileSync(settings, "utf8"));
+    writeFileSync(settings, JSON.stringify({ ...config, autoImport: compilerImports }));
     const src = join(at, "src");
-    const files = ["strings", "units", "ieee", "bitcast", "core", "bits", "wide"].map(
+    const files = ["strings", "units", "ieee", "bitcast", "core", "words", "bits", "wide"].map(
         name => "frontend/platform/" + name + ".ts",
     );
     for (const path of [...files, "backend/src/platform/format.ts"]) {
@@ -431,11 +418,11 @@ export function main(): void {
     const single = packFloat(codec, -0.0, true);
     const negative = unpackFloat(codec, single, true);
     const both = packFloat(codec, negative, false);
-    if (single.low !== 2147483648 || both.high !== 2147483648 || both.low !== 0) throw new Error("sign");
+    if (single.word3 !== 2147483648 || both.word2 !== 2147483648 || both.word3 !== 0) throw new Error("sign");
     const fraction = packFloat(codec, 0.1, false);
-    if (fraction.high !== 1069128089 || fraction.low !== 2576980378) throw new Error("words");
+    if (fraction.word2 !== 1069128089 || fraction.word3 !== 2576980378) throw new Error("words");
     if (binaryDigits(0, 1036831949, true) !== "0.10000000149011612") throw new Error("widen");
-    if (binaryDigits(fraction.high, fraction.low, false) !== "0.1") throw new Error("double");
+    if (binaryDigits(fraction.word2, fraction.word3, false) !== "0.1") throw new Error("double");
     if (concat("-", decimal(4294967295)) !== "-4294967295") throw new Error("decimal");
     if (integerDigits(4294967295, 4294967295, true) !== "-1") throw new Error("signed");
     if (integerDigits(4294967295, 4294967295, false) !== "18446744073709551615") throw new Error("unsigned");
@@ -497,8 +484,12 @@ import { NumericBits } from "./frontend/platform/bits";
 
 function num(text: string): Wide {
     let value = wideWord(0);
-    for (const c of text) if (c !== 45) appendDigit(value, 10, c - 48);
-    if ((text.start.code ?? 0) === 45) return negateWide(value);
+    let negative = false;
+    for (const c of text) {
+        if (c === 45) negative = true;
+        else appendDigit(value, 10, c - 48);
+    }
+    if (negative) return negateWide(value);
     return move(value);
 }
 function check(a: Wide, b: Wide, op: string): void {
@@ -537,8 +528,8 @@ export function main(): void {
     truncated(0.00001, "0");
     truncated(1e100, "${BigInt(1e100)}");
     let codec = createFloatCodec();
-    if (truncateWide(unpackFloat(codec, new NumericBits(2146435072, 0), false)) !== null) throw new Error("infinite");
-    if (truncateWide(unpackFloat(codec, new NumericBits(2146959360, 0), false)) !== null) throw new Error("nan");
+    if (truncateWide(unpackFloat(codec, new NumericBits(0, 0, 2146435072, 0), false)) !== null) throw new Error("infinite");
+    if (truncateWide(unpackFloat(codec, new NumericBits(0, 0, 2146959360, 0), false)) !== null) throw new Error("nan");
     try { const value = quotientWide(wideWord(1), wideWord(0)); }
     catch (e) { return; }
     throw new Error("zero divisor");

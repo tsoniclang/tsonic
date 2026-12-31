@@ -24,11 +24,21 @@ test("application root and generated modules have one path each", () => {
     }
 });
 
-test("integer arithmetic keeps wrapping semantics in debug builds", () => {
+test("ordinary integer addition follows the selected Rust profile", () => {
     const { project, diagnostic } = emit("export function plus(a: int32, b: int32): int32 { return a + b; }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].name, "plus");
     assert.deepEqual(project.manifest.exports[0].types, ["i32", "i32"]);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /a \+ b/);
+    assert.doesNotMatch(code, /wrapping_add/);
+});
+
+test("explicit wrapping addition keeps its meaning in every profile", () => {
+    const { project, diagnostic } = emit(
+        'import { wrappingAdd as sum } from "lang:arithmetic"; export function plus(a: int32, b: int32): int32 { return sum(a,b); }',
+    );
+    assert.equal(diagnostic, null);
     assert.ok(project.files.some(file => file.text.includes(".wrapping_add(")));
 });
 
@@ -47,7 +57,8 @@ test("checked operations carry the source and propagate errors", () => {
     checkClient(
         project,
         `assert_eq!(library::div(-9, 2)?, -4);
-        for (n,d) in [(3,0), (i32::MIN,-1)] { assert_eq!(library::div(n,d).unwrap_err().place(), "main.ts:1:57"); }`,
+        assert_eq!(library::div(3, 0).unwrap_err().place(), "main.ts:1:57");
+        assert_eq!(library::div(i32::MIN, -1)?, i32::MIN);`,
     );
 });
 
@@ -68,7 +79,7 @@ test("list growth, bounds and element reads preserve operation order", () => {
         project,
         `assert_eq!(library::last(0)?, 1);
         assert_eq!(library::last(1)?, 2);
-        assert_eq!(library::last(2).unwrap_err().place(), "main.ts:1:81");`,
+        assert_eq!(library::last(2).unwrap_err().place(), "main.ts:1:82");`,
     );
 });
 
@@ -143,8 +154,8 @@ test("a conditional move leaves only one owner to release", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /if \w*live\w* \{[\s\S]*?Release::release\([^;]*\.read\(\)/);
-    assert.match(code, /\.write\(/);
+    assert.match(code, /let (_v\d+) = live\d+;\s*if \1 \{\s*\{ let _released = ticket\.take\(\)\.unwrap\(\); \};/);
+    checkClient(project, "library::run(true); library::run(false);");
 });
 
 test("failed construction releases only initialized fields", () => {
@@ -219,8 +230,8 @@ test("a finalizer intercepts loop exits before the step", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'step/);
-    assert.match(code, /match _ts0_route\d+ \{[\s\S]*break 'outer/);
+    assert.match(code, /match _ts0_pending\d+ \{[\s\S]*break 'step/);
+    assert.match(code, /match _ts0_pending\d+ \{[\s\S]*break 'outer/);
 });
 
 test("fixed literals and zero fill preserve the extent without a Vec", () => {
@@ -233,7 +244,7 @@ test("fixed literals and zero fill preserve the extent without a Vec", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /\[i32; 2\]/);
+    assert.match(code, /let pair = \[part\d+, part\d+\];/);
     assert.match(code, /\[i32; 1024\]/);
     assert.match(code, /\[0i32; 1024\]/);
     assert.doesNotMatch(code, /Vec<|vec!\[/);
@@ -281,12 +292,12 @@ test("widening a nullable union maps every source payload once", () => {
     assert.match(code, /None => None/);
 });
 
-test("remove and exchange pass their call sites and propagate errors", () => {
+test("remove and swap pass their call sites and propagate errors", () => {
     const { project, diagnostic } = emit(`
         export function change(n: uint32): int32 {
             let items: int32[] = [1, 2, 3];
             items.insert(0, 0);
-            items.exchange(0, n);
+            items.swap(0, n);
             return items.remove(n);
         }`);
     assert.equal(diagnostic, null);
@@ -304,15 +315,15 @@ test("one split supplies two slice variables", () => {
         export function lengths(at: uint32): uint32 {
             const pages: int32[] = [1, 2, 3];
             const [first, last] = pages.split(at);
-            return first.count + last.count;
+            return first.len() + last.len();
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/slice::split\(/g)?.length, 1);
-    assert.match(code, /\*const \[i32\]/);
+    assert.match(code, /let \(first, last\) = tsonic_runtime::slice::split\(&pages, at, /);
 });
 
-test("positions are retained and text slicing passes the source location", () => {
+test("a found position is kept and slices the text", () => {
     const { project, diagnostic } = emitText(`
         export function tail(value: string): string {
             const found = value.find("😀");
@@ -321,8 +332,8 @@ test("positions are retained and text slicing passes the source location", () =>
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Option<tsonic_runtime::Position>/);
-    assert.match(code, /position::tail\(.*"main.ts:5:20"/);
+    assert.match(code, /Option<crate::tsonic_types::Position>/);
+    assert.match(code, /::slice\(value, match found \{/);
     checkClient(
         project,
         `assert_eq!(library::tail(&Text::literal("λ😀ok"))?.as_str(), "😀ok");
@@ -348,7 +359,7 @@ export function next(n: int32): int32 { return use(new Value(n)); }`);
     assert.doesNotMatch(code, /Box::new\(/);
 });
 
-test("a nonescaping scalar read uses the same typed capture as a stored arrow", () => {
+test("an arrow with a captured scalar is a typed value without an allocation", () => {
     const { project, diagnostic } = emit(`
 function apply(f: (x: int32) => int32, x: int32): int32 { return f(x); }
 export function add(n: int32, x: int32): int32 {
@@ -357,12 +368,9 @@ export function add(n: int32, x: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(
-        code,
-        /Function_\d+::new\(\{ let environment = Captures_\d+ .*move \|a0\| closure_\d+\(&environment, a0\)/,
-    );
-    assert.match(code, /TryRelease::try_release\(f\)/);
-    assert.doesNotMatch(code, /Space::<Captures_|function::end::<Captures_/);
+    assert.match(code, /let f = [\w:]+::Function_\d+::Captures0\([\w:]+::Captures0 \{ field0: n \}\);/);
+    assert.match(code, /match self \{ Self::Plain\(f\) => f\(a0\), Self::Captures0\(environment\) => /);
+    assert.doesNotMatch(code, /Box::new\(|Rc::new\(|dyn /);
 });
 
 test("a list rest takes the old buffer after a bounded drain", () => {
@@ -384,7 +392,7 @@ type B = { active: boolean, count: int32 };
 export function size(row: A | B): int32 { return row.count; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.equal(code.match(/=> &raw const \(\*payload\.as_ptr\(\)\)\.count\b/g)?.length, 2);
+    assert.equal(code.match(/\(ref payload\) => &payload\.count\b/g)?.length, 2);
 });
 
 test("an immediate wait uses the caller frame and propagates the result", () => {
@@ -395,7 +403,7 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].waits, true);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /::first\([^)]*\)\.await/);
+    assert.match(code, /let (_v\d+) = crate::main::first\(n\);\s*let _v\d+ = tsonic_runtime::receive!\(\1, /);
     assert.doesNotMatch(code, /Box::pin|task::local\(|\.wait\(\)\.await/);
     checkClient(
         project,
@@ -415,7 +423,7 @@ test("a generator starts on request and advances through the verified end block"
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /sequence::relay\(&mut \w+, &mut \|ts0_item\|/);
+    assert.match(code, /\.next\(\) \{\s*tsonic_runtime::sequence::Advance::Item\(rest, ts0_item\) => \{/);
     checkClient(project, `assert_eq!(library::sum()?, 7);`);
 });
 
@@ -433,9 +441,7 @@ test("a named task starts before its wait and a detached task stays on the entry
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const calls = ["task::local(", "task::started(", "tsonic_driver::detach(", ".wait().await"].map(s =>
-        code.indexOf(s),
-    );
+    const calls = ["task::started(", "tsonic_driver::detach(", ".wait()"].map(s => code.indexOf(s));
     assert.ok(
         calls.every((n, i) => n >= 0 && (!i || n > calls[i - 1])),
         code,
@@ -484,19 +490,14 @@ test("only the acknowledged subscript loses its check, and only outside test mod
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         assert.equal(text.match(/slice::check\(/g)?.length, testBuild ? 2 : 1);
-        assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, testBuild ? 0 : 1);
-        assert.equal(text.match(/get_unchecked\(at\)/g)?.length ?? 0, testBuild ? 0 : 1);
-        assert.equal(
-            text.match(/SAFETY: source guarantees at < xs\.len\(\) at "main\.ts:3:/g)?.length ?? 0,
-            testBuild ? 0 : 1,
-        );
-        assert.equal(text.match(/ as usize\]/g)?.length, testBuild ? 2 : 1);
+        assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
+        assert.equal(text.match(/ as usize\]/g)?.length, 2);
         assert.doesNotMatch(text, /\.as_(?:mut_)?ptr\(\)\.add/);
         checkClient(
             project,
             `let xs = vec![3, 8];
         assert_eq!(library::read(&xs, 1, 0)?, 11);
-        assert_eq!(library::read(&xs, 0, 2).unwrap_err().place(), "main.ts:3:46");
+        assert_eq!(library::read(&xs, 0, 2).unwrap_err().place(), "main.ts:4:46");
         ${testBuild ? "assert!(library::read(&xs, 2, 0).is_err());" : ""}`,
         );
     }
@@ -511,7 +512,7 @@ test("a public loan binds only the provider named in its result", () => {
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /first<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
     assert.match(root, /Result<&'a [^,]+, tsonic_runtime::Failure>/);
-    assert.match(root, /unsafe \{ crate::[^ ]+\(a0, a1\) \}\?; ::core::result::Result::Ok\(unsafe \{ &\*result \}\)/);
+    assert.match(root, /let result = crate::main::first\(a0, a1\)\?; ::core::result::Result::Ok\(result\)/);
 });
 
 test("text extension keeps the suffix ahead of the exclusive reference", () => {
@@ -521,7 +522,7 @@ test("text extension keeps the suffix ahead of the exclusive reference", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Clone::clone[\s\S]*let \(prefix, suffix\)[\s\S]*words::extend/);
+    assert.match(code, /tsonic_runtime::Text::extend\(&mut \*s, &other\);/);
     checkClient(
         project,
         `let mut s = Text::from("aλ");
@@ -572,12 +573,16 @@ test("a recursive optional field uses stable arm storage and iterative release",
     assert.match(code, /self = match self\.next \{ Some\(next\) => next\.into_inner\(\), None => break/);
 });
 
-test("position equality checks that both texts are equal", () => {
-    const { project, diagnostic } = emitText(`
-        export function atStart(a: string, b: string): boolean { return a.start === b.start; }
+test("positions of two texts compare through the check of their owner", () => {
+    const { project, diagnostic } = emitText(`import { start } from "common:text";
+        export function atStart(a: string, b: string): boolean { return a.start().compare(b.start()) === 0; }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /position::equal\(/);
+    checkClient(
+        project,
+        `assert!(library::atStart(&Text::from("aλ"), &Text::from("aλ"))?);
+        assert!(library::atStart(&Text::from("a"), &Text::from("b")).is_err());`,
+    );
 });
 
 test("reference comparison uses live object identity", () => {
@@ -588,19 +593,6 @@ test("reference comparison uses live object identity", () => {
     `);
     assert.equal(diagnostic, null);
     assert.match(project.files.map(file => file.text).join("\n"), /core::ptr::eq\(/);
-});
-
-test("unknown number width and a present absent value", () => {
-    const { project, diagnostic } = emit(`
-        export function recover(x: uint64): float64 | null {
-            return Unknown.from(x).asNumber<float64>();
-        }
-        export function empty(): boolean { return Unknown.from(null).isAbsent(); }
-    `);
-    assert.equal(diagnostic, null);
-    const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Unknown::number::<f64>/);
-    assert.match(code, /Unknown::absent\(\)/);
 });
 
 test("a read of an interface field borrows the object inside its box", () => {
@@ -615,8 +607,8 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\(&\(\*\(\*x\)\.value\)\)\.call_0\(/);
-    checkClient(project, `assert_eq!(library::run()?, 7);`);
+    assert.match(text, /\(&\*x\.value\)\.call_0\(\)/);
+    checkClient(project, `assert_eq!(library::run(), 7);`);
 });
 
 test("the client reads public input rows without looking at generated files", async () => {
@@ -637,7 +629,7 @@ test("local and field appends reuse the prefix across completion edges", () => {
     );
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.equal(code.match(/words::extend\(/g)?.length, 2);
-    assert.equal(code.match(/Clone::clone/g)?.length, 2); // One required claim of each suffix.
-    assert.doesNotMatch(code, /tsonic_runtime::template/);
+    assert.match(code, /Text::extend\(&mut output, &piece\);/);
+    assert.match(code, /Text::extend\(&mut self\.output, &piece\);/);
+    assert.doesNotMatch(code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")), /Clone::clone/);
 });

@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: The members that are left at a place, as facts of `flow`, how they join, and which operation ends them
  * Excludes: The edges of a body, which other places a change reaches
+ * Intersect each successor with its Division under the incoming place facts. Keep the complement on
+ * the false edge, merging surviving members at the ordinary join. Do not import lexical assumptions
+ * or recompute a condition.
+ * For a supplied temporary follow its unique loan to the observed place or read the facts of the value itself.
  */
 
 import { design } from "../design.js";
@@ -58,7 +62,21 @@ export class Members {
         design();
     }
 
+    /** [lld] A dereference through a temporary names the place of the unique
+     * loan delivered to it. Follow a chain of single writes through other
+     * temporaries, including the acquisition of a switch subject. A local
+     * binding or an ambiguous definition cannot stand for the source.
+     */
     place<Q extends Question>(this: mut<Members>, question: mut<Q>, id: PlaceId, reports: mut<Reports>): RegionId {
+        design();
+    }
+
+    supplied<Q extends Question>(
+        this: mut<Members>,
+        question: mut<Q>,
+        slot: SlotId,
+        reports: mut<Reports>,
+    ): TypeId | null {
         design();
     }
 

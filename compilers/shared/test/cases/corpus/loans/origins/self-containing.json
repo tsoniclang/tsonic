@@ -13,7 +13,8 @@
       {
         "name": "turned-arguments-without-a-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }]
       },
-      { "name": "the-input-goes-below", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }] }
+      { "name": "the-input-goes-below", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }] },
+      { "name": "two-classes-that-contain-each-other", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] }
     ]
   }]
 }

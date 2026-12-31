@@ -1,8 +1,9 @@
 /** [lld]
- * Owns: the expression `code<F>(…)` in a definition
+ * Owns: computed code and quoted constant initializers
  * Must not: compute the text
  */
 
+import type { QuotationId } from "../../types/formation/quotations.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut, type uint32 } from "../../platform/core.js";
@@ -13,6 +14,16 @@ import type { Invocation } from "../calls/calls.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { MadeForm, type Require } from "./tasks.js";
+
+/** [lld] Resolve the arrow against the declared type of a single named constant. */
+export function quoteInitializer(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): QuotationId | null {
+    design();
+}
 
 export const textField = "text";
 export const typesField = "types";

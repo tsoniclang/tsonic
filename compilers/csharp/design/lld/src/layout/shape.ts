@@ -1,8 +1,9 @@
 import { design } from "../../design.js";
+import type { Declarations } from "./platform.js";
 import { type Carrier } from "@types/rows/carrier";
 import type { Scalar } from "@types/domains/value";
 import { Literal } from "../tree/expression.js";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { Shapes, ShapeTable } from "./size.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -37,7 +38,7 @@ export function prepareShapes(
     program: Program,
     selected: Selection,
     owners: Map<uint32, string>,
-    declarations: Map<string, string>,
+    declarations: Declarations,
 ): ShapeTable {
     design();
 }
@@ -50,6 +51,11 @@ export function wide(shapes: Shapes, id: TypeId): boolean {
     design();
 }
 
+/** [lld] The value of a vector: its lanes without a header, in place or behind an immutable range. The raw layout reads and writes it lane by lane. */
+export function packedLanes(program: Program, id: TypeId): boolean {
+    design();
+}
+
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     design();
 }
@@ -58,7 +64,13 @@ export function backedElement(program: Program, id: TypeId, type: Type): boolean
     design();
 }
 
-export function foreignType(): Type {
+/** [lld] The native type names Tsonic.Native.Owner and is a struct. */
+export function structOwner(shapes: Shapes, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Foreign for a class, ForeignValue over the CLR name of the struct for a struct owner. */
+export function foreignType(shapes: Shapes, owner: TypeId): Type {
     design();
 }
 

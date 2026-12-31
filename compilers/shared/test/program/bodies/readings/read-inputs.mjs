@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { types, programs } from "../../../cases/generated/inputs.mjs";
+import { selection } from "../readings.mjs";
+
+const tag = `
+    class Tag implements Copy {
+        code: int32;
+        constructor(code: int32) { this.code = code; }
+        matches(other: Tag): boolean { return this.code === other.code; }
+        forward(other: Tag): Tag { return other; }
+    }
+    const value = new Tag(42);
+`;
+
+function inputs(api, body) {
+    const { receiver, parameters } = body.signature;
+    const formal = receiver === null ? parameters : [receiver, ...parameters];
+    const positions = new Set(formal.map(p => p.position));
+    for (const [position, binding] of body.bindings.entries()) {
+        if (!positions.has(position)) {
+            assert.equal(binding.storage.readOnlyInput, false, binding.name);
+        }
+    }
+    return formal.map(p => api.textBinding(body, p.position).storage.readOnlyInput);
+}
+
+function firstCopy(api, body) {
+    const calls = body.rows.expressions.filter(e => api.variantExpression(e.kind) === "Call");
+    const copies = calls
+        .flatMap(e => e.kind.value.inputs)
+        .filter(input => api.variantAccess(input.access) === "CopyValue");
+    assert.equal(copies.length, 1);
+    return copies[0];
+}
+
+function stableSources(api) {
+    for (const name of ["read", "other", "later", "receiver", "replaced", "moved", "value"]) {
+        const source = types + "export function run(): int32 { " + programs[name][0] + " }";
+        const result = selection(api, { library: true, source }, "run");
+        const body = api.textBody(result, name === "value" ? "apply" : "run", null);
+        const argumentsOfCalls = body.rows.expressions
+            .filter(row => api.variantExpression(row.kind) === "Call")
+            .flatMap(row => row.kind.value.inputs);
+        const stable = argumentsOfCalls.filter(input => input.sourceUnchanged);
+        if (name === "read") {
+            // Only the last use transfers the field outright. No read needs a copy.
+            const reads = argumentsOfCalls.slice(-3);
+            assert.deepEqual(
+                reads.map(input => api.variantAccess(input.access)),
+                ["CopyValue", "CopyValue", "MoveValue"],
+            );
+            assert.deepEqual(
+                reads.map(input => input.sourceUnchanged),
+                [true, true, true],
+            );
+        } else if (name === "replaced") {
+            // The old p needs a save. The scalar read from fresh(p) is already after that replacement.
+            const [prior, current] = body.rows.expressions
+                .filter(row => api.variantExpression(row.kind) === "Call")
+                .find(row => row.kind.value.inputs.length === 2).kind.value.inputs;
+            assert.ok(prior.save);
+            assert.equal(prior.sourceUnchanged, false);
+            assert.deepEqual(stable, [current]);
+        } else {
+            assert.equal(stable.length, 0, name);
+        }
+        for (const input of stable) {
+            assert.ok(["CopyValue", "MoveValue"].includes(api.variantAccess(input.access)), name);
+            assert.equal(input.save, null, name);
+        }
+    }
+}
+
+function lastRead(api) {
+    const header = `
+        type A = { a: int32, s: string };
+        function twice<T extends Copy>(x: T, y: T): int32 { return 7; }
+        function consume(x: owned<A>, y: A): int32 { return x.a + y.a; }
+    `;
+    const local = 'const a: A = { a: 1, s: "x" };';
+    for (const [text, expected] of [
+        [`${local} return twice(a, a);`, [true, true]],
+        [`let i: int32 = 0; while (i < 2) { ${local} i += twice(a, a); } return i;`, [true, true]],
+        [`let i: int32 = 0; try { ${local} return twice(a, a); } finally { i += 1; }`, [true, true]],
+        [`${local} return consume(a, a);`, [false, true]],
+    ]) {
+        const source = header + `export function run(): int32 { ${text} }`;
+        const result = selection(api, { library: true, source }, "run");
+        const body = api.textBody(result, "run", null);
+        const call = body.rows.expressions.find(
+            row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === 2,
+        );
+        const args = call.kind.value.inputs;
+        assert.deepEqual(
+            args.map(arg => arg.sourceUnchanged),
+            expected,
+            text,
+        );
+        assert.deepEqual(
+            args.map(arg => api.variantAccess(arg.access)),
+            ["CopyValue", "MoveValue"],
+            text,
+        );
+        for (const input of args) {
+            if (input.sourceUnchanged) {
+                assert.equal(input.save, null, text);
+            }
+        }
+    }
+}
+
+export function readInputs(api) {
+    stableSources(api);
+    lastRead(api);
+    const choose = code => selection(api, { library: true, source: tag + code }, "run");
+    const body = (selected, name = "run") => api.textBody(selected, name, null);
+    const compare = choose("export function run(x: Tag): boolean { return x.matches(value); }");
+    assert.deepEqual(inputs(api, api.textMethod(compare, "matches", null)), [true, true]);
+    assert.equal(firstCopy(api, body(compare)).save, null);
+    assert.equal(firstCopy(api, body(compare)).sourceUnchanged, false);
+    const through = choose("export function run(x: Tag): Tag { return x.forward(value); }");
+    assert.deepEqual(inputs(api, api.textMethod(through, "forward", null)), [true, false]);
+
+    // The first input is read only. Its value still has to be saved before
+    // the other input changes the same source, in the call or even earlier.
+    for (const later of ["x", "change(x)"]) {
+        const selected = choose(`
+            function change(b: mut<Tag>): mut<Tag, b> { b.code = 0; return b; }
+            function read(a: Tag, b: mut<Tag>): int32 { b.code = 3; return a.code; }
+            export function run(): int32 { let x = new Tag(1); return read(x, ${later}); }
+        `);
+        assert.deepEqual(inputs(api, body(selected, "read")), [true, false], later);
+        const saved = firstCopy(api, body(selected)).save;
+        assert.ok(saved, later);
+        assert.equal(api.textBinding(body(selected), saved.position).storage.readOnlyInput, false);
+    }
+}
+
+export function inputTransfers(api) {
+    for (const [code, expected] of [
+        ["function run(x: Tag): int32 { return x.code; }", [true]],
+        ["function run(x: int32): boolean { return x === 0; }", [true]],
+        ["function run(x: int32): int32 { return x; }", [false]],
+        ["function run(x: Tag): Tag { return x; }", [false]],
+        ["function run(x: owned<Tag>): Tag { return move(x); }", [false]],
+        ["function run(x: Tag): boolean { const saved = x; return saved.code === 0; }", [false]],
+        ["function run(x: Tag): borrow<int32, x> { return x.code; }", [false]],
+        ["function run(x: Tag): boolean { const y: borrow<Tag> = x; return y.code === 1; }", [false]],
+        ["function run(x: Tag): boolean { const f = (): boolean => x.code === 0; return f(); }", [false]],
+        ["function run(x: Tag): boolean { return other(x); }", [false]],
+        ["function run(x: Box): Tag { return x.tag; }", [false]],
+        ["function run(x: Box): int32 { return x.tag.code; }", [true]],
+        ["function run(x: Ref, y: Ref): boolean { return x === y; }", [false, false]],
+        ["function run(x: mut<Tag>): void { try { throw new Error('e'); } catch { x.code = 3; } }", [false]],
+        ["function run(x: mut<Tag>): void { try { return; } finally { x.code = 4; } }", [false]],
+    ]) {
+        const source =
+            tag +
+            `
+            class Box { tag: Tag; constructor() { this.tag = new Tag(0); } }
+            @reference class Ref {}
+            function other(x: Tag): boolean { return x.code === 1; }
+            export ${code}
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        assert.deepEqual(inputs(api, api.textBody(selected, "run", null)), expected, code);
+    }
+}

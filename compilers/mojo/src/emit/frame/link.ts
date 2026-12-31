@@ -1,18 +1,20 @@
+import { type DeviceVariant, KernelOutput } from "./kernel.js";
+import { identityModule } from "../../layout/constant.js";
 import type { FrameName } from "../../selection/frames.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
-import { KernelOutput } from "./kernel.js";
 import { homeOf } from "../../selection/kernels.js";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type ConstantId, TextConstant } from "@core/storage/constant";
-import type { ClosureId, InstanceId, ModuleConstantId } from "@core/storage/key";
-import type { Origin } from "@core/storage/origin";
+import type { ClosureId, InstanceId, InstanceKey, ModuleConstantId } from "@core/storage/key";
+import type { SourceSite, Program } from "@program/rows/program";
+import { Host } from "@program/targets/control/bodies";
+import type { Facts } from "@program/targets/selection/facts";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
-import type { ModuleId } from "@source/project";
+import type { ModuleId, ModuleKey } from "@source/project";
 import { kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
@@ -32,12 +34,18 @@ import { Type, type TypeName } from "../../tree/type.js";
 // outside of a struct.
 const typeForms: uint32 = 6;
 
-// `main.ts:3:9`
-export function placeText(program: Program, origin: Origin): string {
-    const site = program.site(origin);
-    const position = program.position(site.module, site.start);
-    const line = concat(concat(program.module(site.module).path, ":"), decimal(position.line + 1));
-    return concat(concat(line, ":"), decimal(position.column + 1));
+// `main.ts:3:9`. The module has the name that its package gives it, so the text is the same wherever the package lies.
+export function placeText(program: Program, site: SourceSite): string {
+    for (let i: uint32 = 0; i < program.modules(); i += 1) {
+        const id = new Id<ModuleKey>(i);
+        const module = program.module(id);
+        if (module.packageInstance === site.instance && module.name === site.source) {
+            const at = program.position(id, site.start);
+            const line = concat(concat(site.source, ":"), decimal(at.line + 1));
+            return concat(concat(line, ":"), decimal(at.column + 1));
+        }
+    }
+    return site.source;
 }
 
 // One output module while it is written: its tree, and a binding for everything that a body refers to.
@@ -45,12 +53,24 @@ export class Link {
     promotions: PairIndex;
     tree: Tree;
     gpu: KernelOutput;
+    variant: DeviceVariant | null;
+    current(): borrow<DeviceVariant, this> {
+        if (this.variant === null) {
+            throw new Error("Device operation outside launch");
+        }
+        return this.variant;
+    }
+    inDevice(): boolean {
+        return this.variant !== null && this.variant.device;
+    }
     readonly test: boolean;
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
     inside: boolean;
+    // The first field that leaves a hole in storage that Mojo does not follow.
+    hole: SourceSite | null;
     // Null for a module that is none of the program.
     private readonly module: ModuleId | null;
     // Whether this is the module with the records and unions.
@@ -71,24 +91,19 @@ export class Link {
     private runtimeBindings: IdList<Binding>;
     // By row: one more than its binding, or zero.
     private instances: Uint32Vector;
-    private elements: Uint32Vector;
     private constants: Uint32Vector;
     private values: Uint32Vector;
-    // By binding: one if it is a constant text, which has a type of its own in Mojo.
-    private texts: Uint32Vector;
     private closures: Uint32Vector;
     private environments: Uint32Vector;
     // By body: its frame, and the function with its code.
     private frames: Uint32Vector;
-    private steps: Uint32Vector;
-    private runs: Uint32Vector;
-    private unopened: Uint32Vector;
     // By type of the program and by form: one more than the type of the output, or zero.
     private types: Uint32Vector;
     // By type of the program: one more than the binding of its struct.
     private structs: Uint32Vector;
     // The first native reference to each function descriptor in this module.
     descriptors: IdList<TypeRow>;
+    initializers: IdList<TypeRow>;
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
     private readonly nothing: Run<Type>;
@@ -96,9 +111,11 @@ export class Link {
     constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
         this.tree = new Tree();
         this.promotions = new PairIndex();
-        this.gpu = new KernelOutput(program);
+        this.gpu = new KernelOutput();
+        this.variant = null;
         this.program = program;
         this.layout = layout;
+        this.hole = null;
         this.inside = false;
         this.names = names;
         this.module = is<string>(module) ? null : module;
@@ -116,16 +133,12 @@ export class Link {
         this.runtimeNames = new TextIndex(0xffff_fff0);
         this.runtimeBindings = new IdList<Binding>();
         this.instances = zeros(program.instances());
-        this.elements = zeros(names.elements.count());
+        this.initializers = new IdList<TypeRow>();
         this.constants = zeros(program.constants());
-        this.texts = new Uint32Vector(0xffff_ffff);
         this.values = zeros(program.values());
         this.closures = zeros(program.closures());
         this.environments = zeros(program.closures());
         this.frames = zeros(names.frames.count());
-        this.steps = zeros(names.frames.count());
-        this.runs = zeros(names.frames.count());
-        this.unopened = zeros(names.frames.count());
         this.types = zeros(program.types.count() * typeForms);
         this.structs = zeros(program.types.count());
         this.descriptors = new IdList<TypeRow>();
@@ -140,6 +153,9 @@ export class Link {
 
     private use(this: mut<Link>, module: string, name: string, wanted: string): Id<Binding> {
         const binding = this.tree.bindings.add(new Binding(wanted));
+        if (module === identityModule) {
+            this.tree.usesIdentity = true;
+        }
         appendRow(this.imports, new Import(module, name, binding));
         return binding;
     }
@@ -189,41 +205,38 @@ export class Link {
     }
 
     deviceRoutine(this: mut<Link>, index: uint32): Id<Binding> {
-        const known = this.gpu.routines.lookup(index, 0);
+        if (this.variant === null) {
+            throw new Error("Missing variant for device routine");
+        }
+        const known = this.variant.routines.lookup(index, 0);
         if (known !== null) {
             return new Id<Binding>(known);
         }
         const binding = this.tree.bindings.add(new Binding("device"));
-        this.gpu.routines.insert(index, 0, binding.position);
+        this.variant.routines.insert(index, 0, binding.position);
         return binding;
     }
 
     host(this: mut<Link>, index: uint32): Id<Binding> {
-        const known = this.gpu.hosts.at(index);
+        const known = this.gpu.hosts.lookup(index, 0) ?? 0;
         if (known !== 0) {
             return new Id<Binding>(known - 1);
         }
-        const body = rowAt(this.program.kernels.hosts, index).body;
+        const body = this.layout.selected.body(index, new Host());
+        const facts: borrow<Facts> = this.layout.selected.facts;
+        if (index < facts.bodies.count) {
+            // The first host use of a body is that body under its own name.
+            const id = body.id;
+            return is<Id<InstanceKey>>(id) ? this.instance(id) : this.closure(id);
+        }
         const module = homeOf(this.program, body);
-        const name = this.names.host(index);
-        const binding = this.own(module, name);
-        this.gpu.hosts.replace(index, binding.position + 1);
-        return binding;
-    }
-
-    elementFunction(this: mut<Link>, id: InstanceId, index: uint32): Id<Binding> {
-        const first = this.names.elements.at(id, 0);
-        if (first !== null && first === index && !this.names.elements.ordinary(id)) {
-            return this.instance(id);
+        const instance = this.layout.selected.facts.kernels.hostInstance(index);
+        if (instance === null) {
+            throw new Error("Missing host specialization");
         }
-        const known = this.elements.at(index);
-        if (known !== 0) {
-            return new Id<Binding>(known - 1);
-        }
-        const module = this.program.instance(id).module;
-        const name = this.names.elements.form(index).name;
+        const name = this.names.host(instance);
         const binding = this.own(module, name);
-        this.elements.replace(index, binding.position + 1);
+        this.gpu.hosts.insert(index, 0, binding.position + 1);
         return binding;
     }
 
@@ -264,7 +277,7 @@ export class Link {
 
     // The struct of the frame of a body that waits, and the function with its code.
     frame(this: mut<Link>, body: uint32): Id<Binding> {
-        const number = this.names.frames.number(body, this.gpu.host);
+        const number = this.names.frames.number(body, null);
         return this.frameAt(number - 1);
     }
 
@@ -279,53 +292,6 @@ export class Link {
         return binding;
     }
 
-    inputsAt(this: mut<Link>, position: uint32): Id<Binding> {
-        const known = this.unopened.at(position);
-        if (known !== 0) {
-            return new Id<Binding>(known - 1);
-        }
-        const row: FrameName = this.names.frames.row(position);
-        const name = row.inputs;
-        if (name === null) {
-            throw new Error("Expected an unopened sequence");
-        }
-        const binding = this.own(row.module, name);
-        this.unopened.replace(position, binding.position + 1);
-        return binding;
-    }
-
-    step(this: mut<Link>, body: uint32): Id<Binding> {
-        const position = this.names.frames.number(body, this.gpu.host) - 1;
-        const known = this.steps.at(position);
-        if (known !== 0) {
-            return new Id<Binding>(known - 1);
-        }
-        const row: FrameName = this.names.frames.row(position);
-        const binding = this.own(row.module, row.step);
-        this.steps.replace(position, binding.position + 1);
-        return binding;
-    }
-
-    run(this: mut<Link>, body: uint32): Id<Binding> {
-        const position = this.names.frames.number(body, this.gpu.host) - 1;
-        return this.runAt(position);
-    }
-
-    runAt(this: mut<Link>, position: uint32): Id<Binding> {
-        const known = this.runs.at(position);
-        if (known !== 0) {
-            return new Id<Binding>(known - 1);
-        }
-        const row: FrameName = this.names.frames.row(position);
-        const name = row.run;
-        if (name === null) {
-            throw new Error("Expected a consuming entry");
-        }
-        const binding = this.own(row.module, name);
-        this.runs.replace(position, binding.position + 1);
-        return binding;
-    }
-
     constant(this: mut<Link>, id: ModuleConstantId): Id<Binding> {
         const known = this.constants.at(id.position);
         if (known !== 0) {
@@ -336,21 +302,9 @@ export class Link {
         const binding = this.own(module, name);
         this.constants.replace(id.position, binding.position + 1);
         if (is<TextConstant>(this.program.value(this.program.constant(id).value))) {
-            this.markText(binding);
+            this.tree.markText(binding);
         }
         return binding;
-    }
-
-    private markText(this: mut<Link>, binding: Id<Binding>): void {
-        while (this.texts.count() <= binding.position) {
-            this.texts.append(0);
-        }
-        this.texts.replace(binding.position, 1);
-    }
-
-    // Whether the binding is a constant text.
-    text(binding: Id<Binding>): boolean {
-        return binding.position < this.texts.count() && this.texts.at(binding.position) !== 0;
     }
 
     // The name of a constant that has none in the source, or null if this module has not written it.
@@ -480,8 +434,8 @@ export class Link {
     }
 
     // Where something is in the source, as a failure names it.
-    place(this: mut<Link>, origin: Origin): Id<Expression> {
-        return this.tree.expressions.add(new TextLiteral(placeText(this.program, origin)));
+    place(this: mut<Link>, origin: SourceSite): Id<Expression> {
+        return this.tree.addExpression(new TextLiteral(placeText(this.program, origin)));
     }
 
     // The whole module: imports first, then everything else in the order in which it was added.

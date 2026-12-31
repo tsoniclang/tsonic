@@ -32,7 +32,7 @@ class Code {
         this.program = program;
         this.first = program.origins;
         program.origins += 1000;
-        this.draft = client.createDraft(this.first);
+        this.draft = client.createDraft(program.builder, this.first);
         this.types = [];
         this.known = new Map();
     }
@@ -141,14 +141,14 @@ class Code {
             }
         }
     }
-    compute(result, name, left, right, { type = "int32" } = {}) {
+    compute(result, name, left, right, { type = "int32", wrapping = false } = {}) {
         this.reads(left, right);
-        client.computes(this.draft, result, name, type);
+        client.computes(this.draft, result, name, type, wrapping);
         return result;
     }
-    computeOne(result, name, operand, type = "int32") {
+    computeOne(result, name, operand, type = "int32", wrapping = false) {
         this.reads(operand);
-        client.computesOne(this.draft, result, name, type);
+        client.computesOne(this.draft, result, name, type, wrapping);
         return result;
     }
     convert(result, from, to, operand) {

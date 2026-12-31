@@ -28,7 +28,7 @@ export function go(x: int32): int32 { run(); return x + x; }`;
     const program = accepted(api, await collect(api, false, [root], {}));
     const choices = api.createChoices();
     api.selectName(choices, 0, "go");
-    return prepared(api, program, choices);
+    return { request: prepared(api, program, choices), source: root.bytes.toString() };
 }
 
 test("the declarations have the functions of the package, with the same inputs", async () => {
@@ -61,7 +61,7 @@ test("the results have the fields that the declarations name", async () => {
         [...types.match(new RegExp("interface " + name + " \\{([^}]*)\\}"))[1].matchAll(/readonly (\w+):/g)].map(
             ([, field]) => field,
         );
-    const request = await requestForGo();
+    const { request, source } = await requestForGo();
     const sites = api.externals(request);
     assert.deepEqual(
         sites.map(site => site.name),
@@ -69,7 +69,7 @@ test("the results have the fields that the declarations name", async () => {
     );
     assert.deepEqual(Object.keys(sites[0]), fields("ExternalSite"));
     const options = api.createOptions(false);
-    api.linkFunction(options, sites[0].id, "native", "./events.mjs", "named", "run");
+    api.linkFunction(options, sites[0].id, "native", api.libraryExport("./events.mjs", "named", "run"));
     const { project: output, diagnostic: failure } = api.emitJavaScript(request, options);
     assert.equal(failure, null);
     assert.deepEqual(Object.keys(output), fields("JavaScriptProject"));
@@ -77,7 +77,12 @@ test("the results have the fields that the declarations name", async () => {
     assert.deepEqual(Object.keys(output.exports[0]), fields("JavaScriptExport"));
     assert.deepEqual(Object.keys(output.bindings[0]), fields("JavaScriptBinding"));
     const { diagnostic } = api.emitJavaScript(request, api.createOptions(false));
-    assert.deepEqual([diagnostic.code, Object.keys(diagnostic.site)], ["JS_PROVIDER", ["instance", "source", "start"]]);
+    assert.deepEqual(
+        [diagnostic.code, Object.keys(diagnostic.site)],
+        ["JS_PROVIDER", ["instance", "source", "start", "end"]],
+    );
+    assert.equal(source.slice(diagnostic.site.start, diagnostic.site.end), "run()");
+    assert.match(types, /readonly start: number;\s+readonly end: number/);
 });
 
 test("native sites preserve the class even when an opaque id suggests a different one", async () => {
@@ -106,7 +111,7 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
         ),
     );
     api.addRoot(project, "app", "entry.ts");
-    const { program, diagnostics, issue, limit } = api.checkSource(project);
+    const { assembly: program, diagnostics, issue, limit } = api.checkSource(project);
     assert.ok(program, JSON.stringify({ diagnostics, issue, limit }));
     const choices = api.createChoices();
     api.selectName(choices, 0, "run");
@@ -128,7 +133,7 @@ test("the package describes exactly the accepted link rows and current target di
     );
     const [declarations, diagnostics] = sources;
     const names = type =>
-        [...new RegExp("export type " + type + " = ([^;]+);").exec(declarations)[1].matchAll(/"([^"]+)"/g)]
+        [...new RegExp("export type " + type + " =\\s+([^;]+);").exec(declarations)[1].matchAll(/"([^"]+)"/g)]
             .map(match => match[1])
             .sort();
     const codes = [...diagnostics.matchAll(/^export const code\w+ = "(JS_\w+)";/gm)].map(match => match[1]);
@@ -157,7 +162,7 @@ test("the package describes exactly the accepted link rows and current target di
     assert.deepEqual(names("LinkConversion"), Object.keys(parts).sort());
     function linked(form, access) {
         const options = api.createOptions(false);
-        api.linkFunction(options, "owner/f", form, "./file.mjs", access, "default");
+        api.linkFunction(options, "owner/f", form, api.libraryExport("./file.mjs", access, "default"));
         return options;
     }
     for (const form of forms) {
@@ -174,7 +179,8 @@ test("the package describes exactly the accepted link rows and current target di
         assert.throws(() => api.linkValue(linked("function", "named"), privateName, 1), /Unknown conversion/);
     }
     const options = api.createOptions(false);
-    const { diagnostic } = api.emitJavaScript(await requestForGo(), options);
+    const { request } = await requestForGo();
+    const { diagnostic } = api.emitJavaScript(request, options);
     assert.equal(diagnostic.code, "JS_PROVIDER");
     assert.equal(diagnostic.related, null);
     assert.match(declarations, /readonly related: Refusal\["site"\]/);

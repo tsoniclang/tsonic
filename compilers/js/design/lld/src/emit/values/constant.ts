@@ -16,7 +16,13 @@ export function constantValue(link: mut<Link>, program: Program, layout: Layout,
     design();
 }
 
+/** [lld] Build the selected constant from its exact bits, closed types and reached callable identity. */
 export function newConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): ExpressionId {
+    design();
+}
+
+/** [lld] A constant that is only read. All uses share one module object if it is built and has no observable end. Otherwise make a new value. */
+export function readConstant(link: mut<Link>, program: Program, layout: Layout, id: ConstantId): ExpressionId {
     design();
 }
 

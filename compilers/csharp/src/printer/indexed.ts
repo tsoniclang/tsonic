@@ -7,8 +7,6 @@ export class Indexed {
     fixed: boolean;
     span: boolean;
     viewItem: string;
-    absence: string;
-    present: string;
     clone: string;
     policy: string;
 
@@ -18,8 +16,6 @@ export class Indexed {
         this.fixed = false;
         this.span = false;
         this.viewItem = "";
-        this.absence = "";
-        this.present = "";
         this.clone = "";
         this.policy = "";
     }
@@ -36,18 +32,6 @@ export class Indexed {
 }
 
 const runtime = "global::Tsonic.Runtime.";
-
-function pop(layout: Indexed, target: string): string {
-    if (layout.absence.isEmpty()) {
-        throw new Error("Missing selected Pop absence");
-    }
-    const length = layout.count(target);
-    const take = layout.clrList
-        ? runtime + "ListOps.Pop(" + target + ")"
-        : target + ".RemoveKnown(" + length + " - 1U)";
-    const present = layout.present.isEmpty() ? take : layout.present + "(" + take + ")";
-    return "(" + length + " == 0U ? " + layout.absence + " : " + present + ")";
-}
 
 function append(layout: Indexed, args: string[], owned: boolean): string {
     const method = owned ? "AppendOwned" : "Append";
@@ -89,9 +73,6 @@ export function listAction(row: IndexedMethod, layout: Indexed, args: string[], 
     }
     if (row.name === "Append" || row.name === "AppendOwned") {
         return append(layout, args, row.name === "AppendOwned");
-    }
-    if (row.name === "Pop") {
-        return pop(layout, target);
     }
     if (row.name === "Remove") {
         const tail = args[1] + ", " + site + ")";

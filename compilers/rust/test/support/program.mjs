@@ -4,15 +4,15 @@ import { collect } from "../programs/applications/packages.mjs";
 import { emitClient, emitUniform } from "./boundary/frame.mjs";
 import { caseApi, sourceProject } from "./adapter.mjs";
 import * as api from "@tsonic/rust";
-import { application, build, execute } from "./build.mjs";
+import { application, buildAuthored, execute } from "./build.mjs";
 
 export function compile(text, path = "main.ts") {
     const source = sourceProject(true);
     api.addModule(source, "project", path, Buffer.from(text));
     api.addRoot(source, "project", path);
     const checked = api.checkSource(source);
-    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
-    const result = emitClient(checked.program, api.createOptions());
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const result = emitClient(checked.assembly, api.createOptions());
     assert.equal(result.diagnostic, null, JSON.stringify(result.diagnostic));
     return application(result.project);
 }
@@ -25,7 +25,7 @@ export function example() {
 export function assertFailure(result) {
     assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stdout, "");
-    assert.equal(result.stderr, "Error: 14 is more than 10\n    at src/main.ts:23:26\n");
+    assert.equal(result.stderr, "Error: 14 is more than 10\n    at src/main.ts:23:15\n");
 }
 
 const contract = `import { print as writeLine } from "./print.rs";
@@ -65,18 +65,18 @@ function check(files, options, slash) {
     assert.equal(checked.issue, null);
     assert.equal(checked.limit, null);
     assert.deepEqual(checked.diagnostics, []);
-    assert.ok(checked.program);
-    return { program: checked.program };
+    assert.ok(checked.assembly);
+    return { assembly: checked.assembly };
 }
 
 export function runProgram(files, args, slash = false, inspect) {
     const options = api.createOptions();
-    const { program } = check(files, options, slash);
+    const { assembly } = check(files, options, slash);
     api.linkFunction(options, "console#print", "native::print");
     api.linkValue(options, "str");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitUniform(program, options);
+    const { project, diagnostic } = emitUniform(assembly, options);
     assert.equal(diagnostic, null);
     inspect?.(project.files);
     const sources = project.files.map(file =>
@@ -84,6 +84,6 @@ export function runProgram(files, args, slash = false, inspect) {
     );
     sources.push({ path: "native.rs", text: native });
     const folder = application({ ...project, files: sources });
-    const child = execute(folder, build(folder, false), args);
+    const child = execute(folder, buildAuthored(folder, sources), args);
     return { code: child.status, output: child.stdout, errors: child.stderr };
 }

@@ -1,10 +1,12 @@
+import { selectedFacts } from "../selected-facts.tsonic.js";
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import type { Outside } from "../../../src/program/types/outside.js";
 import { Run, type ProgramPool } from "../../../src/core/storage/run.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Action } from "../../../src/core/bodies/release.js";
-import { Verified } from "../../../src/core/bodies/verified.js";
+
 import type { ExternalKey } from "../../../src/core/storage/key.js";
 import { Cleanup, type CleanupPart, ClassForm, ClassLayout, Field } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
@@ -14,24 +16,18 @@ import { appendRow, createList } from "../../../src/platform/list.js";
 import { Loans } from "../../../src/program/loans/positions.js";
 import { type Entry } from "../../../src/program/rows/boundary.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { project, type Retained } from "../../../src/program/targets/control/releases.js";
+import { Actions, ActionScope, type Retained } from "../../../src/program/targets/control/exits.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
-import {
-    ById,
-    type Choice,
-    select,
-    type Selection,
-    SelectionIssue,
-} from "../../../src/program/targets/selection/selection.js";
+import { ById, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindInt32, kindList, kindNominal } from "../../../src/types/domains/domains.js";
+import { declaredStep } from "../../../src/types/domains/steps.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { ownedPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { failingTicketProgram } from "./ending.tsonic.js";
 import {
     addRun,
-    ticketBody,
-    ticketFacts,
+    ticketCode,
     ticketProgram,
     ticketImports,
     ticketRows,
@@ -39,10 +35,10 @@ import {
     TicketTypes,
 } from "./ticket.tsonic.js";
 
-function choose(program: Program): Selection {
+function choose(program: Program): Facts {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const result = select(program, choices);
+    const result = selectedFacts(program, choices);
     if (is<SelectionIssue>(result)) {
         throw new Error(result.reason);
     }
@@ -90,8 +86,9 @@ export function nativeEnds(): boolean {
     rows.addCleanup(new Cleanup(plain, null, parts));
     rows.addCleanup(new Cleanup(list, null, parts));
     rows.addCleanup(new Cleanup(tickets, null, parts));
-    addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
-    const program = ticketSites(move(types), move(rows));
+    let stamps = new BodyStamps();
+    addRun(types, t, rows, ticketCode(stamps, t));
+    const program = ticketSites(stamps, move(types), move(rows));
     const selected = choose(program);
     let own = zeros(program.types.count());
     const empty = new Releasing(program, selected, own);
@@ -113,9 +110,18 @@ export function taskClose(): boolean {
     const selected = choose(program);
     const task = program.external(new Id<ExternalKey>(2)).signature.result;
     const end = new Releasing(program, selected, zeros(program.types.count()));
-    const p = project(program, selected.bodies, 0, createList<Retained>());
+    const code = selected.bodies.code(program, 0);
+    const conservative = new Actions(program, code, createList<Retained>(), null);
+    const active = new Actions(program, code, createList<Retained>(), new ActionScope(selected, 0));
     const close = new Id<Action>(0);
-    return end.throws(task) && !end.hookThrows(task) && p.work(close) && !p.fails(close);
+    return (
+        end.throws(task) &&
+        !end.hookThrows(task) &&
+        conservative.work(close) &&
+        !conservative.fails(close) &&
+        active.work(close) &&
+        !active.fails(close)
+    );
 }
 
 // Internal structure controls. Add Node { children: Node[] } to the type table.
@@ -137,7 +143,9 @@ function graph(expose: boolean, storage: boolean): boolean {
     const spare = types.library(kindList, extra);
     const source = new Origin(new Id<Node>(1), roleWritten);
     rows.addName(new Id<Declaration>(1), "Node", source);
-    const children = rows.fields.add(new Field(null, "children", list, ownedPassing));
+    const children = rows.fields.add(
+        new Field(null, declaredStep(new Id<Declaration>(2)), "children", list, ownedPassing),
+    );
     const form = new ClassForm(false, null, false, null);
     const fields = rows.pool.single(children);
     rows.addClass(new ClassLayout(source, node, "Node", form, fields));
@@ -146,13 +154,16 @@ function graph(expose: boolean, storage: boolean): boolean {
     rows.addEvidence(list, false, false);
     rows.addName(new Id<Declaration>(0), "Ticket", source);
     const parts = expose
-        ? rows.pool.single(rows.fields.add(new Field(null, "values", matrix, ownedPassing)))
+        ? rows.pool.single(
+              rows.fields.add(new Field(null, declaredStep(new Id<Declaration>(3)), "values", matrix, ownedPassing)),
+          )
         : new Run<Field, ProgramPool>(0, 0);
     rows.addClass(new ClassLayout(source, t.ticket, "Ticket", form, parts));
     rows.addEvidence(t.ticket, false, false);
     rows.addCleanup(new Cleanup(t.ticket, null, new Run<CleanupPart, ProgramPool>(0, 0)));
-    addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
-    const program = ticketSites(move(types), move(rows));
+    let stamps = new BodyStamps();
+    addRun(types, t, rows, ticketCode(stamps, t));
+    const program = ticketSites(stamps, move(types), move(rows));
     const selected = choose(program);
     if (storage) {
         let needs = zeros(program.types.count());

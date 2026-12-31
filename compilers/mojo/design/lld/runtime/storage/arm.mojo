@@ -1,0 +1,3 @@
+def putbits[T: AnyType, count: Int, //, O: ImmOrigin](mut words: Array[UInt64, count], source: Pointer[T, O]):
+    """Keep the source origin through the bounded copy of the live inline value."""
+    ...

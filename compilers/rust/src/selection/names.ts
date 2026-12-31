@@ -18,10 +18,6 @@ export function externalName(id: ExternalId): string {
     return concat("external_", decimal(id.position));
 }
 
-export function externalWalk(id: ExternalId): string {
-    return concat(externalName(id), "_walk");
-}
-
 export function supplierTag(id: TypeId): string {
     return concat("From", decimal(id.position));
 }

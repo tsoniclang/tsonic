@@ -1,6 +1,7 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Arena } from "../../../src/base/identity/arena.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
-import type { InstanceKey } from "../../../src/core/storage/key.js";
+
 import { Counter } from "../../../src/diagnostics/counter.js";
 import { budgetWork } from "../../../src/diagnostics/dimensions.js";
 import { Asked, TypeSearch } from "../../../src/signatures/descriptions/described.js";
@@ -9,7 +10,7 @@ import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from ".
 import { Descriptions } from "../../../src/types/rows/described.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
 import { addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource } from "../../../src/index.js";
-import { arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
+import { LoweringInputs, arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
 import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
@@ -27,7 +28,7 @@ import { ArrowBodies, checkBody } from "../../../src/typing/bodies/check.js";
 import { Unresolved } from "../../../src/typing/rows/returned.js";
 import { Context, preparePrimitives, Unit } from "../../../src/typing/context/context.js";
 import { Trials } from "../../../src/typing/context/trials.js";
-import { DirectCall, Read } from "../../../src/typing/rows/expressions.js";
+
 import { Return, Sequence } from "../../../src/typing/rows/statements.js";
 
 import { askEffects, Course } from "../../../src/verify/effects/course.js";
@@ -51,7 +52,9 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     const count = demand.close();
     let constants = new Arena<Constant>();
     const arrows = arrowsOf(body.rows, 0);
-    let bodies = lower(body, arrows, new ResolvedTargets(context.headers, demand), constants, reports);
+    let stamps = new BodyStamps();
+    const targets = new ResolvedTargets(context.headers, demand);
+    let bodies = lower(stamps, body, new LoweringInputs(arrows, targets), constants, reports);
     if (bodies === null) {
         throw new Error("Stopped lowering a function");
     }

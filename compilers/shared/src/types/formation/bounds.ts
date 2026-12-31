@@ -1,25 +1,27 @@
-import type { OperatorRequirement } from "../../names/declarations/core.js";
-import type { ImplicitlyCopyable } from "../../platform/core.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import {
-    implicitlyCopyable,
     sendable,
     shareable,
     type ThreadCapability,
     type TransferCapability,
 } from "../../names/declarations/standard.js";
-import { type DeclarationId } from "../../names/declarations/declaration.js";
-import { ScalarSet } from "../builtins/open-numbers.js";
-import { type TypeId, type TypeRow } from "../rows/type-rows.js";
-import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
+import type { DeclarationId } from "../../names/declarations/declaration.js";
+import type { TypeId, TypeRange, TypeRow } from "../rows/type-rows.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 
-// The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
-const openEntry: uint32 = 0xffff_ffff;
-
-// The conditions of one trusted class claim. Positions refer to the declared type parameters.
 export class ThreadPromise {
     private readonly conditions: PairIndex;
 
@@ -38,94 +40,383 @@ export class ThreadPromise {
     }
 }
 
-export class OperatorBound implements ImplicitlyCopyable {
-    readonly requirement: OperatorRequirement;
-    readonly left: TypeId;
-    readonly right: TypeId;
-    readonly result: TypeId;
+export class Scope implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly parent: ScopeId | null;
 
-    constructor(requirement: OperatorRequirement, left: TypeId, right: TypeId, result: TypeId) {
-        this.requirement = requirement;
-        this.left = left;
-        this.right = right;
+    constructor(owner: DeclarationId, parent: ScopeId | null) {
+        this.owner = owner;
+        this.parent = parent;
+    }
+}
+
+export type ScopeId = Id<Scope>;
+
+export class ScopedSubject implements ImplicitlyCopyable {
+    readonly scope: ScopeId;
+    readonly type: TypeId;
+
+    constructor(scope: ScopeId, type: TypeId) {
+        this.scope = scope;
+        this.type = type;
+    }
+}
+
+export type Subject = TypeId | ScopedSubject;
+export type SubjectId = Id<Subject>;
+
+export function subjectOf(scope: ScopeId | null, type: TypeId): Subject {
+    return scope === null ? type : new ScopedSubject(scope, type);
+}
+
+export function subjectScope(subject: Subject): ScopeId | null {
+    return is<ScopedSubject>(subject) ? subject.scope : null;
+}
+
+export function subjectType(subject: Subject): TypeId {
+    return is<ScopedSubject>(subject) ? subject.type : subject;
+}
+
+export class Assumption implements ImplicitlyCopyable {
+    readonly predicate: TypeId;
+    readonly site: NodeId;
+
+    constructor(predicate: TypeId, site: NodeId) {
+        this.predicate = predicate;
+        this.site = site;
+    }
+}
+
+export class ValueInput implements ImplicitlyCopyable {}
+export class ConditionInput implements ImplicitlyCopyable {}
+
+export class StaticInput implements ImplicitlyCopyable {
+    readonly domain: TypeId;
+
+    constructor(domain: TypeId) {
+        this.domain = domain;
+    }
+}
+
+export class ConstructorInput implements ImplicitlyCopyable {
+    readonly entries: TypeRange;
+    readonly result: ValueInput | ConditionInput;
+    readonly promise: TypeId | null;
+
+    constructor(entries: TypeRange, result: ValueInput | ConditionInput, promise: TypeId | null) {
+        this.entries = entries;
         this.result = result;
+        this.promise = promise;
+    }
+}
+
+// The entry range holds fresh variables. Their domains are keyed by binder identity.
+// Conditions on them live in their lexical scope, including references to outer parameters.
+export type Domain = ValueInput | ConditionInput | StaticInput | ConstructorInput;
+
+const valueInput = new ValueInput();
+
+function region(scope: ScopeId | null): uint32 {
+    return scope === null ? 0 : scope.position + 1;
+}
+
+class Evidence {
+    readonly subject: Subject;
+    facts: List<Assumption>;
+
+    constructor(subject: Subject) {
+        this.subject = subject;
+        this.facts = createList<Assumption>();
     }
 }
 
 export class TypeBounds {
-    private operations: List<OperatorBound>;
-    private operatorIndex: PairIndex;
+    private scopes: List<Scope>;
+    private sealed: PairIndex;
+    private subjects: PairIndex;
+    private entries: List<Evidence>;
+    private readonly empty: List<Assumption>;
+    private binders: PairIndex;
+    private domains: List<Domain>;
+    private plainClasses: PairIndex;
+    private nominalClasses: PairIndex;
+    private claims: List<TransferCapability>;
     private readonly absent: null;
     private storageSlots: PairIndex;
     private storageFacts: List<HiddenStorage>;
-    private kinds: PairIndex;
-    private nonTypes: PairIndex;
-    // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
-    private entries: PairIndex;
-    private staticDomains: PairIndex;
-    private sends: PairIndex | null;
-    private shares: PairIndex | null;
     private exclusions: PairIndex;
-    private nonNull: PairIndex;
     private confined: PairIndex;
     private stated: PairIndex;
     private trusted: PairIndex;
     private promises: List<ThreadPromise>;
-    private copyRights: PairIndex;
-    private plain: PairIndex;
-    private claims: List<TransferCapability>;
-    // The record type of a bound by shape.
-    private shapes: PairIndex;
-    // The scalar alternatives of a bound.
-    private sets: PairIndex;
-    // The parameters with a default, and the types of those that are formed.
     private defaulted: PairIndex;
     private defaults: PairIndex;
 
     constructor() {
-        this.operations = createList<OperatorBound>();
-        this.operatorIndex = new PairIndex();
+        this.scopes = createList<Scope>();
+        this.sealed = new PairIndex();
+        this.subjects = new PairIndex();
+        this.entries = createList<Evidence>();
+        this.empty = createList<Assumption>();
+        this.binders = new PairIndex();
+        this.domains = createList<Domain>();
+        this.plainClasses = new PairIndex();
+        this.nominalClasses = new PairIndex();
+        this.claims = createList<TransferCapability>();
         this.absent = null;
         this.storageSlots = new PairIndex();
         this.storageFacts = createList<HiddenStorage>();
-        this.kinds = new PairIndex();
-        this.nonTypes = new PairIndex();
-        this.entries = new PairIndex();
-        this.staticDomains = new PairIndex();
-        this.sends = null;
-        this.shares = null;
         this.exclusions = new PairIndex();
-        this.nonNull = new PairIndex();
         this.confined = new PairIndex();
         this.stated = new PairIndex();
         this.trusted = new PairIndex();
         this.promises = createList<ThreadPromise>();
-        this.copyRights = new PairIndex();
-        this.plain = new PairIndex();
-        this.claims = createList<TransferCapability>();
-        this.shapes = new PairIndex();
-        this.sets = new PairIndex();
         this.defaulted = new PairIndex();
         this.defaults = new PairIndex();
     }
 
-    declareOperator(this: mut<TypeBounds>, bound: OperatorBound): OperatorBound | null {
-        for (let index: uint32 = 0; ; index += 1) {
-            const prior = this.operatorAt(bound.left, index);
-            if (prior === null) {
-                this.operatorIndex.insert(bound.left.position, index, rowCount(this.operations));
-                appendRow(this.operations, bound);
-                return null;
-            }
-            if (prior.requirement.operator.same(bound.requirement.operator) && prior.right.same(bound.right)) {
-                return prior;
-            }
+    identify(this: mut<TypeBounds>, subject: Subject): SubjectId {
+        const scope = subjectScope(subject);
+        const type = subjectType(subject);
+        const next = rowCount(this.entries);
+        const prior = this.subjects.insert(region(scope), type.position, next);
+        if (prior === null) {
+            appendRow(this.entries, new Evidence(subject));
         }
+        return new Id<Subject>(prior ?? next);
     }
 
-    operatorAt(left: TypeId, index: uint32): OperatorBound | null {
-        const at = this.operatorIndex.lookup(left.position, index);
-        return at === null ? null : rowAt(this.operations, at);
+    subject(id: SubjectId): Subject {
+        return rowAt(this.entries, id.position).subject;
+    }
+
+    // A scope is always allocated after its parent. Follow the newer
+    // side until the two paths reach the same lexical environment.
+    private common(left: ScopeId | null, right: ScopeId | null): ScopeId | null {
+        let first = left;
+        let second = right;
+        while (first !== null && second !== null) {
+            if (first.same(second)) {
+                return first;
+            }
+            if (first.position > second.position) {
+                first = rowAt(this.scopes, first.position).parent;
+            } else {
+                second = rowAt(this.scopes, second.position).parent;
+            }
+        }
+        return null;
+    }
+
+    covering(left: SubjectId, right: SubjectId): SubjectId | null {
+        const a = this.subject(left);
+        const b = this.subject(right);
+        if (!subjectType(a).same(subjectType(b))) {
+            return null;
+        }
+        const first = subjectScope(a);
+        const second = subjectScope(b);
+        const parent = region(this.common(first, second));
+        if (region(first) === parent) {
+            return left;
+        }
+        return region(second) === parent ? right : null;
+    }
+
+    join(
+        this: mut<TypeBounds>,
+        left: SubjectId,
+        right: SubjectId,
+        type: TypeId,
+        both: boolean,
+        alternative: Assumption | null,
+    ): SubjectId {
+        const a = this.subject(left);
+        const b = this.subject(right);
+        const first = subjectScope(a);
+        const second = subjectScope(b);
+        const parent = this.common(first, second);
+        const owner = first ?? second;
+        const base = subjectOf(parent, type);
+        if (
+            owner === null ||
+            (region(first) === region(second) && subjectType(a).same(type) && subjectType(b).same(type))
+        ) {
+            return this.identify(base);
+        }
+        let available = new PairIndex();
+        let retained = createList<Assumption>();
+        const existing = this.conditions(base);
+        for (let i: uint32 = 0; i < rowCount(existing); i += 1) {
+            available.insert(rowAt(existing, i).predicate.position, 0, 0);
+        }
+        const rightFacts = this.conditions(b);
+        for (let i: uint32 = 0; i < rowCount(rightFacts); i += 1) {
+            const fact: Assumption = rowAt(rightFacts, i);
+            if (both) {
+                if (available.insert(fact.predicate.position, 0, 0) === null) {
+                    appendRow(retained, fact);
+                }
+            } else {
+                available.insert(fact.predicate.position, 1, 0);
+            }
+        }
+        const leftFacts = this.conditions(a);
+        for (let i: uint32 = 0; i < rowCount(leftFacts); i += 1) {
+            const fact: Assumption = rowAt(leftFacts, i);
+            const key = fact.predicate.position;
+            if ((both || available.lookup(key, 1) !== null) && available.insert(key, 0, 0) === null) {
+                appendRow(retained, fact);
+            }
+        }
+        if (alternative === null && rowCount(retained) === 0) {
+            return this.identify(base);
+        }
+        const scope = new Scope(rowAt(this.scopes, owner.position).owner, parent);
+        const local = this.enter(scope);
+        const subject = subjectOf(local, type);
+        for (let i: uint32 = 0; i < rowCount(retained); i += 1) {
+            this.assume(subject, rowAt(retained, i));
+        }
+        if (alternative !== null) {
+            this.assume(subject, alternative);
+            if (!subjectType(a).same(type)) {
+                this.assume(subjectOf(local, subjectType(a)), alternative);
+            }
+            if (!subjectType(b).same(type)) {
+                this.assume(subjectOf(local, subjectType(b)), alternative);
+            }
+        }
+        this.seal(local);
+        return this.identify(subject);
+    }
+
+    // The parent must already be sealed, including the global region at the root.
+    // A child's inherited views can then be materialized once, on first extension.
+    enter(this: mut<TypeBounds>, scope: Scope): ScopeId {
+        if (this.sealed.lookup(region(scope.parent), 0) === null) {
+            throw new Error("Unsealed parent type evidence");
+        }
+        const next = rowCount(this.scopes);
+        appendRow(this.scopes, scope);
+        return new Id<Scope>(next);
+    }
+
+    private includes(facts: List<Assumption>, fact: Assumption): boolean {
+        for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+            if (rowAt(facts, i).predicate.same(fact.predicate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    publish(this: mut<TypeBounds>, formal: TypeId, facts: owned<List<Assumption>>): void {
+        if (this.subjects.lookup(0, formal.position) !== null) {
+            throw new Error("Already registered formal evidence");
+        }
+        let fresh = new Evidence(formal);
+        for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+            const fact: Assumption = rowAt(facts, i);
+            if (!this.includes(fresh.facts, fact)) {
+                appendRow(fresh.facts, fact);
+            }
+        }
+        this.subjects.insert(0, formal.position, rowCount(this.entries));
+        this.sealed.insert(0, formal.position + 1, 0);
+        appendRow(this.entries, move(fresh));
+    }
+
+    assume(this: mut<TypeBounds>, subject: Subject, fact: Assumption): void {
+        const scope = subjectScope(subject);
+        if (
+            this.sealed.lookup(region(scope), 0) !== null ||
+            (scope === null && this.sealed.lookup(0, subjectType(subject).position + 1) !== null)
+        ) {
+            throw new Error("Sealed type evidence");
+        }
+        const index = this.identify(subject).position;
+        const prior = this.conditions(subject);
+        if (this.includes(prior, fact)) {
+            return;
+        }
+        const count = rowCount(prior);
+        // Copy the inherited view only when this scope adds its first distinct fact.
+        if (count !== 0 && rowCount(rowAt(this.entries, index).facts) === 0) {
+            let view = createList<Assumption>();
+            for (let i: uint32 = 0; i < count; i += 1) {
+                appendRow(view, rowAt(prior, i));
+            }
+            let entry = editRow(this.entries, index);
+            entry.facts = move(view);
+        }
+        appendRow(editRow(this.entries, index).facts, fact);
+    }
+
+    seal(this: mut<TypeBounds>, scope: ScopeId | null): void {
+        this.sealed.insert(region(scope), 0, 0);
+    }
+
+    conditions(subject: Subject): borrow<List<Assumption>, this> {
+        if (!is<ScopedSubject>(subject)) {
+            const global = this.subjects.lookup(0, subject.position);
+            if (global === null) {
+                return this.empty;
+            }
+            return rowAt(this.entries, global).facts;
+        }
+        let scope: ScopeId | null = subject.scope;
+        while (scope !== null) {
+            const index = this.subjects.lookup(region(scope), subject.type.position);
+            if (index !== null && rowCount(rowAt(this.entries, index).facts) !== 0) {
+                return rowAt(this.entries, index).facts;
+            }
+            scope = rowAt(this.scopes, scope.position).parent;
+        }
+        return this.conditions(subject.type);
+    }
+
+    declareDomain(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: Domain): void {
+        if (this.binders.insert(owner.position, position, rowCount(this.domains)) !== null) {
+            throw new Error("Duplicate binder domain");
+        }
+        appendRow(this.domains, domain);
+    }
+
+    // Install the normalized result promise once the entire tuple has domains.
+    declarePromise(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, predicate: TypeId): void {
+        const index = this.binders.lookup(owner.position, position);
+        const input = this.domain(owner, position);
+        if (
+            index === null ||
+            !is<ConstructorInput>(input) ||
+            input.promise !== null ||
+            is<ConditionInput>(input.result)
+        ) {
+            throw new Error("Invalid constructor result promise");
+        }
+        const completed = new ConstructorInput(input.entries, input.result, predicate);
+        replaceRow<Domain>(this.domains, index, completed);
+    }
+
+    domain(owner: DeclarationId, position: uint32): Domain {
+        const index = this.binders.lookup(owner.position, position);
+        return index === null ? valueInput : rowAt(this.domains, index);
+    }
+
+    declarePlain(this: mut<TypeBounds>, owner: DeclarationId): void {
+        this.plainClasses.insert(owner.position, 0, 0);
+    }
+
+    plainClass(owner: DeclarationId): boolean {
+        return this.plainClasses.lookup(owner.position, 0) !== null;
+    }
+
+    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, capability: TransferCapability): void {
+        if (this.nominalClasses.insert(owner.position, 0, rowCount(this.claims)) !== null) {
+            throw new Error("Duplicate transfer claim");
+        }
+        appendRow(this.claims, capability);
     }
 
     declareStorage(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, storage: HiddenStorage): boolean {
@@ -145,105 +436,6 @@ export class TypeBounds {
         const a = this.storage(left, slot);
         const b = this.storage(right, slot);
         return a === null || b === null ? a === null && b === null : a.same(b);
-    }
-
-    // A static or constructor parameter prevents use as a constructor of ordinary types.
-    declareNonType(this: mut<TypeBounds>, owner: DeclarationId): void {
-        this.nonTypes.insert(owner.position, 0, 0);
-    }
-
-    takesTypes(owner: DeclarationId): boolean {
-        return this.nonTypes.lookup(owner.position, 0) === null;
-    }
-
-    declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
-        if (arity === 0 || this.kinds.insert(owner.position, position, arity) !== null) {
-            throw new Error("Invalid kind binder");
-        }
-    }
-
-    binderArity(owner: DeclarationId, position: uint32): uint32 {
-        return this.kinds.lookup(owner.position, position) ?? 0;
-    }
-
-    declareEntries(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, first: uint32): void {
-        if (this.entries.insert(owner.position, position, first) !== null) {
-            throw new Error("Duplicate entries");
-        }
-    }
-
-    hasEntries(owner: DeclarationId, position: uint32): boolean {
-        return this.entries.lookup(owner.position, position) !== null;
-    }
-
-    // The position of the hidden parameter that stands for an argument of the type constructor.
-    entry(owner: DeclarationId, position: uint32, argument: uint32): uint32 {
-        const first = this.entries.lookup(owner.position, position);
-        return first === null ? openEntry : first + argument;
-    }
-
-    declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
-        if (this.staticDomains.insert(owner.position, position, domain.position) !== null) {
-            throw new Error("Duplicate static binder");
-        }
-    }
-
-    binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
-        const index = this.staticDomains.lookup(owner.position, position);
-        return index === null ? null : new Id<TypeRow>(index);
-    }
-
-    // Slot zero denotes the class itself. Parameters use their position plus one.
-    declarePlain(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null): void {
-        this.plain.insert(owner.position, slot === null ? 0 : slot + 1, 0);
-    }
-
-    plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
-        const set = slot === null ? null : this.numbers(owner, slot);
-        if (set !== null) {
-            return set.numeric();
-        }
-        return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
-    }
-
-    private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
-        const claim = this.copyRights.lookup(owner.position, key);
-        return claim === null ? null : rowAt(this.claims, claim);
-    }
-
-    declareTransfer(
-        this: mut<TypeBounds>,
-        owner: DeclarationId,
-        slot: uint32 | null,
-        capability: TransferCapability,
-    ): void {
-        const key: uint32 = slot === null ? 0 : slot + 1;
-        if (this.copyRights.insert(owner.position, key, rowCount(this.claims)) !== null) {
-            throw new Error("Duplicate transfer bound");
-        }
-        appendRow(this.claims, capability);
-    }
-
-    declareShape(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, record: TypeId): void {
-        if (this.shapes.insert(owner.position, slot, record.position) !== null) {
-            throw new Error("Duplicate shape");
-        }
-    }
-
-    shape(owner: DeclarationId, slot: uint32): TypeId | null {
-        const index = this.shapes.lookup(owner.position, slot);
-        return index === null ? null : new Id<TypeRow>(index);
-    }
-
-    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: ScalarSet): void {
-        if (this.sets.insert(owner.position, slot, set.bits) !== null) {
-            throw new Error("Duplicate scalar bound");
-        }
-    }
-
-    numbers(owner: DeclarationId, slot: uint32): ScalarSet | null {
-        const bits = this.sets.lookup(owner.position, slot);
-        return bits === null ? null : new ScalarSet(bits);
     }
 
     // A default is written. Its type comes later, and never if it has a finding.
@@ -271,14 +463,6 @@ export class TypeBounds {
 
     excludesSuspension(owner: DeclarationId): boolean {
         return this.exclusions.lookup(owner.position, 0) !== null;
-    }
-
-    declareNonNull(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void {
-        this.nonNull.insert(owner.position, slot, 0);
-    }
-
-    nonNullBound(owner: DeclarationId, slot: uint32): boolean {
-        return this.numbers(owner, slot) !== null || this.nonNull.lookup(owner.position, slot) !== null;
     }
 
     confine(this: mut<TypeBounds>, owner: DeclarationId): void {
@@ -324,41 +508,8 @@ export class TypeBounds {
         return rowAt(this.promises, index);
     }
 
-    declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
-        if (requirement.send) {
-            if (this.sends === null) {
-                this.sends = new PairIndex();
-            }
-            this.sends.insert(owner.position, slot, 0);
-        } else {
-            if (this.shares === null) {
-                this.shares = new PairIndex();
-            }
-            this.shares.insert(owner.position, slot, 0);
-        }
-    }
-
-    // Each admitted scalar can be sent, shared and copied.
-    threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        return this.numbers(owner, slot) !== null || this.declaredThreadBound(owner, slot, requirement);
-    }
-
-    declaredThreadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (requirement.send) {
-            return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
-        }
-        return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
-    }
-
-    threadConstrained(owner: DeclarationId, slot: uint32): boolean {
-        return this.threadBound(owner, slot, sendable) || this.threadBound(owner, slot, shareable);
-    }
-
-    transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {
-        return this.numbers(owner, slot) !== null ? implicitlyCopyable : this.transfer(owner, slot + 1);
-    }
-
     nominal(owner: DeclarationId): TransferCapability | null {
-        return this.transfer(owner, 0);
+        const claim = this.nominalClasses.lookup(owner.position, 0);
+        return claim === null ? null : rowAt(this.claims, claim);
     }
 }

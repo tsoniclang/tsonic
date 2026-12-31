@@ -20,6 +20,7 @@ export class Transport implements ImplicitlyCopyable {
     extent: uint32 | null;
     callback: uint32 | null;
     entry: string;
+    fresh: boolean;
     exportOnly: boolean;
     needsFrame: boolean;
     retained: boolean;
@@ -41,6 +42,7 @@ export class Transport implements ImplicitlyCopyable {
         this.extent = null;
         this.callback = null;
         this.entry = "";
+        this.fresh = false;
         this.exportOnly = false;
         this.needsFrame = false;
         this.retained = false;
@@ -148,6 +150,7 @@ export class PlainRow {
     stride: uint32;
     leaf: boolean;
     inline: boolean;
+    lanes: string;
     count: uint32 | null;
     names: string[];
     children: uint32[];
@@ -160,6 +163,7 @@ export class PlainRow {
         this.stride = 0;
         this.leaf = false;
         this.inline = false;
+        this.lanes = "";
         this.count = null;
         this.names = [];
         this.children = [];

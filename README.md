@@ -42,6 +42,7 @@ For example, create a program for Node.
 
 ```sh
 npm install --save-dev @tsonic/javascript
+npm install @tsonic/common
 npx tsonic new js
 npx tsonic check
 npx tsonic build
@@ -62,24 +63,25 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 
 | Component | Contents |
 | --- | --- |
-| [`tsonic-js`](compilers/js/), [`tsonic-mojo`](compilers/mojo/), [`tsonic-csharp`](compilers/csharp/) and [`tsonic-rust`](compilers/rust/) | target compilers |
-| [`libs`](libs/) | Common runtime source, `node:` and `js:` providers, JSON, GPU, memory, pointers and SIMD |
+| [JavaScript](compilers/js/), [Mojo](compilers/mojo/), [C#](compilers/csharp/) and [Rust](compilers/rust/) | target compilers |
+| [`libs`](libs/README.md) | The common library, the `node:` and `js:` modules, the platform bindings, JSON, GPU, memory, pointers and SIMD |
 | [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
-| [`tools`](tools/) | checked-program reader and release tools |
+| [`tools`](tools/) | checked-program reader, design, build and release tools |
+| [`tests`](tests/TESTING.md) | whole programs, handbook examples and release checks across the targets |
 
 ## Source folders
 
 | Folder | Contents |
 | --- | --- |
 | [`docs/handbook`](docs/handbook/README.md) | the handbook |
-| [`docs/guide`](docs/README.md) | working on the compiler and calling it from a program |
+| [`docs/guide`](docs/guide/) | working on the compiler and calling it from a program |
 | [`docs/language`](docs/language/README.md) | the language rules and [compiler design](compilers/shared/design/HLD.md) |
-| [`compilers/shared/src`](compilers/shared/src/) | the source |
+| [`compilers/shared/src`](compilers/shared/src/) | the source of the shared compiler |
 | [`cli/command/src`](cli/command/src/) | the command line of every target |
 | [`cli/launcher`](cli/launcher/README.md) | the npm package `tsonic`, which starts the command of a target |
 | [`compilers/shared/bootstrap`](compilers/shared/bootstrap/) | the compiler that builds the first version of this one |
-| [`compilers/shared/test`](compilers/shared/test/) | the tests |
+| [`compilers/shared/test`](compilers/shared/test/) | the tests of the shared compiler |
 
 ## Build and test
 
@@ -95,12 +97,14 @@ The root install activates the pre-push check. Run `npm run format` at the root 
 
 [Rebuilding](docs/guide/rebuild.md) explains the build without a network and the comparison of the generations.
 
-To run the JavaScript and Mojo handbook examples as tests, build both targets with the libraries in this checkout. Run each command from the repository root.
+To run the handbook examples as tests, build the target and its libraries in this checkout. Run each command from the repository root. Use `--target=csharp` or `--target=rust` for the other two. A path at the end selects one chapter or one page.
 
 ```sh
 TSONIC_JS=compilers/js/dist/start.mjs node tests/handbook/handbook.mjs --target=js
-TSONIC_MOJO="$(command -v mojo)" node tests/handbook/handbook.mjs --target=mojo
+TSONIC_MOJO_COMMAND=compilers/mojo/dist/start.mjs node tests/handbook/handbook.mjs --target=mojo
 ```
+
+[Handbook examples](tests/TESTING.md#handbook-examples) names the variables of each target and describes the check.
 
 ## License
 

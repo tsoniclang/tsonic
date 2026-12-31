@@ -1,5 +1,5 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { stageBackend } from "../../../../tools/release/src/release.mjs";
@@ -28,7 +28,7 @@ export function installExecutor(cwd) {
     }
     const service = process.env.TSONIC_SERVICE;
     if (service) {
-        cpSync(resolve(service), join(packages, "service"), { recursive: true });
+        cpSync(realpathSync(service), join(packages, "service"), { recursive: true });
     }
     const manifest = join(cwd, "package.json");
     if (!existsSync(manifest)) {

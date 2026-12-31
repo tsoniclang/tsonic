@@ -57,25 +57,27 @@ test("a union needs a tag if two arms look the same", async () => {
     assert.deepEqual(tags.slice(5), [0, 0]);
 });
 
+const immutablePixel = pixel.replace("red: int32; blue:", "readonly red: int32; readonly blue:");
 const parts = `
-    class Line { from: Pixel; constructor(from: owned<Pixel>) { this.from = move(from); } }
-    class Other { red: int32; constructor() { this.red = 1; } }
+    class Line { readonly from: Pixel; constructor(from: owned<Pixel>) { this.from = move(from); } }
+    class Other { readonly red: int32; constructor() { this.red = 1; } }
 `;
 const build = "export function run(): int32 { return new Pixel(1).red; }";
 const construct = step => pixel.replace("this.blue = 0;", "this.blue = 0; " + step);
 
-async function fixed(source) {
-    const rows = await inspect(source + parts, ["Pixel", "Line", "Other"]);
+async function fixed(source, containers = parts) {
+    const rows = await inspect(source + containers, ["Pixel", "Line", "Other"]);
     return rows.map(row => row.fixed);
 }
 
-test("a type is fixed if its objects are only written while they are built", async () => {
-    assert.deepEqual(await fixed(pixel + build), [true, true, true]);
+test("sharing requires readonly fields even with writes confined to construction", async () => {
+    assert.deepEqual(await fixed(immutablePixel + build), [true, true, true]);
+    assert.deepEqual(await fixed(pixel + build), [false, false, true]);
 });
 
-test("a type is fixed if its constructor writes a field after an early return", async () => {
+test("a mutable field still prevents sharing after a conditional constructor return", async () => {
     const source = construct("if (red > 0) return; this.red = 1;");
-    assert.deepEqual(await fixed(source + build), [true, true, true]);
+    assert.deepEqual(await fixed(source + build), [false, false, true]);
 });
 
 const changes = {
@@ -153,11 +155,11 @@ for (const [name, type, readonly, expected] of [
 
 test("a write to the outer object leaves the inner type fixed", async () => {
     const source =
-        pixel +
+        immutablePixel +
         `export function run(): void {
         let p = new Line(new Pixel(1)); p.from = new Pixel(2);
     }`;
-    assert.deepEqual(await fixed(source), [true, false, true]);
+    assert.deepEqual(await fixed(source, parts.replace("readonly from", "from")), [true, false, true]);
 });
 
 test("a write into an object under construction changes the object inside it", async () => {
@@ -208,10 +210,10 @@ for (const owns of [true, false]) {
             const holder = new Holder(move(action)); return holder.f();
         }`;
         const rows = await inspect(source, ["Action", "Holder"]);
-        // P24 separates a possible callable end from the duty of the selected captures.
+        // The selected environment has a visible end only for the owned file.
         assert.deepEqual(
             rows.map(row => row.releases),
-            [true, true],
+            [owns, owns],
         );
         assert.deepEqual(
             rows.map(row => row.duty),
@@ -243,7 +245,7 @@ test("a loan has an address if the referent is replaced, also by a function furt
         export function caller(): int32 { let p = new Pixel(1); pass(p.blue); return p.red * 10 + p.blue; }`,
     );
     assert.equal(api.caller(), 17);
-    assert.match(text, /pass\(\w+, "blue"\)/);
+    assert.match(text, /pass\([A-Za-z_$][\w$]*, "blue"\)/);
     assert.doesNotMatch(text, /= \[new | = \[\w+\];/);
 });
 
@@ -287,8 +289,11 @@ for (const change of [false, true]) {
         }`,
             );
             assert.equal(api.caller(1), 7);
-            // Both borrow the whole variable for change. P3 gives the capture one shared cell.
-            assert.equal(text.match(/ = \[[^\n]*\];/g)?.length, 1);
+            // Direct assignment closes over x. Only the forwarded address needs a cell.
+            assert.equal((text.match(/ = \[[^\n]*\];/g) ?? []).length, change ? 1 : 0);
+            if (!change) {
+                assert.match(text, /\bx = 7;/);
+            }
         },
     );
 }

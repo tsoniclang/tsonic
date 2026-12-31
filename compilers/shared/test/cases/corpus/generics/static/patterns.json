@@ -19,7 +19,18 @@
     },
     {
       "rule": "a wildcard in a static type position is refused outside a resolved pattern",
-      "cases": [{ "name": "wildcard-static-type-position-refused", "refused": [{ "code": "BIND02", "at": "_", "start": 72, "end": 73 }] }]
+      "cases": [{
+                  "name": "wildcard-static-type-position-refused",
+                  "refused": [
+                    {
+                      "code": "KIND01",
+                      "at": "Cell<_, string>",
+                      "start": 67,
+                      "end": 82,
+                      "related": []
+                    }
+                  ]
+                }]
     }
   ]
 }

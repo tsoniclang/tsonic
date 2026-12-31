@@ -5,34 +5,12 @@ import { join } from "node:path";
 import * as api from "@tsonic/javascript";
 import { commandSources, javascript } from "./command-package.mjs";
 
-const { installedSources, described, startText } = await import(new URL("build/first-command.mjs", javascript));
+const { installedSources, described, startText, step } = await import(new URL("build/first-command.mjs", javascript));
 const { accepted, collect, emitted, prepared, providers, position, write } = await import(
     new URL("build/project.mjs", javascript)
 );
 const { compilerIndex } = await import(new URL("build/load-compiler.mjs", javascript));
 const { libraryLinks, pathTo } = await import(new URL("command/reader.mjs", javascript));
-
-const calls = {
-    function: "linkFunction",
-    static: "linkStatic",
-    value: "linkValue",
-    object: "linkObject",
-    field: "linkField",
-};
-const fixed = { string: "linkText", number: "linkNumber", boolean: "linkTruth" };
-
-function bind(options, [operation, ...args]) {
-    if (operation === "refuse") {
-        throw new Error(args[0]);
-    }
-    if (operation !== "fixed") {
-        api[calls[operation]](options, ...args);
-    } else if (args[1] === null) {
-        api.linkNothing(options, args[0]);
-    } else {
-        api[fixed[typeof args[1]]](options, ...args);
-    }
-}
 
 const declared = async file =>
     Array.from((await readFile(file, "utf8")).matchAll(/^export function (\w+)/gm), ([, name]) => name);
@@ -95,7 +73,7 @@ for (const row of libraryLinks(
     if (row[0] === "function") {
         supplied.add(row[1]);
     }
-    bind(options, row);
+    step(api, options, row);
 }
 for (const { instance, source, runtime, id, name, declaringClass, constructs, method, plain } of sites) {
     if (runtime != null || supplied.has(id) || instance !== program) {
@@ -106,16 +84,10 @@ for (const { instance, source, runtime, id, name, declaringClass, constructs, me
         continue;
     }
     if (method && !plain) {
-        api.linkFunction(options, id, "native", "", "object", name);
+        step(api, options, ["function", id, "native", "", "object", name]);
     } else {
-        api.linkFunction(
-            options,
-            id,
-            constructs ? "native new" : "native",
-            pathTo(folder, host),
-            "named",
-            declaringClass ?? name,
-        );
+        const form = constructs ? "native new" : "native";
+        step(api, options, ["function", id, form, pathTo(folder, host), "named", declaringClass ?? name]);
         if (declaringClass != null && !constructs) {
             api.linkStatic(options, name);
         }

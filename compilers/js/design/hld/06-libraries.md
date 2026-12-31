@@ -180,6 +180,7 @@ A link says how the output reaches a function of a library. The frontend never s
 
 Pass [part 1](01-output.md#8-selection) requests to the reader in application order. Use P24 `Supply` for link positions. Validate conversions and accessible fields for each application before sharing the emitted binding.
 
+Use `libraryExport(specifier, access, name)` to validate the reader’s export descriptor and `linkFunction(options, id, form, binding)` to associate it with an application. The command and build callers use this same four-input link. Preserve the receiver, original formal indices, per-formal suppliers and callback obligations.
 **One owner for each comparison.** Each one is made where both sides are known, before anything is written.
 
 **Trust.** For `import {f} from "p"` read existing metadata, declarations and native export syntax as data. Never run `import("p")` to discover its exports. The emitted import runs package code. Install scripts or tools that generate descriptions can also run third-party code. Use them only with trusted inputs. Checking an existing description does not authorize running its generator.
@@ -348,6 +349,8 @@ A native file is ordinary JavaScript. It knows nothing of the runtime of the out
 
 **A class of the program is passed on as it is,** also if it contains bytes or a task. Its form is not promised. So a function of the library that wants to give such an object to its native file gives it the fields as inputs, or a record type.
 
+**A result that is owned.** A native file gives up an object that it returns as an owned value. The program may change it or give it to somebody else, and the output makes no copy for protection. A file that keeps the object and changes it later breaks its declaration. If it has to keep the object, it returns a copy or declares the result as a loan.
+
 **Native fields.** The native declaration describes spelling, type and write access, including frozen fields. Check any supplied field links against it. Report a missing required link or a mismatch at the field declaration with JS_PROVIDER. A constructor may create fields directly. Never run a wrapper to inspect a sample value.
 
 **Backing and lifetime.** Pass an authorized changing view of `xs.slice(a,b)` as exactly the selected bytes or `{data,start,count}`. No access to spare capacity. Never substitute a copied value where the declaration promises retained identity or visible writes. Require a suitable handle or a compatible binding for such a promise. For an opaque npm input with no such promise keep the declared copy boundary. Never infer retention from the returned JS object. Keep each retained callback in the registering thread's native registration until detach and last invocation.
@@ -454,7 +457,7 @@ The words of [section 3](#3-reading) are the calls of `Answer`, and `command/des
 
 | Question of the shared command | Answered by |
 | --- | --- |
-| which packages can a package see | `command/target` delegates to the shared `command/package/npm.ts` |
+| which packages can a package see | `command/target` delegates to the shared `cli/command/src/package/npm.ts` |
 | what does a library contain | `describe` of `reader/describe`, through `command/describe` |
 | how the output reaches a host function | command/links reads the selected host providers and their native forms |
 | has the library changed since it was described | `contentOf` of `reader/homes` |
@@ -487,7 +490,7 @@ Check the manifest and every package and dependency edge in the lock, including 
 
 ## Kernels
 
-Use P24 `kernels`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in the device contract, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.
+Use `Expression.kernel` for a Forward or a submission per formal. Read `Facts.kernels.hostNumber`, `Facts.kernels.deviceNumber` and `Invocation.device` in their own domains. Keep the fixed device capture supplier from `Binding.supplier`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Before module emission `selection/failure.checkDevice` reports JS_PROVIDER at the original demand site if a provider requires actual device output or a raw address. Device-exclusive bodies have no JS function. A host launch with ordinary unavailable-device behavior requires no such code. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in the device contract, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.
 
 ## Local Node declarations
 
@@ -540,7 +543,9 @@ against throwing getters and malformed text at the JavaScript boundary.
 
 Take the place from the writer's current source mark, with the file,
 one-based line and column. In a generated adapter without a mark, use
-its module path. Pass this string when converting a native throw,
+its module name. The file is the name of the module in its package, so an
+installed package and its source tree give the same text. A source map keeps
+the path of the file. Pass this string when converting a native throw,
 catching a library failure or receiving an Error from a library.
 Use it also when constructing a new program Error. Conversion of an
 existing program error preserves its original place. Checked operations

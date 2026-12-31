@@ -1,16 +1,27 @@
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { Assign, Element, Member, Reference } from "./expression.js";
+import type { Keyword, IntegerLiteral, WideLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression, FieldValue } from "./expression.js";
+import type { Anonymous, Arrow, Expression, FieldValue } from "./expression.js";
 import { type Mark, RowMarks } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import type { Case, Statement } from "./statement.js";
+import { type Case, Constant, type Statement } from "./statement.js";
+
+const referenceBit: uint32 = 1;
+const repeatBit: uint32 = 2;
+const inertBit: uint32 = 4;
+const readBit: uint32 = 8;
+
+const onceBit: uint32 = 1;
+const assignedBit: uint32 = 2;
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
@@ -20,6 +31,11 @@ export class Tree {
     private messages: Rows<string>;
     labels: Rows<Label>;
     expressions: Rows<Expression>;
+    private nativeValues: Uint32Vector;
+    private fixed: Uint32Vector;
+    private writes: Uint32Vector;
+    // One for a statement that only fails or does nothing.
+    private checks: Uint32Vector;
     fields: Rows<FieldValue>;
     cases: Rows<Case>;
     private statements: Rows<Statement>;
@@ -40,6 +56,10 @@ export class Tree {
         this.messages = new Rows<string>();
         this.labels = new Rows<Label>();
         this.expressions = new Rows<Expression>();
+        this.nativeValues = new Uint32Vector(0xffff_ffff);
+        this.fixed = new Uint32Vector(0xffff_ffff);
+        this.writes = new Uint32Vector(0xffff_ffff);
+        this.checks = new Uint32Vector(0xffff_ffff);
         this.fields = new Rows<FieldValue>();
         this.cases = new Rows<Case>();
         this.statements = new Rows<Statement>();
@@ -50,6 +70,108 @@ export class Tree {
         this.current = 0;
         this.ofExpressions = new RowMarks();
         this.ofStatements = new RowMarks();
+    }
+
+    settle(this: mut<Tree>, binding: Id<Binding>): void {
+        this.fixed.extend(binding.position + 1);
+        this.fixed.replace(binding.position, 1);
+    }
+
+    settled(binding: Id<Binding>): boolean {
+        return binding.position < this.fixed.count() && this.fixed.at(binding.position) !== 0;
+    }
+
+    private note(this: mut<Tree>, binding: Id<Binding>, bit: uint32): void {
+        this.writes.extend(binding.position + 1);
+        const before = this.writes.at(binding.position);
+        this.writes.replace(binding.position, before | bit);
+    }
+
+    // The declaration has the value, so the binding is a constant unless an assignment targets it.
+    declareOnce(this: mut<Tree>, binding: Id<Binding>): void {
+        this.note(binding, onceBit);
+    }
+
+    // Only the printer asks, when every assignment is in the tree.
+    neverAssigned(binding: Id<Binding>): boolean {
+        return binding.position < this.writes.count() && this.writes.at(binding.position) === onceBit;
+    }
+
+    // The writer records native properties at allocation. Only the printer
+    // reads a completed expression, including a deferred function body.
+    addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {
+        let flags: uint32 = 0;
+        if (is<Reference>(expression)) {
+            const index = expression.binding.position;
+            flags = referenceBit | inertBit | readBit;
+            if (index < this.fixed.count() && this.fixed.at(index) !== 0) {
+                flags |= repeatBit;
+            }
+        } else if (
+            is<Keyword>(expression) ||
+            is<IntegerLiteral>(expression) ||
+            is<WideLiteral>(expression) ||
+            is<FloatLiteral>(expression) ||
+            is<TextLiteral>(expression) ||
+            is<TruthLiteral>(expression)
+        ) {
+            flags = repeatBit | inertBit | readBit;
+        } else if (is<Member>(expression)) {
+            flags = this.reads(expression.object) ? readBit : 0;
+        } else if (is<Element>(expression)) {
+            flags = this.reads(expression.object) && this.reads(expression.index) ? readBit : 0;
+        } else if (is<Assign>(expression) && this.isName(expression.target)) {
+            const target = this.expressions.at(expression.target);
+            if (is<Reference>(target)) {
+                this.note(target.binding, assignedBit);
+            }
+        }
+        this.nativeValues.append(flags);
+        return this.expressions.add(expression);
+    }
+
+    // The same name, for a loan that forbids a replacement of its binding.
+    steady(this: mut<Tree>, value: Id<Expression>): Id<Expression> {
+        const row = this.expressions.at(value);
+        if (!is<Reference>(row)) {
+            return value;
+        }
+        this.nativeValues.append(referenceBit | repeatBit | inertBit | readBit);
+        return this.expressions.add(new Reference(row.binding));
+    }
+
+    isName(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & referenceBit) !== 0;
+    }
+
+    repeatable(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & repeatBit) !== 0;
+    }
+
+    inert(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & inertBit) !== 0;
+    }
+
+    // Reading names, members and elements has no effect.
+    reads(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & readBit) !== 0;
+    }
+
+    check(this: mut<Tree>, statement: Id<Statement>): void {
+        this.checks.extend(statement.position + 1);
+        this.checks.replace(statement.position, 1);
+    }
+
+    checksOnly(statements: IdList<Statement>): boolean {
+        for (let i: uint32 = 0; i < statements.count(); i += 1) {
+            const id = statements.at(i);
+            const row = this.statements.at(id);
+            const checks = id.position < this.checks.count() && this.checks.at(id.position) !== 0;
+            if (!checks && !(is<Constant>(row) && this.reads(row.value))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     deprecate(this: mut<Tree>, binding: Id<Binding>, message: string): void {
@@ -83,6 +205,15 @@ export class Tree {
     markAt(number: uint32): Mark | null {
         return number === 0 ? null : this.marks.at(new Id<Mark>(number - 1));
     }
+    reserveFunction(this: mut<Tree>): Id<Expression> {
+        this.nativeValues.append(inertBit);
+        return this.expressions.reserve();
+    }
+
+    completeFunction(this: mut<Tree>, id: Id<Expression>, value: Arrow | Anonymous): void {
+        this.expressions.complete(id, value);
+    }
+
     ofExpression(id: Id<Expression>): uint32 {
         return this.ofExpressions.at(id.position, this.current);
     }

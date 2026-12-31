@@ -16,6 +16,7 @@ import { None, Required, Unknown } from "../reader/conditions";
 import { requirements } from "../reader/requirements";
 import { has } from "../reader/homes";
 import { pinned } from "../reader/standard";
+import { Inspections } from "./inspection";
 import { version } from "../reader/tool";
 
 // Installed modules are common to the environment. Source imports are
@@ -38,7 +39,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         );
         return;
     }
-    let rows = new Descriptions(question.folder, reader.inputs);
+    let rows = new Descriptions(question.folder, reader.inputs, new Inspections(question.folder));
     const problem = requirements(question.libraries, rows.installation, reader.inputs);
     if (problem !== null) {
         answer.refuse("MOJO_DEPENDENCY", `Native requirements: https://tsonic.org/handbook/mojo/build/\n${problem}`);

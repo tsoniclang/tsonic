@@ -1,10 +1,26 @@
+import type { Subject, ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
+ * Determine the first explicit argument from the supplied syntax, independently
+ * of whether this is a class use. Preserve each argument site through inference.
+ * Only a call may defer missing arguments to inference. Complete a class application with the signature substitutions.
+ * Reduce projected conditions before deriving an omitted argument by equality.
+ * Keep the selected declaration's template independent of this occurrence.
+ * A completed substitution that fails a premise can still supply its
+ * parameter types for grading in a ranking trial. Keep the finding in
+ * the trial so the candidate cannot win. A committed call requires
+ * every premise, and stopped work never supplies a signature.
+ * Discover result claims from the projected promise of an applied constructor.
+ * Apply an unapplied constructor to its arbitrary entries for discovery and
+ * signature projection. Exclude entry-dependent signatures before ranking.
  * Owns: Bind written arguments to a declaration, check its restrictions on the completed solution and read the single
  *   argument of a unary operation
  * Excludes: Storing a body
+ * Check each supplied kind against its recursive domain. After inference and defaults, submit each
+ * completed predicate to prove. Substitute a finite alternative everywhere the binder occurs. Keep a
+ * constructor-wide supplier demand distinct from proof of the result on one applied type.
  */
 
-import type { OperatorBound } from "../../types/formation/bounds.js";
+import type { TypeRange } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -14,15 +30,15 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/c
 import { type List } from "../../platform/list.js";
 import { type CallableHeader } from "../../signatures/types/publication.js";
 import type { Span } from "../../source/span.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type TypeId, type TypeList, type TypeRow } from "../../types/rows/type-rows.js";
 import type { ExpressionId } from "../rows/expressions.js";
 import type { Context } from "../context/context.js";
-import { Selected } from "../rows/targets.js";
+import { Selected, type Requirement } from "../rows/targets.js";
 import { type ValueBinding } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import type { Child, Siblings } from "../../syntax/nodes/children.js";
+import type { Siblings } from "../../syntax/nodes/children.js";
 
 export class Argument implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
@@ -37,7 +53,7 @@ export class Argument implements ImplicitlyCopyable {
 }
 
 export class WrittenArguments implements ImplicitlyCopyable {
-    constructor(declaration: DeclarationId, supplied: NodeId, first: uint32) {
+    constructor(declaration: DeclarationId, supplied: NodeId, constructing: boolean) {
         design();
     }
 
@@ -78,19 +94,54 @@ export class BoundPattern implements ImplicitlyCopyable {
     readonly slot: uint32;
     readonly pattern: TypeId;
 
-    readonly operator: OperatorBound | null;
-    constructor(slot: uint32, pattern: TypeId, operator: OperatorBound | null) {
+    constructor(slot: uint32, pattern: TypeId) {
         design();
     }
+}
 
-    // Inference needs only the inferred result. The completed application commits the thread requirements.
-    operatorResult(
-        context: mut<Context>,
-        left: TypeId,
-        right: TypeId,
-        site: Span,
-        reports: mut<Reports>,
-    ): TypeId | null {
+// [lld] Keep proof operations in the input layer. Inference receives only
+// [lld] the bindings of this projection, in the requested order.
+// [lld] Preserve the operand's evidence across reduction. A successful query with no
+// [lld] captures proves the requested conversion without selecting a concrete supplier.
+export class Projection implements ImplicitlyCopyable {
+    readonly subject: Subject;
+    readonly predicate: TypeId;
+    readonly captures: TypeRange;
+    readonly site: NodeId;
+
+    constructor(subject: Subject, predicate: TypeId, captures: TypeRange, site: NodeId) {
+        design();
+    }
+}
+
+export function checkInput(context: mut<Context>, request: Projection, reports: mut<Reports>): TypeRange | null {
+    design();
+}
+
+// [lld] Enumerate only complete interface heads entailed by this subject.
+// [lld] Retain the applied interface, including its arguments. Two independent
+// [lld] claims in a compound condition can share a source location.
+export function memberClaims(context: mut<Context>, subject: Subject, site: NodeId, reports: mut<Reports>): TypeList {
+    design();
+}
+export function projectMember(
+    context: mut<Context>,
+    receiver: TypeId,
+    contract: TypeId,
+    method: DeclarationId,
+    reports: mut<Reports>,
+): Requirement | null {
+    design();
+}
+
+/** [lld] A solved slot keeps its diagnostic site and the common evidence of its direct operands.
+ * Written types and nested occurrences receive no extra permission. The evidence is for checking
+ * the argument only. It is never part of the applied signature, the instance key or a result. */
+export class Inferred implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly scope: ScopeId | null;
+
+    constructor(site: NodeId, scope: ScopeId | null) {
         design();
     }
 }
@@ -99,13 +150,13 @@ export class Callee implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
     readonly header: CallableHeader;
-    readonly bound: NodeId | null;
+    readonly bound: TypeId | null;
 
     constructor(
         declaration: DeclarationId,
         owner: TypeId | null,
         header: CallableHeader,
-        bound: NodeId | null,
+        bound: TypeId | null,
         supplied: NodeId | null,
     ) {
         design();
@@ -128,7 +179,7 @@ export class Callee implements ImplicitlyCopyable {
         context: mut<Context>,
         node: NodeId,
         actuals: TypeList,
-        inferred: IdList<Node> | null,
+        inferred: List<Inferred> | null,
         reports: mut<Reports>,
     ): Selected | null {
         design();
@@ -170,14 +221,14 @@ export class SuppliedReceiver implements ImplicitlyCopyable {
 
 export class CallArguments implements ImplicitlyCopyable {
     readonly inputs: Siblings;
-    readonly supplied: Child | null;
+    readonly supplied: NodeId | null;
     readonly like: DeclarationId | null;
     readonly base: SuppliedReceiver | null;
     readonly quoted: uint32;
 
     constructor(
         inputs: Siblings,
-        supplied: Child | null,
+        supplied: NodeId | null,
         like: DeclarationId | null,
         quoted: uint32,
         base: SuppliedReceiver | null,

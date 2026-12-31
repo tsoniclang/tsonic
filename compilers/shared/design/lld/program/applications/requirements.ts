@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: Publish interface requirements with closed signatures in declaration order
  * Excludes: Choosing implementations
+ * Resolve a demanded requirement with supplier using the exact owner and method actuals. Preserve
+ * closed interface dispatch. For an unapplied constructor require uniformSupplier across its legal
+ * domain. No phantom specialization, runtime predicate or missing receiver.
  */
 
 import { design } from "../../design.js";

@@ -188,8 +188,21 @@ operator expression can select that exact method. A public method
 without SpecialName keeps its ordinary name, even if it starts with
 `op_`. A constant without a known value or a changing static property is
 a read method. Use closed substitutions and enforce every native constraint. Never equate CLR types by projected spelling.
-For a type parameter result name possible origins per the external contract and set escapes to result for exactly those slots.
-For example, Single<T>.Echo(n: T) gives origins<T, this | n>. Its getter gives T from this alone.
+A direct parameter of the declaring type, passed by value, transfers
+its contents. A constructor, setter or Add(T) may keep that value even
+when it returns nothing. Apply the same rule to a direct method type
+parameter passed by value when a type parameter can be returned.
+Even a lookup such as Contains takes ownership of a class without Copy,
+because the metadata cannot prove that the method only looks at the value.
+Keep the specified loans for in and ref. These rules concern whole
+parameters. Do not infer a transfer for a nested type argument.
+
+For a type parameter result name possible origins per the external
+contract and set escapes to result for exactly those slots. For example,
+Single<T>.Echo(n: owned<T>) gives origins<T, this | n>. The input can
+supply carried origins, never a loan of its own slot. A getter gives T
+from this alone. The CLR still needs a supported representation and
+a valid contract for every retained owner.
 
 **Native arrays.** Use the declared retention of each input. Borrow stable, compatible live ranges only for synchronous nonretaining span calls. Part 2 covers stored slices.
 Keep identity for mutation, retention and alias observations regardless of spare capacity. Require permission to copy or consume. Follow checked failure actions for partial imports and held claims.
@@ -231,6 +244,13 @@ ICollection and IDictionaryEnumerator.MoveNext through IEnumerator. Its
 Key and Value are managed objects. Check both as text. Never claim a
 Sequence contract from these declarations. Keep the complete safety and
 disposal checks for implicit iteration.
+
+### Changing methods
+
+`this: mut<T>` on a method of a CLR struct passes the location of the
+value by `ref`. On a CLR class it states that the object changes, so the
+handle itself is passed by `in`. Any other changing input of a handle type
+has no CLR form.
 
 ### Indexed properties
 
@@ -491,7 +511,7 @@ its checked thread rule even for a synchronous post. No emitter nodes.
 
 ### Export identity and internal roots
 
-Part 1 owns public identity and `selection.names`. For the CLR spelling
+Part 1 owns public identity and `selection.facts.names`. For the CLR spelling
 use a legal ASCII name unless it starts with `Encoded_`. Otherwise append
 each decimal scalar with an underscore to `Encoded`. Never normalize.
 
@@ -548,7 +568,7 @@ uses a managed root. A noncopyable platform owner can have private
 representation fields. They describe containment. Its IDisposable provider
 owns the actual layout. Dispose has no entry to a generated item policy.
 For each selected Type of a generic platform owner check the closed owned
-fields with Selection.hasDuty. If any has a duty, give CSHARP_LINK at that
+fields with Facts.hasDuty. If any has a duty, give CSHARP_LINK at that
 type demand before emission. Do not infer the absence of a hook from the
 size or storage of an item. A loan field transfers no end. For Deque<T>
 with private items: T[], accept the integer case and refuse a class with

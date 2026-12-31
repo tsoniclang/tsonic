@@ -70,7 +70,7 @@ export class Rounds {
             }
             if (headers.types().calculations.waiting()) {
                 let order = new Order(this.constants.evaluations, this.bodies, this.constants.requests);
-                if (!order.sizes(this.bindings, this.tasks, reports)) {
+                if (!order.drain(this.bindings, this.tasks, reports)) {
                     return false;
                 }
                 if (rowCount(waiting) === 0) {

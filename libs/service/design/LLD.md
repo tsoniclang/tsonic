@@ -155,9 +155,9 @@ kind. Map the checked bridge/io reader to io. Mojo uses this interface.
 
 Install private readers under bridge for the selected file operations.
 Re-export their public names including Entries and directoryEntries in
-`platform-rust/consumer/fs.ts`. Check this installed export list. Dispatch
+`libs/platform/rust/consumer/fs.ts`. Check this installed export list. Dispatch
 changeMode on the text or Endpoint alternative in the consumer. Use two
-private checked roots in `platform-rust/src/bridge/mode.ts` to call the
+private checked roots in `libs/platform/rust/src/bridge/mode.ts` to call the
 same Rust operation. Keep the public parameter names, union and mode
 unchanged.
 

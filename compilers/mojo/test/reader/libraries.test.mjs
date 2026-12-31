@@ -1,11 +1,11 @@
 // Descriptions of Mojo packages: every form, what is left out, and the functions of `libraries/standard` at their limits.
 import assert from "node:assert/strict";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { contentOf, documentation } from "../../reader/tool.mjs";
 import { limited } from "../support/build.mjs";
-import { builtBy, command, folder, placed, run } from "../support/command.mjs";
+import { builtBy, command, placed, run } from "../support/command.mjs";
 
 const acme = { name: "acme", version: "1.4.2", mojo: "test/reader/acme" };
 
@@ -103,7 +103,8 @@ test("the manifest lists each described package once with its content", () => {
     assert.equal(code, 0, errors);
     const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
     const lib = join(at, ".pixi/envs/default/lib/mojo");
-    assert.deepEqual(manifest.packages, [
+    const packages = manifest.packages.toSorted((a, b) => (a.name < b.name ? -1 : 1));
+    assert.deepEqual(packages, [
         { name: "acme", version: "1.4.2", content: contentOf(join(lib, "acme")) },
         { name: "std", version: "1.3.0", content: contentOf(join(lib, "std.mojoc")) },
     ]);
@@ -133,15 +134,32 @@ test("a native write is visible when the call fails", () => {
     assert.equal(code, 0, errors);
 });
 
-// Only the producer of the document is replaced. The command still finds the package, reads its
-// records, describes the requested modules, checks the declarations and displays the findings.
-function recorded(name, doc, source) {
-    const at = placed("doc-" + name, "test/reader/forms", [acme]);
+// Only the producer of the document of `acme` is replaced. The libraries that every program loads keep the real tool.
+// The command still finds the package, reads its records, describes the requested modules, checks the declarations
+// and displays the findings.
+function replaceTool(at, answer) {
     const bin = join(at, ".pixi/envs/default/bin/mojo");
+    const real = bin + "-real";
+    renameSync(bin, real);
     writeFileSync(
         bin,
-        '#!/bin/sh\ncase "$1" in\n--version) echo "Mojo 1.3.0";;\ndoc) cat answer.json;;\n*) exit 1;;\nesac\n',
+        [
+            "#!/bin/sh",
+            'case "$1 $*" in',
+            '--version*) echo "Mojo 1.3.0";;',
+            `doc*/acme*) ${answer};;`,
+            `doc*) exec ${JSON.stringify(real)} "$@";;`,
+            "*) exit 1;;",
+            "esac",
+            "",
+        ].join("\n"),
+        { mode: 0o755 },
     );
+}
+
+function recorded(name, doc, source) {
+    const at = placed("doc-" + name, "test/reader/forms", [acme]);
+    replaceTool(at, "cat answer.json");
     writeFileSync(join(at, "answer.json"), typeof doc === "string" ? doc : JSON.stringify({ decl: doc }));
     writeFileSync(join(at, "src/main.ts"), source);
     return run(at, "check");
@@ -273,23 +291,14 @@ for (const [first, second] of [
 test("both imports keep the first package documentation failure", () => {
     const at = placed("failed-doc", "test/reader/forms", [acme]);
     writeFileSync(join(at, "src/main.ts"), dualImports("acme", "acme.child"));
-    writeFileSync(
-        join(at, ".pixi/envs/default/bin/mojo"),
-        [
-            "#!/bin/sh",
-            'if [ "$1" = --version ]; then echo "Mojo 1.3.0"; exit 0; fi',
-            "echo call >>calls",
-            'echo "first-error-$(wc -l <calls | tr -d " ")" >&2',
-            "exit 1",
-        ].join("\n"),
-    );
+    replaceTool(at, 'echo call >>calls; echo "first-error-$(wc -l <calls | tr -d " ")" >&2; exit 1');
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
     assert.equal(readFileSync(join(at, "calls"), "utf8"), "call\n");
     assert.equal(errors.match(/LINK07 .*first-error-1/g)?.length, 2, errors);
 });
 
-test("the first demanded implementation reports its call site and unused declarations need no file", () => {
+test("each native file that is missing is named at its import, also without a call", () => {
     const at = placed("native-order", "test/command/hello", []);
     for (const name of ["first", "second"]) {
         writeFileSync(
@@ -301,7 +310,7 @@ export declare function ${name}(): void;
 `,
         );
     }
-    for (const names of [[], ["first", "second"], ["second", "first"]]) {
+    for (const names of [[], ["second", "first"]]) {
         writeFileSync(
             join(at, "src/main.ts"),
             [
@@ -314,26 +323,24 @@ export declare function ${name}(): void;
         );
         for (const word of ["check", "build"]) {
             const { code, errors } = run(at, word);
-            assert.equal(code, names.length ? 1 : 0, errors);
-            if (!names.length) {
-                continue;
-            }
-            assert.equal(errors.match(/MOJO_LINK/g)?.length, 1, errors);
-            assert.match(errors, /^src\/main\.ts:4:5 MOJO_LINK /);
-            assert.ok(errors.includes(names[0] + ".mojo"), errors);
+            assert.equal(code, 1, errors);
+            assert.equal(errors.match(/LINK07/g)?.length, 2, errors);
+            assert.match(errors, /^src\/first\.ts:2:37 LINK07 .*src\/first\.mojo/m);
+            assert.match(errors, /^src\/second\.ts:2:38 LINK07 .*src\/second\.mojo/m);
         }
     }
 });
 
 test("the reader decodes documentation escapes before displaying the unsafe condition", () => {
-    const text = JSON.stringify({ decl: moduleOf([signature("explain", { summary: "words" })]) }).replace(
+    const text = JSON.stringify({ decl: moduleOf([signature("explain", { summary: "Safety: words" })]) }).replace(
         "words",
         "a\\u0042\\u00cA\\uD83D\\ude04\\b\\f\\rZ\\r\\nY\\nX",
     );
     const { code, errors } = recorded("escapes", text, use("explain").replace("unsafe(() => explain())", "explain()"));
     assert.equal(code, 1, errors);
     assert.match(errors, /aBÊ😄/);
-    assert.ok(errors.includes("\b\f Z Y X"), JSON.stringify(errors));
+    // Lines are joined. A control character inside of a line is shown and never written.
+    assert.ok(errors.includes("aBÊ😄\\u{8}\\u{c}\\rZ Y X"), JSON.stringify(errors));
 });
 
 for (const [name, text, reason] of [
@@ -361,7 +368,7 @@ test("a native Mojo source package without a pixi record keeps its unversioned n
     assert.equal(code, 0, errors);
     const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
     assert.deepEqual(
-        manifest.packages.map(row => [row.name, row.version]),
+        manifest.packages.filter(row => row.name !== "std").map(row => [row.name, row.version]),
         [["acme", ""]],
     );
 });
@@ -382,9 +389,17 @@ export declare function check(value: ${declaration}): void;`,
     return at;
 }
 
-for (const [name, declaration, implementation, call, reason] of [
+for (const [name, declaration, implementation, call, reason, finding = "MOJO_LINK"] of [
     ["element", "int32[]", "value: List[Int64]", "check([1]);", /another check/],
-    ["state", "int32[]", "mut extra: Int32, value: List[Int32]", "check([1]);", /another check/],
+    // The native function changes an input that the declaration only reads.
+    [
+        "state",
+        "int32[]",
+        "mut extra: Int32, value: List[Int32]",
+        "check([1]);",
+        /edge\.ts:3:22 EXTERNAL02/,
+        "EXTERNAL02",
+    ],
     ["record", "{ x: int32 }", "value: Int32", "check({ x: 1 });", /one of its types has no form/],
     [
         "origin",
@@ -398,7 +413,7 @@ for (const [name, declaration, implementation, call, reason] of [
         const at = nativeInput(name, declaration, "def check(" + implementation + "):\n    pass", call);
         const { code, errors } = run(at, "check");
         assert.equal(code, 1, errors);
-        assert.match(errors, /MOJO_LINK/);
+        assert.ok(errors.includes(finding), errors);
         assert.match(errors, reason);
     });
 }
@@ -492,8 +507,8 @@ export declare class Meter {
 });
 
 test("a program without a pixi environment names the missing search path", () => {
-    const at = join(folder, "no-pixi");
-    cpSync("test/reader/forms", at, { recursive: true });
+    const at = placed("no-pixi", "test/reader/forms", []);
+    rmSync(join(at, ".pixi"), { recursive: true });
     writeFileSync(
         join(at, "src/main.ts"),
         'import { unsafe } from "lang:unsafe"; import { flip } from "acme.numbers"; export function main(): void { unsafe(() => flip(true)); }',

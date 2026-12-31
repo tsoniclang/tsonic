@@ -6,6 +6,22 @@ import { cwd } from "node:process";
 import { Installed } from "../target";
 import { jsonOf, ObjectValue } from "./metadata";
 
+// The nearest folder of installed packages at or above this one.
+export function packagesAt(folder: string): string | null {
+    let at = folder;
+    while (true) {
+        const path = join(at, "node_modules");
+        if (existsSync(path)) {
+            return path;
+        }
+        const parent = dirname(at);
+        if (parent === at) {
+            return null;
+        }
+        at = parent;
+    }
+}
+
 export function installedAt(name: string, folder: string): string | null {
     let at = folder;
     while (true) {

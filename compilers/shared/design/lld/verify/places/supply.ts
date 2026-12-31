@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: The loans that a call, an array, a closure or an interface value takes over from its inputs
+ * Data and work: A value transferred out through a mutable input keeps
+ *   the original dependencies of its stored loans. Do not add the input
+ *   as a parent of moved contents. A reborrow still needs its parents.
  * Excludes: Accesses
  */
 

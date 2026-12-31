@@ -84,7 +84,7 @@ test("types of definitions that nothing reaches are not in the output", async ()
 test("the interface of the frontend lists the modules and the entries that a selection names", async () => {
     const files = { "main.ts": run, "other.ts": "function halt(): void {} export { halt as stop };" };
     const program = await project(files, { roots: Object.keys(files) });
-    const modules = api.programModules(program);
+    const modules = api.programModules(program.program);
     assert.deepEqual(
         modules.map(row => row.module),
         Object.keys(files),
@@ -93,7 +93,7 @@ test("the interface of the frontend lists the modules and the entries that a sel
         assert.deepEqual(Object.keys(row), ["instance", "module", "path"]);
     }
     assert.deepEqual(
-        api.programEntries(program).map(({ root, name }) => ({ root, name })),
+        api.programEntries(program.program).map(({ root, name }) => ({ root, name })),
         [
             { root: 0, name: "run" },
             { root: 1, name: "stop" },
@@ -341,7 +341,7 @@ test("link names keep the names for the caller and get a number if they are take
             export const table: int32[1] = [8];`,
     };
     const program = await project(files, { roots: Object.keys(files) });
-    const own = api.programEntries(program).findIndex(row => row.name === "size");
+    const own = api.programEntries(program.program).findIndex(row => row.name === "size");
     assert.notEqual(own, -1);
     const out = output(program, [own, ["leaf.ts", "size_1"], "all"]);
     const at = await store(out),
@@ -383,7 +383,7 @@ function bindings(program, names = ["run"], worker = false) {
         return matches[0].id;
     }
     function link(declaration, { form = "native", access = "named", name = "run", values = [] } = {}) {
-        api.linkFunction(options, id(declaration), form, "../provider.mjs", access, name);
+        api.linkFunction(options, id(declaration), form, api.libraryExport("../provider.mjs", access, name));
         for (const [conversion, parts] of values) {
             api.linkValue(options, conversion, parts);
         }
@@ -420,7 +420,7 @@ test("a function without a body is imported from its native file, and its module
         ["none", "native"],
         ["another", "native"],
     ]) {
-        api.linkFunction(options, unused, form, "../provider.mjs", "named", "run");
+        api.linkFunction(options, unused, form, api.libraryExport("../provider.mjs", "named", "run"));
     }
     link("print");
     link("open", { name: "other" });
@@ -637,7 +637,7 @@ test("a conversion must fit each part of the closed callback before emission", a
     const program = await project({ "main.ts": declared });
     const check = rows => {
         const { options, id } = bindings(program);
-        api.linkFunction(options, id("apply"), "function", "sample", "named", "apply");
+        api.linkFunction(options, id("apply"), "function", api.libraryExport("sample", "named", "apply"));
         for (const [form, count = 0] of rows) {
             api.linkValue(options, form, count);
         }

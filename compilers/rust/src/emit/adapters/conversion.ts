@@ -92,6 +92,13 @@ function incoming(
         const copy = tree.expressions.add(new Adapt(value, "optional-copy"));
         return tree.expressions.add(new Address(copy, false, true));
     }
+    if (form === "&" && ownerList(tree, type)) {
+        const lent = type.name === "&" || type.name === "&mut";
+        let inputs = new IdList<Expression>();
+        inputs.append(lent ? value : tree.expressions.add(new Address(value, false, true)));
+        const run = tree.expressions.run(inputs);
+        return tree.expressions.add(new Builtin("tsonic_runtime::Native::slice", run, false));
+    }
     if (form === "&") {
         if (type.name === "&" || type.name === "&mut") {
             return value;
@@ -146,6 +153,10 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
     }
     if (form === "copy") {
         return tree.expressions.add(new Adapt(value, form));
+    }
+    // A native loan already is the reference of the signature. Its origins come from the checked contract.
+    if ((form === "borrow" && type.name === "&") || (form === "mut" && type.name === "&mut")) {
+        return value;
     }
     if (type.name !== "tsonic_runtime::Text") {
         return null;
@@ -226,6 +237,20 @@ function ownership(tree: Tree, type: Type): boolean {
     return current.name === "tsonic_runtime::Native";
 }
 
+// A list, slice or array of foreign owners, also a lent one. Its elements are the storage of the owners.
+function ownerList(tree: Tree, type: Type): boolean {
+    let current = type;
+    const lent = current.inner;
+    if ((current.name === "&" || current.name === "&mut") && lent !== null) {
+        current = tree.types.at(lent);
+    }
+    const item = current.inner;
+    if (item === null || (current.name !== "slice" && current.name !== "Vec" && current.name !== "")) {
+        return false;
+    }
+    return !emptyArray(current) && tree.types.at(item).name === "tsonic_runtime::Native";
+}
+
 function directOwner(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Side): Id<Expression> | null {
     const name = side.type.name;
     if (name !== "tsonic_runtime::Native") {
@@ -265,7 +290,7 @@ function iterator(
         }
         const mode = sliceUnits(text, 5, end);
         const parts = children(text, end + 1);
-        const call = tree.expressions.at(source);
+        const call = tree.expressionAt(source);
         if (mode === null || mode === "none" || !errorMode(mode) || rowCount(parts) !== 1 || !is<NativeResult>(call)) {
             return null;
         }
@@ -493,6 +518,9 @@ function product(
     }
     const values = tree.expressions.run(args);
     const initializers = tree.initializers.run(fields);
+    if (!side.input) {
+        tree.usage.name(forms.layout.structs.path(side.id));
+    }
     const body = side.input
         ? tree.expressions.add(new Tuple(values))
         : tree.expressions.add(new ObjectValue(forms.layout.structs.path(side.id), initializers, false));
@@ -593,7 +621,10 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     const form = forms.layout.arrow(forms.program, type);
     const held = input.owned && !form.pointer;
     tree.usage.invoke(arrowPath(type));
-    const call = invokeCallback(tree, local, held, args, form);
+    const ends = held && forms.layout.releaseExecutor(type) !== null;
+    const taken = ends ? "transfer" : "take";
+    const accessor = !held ? null : form.consumes ? taken : ends ? "get" : "function";
+    const call = invokeCallback(tree, local, accessor, args, form);
     const last = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, resultAt);
     const output = forms.program.types.resultType(type);
     const expectedResult = valueType(tree, forms, output);
@@ -607,5 +638,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     const bindings = tree.bindings.run(names);
     let action = new Callback(input.source, local, bindings, result, held);
     action.retainExecutor = input.retained && needs && source === null;
+    action.suppliedExecutor = supplied;
+    action.endExecutor = ends;
     return tree.expressions.add(action);
 }

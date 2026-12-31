@@ -120,10 +120,8 @@ record instead.
 
 ## Use memory and attributes
 
-Add the [native project reference](libraries.md#install-dependencies)
-for each installed library. For example, the pointer library uses
-`node_modules/@tsonic/pointers/pointers.csproj`. Follow
-[the pointer lifetime rules](pointers.md) even in a test build.
+Install the [library](libraries.md#install-dependencies) that supplies the
+operation. Follow [the pointer lifetime rules](pointers.md) even in a test build.
 
 An `inline` request leaves the final choice to the JIT or AOT compiler.
 See [attributes](../compile-time/attributes.md) for placement and

@@ -1,6 +1,7 @@
 import { concat } from "../platform/format.js";
 import { Error, type mut, type uint32 } from "@platform/core";
-import type { AtomicMethod, RuntimeOperation } from "../tree/expression.js";
+import type { Id } from "@base/identity/id";
+import type { AtomicMethod, Expression, RuntimeOperation } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { binding } from "./names.js";
@@ -34,16 +35,18 @@ function transfer(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
         out.text(concat("unsafe { ", concat(first, ".read() }")));
     } else if (row.key === "pointer.write") {
         const value = input(tree, row, 1);
-        out.text("{ let value = ");
-        if (value.type.name === "&") {
-            out.text("*");
-        }
-        out.text(binding(tree, value.name));
-        out.text("; // SAFETY: the caller provides one aligned exclusive slot. The value is complete.");
+        const name = binding(tree, value.name);
+        out.text("// SAFETY: the caller provides one aligned exclusive slot. The value is one complete Plain element.");
         out.line();
         out.text("unsafe { ");
         out.text(first);
-        out.text(".write(value) } }");
+        // A Plain element is its bytes. A native struct need not be Copy for that.
+        out.text(
+            value.type.name === "&"
+                ? concat(".write(core::ptr::read(", concat(name, "))"))
+                : concat(".write(", concat(name, ")")),
+        );
+        out.text(" }");
     } else {
         throw new Error("Unknown runtime operation");
     }
@@ -68,8 +71,29 @@ function address(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     }
 }
 
-export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
-    if (row.key === "target.linux") {
+type Write = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
+
+// The zero value is made in place for each element after the exact reservation.
+function unfilled(out: mut<Writer>, tree: Tree, row: RuntimeOperation, write: Write): void {
+    const zero = row.zero;
+    if (zero === null) {
+        throw new Error("Missing zero value of an unfilled list");
+    }
+    out.text("{ let count = ");
+    out.text(argument(tree, row, 0));
+    out.text(" as usize; let mut items = Vec::new(); ");
+    out.text(
+        'items.try_reserve_exact(count).map_err(|error| tsonic_runtime::fault::from_native(error, "unfilled"))?; ',
+    );
+    out.text("items.resize_with(count, || ");
+    write(out, tree, zero);
+    out.text("); items }");
+}
+
+export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation, write: Write): void {
+    if (row.key === "memory.list") {
+        unfilled(out, tree, row, write);
+    } else if (row.key === "target.linux") {
         out.text('cfg!(target_os = "linux")');
     } else if (row.key === "task.suspend") {
         out.text("crate::tsonic_driver::suspend(");

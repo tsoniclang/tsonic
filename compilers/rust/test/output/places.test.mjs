@@ -21,7 +21,7 @@ test("an update reads the old scalar before the right side and installs only on 
             return n;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /(\w+) = (\w+);[\s\S]*crate::\w+::\w+\([\s\S]*\2 = \(\1\)\.wrapping_add/);
+    assert.match(body, /let (_v\d+) = n;\s*n = \1 \+ \(match crate::main::right\(bad\) \{/);
     checkClient(project, "assert_eq!(library::sum(true), 7); assert_eq!(library::sum(false), 10);");
 });
 
@@ -34,7 +34,7 @@ test("a field update keeps the two accesses on the selected field", () => {
             add(p, n);
             return p.x + p.y;
         }`);
-    assert.match(body, /(\(\*\w+\)\.x) = \(\1\)\.wrapping_add\(\w+\)/);
+    assert.match(body, /\ba\.x \+= n;/);
     assert.doesNotMatch(body, /&raw mut \(\*\w+\)\.x;/);
     checkClient(project, "assert_eq!(library::result(4), 14);");
 });
@@ -59,7 +59,7 @@ test("the two implicit copies reach the synchronous reader as exact sibling refe
     );
 });
 
-test("an immediate text update preserves the granted prefix swap", () => {
+test("a text update appends in place", () => {
     const { body, project } = example(`
         export function join(x: string): string {
             let text = "before";
@@ -67,7 +67,7 @@ test("an immediate text update preserves the granted prefix swap", () => {
             return text;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /words::extend[\s\S]*mem::swap/);
+    assert.match(body, /Text::extend\(&mut text, &x\);/);
     checkClient(project, 'assert_eq!(library::join(&Text::literal("!")), Text::literal("before!"));');
 });
 
@@ -83,13 +83,13 @@ test("a scalar update crossing a wait preserves the old value and the failed rou
             return n;
         }`);
     assert.doesNotMatch(body, /&raw mut|\*mut i32/);
-    assert.match(body, /(\w+) = (\w+);[\s\S]*\.wait\(\)\.await[\s\S]*\2 = \(\1\)\.wrapping_add/);
+    assert.match(body, /let (_v\d+) = n;[\s\S]*tsonic_runtime::receive!\([\s\S]*\bn = \1 \+ _v\d+;/);
     checkClient(
         project,
         `
         use tsonic_runtime::task::Delivery::Delivered;
-        assert!(matches!(library::sum(true)?.wait().await, Delivered(7)));
-        assert!(matches!(library::sum(false)?.wait().await, Delivered(10)));`,
+        assert!(matches!(library::sum(true, &library::case_driver::Executor)?.wait().await, Delivered(7)));
+        assert!(matches!(library::sum(false, &library::case_driver::Executor)?.wait().await, Delivered(10)));`,
     );
 });
 
@@ -120,26 +120,27 @@ test("plain list observations and mutations use Vec methods and preserve absence
             if (first === null || first !== 2 || xs.pop() !== null) return 7;
             return left + xs.len();
         }`);
-    assert.match(body, /\.pop\(\)[\s\S]*\.len\(\)[\s\S]*\.clear\(\)/);
+    assert.match(body, /\.pop\(\)[\s\S]*\.len\(\)[\s\S]*\.drain\(\.\.\)/);
     assert.doesNotMatch(body, /list::(?:pop|length|clear)\(/);
     checkClient(project, "assert_eq!(library::result(), 1);");
 });
 
-test("text predicates borrow a string or use a literal scalar and count both widths", () => {
+test("text predicates borrow their texts and count both widths", () => {
     const { body, project } = example(`
+        import { byteCount, characterCount, contains, endsWith, isEmpty, startsWith } from "common:text";
         export function measure(s: string, word: string): uint32 {
-            if (s.isEmpty || !s.startsWith("λ") || !s.contains(word) || !s.endsWith("😀")) return 0;
-            return s.byteCount + s.characterCount;
+            if (s.isEmpty() || !s.startsWith("λ") || !s.contains(word) || !s.endsWith("😀")) return 0;
+            return s.byteCount() + s.characterCount();
         }`);
-    assert.match(body, /\.contains\(.*\.as_str\(\)/);
-    assert.match(body, /\.chars\(\)\)\.count\(\)/);
+    assert.match(body, /::contains\(s, word\)/);
+    assert.doesNotMatch(body.split("pub fn ")[1], /Clone::clone/);
     checkClient(
         project,
         `
         let s = Text::literal("λB😀");
-        assert_eq!(library::measure(&s, &Text::literal("B")), 10);
-        assert_eq!(library::measure(&s, &Text::literal("")), 10);
-        assert_eq!(library::measure(&s, &Text::literal("C")), 0);`,
+        assert_eq!(library::measure(&s, &Text::literal("B"))?, 10);
+        assert_eq!(library::measure(&s, &Text::literal(""))?, 10);
+        assert_eq!(library::measure(&s, &Text::literal("C"))?, 0);`,
     );
 });
 
@@ -174,7 +175,7 @@ test("a continue reaches its step and a post-test follows the first update", () 
         }`);
     assert.match(body, /while [^\n]*<[^\n]*\{/);
     assert.match(body, /break 'step\d+;/);
-    assert.match(body, /loop \{[\s\S]*wrapping_add[\s\S]*if !\(/);
+    assert.match(body, /loop \{[\s\S]*\+[\s\S]*if !\(/);
     checkClient(project, "assert_eq!(library::sum(0), 1); assert_eq!(library::sum(5), 9);");
 });
 
@@ -230,7 +231,7 @@ test("a checked record of two texts is built and lent without raw storage", () =
         }`);
     assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
     assert.match(body, /&(\w+)\.x, &\1\.y/);
-    assert.doesNotMatch(body, /Space::|unsafe|&raw|\.write\(|\.read\(/);
+    assert.doesNotMatch(body, /unsafe \{|&raw/);
     checkClient(
         project,
         `let a = Text::literal("a"); let b = Text::literal("b");
@@ -253,8 +254,7 @@ test("record stores keep source order through failure of the second argument", (
                 return log * 100 + p.x * 10 + p.y;
             } catch (e) { return log; }
         }`);
-    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ y: \w+, x: \w+ \}/);
-    assert.doesNotMatch(body, /Space::|\.write\(|\.read\(|\.(?:x|y) = /);
+    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
     checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
 });
 
@@ -282,7 +282,7 @@ test("a complete fixed pair binds both values in a single array pattern", () => 
             const [a, b] = move(pair);
             return a * 10 + b;
         }`);
-    assert.match(body, /let \[(?:mut )?\w+, (?:mut )?\w+\] = \w+;/);
+    assert.match(body, /let \[a, b(?:, \.\.)?\] = pair;/);
     assert.doesNotMatch(body, /items\.next|into_iter|drop\(items\)/);
     checkClient(project, "assert_eq!(library::run(4), 42);");
 });
@@ -295,7 +295,7 @@ test("a fully consumed record moves both layout fields in one pattern", () => {
             const { x, y } = move(pair);
             return x * 10 + y;
         }`);
-    assert.match(body, /let crate::tsonic_types::Record_[0-9a-f]{8} \{ x: (?:mut )?\w+, y: (?:mut )?\w+/);
+    assert.match(body, /let crate::tsonic_types::Record_[0-9a-f]{8} \{ x, y(?:, \.\.)? \} = pair;/);
     assert.doesNotMatch(body, /source\.field/);
     checkClient(project, "assert_eq!(library::run(4), 42);");
 });
@@ -346,14 +346,14 @@ export function set(a: mut<${type}>, i: uint32): void {
             assert.equal(diagnostic, null);
             const text = project.files.map(file => file.text).join("\n");
             assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
-            assert.equal(text.match(/get_unchecked_mut\(at\)/g)?.length ?? 0, mode ? 0 : 1);
-            assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, mode ? 0 : 1);
+            assert.doesNotMatch(text, /get_unchecked|mod ts0_index_|unsafe \{/);
+            assert.match(text, /\[\w+ as usize\] = 3i32/);
             const init = type === "int32[]" ? "vec![0; 4]" : "[0; 4]";
             checkClient(
                 project,
                 `let mut a = ${init};
         library::set(&mut a, 2)?;
-        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:2:27");' : ""}
+        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:3:27");' : ""}
         assert_eq!(a, [0, 0, 3, 0]);`,
             );
         }
@@ -421,29 +421,25 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /\.compare_exchange\([^)]+Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst\)/);
-    assert.doesNotMatch(body, /compare_exchange_weak|tsonic_runtime::atomic/);
+    assert.match(body, /::compareExchange\(_v\d+, _v\d+, _v\d+\) != 1i32/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 
-test("atomic cells use std booleans and the exact signed and unsigned widths", () => {
+test("an atomic cell exchanges a boolean and every signed and unsigned width", () => {
     const types = ["boolean", ...[8, 16, 32, 64].flatMap(n => ["int" + n, "uint" + n])];
     const { project, body } = example(
-        types
-            .map(
-                (type, i) => `import { Atomic } from "common:atomic";
-
+        'import { Atomic } from "common:atomic";' +
+            types
+                .map(
+                    (type, i) => `
         export function change${i}(before: ${type}, after: ${type}): ${type} {
             const cell = new Atomic<${type}>(before);
             cell.compareExchange(before, after);
             return cell.load();
         }`,
-            )
-            .join("\n"),
+                )
+                .join("\n"),
     );
-    for (const width of ["Bool", "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64"]) {
-        assert.ok(body.includes("std::sync::atomic::Atomic" + width + "::new("), body);
-    }
     checkClient(
         project,
         types
@@ -483,7 +479,7 @@ test("two retained sibling references update their own fields without borrowing 
     checkClient(project, "assert_eq!(library::siblings(), 743); assert_eq!(library::local(3), 5);");
 });
 
-test("ordered tests use one match and run a failing suffix only on a miss", () => {
+test("ordered tests run a failing suffix only on a miss", () => {
     const { body, project } = example(`
         function later(x: int32): int32 {
             if (x !== 3) throw new Error("late");
@@ -496,10 +492,7 @@ test("ordered tests use one match and run a failing suffix only on a miss", () =
             else if (later(x) === 3) n = 9;
             return n + 1;
         }`);
-    assert.match(body, /match \w+ \{\s*1i32 =>[\s\S]*2i32 =>[\s\S]*_ =>[\s\S]*crate::/);
-    assert.doesNotMatch(body, /== [12]i32/);
-    assert.doesNotMatch(body.split("pub fn ")[1], /let mut \w+: bool;/);
-    assert.match(body, /_ =>[\s\S]*if \w+ == 3i32/);
+    assert.match(body, /if x == 1i32 \{[\s\S]*if 2i32 == x \{[\s\S]*if crate::main::later\(x\)\? == 3i32 \{/);
     checkClient(
         project,
         `
@@ -530,7 +523,7 @@ test("ordered tests require distinct keys and one stable place", () => {
     );
 });
 
-test("ordered tests match borrowed text, booleans and closed tags", () => {
+test("ordered tests read borrowed text, booleans and closed tags", () => {
     const { body, project } = example(`
         export function text(x: string): int32 {
             if (x === "a") return 1; else if ("b" === x) return 2; else return 3;
@@ -545,9 +538,8 @@ test("ordered tests match borrowed text, booleans and closed tags", () => {
             if (is<string>(x)) return 7; else if (is<int32>(x)) return 8; else return 9;
         }
         export function select(): int32 { return tags("hello") + tags(1) + tags(false); }`);
-    assert.match(body, /match .*\.as_str\(\) \{\s*"a" =>[\s\S]*"b" =>/);
-    assert.match(body, /match .* \{\s*true =>[\s\S]*false =>/);
-    assert.match(body, /match &.* \{\s*.*\(_\) =>/);
+    assert.match(body, /match x \{\s*-2i32 =>/);
+    assert.doesNotMatch(body.split("pub fn select")[0], /Clone::clone/);
     checkClient(
         project,
         `
@@ -637,8 +629,10 @@ test("a failed constructor ends either the installed field or the assembled rece
             return pair.second;
         }`);
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
-    assert.match(body, /Release::release\(part\d+\)/);
-    assert.match(body, /Release::release\(crate::tsonic_types::Pair \{/);
+    assert.match(
+        body,
+        /\{ let _released = (part\d+); \};[^]*(_v\d+) = [\w:]+Pair \{ first: \1,[^]*Release::release\(\2\);/,
+    );
 });
 
 test("nested fixed mutable arguments split a repeated outer index only once", () => {

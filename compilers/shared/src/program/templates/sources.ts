@@ -9,16 +9,24 @@ import { roleWritten } from "../../core/storage/origin.js";
 import type { GroupCode } from "../../instances/template.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Unresolved } from "../../typing/rows/returned.js";
 import type { Demand } from "../applications/demand.js";
-import { check, generic, type Source } from "../applications/translation.js";
+import { check, generic, type BodyOutput, type Source } from "../applications/translation.js";
 
 // Keep the selections made during the actual publication of a body and its arrows.
 export class ObservedBody {
@@ -63,6 +71,8 @@ export class ObservedBody {
     }
 }
 
+export class RefusedSource implements ImplicitlyCopyable {}
+
 // A helper can enter a template, one or more private requests, and the executable.
 export class Sources {
     applications: Arena<ObservedBody> | null;
@@ -74,7 +84,7 @@ export class Sources {
     private translated: Uint32Vector;
     private marked: IdList<Declaration>;
     // Those whose check gave a finding.
-    private refused: IdList<Declaration>;
+    private refused: PairIndex;
     saving: boolean;
     applied: boolean;
     // The constants have run, so every value is there.
@@ -87,7 +97,7 @@ export class Sources {
         this.retired = null;
         this.translated = new Uint32Vector(0xffff_ffff);
         this.marked = new IdList<Declaration>();
-        this.refused = new IdList<Declaration>();
+        this.refused = new PairIndex();
         this.saving = false;
         this.applied = false;
         this.settled = false;
@@ -146,6 +156,9 @@ export class Sources {
     }
 
     finished(id: DeclarationId): boolean {
+        if (this.refused.lookup(id.position, 0) !== null) {
+            return true;
+        }
         if (this.has(id)) {
             return !this.at(id).rows().awaiting;
         }
@@ -166,7 +179,7 @@ export class Sources {
     }
 
     // These bodies are checked again when somebody asks for them.
-    private without(this: mut<Sources>, left: PairIndex): void {
+    private without(left: PairIndex): PairIndex {
         let kept = new PairIndex();
         for (let i: uint32 = 0; i < this.positions.count(); i += 1) {
             const id = this.positions.leftAt(i);
@@ -178,7 +191,7 @@ export class Sources {
                 kept.insert(id, 0, position);
             }
         }
-        this.positions = move(kept);
+        return move(kept);
     }
 
     // All values are there, and these bodies were checked without one of them.
@@ -194,7 +207,7 @@ export class Sources {
                 left.insert(id, 0, 0);
             }
         }
-        this.without(left);
+        this.positions = this.without(left);
     }
 
     // The findings of a search are gone, so the bodies have to give them again.
@@ -202,12 +215,8 @@ export class Sources {
         if (this.refused.count() === 0) {
             return;
         }
-        let left = new PairIndex();
-        for (let i: uint32 = 0; i < this.refused.count(); i += 1) {
-            left.insert(this.refused.at(i).position, 0, 0);
-        }
-        this.refused = new IdList<Declaration>();
-        this.without(left);
+        this.positions = this.without(this.refused);
+        this.refused = new PairIndex();
     }
 
     selected(): IdList<Declaration> {
@@ -223,9 +232,9 @@ export class Sources {
         headers: mut<Headers>,
         demand: mut<Demand>,
         id: DeclarationId,
-        output: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
-    ): List<Body> | null {
+    ): List<Body> | RefusedSource | null {
         const prior = this.positions.lookup(id.position, 0);
         if (prior !== null) {
             return this.checked.at(new Id<Source>(prior)).define(headers, demand, output, reports);
@@ -233,13 +242,13 @@ export class Sources {
         const before = reports.findingCount();
         const source = check(demand.bindings, headers, id, reports);
         if (reports.findingCount() !== before) {
-            this.refused.append(id);
+            this.refused.insert(id.position, 0, 0);
         }
         if (is<Unresolved>(source)) {
             throw new Error("A function without a result in a program");
         }
         if (source === null) {
-            return null;
+            return reports.findingCount() !== before ? new RefusedSource() : null;
         }
         const result = source.define(headers, demand, output, reports);
         if (this.saving) {

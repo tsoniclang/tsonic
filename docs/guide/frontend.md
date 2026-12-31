@@ -18,8 +18,8 @@ api.limitEvaluation(project, 100000, 64, 1000000);
 api.addModule(project, "demo", "entry.ts", new TextEncoder().encode("export function main(): void {}"));
 api.addRoot(project, "demo", "entry.ts");
 
-const { program } = api.checkSource(project);
-console.log(program === null ? "refused" : "accepted");
+const { assembly } = api.checkSource(project);
+console.log(assembly === null ? "refused" : "accepted");
 ```
 
 ```text
@@ -58,7 +58,8 @@ api.nameModule(project, "main.ts", "main.ts", "app/main.ts");
 api.mapModule(project, "app", "shapes", "shapes", "src/square.ts");
 api.addRoot(project, "app", "main.ts");
 
-const { program } = api.checkSource(project);
+const { assembly } = api.checkSource(project);
+const { program } = assembly;
 for (const { instance, module, path } of api.programModules(program)) console.log(instance, module, path);
 console.log(api.programEntries(program).map(entry => entry.name));
 ```
@@ -138,7 +139,7 @@ api.limitAnalysis(project, 256, 10000000, 1000);
 api.limitEvaluation(project, 100000, 64, 1000000);
 api.addModule(project, "app", "native.ts", new TextEncoder().encode(text));
 api.addRoot(project, "app", "native.ts");
-console.log(api.checkSource(project).program !== null);
+console.log(api.checkSource(project).assembly !== null);
 ```
 
 ```text
@@ -243,7 +244,7 @@ for (const id of ["File.new", "File.size"]) {
     api.stateThread(project, id, "any", 0);
 }
 
-console.log(api.checkSource(project).program !== null);
+console.log(api.checkSource(project).assembly !== null);
 ```
 
 ```text
@@ -258,7 +259,7 @@ A call that could mean something left out is refused with `LINK10`, also if a fu
 
 | Field | Meaning |
 | --- | --- |
-| `program` | The program is correct |
+| `assembly` | The check succeeded. Read the checked program from `assembly.program`. |
 | `diagnostics` | The program breaks rules of the language. The list has the findings in the order of the source. |
 | `issue` | The project is not complete, for example without a root. The program was not looked at. |
 | `limit` | A limit was reached. Nothing is known about the program. |
@@ -276,8 +277,8 @@ function check(text, nodes) {
     return api.checkSource(project);
 }
 
-function describe({ program, issue, diagnostics, limit }) {
-    if (program !== null) return "accepted";
+function describe({ assembly, issue, diagnostics, limit }) {
+    if (assembly !== null) return "accepted";
     if (issue !== null) return issue.code + " " + issue.field;
     if (limit !== null) return "limit of " + limit.dimension + ": " + limit.ceiling;
     return diagnostics.map(({ code, site }) => site.path + ":" + (site.line + 1) + ":" + (site.column + 1) + " " + code).join("\n");
@@ -334,7 +335,7 @@ JavaScript cannot look into a program. Two functions show what there is to choos
 | `programModules(program)` | `instance`, `module` and `path` of each module |
 | `programEntries(program)` | For a library, the `name` of each function that a root exports, and the position of the `root` in the list of modules. An application has none: it starts with `main`. |
 
-A backend takes the program and the names of the functions that it has to translate. For JavaScript this is `emitJavaScript`.
+Keep the assembly for selection. Pass its `program` field to `programModules` and `programEntries` to inspect the available roots.
 
 ## Read a program in Tsonic
 
@@ -344,7 +345,7 @@ The [inspection example](../examples/inspect.ts) lists direct calls that receive
 
 | It reads | To find |
 | --- | --- |
-| `program.rows.instances` | Each function instance, including the instances of a generic function |
+| `program.instances()` and `program.instance(id)` | Each function instance, including the instances of a generic function |
 | `code.body.rows.operations` | The operations of a function |
 | `Call` | Which function is called, and the slots that hold its inputs |
 | `Borrow` | The place that was lent, and whether for reading or for change |

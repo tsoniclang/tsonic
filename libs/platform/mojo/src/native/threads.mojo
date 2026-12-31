@@ -4,7 +4,7 @@ from std.ffi import _Global, external_call
 from std.sys import CompilationTarget
 from tsonic_runtime.inbox import Condition as Signal, Lock as SleepingLock
 from tsonic_runtime.fault import Failure, report
-from tsonic_runtime.place import Change, lendmut
+from tsonic_runtime.place import Change, _lendstate, lend
 from tsonic_runtime.pool import FinishedJob, Order, PoolShare, Thread, _start, startthread
 from tsonic_runtime.task import Transfer
 
@@ -111,7 +111,7 @@ def submit[W: Transfer, //](var job: W) raises Failure where W.Result == NoneTyp
 def cell[T: Movable & Deinitable](ref place: Atomic[T]) -> ref[Change] Atomic[T]:
     """Several threads change these fields, so they are reached only through their address."""
     # The lock protocol restricts interior changes to atomic operations.
-    return lendmut(place)[]
+    return _lendstate(place)[]
 
 
 trait _Gate(Movable, Deinitable):
@@ -169,14 +169,14 @@ struct _Futex(_Gate):
             var free: UInt64 = 0
             if cell(self.owner).compare_exchange(free, thread):
                 break
-            _ = external_call["syscall", Int](futexcall, lendmut(self.turn), futexwait, turn, 0, 0, 0)
+            _ = external_call["syscall", Int](futexcall, lend(self.turn), futexwait, turn, 0, 0, 0)
         _ = cell(self.waiting).fetch_sub(1)
 
     def leave(ref self):
         cell(self.owner).store(0)
         if cell(self.waiting).load() != 0:
             _ = cell(self.turn).fetch_add(1)
-            _ = external_call["syscall", Int](futexcall, lendmut(self.turn), futexwake, Int32(1), 0, 0, 0)
+            _ = external_call["syscall", Int](futexcall, lend(self.turn), futexwake, Int32(1), 0, 0, 0)
 
 
 struct _Unfair(_Gate):
@@ -191,12 +191,12 @@ struct _Unfair(_Gate):
         return cell(self.owner).load() == thread
 
     def enter(ref self, thread: UInt64):
-        external_call["os_unfair_lock_lock", NoneType](lendmut(self.lock))
+        external_call["os_unfair_lock_lock", NoneType](_lendstate(self.lock))
         cell(self.owner).store(thread)
 
     def leave(ref self):
         cell(self.owner).store(0)
-        external_call["os_unfair_lock_unlock", NoneType](lendmut(self.lock))
+        external_call["os_unfair_lock_unlock", NoneType](_lendstate(self.lock))
 
 
 comptime Gate: _Gate = _Futex if CompilationTarget.is_linux() else _Unfair
@@ -232,7 +232,7 @@ def _bind_identity(ref number: Atomic[UInt64]) raises Failure -> UInt64:
     raise Failure("No mutex identities left", "")
 
 
-struct Lock(Movable):
+struct _LockState(Movable):
     var _gate: Gate
     var _identity: Atomic[UInt64]
 
@@ -251,6 +251,31 @@ struct Lock(Movable):
         self._gate.leave()
 
 
+struct Lock(Movable):
+    var _state: _LockState
+
+    def __init__(out self):
+        self._state = _LockState()
+
+    @always_inline
+    def enter[O: ImmOrigin](ref[O] self) raises Failure -> Grant[O]:
+        if not self._state.enter():
+            raise Failure("The lock is already held", "")
+        return Grant[O](Pointer(to=self))
+
+
+struct Grant[O: ImmOrigin](Movable):
+    var _lock: Pointer[Lock, Self.O]
+
+    @always_inline
+    def __init__(out self, lock: Pointer[Lock, Self.O]):
+        self._lock = lock
+
+    @always_inline
+    def __deinit__(deinit self):
+        self._lock[]._state.leave()
+
+
 struct WaitSet(Movable):
     var _lock: SleepingLock
     var _changed: Signal
@@ -261,7 +286,8 @@ struct WaitSet(Movable):
         self._changed = Signal()
         self._identity = Atomic[UInt64](0)
 
-    def wait(ref self, ref lock: Lock) raises Failure -> Bool:
+    def wait[O: ImmOrigin](ref self, mut grant: Grant[O]) raises Failure -> Bool:
+        ref lock = grant._lock[]._state
         var thread = external_call["pthread_self", UInt64]()
         if not lock._gate.held(thread):
             raise Failure("The caller does not hold the lock", "")

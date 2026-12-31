@@ -77,7 +77,7 @@
         },
         {
           "name": "missing-shift-count", "library": true,
-          "refused": [{ "code": "BIND04", "at": "missing", "start": 23, "end": 30, "related": [] }, { "code": "CONST03", "at": "fn", "start": 96, "end": 98, "related": [{ "at": "shifted", "start": 101, "end": 108 }] }]
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 23, "end": 30, "related": [] }]
         },
         {
           "name": "constant-of-the-wrong-type", "library": true,

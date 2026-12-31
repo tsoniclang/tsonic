@@ -210,6 +210,7 @@ export function runtimeProblem(external: External): string | null {
     design();
 }
 
+/** [lld] Validate each demanded external at its public identity and calling convention before emission. */
 export function selectLinks(
     request: JavaScriptRequest,
     shapes: Shapes,

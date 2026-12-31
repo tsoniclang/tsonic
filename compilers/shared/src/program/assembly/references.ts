@@ -1,9 +1,39 @@
+import {
+    ArmValue,
+    AppendRange,
+    Construct,
+    Cast,
+    Coalesce,
+    type ExpressionKind,
+    Field as FieldPart,
+    FunctionValue,
+    Literal,
+    Projection,
+    Read,
+    SharedField,
+    TypeTest,
+} from "../../core/bodies/expressions.js";
+import type { Child, OpenQuotation, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
+import { PatternCheck } from "../../core/bodies/statements.js";
+import { Bound } from "../../core/operations/compute.js";
+import type { OperationRow } from "../../core/operations/operation.js";
+import { BindingRef, ExpressionRef, Install, Observe, StatementRef, sameNode } from "../../core/bodies/structure.js";
+import { Call, type Target } from "../../core/operations/call.js";
+import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
 import { scalarValue } from "../../types/domains/value.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { ClosureBuild } from "../../core/operations/build.js";
+import { behind, Fillers, wholeSlot } from "../../core/bodies/fillers.js";
+import { observedPresence } from "../../core/bodies/uses.js";
+import type { Verified } from "../../core/bodies/verified.js";
+import type { Operand, PlaceId } from "../../core/storage/place.js";
+import { isTemporary } from "../../core/storage/slot.js";
+import { Write } from "../../core/operations/transfer.js";
+import { Choose } from "../../core/operations/control.js";
+import { type ClosureBuild, Widen } from "../../core/operations/build.js";
 import {
     AbsentConstant,
     AggregateConstant,
@@ -15,14 +45,16 @@ import {
     storedType,
     TextConstant,
 } from "../../core/storage/constant.js";
-import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
+import type { ClosureKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
 import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
-import { type borrow, is, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
 import {
     kindChar,
+    kindUInt32,
     kindAbsence,
+    kindVoid,
     kindArray,
     kindBoolean,
     kindCallable,
@@ -133,6 +165,362 @@ function constantType(program: Program, id: ConstantId, type: TypeId): boolean {
     }
     const actual = storedType(program.value(id));
     return actual === null ? program.types.kind(type).same(kindString) : type.same(actual);
+}
+
+function closedType(program: Program, type: TypeId): boolean {
+    return type.position < program.types.count() && !program.types.open(type) && !program.types.patterned(type);
+}
+
+function functionValue(program: Program, type: TypeId, value: FunctionValue<Child>): boolean {
+    const key = value.functionId;
+    if (is<Id<ClosureKey>>(key)) {
+        if (key.position >= program.closures()) {
+            return false;
+        }
+        const closure = program.closure(key);
+        return (
+            closure.type.same(type) &&
+            closure.code.body.captures.count === rowCount(value.captures) &&
+            validSignature(program, closure.signature) &&
+            matchesCallable(program, type, closure.signature)
+        );
+    }
+    if (rowCount(value.captures) !== 0) {
+        return false;
+    }
+    if (is<Id<InstanceKey>>(key)) {
+        if (key.position >= program.instances()) {
+            return false;
+        }
+        const signature = program.instance(key).signature;
+        return validSignature(program, signature) && matchesCallable(program, type, signature);
+    }
+    return key.position < program.externals() && matchesCallable(program, type, program.external(key).signature);
+}
+
+function projected(
+    program: Program,
+    tree: Structure,
+    type: TypeId,
+    projection: Projection<Child>,
+    widened: uint32,
+): boolean {
+    const base = rowAt(tree.expressions, projection.base.expression.position).type;
+    if (!closedType(program, base)) {
+        return false;
+    }
+    if (is<FieldPart>(projection.part)) {
+        const fields = program.fieldsOf(base);
+        const pos = projection.part.position;
+        if (fields === null || pos >= fields.count) {
+            return false;
+        }
+        const stored = program.field(program.at(fields, pos)).type;
+        return stored.same(type) || stored.position + 1 === widened;
+    }
+    if (is<ArmValue>(projection.part)) {
+        return type.same(projection.part.type);
+    }
+    if (is<SharedField>(projection.part)) {
+        if (!type.same(projection.part.type) || rowCount(projection.part.members) === 0) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(projection.part.members); i += 1) {
+            const member = rowAt(projection.part.members, i);
+            if (!closedType(program, member.type)) {
+                return false;
+            }
+            const fields = program.fieldsOf(member.type);
+            const field = member.field;
+            if (field !== null && (fields === null || field >= fields.count)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+function exactCount(program: Program, id: ConstantId, expected: uint32): boolean {
+    if (id.position >= program.values()) {
+        return false;
+    }
+    const value = program.value(id);
+    return is<ScalarConstant>(value) && value.value.kind.same(kindUInt32) && value.value.bits.word3 === expected;
+}
+
+function presence(program: Program, present: boolean, test: ConstantId): boolean {
+    if (test.position >= program.values()) {
+        return false;
+    }
+    const value = program.value(test);
+    if (
+        !is<ScalarConstant>(value) ||
+        !closedType(program, value.type) ||
+        !program.types.kind(value.type).same(kindBoolean) ||
+        !value.value.kind.same(kindBoolean) ||
+        !value.value.bits.fits(1)
+    ) {
+        return false;
+    }
+    return (value.value.bits.word3 === 1) === present;
+}
+
+// A literal decision belongs to one coalescence. Both a direct boolean
+// and the test of a stored literal must agree with its active arm.
+class LiteralDecisions {
+    private readonly program: borrow<Program, program>;
+    private readonly code: borrow<Verified, code>;
+    private readonly makers: origins<Fillers, code>;
+
+    constructor(program: Program, code: Verified) {
+        this.program = program;
+        this.code = code;
+        this.makers = new Fillers(code.body);
+    }
+
+    matches(parent: ExpressionRef, owner: ExpressionRef, phase: uint32, test: Operand): boolean {
+        const tree = this.code.body.structure();
+        const row = rowAt(tree.expressions, parent.position);
+        const left = rowAt(tree.expressions, owner.position);
+        if (
+            !is<Coalesce<Child>>(row.kind) ||
+            !is<Literal>(left.kind) ||
+            row.kind.left.take.phase !== phase ||
+            !closedType(this.program, left.type) ||
+            !constantType(this.program, left.kind.constant, left.type)
+        ) {
+            return false;
+        }
+        const active = activeType(this.program, left.type, left.kind.constant);
+        if (active === null) {
+            return false;
+        }
+        if (is<Id<Constant>>(test)) {
+            return presence(this.program, !this.program.types.kind(active).same(kindAbsence), test);
+        }
+        return this.stored(parent, row.kind.left, left.kind.constant, active, test);
+    }
+
+    private stored(parent: ExpressionRef, left: Child, literal: ConstantId, active: TypeId, test: PlaceId): boolean {
+        const body: borrow<Body> = this.code.body;
+        const result = wholeSlot(body, test);
+        if (result === null) {
+            return false;
+        }
+        const question = observedPresence(this.code, this.makers, parent, result);
+        if (question === null || question.predicate !== null) {
+            return false;
+        }
+        const direct = wholeSlot(body, question.place);
+        const slot = direct ?? behind(body, question.place);
+        if (
+            slot === null ||
+            !isTemporary(body.slot(slot)) ||
+            (direct === null && body.place(question.place).steps.count !== 1)
+        ) {
+            return false;
+        }
+        const source = this.makers.source(slot);
+        if (source === null || !this.code.reached(source)) {
+            return false;
+        }
+        const tree = body.structure();
+        const at = tree.link(source).point;
+        const input = rowAt(tree.expressions, left.expression.position);
+        if (
+            !sameNode(at.node, left.expression) ||
+            at.phase >= left.take.phase ||
+            !is<Install | Observe>(rowAt(input.site.phases, at.phase))
+        ) {
+            return false;
+        }
+        const write = body.row(source).operation;
+        if (!is<Write>(write) || !is<Id<Constant>>(write.value) || !write.value.same(literal)) {
+            return false;
+        }
+        let matched = false;
+        for (let i: uint32 = 0; i < question.arms.count; i += 1) {
+            if (body.at(question.arms, i).same(active)) {
+                matched = true;
+            }
+        }
+        const answer = question.result.same(result) ? matched : !matched;
+        return answer === !this.program.types.kind(active).same(kindAbsence);
+    }
+}
+
+// Union members are canonical. Absence affects the fallback, not the payload.
+function samePayload(types: Types, left: TypeId, right: TypeId): boolean {
+    const inputs = types.memberCount(left);
+    const outputs = types.memberCount(right);
+    let i: uint32 = 0;
+    let j: uint32 = 0;
+    while (i < inputs || j < outputs) {
+        if (i < inputs && types.kind(types.member(left, i)).same(kindAbsence)) {
+            i += 1;
+        } else if (j < outputs && types.kind(types.member(right, j)).same(kindAbsence)) {
+            j += 1;
+        } else if (i < inputs && j < outputs && types.member(left, i).same(types.member(right, j))) {
+            i += 1;
+            j += 1;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vector>): boolean {
+    const body: borrow<Body> = code.body;
+    const tree = body.structure();
+    let tests = zeros(rowCount(tree.expressions));
+    let fixed = false;
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        if (is<Coalesce<Child>>(row.kind)) {
+            const left = row.kind.left;
+            const subject = rowAt(tree.expressions, left.expression.position).type;
+            if (!closedType(program, subject) || !closedType(program, row.type)) {
+                return false;
+            }
+            if (program.types.kind(row.type).same(kindVoid)) {
+                if (row.kind.acquire !== null || row.kind.installs.yes !== null || row.kind.installs.no !== null) {
+                    return false;
+                }
+            } else if (
+                !program.types.kind(subject).same(kindAbsence) &&
+                !samePayload(program.types, subject, row.type)
+            ) {
+                return false;
+            }
+            const test = left.decision;
+            if (test !== null && is<Literal>(rowAt(tree.expressions, left.expression.position).kind)) {
+                tests.replace(left.expression.position, i + 1);
+                fixed = true;
+            }
+        }
+    }
+    const decisions = fixed ? new LiteralDecisions(program, code) : null;
+    for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = body.row(id).operation;
+        const at = tree.link(id).point;
+        const owner = at.node;
+        if (is<Choose>(op) && is<ExpressionRef>(owner) && tests.at(owner.position) !== 0) {
+            const parent = new ExpressionRef(tree.owner, tests.at(owner.position) - 1);
+            if (decisions === null || !decisions.matches(parent, owner, at.phase, op.test)) {
+                return false;
+            }
+        } else if (is<Widen>(op) && is<ExpressionRef>(owner)) {
+            // The closed conversion is checked independently in matchesConversion.
+            // Only the widening at the projection can explain its field type.
+            const row = rowAt(tree.expressions, owner.position);
+            if (is<Coalesce<Child>>(row.kind)) {
+                if (
+                    !closedType(program, op.from) ||
+                    !closedType(program, op.to) ||
+                    !samePayload(program.types, op.from, op.to)
+                ) {
+                    return false;
+                }
+            } else if (is<Cast<Child>>(row.kind) && row.kind.value.take.phase === at.phase) {
+                const input = rowAt(tree.expressions, row.kind.value.expression.position);
+                if (!op.from.same(input.type) || !op.to.same(row.type)) {
+                    return false;
+                }
+            } else if (is<Projection<Child>>(row.kind) && op.to.same(row.type)) {
+                if (widened.at(owner.position) !== 0) {
+                    return false;
+                }
+                widened.replace(owner.position, op.from.position + 1);
+            }
+        } else if (is<Bound>(op) && is<StatementRef>(owner)) {
+            const row = rowAt(tree.statements, owner.position);
+            if (is<PatternCheck<Child>>(row.kind)) {
+                const index = op.index;
+                if (!is<Id<Constant>>(index) || !exactCount(program, index, row.kind.index)) {
+                    return false;
+                }
+            }
+        } else if (is<Call>(op) && is<ExpressionRef>(owner)) {
+            const row = rowAt(tree.expressions, owner.position);
+            if (is<Construct<Child>>(row.kind)) {
+                for (let j: uint32 = 0; j < rowCount(row.kind.parts); j += 1) {
+                    const part = rowAt(row.kind.parts, j);
+                    if (is<AppendRange<Child>>(part) && part.install.phase === at.phase) {
+                        if (op.inputs.count !== 3) {
+                            return false;
+                        }
+                        const room = body.taken(body.at(op.inputs, 1));
+                        if (!is<Id<Constant>>(room) || !exactCount(program, room, part.remaining)) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+export function validOccurrences(program: Program, code: Verified): boolean {
+    const body: borrow<Body> = code.body;
+    const tree = body.structure();
+    let widened = zeros(rowCount(tree.expressions));
+    if (!fixedOperands(program, code, widened)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        if (!program.validOrigin(rowAt(tree.statements, i).site.origin)) {
+            return false;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const row = rowAt(tree.expressions, i);
+        const type = row.type;
+        if (!program.validOrigin(row.site.origin) || !closedType(program, type)) {
+            return false;
+        }
+        const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+        if (is<Literal>(kind)) {
+            if (!constantType(program, kind.constant, type)) {
+                return false;
+            }
+        } else if (is<Read>(kind)) {
+            const root = kind.root;
+            if (
+                !is<BindingRef>(root) &&
+                (root.position >= program.constants() || !program.constant(root).type.same(type))
+            ) {
+                return false;
+            }
+        } else if (is<FunctionValue<Child>>(kind)) {
+            if (!functionValue(program, type, kind)) {
+                return false;
+            }
+        } else if (is<TypeTest<Child>>(kind)) {
+            for (let j: uint32 = 0; j < rowCount(kind.types); j += 1) {
+                if (!closedType(program, rowAt(kind.types, j))) {
+                    return false;
+                }
+            }
+        } else if (is<Cast<Child>>(kind)) {
+            const delivery = kind.delivery;
+            if (delivery !== null) {
+                if (delivery.position >= program.rows.deliveries.count()) {
+                    return false;
+                }
+                const rule = program.delivery(delivery);
+                const base = rowAt(tree.expressions, kind.value.expression.position).type;
+                if (!rule.seen.same(type) || !rule.concrete.same(base)) {
+                    return false;
+                }
+            }
+        } else if (is<Projection<Child>>(kind) && !projected(program, tree, type, kind, widened.at(i))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function validAggregate(program: Program, value: AggregateConstant, id: ConstantId): boolean {

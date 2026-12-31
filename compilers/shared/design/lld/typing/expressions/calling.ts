@@ -1,8 +1,19 @@
 /** [lld]
+ * Pass a direct type binder head to call selection. A comptime value binder is an ordinary
+ * value, including when it is the callee. Only a written number immediately supplied
+ * to a numeric conversion receives the conversion's destination as a literal context.
+ * Route a bound WrappingOperator to arithmetic before ordinary overload or carrier lookup.
+ * Check one operand for negation and two otherwise. Type the value operands as peers, using the
+ * selected integer type for literals. An explicit type argument, if supplied, fixes that type.
+ * Power's second operand is uint32. Visit each operand once in source order. Complete the same
+ * typed numeric expression as for an operator. No call to a library body remains in this case.
+ * Dispatch a member call on a type binder through the ordinary requirement
+ * candidates. No expression is evaluated for an omitted receiver.
  * Owns: The steps of a call and of an array literal: what is called, and which inputs wait for it
  * Excludes: Selection of a declaration, operators
  */
 
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut } from "../../platform/core.js";
@@ -12,7 +23,7 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId } from "../rows/expressions.js";
 import { Apply } from "../calls/application.js";
-import { Selector, Elements, FirstElement, Listed, Method, FirstInput, Through } from "./tasks.js";
+import { Selector, Elements, FirstElement, Listed, Method, WrappingInput, FirstInput, Through } from "./tasks.js";
 import { SelectField } from "../collections/members.js";
 import { Request } from "../choices/operands.js";
 import { Stack } from "./stack.js";
@@ -40,7 +51,19 @@ export class Calls {
         context: mut<Context>,
         rows: mut<TypedRows>,
         request: Request,
-        data: Call | Construct,
+        data: Call | TypeApplication | Construct,
+        reports: mut<Reports>,
+    ): void {
+        design();
+    }
+
+    /** [lld] Finish an integer-only call through arithmetic selection, including per-instance closure.
+     * The exponent is uint32. An explicit type must agree with the operand. Preserve source order. */
+    wrappingInput(
+        this: mut<Calls>,
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        task: WrappingInput,
         reports: mut<Reports>,
     ): void {
         design();

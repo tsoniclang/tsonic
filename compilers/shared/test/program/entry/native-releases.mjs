@@ -44,12 +44,32 @@ function quiet(): void {}
 function release(): void { const error = get(); }
 export function main(): void { release(); ${use} }`;
             const program = compile(text, { native, named });
-            const found = reaching(program, api.startsTask(api.callers(program)));
+            const found = reaching(program, api.startsTask(program));
             assert.equal(found.release("Problem"), expected, use);
             assert.equal(found.bodies.includes("release"), expected, use);
             assert.deepEqual(differences(program, compile(text, { client: slow, native, named })), [], use);
         }
     });
+    test("only the callback returned from an entry can reach an unrelated platform release", () => {
+        const api = client(),
+            slow = other();
+        const native = "export declare class Problem {}\nexport declare function get(): Problem;";
+        const named = [
+            { name: "Problem", id: "native#Problem", facts: { category: "owner", release: "platform" } },
+            { name: "get", id: "native#get", facts: { ...free, reenters: false, inputs: [] } },
+        ];
+        for (const [entry, expected] of [
+            ["export function run(f: mut<() => void>): void { const error = get(); }", false],
+            ["export function run(f: owned<() => void>): () => void { const error = get(); return move(f); }", true],
+        ]) {
+            const text = 'import { get } from "./native.js";\n' + entry;
+            const options = { native, named, library: true };
+            const program = compile(text, options);
+            assert.equal(reaching(program, api.startsTask(program)).release("Problem"), expected, entry);
+            assert.deepEqual(differences(program, compile(text, { ...options, client: slow })), [], entry);
+        }
+    });
+
     test("the independent search agrees on the step and every end of one native traversal", () => {
         const api = client(),
             slow = other();
@@ -64,7 +84,7 @@ export function main(): void { release(); ${use} }`;
         ]) {
             const text = `import { source } from "./native"; export function main(): void { ${body} }`;
             const program = compile(text, { native, named });
-            const found = reaching(program, api.startsTask(api.callers(program)));
+            const found = reaching(program, api.startsTask(program));
             assert.equal(found.bodies.includes("main"), expected, body);
             assert.deepEqual(differences(program, compile(text, { client: slow, native, named })), [], body);
         }
@@ -87,9 +107,6 @@ export function main(): void { counts(); prints(); }
 `,
             { native, named },
         );
-        assert.deepEqual(reaching(program, api.usesExternal(program, api.callers(program), "count")).bodies, [
-            "counts",
-            "main",
-        ]);
+        assert.deepEqual(reaching(program, api.usesExternal(program, "count")).bodies, ["counts", "main"]);
     });
 }

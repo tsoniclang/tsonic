@@ -7,7 +7,6 @@ import type { Binding } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
 import {
     Binary,
-    ByteRange,
     Choice,
     type Expression,
     Invoke,
@@ -36,6 +35,7 @@ import {
     Destructure,
     Inferred,
     Evaluate,
+    Stop,
     For,
     If,
     Match,
@@ -51,7 +51,7 @@ import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
 import { structHead } from "./struct.js";
 import { TypePrinter } from "./types.js";
-import { identifier, quote } from "./words.js";
+import { identifier, quote, conventionWord } from "./words.js";
 
 // Expressions, statements and functions contain each other, so one class prints them.
 export class Code {
@@ -90,9 +90,6 @@ export class Code {
             return row.value;
         }
         if (is<Subscript>(row)) {
-            return row.value;
-        }
-        if (is<ByteRange>(row)) {
             return row.value;
         }
         if (is<Load>(row)) {
@@ -158,13 +155,6 @@ export class Code {
         }
         if (is<Load>(row)) {
             return this.text.out.text("[]");
-        }
-        if (is<ByteRange>(row)) {
-            this.text.out.text("[byte=");
-            this.expression(row.start, 0);
-            this.text.out.text(":");
-            this.expression(row.end, 0);
-            return this.text.out.text("]");
         }
         if (is<Subscript>(row)) {
             this.text.out.text("[");
@@ -250,8 +240,12 @@ export class Code {
     }
 
     private parameter(this: mut<Code>, row: Parameter): void {
-        this.text.convention(row.convention);
         this.declare(row.binding);
+        // Mojo takes the word for a convention also in backticks, unless another convention stands before it.
+        if (row.convention.text === "" && conventionWord(this.text.names.of(row.binding))) {
+            this.text.out.text("imm ");
+        }
+        this.text.convention(row.convention);
         this.name(row.binding);
         this.text.out.text(": ");
         this.text.type(row.type);
@@ -277,12 +271,6 @@ export class Code {
     // Everything of a function after its name. A function of a struct has `self` first.
     routine(this: mut<Code>, routine: Routine, method: Method | null, nested: Capturing | null): void {
         const mark = this.text.names.enter();
-        const generic = routine.generic;
-        if (generic !== null) {
-            this.text.out.text("[");
-            this.parameter(generic);
-            this.text.out.text("]");
-        }
         this.text.out.text("(");
         if (method !== null) {
             this.text.names.receiver(true);
@@ -362,7 +350,7 @@ export class Code {
             const method = this.method(item, position);
             this.labels(method.routine);
             this.text.out.text("def ");
-            this.text.out.text(method.name);
+            identifier(this.text.out, method.name);
             this.routine(method.routine, method, null);
         }
         this.text.out.depth -= 1;
@@ -447,14 +435,20 @@ export class Code {
                 }
             }
         }
-        if (block.count === 0) {
+        let empty = true;
+        for (let position: uint32 = 0; position < block.count; position += 1) {
+            const row = this.tree.statement(block, position);
+            // A local without a value that nothing names is no line.
+            if (is<Variable>(row) && row.value === null && !this.tree.used(row.binding)) {
+                continue;
+            }
+            empty = false;
+            this.text.out.line();
+            this.statement(row);
+        }
+        if (empty) {
             this.text.out.line();
             this.text.out.text("pass");
-        }
-        for (let position: uint32 = 0; position < block.count; position += 1) {
-            this.text.out.line();
-            const row = this.tree.statement(block, position);
-            this.statement(row);
         }
         this.text.names.leave(mark);
         this.text.out.depth -= 1;
@@ -465,6 +459,9 @@ export class Code {
             if (!row.used) {
                 this.text.out.text("_ = ");
             }
+            return this.expression(row.value, choiceStrength);
+        }
+        if (is<Stop>(row)) {
             return this.expression(row.value, choiceStrength);
         }
         if (is<Capturing>(row)) {
@@ -479,12 +476,20 @@ export class Code {
                     this.text.out.text(", ");
                 }
                 const binding = this.tree.bindings.item(row.bindings, i);
-                this.name(binding);
+                if (this.tree.used(binding)) {
+                    this.name(binding);
+                } else {
+                    this.text.out.text("_");
+                }
             }
             this.text.out.text(" = ");
             return this.expression(row.value, choiceStrength);
         }
         if (is<Inferred>(row)) {
+            if (!this.tree.used(row.binding)) {
+                this.text.out.text("_ = ");
+                return this.expression(row.value, choiceStrength);
+            }
             this.text.out.text(row.reference ? "ref " : "var ");
             this.name(row.binding);
             this.text.out.text(" = ");
@@ -504,9 +509,14 @@ export class Code {
         }
         if (is<For>(row)) {
             const mark = this.text.names.enter();
-            this.declare(row.binding);
+            const binding = row.binding;
             this.text.out.text("for ");
-            this.name(row.binding);
+            if (binding === null || !this.tree.used(binding)) {
+                this.text.out.text("_");
+            } else {
+                this.declare(binding);
+                this.name(binding);
+            }
             this.text.out.text(" in ");
             this.expression(row.view, choiceStrength);
             this.text.out.text(":");
@@ -529,6 +539,11 @@ export class Code {
     }
 
     private variable(this: mut<Code>, row: Variable): void {
+        const given = row.value;
+        if (given !== null && !this.tree.used(row.binding)) {
+            this.text.out.text("_ = ");
+            return this.expression(given, choiceStrength);
+        }
         this.text.out.text("var ");
         this.name(row.binding);
         this.text.out.text(": ");
@@ -543,7 +558,6 @@ export class Code {
 
     // The value of `x = x + value`, or null.
     private update(row: Assign): Binary | null {
-        const target = this.tree.expressions.at(row.target);
         const value = this.tree.expressions.at(row.value);
         if (!is<Binary>(value) || !value.operator.updates) {
             return null;
@@ -552,11 +566,7 @@ export class Code {
         if (row.target.same(value.left)) {
             return value;
         }
-        if (!is<Reference>(target)) {
-            return null;
-        }
-        const left = this.tree.expressions.at(value.left);
-        return is<Reference>(left) && left.binding.same(target.binding) ? value : null;
+        return null;
     }
 
     private assign(this: mut<Code>, row: Assign): void {
@@ -589,8 +599,15 @@ export class Code {
         while (true) {
             this.expression(row.test, choiceStrength);
             this.text.out.text(":");
-            this.block(row.yes);
             const no = row.no;
+            if (no === null && row.yes.count === 1) {
+                const action = this.tree.statement(row.yes, 0);
+                if (is<Return>(action) || is<Stop>(action) || (is<Evaluate>(action) && action.used)) {
+                    this.text.out.text(" ");
+                    return this.statement(action);
+                }
+            }
+            this.block(row.yes);
             if (no === null) {
                 return;
             }
@@ -633,7 +650,7 @@ export class Code {
             this.text.out.text("except");
             const mark = this.text.names.enter();
             const error = handler.error;
-            if (error !== null) {
+            if (error !== null && this.tree.used(error)) {
                 this.text.out.text(" ");
                 this.declare(error);
                 this.name(error);

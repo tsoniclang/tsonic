@@ -229,3 +229,20 @@ test("the value is made before its parts are used, and a list lives on in its re
     assert.deepEqual(api.rest(), [2, 4]);
     assert.match(text, /splice\(0, 1\)/);
 });
+
+test("an implicit clone stages the object directly in its return home", async () => {
+    const { api } = await run(`
+        class Item implements Clone {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        function take<T extends Clone>(x: owned<T>): T { return x.clone(); }
+        export function copy(n: int32): int32 {
+            let original = new Item(n);
+            const saved = take(original.clone());
+            original.n += 1;
+            return saved.n * 10 + original.n;
+        }
+    `);
+    assert.equal(api.copy(3), 34);
+});

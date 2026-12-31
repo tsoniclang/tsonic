@@ -1,4 +1,9 @@
-import { OperatorBound } from "../types/formation/bounds.js";
+import { IdList } from "../base/identity/list.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
+import type { Code } from "./part.js";
+import { Occurrences, Specialization } from "./occurrences.js";
+import { sealStructure } from "./structure.js";
+import { StringJoin } from "./witnesses.js";
 import { arithmeticFails } from "../types/builtins/faults.js";
 import { Id } from "../base/identity/id.js";
 import type { Ways } from "../core/bodies/ways.js";
@@ -15,7 +20,7 @@ import {
     Quoted,
     Widen,
 } from "../core/operations/build.js";
-import { Call, CopyTarget, EvaluationTarget } from "../core/operations/call.js";
+import { Call, CopyTarget, EvaluationTarget, RequirementTarget } from "../core/operations/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import { Background, Await, Choose, Leave, ReturnExit, ThrowExit, Yield } from "../core/operations/control.js";
 import { LoopMark, ScopeMark } from "../core/storage/marks.js";
@@ -39,10 +44,10 @@ import { isResult, isTemporary, Slot, type SlotId } from "../core/storage/slot.j
 import { Split } from "../core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../core/operations/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { kindNever, kindTask, kindVoid, kindString } from "../types/domains/domains.js";
+import { kindNever, kindTask, kindVoid, kindUnion } from "../types/domains/domains.js";
 import type { TypeId } from "../types/rows/type-rows.js";
 import { NumericConversion, NumericOperation } from "../types/domains/operators.js";
-import { allOf } from "./kept.js";
+import { allOf } from "./retention/kept.js";
 import { closed } from "./numbers.js";
 import { build, place, test, widen } from "./normalize.js";
 import type { Relocation } from "./relocate.js";
@@ -98,24 +103,22 @@ function readOperand(rows: mut<BodyRows>, call: Call, position: uint32, type: Ty
 
 function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
-    if (is<OperatorBound>(target)) {
-        const left = map.type(target.left);
-        const right = map.type(target.right);
-        const kind = fields.types.kind(left);
-        if (left.same(right) && (kind.numeric() || kind.same(kindString))) {
+    if (is<RequirementTarget>(target)) {
+        const chosen = map.witnesses.at(target);
+        if (is<NumericOperation | StringJoin>(chosen)) {
             const result = op.result;
-            if (result === null) {
-                throw new Error("A scalar operator has a result");
+            if (result === null || op.inputs.count !== 2) {
+                throw new Error("Invalid operands of a primitive requirement");
             }
-            if (kind.same(kindString)) {
+            if (is<StringJoin>(chosen)) {
                 return new Join(result, op.inputs);
             }
-            const operation = NumericOperation.select(target.requirement.operator, fields.types.numericDomain(left));
-            const first = readOperand(rows, op, 0, left);
-            const second = readOperand(rows, op, 1, right);
-            return new Arithmetic(result, operation, first, second, arithmeticFails(operation, null));
+            const signature = map.type(target.signature);
+            const first = readOperand(rows, op, 0, fields.types.parameterType(signature, 0));
+            const second = readOperand(rows, op, 1, fields.types.parameterType(signature, 1));
+            return new Arithmetic(result, chosen, first, second, arithmeticFails(chosen, null));
         }
-        return new Call(output(fields, rows, op.result), map.operator(target), op.inputs);
+        return new Call(output(fields, rows, op.result), chosen, op.inputs);
     }
     if (is<CopyTarget>(target)) {
         const type = map.type(target.type);
@@ -150,6 +153,31 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
     return new Write(rows.places.add(new Place(result, steps, type)), value, null);
 }
 
+function prepared(fields: SharedFields, map: Relocation, op: Borrow | Copy | Move, rows: mut<BodyRows>): Operation {
+    // These are distinct operation payloads. Tsonic needs the arm for
+    // each field read, even though all three use the names result and place.
+    const slot = is<Borrow>(op) ? op.result : is<Copy>(op) ? op.result : op.result;
+    const type = map.view(slot.position);
+    if (type === null) {
+        return is<Borrow>(op) ? new Borrow(op.result, op.place, op.access, map.type(op.view)) : op;
+    }
+    let place = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : op.place;
+    const stored: Place = rows.places.at(place);
+    if (!stored.type.same(type) && !fields.types.kind(type).same(kindUnion)) {
+        let steps = new IdList<Step>();
+        for (let i: uint32 = 0; i < stored.steps.count; i += 1) {
+            steps.append(rows.pool.at(stored.steps, i));
+        }
+        steps.append(rows.steps.add(new ArmStep(type)));
+        const path = rows.pool.run(steps);
+        place = rows.places.add(new Place(stored.root, path, type));
+    }
+    if (is<Borrow>(op)) {
+        return new Borrow(op.result, place, op.access, type);
+    }
+    return is<Copy>(op) ? new Copy(op.result, place) : new Move(op.result, place);
+}
+
 function operation(
     fields: SharedFields,
     map: Relocation,
@@ -161,10 +189,14 @@ function operation(
     if (is<Write>(op)) {
         return new Write(op.place, map.taken(op.value), op.view === null ? null : map.type(op.view));
     }
-    if (is<Borrow>(op)) {
-        return new Borrow(op.result, op.place, op.access, map.type(op.view));
+    if (is<Borrow | Copy | Move>(op)) {
+        return prepared(fields, map, op, rows);
     }
     if (is<Call>(op)) {
+        const applied = map.selected(position);
+        if (applied !== null) {
+            return new Call(output(fields, rows, op.result), applied.target, op.inputs);
+        }
         return call(fields, map, op, rows);
     }
     if (is<Arithmetic>(op)) {
@@ -249,13 +281,22 @@ function operation(
 }
 
 // Keep local ids through substitution. Tidy numbers the remaining rows before verification.
-export function substitute(fields: SharedFields, body: Body, map: Relocation, ways: Ways, selected: mut<Ways>): Body {
+export function substitute(
+    fields: SharedFields,
+    code: Code,
+    map: Relocation,
+    selected: mut<Ways>,
+    stamps: mut<BodyStamps>,
+): Body {
+    const body: borrow<Body> = code.body;
     const rows: borrow<BodyRows> = body.rows;
-    let result = new BodyRows();
+    let result = new BodyRows(stamps.next());
+    const change = new Specialization(fields, map);
+    const ids = new Occurrences(body, result, change);
     result.pool = rows.pool.copy();
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = rows.slots.at(new Id<Slot>(i));
-        result.slots.add(new Slot(slot.role, map.type(slot.type), slot.content, slot.name, slot.scope));
+        result.slots.add(new Slot(slot.role, map.view(i) ?? map.type(slot.type), slot.content, slot.name, slot.scope));
     }
     for (let i: uint32 = 0; i < rows.members.count(); i += 1) {
         const member = rows.members.at(new Id<MemberField>(i));
@@ -283,6 +324,12 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation, wa
         const id = new Id<OperationRow>(i);
         const row = rows.operations.at(id);
         const own = operation(fields, map, row.operation, result, i);
+        if (is<Call>(own) && own.result !== null) {
+            const selectedCall = map.selected(i);
+            if (selectedCall !== null && selectedCall.widen !== null) {
+                kept.widen(id, selectedCall.widen);
+            }
+        }
         // A generic payload read can close to a view of several arms.
         // Its place now names the actual storage, its result the view.
         const read = is<Borrow>(own) ? own.place : is<Copy>(own) ? own.place : is<Move>(own) ? own.place : null;
@@ -296,7 +343,10 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation, wa
         if (is<Background>(own) && !fields.types.kind(result.slots.at(own.value).type).same(kindTask)) {
             kept.drop(id);
         }
-        result.operations.add(new OperationRow(row.origin, own));
+        const written = result.record(new OperationRow(row.origin, own), ids.link(id, 0));
+        if (!written.same(id)) {
+            throw new Error("Substitution changed the operation position");
+        }
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) {
         result.scopes.add(new ScopeMark());
@@ -307,6 +357,7 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation, wa
     const given = body.result;
     const type = given === null ? null : map.type(given.type);
     const value = given === null || type === null || absent(fields, type) ? null : new Result(type, given.content);
-    kept.project(ways, selected);
-    return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept);
+    kept.project(code.ways, selected);
+    sealStructure(ids, result);
+    return withoutIdleRows(new Body(move(result), body.inputs, body.captures, value, body.root), kept, stamps);
 }

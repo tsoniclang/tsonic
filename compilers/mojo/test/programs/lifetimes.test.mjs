@@ -13,7 +13,8 @@ const { combinations, compareCombinations, compareImmediateClear, compareStoredT
     await fromHost("cases/generated/combinations");
 const { runSet } = await fromHost("cases/generated/run");
 
-const { limits } = await fromHost("cases/read");
+const { build, outcomeOf } = await fromHost("cases/current");
+const { limits, projectOf } = await fromHost("cases/read");
 
 function dequeProgram(text) {
     const facts = { fails: false, thread: "any", requires: "nothing", inputs: [] };
@@ -24,7 +25,6 @@ function dequeProgram(text) {
         text: "export declare class Deque<T>",
         facts: { category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] },
         members: [
-            { id: "boundary#Deque.items", text: "private items: T[];", facts: {} },
             { id: "boundary#Deque.constructor", text: "constructor();", facts },
             {
                 id: "boundary#Deque.push",
@@ -38,23 +38,37 @@ function dequeProgram(text) {
             },
         ],
     };
-    const { outcome, program } = engine().prepare({
-        modules: [
-            { instance: "app", module: "entry", logical: "entry.ts", path: "entry.ts", text, bytes: Buffer.from(text) },
-        ],
-        roots: [["app", "entry"]],
-        library: true,
-        libraries: [{ instance: "app", module: "boundary", native: "Deque", content: "1", items: [item] }],
-        maps: [],
-        limits,
-    });
-    assert.ok(program, JSON.stringify(outcome));
+    const checked = api.checkSource(
+        build(
+            api,
+            projectOf({
+                ambient: { app: ["lang:all"], native: ["lang:all"] },
+                modules: [
+                    {
+                        instance: "app",
+                        module: "entry",
+                        logical: "entry.ts",
+                        path: "entry.ts",
+                        text,
+                        bytes: Buffer.from(text),
+                    },
+                ],
+                roots: [["app", "entry"]],
+                library: true,
+                libraries: [{ instance: "native", module: "boundary", native: "Deque", content: "1", items: [item] }],
+                maps: [["app", "boundary", ["native", "boundary"]]],
+                limits,
+            }),
+        ),
+    );
+    const program = checked.assembly;
+    assert.ok(program, JSON.stringify(outcomeOf(api, checked)));
     const options = api.createOptions();
     api.selectEntry(
         options,
-        api.programEntries(program).findIndex(row => row.name === "run"),
+        api.programEntries(program.program).findIndex(row => row.name === "run"),
     );
-    linkBoundary(program, options);
+    linkBoundary(program.program, options);
     return api.emitMojo(program, options);
 }
 
@@ -88,7 +102,7 @@ export function run(task: owned<Task<void>>): void {
     ],
 ]) {
     test("a native deque cannot end " + name, () => {
-        const text = 'import { Deque } from "./boundary";\n' + source;
+        const text = 'import { Deque } from "boundary";\n' + source;
         const { project, diagnostic } = dequeProgram(text);
         assert.equal(project, null);
         assert.equal(diagnostic?.code, "MOJO_LINK", diagnostic?.message);
@@ -112,9 +126,34 @@ export async function run(early: boolean): Task<int32> {
                 { call: "run", with: [false], gives: 9 },
             ],
         },
+        {
+            name: "a finally local belongs to every emitted exit",
+            source: `class Guard {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+async function make(): Task<int32> { return 9; }
+export async function run(early: boolean): Task<int32> {
+    let result: int32 = 0;
+    const task = make();
+    try {
+        result = await move(task);
+    } finally {
+        if (!early) {
+            let g = new Guard(2);
+            result += g.n;
+        }
+    }
+    return result;
+}`,
+            calls: [
+                { call: "run", with: [true], gives: 9 },
+                { call: "run", with: [false], gives: 11 },
+            ],
+        },
     ];
     const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+    assert.deepEqual(counts, { programs: 2, refused: 0, calls: 4 });
 });
 
 test("storage replacement through a mutable input frees the previous list", async () => {

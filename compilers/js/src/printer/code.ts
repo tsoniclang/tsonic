@@ -41,27 +41,26 @@ import type { Run } from "../tree/run.js";
 import {
     Break,
     Caught,
+    ArrayPattern,
     Constant,
     Continue,
     DoWhile,
     Evaluate,
     type Finalized,
     ForOf,
-    Group,
+    type Group,
     If,
     Protect,
     Raise,
     Repeat,
     Return,
     Switch,
-    Tail,
     Variable,
     type Statement,
 } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
-import { Kept, Repeats } from "./repeats.js";
 import { leftStrength, objectStrength, rightStrength, strength } from "./strength.js";
 import { deprecation, memberName, quote } from "./words.js";
 import { Writer } from "./writer.js";
@@ -74,7 +73,6 @@ export class Code {
     // The unfinished left operands of all open expressions, outermost first.
     private spine: IdList<Expression>;
     private wrapped: Uint32Vector;
-    private repeats: Repeats;
 
     constructor(tree: Tree) {
         this.tree = tree;
@@ -82,7 +80,6 @@ export class Code {
         this.out = new Writer(tree.home);
         this.spine = new IdList<Expression>();
         this.wrapped = new Uint32Vector(0xffff_ffff);
-        this.repeats = new Repeats();
     }
 
     declare(this: mut<Code>, binding: Id<Binding>): void {
@@ -339,13 +336,8 @@ export class Code {
     }
 
     private suspend(this: mut<Code>, row: YieldValue): void {
-        this.out.text("yield");
-        const value = row.value;
-        if (value === null) {
-            return;
-        }
-        this.out.text(" ");
-        this.expression(value, assignmentStrength);
+        this.out.text("yield ");
+        this.expression(row.value, assignmentStrength);
     }
 
     private intrinsic(this: mut<Code>, row: Intrinsic): void {
@@ -369,18 +361,12 @@ export class Code {
     }
 
     private object(this: mut<Code>, row: ObjectBuild): void {
-        const prototype = row.prototypeOf;
-        if (row.fields.count === 0 && prototype === null) {
+        if (row.fields.count === 0) {
             return this.out.text("{}");
         }
         this.out.text("{ ");
-        if (prototype !== null) {
-            this.out.text("__proto__: Object.getPrototypeOf(");
-            this.expression(prototype, assignmentStrength);
-            this.out.text(")");
-        }
         for (let position: uint32 = 0; position < row.fields.count; position += 1) {
-            if (position !== 0 || prototype !== null) {
+            if (position !== 0) {
                 this.out.text(", ");
             }
             const field = this.tree.fields.at(this.tree.fields.item(row.fields, position));
@@ -521,6 +507,11 @@ export class Code {
             const row = this.tree.statement(block, position);
             if (is<Constant>(row)) {
                 this.declare(row.binding);
+            } else if (is<ArrayPattern>(row)) {
+                for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
+                    const binding = this.tree.bindings.item(row.bindings, i);
+                    this.declare(binding);
+                }
             } else if (is<Variable>(row)) {
                 this.declare(row.binding);
             }
@@ -541,6 +532,9 @@ export class Code {
         }
         if (is<Constant>(row)) {
             return this.constant(row.binding, row.value);
+        }
+        if (is<ArrayPattern>(row)) {
+            return this.arrayPattern(row);
         }
         if (is<Variable>(row)) {
             return this.variable(row);
@@ -575,48 +569,7 @@ export class Code {
         if (is<Protect>(row)) {
             return this.protect(row);
         }
-        if (is<Group>(row)) {
-            return this.group(row);
-        }
-        this.tail(id);
-    }
-
-    // The statement and the others after it, from kept texts where there are some.
-    private tail(this: mut<Code>, first: Id<Statement>): void {
-        let id = first;
-        while (true) {
-            const known = this.repeats.text(id, this.out.depth);
-            if (known !== null) {
-                this.out.repeat(known.text, known.rows);
-                id = known.rest;
-                continue;
-            }
-            const row = this.tree.statementAt(id);
-            if (!is<Tail>(row)) {
-                return this.statement(id);
-            }
-            this.shared(id, row);
-            id = row.rest;
-        }
-    }
-
-    // The statement of a `Tail`, and the line break after it.
-    private shared(this: mut<Code>, id: Id<Statement>, row: Tail): void {
-        const again = this.repeats.again(id, this.out.depth) && !this.out.copies;
-        const before = this.out.row;
-        if (again) {
-            this.out.record();
-        }
-        this.statement(row.statement);
-        this.out.line();
-        if (!again) {
-            return;
-        }
-        const text = this.out.recorded();
-        if (text === null) {
-            return;
-        }
-        this.repeats.keep(id, new Kept(text, this.out.row - before, 1, row.rest));
+        this.group(row);
     }
 
     constant(this: mut<Code>, binding: Id<Binding>, value: Id<Expression>): void {
@@ -627,10 +580,27 @@ export class Code {
         this.out.text(";");
     }
 
+    private arrayPattern(this: mut<Code>, row: ArrayPattern): void {
+        this.out.text("const [");
+        for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
+            if (i !== 0) {
+                this.out.text(", ");
+            }
+            if (row.rest && i + 1 === row.bindings.count) {
+                this.out.text("...");
+            }
+            const binding = this.tree.bindings.item(row.bindings, i);
+            this.name(binding);
+        }
+        this.out.text("] = ");
+        this.expression(row.value, assignmentStrength);
+        this.out.text(";");
+    }
+
     private variable(this: mut<Code>, row: Variable): void {
-        this.out.text("let ");
-        this.name(row.binding);
         const value = row.value;
+        this.out.text(value !== null && this.tree.neverAssigned(row.binding) ? "const " : "let ");
+        this.name(row.binding);
         if (value !== null) {
             this.out.text(" = ");
             this.expression(value, assignmentStrength);
@@ -669,7 +639,7 @@ export class Code {
         this.out.text(": ");
     }
 
-    // A prepared test needs a block inside its else. All these scopes end together.
+    // Only the last in a run of labels has a body.
     private cases(this: mut<Code>, row: Switch): void {
         this.out.text("switch (");
         this.expression(row.value, sequenceStrength);
@@ -681,11 +651,11 @@ export class Code {
             this.out.line();
             this.out.text("case ");
             this.expression(arm.key, sequenceStrength);
-            this.out.text(": ");
-            this.block(arm.body);
-            const last = arm.body.count === 0 ? null : this.tree.statement(arm.body, arm.body.count - 1);
-            if (last === null || !is<Return | Raise | Continue>(last)) {
-                this.out.text(" break;");
+            this.out.text(":");
+            const body = arm.body;
+            if (body !== null) {
+                this.out.text(" ");
+                this.caseBody(body, true);
             }
             const next = arm.next;
             if (next === null) {
@@ -697,9 +667,26 @@ export class Code {
         if (otherwise !== null) {
             this.out.line();
             this.out.text("default: ");
-            this.block(otherwise);
+            this.caseBody(otherwise, false);
         }
         this.out.close();
+    }
+
+    private caseBody(this: mut<Code>, body: Block, stop: boolean): void {
+        const last = body.count === 0 ? null : this.tree.statement(body, body.count - 1);
+        if (last !== null && is<Return | Raise | Continue | Break>(last)) {
+            if (body.count === 1) {
+                const id = this.tree.identity(body, 0);
+                this.statement(id);
+            } else {
+                this.block(body);
+            }
+            return;
+        }
+        this.block(body);
+        if (stop) {
+            this.out.text(" break;");
+        }
     }
 
     private branch(this: mut<Code>, first: If): void {
@@ -754,24 +741,9 @@ export class Code {
         this.marked(row.label);
         const test = row.test;
         const step = row.step;
-        const index = row.index;
-        if (index !== null) {
-            const mark = this.names.enter();
-            this.declare(index);
-            this.out.text("for (let ");
-            this.name(index);
-            this.out.text(" = 0; ");
-            if (test !== null) {
-                this.expression(test, sequenceStrength);
-            }
-            this.out.text("; ");
-            this.name(index);
-            this.out.text("++) ");
-            this.block(row.body);
-            this.names.leave(mark);
-            return;
-        }
-        if (step === null) {
+        const initial = row.initial;
+        const mark = this.names.enter();
+        if (step === null && initial === null) {
             this.out.text("while (");
             if (test === null) {
                 this.out.text("true");
@@ -779,15 +751,32 @@ export class Code {
                 this.expression(test, sequenceStrength);
             }
         } else {
-            this.out.text("for (; ");
+            this.out.text("for (");
+            if (initial !== null) {
+                this.declare(initial.binding);
+                this.out.text("let ");
+                this.name(initial.binding);
+                const value = initial.value;
+                if (value !== null) {
+                    this.out.text(" = ");
+                    this.expression(value, assignmentStrength);
+                }
+            }
+            this.out.text("; ");
             if (test !== null) {
                 this.expression(test, sequenceStrength);
             }
             this.out.text("; ");
-            this.expression(step, sequenceStrength);
+            if (step !== null) {
+                this.expression(step, sequenceStrength);
+            } else if (initial !== null) {
+                this.name(initial.binding);
+                this.out.text("++");
+            }
         }
         this.out.text(") ");
         this.block(row.body);
+        this.names.leave(mark);
     }
 
     private doWhile(this: mut<Code>, row: DoWhile): void {

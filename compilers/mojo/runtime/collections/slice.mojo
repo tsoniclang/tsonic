@@ -108,7 +108,9 @@ def secondpart[T: AnyType, mutable: Bool, //, O: Origin[mut=mutable]](view: Span
     return view[Int(at):]
 
 
-def exchangeat[T: Movable](view: Span[T, Change], first: UInt32, second: UInt32, place: StaticString) raises Failure:
+def exchangeat[T: Movable, //, O: MutOrigin](
+    view: Span[T, O], first: UInt32, second: UInt32, place: StaticString,
+) raises Failure:
     if Int(first) >= len(view) or Int(second) >= len(view):
         raise bounds(place)
     if first != second:

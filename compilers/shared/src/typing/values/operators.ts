@@ -1,3 +1,5 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
+import { WrappingOperator } from "../../names/declarations/core.js";
 import { shiftLimit } from "../rows/bounds.js";
 import { issueBODY03 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
@@ -52,12 +54,12 @@ import {
     opSubtract,
     shift,
 } from "../../syntax/tokens/operators.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { NumericBits } from "../../platform/bits.js";
-import { Kind, kindNever, kindUInt32, numeric } from "../../types/domains/domains.js";
+import { Kind, kindApplication, kindVariable, kindNever, kindUInt32, numeric } from "../../types/domains/domains.js";
 import { arithmeticFails } from "../../types/builtins/faults.js";
-import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { OpenOperation, type SelectedOperation } from "../../types/builtins/open-numbers.js";
+import { OpenOperation, ScalarSet, shifts, type SelectedOperation } from "../../types/builtins/open-numbers.js";
 import {
     NumericOperation,
     type Relation,
@@ -157,23 +159,24 @@ export function orderedRelation(operator: NumericOperator): Relation | null {
 }
 
 // What stands behind the operator: a count for a shift and for the power of an integer, otherwise a value of the same type.
-export function secondType(types: Types, operator: NumericOperator, first: TypeId): TypeId {
+export function secondType(context: Context, operator: NumericOperator, first: TypeId): TypeId {
+    const types = context.headers.types();
     if (shift(operator)) {
         return types.existingPrimitive(kindUInt32);
     }
     if (!operator.same(opPower)) {
         return first;
     }
-    const set = types.numbers(first);
+    const set = numericChoices(types, context.declared(first), false);
     return set !== null && set.first(false) !== null ? first : types.existingPrimitive(kindUInt32);
 }
 
 export class ArithmeticRequest implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly operator: NumericOperator;
+    readonly operator: NumericOperator | WrappingOperator;
     readonly expected: Expectation;
 
-    constructor(node: NodeId, operator: NumericOperator, expected: Expectation) {
+    constructor(node: NodeId, operator: NumericOperator | WrappingOperator, expected: Expectation) {
         this.node = node;
         this.operator = operator;
         this.expected = expected;
@@ -188,19 +191,56 @@ export function shiftInRange(
     right: ExpressionId,
 ): Finding | null {
     const count = rows.known.constant(rows.expressions, right);
-    return shiftLimit(context.bindings.syntax(), context.headers.types(), site, operation, count);
+    if (!shifts(operation)) {
+        return null;
+    }
+    const domains = is<OpenOperation>(operation)
+        ? numericChoices(context.headers.types(), context.declared(operation.type), false)
+        : ScalarSet.of(operation.domain);
+    return domains === null ? null : shiftLimit(context.bindings.syntax(), site, domains, count);
 }
 
 // Whether the operation can fail with what is known about its operands. A value of a type parameter is never known.
-export function canFail(types: Types, operation: SelectedOperation, right: NumericBits | null): boolean {
+export function canFail(context: Context, operation: SelectedOperation, right: NumericBits | null): boolean {
     if (is<NumericOperation>(operation)) {
         return arithmeticFails(operation, right);
     }
-    const set = types.numbers(operation.type);
+    const set = numericChoices(context.headers.types(), context.declared(operation.type), false);
     if (set === null) {
         throw new Error("Expected numeric types");
     }
     return operation.fails(set, right);
+}
+
+function boundSymbol(operator: NumericOperator): string | null {
+    if (operator.same(opAdd)) {
+        return "+";
+    }
+    if (operator.same(opSubtract)) {
+        return "-";
+    }
+    if (operator.same(opMultiply)) {
+        return "*";
+    }
+    if (operator.same(opDivide)) {
+        return "/";
+    }
+    return operator.same(opRemainder) ? "%" : null;
+}
+
+function missingBound(name: string, operator: NumericOperator, symbol: string, parameter: boolean): string {
+    let text = createText();
+    appendText(text, name);
+    appendText(text, " has no ");
+    appendText(text, symbol);
+    if (parameter) {
+        appendText(text, ". Add the bound ");
+        appendText(text, operator.label);
+        appendText(text, ".");
+    } else {
+        appendText(text, ". No bound here promises one.");
+    }
+    return finishText(text);
 }
 
 export function arithmetic(
@@ -213,49 +253,70 @@ export function arithmetic(
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const first = types.kind(left.type);
-    const operator = request.operator;
+    const requested = request.operator;
+    const operator = is<WrappingOperator>(requested) ? requested.operator : requested;
+    const integers = is<WrappingOperator>(requested) || integerOnly(operator);
     let type = left.type;
     if (first.same(kindNever)) {
         if (right !== null && !shift(operator) && !operator.same(opPower)) {
             type = right.type;
         }
         const expected = request.expected;
-        if (types.numbers(type) === null && expected !== null && !comparison(operator)) {
+        if (
+            numericChoices(types, context.declared(type), false) === null &&
+            expected !== null &&
+            !comparison(operator)
+        ) {
             type = expected;
         }
     }
-    const set = types.numbers(type);
-    const wrong = set === null || !integerOnly(operator) ? null : set.first(false);
+    const set = numericChoices(types, context.declared(type), false);
+    const wrong = set === null || !integers ? null : set.first(false);
     if (set === null || wrong !== null) {
-        const expected = integerOnly(operator) ? "Integer" : "Numeric";
+        if (!is<WrappingOperator>(requested) && (first.same(kindVariable) || first.same(kindApplication))) {
+            const symbol = boundSymbol(operator);
+            if (symbol !== null) {
+                const actual = term(context, left.type);
+                const reason = missingBound(actual.text, operator, symbol, first.same(kindVariable));
+                reports.report(
+                    Finding.advised(
+                        new Advice(issueBODY03.diagnostic, "Numeric", actual, reason),
+                        syntax.span(left.node),
+                        null,
+                    ),
+                );
+                return null;
+            }
+        }
+        const expected = integers ? "Integer" : "Numeric";
         const actual =
-            wrong !== null && types.openNumbers(left.type) !== null
+            wrong !== null && numericChoices(types, context.declared(left.type), true) !== null
                 ? types.existingPrimitive(new Kind(wrong))
                 : left.type;
-        reports.report(operandMismatch(context, syntax.child(request.node, 0), actual, expected, null));
+        reports.report(operandMismatch(context, left.node, actual, expected, null));
         return null;
     }
     // The exponent of an integer is a count and that of a float is a float, so the bound has to be one or the other.
     if (operator.same(opPower) && set.first(false) !== null && set.first(true) !== null) {
-        const site = syntax.span(syntax.child(request.node, 0));
+        const site = syntax.span(left.node);
         reports.report(
             Finding.advised(new Advice(issueBODY03.diagnostic, "Integer", term(context, type), mixedPower), site, null),
         );
         return null;
     }
     if (right !== null && !types.kind(right.type).same(kindNever)) {
-        const required = secondType(types, operator, type);
+        const required = secondType(context, operator, type);
         if (!right.type.same(required)) {
-            const firstSite = syntax.child(request.node, 0);
-            reports.report(
-                operandMismatch(context, syntax.child(request.node, 1), right.type, term(context, required), firstSite),
-            );
+            const firstSite = left.node;
+            reports.report(operandMismatch(context, right.node, right.type, term(context, required), firstSite));
             return null;
         }
     }
     const domain = numeric(types.kind(type));
     if (domain === null) {
-        return new OpenOperation(operator, type);
+        return new OpenOperation(requested, type);
     }
-    return NumericOperation.select(operator, domain);
+    return is<WrappingOperator>(requested)
+        ? NumericOperation.wrapping(requested, domain)
+        : NumericOperation.select(operator, domain);
 }

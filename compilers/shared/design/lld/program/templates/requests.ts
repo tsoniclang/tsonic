@@ -4,9 +4,8 @@
  */
 
 import { design } from "../../design.js";
-import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
+import type { BodyOutput } from "../applications/translation.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type InstanceId, type InstanceKey } from "../../core/storage/key.js";
@@ -65,11 +64,12 @@ export class Origin implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Reborrow the same output for operand formation and storage, also for a fragment reduced to a literal. */
     lower(
         headers: mut<Headers>,
         demand: mut<Demand>,
         outer: TypedRows,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         design();
@@ -91,7 +91,9 @@ export class AppliedOperand implements ImplicitlyCopyable {
     readonly root: InstanceId;
     readonly application: Applied;
 
-    constructor(site: NodeId, root: InstanceId, application: Applied) {
+    /** [lld] The projected term for this input, absent for an ordinary text request. */
+    readonly term: TypeId | null;
+    constructor(site: NodeId, root: InstanceId, application: Applied, term: TypeId | null) {
         design();
     }
 }
@@ -108,7 +110,14 @@ export class AppliedRequests {
         design();
     }
 
-    add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
+    add(
+        this: mut<AppliedRequests>,
+        group: mut<Demand>,
+        owner: Applied,
+        node: NodeId,
+        type: TypeId,
+        term: TypeId | null,
+    ): void {
         design();
     }
 }

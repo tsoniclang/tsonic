@@ -1,0 +1,74 @@
+/** [lld]
+ * Owns: The variable of a choice, its common mode and the value of each arm.
+ * Excludes: The test of a choice and the order of its events.
+ */
+
+import { design } from "../../../design.js";
+import type { BindingRef, ExpressionRef, StatementRef } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { Use } from "@program/targets/control/events";
+import type { PassingMode } from "@types/rows/type-rows";
+import type { Block } from "../../tree/block.js";
+import type { Frame } from "../frame/frame.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Reading } from "../frame/source.js";
+
+/** [lld] The mode that both arms can give. A place that can change and one that is only read join as a read. */
+export function joinAccess(yes: Use, no: Use): PassingMode {
+    design();
+}
+
+/** [lld] Declare the variable of the choice in the type of the whole expression and the common mode. A choice without a value has none. Where an arm waits, it is a Keep at the start of the step, because Mojo cannot see that every way into the rest has filled it. */
+export function joinPlace(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    access: PassingMode,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Whether a branch of this expression or switch waits, so that the step comes back into it. */
+export function pauses(frame: Frame, id: ExpressionRef | StatementRef): boolean {
+    design();
+}
+
+/** [lld] The variable of one choice, its expression and the common mode of its arms. */
+export class Join {
+    readonly target: ExpressionId | null;
+    /** [lld] Whether the target is a Keep. */
+    readonly kept: boolean;
+    readonly expression: ExpressionRef;
+    readonly access: PassingMode;
+    constructor(target: ExpressionId | null, kept: boolean, expression: ExpressionRef, access: PassingMode) {
+        design();
+    }
+    /** [lld] Store the value of one arm. */
+    give(frame: mut<Frame>, value: ExpressionId): void {
+        design();
+    }
+    /** [lld] The value behind the join: the variable, or the content that leaves the Keep. */
+    result(frame: mut<Frame>): ExpressionId | null {
+        design();
+    }
+}
+
+/** [lld] The arm without a value. Mojo asks for the end of the empty optional. */
+export function afterEmpty(frame: mut<Frame>, value: ExpressionId, body: Block): Block {
+    design();
+}
+
+/** [lld] Convert the value of one arm from its delivered type to the type of the whole expression and assign it to the variable. */
+export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use, value: ExpressionId): void {
+    design();
+}
+
+/** [lld] The local without a name of the source whose only arm this use moves out, also behind a cast. */
+export function movedArm(reading: Reading, use: Use): BindingRef | null {
+    design();
+}
+
+/** [lld] One way of the choice has moved the value out of an Optional with a planned release. The other way ends the empty one first. Nothing changes for a local of the source, a loan or a Keep. */
+export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef | null, other: Block): Block {
+    design();
+}

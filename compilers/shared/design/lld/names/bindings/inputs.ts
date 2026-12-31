@@ -1,5 +1,8 @@
 /** [lld]
+ * The enclosing static parameter determines the requested domain even for a computed expression.
  * Data and work: Bind type parameters, static inputs, origin names and wildcard sites
+ * Record a type application in an argument alongside its formal for delayed classification.
+ * Reuse staticInput once the formal is resolved. An explicit extent needs no formal.
  * Excludes: evaluating an extent
  */
 
@@ -88,7 +91,20 @@ export class Inputs {
         design();
     }
 
+    // Preserve holes for signature formation separately from pattern wildcards.
+    markHole(this: mut<Inputs>, site: NodeId): void {
+        design();
+    }
+
+    hole(site: NodeId): boolean {
+        design();
+    }
+
     wildcard(site: NodeId): NodeId | null {
+        design();
+    }
+
+    application(this: mut<Inputs>, site: NodeId, binder: NodeId): void {
         design();
     }
 

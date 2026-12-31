@@ -29,11 +29,12 @@ function compatible(text: string): boolean {
     return parts.len() === 3 || different;
 }
 
-// Cargo has applied workspace inheritance before these checks.
-export function mismatch(folder: string, files: mut<Set<string>>): string | null {
+// Cargo has applied workspace inheritance before these checks. The caller names the command that adds the runtime.
+export function mismatch(folder: string, add: string, files: mut<Set<string>>): string | null {
     const fields = manifest(folder);
     if (!fields[0].isEmpty()) {
-        return "For a new application run cargo init --bin --name app. Cannot read Cargo.toml. " + fields[0];
+        const start = "Run cargo init --bin --name app for an application or cargo init --lib for a library.";
+        return `${start} Cannot read Cargo.toml. ${fields[0]}`;
     }
     if (fields.len() > 5) {
         files.insert(fields[5]);
@@ -44,31 +45,34 @@ export function mismatch(folder: string, files: mut<Set<string>>): string | null
     if (!compatible(fields[2])) {
         return `Cargo.toml declares rust-version "${fields[2]}". Set rust-version = "${pinned}" or later.`;
     }
-    const add = "Run cargo add --path node_modules/@tsonic/rust/runtime.";
     if (fields[3] !== "tsonic_runtime") {
-        return "Cargo.toml needs the installed runtime. " + add;
+        return `Cargo.toml needs the installed runtime. Run ${add}.`;
     }
     if (fields[4] !== version()) {
-        return (
-            `Installed runtime version "${fields[4]}" differs from ${version()}. Install @tsonic/rust@${version()}. ` +
-            add
-        );
+        const found = `Installed runtime version "${fields[4]}" differs from ${version()}.`;
+        return `${found} Install @tsonic/rust@${version()}. Run ${add}.`;
     }
     return null;
 }
 
 // Toolchains can differ by working directory. Crate inspection also needs Rustdoc.
 export class Tools {
-    private compilers: Set<string>;
+    // The report of the compiler for each working folder.
+    private compilers: Map<string, string>;
     private projects: Set<string>;
 
     constructor() {
-        this.compilers = new Set<string>();
+        this.compilers = new Map<string, string>();
         this.projects = new Set<string>();
     }
 
+    /** The report of the compiler for a folder that was checked. Folders with one report share their standard library. */
+    compiler(folder: string): string {
+        return this.compilers.get(folder) ?? folder;
+    }
+
     missing(this: mut<Tools>, folder: string, project: boolean): string | null {
-        if (!this.compilers.contains(folder)) {
+        if (!this.compilers.containsKey(folder)) {
             const report = toolVersion(folder, "rustc");
             const words = report.split(" ");
             if (words.len() < 2 || words[0] !== "rustc" || words[1].isEmpty() || !compatible(words[1].split("-")[0])) {
@@ -78,7 +82,7 @@ export class Tools {
             if (toolVersion(folder, "cargo").isEmpty()) {
                 return `Cannot run cargo. Run rustup toolchain install ${pinned} and check PATH.`;
             }
-            this.compilers.insert(folder);
+            this.compilers.set(folder, report);
         }
         if (project && !this.projects.contains(folder)) {
             if (toolVersion(folder, "rustdoc").isEmpty()) {

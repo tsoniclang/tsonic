@@ -1,4 +1,4 @@
-import { type RuntimeRole, roleTaskBackground, roleSimdLoad, roleSimdGather } from "@source/facts";
+import { type RuntimeRole, roleTaskBackground, roleTaskSuspend, roleSimdLoad, roleSimdGather } from "@source/facts";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
@@ -39,10 +39,10 @@ import {
 import type { Link } from "../frame/link.js";
 import { emptyArray, emptyList } from "../values/array.js";
 import { TruthLiteral } from "../../tree/literal.js";
-import { runtimeBackground, runtimeGatherLanes, runtimeLoadLanes } from "../../runtime/catalog.js";
+import { runtimeBackground, runtimeSuspend, runtimeGatherLanes, runtimeLoadLanes } from "../../runtime/catalog.js";
 
 function stored(link: mut<Link>, target: ExpressionId, value: ExpressionId): Block {
-    const write = link.tree.expressions.add(new Assign(target, value));
+    const write = link.tree.addExpression(new Assign(target, value));
     let statements = new IdList<Statement>();
     statements.append(link.tree.addStatement(new Evaluate(write)));
     const body = link.tree.block(statements);
@@ -105,7 +105,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     }
     let self: ExpressionId | null = null;
     if (placed) {
-        self = link.tree.expressions.add(new Element(inputs.at(0), inputs.at(1)));
+        self = link.tree.addExpression(new Element(inputs.at(0), inputs.at(1)));
     } else if (method) {
         self = inputs.at(0);
     }
@@ -226,7 +226,7 @@ function fieldValue(
 ): ExpressionId {
     const fixed = field.fixed;
     if (fixed !== null) {
-        return link.tree.expressions.add(fixed);
+        return link.tree.addExpression(fixed);
     }
     const own = member(link.tree, value, field.name);
     const type = typeOf(types, shape, field.name);
@@ -247,7 +247,7 @@ function whenPresent(
     const none = nothing(link.tree);
     const test = binary(link.tree, operatorNotEqual, own, none);
     const place = member(link.tree, target, field.name);
-    const write = link.tree.expressions.add(new Assign(place, given));
+    const write = link.tree.addExpression(new Assign(place, given));
     let statements = new IdList<Statement>();
     statements.append(link.tree.addStatement(new Evaluate(write)));
     const block = link.tree.block(statements);
@@ -317,13 +317,31 @@ function startBackground(link: mut<Link>, types: Closed): Routine {
     let inputs = new IdList<Expression>();
     inputs.append(parameter(link, parameters));
     inputs.append(nothing(link.tree));
-    inputs.append(link.taskFrame(types.program, types.layout.selection.driver.frame));
+    inputs.append(link.driverFunction(types.program, types.layout.selection.facts.driver.frame));
     inputs.append(parameter(link, parameters));
-    inputs.append(link.tree.expressions.add(new TruthLiteral(true)));
+    inputs.append(link.tree.addExpression(new TruthLiteral(true)));
     const result = link.invoke(runtimeBackground, inputs);
     const body = returning(link.tree, result);
     const run = link.tree.bindings.run(parameters);
     return new Routine(run, body);
+}
+
+// The package owns registration. Both overloads take the caller executor last.
+function subscription(link: mut<Link>, types: Closed, id: ExternalId): Routine {
+    const count = types.program.external(id).signature.inputs.count;
+    if (count !== 2 && count !== 3) {
+        throw new Error("Invalid task.suspend signature");
+    }
+    let parameters = new IdList<Binding>();
+    let inputs = new IdList<Expression>();
+    inputs.append(parameter(link, parameters));
+    inputs.append(parameter(link, parameters));
+    inputs.append(count === 3 ? parameter(link, parameters) : nothing(link.tree));
+    inputs.append(link.driverFunction(types.program, types.layout.selection.facts.driver.install));
+    inputs.append(parameter(link, parameters));
+    const result = link.invoke(runtimeSuspend, inputs);
+    const body = returning(link.tree, result);
+    return new Routine(link.tree.bindings.run(parameters), body);
 }
 
 // Supply the result shape here so a function value and a direct call
@@ -358,7 +376,9 @@ function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: RuntimeRo
 export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): void {
     const key = types.program.external(id).rules.effects.runtime;
     let routine: Routine;
-    if (key !== null) {
+    if (key !== null && roleTaskSuspend.same(key)) {
+        routine = subscription(link, types, id);
+    } else if (key !== null) {
         routine = roleTaskBackground.same(key) ? startBackground(link, types) : allocate(link, types, id, key);
     } else {
         const row = link.links.functions.at(id);

@@ -26,7 +26,7 @@ public sealed class Fault : Owner
     public uint kind() => category;
     public int? code() => number;
     public string? name() => text;
-    public override void Dispose() { }
+    public void Dispose() { }
 }
 
 public static class Diagnostics

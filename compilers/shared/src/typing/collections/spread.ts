@@ -126,7 +126,7 @@ export class SpreadList implements ImplicitlyCopyable {
         const value: TypedExpression = rows.expressions.at(given);
         const site = context.bindings.syntax().span(value.node);
         const element = this.input.type;
-        if (!supportsCopy(context.headers.types(), element, implicitCopy, reports, site)) {
+        if (!supportsCopy(context.headers.types(), context.declared(element), implicitCopy, reports, site)) {
             const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, element), moveSource);
             if (!reports.stopped()) {
                 reports.report(Finding.advised(detail, site, null));
@@ -136,7 +136,7 @@ export class SpreadList implements ImplicitlyCopyable {
         const grant = Grant.argument(readPassing, this.lent, null);
         const id = shown(context, rows, grant, given, reports);
         const part: TypedExpression = rows.expressions.at(id);
-        return !is<Faulty>(part.meaning) && grant.accepts(context, rows, part, reports) ? id : null;
+        return !is<Faulty>(part.meaning) && grant.accepts(context, rows, id, reports) ? id : null;
     }
 
     // The last value comes first in `given`.

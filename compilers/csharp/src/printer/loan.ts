@@ -6,7 +6,9 @@ import { typeName, type Symbols } from "./types.js";
 export function retainedPlace(symbols: Symbols, value: Reference): string {
     let place = value.constant
         ? `global::Tsonic.Runtime.Loan.Of(static () => ref ${symbols.constants.get(value.slot) ?? `M0.C${value.slot}.Storage`})`
-        : `loan${value.slot}`;
+        : symbols.backing[value.slot].isEmpty()
+          ? `loan${value.slot}`
+          : symbols.backing[value.slot];
     let choice = "";
     for (let i: uint32 = 0; i < value.fields.len(); i += 1) {
         const part = value.fields[i];

@@ -11,7 +11,7 @@ Test the platform comparison in `test/hash.ts` and the state in
 
 ## GPU discovery
 
-Follow common/LLD-language-inputs.md §Target dependencies of shared imports.
+Follow libs/common/design/LLD-language-inputs.md §Target dependencies of shared imports.
 Report zero devices. Every other GPU operation throws before inspecting
 a handle, writing storage or entering a callback. Keep scalar math available.
 
@@ -27,7 +27,7 @@ both ends. Inspect the emitted call. No random source belongs here.
 
 ## Complete messages
 
-Follow common/LLD-crypto.md §9. The three js target files validate
+Follow libs/common/design/LLD-crypto.md §9. The three js target files validate
 the name or limits before calling platform:hash. Keep the public Mac
 export bound to the common keyed class. In digest and mac use
 createHash and createHmac respectively. Update with the selected slice
@@ -47,15 +47,21 @@ the slice conversion and compare the outputs outside the measured calls.
 
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../../../common/design/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection.
+Applications use [`common:threads`](../../../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection. No job runs, so no job can fail without a receiver. On the native targets such a failure ends the process.
 
 ## Scoped work, conditions and storage
 
 Use the bounded inputs in the external contract. The writer refuses a
 reachable start, submit, scope, spawn or join. The provider supplies
 no parallel operations. On the single executing thread, Lock.enter
-returns false on reentry. A WaitSet remembers the first lock. A wait
-with another lock returns false. No other execution could notify a
+throws on reentry before changing the lock. Reuse one private native
+grant per lock and track whether the lock is held. Each successful
+entry gives the caller a new noncopyable Grant tied to the lock. Its
+compiler-invoked drop hook alone releases the native grant. Keep the
+native grant and its release operation private so no earlier caller
+can release the next acquisition. WaitSet.wait lends the native grant
+exclusively by base and key without replacing it. A WaitSet remembers the first lock. A wait with
+another lock returns false. No other execution could notify a
 blocked waiter, so report this at wait with the grant still held.
 Notifications have no current waiter and save no signal.
 
@@ -83,13 +89,17 @@ Observe a failing main after retirement. Timers use Node's one-shot timers
 with the declared reference. Test stale and repeated notifications,
 reentrant stop, synchronous delivery, failed admission and slot retirement.
 
-Claim a vacant key before running its factory. Reject recursive entry.
+Derive the key in the reserve overload from the closed allocation type.
+Only the private binding takes a numeric key. Claim a vacant key before
+running its factory. Reject recursive entry and publication without a claim.
 Release of the unpublished reservation removes its claim for retry.
 Publication keeps the allocation identity. Link thread and executor
 entries in publication order, including nested initializers. On close
 or endthread, close admission first and remove each entry before
 calling its end in reverse publication order. Run all ends and propagate
 the last escaping failure. Closing one executor leaves thread slots live.
+An executor passes itself to each of its jobs. The end of a thread passes
+nothing, because a checked job of a thread never reads that input.
 
 ## Machine boundary
 
@@ -131,7 +141,7 @@ search after each of the three exits.
 
 Read fault facts at delivery from a retained native cause or an existing
 detail. Preserve the raw code and classify it using the numeric table
-in common/LLD-text-and-graphs.md. A message is never a classifier.
+in libs/common/design/LLD-text-and-graphs.md. A message is never a classifier.
 Keep the single delivery flag on the original report. Host handles
 retain their underlying identity on explicit clone.
 

@@ -1,3 +1,4 @@
+import { Host } from "@program/targets/control/bodies";
 import {
     type RuntimeRole,
     roleTaskBackground,
@@ -34,7 +35,6 @@ import {
     type RuntimeFunction,
     runtimeHost,
     runtimeClaim,
-    runtimeSuspend,
     runtimeCopyLanes,
     runtimeStoreLanes,
 } from "../runtime/catalog.js";
@@ -525,6 +525,7 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
 export function needsAdapter(key: RuntimeRole): boolean {
     return (
         roleTaskBackground.same(key) ||
+        roleTaskSuspend.same(key) ||
         roleMemoryList.same(key) ||
         roleMemoryArray.same(key) ||
         roleSimdLoad.same(key) ||
@@ -545,9 +546,6 @@ export function provided(key: RuntimeRole): RuntimeFunction | null {
     }
     if (roleFailureClaim.same(key)) {
         return runtimeClaim;
-    }
-    if (roleTaskSuspend.same(key)) {
-        return runtimeSuspend;
     }
     return null;
 }
@@ -626,9 +624,11 @@ export function selectLinks(
 
 // Reader and backend refusals use the same requesting operation.
 export function providerRefusal(request: JavaScriptRequest, position: uint32, message: string): Refusal {
-    const demand = rowAt(request.selection.demand, request.providerUses.at(position));
-    const issue = request.selection.providerIssue(request.program, demand, message);
+    const demand = rowAt(request.selection.facts.demand, request.providerUses.at(position));
+    const issue = request.selection.facts.providerIssue(request.program, demand, message);
     let refusal = new Refusal(codeProvider, issue.reason, issue.site);
     refusal.related = issue.related;
-    return demand.body === null ? refusal : inBody(request.program, demand.body, refusal);
+    return demand.body === null
+        ? refusal
+        : inBody(request.program, request.selection.body(demand.body, new Host()), refusal);
 }

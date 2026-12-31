@@ -53,13 +53,16 @@ export function schedule(
     for (let i: uint32 = 0; i < order.count(); i += 1) {
         const at = order.at(group === null ? i : order.count() - 1 - i);
         const field = program.field(program.at(fields, at));
-        const end = field.content.owned() && layout.ends(field.type);
+        if (!field.content.owned() || !layout.ends(field.type)) {
+            // Rust drops what stays in the value. It needs no step.
+            continue;
+        }
         const fails = layout.releasing.throws(field.type);
-        const executor = end && layout.releaseExecutor(field.type) !== null;
+        const executor = layout.releaseExecutor(field.type) !== null;
         if (group !== null) {
             const child = layout.releasing.group(field.type);
             const visit = child !== null && child === group;
-            const method = !end ? "native" : visit ? "visit" : fails ? "attempt" : "release";
+            const method = visit ? "visit" : fails ? "attempt" : "release";
             const fieldType = contentType(tree, new Forms(program, layout), field.type, field.content, false);
             if (fieldType === null) {
                 return false;
@@ -68,11 +71,11 @@ export function schedule(
             const action = executor && !visit ? (fails ? "attempt_with" : "release_with") : method;
             const item = job(tree, queue, fieldType, action);
             const name = fieldName(program, layout.fields, type, at);
-            out.append(tree.addStatement(new Defer(name, item)));
-        } else if (end) {
+            out.append(tree.addStatement(new Defer(name, item), 0));
+        } else {
             const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
             out.append(
-                tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor)),
+                tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor), 0),
             );
         }
     }
@@ -82,7 +85,7 @@ export function schedule(
 // An erased environment or interface may require a Step implementation
 // for its payload, even when the concrete owner could descend on its own.
 function erasedOwner(program: Program, layout: Layout, type: TypeId): boolean {
-    const parents = layout.selection.contents.owned();
+    const parents = layout.selection.facts.contents.owned();
     for (let at = parents.first(type.position); at !== 0; at = parents.next(at)) {
         const owner = new Id<TypeRow>(parents.target(at));
         const kind = program.types.kind(owner);

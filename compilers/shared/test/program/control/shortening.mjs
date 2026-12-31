@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { readFileOfCases } from "../../cases/read.mjs";
+import { selection } from "../bodies/readings.mjs";
+import { followCleanup } from "../bodies/execution/selected/cleanup.mjs";
+
+async function example(api, name) {
+    const cases = await readFileOfCases(
+        new URL("../../cases/corpus/", import.meta.url),
+        "failure/releases/remaining-parts",
+    );
+    return selection(api, cases.find(row => row.content.name === name).content, "run");
+}
+
+function statements(api, body) {
+    const sequence = api.textStatement(body, body.root);
+    return sequence.kind.value.children.map(ref => api.textStatement(body, ref));
+}
+
+function action(api, cleanup, key) {
+    const start = cleanup.entries[key.position].start;
+    assert.equal(api.variantStart(start), "StepRef");
+    const ref = start.value;
+    const step = cleanup.generals[ref.plan.position].steps[ref.position];
+    assert.equal(api.variantStep(step), "Action");
+    return step.value;
+}
+
+function invoke(api, body, use) {
+    const row = api.textExpression(body, use.expression);
+    assert.equal(api.variantExpression(row.kind), "Call");
+    const call = row.kind.value;
+    const event = row.events[call.invoke.phase];
+    assert.deepEqual(event.point, call.invoke);
+    assert.ok(event.reachable);
+    assert.equal(api.variantTarget(call.target.target), "MachineTarget");
+    assert.equal(api.variantMachine(call.target.target.value.operation), "ListAction");
+    return { call, outcomes: api.eventAt(event, 0) };
+}
+
+// Direct invocation failure and the failure of a detached interval
+// have different continuations, even at the same point.
+function range(api, body, use, element) {
+    const { call, outcomes } = invoke(api, body, use);
+    assert.equal(outcomes.failed, null);
+    assert.equal(body.signature.fails, true);
+    for (const cleanup of [api.textCleanup(body), api.textFullCleanup(body)]) {
+        const step = action(api, cleanup, outcomes.replacement);
+        assert.equal(api.variantWork(step.work), "EndRange");
+        assert.deepEqual(step.work.value.bounds, call.invoke);
+        assert.deepEqual(step.work.value.source, call.inputs[0].save);
+        assert.deepEqual(step.work.value.element, element);
+        assert.equal(api.variantReason(step.failure.pending.reason), "Raise");
+        assert.equal(api.variantArrival(step.failure.arrival), "Finish");
+    }
+    return outcomes.replacement;
+}
+
+export async function partialConstructor(api) {
+    const selected = await example(api, "a-shortening-in-a-generic-constructor");
+    const construct = api.textBody(selected, "construct", null);
+    const initial = statements(api, construct)[0].kind.value.initial;
+    const constructor = api.textExpression(construct, initial.expression).kind.value.target;
+    assert.equal(constructor.fails, true);
+    const body = api.textInstance(selected, constructor.target.value);
+    const [first, clear] = statements(api, body);
+    const field = first.kind.value.place.place;
+    const b = body.signature.parameters[1];
+    const key = range(api, body, clear.kind.value.value, api.textBinding(body, b.position).type);
+    const cleanup = api.textCleanup(body);
+    const failed = action(api, cleanup, key).failure;
+    for (const failField of [false, true]) {
+        const ended = [];
+        const result = followCleanup(api, cleanup, failed.entry, "range", {
+            end: work => {
+                ended.push(work.value);
+                return failField && ended.length === 1 ? "field" : null;
+            },
+        });
+        assert.equal(result, failField ? "field" : "range");
+        assert.equal(ended.length, 2);
+        assert.deepEqual(ended[0].root, field.root);
+        assert.equal(ended[0].path[0].value.index, 0);
+        assert.deepEqual(ended[1].root.value, b);
+        assert.deepEqual(ended[1].path, []);
+    }
+}
+
+export async function listOperations(api) {
+    const selected = await example(api, "shorten-replace-and-pop-fallible-items");
+    const resize = api.textBody(selected, "resize", null);
+    const seed = resize.signature.parameters[2];
+    range(api, resize, statements(api, resize)[0].kind.value.value, api.textBinding(resize, seed.position).type);
+
+    const set = api.textBody(selected, "set", null);
+    const store = statements(api, set)[0];
+    const replace = api.eventAt(store.events[store.kind.value.replace.phase], 0);
+    const cleanup = api.textCleanup(set);
+    const old = action(api, cleanup, replace.replacement);
+    assert.equal(api.variantWork(old.work), "EndValue");
+    const afterFailure = action(api, cleanup, old.failure.entry);
+    assert.equal(api.variantWork(afterFailure.work), "Install");
+    assert.deepEqual(afterFailure.work.value.entry, replace.replacement);
+    assert.ok(cleanup.entries[replace.replacement.position].install);
+
+    const take = api.textBody(selected, "take", null);
+    const last = statements(api, take)[0].kind.value;
+    const pop = invoke(api, take, last.initial);
+    assert.equal(pop.outcomes.replacement, null);
+    assert.equal(pop.outcomes.failed, null);
+    assert.equal(take.signature.fails, true);
+    const finish = api.textStatement(take, take.root);
+    const outcome = api.eventAt(finish.events[finish.kind.value.fallthrough.phase], 0);
+    const ends = [];
+    followCleanup(api, api.textCleanup(take), outcome.left.value.transfer.entry, null, {
+        end: work => {
+            ends.push(work.value.root.value);
+            return "popped";
+        },
+    });
+    assert.deepEqual(ends, [last.binding]);
+}
+
+export function zeroFill(api) {
+    const source = "export function run(): int32 { const a = new int32[3](); return a[0]; }";
+    const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+    const initial = statements(api, body)[0].kind.value.initial;
+    const fill = api.textExpression(body, initial.expression);
+    assert.equal(api.variantExpression(fill.kind), "Fill");
+    for (const event of fill.events) {
+        const row = api.eventAt(event, 0);
+        assert.equal(row.failed, null);
+        assert.equal(row.replacement, null);
+    }
+}

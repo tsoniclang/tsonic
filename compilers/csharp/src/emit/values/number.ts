@@ -1,9 +1,5 @@
-import type { Shapes } from "../../layout/size.js";
 import { domainBFloat16, domainFloat16, domainInt128, domainUInt128 } from "@names/declarations/standard";
 import { signedInteger } from "@types/domains/numbers";
-import type { Body } from "@core/bodies/body";
-import { Arithmetic, Convert, Unary } from "@core/operations/compute";
-import type { Program } from "@program/rows/program";
 import {
     opAdd,
     opSubtract,
@@ -21,14 +17,121 @@ import {
     opNegate,
     opComplement,
 } from "@syntax/tokens/operators";
-import { convertTruncateOrFault, floating } from "@types/domains/domains";
-import { plainType } from "../../layout/shape.js";
-import { Binary, Cast, Literal, NumericCall, type Operand } from "../../tree/expression.js";
+import { convertTruncateOrFault, conversionRule, floating } from "@types/domains/domains";
+import {
+    Binary,
+    Cast as NativeCast,
+    type Expression,
+    Literal,
+    Reference,
+    Child,
+    Negated,
+    NumericCall,
+} from "../../tree/expression.js";
 import { NumericMethod } from "../../tree/operator.js";
-import { Assign } from "../../tree/statement.js";
-import { operand } from "../slots/operand.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Scalar, Negate, Cast } from "@core/bodies/expressions";
+import { modeWrapping, type NumericOperation } from "@types/domains/operators";
+import type { Use } from "@program/targets/control/events";
 
-function arithmetic(row: Arithmetic): string | null {
+export function binaryNumber(
+    frame: mut<Frame>,
+    source: Source,
+    node: Scalar<Use>,
+    left: uint32,
+    right: uint32 | null,
+): uint32 {
+    return operation(frame, node.operation, left, right);
+}
+
+export function unaryNumber(frame: mut<Frame>, source: Source, node: Negate<Use>, value: uint32): uint32 {
+    return frame.add(new Negated(new Child(value)));
+}
+
+// An unchecked context also reaches expressions in arguments. End it at
+// a value already read, a literal, or a modular operation with isolated inputs.
+function isolate(frame: Frame, index: uint32): boolean {
+    const value: borrow<Expression> = frame.routine.expressions[index];
+    if (is<Binary>(value)) {
+        return !value.modular;
+    }
+    if (is<NativeCast>(value)) {
+        return !value.modular;
+    }
+    return !is<Reference | Literal>(value);
+}
+
+export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
+    const row = node.numeric;
+    if (row === null) {
+        throw new Error("Expected a numeric conversion");
+    }
+    const type = frame.type;
+    const truncate = conversionRule(row.from, row.to).same(convertTruncateOrFault);
+    const modular = row.policy.same(modeWrapping);
+    const operand = modular && isolate(frame, value) ? frame.keep(value) : value;
+    let cast = new NativeCast(type, "", new Child(operand), truncate, modular);
+    if (
+        (type.small() || type.keyword === "float" || type.keyword === "double") &&
+        (row.from.same(domainInt128) || row.from.same(domainUInt128))
+    ) {
+        cast.via = row.from.same(domainInt128) ? "global::System.Int128" : "global::System.UInt128";
+    } else if (type.small()) {
+        cast.via = floating(row.from) ? "double" : signedInteger(row.from) ? "long" : "ulong";
+    } else if (row.from.same(domainBFloat16) || row.from.same(domainFloat16)) {
+        cast.via = "double";
+    }
+    return frame.add(move(cast));
+}
+
+export function operation(frame: mut<Frame>, row: NumericOperation, left: uint32, right: uint32 | null): uint32 {
+    const type = frame.type;
+    const modular = row.policy.same(modeWrapping);
+    if (right === null) {
+        const op = row.operator;
+        if (!op.same(opPositive) && !op.same(opNegate) && !op.same(opComplement)) {
+            throw new Error("Unknown unary numeric operation");
+        }
+        const symbol = op.same(opPositive) ? "+" : op.same(opNegate) ? "-" : "\u007e";
+        const operand = modular && isolate(frame, left) ? frame.keep(left) : left;
+        return frame.add(new NativeCast(type, symbol, new Child(operand), false, modular));
+    }
+    const op = arithmetic(row);
+    if (op !== null) {
+        if (modular) {
+            const keepRight = isolate(frame, right);
+            const first = keepRight || isolate(frame, left) ? frame.keep(left) : left;
+            const second = keepRight ? frame.keep(right) : right;
+            return frame.add(new Binary(new Child(first), op, new Child(second), type, true));
+        }
+        return frame.add(new Binary(new Child(left), op, new Child(right), type, false));
+    }
+    if ((row.operator.same(opDivide) || row.operator.same(opRemainder)) && plainDivisor(frame, row, right)) {
+        const sign = row.operator.same(opDivide) ? "/" : "%";
+        return frame.add(new Binary(new Child(left), sign, new Child(right), type, false));
+    }
+    const method = numericMethod(row);
+    if (method === null) {
+        throw new Error("Unknown binary numeric operation");
+    }
+    return frame.add(new NumericCall(method, type, new Child(left), new Child(right)));
+}
+
+// Only zero and the least value by minus one can fail. The test takes a few more literals for minus one.
+function plainDivisor(frame: Frame, row: NumericOperation, right: uint32): boolean {
+    const value: borrow<Expression> = frame.routine.expressions[right];
+    if (!is<Literal>(value)) {
+        return false;
+    }
+    const bits = value.bits;
+    if (!signedInteger(row.domain)) {
+        return bits.word0 !== 0 || bits.word1 !== 0 || bits.word2 !== 0 || bits.word3 !== 0;
+    }
+    return bits.word3 !== 0 && bits.word3 !== 255 && bits.word3 !== 65535 && bits.word3 !== 4294967295;
+}
+
+function arithmetic(row: NumericOperation): string | null {
     const op = row.operator;
     if (op.same(opAdd)) {
         return "+";
@@ -59,10 +162,12 @@ function arithmetic(row: Arithmetic): string | null {
     return null;
 }
 
-function numericMethod(row: Arithmetic): NumericMethod | null {
+function numericMethod(row: NumericOperation): NumericMethod | null {
     const op = row.operator;
     if (op.same(opPower)) {
-        return new NumericMethod(floating(row.domain) ? "Pow" : "Power");
+        return new NumericMethod(
+            floating(row.domain) ? "Pow" : row.policy.same(modeWrapping) ? "WrappingPower" : "Power",
+        );
     }
     if (op.same(opDivide)) {
         return new NumericMethod("Divide");
@@ -80,93 +185,4 @@ function numericMethod(row: Arithmetic): NumericMethod | null {
         return new NumericMethod("RightLogical");
     }
     return null;
-}
-
-// The CLR traps on signed minimum divided by -1 even in unchecked code.
-// Test the bits in the selected width, including narrow promoted operands.
-function ordinaryDivision(row: Arithmetic, divisor: Operand): boolean {
-    if (!row.operator.same(opDivide) && !row.operator.same(opRemainder)) {
-        return false;
-    }
-    if (floating(row.domain) || !is<Literal>(divisor)) {
-        return false;
-    }
-    const bits = divisor.bits;
-    if ((bits.word0 | bits.word1 | bits.word2 | bits.word3) === 0) {
-        return false;
-    }
-    if (!signedInteger(row.domain)) {
-        return true;
-    }
-    const name = divisor.type.keyword;
-    if (name === "sbyte") {
-        return (bits.word3 & 255) !== 255;
-    }
-    if (name === "short") {
-        return (bits.word3 & 65535) !== 65535;
-    }
-    if (bits.word3 !== 4294967295) {
-        return true;
-    }
-    if (name === "long") {
-        return bits.word2 !== 4294967295;
-    }
-    return divisor.type.wideInteger() && (bits.word0 & bits.word1 & bits.word2) !== 4294967295;
-}
-
-export function binaryNumber(shapes: Shapes, rows: Body, row: Arithmetic): Assign | null {
-    const program: borrow<Program> = shapes.program;
-    const left = operand(shapes, rows, row.left);
-    const right = operand(shapes, rows, row.right);
-    const type = plainType(program.types.kind(rows.slot(row.result).type));
-    if (left === null || right === null || type === null) {
-        return null;
-    }
-    const direct = ordinaryDivision(row, right);
-    const op = direct ? (row.operator.same(opDivide) ? "/" : "%") : arithmetic(row);
-    if (op !== null) {
-        return new Assign(row.result.position, new Binary(move(left), op, move(right), type));
-    }
-    const method = numericMethod(row);
-    if (method === null) {
-        return null;
-    }
-    return new Assign(row.result.position, new NumericCall(method, type, move(left), move(right)));
-}
-
-export function unaryNumber(shapes: Shapes, rows: Body, row: Unary): Assign | null {
-    const program: borrow<Program> = shapes.program;
-    const value = operand(shapes, rows, row.operand);
-    const type = plainType(program.types.kind(rows.slot(row.result).type));
-    if (type === null || value === null) {
-        return null;
-    }
-    const op = row.operator;
-    if (!op.same(opPositive) && !op.same(opNegate) && !op.same(opComplement)) {
-        return null;
-    }
-    const symbol = op.same(opPositive) ? "+" : op.same(opNegate) ? "-" : "~";
-    return new Assign(row.result.position, new Cast(type, symbol, move(value), false));
-}
-
-export function conversion(shapes: Shapes, rows: Body, row: Convert): Assign | null {
-    const program: borrow<Program> = shapes.program;
-    const value = operand(shapes, rows, row.operand);
-    const type = plainType(program.types.kind(rows.slot(row.result).type));
-    if (type === null || value === null) {
-        return null;
-    }
-    const truncate = row.rule.same(convertTruncateOrFault);
-    let cast = new Cast(type, "", move(value), truncate);
-    if (
-        (type.small() || type.keyword === "float" || type.keyword === "double") &&
-        (row.from.same(domainInt128) || row.from.same(domainUInt128))
-    ) {
-        cast.via = row.from.same(domainInt128) ? "global::System.Int128" : "global::System.UInt128";
-    } else if (type.small()) {
-        cast.via = floating(row.from) ? "double" : signedInteger(row.from) ? "long" : "ulong";
-    } else if (row.from.same(domainBFloat16) || row.from.same(domainFloat16)) {
-        cast.via = "double";
-    }
-    return new Assign(row.result.position, move(cast));
 }

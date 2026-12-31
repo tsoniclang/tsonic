@@ -1,3 +1,4 @@
+import type { Quotes } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
@@ -5,7 +6,9 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Block } from "../../core/storage/block.js";
 import { type Body, Result } from "../../core/bodies/body.js";
-import { Builder } from "../../core/bodies/builder.js";
+import { LocalDeclaration, Builder } from "../../core/bodies/builder.js";
+import { type BodyStamp, type Phase, type Point, ProofOnly, type StatementRef } from "../../core/bodies/structure.js";
+import { Occurrences } from "./occurrences.js";
 import type { CopyTarget, EvaluationTarget, Target } from "../../core/operations/call.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Scope } from "../../core/operations/control.js";
@@ -20,7 +23,8 @@ import type {
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Origin, type OriginRole, roleOmitted, roleWritten } from "../../core/storage/origin.js";
-import type { Step } from "../../core/storage/place.js";
+import type { Step, Taken } from "../../core/storage/place.js";
+import { Write } from "../../core/operations/transfer.js";
 import { Slot, type SlotId, SlotName } from "../../core/storage/slot.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -97,10 +101,12 @@ export class Enclosed implements ImplicitlyCopyable {
 }
 
 export class Surroundings {
+    readonly owner: BodyStamp;
     readonly numbers: borrow<Numbers, numbers>;
     readonly inputs: List<Enclosed>;
 
-    constructor(numbers: Numbers, inputs: owned<List<Enclosed>>) {
+    constructor(owner: BodyStamp, numbers: Numbers, inputs: owned<List<Enclosed>>) {
+        this.owner = owner;
         this.numbers = numbers;
         this.inputs = move(inputs);
     }
@@ -109,10 +115,10 @@ export class Surroundings {
 export interface Targets {
     // `made`: the node is `code<F>(…)`.
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
-    // With the first arrow that the call gives to an `ast` parameter.
     copy(type: TypeId): InstanceId | CopyTarget | null;
     resize(list: TypeId): InstanceId | null;
-    call(target: Selected, quotes: NodeId | null): Target;
+    // A call carries the ordered quotation arguments until specialization.
+    call(target: Selected, quotes: Quotes | null): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;
@@ -124,7 +130,6 @@ export interface Targets {
     // How an operation on a value of this type gets the input at this position.
     // The inputs and the result of a function type.
     convertsContract(from: TypeId, to: TypeId): boolean;
-    callableOnce(type: TypeId): boolean;
     input(type: TypeId, position: uint32): Input;
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
@@ -159,6 +164,11 @@ export class Frame {
     private indices: PairIndex;
     private steps: IdList<Step>;
     builder: Builder;
+    occurrences: Occurrences;
+    private loopStatements: List<StatementRef>;
+    private key: ExpressionId | null;
+    private subject: SlotId | null;
+    private constantKey: ConstantId | null;
     // One plus the slot at each typed local. An outer name or an omitted declaration has no slot here.
     private locals: Uint32Vector;
     private captures: PairIndex;
@@ -185,7 +195,12 @@ export class Frame {
         this.around = around;
         this.indices = new PairIndex();
         this.steps = new IdList<Step>();
-        let builder = new Builder();
+        this.occurrences = new Occurrences();
+        this.loopStatements = createList<StatementRef>();
+        this.key = null;
+        this.subject = null;
+        this.constantKey = null;
+        let builder = new Builder(around.owner);
         let locals = new Uint32Vector(0xffff_ffff);
         if (is<TypedBody>(body)) {
             for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
@@ -272,6 +287,41 @@ export class Frame {
         return slot;
     }
 
+    newLoop(this: mut<Frame>): LoopId {
+        const id = this.builder.loop();
+        appendRow(this.loopStatements, this.occurrences.enclosing());
+        return id;
+    }
+
+    loopStatement(loop: LoopId): StatementRef {
+        return rowAt(this.loopStatements, loop.position);
+    }
+
+    retain(this: mut<Frame>, operand: ExpressionId, slot: SlotId): void {
+        if (this.key !== null) {
+            throw new Error("Nested switch operand");
+        }
+        this.key = operand;
+        this.subject = slot;
+    }
+
+    retained(operand: ExpressionId): SlotId | null {
+        const key = this.key;
+        return key !== null && key.same(operand) ? this.subject : null;
+    }
+
+    label(this: mut<Frame>, value: ConstantId): void {
+        this.constantKey = value;
+    }
+
+    release(this: mut<Frame>): ConstantId | null {
+        const value = this.constantKey;
+        this.key = null;
+        this.subject = null;
+        this.constantKey = null;
+        return value;
+    }
+
     loop(): LoopId | null {
         return rowAt(this.blocks, rowCount(this.blocks) - 1).loop;
     }
@@ -298,17 +348,35 @@ export class Frame {
     }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
-        if (id.position < this.locals.count()) {
-            throw new Error("Unexpected order of local declarations");
-        }
         const inner = this.scope();
         const scope = this.naming ?? inner;
         const slot =
             local.name === null
                 ? this.builder.loan(local.type, local.content, inner)
-                : this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable);
+                : this.builder.local(
+                      local.type,
+                      local.content,
+                      new LocalDeclaration(
+                          slotName(local, roleWritten),
+                          scope,
+                          local.mutable,
+                          this.occurrences.enclosing(),
+                      ),
+                  );
+        this.register(id, slot);
+    }
+
+    private register(this: mut<Frame>, id: LocalId, slot: SlotId): void {
+        if (id.position < this.locals.count()) {
+            throw new Error("Unexpected order of local declarations");
+        }
         this.locals.extend(id.position);
         this.locals.append(slot.position + 1);
+    }
+
+    bindPart(this: mut<Frame>, id: LocalId, input: LocalId): void {
+        const slot = this.slot(input);
+        this.register(id, slot);
     }
 
     slot(local: LocalId): SlotId {
@@ -353,7 +421,8 @@ export class Frame {
     }
 
     beginExpression(this: mut<Frame>): void {
-        const scope = this.builder.scope();
+        const parent = this.scope();
+        const scope = this.builder.scope(parent);
         const loop = this.loop();
         this.begin(scope, loop);
     }
@@ -361,7 +430,23 @@ export class Frame {
     endExpression(this: mut<Frame>, origin: Origin): void {
         const scope = this.scope();
         const block = this.end();
-        this.emit(origin, new Scope(scope, block));
+        this.emit(origin, new Scope(scope, block), new ProofOnly());
+    }
+
+    // Only the acquired task or item crosses the expression boundary. If an
+    // end fails before suspension, its enclosing owner still owes that value.
+    endOperand(this: mut<Frame>, origin: Origin, transfer: Point, value: Taken | null): Taken | null {
+        let held: Taken | null = value;
+        if (is<Id<Slot>>(value)) {
+            const outer = rowAt(this.blocks, rowCount(this.blocks) - 2).scope;
+            const type = this.builder.rows.slots.at(value).type;
+            const slot = this.builder.temporary(type, outer);
+            const destination = this.builder.place(slot);
+            this.emitAt(origin, new Write(destination, value, null), transfer);
+            held = slot;
+        }
+        this.endExpression(origin);
+        return held;
     }
 
     temporary(this: mut<Frame>, type: TypeId): SlotId {
@@ -369,9 +454,14 @@ export class Frame {
         return this.builder.temporary(type, scope);
     }
 
-    emit(this: mut<Frame>, origin: Origin, operation: Operation): OperationId {
+    emit(this: mut<Frame>, origin: Origin, operation: Operation, phase: Phase): OperationId {
+        const point = this.builder.point(phase);
+        return this.emitAt(origin, operation, point);
+    }
+
+    emitAt(this: mut<Frame>, origin: Origin, operation: Operation, point: Point): OperationId {
         const index = rowCount(this.blocks) - 1;
-        return this.builder.append(editRow(this.blocks, index).operations, origin, operation);
+        return this.builder.append(editRow(this.blocks, index).operations, origin, operation, point);
     }
 
     begin(this: mut<Frame>, scope: ScopeId, loop: LoopId | null): void {
@@ -394,7 +484,7 @@ export class Frame {
             throw new Error("Unfinished control blocks");
         }
         const root = this.end();
-        const empty = new Builder();
+        const empty = new Builder(this.builder.rows.owner);
         const builder = move(this.builder);
         this.builder = move(empty);
         return move(builder).finish(root, this.result);

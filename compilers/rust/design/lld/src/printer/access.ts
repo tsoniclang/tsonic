@@ -1,0 +1,74 @@
+/** [lld]
+ * Owns: Scope of a borrowed place and the patterns that reach below an arm of a union.
+ * Excludes: Choosing ownership, control flow or evaluation order.
+ */
+
+import { design } from "../../design.js";
+import { type mut, type owned, type uint32 } from "@platform/core";
+import { type Uint32Vector } from "@base/identity/uint32-vector";
+import type { Run } from "../tree/run.js";
+import type { Writer } from "./writer.js";
+import { type Expression, type Part } from "../tree/expression.js";
+import type { Id } from "@base/identity/id";
+import type { HeldPart } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
+
+type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
+
+/** [lld] Prints a place below an arm of a union as one match whose pattern ends at that place. The outer printer supplies the
+ * recursive expression. Used by printer/code for arms, for their fields and for the address of either. */
+export class ArmPrinter {
+    constructor(expression: owned<Print>) {
+        design();
+    }
+
+    /** [lld] Print the place, or a loan of it. Returns false and prints nothing where the place is not below an arm that a
+     * pattern can reach. The caller then prints the row by its own form. */
+    reach(out: mut<Writer>, tree: Tree, id: Id<Expression>, loan: boolean | null): boolean {
+        design();
+    }
+
+    /** [lld] Whether reach would print this place. Asked before a postfix, which needs parentheses around it. */
+    reaches(tree: Tree, id: Id<Expression>): boolean {
+        design();
+    }
+
+    /** [lld] Print the let statement of a held arm: one match whose pattern lends each part under its own name. */
+    held(out: mut<Writer>, tree: Tree, parts: Run<HeldPart>): void {
+        design();
+    }
+
+    /** [lld] Print an arm or a common field as a place. A block and a union of loans have a form without a deeper pattern. */
+    place(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+        design();
+    }
+}
+
+/** [lld] The pattern that ends at one field of a struct. Used below an arm and inside of a value that a constructor assembles. */
+export function fieldPattern(structure: string, name: string, inner: string): string {
+    design();
+}
+
+export function groupElements(out: mut<Writer>, tree: Tree, run: Run<Expression>): Uint32Vector | null {
+    design();
+}
+
+export function groupedElement(
+    out: mut<Writer>,
+    tree: Tree,
+    run: Run<Expression>,
+    groups: Uint32Vector,
+    i: uint32,
+): void {
+    design();
+}
+
+/** [lld] The value of a storage slot which is filled here. The slot itself is not lent. */
+export function presentSlot(out: mut<Writer>, name: string, write: boolean): void {
+    design();
+}
+
+/** [lld] A field of a value that only some ways have assembled, without the outer parentheses. An argument has its own. */
+export function assembledPart(out: mut<Writer>, tree: Tree, row: Part): void {
+    design();
+}

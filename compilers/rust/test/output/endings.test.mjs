@@ -193,7 +193,7 @@ export function main(): void {
     assert.deepEqual(result, { code: 0, output: "0\n2\n4\n3\n1\n", errors: "" });
 });
 
-test("clearing saved shared handlers follows the selected suppliers of their environments", () => {
+test("clearing saved shared handlers passes the failure of their environments on", () => {
     for (const failing of [false, true]) {
         const { project, diagnostic } = emit(`import { Arc } from "common:arc";
 import { Sequence } from "lang:sequences";
@@ -231,7 +231,8 @@ export function run(): void {
             .join("\n");
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
-        assert.equal(method[0].includes("Result<"), failing, method[0]);
-        assert.equal(method[0].includes("return Err(ts0_error)"), failing, method[0]);
+        assert.match(method[0], /Result<[^]*try_release\([^]*_v\d+\?;/);
+        // The saved sequence was never started, so its finally block does not run.
+        runClient(project, "fn main() { library::run().unwrap(); }");
     }
 });

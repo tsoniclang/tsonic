@@ -15,7 +15,7 @@ before(async () => {
 
 const range = count => Array.from({ length: count }, (_, i) => i);
 
-function compile(text, { client = api, native = null, named = [], library = false } = {}) {
+function assemble(text, { client = api, native = null, named = [], library = false } = {}) {
     const project = client.createProject(!library);
     client.limitSource(project, 10, 1000000, 100000, 100);
     client.limitAnalysis(project, 128, 100000000, 1000);
@@ -32,8 +32,12 @@ function compile(text, { client = api, native = null, named = [], library = fals
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]),
         [],
     );
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
-    return result.program;
+    assert.ok(result.assembly, JSON.stringify([result.issue, result.limit]));
+    return result.assembly;
+}
+
+function compile(text, options) {
+    return assemble(text, options).program;
 }
 
 // The number of a body by its name. The arrows are `arrow 1` and so on.
@@ -112,7 +116,7 @@ export function main(): void {
     plain();
 }
 `);
-    const found = reaching(program, api.startsTask(api.callers(program)));
+    const found = reaching(program, api.startsTask(program));
     for (const name of ["step", "load", "start", "drop", "clear", "main"]) {
         assert.ok(found.bodies.includes(name), name);
     }
@@ -152,7 +156,7 @@ export function main(): void {
     drops(b => b);
 }
 `);
-    const found = reaching(program, api.startsTask(api.callers(program)));
+    const found = reaching(program, api.startsTask(program));
     for (const name of ["begins", "busy", "draw", "main"]) {
         assert.ok(found.bodies.includes(name), name);
     }
@@ -174,7 +178,7 @@ export function gives(): (f: (b: boolean) => void) => void { return f => { f(tru
 export function own(): int32 { const f = (n: int32): int32 => n; return f(1); }
 `;
     const program = compile(text, { library: true });
-    const found = reaching(program, api.startsTask(api.callers(program)));
+    const found = reaching(program, api.startsTask(program));
     assert.deepEqual(
         ["given", "gives", "own"].map(name => found.bodies.includes(name)),
         [true, false, false],
@@ -212,7 +216,7 @@ export function count(items: Item[]): uint32 { return items.len(); }
 `,
         { library: true },
     );
-    const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
+    const found = reaching(program, api.usesText(program, "marked"));
     assert.ok(found.bodies.includes("clear"));
     assert.ok(found.bodies.includes("empty"));
     assert.ok(!found.bodies.includes("count"));
@@ -227,7 +231,7 @@ function element(at: uint32): string { return rows[at]; }
 function calls(): string { return direct(); }
 export function main(): void { other(); element(0); calls(); }
 `);
-    const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
+    const found = reaching(program, api.usesText(program, "marked"));
     assert.deepEqual(found.bodies, ["calls", "direct", "element", "main"]);
 });
 
@@ -365,30 +369,30 @@ export async function run(at: owned<uint32>): Task<int32> { return add(points()[
 });
 
 test("a library with only type exports has no native entry", () => {
-    const program = compile("export type Count = uint32;", { library: true });
-    assert.equal(api.selectedEntries(program, null), null);
+    const assembly = assemble("export type Count = uint32;", { library: true });
+    assert.equal(api.selectedEntries(assembly, null), null);
 });
 
 // A library may export distinct instances under one spelling. Exercise every
 // entry separately when those choices cannot form one native boundary.
-function selections(program) {
-    const all = api.selectedEntries(program, null);
+function selections(assembly) {
+    const all = api.selectedEntries(assembly, null);
     if (all !== null) {
         return [all];
     }
-    return range(api.entryCount(program)).map(id => api.selectedEntries(program, id));
+    return range(api.entryCount(assembly.program)).map(id => api.selectedEntries(assembly, id));
 }
 
 test("each overload can be selected by id even when their public names coincide", () => {
-    const program = compile(
+    const assembly = assemble(
         `
 export function pick(n: int32): int32 { return n; }
 export function pick(s: string): string { return s; }
 `,
         { library: true },
     );
-    assert.equal(api.selectedEntries(program, null), null);
-    const entries = selections(program);
+    assert.equal(api.selectedEntries(assembly, null), null);
+    const entries = selections(assembly);
     assert.equal(entries.length, 2);
     for (const entry of entries) {
         assert.ok(entry);
@@ -408,7 +412,7 @@ test("an owner of a list crosses threads only through code outside of the progra
             },
         },
     ];
-    const program = compile(
+    const assembly = assemble(
         `
 import { send } from "./native.js";
 class Inside { n: int32; constructor() { this.n = 1; } }
@@ -421,7 +425,8 @@ export function main(): void {
 `,
         { native, named },
     );
-    const owners = api.owners(program, api.selectedEntries(program, null)),
+    const program = assembly.program;
+    const owners = api.owners(program, api.selectedEntries(assembly, null)),
         types = typesOf(program);
     assert.deepEqual(
         ["Inside", "Outside"].map(name => api.cross(owners, at(types, name))),
@@ -430,7 +435,7 @@ export function main(): void {
 });
 
 test("a function that a library exports can give an owner to another thread", () => {
-    const program = compile(
+    const assembly = assemble(
         `
 class Inside { n: int32; constructor() { this.n = 1; } }
 export class Outside { n: int32; constructor() { this.n = 1; } }
@@ -438,7 +443,8 @@ export function make(): Outside[] { const kept: Inside[] = [new Inside()]; retur
 `,
         { library: true },
     );
-    const owners = api.owners(program, api.selectedEntries(program, null)),
+    const program = assembly.program;
+    const owners = api.owners(program, api.selectedEntries(assembly, null)),
         types = typesOf(program);
     assert.deepEqual(
         ["Inside", "Outside"].map(name => api.cross(owners, at(types, name))),
@@ -447,7 +453,7 @@ export function make(): Outside[] { const kept: Inside[] = [new Inside()]; retur
 });
 
 test("a type is in a group if a value of it can own another one", () => {
-    const program = compile(`
+    const assembly = assemble(`
 class Point { x: int32; constructor() { this.x = 1; } }
 class Node { next: Node[]; constructor() { this.next = []; } }
 class Tree { children: Branch[]; constructor() { this.children = []; } }
@@ -466,7 +472,8 @@ export function main(): void {
     const shape: Shape = new Group();
 }
 `);
-    const selected = api.selectedEntries(program, null),
+    const program = assembly.program;
+    const selected = api.selectedEntries(assembly, null),
         types = typesOf(program),
         group = name => api.releaseGroup(selected, at(types, name));
     for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) {
@@ -531,14 +538,14 @@ export function main(): void {
     assert.equal(requirements, 129);
     assert.equal(
         api.nodeCount(program),
-        api.bodyCount(program) + 2 * api.typeCount(program) + api.rowCounts(program) + requirements + 1,
+        api.bodyCount(program) + 2 * api.typeCount(program) + api.externalRows(program) + requirements + 1,
     );
 });
 
 // Every answer that differs from the second calculation. Each client has its own program of the same case.
 function differences(program, other) {
     const found = [],
-        started = api.startsTask(api.callers(program)),
+        started = api.startsTask(program),
         frames = api.frames(program),
         callees = [];
     for (const body of range(api.bodyCount(program))) {
@@ -603,7 +610,7 @@ export function f(a: int32[]): int32 {
     const program = compile(text, { library: true }),
         other = compile(text, { client: slow, library: true });
     const body = at(bodiesOf(program), "f");
-    assert.equal(api.bodyReaches(api.startsTask(api.callers(program)), body), false);
+    assert.equal(api.bodyReaches(api.startsTask(program), body), false);
     const marks = api.stays(program, body);
     for (const row of range(api.operationCount(program, body))) {
         assert.equal(api.marked(marks, row), false);
@@ -627,18 +634,18 @@ export function run(pid: int32): void { apply(move((): int32 => { ${body} return
     }
 });
 
-function exerciseEntries(program, project, name) {
+function exerciseEntries(assembly, project, name) {
     let chosen;
     try {
-        chosen = selections(program);
+        chosen = selections(assembly);
     } catch (error) {
         if (!["Missing driver executor", "Missing driver start", "Missing driver frame"].includes(error.message)) {
             throw error;
         }
         const checked = withDriver(api, build(api, project), name);
-        return inspectSelection(checked, selections(checked));
+        return inspectSelection(checked.program, selections(checked));
     }
-    inspectSelection(program, chosen);
+    inspectSelection(assembly.program, chosen);
 }
 
 function inspectSelection(program, entries) {
@@ -656,11 +663,12 @@ test("the answers for every program of the corpus are those of a second calculat
             continue;
         }
         const project = projectOf(content);
-        const { program } = api.checkSource(build(api, project));
-        const other = slow.checkSource(build(slow, project)).program;
+        const { assembly } = api.checkSource(build(api, project));
+        const program = assembly.program;
+        const other = slow.checkSource(build(slow, project)).assembly.program;
         assert.ok(program !== null && other !== null, name);
         programs += 1;
-        exerciseEntries(program, project, name);
+        exerciseEntries(assembly, project, name);
         wrong.push(...differences(program, other).map(text => name + ": " + text));
     }
     console.log(`Compared ${programs} accepted programs, ${wrong.length} differences`);
@@ -862,11 +870,11 @@ test("a library slot keeps its external id and its applied signature", () => {
     });
     const result = api.checkSource(build(api, project));
     assert.deepEqual([...result.diagnostics], []);
-    const program = result.program,
+    const program = result.assembly.program,
         type = at(typesOf(program), "Src<string>");
     assert.equal(api.requirement(program, 0, 0), "Src.0");
     assert.equal(api.slotResult(program, type, 0), "string");
     assert.equal(api.mutableReceiver(program, type, 0), true);
 });
 
-outsideSlots(() => api, compile, typesOf, at);
+outsideSlots(() => api, assemble, typesOf, at);

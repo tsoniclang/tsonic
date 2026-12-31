@@ -1,11 +1,12 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { mut } from "@platform/core";
+import { Error, type mut } from "@platform/core";
+import { smallLiteral } from "../../tree/literal.js";
 import { numericType } from "../../layout/shape.js";
 import { concat, decimal } from "../../platform/format.js";
 import { Binary, Builtin, Cast, Method, Minus, Negated, type Expression, TextValue } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Arithmetic, Convert, Unary } from "@core/operations/compute";
+import { modeWrapping, type NumericOperation, type NumericConversion } from "@types/domains/operators";
 import {
     opPower,
     opShiftLeft,
@@ -52,6 +53,7 @@ import {
     rustWrappingAdd,
     rustWrappingSub,
     rustWrappingMul,
+    rustPow,
     rustWrappingPow,
     rustPowf,
     rustWrappingShl,
@@ -63,14 +65,6 @@ import {
     rustCheckedPow,
     rustCheckedMul,
 } from "../../tree/operator.js";
-
-// The target pointer width is 64 bits. Keep the sign in both directions.
-export function fieldWidth(tree: mut<Tree>, value: Id<Expression>, signed: boolean, store: boolean): Id<Expression> {
-    if (store) {
-        return tree.expressions.add(new Cast(value, signed ? "isize" : "usize"));
-    }
-    return tree.expressions.add(new Cast(value, signed ? "i64" : "u64"));
-}
 
 export function relation(which: Relation): BinaryOperator {
     if (which.same(relationLess)) {
@@ -88,9 +82,10 @@ export function relation(which: Relation): BinaryOperator {
     return which.same(relationEqual) ? rustEqual : rustDifferent;
 }
 
-export function arithmetic(row: Arithmetic): BinaryOperator | null {
+export function arithmetic(row: NumericOperation): BinaryOperator | null {
     const op = row.operator;
     const whole = !floating(row.domain);
+    const modular = row.policy.same(modeWrapping);
     if (op.same(opBitAnd)) {
         return rustAnd;
     }
@@ -101,7 +96,7 @@ export function arithmetic(row: Arithmetic): BinaryOperator | null {
         return rustXor;
     }
     if (op.same(opPower)) {
-        return whole ? rustWrappingPow : rustPowf;
+        return whole ? (modular ? rustWrappingPow : rustPow) : rustPowf;
     }
     if (op.same(opShiftLeft)) {
         return rustWrappingShl;
@@ -116,13 +111,13 @@ export function arithmetic(row: Arithmetic): BinaryOperator | null {
         return rustWrappingRem;
     }
     if (op.same(opAdd)) {
-        return whole ? rustWrappingAdd : rustPlus;
+        return modular ? rustWrappingAdd : rustPlus;
     }
     if (op.same(opSubtract)) {
-        return whole ? rustWrappingSub : rustMinus;
+        return modular ? rustWrappingSub : rustMinus;
     }
     if (op.same(opMultiply)) {
-        return whole ? rustWrappingMul : rustTimes;
+        return modular ? rustWrappingMul : rustTimes;
     }
     if (!whole && op.same(opDivide)) {
         return rustDivide;
@@ -136,7 +131,7 @@ export function arithmetic(row: Arithmetic): BinaryOperator | null {
 // The checked body determines whether this operation needs a failure edge.
 export function checked(
     tree: mut<Tree>,
-    row: Arithmetic,
+    row: NumericOperation,
     left: Id<Expression>,
     right: Id<Expression>,
     place: string,
@@ -180,7 +175,7 @@ export function checked(
     return tree.expressions.add(new Builtin(path, inputs, true));
 }
 
-function operationName(row: Arithmetic): string {
+function operationName(row: NumericOperation): string {
     const op = row.operator;
     if (op.same(opRemainder)) {
         return "::remainder";
@@ -211,20 +206,34 @@ function invoke(tree: mut<Tree>, name: string, value: Id<Expression>, place: str
     return tree.expressions.add(new Builtin(name, run, place !== null));
 }
 
-export function single(tree: mut<Tree>, row: Unary, value: Id<Expression>): Id<Expression> {
+export function single(tree: mut<Tree>, row: NumericOperation, value: Id<Expression>): Id<Expression> {
     if (row.operator.same(opPositive)) {
         return value;
     }
     if (!row.operator.same(opNegate)) {
         return tree.expressions.add(new Negated(value));
     }
-    if (floating(row.domain)) {
+    if (row.policy.same(modeWrapping)) {
+        return tree.expressions.add(new Method(value, "wrapping_neg"));
+    }
+    if (floating(row.domain) || signedInteger(row.domain)) {
         return tree.expressions.add(new Minus(value));
     }
-    return tree.expressions.add(new Method(value, "wrapping_neg"));
+    const type = numericType(row.domain);
+    if (type === null) {
+        throw new Error("Expected an unsigned integer type");
+    }
+    const zero = tree.expressions.add(smallLiteral(type, 0));
+    return tree.expressions.add(new Binary(zero, rustMinus, value));
 }
 
-export function convert(tree: mut<Tree>, row: Convert, value: Id<Expression>, place: string): Id<Expression> | null {
+export function convert(
+    tree: mut<Tree>,
+    row: NumericConversion,
+    value: Id<Expression>,
+    place: string,
+    fails: boolean,
+): Id<Expression> | null {
     if (row.from.same(row.to)) {
         return value;
     }
@@ -242,7 +251,7 @@ export function convert(tree: mut<Tree>, row: Convert, value: Id<Expression>, pl
         }
         return invoke(tree, concat(to.name, "::from"), source, null);
     }
-    if (!row.fails) {
+    if (!fails) {
         return tree.expressions.add(new Cast(source, to.name));
     }
     if (!floating(row.from)) {
@@ -255,7 +264,7 @@ export function convert(tree: mut<Tree>, row: Convert, value: Id<Expression>, pl
 // A signed value with a statically valid count. Unsigned domains already use ordinary right shift.
 export function logicalRight(
     tree: mut<Tree>,
-    row: Arithmetic,
+    row: NumericOperation,
     left: Id<Expression>,
     right: Id<Expression>,
 ): Id<Expression> {

@@ -3,10 +3,20 @@
  * In the selected executor graph, connect asynchronous work, retained roots and
  * background transfers to the invocation of both checked frame inputs, poll and end.
  * Use ordinary value edges to callers. Leave wake and callback release independent.
+ * For an invocation of a function value, choose the executor edge once
+ * for propagation and publication. A known local closure invoked through
+ * its directCallOnly binding uses the concrete body, including after
+ * suspension. Every other value call uses its closed callable type, even
+ * with a unique supplier. Keep release and callback obligations separate.
  * For each closed task or sequence type, the release shares the executor demand
  * of its selected producers, including cleanup before the first suspension.
  * Propagate that demand through the owned cleanup parts of containers even
  * without a separate release action. Both advance and cleanup read that node.
+ * After the common nodes, give one node to each demanded constant, in demand
+ * index order. Without a selection use every constant in program order.
+ * Preserve all component, global and operand edges. Translate the original
+ * constant numbers in caller queries through that same index. Unknown native
+ * work only participates in a use query with at least one admitted seed.
  * Excludes: Choosing a native calling convention
  */
 
@@ -73,7 +83,7 @@ export class Invocations {
         design();
     }
 
-    uses(constants: Uint32Vector, externals: Uint32Vector): Reached {
+    uses(constants: Uint32Vector, externals: Uint32Vector, selected: DemandIndex | null): Reached {
         design();
     }
 }

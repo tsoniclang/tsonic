@@ -1,3 +1,7 @@
+import { appendText, createText, finishText } from "../../platform/unicode.js";
+import { modeName } from "../bindings/quoted.js";
+import { Local } from "../../syntax/nodes/statement.js";
+import { localConst } from "../../syntax/tokens/operation-roles.js";
 import type { SlashBinding } from "../bindings/ambient.js";
 import type { Item } from "../../source/items.js";
 import { Member } from "../../syntax/nodes/expression.js";
@@ -120,6 +124,24 @@ export class Bindings {
         const position = this.associations.dependent.lookup(node.position, 2);
         return position === null ? null : new Id<Node>(position);
     }
+    memberPath(node: NodeId): string {
+        let names = new IdList<Node>();
+        let current = node;
+        while (!this.pointed(current)) {
+            const part = this.tree.production(current);
+            if (!is<Member>(part)) {
+                break;
+            }
+            names.append(part.name.of(current));
+            current = part.receiver.of(current);
+        }
+        let text = createText();
+        while (names.count() !== 0) {
+            appendText(text, ".");
+            appendText(text, spelling(this.tree, names.pop()));
+        }
+        return finishText(text);
+    }
     memberUses(): borrow<IdList<Node>> {
         return this.associations.uses;
     }
@@ -208,6 +230,12 @@ export class Bindings {
     hasReferences(): boolean {
         return this.providers.count() !== 0;
     }
+    // Public names can collide with the private spelling of a different type.
+    publishedName(id: DeclarationId): string {
+        const placed = this.tree.items.placed(this.definition(id).position);
+        return placed === null ? spelling(this.tree, this.nameNode(id)) : this.tree.items.at(placed).name;
+    }
+
     importedValue(site: NodeId): ValueBinding | null {
         const value = this.symbols.importedValue(nameId(this.tree, site));
         // Only binds comes here. Follow the declared export through local aliases and re-exports.
@@ -215,13 +243,9 @@ export class Bindings {
         if (source === null) {
             return value;
         }
-        // A reader may give the declaration a private spelling that is also
-        // the published name of a different type. Resolve by definition first.
-        const node = this.definition(source);
-        const placed = this.tree.items.placed(node.position);
-        const name = placed === null ? spelling(this.tree, this.nameNode(source)) : this.tree.items.at(placed).name;
-        const shape = this.tree.items.nativeExport(this.tree.fileOf(node).position, name);
-        return shape === null ? value : new NativeValue(shape);
+        const file = this.tree.fileOf(this.definition(source)).position;
+        const shape = this.tree.items.nativeExport(file, this.publishedName(source));
+        return shape === null ? value : new NativeValue(shape, file);
     }
     nativeReference(id: DeclarationId): NodeId | null {
         const site = this.providers.lookup(id.position, 0);
@@ -465,6 +489,10 @@ export class Bindings {
     ownerOf(node: NodeId): DeclarationId | null {
         return this.rows.owners.at(node);
     }
+    hole(site: NodeId): boolean {
+        return this.rows.inputs.hole(site);
+    }
+
     wildcardOwner(site: NodeId): NodeId | null {
         return this.rows.inputs.wildcard(site);
     }
@@ -524,6 +552,20 @@ export class Bindings {
             return null;
         }
         return this.rows.quoted.signed(this.tree, signature, slot);
+    }
+
+    quotedConstant(node: NodeId): boolean {
+        const data = this.tree.production(node);
+        if (is<Local>(data)) {
+            if (!data.role.same(localConst) || hasParts(this.tree, data.name.of(node))) {
+                return false;
+            }
+        } else if (!is<ModuleConstant>(data) || hasParts(this.tree, data.name.of(node))) {
+            return false;
+        }
+        const head = modeName(this.tree, node);
+        const binding = head === null ? null : this.coreType(head);
+        return binding !== null && binding.isQuotedAccess();
     }
 
     // Whether it is an `ast` parameter. The signature does not have it.

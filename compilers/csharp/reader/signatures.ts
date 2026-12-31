@@ -2,7 +2,7 @@ import { Nulls } from "./packages/attributes";
 import { Scope } from "./find";
 import { Spellings } from "./packages/identity";
 import { iteration } from "./iteration";
-import { providerOwner, valueType } from "./interfaces";
+import { disposes, providerOwner, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Document } from "./packages/document";
 import { Signature, Type, fieldType } from "./packages/signatures";
@@ -133,6 +133,7 @@ export class Parameters {
             if (
                 (token.definition & 3) !== 0 ||
                 token.args.len() !== 0 ||
+                token.value ||
                 !providerOwner(scope.source.doc, token.definition >> 2)
             ) {
                 throw new Error("Expected a local scope owner");
@@ -150,12 +151,19 @@ export class Parameters {
         return true;
     }
 
-    add(this: mut<Parameters>, item: mut<Item>, scope: Scope, type: Type, index: uint32): void {
+    add(
+        this: mut<Parameters>,
+        item: mut<Item>,
+        scope: Scope,
+        type: Type,
+        index: uint32,
+        variableResult: boolean,
+    ): void {
         const source: borrow<Assembly> = scope.source;
         const method = item.link.method;
         const row = parameter(source.doc, method, index + 1);
         const flags: uint32 = row === 0 ? 0 : source.doc.get(8, row, 0);
-        const output = type.reference && (flags & 2) !== 0 && (flags & 1) === 0;
+        const output = outOnly(type, flags);
         const name = row === 0 ? `arg${index}` : source.doc.text(8, row, 2);
         let flagsOfType = annotations(source, method, row);
         if (this.bounded(item, scope, type)) {
@@ -181,7 +189,7 @@ export class Parameters {
             if (name.isEmpty() || name === "returned") {
                 throw new Error("Ambiguous out name");
             }
-            this.variableOut = type.parameter;
+            this.variableOut = type.parameter();
             this.outputs.push(name + ": " + form.text);
             item.link.outputs.push(name);
             item.link.conversions.push("out:" + form.conversion);
@@ -195,18 +203,22 @@ export class Parameters {
             this.vectorInput = true;
         }
         const handle = this.objectInput && !type.reference && type.name === "System.Object";
+        const transfer = !type.reference && (type.variable === "type" || (variableResult && type.parameter()));
         const text = handle
             ? scope.names.local(type.name)
             : part !== null && this.lists
               ? "owned<" + part + "[]>"
               : write
                 ? "mut<" + form.text + ">"
-                : form.text;
+                : transfer || structOwned(source, type)
+                  ? "owned<" + form.text + ">"
+                  : form.text;
         const label = `arg${slot}`;
         this.text.push(label + ": " + text);
         this.forms.push(text);
         item.link.conversions.push(handle ? "handle" : mode + form.conversion);
-        this.labels.push(text.startsWith("owned<") ? "" : label);
+        // A transferred variable can still supply the contents of a result.
+        this.labels.push(text.startsWith("owned<") && !(transfer && variableResult) ? "" : label);
         if (write || text.startsWith("mut<")) {
             const effect = form.conversion === "span" ? "contents" : "replace";
             item.facts.push(new Fact("input", slot, "writes", effect, effect));
@@ -239,7 +251,7 @@ export class Parameters {
     result(item: mut<Item>, type: Type, text: string): string {
         const variable =
             this.outputs.len() === 0
-                ? type.parameter
+                ? type.parameter()
                 : this.outputs.len() === 1 && type.name === "System.Void" && this.variableOut;
         const escape = variable ? "result" : "no";
         let names: string[] = [];
@@ -304,24 +316,64 @@ function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
     if (
         !scope.source.project ||
         type.reference ||
-        type.value ||
         (type.definition & 3) !== 0 ||
         !providerOwner(scope.source.doc, type.definition >> 2)
     ) {
         return annotated(type, true, flags, true, scope.names);
     }
-    if (flags.next() !== 1) {
+    // A struct cannot be null. The compiler records a flag for it only when it has type arguments.
+    const present = (type.value && type.args.len() === 0) || flags.next() === 1 || type.value;
+    if (!present) {
         throw new Error("A provider owner must have a non-null return guarantee");
     }
     let args: string[] = [];
     for (const arg of type.args) {
-        if (!arg.parameter) {
+        if (!arg.parameter()) {
             throw new Error("Expected a provider payload parameter");
         }
         args.push(arg.name);
     }
     const suffix = args.len() === 0 ? "" : "<" + args.join(", ") + ">";
     return new Form(scope.names.local(type.name) + suffix, "owner", false);
+}
+
+// A struct owner that a method takes by value moves into the method.
+function structOwned(source: Assembly, type: Type): boolean {
+    return (
+        source.project &&
+        type.value &&
+        !type.reference &&
+        (type.definition & 3) === 0 &&
+        providerOwner(source.doc, type.definition >> 2)
+    );
+}
+
+function outOnly(type: Type, flags: uint32): boolean {
+    return type.reference && (flags & 3) === 2;
+}
+
+// The result of a void method with a single out parameter is that parameter.
+function returnsVariable(doc: Document, method: uint32, sig: Signature): boolean {
+    if (sig.result.parameter()) {
+        return true;
+    }
+    if (sig.result.name !== "System.Void") {
+        return false;
+    }
+    let found = false;
+    for (let i: uint32 = 0; i < sig.inputs.len(); i += 1) {
+        if (!sig.inputs[i].reference) {
+            continue;
+        }
+        const row = parameter(doc, method, i + 1);
+        if (row !== 0 && outOnly(sig.inputs[i], doc.get(8, row, 0))) {
+            if (found || !sig.inputs[i].parameter()) {
+                return false;
+            }
+            found = true;
+        }
+    }
+    return found;
 }
 
 export function methodItem(
@@ -340,8 +392,9 @@ export function methodItem(
     item.link.defaults = defaults;
     item.rank = defaults === 0 ? 0 : 2;
     const generic = genericParameters(source, method, sig.generic);
+    const variableResult = returnsVariable(source.doc, method, sig);
     for (let i: uint32 = 0; i < sig.inputs.len() - defaults; i += 1) {
-        params.add(item, scope, sig.inputs[i], i);
+        params.add(item, scope, sig.inputs[i], i, variableResult);
     }
     const row = parameter(source.doc, method, 0);
     if (callback(sig.result)) {
@@ -420,18 +473,27 @@ export function methodItem(
     return move(item);
 }
 
+function changesReceiver(source: Assembly, declaring: uint32, method: uint32): boolean {
+    return (
+        valueType(source.doc, declaring) &&
+        !source.attrs.has(declaring * 32 + 3, "System.Runtime.CompilerServices.IsReadOnlyAttribute") &&
+        !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")
+    );
+}
+
+// A method of a disposable struct that is not readonly.
+export function changesOwner(source: Assembly, method: uint32): boolean {
+    const declaring = source.members.parents.get(method) ?? 0;
+    return disposes(source, declaring) && changesReceiver(source, declaring, method);
+}
+
 function receiverOf(item: mut<Item>, scope: Scope, empty: boolean): string {
     const source: borrow<Assembly> = scope.source;
     const method = item.link.method;
     const owner = item.link.owner;
     const declaring = source.members.parents.get(method) ?? 0;
     let receiver = "";
-    if (
-        item.link.instance &&
-        !source.attrs.has(declaring * 32 + 3, "System.Runtime.CompilerServices.IsReadOnlyAttribute") &&
-        valueType(source.doc, declaring) &&
-        !source.attrs.has(method * 32, "System.Runtime.CompilerServices.IsReadOnlyAttribute")
-    ) {
+    if (item.link.instance && changesReceiver(source, declaring, method)) {
         let types: string[] = [];
         const parts = owner.split("\u0060");
         const count: uint32 = parts.len() > 1 ? (parseUint32(parts[1]) ?? 0) : 0;
@@ -497,7 +559,7 @@ export function variadic(source: Assembly, method: uint32, sig: Signature): bool
 function references(link: mut<Link>, type: Type, names: Spellings): void {
     // The CLR can encode a named handle without a TypeDefOrRef token
     // (ELEMENT_TYPE_OBJECT). The projection determines which heads we need.
-    if (type.parameter || type.name === "*") {
+    if (type.parameter() || type.name === "*") {
         return;
     }
     for (const arg of type.args) {

@@ -24,6 +24,7 @@ export class Publication {
     shapes: Projection[];
     inlineTask: boolean;
     readResult: boolean;
+    descriptorResult: boolean;
     fails: boolean;
     waits: boolean;
 
@@ -38,6 +39,8 @@ export class Projection {
     names: string[];
     tags: uint32[];
     absent: boolean;
+    /** [lld] The public conversion has disjoint by-value payloads. */
+    unionPattern: boolean;
     constructor(slot: Transport) {
         design();
     }

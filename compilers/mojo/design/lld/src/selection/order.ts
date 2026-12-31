@@ -1,0 +1,99 @@
+/** [lld]
+ * Owns: One walk over a routine in the order of its source: where owners are declared, used, moved and written, its loops and its jumps.
+ * Excludes: The native storage and the native forms that follow from these answers.
+ * Count a move from a field through its selected arm as a move from the field. Selection consumes the union container on that path.
+ */
+
+import { design } from "../../design.js";
+import type { mut, uint32 } from "@platform/core";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { SelectedBody } from "@program/targets/control/bodies";
+import type { List } from "@platform/list";
+import type { BindingRef, ExpressionRef, StatementRef } from "@core/bodies/structure";
+
+/** [lld] The reachable statements and uses of a body, numbered in the order of the source. */
+export class Order {
+    /** [lld] The last number that was given. */
+    order: uint32;
+    /** [lld] By binding: the number of its declaration, or zero for an input. */
+    declared: Uint32Vector;
+    /** [lld] By binding: the number of the last use of the whole value. */
+    whole: Uint32Vector;
+    /** [lld] By binding: the number of the last store into it, or zero. */
+    refilled: Uint32Vector;
+    /** [lld] The owner of every field that leaves. */
+    moves: Uint32Vector;
+    /** [lld] Four entries for each statement that contains the move of a field: statement, owner, first number of the statement, and one if the statement itself moves it. */
+    sites: Uint32Vector;
+    /** [lld] Three entries for each loop: statement, first and last number. */
+    loops: Uint32Vector;
+    /** [lld] Three entries for each jump: number, target loop, and one for a continue. */
+    jumps: Uint32Vector;
+    /** [lld] Two entries for each move out of an owner or store into it: number and binding. */
+    changes: Uint32Vector;
+    /** [lld] By binding: one if an operand is saved in it. */
+    saved: Uint32Vector;
+    /** [lld] The reachable finalizers. */
+    finalizers: List<StatementRef>;
+    /** [lld] The number of waits so far. */
+    waits: uint32;
+    /** [lld] Two entries for each expression or switch with a wait in a branch: position, and one for an expression. */
+    paused: Uint32Vector;
+    constructor(body: SelectedBody) {
+        design();
+    }
+    /** [lld] Whether a branch of this expression or of this switch waits: the right side of a short circuit, an arm of a conditional or a fallback, and a key or a guard behind the first key. */
+    pauses(id: ExpressionRef | StatementRef): boolean {
+        design();
+    }
+    /** [lld] Call behind the branches of a choice, with the number of waits in front of them. */
+    branched(this: mut<Order>, position: uint32, side: uint32, before: uint32): void {
+        design();
+    }
+    /** [lld] The next number. */
+    next(this: mut<Order>): uint32 {
+        design();
+    }
+    /** [lld] Number the declaration of a binding. Nothing without one. */
+    declare(this: mut<Order>, id: BindingRef | null): void {
+        design();
+    }
+    /** [lld] Number a use of the whole value. */
+    read(this: mut<Order>, id: BindingRef): void {
+        design();
+    }
+    /** [lld] Number a move out of an owner or a store into it. */
+    change(this: mut<Order>, id: BindingRef): void {
+        design();
+    }
+    /** [lld] Note a jump with its own number. `again` is one for a continue. */
+    jump(this: mut<Order>, now: uint32, loop: StatementRef, again: uint32): void {
+        design();
+    }
+    /** [lld] Note a loop when its last part is walked. `from` is its first number. */
+    loop(this: mut<Order>, id: StatementRef, from: uint32): void {
+        design();
+    }
+    /** [lld] Call after each child of a sequence, with the number before it. Keep the child if the first whole use of the object of a constructor lies in it. The outermost child comes last. */
+    passed(this: mut<Order>, id: StatementRef, from: uint32): void {
+        design();
+    }
+    /** [lld] The outermost statement with the first whole use of the object of a constructor, if no statement from there on writes a field. The object is whole before it. */
+    whenWhole(): StatementRef | null {
+        design();
+    }
+    /** [lld] Whether a reachable continue of the source goes to this loop. */
+    continued(loop: StatementRef): boolean {
+        design();
+    }
+}
+
+/** [lld] Walk the body once. */
+export function orderOf(body: SelectedBody): Order {
+    design();
+}
+
+/** [lld] Mark the owners that are left by a jump across loops and that Mojo cannot follow behind these loops: those with a planned release, and those that the crossed loops move or write. Inputs and owners inside of the crossed loops are not marked. */
+export function markJumps(body: SelectedBody, order: Order, release: Uint32Vector, marks: mut<Uint32Vector>): void {
+    design();
+}

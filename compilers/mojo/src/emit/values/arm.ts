@@ -1,8 +1,10 @@
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
-import { type LoanForm, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
-import { absence, armTag, onlyArm, tagged } from "../../layout/union.js";
+import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
+import { absence, armTag, dispatched, onlyArm, tagged } from "../../layout/union.js";
 import {
+    runtimeLendmaybe,
+    runtimeLendmaybebox,
     runtimeArmof,
     runtimeCopymaybe,
     runtimeMaybearm,
@@ -16,7 +18,7 @@ import { Choice } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { type ExpressionId, integer, invoke0, invoke1, method0, reference, typeValue } from "../frame/expression.js";
-import { bare, type Frame } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
@@ -75,13 +77,13 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
 // An owned value of one arm, or of another union, as a value of the union.
 export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, to)) {
-        if (fieldChoice(link, from) || nativeChoice(link, from)) {
+        if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
         return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, false, from, value);
     }
     if (nativeChoice(link, to)) {
-        if (nativeChoice(link, from)) {
+        if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
         return makeChoice(link, to, from, value);
@@ -93,6 +95,9 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         }
         const none = noArm(link);
         return inUnion(link, to, none);
+    }
+    if (narrow !== null && (fieldChoice(link, from) || nativeChoice(link, from))) {
+        return presentChoice(link, from, to, value);
     }
     if (tagged(link.program, from)) {
         const parts = method0(link.tree, value, "open");
@@ -121,7 +126,8 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
     }
     if (narrow !== null) {
         // Mojo makes one conversion from a literal and not two.
-        if (!bare(link, inside)) {
+        const seen = dispatched(link.program.types.kind(from));
+        if (!link.tree.form(inside).contextual && !seen) {
             return inside;
         }
         const union = valueType(link, to);
@@ -145,13 +151,13 @@ export function missingValue(link: mut<Link>, to: TypeId): ExpressionId {
         for (let i: uint32 = 0; i < link.program.types.memberCount(to); i += 1) {
             const arm = link.program.types.member(to, i);
             if (absence(link.program, arm)) {
-                const empty = link.tree.expressions.add(absent);
+                const empty = link.tree.addExpression(absent);
                 return widenValue(link, arm, to, empty);
             }
         }
         throw new Error("Missing absence in a nullable union");
     }
-    const none = onlyArm(link.program, to) !== null ? link.tree.expressions.add(absent) : noArm(link);
+    const none = onlyArm(link.program, to) !== null ? link.tree.addExpression(absent) : noArm(link);
     return inUnion(link, to, none);
 }
 
@@ -165,9 +171,24 @@ export function maybeValue(
 ): ExpressionId {
     if (absence(frame.link.program, to)) {
         frame.statement(new Evaluate(there, false));
-        return frame.link.tree.expressions.add(absent);
+        return frame.link.tree.addExpression(absent);
     }
     const given = someValue(frame.link, from, to, value);
     const missing = missingValue(frame.link, to);
-    return frame.link.tree.expressions.add(new Choice(there, given, missing));
+    return frame.link.tree.addExpression(new Choice(there, given, missing));
+}
+
+export function lentValue(link: mut<Link>, type: TypeId, form: LoanForm, value: ExpressionId): ExpressionId {
+    if (form.same(loanMaybe)) {
+        const arm = onlyArm(link.program, type);
+        if (arm === null || !loanForm(link.program, arm, false).same(loanPointer)) {
+            throw new Error("Expected an arm whose loan is a pointer");
+        }
+        const boxed = link.layout.boxes.has(arm);
+        return runtimeCall(link, boxed ? runtimeLendmaybebox : runtimeLendmaybe, value);
+    }
+    if (form.same(loanUnion) || form.same(loanWide)) {
+        return method0(link.tree, value, "lent");
+    }
+    return value;
 }

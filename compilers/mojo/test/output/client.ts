@@ -74,9 +74,7 @@ import {
 } from "../../src/tree/statement.js";
 import { Tree } from "../../src/tree/tree.js";
 import {
-    MethodType,
     Parameter,
-    SignatureInput,
     type Convention,
     conventionChange,
     conventionOwn,
@@ -262,32 +260,32 @@ export function nameBinding(builder: mut<Builder>, wanted: string | null): uint3
     return builder.tree.bindings.add(new Binding(wanted)).position;
 }
 export function reference(builder: mut<Builder>, id: uint32): uint32 {
-    return builder.tree.expressions.add(new Reference(binding(id))).position;
+    return builder.tree.addExpression(new Reference(binding(id))).position;
 }
 export function intrinsic(builder: mut<Builder>, name: string): uint32 {
-    return builder.tree.expressions.add(intrinsicOf(name)).position;
+    return builder.tree.addExpression(intrinsicOf(name)).position;
 }
 export function text(builder: mut<Builder>, content: string): uint32 {
-    return builder.tree.expressions.add(new TextLiteral(content)).position;
+    return builder.tree.addExpression(new TextLiteral(content)).position;
 }
 export function truth(builder: mut<Builder>, content: boolean): uint32 {
-    return builder.tree.expressions.add(new TruthLiteral(content)).position;
+    return builder.tree.addExpression(new TruthLiteral(content)).position;
 }
 export function integer(builder: mut<Builder>, high: uint32, low: uint32, signed: boolean): uint32 {
-    return builder.tree.expressions.add(new IntegerLiteral(high, low, signed)).position;
+    return builder.tree.addExpression(new IntegerLiteral(high, low, signed)).position;
 }
 export function float(builder: mut<Builder>, high: uint32, low: uint32, single: boolean): uint32 {
-    return builder.tree.expressions.add(new FloatLiteral(high, low, single)).position;
+    return builder.tree.addExpression(new FloatLiteral(high, low, single)).position;
 }
 export function unary(builder: mut<Builder>, operator: string, operand: uint32): uint32 {
-    return builder.tree.expressions.add(new Unary(unaryOperator(operator), expression(operand))).position;
+    return builder.tree.addExpression(new Unary(unaryOperator(operator), expression(operand))).position;
 }
 export function binary(builder: mut<Builder>, operator: string, left: uint32, right: uint32): uint32 {
-    return builder.tree.expressions.add(new Binary(binaryOperator(operator), expression(left), expression(right)))
+    return builder.tree.addExpression(new Binary(binaryOperator(operator), expression(left), expression(right)))
         .position;
 }
 export function choice(builder: mut<Builder>, test: uint32, yes: uint32, no: uint32): uint32 {
-    return builder.tree.expressions.add(new Choice(expression(test), expression(yes), expression(no))).position;
+    return builder.tree.addExpression(new Choice(expression(test), expression(yes), expression(no))).position;
 }
 function takeValues(builder: mut<Builder>): Run<Expression> {
     const run = builder.tree.expressions.run(builder.values);
@@ -296,7 +294,7 @@ function takeValues(builder: mut<Builder>): Run<Expression> {
 }
 export function invoke(builder: mut<Builder>, callee: uint32): uint32 {
     const items = takeValues(builder);
-    return builder.tree.expressions.add(new Invoke(expression(callee), items, false)).position;
+    return builder.tree.addExpression(new Invoke(expression(callee), items, false)).position;
 }
 
 function add(builder: mut<Builder>, row: Statement): uint32 {
@@ -395,31 +393,6 @@ export function startPath(made: Start): string {
 }
 export function startText(made: Start): string {
     return made.file.text;
-}
-
-// A producer constrained by a callable and a nested consumer in its caller.
-export function producer(builder: mut<Builder>, name: uint32, visit: uint32, value: uint32, body: uint32): void {
-    const number = typeOf(builder, "Int32");
-    const result = new Outcome(typeOf(builder, "Bool"), null);
-    const generic = builder.tree.bindings.add(new Binding("Action"));
-    const item = new Parameter(conventionOwn, binding(value), number);
-    let tail = new IdList<Parameter>();
-    tail.append(builder.tree.parameters.add(item));
-    const bound = new MethodType(
-        new SignatureInput(conventionChange, number),
-        builder.tree.parameters.run(tail),
-        result,
-        false,
-    );
-    const none = builder.tree.types.run(new IdList<Type>());
-    const constraint = builder.tree.types.add(new Type(bound, none));
-    const callback = typeFromBinding(builder, generic.position);
-    builder.parameters.append(builder.tree.parameters.add(new Parameter(conventionRead, binding(visit), callback)));
-    const run = builder.tree.parameters.run(builder.parameters);
-    builder.parameters.clear();
-    let routine = new Routine(run, result, block(builder, body), false, null);
-    routine.generic = new Parameter(conventionRead, generic, constraint);
-    builder.tree.items.add(new FunctionItem(binding(name), routine));
 }
 
 export function visitor(builder: mut<Builder>, name: uint32, input: uint32, body: uint32): uint32 {

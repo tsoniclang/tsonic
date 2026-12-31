@@ -1,6 +1,23 @@
 /** [lld]
+ * A header may depend on the selection of a static call before its inputs
+ * close. Return an open term to that header. Evaluate closed uses on the same
+ * work list as other mandatory questions, keeping each dependency site.
+ * Track a pending header once per dependency walk. An intervening constant
+ * starts a new walk. Let a repeated constant report its full path (CONST02).
+ * Track a mandatory open question by expression across walks. On a repeated
+ * question or a cycle of headers within one walk, abandon a speculative step
+ * if possible. Otherwise report KIND01 at the circular requirement.
+ * A prerequisite replaced by a question leaves the path before the question
+ * enters, so the question always schedules its own dependencies.
+ * An optional constant value may be unavailable even with a checked
+ * initializer. A refused initializer with no checked body still blocks
+ * its consumers. Keep its own diagnostic regardless of declaration order.
  * Responsibility: Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate
  *   the original failure
+ * Drain one Calculations queue for header and body uses. Wait for each required signature, then
+ * demand each reached operand in the ordinary order. Resume the exact suspended header or application
+ * after supply. Distinguish an unfinished inferred type, active calculation cycle, effect refusal and
+ * reached fault. Reuse only a completed answer under the same closed inputs and evaluation policy.
  */
 
 import { design } from "../../design.js";
@@ -34,7 +51,10 @@ export class Order {
         design();
     }
 
-    sizes(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+    // [lld] Service only reached dependencies in the projected application.
+    // [lld] No second lexical scan schedules unselected initializer arms.
+    // [lld] A closed scalar request must provide a value or a diagnostic.
+    drain(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         design();
     }
 

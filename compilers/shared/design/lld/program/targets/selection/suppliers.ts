@@ -3,6 +3,7 @@
  * Resolve the selected call's input in the same graph. Read the invoked body from Supplier. Keep the source
  * and separate executor needs for that call and for ending its owned environment.
  * A named function has no environment. An unknown supplier invalidates the whole proof.
+ * Check failure of invoking a retained action and ending its owned captures against closed failure facts. Preserve invocation and capture executor demands separately.
  * Excludes: Launching
  */
 
@@ -14,7 +15,8 @@ import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier } from "./jobs.js";
-import type { Selection } from "./selection.js";
+import type { KernelLinks } from "./kernel-links.js";
+import type { Facts } from "./facts.js";
 
 export class InputSupplier implements ImplicitlyCopyable {
     readonly supplier: Supplier;
@@ -22,13 +24,25 @@ export class InputSupplier implements ImplicitlyCopyable {
     readonly callExecutor: boolean;
     readonly endExecutor: boolean;
 
-    constructor(supplier: Supplier, invocation: uint32, callExecutor: boolean, endExecutor: boolean) {
+    /** [lld] Whether ending the owned captures without invoking this action can fail. */
+    readonly endFails: boolean;
+
+    constructor(
+        supplier: Supplier,
+        invocation: uint32,
+        callExecutor: boolean,
+        endExecutor: boolean,
+        endFails: boolean,
+    ) {
         design();
     }
 }
 
 export class Suppliers {
-    constructor(program: Program, selection: Selection) {
+    /** [lld] Bind fixed kernel suppliers once beside ordinary call suppliers. */
+    readonly kernels: KernelLinks;
+
+    constructor(program: Program, selection: Facts) {
         design();
     }
 
@@ -36,13 +50,18 @@ export class Suppliers {
         design();
     }
 
-    resolve(program: Program, selection: Selection, body: uint32, value: Taken): List<Supplier> | null {
+    resolve(program: Program, selection: Facts, body: uint32, value: Taken): List<Supplier> | null {
         design();
     }
 
+    /** [lld]
+     * Return an empty list for proved absence and null for unknown supply.
+     * A single unresolved alternative makes the entire input unresolved.
+     * Keep operation and capture evidence private to shared.
+     */
     input(
         program: Program,
-        selection: Selection,
+        selection: Facts,
         body: uint32,
         operation: OperationId,
         position: uint32,

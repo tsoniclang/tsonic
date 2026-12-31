@@ -65,6 +65,8 @@ export class Homes {
     derives: Set<string>;
     redirects: Map<string, string>;
     imported: Map<string, string>;
+    /** The rows of `imported` that come from other crates of this command. */
+    taken: Set<string>;
     owners: Map<uint32, string>;
     paths: Map<uint32, string>;
 
@@ -80,6 +82,7 @@ export class Homes {
         this.derives = new Set<string>();
         this.redirects = new Map<string, string>();
         this.imported = new Map<string, string>();
+        this.taken = new Set<string>();
         this.owners = new Map<uint32, string>();
         this.paths = new Map<uint32, string>();
         this.names = new Map<uint32, string>();

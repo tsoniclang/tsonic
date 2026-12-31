@@ -1,3 +1,5 @@
+import type { ScalarSet } from "../../types/builtins/open-numbers.js";
+import { scalarChoices } from "../../types/formation/scalar-choices.js";
 // LLD 5 §9. Enumerate distinct parameter identities, never argument positions.
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -50,8 +52,7 @@ export class Substitutions {
         this.domains = new Uint32Vector(0xffff_ffff);
     }
 
-    private include(this: mut<Substitutions>, types: Types, type: TypeId): void {
-        const set = types.scalars(type);
+    private include(this: mut<Substitutions>, types: Types, type: TypeId, set: ScalarSet | null): void {
         if (set === null) {
             return;
         }
@@ -111,7 +112,8 @@ export class Substitutions {
                 continue;
             }
             const type = rows.expressions.at(id).type;
-            if (!types.open(type) || types.scalars(type) === null) {
+            const set = scalarChoices(types, context.observed(rows, id));
+            if (!types.open(type) || set === null || !types.kind(type).open()) {
                 continue;
             }
             for (let j: uint32 = 0; j < overloads.count(); j += 1) {
@@ -119,7 +121,7 @@ export class Substitutions {
                 if (!scalarInput(context, candidate.declaration, i)) {
                     continue;
                 }
-                this.include(types, type);
+                this.include(types, type, set);
                 break;
             }
         }

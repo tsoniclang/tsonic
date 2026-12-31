@@ -250,7 +250,7 @@ function bytes(types: Types, element: TypeId): boolean {
 
 // Read loans of an inline cell or word must observe changes through other loans.
 // A slice loan already carries its array and bounds.
-export const locations = new NativeSlots(true, false, true, true);
+export const locations = new NativeSlots(true, false, true, true, true);
 
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
     return types.nativeKey(type, mode, locations);

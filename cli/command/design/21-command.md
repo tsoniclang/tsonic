@@ -73,6 +73,8 @@ A limit that was reached has no code. Its first line has the limit, what was in 
 
 For CONST04 the reason after the sentence is the message of the error. Show an empty message as `""`. Show control characters as in an excerpt of a generated text, so that a message stays on one line. The frontend has already bounded the message and chosen the place.
 
+Every other reason is written with its control characters shown in the same way. The condition of an unsafe operation comes from a library, and a finding stays on one line whatever that text contains.
+
 **Codes.** Those of the frontend have their sentences in [the shared compiler](../../../compilers/shared/src/public/messages.ts). Those of a target come from the target with a sentence. The command has these:
 
 | Code | Meaning |
@@ -115,6 +117,10 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
             plan.ts             what is built, and where
+        store/
+            bytes.ts            numbers and texts in the content of an entry
+            place.ts            the folder of the store and the place of an entry
+            store.ts            finding, recording and publishing an entry
         output/
             place.ts            line and column of an offset
             finding.ts          a finding of the command
@@ -150,6 +156,9 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/question` | the package's library status, open names, members, reached library folders and resolved source types | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
 | `project/plan` | the folders, the functions for other callers, private wrapper imports and the source root of each installation | resolving imports |
+| `store/bytes` | the encoding of numbers and texts, a failure for a damaged or missing part | what the content means |
+| `store/place` | `Place` with the names allowed in a path, the nearest `node_modules` of a project folder, removing versions that are not in use | what an entry holds |
+| `store/store` | `Store`: `find` by place and question, `record` the inputs before a tool runs, `keep` its result. `Files` is what it asks of the computer. The one format of the head | starting a tool, the form of a document |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/report` | the lines for a result of the frontend and for findings | what a code means |
@@ -244,7 +253,7 @@ Repeated entries in one module keep their individual export choices.
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
         describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
-        emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
+        emit(this: mut<this>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void;
         setup(): string;
         handbook(): string;                                            // "javascript"
     }
@@ -266,6 +275,12 @@ carries this same value into `describe`. The target reads the plan in `emit`
 and never parses command arguments again. Both modes still validate the entire
 output and report the same refusals.
 
+Pass the accepted check's original `Assembly` to `emit` in both modes. Every
+target calls shared selection with that mutable assembly and its ordered
+choices. Selection allocates fresh stamps from the project's counter. A target
+borrows the immutable program from this assembly after selection, without
+rebuilding the assembly or starting a new counter.
+
 After `configure`, the command decides once whether the package has an entry (section 1). It passes the package's answer to `describe` as the read-only field `Question.library`. This is true exactly when the package has neither `main` nor a function named by the target for platform callers. Only `check` reaches `describe` in that case. Otherwise both commands require emission on success.
 
 An application and a library can both have no open names. The target uses this field to tell whether it needs the prerequisites of emission, without reading the settings again. A library still needs the prerequisites of the names it asks the target to describe.
@@ -286,6 +301,8 @@ Do not collect an implicit list of symbols by service. Bind the application
 entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
+A package that writes nothing, a library without main and without entries, gets no driver modules. It starts nothing, so
+their native files are not asked for either.
 
 **Native bindings.** Supply the target's location key convention once with `target.slots()`
 when setting the native file ending. Return null for one slot per input and none for the result.
@@ -307,6 +324,10 @@ FILE05 before description. This request creates no driver, entry or application 
 In `describe`, `question.sourceType(key)` gives `instance`, `module` and `exported` for the requested binding.
 Pass those fields to `answer.referSource(local, instance, module, exported)` in the native module's description.
 The frontend resolves the export, including re-exports. Duplicate or unknown request keys are target defects.
+The command includes these modules in the first round that asks for a native module, before `describe` answers it, and
+goes through one more round for their own imports. A program without a native import never loads them. The wrappers of the
+driver are included before the first round, because the driver is part of every program.
+
 For example, a reader describing `Get(int*)` can use the wrapper's Pointer even if the application has no
 such import or its dependency resolves to a different installation. Searching for a class or role is ambiguous.
 
@@ -324,7 +345,7 @@ a failed output check prints no success notices. Build instructions use
 A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [The build rules](#7-writing-the-output) govern inspection in both commands. Both use the [shared rules for reusing native inspection documents](../../../compilers/shared/design/hld/writers.md#reusing-native-inspection-documents).
 
 - C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
-- Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
+- Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures from [the store](../../../compilers/shared/design/hld/writers.md#reusing-native-inspection-documents). On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`, and only the store keeps its result. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
 - A type reader can execute package code ([the external declaration rules](../../../docs/language/BOUNDARIES.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
@@ -459,6 +480,7 @@ The package of the command is the instance `project`. One round answers every op
 - **Coverage tests.** Check common and target bodies, two providers on disjoint targets, a re-export, an automatic import, a surviving cycle and one with a missing dependency. Check grouped omissions, a misspelling, a private dependency, an empty set and an application reaching an unavailable module through a library.
 - **Source contracts.** Supply the selected module and any form required for this package intact. The frontend reads [native declarations](../../../docs/handbook/modules/external.md) from each and compares their checked promises. No source directive executes during collection.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. This sorted, unique list includes the names of members declared by source `declare class` contracts as well as names used after a dot. A reader must be able to supply every bound member even if no expression calls it. Discovery works before binding resolution, so this list is a set of candidate names, independent of import aliases. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](../../../docs/guide/frontend.md#answer-requests-for-modules) and computes none. The target can check their native prerequisites together.
+- Each package in the project records whether collection has opened its profile. Register that profile only on the first opening. `Question` takes the root from position zero and lists only opened installed packages in package order, once each. Merely locating a dependency does not open it.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 
@@ -522,10 +544,24 @@ Before creating a library, require a nonempty `plainName` for the command argume
 | a `tsonic.json` with this target | add only a missing `tsconfig.json`. Keep an existing one unchanged and report that it was kept. |
 | a `tsonic.json` without this target | FILE01 at `targets`. The author adds the target there first. |
 
-    { "main": "src/main.ts", "targets": ["js"] }
+    {
+        "main": "src/main.ts",
+        "targets": ["js"],
+        "autoImport": ["lang:defaults", "common:prelude"],
+        "slash": { "module": "common:pattern", "export": "literal" }
+    }
 
     export function main(): void {
     }
+
+A library has `"name": "NAME"` in place of `main`. Both entries of the common
+library stand in the settings, so that `Map`, `Set` and `/[0-9]+/` need no
+import in a new package. The author removes an entry that is not wanted. The
+two entries need `@tsonic/common` as a direct dependency. The setup text of
+each target has the npm lines that install the compiler and this library, and
+`new` prints that text. The command itself knows no name of a library package.
+
+`new` never changes `package.json`.
 
 The shared command writes all three files. The editor chooses files with
 the target suffix before unsuffixed ones, e.g. `"moduleSuffixes": [".js", ""]`.
@@ -633,7 +669,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 The runner in `test/cases/command` uses the [shared adapter](../../../compilers/shared/test/cases/runner.mjs). The fixtures of `command/contract` have one invented target. Every backend builds that command and exercises the same steps. A second group runs `new`, `help`, `check` and `build` with the actual command on packages for the backend. The backend test prepares its platform files before the first command and supplies the invocation and how to run the application.
 
 - Read each case once. Materialize its sources and links in a separate temporary folder. Compare the exit code, ordered output and diagnostics and every required or forbidden path at the indicated step. A comparison of folders includes contents and links.
-- Compare the folder before and after `check` outside the permitted inspection cache. Check the cache separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
+- Compare the folder before and after `check` outside `node_modules/.cache/tsonic` and the work folder of the target. Check the store separately. Repeat with unchanged inputs to prove reuse. Test invalidation, native rejection and failure to start the tool. On an error compare the findings of `check` and `build`. Exercise competing builds, the limits on settings and sources, and a failure and interruption at each write. The harness can affect only the temporary folder. After a failure verify the sources, completeness of the output and the next build.
 - Only the backend knows a platform's launcher, process controls, packages, native files and installation. Its tests of these details use the same case reader where the observations have the same form.
 
 ## 11. Choices

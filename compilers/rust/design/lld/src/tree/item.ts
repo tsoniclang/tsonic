@@ -1,0 +1,373 @@
+/** [lld]
+ * Owns: Items of a module: use, struct, enum, trait, impl, function, constant, static.
+ * Excludes: Source semantics or an executable copy of shared instructions.
+ */
+
+import { design } from "../../design.js";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { Expression, TaskStart } from "./expression.js";
+import type { Block } from "./block.js";
+import type { Run } from "./run.js";
+import type { ArrowForm, Type } from "./type.js";
+import type { Mark } from "./attribute.js";
+import type { Routine } from "./routine.js";
+
+export class Module implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly path: string;
+
+    constructor(name: string, path: string) {
+        design();
+    }
+}
+
+export class Start implements ImplicitlyCopyable {
+    readonly fails: boolean;
+    readonly module: string;
+    readonly name: string;
+
+    constructor(module: string, name: string, fails: boolean) {
+        design();
+    }
+}
+
+export class Gate implements ImplicitlyCopyable {
+    readonly waits: boolean;
+    readonly mode: string;
+    readonly release: uint32;
+    constructor(waits: boolean, mode: string, release: uint32) {
+        design();
+    }
+}
+
+export class Boundary implements ImplicitlyCopyable {
+    readonly gate: Gate;
+    readonly output: Type;
+    readonly changes: boolean;
+    readonly fails: boolean;
+
+    readonly executor: boolean;
+
+    constructor(output: Type, changes: boolean, fails: boolean, gate: Gate, executor: boolean) {
+        design();
+    }
+}
+
+export class Export implements ImplicitlyCopyable {
+    readonly module: string;
+    readonly name: string;
+    readonly alias: string;
+    readonly inputs: Run<Type>;
+    readonly boundary: Boundary | null;
+
+    constructor(module: string, name: string, alias: string, inputs: Run<Type>, boundary: Boundary | null) {
+        design();
+    }
+}
+
+export class Descent implements ImplicitlyCopyable {
+    readonly field: string;
+    readonly children: boolean;
+    readonly actions: Block;
+    readonly fails: boolean;
+    readonly executor: string | null;
+    constructor(field: string, children: boolean, actions: Block, fails: boolean, executor: string | null) {
+        design();
+    }
+}
+
+export class NativeDrop implements ImplicitlyCopyable {
+    readonly actions: Block;
+    constructor(actions: Block) {
+        design();
+    }
+}
+
+export class Cleanup implements ImplicitlyCopyable {
+    group: uint32 | null;
+    /** [lld] A caller that knows the end cannot fail ends the value without a result. */
+    certain: boolean;
+    readonly actions: Block;
+    readonly fails: boolean;
+
+    readonly recursive: boolean;
+    readonly changes: boolean;
+    readonly executor: string | null;
+    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
+        design();
+    }
+}
+
+export class CopyForm implements ImplicitlyCopyable {
+    readonly allowed: boolean;
+    readonly bits: boolean;
+    constructor(allowed: boolean, bits: boolean) {
+        design();
+    }
+}
+
+export class StructForm implements ImplicitlyCopyable {
+    /** [lld] How many lifetimes the struct declares. The rows of its fields name them, see Type.letter. */
+    lifetimes: uint32;
+    readonly copies: CopyForm;
+    readonly identity: boolean;
+    readonly access: uint32 | null;
+    readonly words: uint32 | null;
+    readonly finish: boolean;
+    constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean, words: uint32 | null) {
+        design();
+    }
+}
+
+export class StoredField implements ImplicitlyCopyable {
+    readonly logical: uint32;
+    readonly wrapper: string | null;
+    constructor(logical: uint32, wrapper: string | null) {
+        design();
+    }
+}
+
+export class Packing implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly cap: uint32;
+    readonly outer: uint32;
+    readonly direct: boolean;
+    constructor(first: uint32, cap: uint32, outer: uint32, direct: boolean) {
+        design();
+    }
+}
+
+export class Struct implements ImplicitlyCopyable {
+    packing: Packing | null;
+    readonly name: string;
+    readonly fields: Run<Type>;
+    readonly attributes: Run<Mark> | null;
+    readonly form: StructForm;
+    readonly release: Cleanup | NativeDrop | Descent | null;
+
+    constructor(
+        name: string,
+        fields: Run<Type>,
+        form: StructForm,
+        release: Cleanup | NativeDrop | Descent | null,
+        attributes: Run<Mark> | null,
+    ) {
+        design();
+    }
+}
+
+export class Notice implements ImplicitlyCopyable {
+    readonly subject: string;
+    readonly text: string;
+
+    constructor(subject: string, text: string) {
+        design();
+    }
+}
+
+export class StaticValue implements ImplicitlyCopyable {
+    /** [lld] The home of a constant of one body, always printed. Every other home is a module constant and is printed only when
+     * its name is used. Set by values/constant. */
+    local: boolean;
+    /** [lld] A non-lazy bitwise module constant with no escaping address can be a native const. */
+    readonly constant: boolean;
+    readonly index: uint32;
+    readonly type: Type;
+    readonly value: Id<Expression>;
+    readonly lazy: boolean;
+
+    constructor(index: uint32, type: Type, value: Id<Expression>, lazy: boolean, constant: boolean) {
+        design();
+    }
+}
+
+export class NativeAlias implements ImplicitlyCopyable {
+    lifetime: boolean;
+    scoped: boolean;
+    readonly name: string;
+    readonly path: string;
+    readonly args: Run<Type>;
+    constructor(name: string, path: string, args: Run<Type>) {
+        design();
+    }
+}
+
+export class SliceView implements ImplicitlyCopyable {
+    readonly trait: Trait;
+    readonly slice: Type;
+    constructor(trait: Trait, slice: Type) {
+        design();
+    }
+}
+
+/** [lld] One bound of a promise, on the actual type of the application. */
+export class ThreadCondition implements ImplicitlyCopyable {
+    readonly type: Id<Type>;
+    readonly send: boolean;
+    constructor(type: Id<Type>, send: boolean) {
+        design();
+    }
+}
+
+/** [lld] The implementation of Send or Sync that a class promises for itself. */
+export class ThreadImplementation implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly send: boolean;
+    readonly lifetimes: uint32;
+    readonly conditions: Run<ThreadCondition>;
+    readonly place: string;
+    constructor(name: string, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>, place: string) {
+        design();
+    }
+}
+
+export type Item =
+    | ThreadImplementation
+    | SliceView
+    | NativeAlias
+    | LoanEnum
+    | StaticValue
+    | Notice
+    | Trait
+    | Arrow
+    | Enumeration
+    | Struct
+    | Module
+    | Routine
+    | Start
+    | Export;
+
+export class Variant implements ImplicitlyCopyable {
+    job: uint32 | null;
+    readonly name: string;
+    readonly type: Type;
+
+    readonly release: boolean;
+
+    readonly fails: boolean;
+
+    readonly recursive: boolean;
+    executor: boolean;
+    constructor(name: string, type: Type, release: boolean, fails: boolean, recursive: boolean) {
+        design();
+    }
+}
+
+export class LoanEnum implements ImplicitlyCopyable {
+    lifetime: boolean;
+    readonly name: string;
+    readonly arms: Run<Variant>;
+
+    constructor(name: string, arms: Run<Variant>) {
+        design();
+    }
+}
+
+export class Enumeration implements ImplicitlyCopyable {
+    group: uint32 | null;
+    lifetime: boolean;
+    readonly name: string;
+    readonly arms: Run<Variant>;
+    readonly copies: CopyForm;
+
+    readonly releases: boolean;
+
+    readonly fails: boolean;
+
+    executor: string | null;
+    constructor(name: string, arms: Run<Variant>, copies: CopyForm, releases: boolean, fails: boolean) {
+        design();
+    }
+}
+
+export class Supplier implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly variant: string;
+    readonly form: ArrowForm;
+    readonly count: uint32;
+    constructor(name: string, variant: string, form: ArrowForm, count: uint32) {
+        design();
+    }
+}
+
+export class Arrow implements ImplicitlyCopyable {
+    firstCase: uint32;
+    afterCases: uint32;
+    readonly name: string;
+    readonly inputs: Run<Type>;
+    readonly result: Type;
+
+    readonly form: ArrowForm;
+    readonly suppliers: Run<Supplier>;
+    /** [lld] The first input is the group of a scope, and the captured loans of the closures outlive its region. */
+    scoped: boolean;
+    constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm, suppliers: Run<Supplier>) {
+        design();
+    }
+}
+
+export class TraitCall implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly effect: boolean | TaskStart;
+
+    readonly forwarded: boolean;
+    readonly count: uint32;
+    constructor(path: string, effect: boolean | TaskStart, forwarded: boolean, count: uint32) {
+        design();
+    }
+}
+
+export class TraitMethod implements ImplicitlyCopyable {
+    borrowsSelf: boolean;
+    readonly call: TraitCall | null;
+    readonly inputs: Run<Type>;
+    readonly result: Type;
+    readonly receiver: string;
+
+    readonly plain: boolean;
+    constructor(call: TraitCall | null, inputs: Run<Type>, result: Type, receiver: string, plain: boolean) {
+        design();
+    }
+}
+
+export class TraitEnd implements ImplicitlyCopyable {
+    group: uint32 | null;
+    readonly releases: boolean;
+    readonly fails: boolean;
+    /** [lld] Use a shared release queue for a recursive interface release group. */
+    readonly walk: boolean;
+    /** [lld] Dispatch the concrete member of the same release group. */
+    readonly visit: boolean;
+
+    readonly executor: string | null;
+    forwards: boolean;
+    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: string | null) {
+        design();
+    }
+}
+
+export class Trait implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly concrete: Type | null;
+    readonly methods: Run<TraitMethod>;
+    readonly end: TraitEnd;
+    parents: Run<string> | null;
+
+    send: boolean;
+    sync: boolean;
+    /** [lld] A release implementation for a loan-carrying trait object accepts every object lifetime. */
+    lifetime: boolean;
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
+        design();
+    }
+}
+
+export class PublicName implements ImplicitlyCopyable {
+    readonly target: string;
+    readonly name: string;
+    readonly representation: Type | null;
+    constructor(target: string, name: string, representation: Type | null) {
+        design();
+    }
+}

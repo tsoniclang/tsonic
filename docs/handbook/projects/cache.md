@@ -120,7 +120,7 @@ export class Cache<
 Make `main.ts` the entry file. Tea arrives before rice. A second price for tea changes the saved answer. The third distinct item still replaces tea because the rule is first in, first out. Another cache holds three shelf labels, so it still knows where to find tea.
 
 ```ts {file="main.ts" project="prices" prints="Tea 110\nTea missing\nRice 90\nSample 0\nTea on shelf A\n"}
-import { console } from "js:globals";
+import { console } from "js:console";
 import { Cache } from "./cache.ts";
 
 function show(prices: Cache<int32, 2>, item: string): void {

@@ -1,0 +1,39 @@
+/** [lld]
+ * Owns: Taking a record apart before one of its fields leaves for good, and the variables of the fields that are there on some ways only.
+ * Excludes: The place of the split, which `selection/splits` decides, and pattern declarations.
+ * A consuming receiver with independently guarded fields can also be unpacked. After its last whole use the plan ends the fields separately.
+ */
+
+import { design } from "../../../design.js";
+import type { mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Location } from "@program/targets/control/events";
+import type { ExpressionId } from "../frame/expression.js";
+import type { StatementRef } from "@core/bodies/structure";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+
+/** [lld] Write `var a, b = record^.unpack()` for each record of this statement that Mojo follows, that has the consuming method and no planned whole release, and that is still whole. Give each field to the frame. A field with a flag gets a Keep. */
+export function splitRecords(reading: Reading, frame: mut<Frame>, statement: StatementRef): void {
+    design();
+}
+
+/** [lld] Call once at the start of a routine. For the object of a constructor with a flag on one of its parts, declare a Keep for each field and give the places to the frame. Do nothing when the object has a whole use without a known statement before which it is whole, when a field is a loan or packed, or on a device. */
+export function openParts(reading: Reading, frame: mut<Frame>): void {
+    design();
+}
+
+/** [lld] The Keep of the field that this place names, or null. Stores fill it instead of an assignment. */
+export function partHome(frame: Frame, place: Location | null): ExpressionId | null {
+    design();
+}
+
+/** [lld] The object made from the Keeps of all its fields, for its planned end when the constructor fails. Null for a place without such parts. */
+export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): ExpressionId | null {
+    design();
+}
+
+/** [lld] Call where a constructor ends normally. splitRecords calls it before the statement `Order.whenWhole`. Move each Keep into the field of `self`. */
+export function joinParts(reading: Reading, frame: mut<Frame>): void {
+    design();
+}

@@ -1,100 +1,133 @@
-import type { Id } from "@base/identity/id";
-import type { Slot } from "@core/storage/slot";
-import { kindArray, kindList } from "@types/domains/domains";
+import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
+import { AsyncSequence, SequenceBody, Task, nativeSignal, signalFailed } from "@program/targets/control/bodies";
+import { kindSlice } from "@types/domains/domains";
+import type { ConstantId } from "@core/storage/constant";
+import type { Fault } from "@types/domains/operators";
+import { Address, Builtin, type Expression, Fallible, Method, TextValue } from "../../tree/expression.js";
+import { Hold, Pair } from "../../tree/statement.js";
+import { constant } from "../values/constant.js";
+import { Forms } from "../types/typing.js";
+import { location, readAddress } from "../expressions/places.js";
+import { depart } from "../cleanup/entries.js";
+import { directFinish } from "../cleanup/route.js";
+import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
-import type { Verified } from "@core/bodies/verified";
-import { Bound, through } from "@core/operations/compute";
-import { Split } from "@core/operations/split";
-import type { OperationId } from "@core/operations/operation";
-import { is, type mut } from "@platform/core";
-import type { Program } from "@program/rows/program";
-import { Method, Address, Load, Variable, Builtin, type Expression, TextValue } from "../../tree/expression.js";
-import { Evaluate, Pair } from "../../tree/statement.js";
-import type { Tree } from "../../tree/tree.js";
-import type { Frame } from "../frame/frame.js";
+import { Error, type borrow, is, type mut } from "@platform/core";
+import type { Split } from "@core/bodies/statements";
+import {
+    BoundCheck,
+    type Event,
+    Location,
+    MeasuredLength,
+    type Outcome,
+    Path,
+    Proven,
+    Raise,
+    TestOnly,
+    type Use,
+} from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
-import { operand } from "../slots/operand.js";
 
-// A native input may exceed the language width. Test its length once
-// at the observation, before the u32 value enters the checked body.
-export function countOf(tree: mut<Tree>, value: Id<Expression>): Id<Expression> {
-    let count = new IdList<Expression>();
-    count.append(value);
-    const values = tree.expressions.run(count);
-    return tree.expressions.add(new Builtin("tsonic_runtime::list::count", values, false));
-}
-
-export function bound(
-    tree: mut<Tree>,
-    frame: Frame,
-    program: Program,
-    code: Verified,
-    id: OperationId,
-): Evaluate | null {
-    const operation = code.body.row(id);
-    const row = operation.operation;
-    if (!is<Bound>(row)) {
-        return null;
+export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    if (!event.reachable || !is<BoundCheck>(check)) {
+        return;
     }
-    const index = operand(tree, frame, program, code, row.index);
-    if (index === null) {
-        return null;
+    const forms = new Forms(page.program, page.layout);
+    const key: borrow<Location | ConstantId> = check.index;
+    const index = is<Location>(key) ? location(frame, page, key) : constant(frame.tree, forms, key);
+    const limit: borrow<Location | ConstantId | MeasuredLength> = check.length;
+    let length: ExpressionId | null = null;
+    if (is<MeasuredLength>(limit)) {
+        let sizes = new IdList<Expression>();
+        sizes.append(frame.expression(new Method(base, "len")));
+        const inputs = frame.tree.expressions.run(sizes);
+        const count = frame.expression(new Builtin("tsonic_runtime::list::count", inputs, false));
+        const home = frame.name(limit.binding);
+        frame.statement(new Hold(home, count));
+        length = frame.local(limit.binding);
+    } else if (is<Location>(limit)) {
+        length = location(frame, page, limit);
+    } else {
+        length = constant(frame.tree, forms, limit);
     }
-    const length = operand(tree, frame, program, code, row.length);
-    if (length === null) {
-        return null;
+    if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test)) {
+        const answers = outcomesAt(page.body, event, frame.context);
+        written(frame, page, event, signalFailed, answers.failed);
+        return;
     }
+    const measured = length;
+    if (index === null || measured === null) {
+        throw new Error("Missing Rust bound operand");
+    }
+    const path = check.inclusive ? "tsonic_runtime::slice::split_check" : "tsonic_runtime::slice::check";
     let args = new IdList<Expression>();
     args.append(index);
-    args.append(length);
-    args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-    const run = tree.expressions.run(args);
-    const check = row.comparison.same(through) ? "tsonic_runtime::slice::split_check" : "tsonic_runtime::slice::check";
-    return new Evaluate(tree.expressions.add(new Builtin(check, run, true)));
+    args.append(measured);
+    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
+    const call = new Builtin(path, frame.tree.expressions.run(args), true);
+    const value = frame.expression(call);
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    if (
+        is<Path>(outcome) &&
+        is<Raise>(outcome.transfer.pending.reason) &&
+        directFinish(page, outcome.transfer) &&
+        !is<Task | SequenceBody | AsyncSequence>(page.body.form)
+    ) {
+        handled(frame, page, event, signalFailed, nativeSignal);
+    } else {
+        written(frame, page, event, signalFailed, outcome);
+    }
+    if (
+        is<Path>(outcome) &&
+        (!is<Raise>(outcome.transfer.pending.reason) ||
+            !directFinish(page, outcome.transfer) ||
+            is<Task | SequenceBody | AsyncSequence>(page.body.form))
+    ) {
+        frame.begin();
+        depart(frame, page, outcome.transfer, null, null);
+        const failed = frame.end();
+        const result = frame.expression(new Fallible(value, failed, true));
+        frame.discard(result);
+        return;
+    }
+    frame.discard(value);
 }
-
-export function split(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Pair | null {
-    const operation = code.body.row(id);
-    const row = operation.operation;
-    if (!is<Split>(row)) {
-        return null;
-    }
-    const at = operand(tree, frame, program, code, row.at);
-    if (at === null) {
-        return null;
-    }
-    const source = code.body.slot(row.source);
-    const change = source.content.mutable();
-    const variable = tree.expressions.add(new Variable(frame.name(row.source)));
-
+export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     let args = new IdList<Expression>();
-    args.append(sliceBase(tree, program, source, variable));
+    const type = page.body.expression(row.source.expression).type;
+    const direct = page.program.types.kind(type).same(kindSlice) || readAddress(frame, page, row.source, source);
+    args.append(direct ? source : frame.expression(new Address(source, row.source.mode.mutable(), false)));
     args.append(at);
-    if (row.fails) {
-        args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
+    const event = eventAt(page.body, row.begin);
+    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
+    const name = row.mode.mutable() ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
+    const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
+    if (
+        is<Path>(outcome) &&
+        is<Raise>(outcome.transfer.pending.reason) &&
+        directFinish(page, outcome.transfer) &&
+        !is<Task | SequenceBody | AsyncSequence>(page.body.form)
+    ) {
+        handled(frame, page, event, signalFailed, nativeSignal);
+    } else {
+        written(frame, page, event, signalFailed, outcome);
     }
-    const checked = change ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
-    const plain = change ? "tsonic_runtime::slice::halves_mut" : "tsonic_runtime::slice::halves";
-    const run = tree.expressions.run(args);
-    const call = tree.expressions.add(new Builtin(row.fails ? checked : plain, run, row.fails));
-    return new Pair(frame.name(row.first), frame.name(row.second), call);
-}
-
-export function sliceBase(tree: mut<Tree>, program: Program, source: Slot, variable: Id<Expression>): Id<Expression> {
-    if (program.types.kind(source.type).same(kindList)) {
-        const name = source.content.mutable() ? "as_mut_slice" : "as_slice";
-        return tree.expressions.add(new Method(variable, name));
+    const call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
+    const value = frame.expression(call);
+    let result = value;
+    if (!is<Path>(outcome)) {
+        result = frame.expression(new Method(value, "unwrap"));
+    } else if (
+        !is<Raise>(outcome.transfer.pending.reason) ||
+        !directFinish(page, outcome.transfer) ||
+        is<Task | SequenceBody | AsyncSequence>(page.body.form)
+    ) {
+        frame.begin();
+        depart(frame, page, outcome.transfer, null, null);
+        const failed = frame.end();
+        result = frame.expression(new Fallible(value, failed, false));
     }
-    const whole = tree.expressions.add(new Load(variable, false));
-    const address = tree.expressions.add(new Address(whole, source.content.mutable(), false));
-    const kind = program.types.kind(source.type);
-    const extent = kind.same(kindArray) ? program.types.size(program.types.extent(source.type)) : null;
-    if (extent === null || extent !== 0) {
-        return address;
-    }
-    let inputs = new IdList<Expression>();
-    inputs.append(address);
-    const name = source.content.mutable() ? "tsonic_runtime::slice::empty_mut" : "tsonic_runtime::slice::empty";
-    const argumentsRun = tree.expressions.run(inputs);
-    return tree.expressions.add(new Builtin(name, argumentsRun, false));
+    return new Pair(frame.name(row.left), frame.name(row.right), result);
 }

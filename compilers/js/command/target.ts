@@ -4,7 +4,7 @@ import type { InputBytes } from "@platform/input";
 import { List, rowAt, rowCount } from "@platform/list";
 import { Refusal } from "@program/targets/refusal";
 import { codeProvider } from "../src/selection/diagnostic";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import { commandLine, pathArgument } from "@command/output/line";
@@ -72,20 +72,20 @@ export class JavaScript implements Target {
         describe(this.reader, question, answer);
     }
 
-    emit(this: mut<JavaScript>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<JavaScript>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         let options = createOptions(this.worker);
         options.test = plan.test;
         let choices = createChoices();
-        if (plan.entries.len() === 0 && program.main === null) {
-            for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        if (plan.entries.len() === 0 && assembly.program.main === null) {
+            for (let i: uint32 = 0; i < assembly.program.entries(); i += 1) {
                 selectEntry(choices, i);
             }
         }
         for (const entry of plan.entries) {
-            const root = rootOf(program, entry.module);
+            const root = rootOf(assembly.program, entry.module);
             selectName(choices, root, entry.name);
         }
-        const preparation = prepareJavaScript(program, choices);
+        const preparation = prepareJavaScript(assembly, choices);
         const issue = preparation.issue;
         if (issue !== null) {
             if (issue.site !== null) {
@@ -131,7 +131,7 @@ export class JavaScript implements Target {
     setup(): string {
         return `npm init -y
 npm install --save-dev tsonic @tsonic/javascript
-npm install @tsonic/globals-js @tsonic/node-js
+npm install @tsonic/common @tsonic/globals-js @tsonic/node-js
 npx tsonic new js`;
     }
     handbook(): string {

@@ -4,8 +4,14 @@ import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } f
 import { type Primitive, typeNameRole, primitiveNeverType, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
-import { sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
-import { ComputedFunction, Constructor, Routine, Field } from "../../syntax/nodes/declaration.js";
+import { contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
+import {
+    Contract as Aggregate,
+    ComputedFunction,
+    Constructor,
+    Routine,
+    Field,
+} from "../../syntax/nodes/declaration.js";
 import { type TypeId, type ParameterList, type PassingMode } from "../../types/rows/type-rows.js";
 import {
     Provider,
@@ -598,7 +604,15 @@ class Providers {
         const owner = this.callable.owner;
         const parameters: borrow<ParameterList> = this.callable.parameters;
         const transferable: borrow<PairIndex> = this.transferable;
-        const result = is<Constructor>(this.bindings.syntax().production(signature)) ? null : this.callable.result;
+        const syntax = this.bindings.syntax();
+        const form = syntax.production(signature);
+        const result = is<Constructor>(form) ? null : this.callable.result;
+        let checked = is<Arrow | ComputedFunction>(form) || (is<Routine>(form) && form.body !== null);
+        if (!checked && owner !== null && is<Routine>(form) && !syntax.fileOf(signature).parsed.unit().described()) {
+            const parent = syntax.production(this.bindings.definition(owner));
+            checked = is<Aggregate>(parent) && parent.role.same(contractInterface);
+        }
+        const supplied = checked && path.shape.subtree();
         const first = origins.count();
         const counts = chosen !== null || this.plainCounts(path);
         for (let slot: uint32 = 0; slot <= parameters.types().count(); slot += 1) {
@@ -610,7 +624,9 @@ class Providers {
                     ? eligible(receiver, parameters, slot, path.access, transferable)
                     : chosen.lookup(slot, 0) !== null
             ) {
-                const carried = transferable.lookup(slot, 0) !== null;
+                // A type parameter supplies the whole part. A loan of the
+                // input itself cannot be introduced inside an unknown value.
+                const carried = supplied || transferable.lookup(slot, 0) !== null;
                 if (carried && !reports.admitWork(chargeHeaders, path.fields.count(), site)) {
                     return null;
                 }

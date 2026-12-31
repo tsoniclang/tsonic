@@ -84,7 +84,9 @@ If the CLR mask permits a field, retain the field. For a property-only
 attribute use an auto property of the same type when its uses require
 only whole-value reads and writes. A property returns a value and cannot
 preserve the location of a ref or a write through a subfield. Diagnose such
-a use at the marker. Storage that itself requires by-reference cleanup
+a use at the marker. A field needs its location if it is
+lent, if a loan of it is stored or if a part of it changes. Reading the
+whole value of a scalar needs none. Storage that itself requires by-reference cleanup
 also needs a field. Preserve all applicable attributes on the same member.
 Never instantiate an attribute during translation, load user code or match a
 short name. Preserve demand through trimming for the explicitly exposed
@@ -101,7 +103,8 @@ Select the five SIMD operations by checked runtime role. The common
 library owns the arithmetic, masks and bounds proof. Use the closed
 element and extent for storage. The Packed value is an inline scalar
 row within the part 2 budget and immutable ReadOnlyMemory over a fresh
-array above it. It has no explicit release. Packing and returning lanes
+array above it. As a part of an element in raw memory it is an inline row
+of any size, because the element lies in its bytes. It has no explicit release. Packing and returning lanes
 each make an independent snapshot. A copy of a wide pack shares only
 immutable data.
 
@@ -121,6 +124,9 @@ tails, nonaligned starts, unavailable features, ARM64 and x64.
 ## 4. Explicit memory
 
 Select native memory adapters by linked External and its closed types.
+An element behind a raw address lies in its bytes. A fixed array in such an
+element uses inline storage, also when a local of the same type asks for a
+managed backing. A vector is written lane by lane without a header.
 Initialization, bounds and transfer inside an adapter belong to its provider
 contract. Follow the checked operations outside. Use part 2 for placement.
 For `unfilledArray<int32,2>()` take `V2<int>` by value without
@@ -302,8 +308,11 @@ original allocator and one release after all element ends. A view
 cannot free its owner. A call-local heap view uses the provider span.
 Only a range live across suspension borrows through a private MemoryManager<T>.
 It keeps the checked address and extent, exposes only the granted access and
-never frees the block. The selected adapter records retainedRange before
-emission. Its private manager pins through the original owner at the checked
+never frees the block. During construction count native invocations by adapter.
+Discount each call-local use once. A raw View or Edit with any remaining
+use sets retainedRange before the raw storage is printed. Read the count
+directly, without inspecting finished methods. Its private manager pins
+through the original owner at the checked
 byte displacement, releases that handle on failure or unpin, and owns no
 heap allocation. A managed view uses a slice of the retained memory.
 Check the byte interval in native width against the original memory before

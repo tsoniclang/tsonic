@@ -1,11 +1,14 @@
 /** [lld]
  * Data and work: Match operation offsets and validate modes, writes, retention and conditions
  * Keep the reader evidence unchanged for binding comparison. On an ordinary raw
- * operation with no caller evidence, form the residual call premise here. Leave
- * the availability test for the thread and the checks of special contracts intact.
+ * operation with no caller evidence, form the residual call premise here.
+ * An ordinary target description without a thread permits calls on the
+ * program thread alone. Preserve the absence of reader evidence. Authored
+ * declarations and special platform contracts still require a stated thread.
  * The same call premise applies to an ordinary authored external with no condition.
  * Record statedRequires only for an explicit operation requires fact, before
  * supplying a default premise or applying any special marker rule.
+ * Admit accepts no for a local action with executor none only. Its no-failure proof is a demand on the closed suppliers at selection. Preserve ordinary callback refusals.
  * Excludes: loading providers
  */
 

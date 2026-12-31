@@ -32,7 +32,7 @@ function check(text, { ambient = false, broken = false, missing = false } = {}) 
         broken || missing ? ["LINK07"] : [],
         details,
     );
-    assert.equal(result.program !== null, !broken && !missing, details);
+    assert.equal(result.assembly !== null, !broken && !missing, details);
 }
 
 test("an unused import or re-export of ast needs no graph", () => {
@@ -48,7 +48,8 @@ test("an unused import or re-export of ast needs no graph", () => {
             Buffer.from(`${word} { ast as inspect } from "lang:ast"; export function run(): void {}`),
         );
         api.addRoot(project, "app", "entry.ts");
-        const { program, diagnostics } = api.checkSource(project);
+        const { assembly, diagnostics } = api.checkSource(project);
+        const program = assembly?.program ?? null;
         assert.deepEqual(
             diagnostics.map(row => row.code),
             [],

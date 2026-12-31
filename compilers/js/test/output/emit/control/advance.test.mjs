@@ -1,3 +1,4 @@
+import { checkScalarIteration } from "../../shape.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compile, execute, exercise, text, write } from "../../../support/project.mjs";
@@ -81,7 +82,7 @@ test("element positions are relative to the slice and scalar iteration keeps who
         assert.equal(api.points("😀😀"), "128512 128512 ");
     `,
     );
-    assert.match(sourceOf(output), /\.codePointAt\(index\)/);
+    checkScalarIteration(sourceOf(output));
 });
 
 test("ordinary indexed loops retain the user step and its order", () => {
@@ -166,4 +167,205 @@ test("a failed next consumes the producer and a synchronous body error loses to 
         assert.throws(() => api.run(false), /close/); events(1, 3, 8);
     `,
     );
+});
+
+test("a grouped switch evaluates its subject and runs its chosen body and finalizer once", () => {
+    traced(
+        `
+        function pick(k: int32): int32 | string | null {
+            note(k);
+            if (k === 0) return null;
+            if (k === 1) return "one";
+            return k;
+        }
+        export function grouped(k: int32, stop: boolean): int32 {
+            let result: int32 = 0;
+            try {
+                const x = pick(k);
+                switch (x) {
+                    case null:
+                    case is<string>:
+                        note(10);
+                        if (stop) return 7;
+                        result = 8;
+                    case is<int32>:
+                        note(20);
+                        result = x;
+                }
+                note(30);
+                return result;
+            } finally {
+                note(40);
+            }
+        }
+        `,
+        ["grouped"],
+        `
+        assert.equal(api.grouped(0, true), 7); events(0, 10, 40);
+        assert.equal(api.grouped(1, false), 8); events(1, 10, 30, 40);
+        assert.equal(api.grouped(2, true), 2); events(2, 20, 30, 40);
+        `,
+    );
+});
+
+test("index faults precede construction and a failed bound ends the prepared element", () => {
+    traced(
+        `
+        class Token {
+            id: int32;
+            constructor(n: int32) { this.id = n; note(n); }
+            @drop end(this: mut<Token>): void { note(-this.id); }
+        }
+        function mark(n: int32, value: float64): float64 { note(n); return value; }
+        export function insert(n: float64, d: float64): void {
+            let rows: Token[] = [];
+            rows.insert(uint32(mark(1, n)) % uint32(mark(2, d)), new Token(3));
+            note(4);
+        }
+        `,
+        ["insert"],
+        `
+        assert.throws(() => api.insert(-1, 0), { category: "ConversionRange", operation: "Convert" });
+        events(1);
+        assert.throws(() => api.insert(5, 0), { category: "ZeroDivisor", operation: "Remainder" });
+        events(1, 2);
+        assert.throws(() => api.insert(5, 2), { category: "Bounds", operation: "Index" });
+        events(1, 2, 3, -3);
+        api.insert(4, 2);
+        events(1, 2, 3, 4, -3);
+        `,
+    );
+});
+
+test("discarded calls end only the successfully produced owners and do so once", () => {
+    traced(
+        `
+        class Token {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop close(this: mut<Token>): void { note(this.id); }
+        }
+        function make(id: int32, fail: boolean): Token {
+            note(-id);
+            if (fail) throw new Error("make");
+            return new Token(id);
+        }
+        function consume(first: owned<Token>, next: int32): void { note(99); }
+        function stop(): never { throw new Error("stop"); }
+        export function prefix(failFirst: boolean, failSecond: boolean): void {
+            make(1, failFirst);
+            consume(make(2, failSecond), stop());
+        }
+        export function items(): void {
+            let list: Token[] = [new Token(3), new Token(4), new Token(5)];
+            list.pop();
+            note(6);
+            list.remove(0);
+            note(7);
+            const last = list.pop();
+            if (last !== null) note(-last.id);
+            note(8);
+        }
+        `,
+        ["prefix", "items"],
+        `
+        assert.throws(() => api.prefix(true, false), /make/);
+        events(-1);
+        assert.throws(() => api.prefix(false, true), /make/);
+        events(-1, 1, -2);
+        assert.throws(() => api.prefix(false, false), /stop/);
+        events(-1, 1, -2, 2);
+        api.items();
+        events(5, 6, 3, 7, -4, 8, 4);
+        `,
+    );
+});
+
+test("direct operands keep their position across failures and later writes", () => {
+    traced(
+        `
+        function argument(id: int32, fail: int32): int32 {
+            note(id);
+            if (fail === id) throw new Error("argument");
+            return id;
+        }
+        function combine(a: int32, b: int32): int32 { note(3); return a * 10 + b; }
+        export function call(fail: int32): int32 {
+            return combine(argument(1, fail), argument(2, fail));
+        }
+        function bump(total: mut<int32>): int32 { note(4); total = 10; return 2; }
+        function next(index: mut<uint32>): int32 { note(5); index = 1; return 7; }
+        export function changed(): int32 {
+            let total: int32 = 3;
+            total = total + bump(total);
+            let values: int32[] = [1, 2];
+            let i: uint32 = 0;
+            values[i] = next(i);
+            return total * 100 + values[0] * 10 + values[i];
+        }
+        `,
+        ["call", "changed"],
+        `
+        assert.throws(() => api.call(1), /argument/);
+        events(1);
+        assert.throws(() => api.call(2), /argument/);
+        events(1, 2);
+        assert.equal(api.call(0), 12);
+        events(1, 2, 3);
+        assert.equal(api.changed(), 572);
+        events(4, 5);
+        `,
+    );
+});
+
+test("a guarded old end rejoins at one installation", () => {
+    const output = traced(
+        `
+        class Part {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            @drop end(this: mut<Part>): void { note(this.n); }
+        }
+        export function run(take: boolean): int32 {
+            let item = new Part(1);
+            if (take) { const previous = move(item); }
+            item = new Part(2);
+            return item.n;
+        }
+        `,
+        ["run"],
+        `
+        assert.equal(api.run(false), 2); events(1, 2);
+        assert.equal(api.run(true), 2); events(1, 2);
+        `,
+    );
+    const body = sourceOf(output).match(/^function run\([^]*?^}/m)[0];
+    assert.equal(body.match(/^\s*item = /gm)?.length, 1, body);
+});
+
+test("single-use list and text operands stay direct without crossing later writes", () => {
+    const output = traced(
+        `
+        function rows(): int32[] { note(1); return [1, 2]; }
+        function hello(s: string): string { note(2); return s; }
+        function change(n: mut<int32>): int32 { note(3); n = 9; return n; }
+        export function size(): uint32 { let xs: int32[] = [11]; return xs.len(); }
+        export function once(): uint32 { return rows().len(); }
+        export function words(s: string): string { return \`a\${hello(s)}b\${hello(s)}\`; }
+        export function numbers(): string { let n: int32 = 2; return \`\${n}\${change(n)}\${n}\`; }
+        `,
+        ["size", "once", "words", "numbers"],
+        `
+        assert.equal(api.size(), 1);
+        assert.equal(api.once(), 2);
+        events(1);
+        assert.equal(api.words("!"), "a!b!");
+        events(2, 2);
+        assert.equal(api.numbers(), "299");
+        events(3);
+        `,
+    );
+    const source = sourceOf(output);
+    assert.match(source, /return xs\.length;/);
+    assert.match(source, /return "a" \+ hello\(s\) \+ "b" \+ hello\(s\);/);
 });

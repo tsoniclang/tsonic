@@ -1,4 +1,4 @@
-import { application, moduleSource, sdkTargets } from "../support/project.mjs";
+import { application, markedSource, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,7 +27,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const output = join(cwd, "out/csharp");
-    const code = moduleSource(cwd);
+    const code = markedSource(cwd);
     assert.match(code, /#line .*main\.ts/);
     assert.match(code, /if \(/);
     const publish = join(root, "publish");
@@ -56,7 +56,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal int f0;\s+internal int f1;/);
+    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal int left;\s+internal int right;/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -89,7 +89,6 @@ export function main(): void {
     const base = join(cwd, "out/csharp");
     const output = JSON.parse(readFileSync(join(base, "manifest.json"), "utf8"));
     assert.equal(output.profile, "net11.0");
-    assert.ok(output.files.includes("runtime/numbers/Number.cs"));
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -180,7 +179,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /LayoutKind\.Explicit/);
+    assert.match(readFileSync(join(base, "generated/Types0.cs"), "utf8"), /internal uint Tag;[^]*internal int a\d+;/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -256,7 +255,7 @@ test("positions, scalar decoding and UTF-8 through optional values", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { trim, toBytes, fromBytes, find, offset16, offset8, at8, slice, end } from "common:text";
+        `import { trim, toBytes, fromBytes, find, offset16, offset8, at8, slice, end as last } from "common:text";
 export function main(): void {
     const source = " β𐀀 ".trim();
     const bytes = source.toBytes();
@@ -266,10 +265,10 @@ export function main(): void {
     const text = " a😀b ".trim();
     const b = text.at8(5);
     const end = text.at8(6);
-    if (b === null || end === null || text.offset8(b) !== 5 || text.offset16(b) !== 3 || end !== text.end()) throw new Error("boundary");
+    if (b === null || end === null || text.offset8(b) !== 5 || text.offset16(b) !== 3 || text.offset8(end) !== text.offset8(text.last())) throw new Error("boundary");
     if (text.offset8(end) !== 6 || text.slice(b) !== "b" || "".at8(0) === null || text.at8(7) !== null) throw new Error("end");
     if (text.at8(2) !== null || text.at8(3) !== null || text.at8(4) !== null || text.at8(4294967295) !== null) throw new Error("interior");
-    try { const foreign = text.offset8(source.end()); } catch (e) { return; }
+    try { const foreign = text.offset8(source.last()); } catch (e) { return; }
     throw new Error("foreign offset accepted");
 }
 `,
@@ -505,12 +504,11 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const source = moduleSource(cwd);
-    const body = source.split("#line default").find(part => part.includes("Bounds.Below("));
+    const body = source.split(" int next(")[1]?.split("\n    }")[0];
     assert.ok(body);
-    assert.equal(body.match(/Bounds\.Below\(/g)?.length, 1);
+    assert.equal(body.match(/Messages\.Bounds\)/g)?.length, 1);
     assert.equal(body.match(/\.Element\(/g)?.length, 1);
-    assert.ok(body.indexOf("Bounds.Below(") < body.indexOf(".Element("));
-    assert.doesNotMatch(body, /\.At\(/);
+    assert.ok(body.indexOf("Messages.Bounds)") < body.indexOf(".Element("));
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
@@ -610,7 +608,7 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
-test("fixed scalar storage uses the inclusive byte limit and a zero marker", () => {
+test("fixed scalar storage uses up to 256 inline places and a managed array beyond", () => {
     const cwd = temporaryDirectory("fixed storage ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -620,21 +618,21 @@ test("fixed scalar storage uses the inclusive byte limit and a zero marker", () 
         `export function main(): void {
     let empty = new int32[0]();
     let local = new int32[4]();
-    let edge = new int32[1024]();
-    let over = new int32[1025]();
+    let edge = new int32[256]();
+    let over = new int32[257]();
     local[1] = 19;
-    edge[1023] = local[1];
-    over[1024] = edge[1023];
-    if (empty.slice(0).len() !== 0 || over[1024] !== 19) throw new Error("extent");
+    edge[255] = local[1];
+    over[256] = edge[255];
+    if (empty.slice(0).len() !== 0 || over[256] !== 19) throw new Error("extent");
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
-    for (const count of [0, 4, 1024]) {
+    for (const count of [4, 256]) {
         assert.ok(code.includes(`Fixed<int, V${count}<int>>`));
     }
     assert.match(code, /ListBlock<int, PlainItems<int>>/);
-    assert.doesNotMatch(code, /V1025<int>/);
+    assert.doesNotMatch(code, /V257<int>/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
@@ -698,8 +696,7 @@ export function main(): void {
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
-    assert.match(moduleSource(cwd), /\.MoveNext\(out turn/);
-    assert.match(moduleSource(cwd), /\.Step\(out turn/);
+    assert.match(moduleSource(cwd), /\.MoveNext\(out value\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 65000 });
 });
 

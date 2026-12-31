@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "@tsonic/host/build";
 import { target } from "../../../build/target.mjs";
-import { prepared } from "../../../build/project.mjs";
+import { accepted, collect, prepared } from "../../../build/project.mjs";
 import { store } from "../../support/build.mjs";
 
 let api;
@@ -10,11 +10,32 @@ before(async () => {
     api = await compileClient("test/programs/applications/operations.ts", {
         roots: ["src/index.ts"],
         contracts: target.contracts,
-        hostRoots: ["test/evaluate/client/checked.tsonic.ts"],
+        hostRoots: ["src/index.ts"],
     });
 });
 
-// Only the input body is hand written. The shared check supplies its rows.
+const expressions = {
+    add: "(a: int32, b: int32): int32 { return a + b; }",
+    negate: "(a: int32): int32 { return -a; }",
+    less: "(a: int32, b: int32): boolean { return a < b; }",
+    not: "(a: boolean): boolean { return !a; }",
+    narrow: "(a: int32): int8 { return int8(a); }",
+    copy: "(a: int32): int32 { return a; }",
+    move: "(a: owned<int32>): int32 { return move(a); }",
+    through: bounded("items.slice(0, a).len()"),
+    below: bounded("items[a]"),
+};
+
+function bounded(expression) {
+    return `(a: uint32, n: uint32): uint32 {
+        let items: uint32[] = [];
+        for (let i: uint32 = 0; i < n; i += 1) {
+            items.push(i);
+        }
+        return ${expression};
+    }`;
+}
+
 for (const [operation, examples] of [
     [
         "add",
@@ -70,12 +91,13 @@ for (const [operation, examples] of [
     ["move", [[-7, -7]]],
 ]) {
     test("checked body, " + operation, async () => {
-        const input = api.inputsFor(operation);
-        const code = api.checked(api.bodyFor(input, operation), input.rows, input.types);
-        const program = api.programFor(input, code);
+        const source = "export function run" + expressions[operation];
+        const root = { instance: "app", module: "main.ts", bytes: Buffer.from(source), named: null };
+        const program = accepted(api, await collect(api, false, [root], {}));
         const choices = api.createChoices();
         api.selectName(choices, 0, "run");
         const request = prepared(api, program, choices);
+        assert.equal(api.selectedOperation(request, operation), true, source);
         const { project, diagnostic, internal } = api.emitJavaScript(request, api.createOptions(false));
         assert.equal(internal, null);
         assert.equal(diagnostic, null);

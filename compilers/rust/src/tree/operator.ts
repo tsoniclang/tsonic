@@ -1,4 +1,7 @@
-import type { ImplicitlyCopyable } from "@platform/core";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+
+/** The binding strength of a conversion, a pointer access and a receiver. No binary operator reaches it. */
+export const rustTightest: uint32 = 9;
 
 export class BinaryOperator implements ImplicitlyCopyable {
     readonly text: string;
@@ -7,6 +10,35 @@ export class BinaryOperator implements ImplicitlyCopyable {
     constructor(text: string, method: boolean) {
         this.text = text;
         this.method = method;
+    }
+
+    // The binding strength in the grammar of Rust. A comparison takes no other comparison as an operand.
+    level(): uint32 {
+        const text = this.text;
+        if (text === "*" || text === "/" || text === "%") {
+            return 8;
+        }
+        if (text === "+" || text === "-") {
+            return 7;
+        }
+        if (text === "<<" || text === ">>") {
+            return 6;
+        }
+        if (text === "&") {
+            return 5;
+        }
+        if (text === "^") {
+            return 4;
+        }
+        if (text === "|") {
+            return 3;
+        }
+        return this.compares() ? 2 : text === "&&" ? 1 : 0;
+    }
+
+    compares(): boolean {
+        const text = this.text;
+        return text === "<" || text === "<=" || text === ">" || text === ">=" || text === "==" || text === "!=";
     }
 }
 
@@ -27,6 +59,7 @@ export const rustRemainder = new BinaryOperator("%", false);
 export const rustWrappingAdd = new BinaryOperator("wrapping_add", true);
 export const rustWrappingSub = new BinaryOperator("wrapping_sub", true);
 export const rustWrappingMul = new BinaryOperator("wrapping_mul", true);
+export const rustPow = new BinaryOperator("pow", true);
 export const rustWrappingPow = new BinaryOperator("wrapping_pow", true);
 export const rustPowf = new BinaryOperator("powf", true);
 export const rustWrappingShl = new BinaryOperator("wrapping_shl", true);
@@ -37,7 +70,3 @@ export const rustCheckedAdd = new BinaryOperator("checked_add", true);
 export const rustCheckedSub = new BinaryOperator("checked_sub", true);
 export const rustCheckedPow = new BinaryOperator("checked_pow", true);
 export const rustCheckedMul = new BinaryOperator("checked_mul", true);
-
-export const rustContains = new BinaryOperator("contains", true);
-export const rustStartsWith = new BinaryOperator("starts_with", true);
-export const rustEndsWith = new BinaryOperator("ends_with", true);

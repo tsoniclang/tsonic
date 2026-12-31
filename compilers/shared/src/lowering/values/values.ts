@@ -1,16 +1,27 @@
+import { Install as InstallPhase, type Point } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "../../core/storage/constant.js";
 import { Origin, roleArgument } from "../../core/storage/origin.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Write } from "../../core/operations/transfer.js";
-import { is, type mut } from "../../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindNever, kindVoid } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { type PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Scalar } from "../../types/domains/value.js";
 import type { Frame } from "../frame/frame.js";
+
+export class Viewed implements ImplicitlyCopyable {
+    readonly slot: SlotId;
+    readonly at: Point;
+
+    constructor(slot: SlotId, at: Point) {
+        this.slot = slot;
+        this.at = at;
+    }
+}
 
 export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNumber | string): ConstantId {
     if (is<OpenNumber>(value)) {
@@ -44,18 +55,23 @@ export function operand(frame: mut<Frame>, value: Taken): Operand {
     return value;
 }
 
-export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): void {
+export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): Point | null {
     if (slot === null || value === null) {
-        return;
+        return null;
     }
     const place = frame.builder.place(slot);
-    frame.emit(origin, new Write(place, value, null));
+    const point = frame.builder.point(new InstallPhase());
+    frame.emitAt(origin, new Write(place, value, null), point);
+    return point;
 }
 
 // Taking a constant creates a fresh value. A path or view borrows the constant itself.
-export function stored(frame: mut<Frame>, node: NodeId, type: TypeId, value: ConstantId, mode: PassingMode): SlotId {
+export function stored(frame: mut<Frame>, node: NodeId, type: TypeId, value: ConstantId, mode: PassingMode): Viewed {
     const scope = frame.scope();
     const slot = mode.owned() ? frame.temporary(type) : frame.builder.loan(type, readPassing, scope);
-    install(frame, new Origin(node, roleArgument), slot, value);
-    return slot;
+    const point = install(frame, new Origin(node, roleArgument), slot, value);
+    if (point === null) {
+        throw new Error("Constant materialization has no installation");
+    }
+    return new Viewed(slot, point);
 }

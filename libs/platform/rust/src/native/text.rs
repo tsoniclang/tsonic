@@ -8,8 +8,8 @@ pub fn scalar_at(text: &str, offset: u32) -> Option<u32> {
     text.get(offset as usize..)?.chars().next().map(u32::from)
 }
 
-pub fn slice_units(text: &str, first: u32, last: u32) -> Text {
-    Text::from(&text[first as usize..last as usize])
+pub fn slice_units(text: &Text, first: u32, last: u32) -> Text {
+    text.range(first as usize..last as usize)
 }
 
 pub fn scalar_text(code: u32) -> Text {

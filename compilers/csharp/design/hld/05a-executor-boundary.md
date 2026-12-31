@@ -6,7 +6,7 @@ region. Each convention has its own field and lifetime.
 
 ## 1. Closed calls
 
-Use the type in `selection.driver.executor`. Reserve a hidden parameter
+Use the type in `selection.facts.driver.executor`. Reserve a hidden parameter
 only under the following decision. Keep the receiver and every written
 argument at its original source position. Do not shift a declaration
 index or user argument name. Use one convention at both ends of each
@@ -14,10 +14,10 @@ binding, including calls with no source inputs.
 
 | Position | Shared decision |
 | --- | --- |
-| Instance or closure body | `selection.needsExecutor(body)` with its BodyList position |
-| Indirect or forwarded callable | `selection.needsExecutorValue(type)` |
-| Interface slot | `selection.needsExecutorRequirement(id)` |
-| Release, including a failed end | `selection.needsExecutorRelease(type)` |
+| Instance or closure body | `Signature.implicit` with the selected Executor entry |
+| Indirect or forwarded callable | `selection.facts.needsExecutorValue(type)` |
+| Interface slot | `selection.facts.needsExecutorRequirement(id)` |
+| Release, including a failed end | `selection.facts.needsExecutorRelease(type)` |
 | External operation | `program.external(id).rules.effects.needsExecutor` |
 
 Preserve the executor through adapters, callbacks, returns, suspension and
@@ -40,6 +40,11 @@ plain stack and the same Step signature. Generic owners take the release
 policy by value for the operation. Its readonly struct carries the selected
 executor or is empty. Moving a value never moves a caller executor with it.
 
+A function value or an implementation that ends as a single local, a saved
+callee or an outstanding offer runs its demanded release as work with the
+executor of the current body. Its own end operation has no executor and
+serves only the types without that demand.
+
 ### Library entry
 
 AdmitRoot takes the executor if the frame body or its stop action needs
@@ -60,14 +65,21 @@ that reference to the delegate as its first argument. Keep this separate
 from an ordinary delegate that closes over the caller. Both use the
 same selected dispatch, omitting an unused input there.
 
-At a fresh input without `launch`, `Targets.job` gives null. Pass the
+When no launch wrapper is supplied at a fresh input, pass the
 job itself. With `launch` emit the selected ordinary call at the point of
-argument preparation. Read `selection.index.target(body, operation, call)`.
+argument preparation. Read `Invocation.target` and `Invocation.suppliers`.
 The selected plain body returns the transferred job. The fresh body
 returns a once-only closure that moves it into launch. Selection used
 the original suppliers, including calls and ends. Never demand the
 other body for this site. Do not run the job or capture the submitting
 executor while preparing a fresh callback.
+
+A fresh job runs once, on another thread, and its body takes the
+callable. Print it as a class of its own that holds the callable and has
+one method: `Job7(Binding value) { void Invoke() => D7(value); }`. The
+owner of an ordinary callback checks the thread that created it, counts
+its calls and ends its callable when the provider removes it. None of
+these exists for a job.
 
 Keep the returned owner unchanged. Failure in a later input and submission
 rejection retire it once on their respective routes. On acceptance the
@@ -119,11 +131,13 @@ method and owner, including the resolved instance receiver.
 
 ### Forwarded jobs
 
-For selected code with a bounded worker, use one shared Suppliers table.
-At each reached Receiver call, resolve the actual input in its caller's
-body. Resolve a named function by its instance and a closure build in
-the supplier's own body. An incomplete set cannot establish the worker
-boundary. Report CSHARP_LINK at the call before emission.
+Use `Invocation.suppliers` in `Call.inputs` order, excluding the
+separate receiver. An empty set excludes arrivals. Null is unresolved
+and cannot justify a bounded worker specialization. A required boundary
+without a resolved contract fails linkage at its call. Each supplied
+`invocation` selects the exact body in that domain. Keep `callExecutor`
+and `endExecutor` separate. Do not follow assignments, captures or
+returned closures to find worker targets.
 
 Include every supplied target in the dispatch for the checked input
 type. Exclude its closure from stack-only specialization, including

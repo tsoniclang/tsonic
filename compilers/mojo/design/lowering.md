@@ -1,211 +1,12 @@
-# Lowering a checked program to Mojo
-
-[Sections 33–37](lowering-tasks.md) cover waits, the executor, mixed tasks and host operations.
-
-## 1. Choice of representation
-
-Shared owns the type, order of uses, transfer, access, storage group, support, possible outcomes and cleanup. The Mojo writer chooses the native representation within those facts. Use a native expression when it preserves those observations. A change of representation needs a language feature or a measured cost. Cost gives no permission to bypass a native check.
-
-A reference has a real origin, the storage that remains live for its use. A saved position identifies a projection of that storage. A typed store holds one concrete type. A generation distinguishes successive occupants of the same slot.
-
-| Row | Checked fact or boundary | Required Mojo form |
-|---|---|---|
-| 1 | Read traversal with one named owner and no escaping item | `for x in xs:` with the owner live throughout the round. Preserve step, effects and close if explicit progress is needed. |
-| 2 | Copyable union with distinct native alternatives | `Variant`. Select by the checked arm. Translate the choice when the destination alternatives differ. Distinguish coincident native types by typed wrappers. |
-| 3 | Known present optional | `value()` on the same occupant. |
-| 4 | Fixed function without captures | Direct call. No construction or disposal of an empty descriptor for that use. |
-| 5 | Task or generator frame | Parameterize only by origins used in stored fields, including typed child storage and the delivery. |
-| 6 | Ordered producers with shared placement permission | Nest at the granted read. Keep source names, conversions, preceding siblings and observable evaluation points. |
-| 7 | Loan of a live place | `ref`, `Pointer(to=x)` or `Span` with the actual origin of the projection. |
-| 8 | Two mutable places of one list, known function | Save both indices once. Prove or check disjointness and bounds before any movement. Use one list and both indices, or `swap_elements` for exchange. |
-| 9 | Interface method | Typed receiver. A mixed set of deliveries selects the concrete receiver by tag. |
-| 10 | Owned or borrowed alternatives requiring a distinct payload carrier | Tagged structure with typed optional fields. Only the selected field can be present. Transfer with `take()`. |
-| 11 | Checked index | Source check first. Use checked native access, preserving the source failure location. |
-| 12 | Present value to read or consume | `value()` or `take()` with the checked presence and ownership. |
-| 13 | Shared owner | `ArcPointer` with typed contents. |
-| 14 | Fallible last end | One shared cell with atomic strong count and value. Transition 1 to 0 claims the value once. Upgrade by compare-exchange only from nonzero. Stop overflow before the increment. Weak handles keep only the cell. Count protects lifetime. Changes still require their own rights. |
-| 15 | Partial construction or growth | Separate variables first, `Optional.take()` for conditional presence, `reserve` and initialized append. Preserve partial ends in reverse acquisition order. |
-| 16 | Mixed function and task types | Typed stores and one ordered queue of (kind, place, generation). Check generation before every use, including reuse, removal and cancellation. Never let an old generation recur for a live handle. |
-| 17 | Worker handoff | Typed owned messages with one recipient and one release duty. |
-| 18 | Bit representation of a number | Width-checked `bitcast` between numeric types. |
-| 19 | Valid text range | `text[byte=a:b]` with the checked text, boundaries and order. Borrow only for the supported duration. |
-| 20 | Foreign bytes | Validate once with `String(from_utf8=…)`. Use `StringSlice(from_utf8=…)` only for a read with unchanged backing through last use. |
-| 21 | Explicit native request or exact required boundary | Isolate only the requested C call, real address, system or device access. Prove signature, extent, rights and lifetime at that boundary. |
-| 22 | `unsafe(() => xs[i])` | Only that index can skip checking in an ordinary build. Test builds retain checks. Keep evaluation, order and every other guard. |
-| 23 | Two mutable elements passed to an unknown function | Prove or check both indices and disjointness before moving anything. Only if no stable address is required, no reference remains to a moved element and neither input escapes, move the second out by swap and pop. Restore position on every exit without allocation. Preserve operand order. |
-| 24 | Frame owns backing of a loan across a wait | Retain the owner and full position. The lending function supplies the position with its result. Keep owner choice, index, saved map slot, text start and length, selected arm and field as appropriate. Project again without repeating source work or observable checks. Numeric address differences require a known nonempty contiguous list and separate address permission. |
-| 25 | Map and set | Ordered map with checked access. A replacement keeps rank. Removal and reinsertion put the key last. |
-| 26 | Text assembled from parts | `String(a, b, c)` with one evaluation and conversion per part in source order. |
-| 27 | Native threads, sleeping locks and system waits | Use the public Mojo library including experimental modules. For missing operations use the shared Tsonic Rust library under §8. |
-| 28 | Host floating remainder | Reduce unsigned significands at the original precision in Mojo, as on device. Preserve truncating remainder, including `1e300 % 7 == 1`. |
-
-Rows 21, 22 and 27 have narrow boundary cases. Row 28 needs no unchecked operation. Each exact use belongs in a small boundary with its proof beside it. A helper name, speedup, source proof of a different property or ordinary library use confers no permission. A missing safe representation goes to core with the source program, attempted Mojo and evidence. Keep the feature and its guarantees intact.
-
-### Native idioms
-
-| Fast Mojo idiom | How it is reached | Example |
-|---|---|---|
-| SIMD | User through an explicit native binding. Automatic lane selection for general expressions is missing. | `SIMD[DType.float32, 8]` |
-| Compile-time parameters | Compiler for closed extents, user through native generics | `Array[Int32, 8]` |
-| Span | Compiler for a supported slice | `Span(xs)` |
-| Capacity reservation | User and compiler for known growth | `xs.reserve(32)` |
-| Fixed array | Compiler for fixed extent | `Array[UInt8, 16]` |
-| Inlining | User marker and compiler for native helpers | `@always_inline` |
-| Explicit vectorized loop | User through a native function. Automatic explicit vectorization is missing. | `vectorize[body, 8](n)` |
-| Value types | Compiler for classes and records | `struct Point(Movable)` |
-| Ownership transfer | Compiler for an owned last use | `consume(x^)` |
-
-## 2. Accounting for unchecked operations
-
-`test/output/safety.mjs` reads Mojo source from the shipped runtime and supplied generated modules. Report every unchecked name by module, line, column, spelling, governing row and admission. Ignore comments and quoted text. Include imports. Distinguish numeric bit conversion from pointer reinterpretation. An unsupported spelling fails closed. An ordinary occurrence is a violation even if a different use of the same spelling has approval.
-
-`test/output/safety.test.mjs` checks the inventory and its refusal of unexpected forms. The inventory command reports all remaining violations together and exits unsuccessfully if any exist. The tests and the command share one reader. No count, allowlist of existing violations or issue number can grant approval. Test fixtures cover comments, strings, repeated names, module paths and wrong boundary signatures.
-
-### Inventory inputs and transition
-
-The exception set in §1 applies equally to generated modules, runtime, packages and helpers. The four signed rows are a ceiling. Row 28 admits no foreign math call. The test reads the corresponding four Mojo entries of the supplied core table and rejects differences. A row number alone never authorizes a new operation.
-
-`test/output/pending.tsv` records outstanding occurrences separately by area, module, rule, spelling, normalized source line and multiplicity. It grants no permission to ship. The focused comparison rejects additions and requires removal of obsolete entries in each area inspected. Ordinary test runs inspect the runtime and native helpers plus a generated example. Supplying the package root also inspects every native source of globals, node and the standard packages. The release check requires all areas and an empty pending list. The inventory of a separate generated project always reports each violation, including a site absent from the example.
-
-## 3. Read rounds and presence (1, 3, 7, 12)
-
-The traversal rules give one private source, the first request in a round, a position meaningful only for projection of that source and exclusion of mutation until exit. The target takes these facts from `request(loop)` and `Advance`. It does not rediscover a source loop from text.
-
-* An immutable private loan of a named collection uses that name. Bind a computed place by `ref` at its installation. Neither form copies the collection or takes a pointer with an unknown origin. A stored source across a wait belongs to row 24.
-* With an Element request for a read, no pause, no work before the request and only a local break on exhaustion, emit `for item in source:`. In this form the native item represents every element projection by that private position. Do not write out a count, advance or conversion to an index. For a direct, immutable scalar binding, the native item takes the source name. Retain a binding where the program owns a distinct value, changes it, destructures or converts it. Decide the representation before emitting any progress or body statement from the shared request, its exit routes and suspension facts, binding the native item directly to the private position.
-* Keep the normal completed route, user body and every exit from the round. A request with extra work on exhaustion or a pause needs explicit progress. Only an ordinary iterator supplies the item directly. Entry still skips vacant keys in rank order, Scalar advances by character width and Produce uses the sequence protocol. Access to an entry key after the short-circuit range test uses checked indexing.
-* An arm, request result or pending error whose presence was established on the selected edge uses `value()` to keep it and `take()` to consume it. Preserve the existing check and its position. A present outer item may contain an absent value. Native presence checks never stand in for a source branch or its failure route.
-
-The native tree has a distinct iteration statement with binding, view and body. Its printer only spells the statement. The writer owns the decision and the binding of the verified projection. Tests exercise direct, nested, mutable-local, early-exit and optional reads.
-
-## 4. Fixed functions (4)
-
-The checked program publishes the called body and the supplier at an end. A direct call with no environment needs only its routine. The variable plan already excludes those callee reads and ends. After all other reads are known it may omit the empty build and its initial installation together. Require an empty capture list, one direct producer to installation edge, an unused whole local and no displaced value. A bare unread construction needs no installation. Run all edge actions in either case. Never erase argument work, a replacement end, the filling of a returned value or construction of a real environment.
-
-A function type needed only for checking a direct call has no physical descriptor. The module linker records first use of each callable type while it assigns native bindings. Root the common declarations at actual uses in program and frame modules, exported aliases, native suppliers, public types, other stored types and end steps. Writing a descriptor can require another one through its signature. Follow those uses once per type, including cycles. Numbering of indirect calls and selected routines is unchanged. Omit an empty common module. No test of printed text participates in selection.
-
-Output checks distinguish a local direct call from a function that leaves the body. A producer passed to unknown code must still supply its full value.
-
-## 5. Ordinary control and results (6, R5, R6, R13)
-
-The writer interface supplies the placement at each ordered read, with late operand reads in Mojo. Use it for an expression, including consecutive producers inside an argument. A direct return is the handoff of the already prepared result. Do not count its own Leave as a second consumer. Keep a saved result if any write cannot go straight to that return, if any other read or cleanup needs it, if it crosses a finalizer, or if the native result needs storage. Do not move evaluation past an end. Keep an explicit type where inference would change numeric or optional conversion.
-
-Ask `guard(code, nesting, loop)` for an ordinary loop, using the same placement answers as the body. A Body answer permits spelling the existing first test as `while condition:` when the native block starts with only that exit. A Step answer leaves the test at the end. Mojo has no post-test loop syntax. Its continue executes the step too. Null grants no movement. Traversals use section 3. A body reached through a resume cannot repeat the original guard.
-
-Select a single reached way without spelling a discarded boolean literal or an empty alternative. A discarded computation with effects still runs exactly once. A selected branch needs separate lexical scope only when flattening could change a declaration's lifetime. The tree represents a native `match` for a chain of distinct literal integer equalities on the same stable binding. Evaluate the subject once. Require at least two cases, no test work between them and no change of conversions, labels or exits. Retain a wildcard for the remaining path.
-
-A single terminal return through a non-suspending finalizer with one returning continuation needs neither a one-trip loop nor a numeric selector. Keep the result before the finalizer. Emit the finalizer once, then perform its published resume actions and return. If the finalizer fails or replaces the result, the original loss and failure edges still apply. Distinct transfers, loops crossed by a jump, competing errors and pauses keep the saved control state. Tests require the old result after the finalizer changes its input, both branch outcomes, fall-through to the next iteration and one evaluation of an effectful operand.
-
-## 6. Origins of stored fields (5)
-
-Choose the parameters of each frame before emitting any module. Use the slot plan of the step. Count the delivered value inside `Base`, each slot actually stored by `Homes.field`, an environment kept inline, the pointer to a captured environment and each embedded child record. An unopened record contains only its input fields and any captured pointer. Neither the header nor the address of request storage is a loan parameter. A temporary used entirely within a step cannot contribute a parameter.
-
-Use the same representation as the field. A scalar read passed by value adds no loan. A reference contributes its actual access and the parameters of its pointee. A captured pointer adds a change origin even if its environment has no parameters. Follow typed containment from the child to the parent, separately for request frames and unopened records. A traversal using only the unopened record brings no parameter from an absent request cell.
-
-Use the resulting pair of read and change requirements at the declaration and every reference to that type. A step over a concrete frame can use `self` directly. Check a task with a local list and a child that returns a number, a frame storing a real loan and a synchronous generator with different input and step storage. Verify the delivered values and the order of ends.
-
-## 7. Checked collection access and presence (7, 8, 11, 12, 22, 25)
-
-A source bound runs at its operation, before any later operand. Use its published check with the build mode. An ordinary access is a Mojo subscript of the saved owner and index, including a proof of range and a device access conditional on a successful device check. A fixed array index outside its static extent must not produce a compile-time error in an untaken arm. Use a runtime integer operand for this case. Do not evaluate the index twice. A current item of the round needs no second projection.
-
-Only a linked `Bound` with explicit acknowledgement in an ordinary build permits the dedicated element helper in `collections/slice.mojo`. The caller promises that this exact saved index is in the view. The helper changes no origin or access and returns just that element. Test builds retain the bound and use the ordinary subscript. The inventory admits the one annotated body only. Check an acknowledged access followed by an ordinary one, and both under test mode.
-
-A range uses the checked endpoints on the same span. Native slicing keeps that span's origin. Exchange first checks both indices, does nothing when equal and otherwise uses `swap_elements`. Read runtime tables, bytes and count-limited columns by subscript. A present optional yields `value()` or `take()`. After moving the payload out of an optional with a required end, assert the container empty when consuming it. Absence still follows the original alternative.
-
-Map probes, compaction and release index the original columns with checked access. The types of the key and value references carry the origin of the selected column element. A pending replacement borrows the selected optional, moves out its old payload once and installs the incoming one on success and failure. A checked optional remains in the column throughout. Neither a new row nor a second lookup can intervene. Removal leaves a gap and a later insertion appends. Check rank, gaps, missing keys, repeated replacement, error during the old end and clearing.
-
-## 8. Host runtime boundary (21, 27, 28)
-
-Use the public standard library of the pinned Mojo toolchain, including its experimental modules. For shared calculations compile our ets source natively for both targets. Only a missing platform service may use the shared ets implementation built with tsonic-rust. Use normal Rust standard library bindings and fixed exported names with `attr(cname("…"))`. A missing ets capability goes to core. The Mojo runtime, its helpers and our native libraries never call C or a system symbol directly. An explicit user declaration of a foreign function still names that exact function under row 21. Calling convention and choice of library are separate.
-
-The shared library exposes individually listed operations. Give every input and result an exact width. Return explicit status and write outputs on success only. Prefer caller-owned buffers checked for size, range and aliasing. Borrow only until return. Use typed opaque handles for retained results. Check affinity, kind, generation and liveness on each operation. Close drains uses before freeing. Release each Rust owner once through its own library. No address as identity, foreign layout, unwind, entry into Mojo from a foreign worker or callback under a lock.
-
-Contain panics at entry points and worker roots. Report an internal fault and retire affected state. An abort cannot be caught. Workers own requests and enqueue owned replies for the submitting executor. Cancellation and shutdown quiesce delivery before ending the state. No signature or call becomes admissible before its contract and inventory agree.
-
-Use the standard sleeping mutex for supported payloads. Check reentry by current thread identity before any native lock unless the shared proof excludes it. Retain the owner until the guard releases, including unwinding. A shared wait service must retain a wake sent before the wait, release all waiters on shutdown and preserve a registration for the other direction on a partial cancellation. The Mojo loop still owns ordering, logical tokens and deadlines. Only the system wait, wake and thread services that lack a public Mojo primitive cross the boundary. See [part 5](lld/05-tasks-and-threads.md).
-
-For remainder use a common exact reduction on host and device. Interpret the absolute significands as unsigned integers, align by the exponent difference and reduce modulo the nonzero divisor in shifts that fit the working width. Normalize the residue and restore the sign of the dividend, including zero. A zero divisor, a nonfinite dividend or a NaN divisor produces NaN. A finite dividend modulo infinity returns the dividend. Apply the same rule to both half widths. Check large finite inputs, subnormals, ties at exponent boundaries and negative zero against independent bit patterns.
-
-A host Float64 fast path is permissible only for finite operands with nonzero divisor under round-to-nearest and gradual underflow. Require a measured improvement. Work on magnitudes. When the rounded quotient is below 2^53, truncating it gives the floor of the exact quotient or the next integer. Every integer in that range is representable. A rounded division cannot cross one without first rounding to it. Use a single fused multiply-add to subtract that integer times the divisor from the dividend. A negative residue identifies the one-step overshoot. Add the divisor once in that case. Both the difference and the corrected residue are integer multiples of the divisor's least significant place and smaller in magnitude than the divisor, hence exact. For a smaller dividend return it directly. Restore the dividend sign, including zero. Use the exact integer reduction outside the proved range. Compare both paths on bit patterns before admitting an optimization. A separate multiply and subtract is never equivalent.
-
-## 9. Dependencies and handwritten runtime scope
-
-This is the dependency rule for the compiler, generated projects, runtime, build helpers and our libraries. Use the target owner's library first. For Mojo that is Modular's public standard library, including experimental modules, at the pinned toolchain version. The Node bootstrap may use Node builtins. For shared calculation compile our own ets source to the target. For a missing native service use section 8, with the common ets library built for Rust on Linux x64 and Apple silicon. Its Rust dependencies are limited to the standard library and crates maintained by the Rust project. A missing ets feature goes to core. No third-party package or direct call to a C library becomes acceptable through another dependency. A package chosen by a user for that user's program is outside this inventory.
-
-The architecture test lists direct and indirect package edges, including development, optional and peer dependencies and linked-package lock records. Check the actual package identity. A similar name or scope is insufficient. Scan native modules, the command and generated files for imports. Include our package trees and native dependency manifests in the release check. Reject a missing required inventory, unknown module, unsupported dependency declaration or outside package. Check the foreign operations separately under section 2. Compare every source runtime file with the following table in both directions. A file with no remaining consumer goes away with the use it served.
-
-[LLD 8A](lld/08a-dependencies.md#runtime-files) owns the runtime inventory and the reason for each file. A listed file still requires native admission.
-
-## 10. A checked index does not create a pointer (7, 11, 22)
-
-An ordinary bound has two saved operands, index and length. Run the source check at that operation. Emit the native subscript only at the read, write, move or loan of the element. Use the original index slot. The bound has no other result. On device keep the published condition and guard the actual access. An acknowledged access follows section 7.
-
-Do not inspect the following operation to construct an address at the check. A scalar read needs neither a pointer variable nor a type parameter for its lifetime. If a later call actually borrows the element, use its place and the original owner. Follow a local reference binding back to that owner for assignment order. There is no auxiliary table of checked pointers. Test neighboring accesses with different acknowledgement, index expressions that count calls, a handler, a store whose right operand can fail and an access into a fixed array.
-
-## 11. Approval of handwritten native files
-
-Only core (Jeswin, Claude and Ada together) may admit a handwritten Mojo, Rust or C# file, including a test. A decision identifies the path, purpose and why neither ets nor the platform library suffices. C is forbidden. A generated project outside the repository is not a handwritten file. Group any checked-in examples of expected output explicitly. Never add a handwritten native function in a test string to bypass this rule.
-
-Use the shared compiler’s `test/architecture/native-files.mjs` and its `checkNativeFiles(root, approved, remaining)` for discovery, line counting and matching. The target supplies literal tab-separated rows of path, lines and SHA-256. Approved rows add a reference to the decision. Include all test files. Count a final line even without its newline. The approval list starts empty. The separate replacement list pins each unapproved file to its current content and line count. It may only shrink. The target compares paths and digests with the previous list when Git history is available. A removed file leaves the list in the same change. Fail on missing files, stale entries, duplicate classifications, new source and altered unapproved content. Keeping a file on the replacement list does not approve it. No release with an unapproved native file in a published package. The test inventory prevents additions but does not block publication on a file absent from the package.
-
-## 12. Local references retain the owner (7)
-
-A loan used only as a place stays a place. For a local or temporary initialized once by a nonfailing borrow, copy of a loan or installation of a loan, bind `ref name = place` at the first write if that is also the declaration. Use the actual reference as the variable. This includes the change in `xs[i] += 2`. Keep fixed projections direct. An inferred reference to an element uses the index already evaluated. Never evaluate it again after a later argument changes the index.
-
-The variable plan knows the number of defining operations. It does not decide whether a loan is permitted. Use the shared choice for a copy whose caller only reads the original place. Close a preceding operation's private failure handler before binding a local reference. No `ref` may escape a generated `try`. Preserve the enclosing source handler and the first operation's failure route. Keep the reference's original base for assignment order. An ordinary reference needs no wildcard and does not force a loop to capture an address.
-
-This rule does not bind a reference for a value representation, a result handed back to a caller, a slot needing storage across a join, or a field that survives suspension. Follow the storage rule for that location. Verify a changing index, a change through a named alias, a failing bound with cleanup and a read through a list owner by compiling and running ets applications.
-
-## 13. One package set for both inventories
-
-The dependency and unchecked-operation tests use the same roots. Require the two target packages and examine every immediate library directory. For a package, a manifest or a source tree requires both. Report a missing half. The shared private implementation at `libs/common/src` is a source root even without an npm manifest. Report its source and any package or native dependency metadata to both readers through the same root list. No other source-only tree is admitted. A directory for repository checks with neither is outside the package set. Keep the two checks independent after discovery. A new package must be scanned before the dependency rule can accept it.
-
-## 14. Two distinct elements at a known call (8)
-
-Pass one mutable collection and two saved indices for two directly borrowed mutable elements of the same list or fixed array. Shared access checking refuses overlapping loans, including two arbitrary dynamic indices without proof. Require two different constant indices in this form. No movement is necessary. Do not turn a declared unchecked subscript into a checked access. The indirect call and a loan returned through a result have their own rules.
-
-Select the form from the two temporary borrows in the verified body. Use the shared producers and steps, including a leading dereference of a borrowed collection. Preserve the two checks and their failure routes in input order. Keep each index where the source computed it. Neither temporary needs an address. At the call supply the owner once before the first index. The indices take the positions of the original element parameters. Preserve other inputs, including the loop if present.
-
-In the owning module, write one form for the target, the two argument positions and the collection type. Bind its two original inputs to native subscripts of the mutable parameter. Use the same body writer, outcomes, release plan and calling module import rules. A second ordinary use or public entry keeps its ordinary declaration. A private free function reached only through that pair needs no ordinary copy. Do not duplicate an exported symbol on a specialized declaration. Verify in-place updates in both index orders, a failure before the call, a failure inside it, an ordinary use beside a pair and a second module.
-
-### 14.1. Two temporary changes through a function value (23)
-
-At an indirect call apply §14's two checked, distinct constant
-subscripts to a single direct, exclusive list root. Require exactly
-these two mutable inputs and an ordinary synchronous scalar or void
-result by value. The arguments must be temporary loans used only
-at this call. Accept a local owner or a mutable list parameter
-with no other loan of that root in the body. Exclude a retained
-address or a pin of an element. A pin of the collection during
-index evaluation does not move any element. Use the verified
-producers, access modes and uses. Never infer that a third element
-is free to move from the difference of the first two indices.
-
-Keep the function value, original bounds and argument order. At
-the call, save both indices and the last index. Exchange the second
-element with the last and pop it into a local. If the first index
-was last, the first element now occupies the second index. Pass the
-list element there or at its unchanged position, and the local,
-to the original function value. No reference to either moved
-element may survive the exchange. Keep the incoming loop argument
-and ordinary failure channel.
-
-In one finally block append the changed local and undo the
-exchange. Pop keeps capacity, so append cannot allocate. Restore
-the list before exposing the result or the failure to the caller.
-Do not copy the elements or shorten the list during input checks.
-Check each order, neither index last, a mutation followed by a
-throw, a failed second bound and a returned value. A live loan
-of element two at a call with zero and one in a three-element
-list excludes this form even when the two arguments are disjoint.
-
-## 15. Host unions of distinct scalar types (2)
-
-A union of two or more different numeric or Boolean types uses a Mojo `Variant`. Include `NoneType` when absence is also possible. Keep the ordinary optional for one type and absence. A nominal shell with one payload preserves the shared type name and implicit copy convention. The only discriminator is the one in the payload. No second tag, word buffer, erased loan, ownership method or fallback conversion to bytes is part of this form.
-
-Use the exact native type of the arm, including the width of a literal, on construction. Select with `isa[T]()` and access with `[T]` on the same payload. A multi-arm test evaluates its source once. Reading a scalar union by loan gives the value. Rebuild a different union by selecting the shared alternatives and constructing the destination with each possible payload. Evaluate a call or removal only once, including inside a conditional. A conversion that follows a narrowing may read only the alternatives allowed by the shared conversion. The last remaining alternative needs no test.
-
-A device capture retains this type when its alternatives need no projection. Section 19 covers coincident representations. Keep explicitly declared native boundaries unchanged. Check both orders, a changing producer, a list removal, adding and removing absence, and an ordinary scalar use with no erased import.
+# Native providers, error reporting and storage
+
+The [Mojo writer](hld/writer.md) owns all translation from typed bodies.
+These sections retain the native contracts for installed libraries,
+interfaces to the operating system and process storage. Section numbers
+are stable for references in the runtime. The [executor contracts](lowering-tasks.md)
+continue this sequence. See [part 2A](hld/02a-alternatives.md) for
+alternative representation and recursive value destruction and
+[part 3](hld/03-loans-and-releases.md) for ends and origins.
 
 ## 16. Shared native providers (21)
 
@@ -216,33 +17,13 @@ supplies `mojo` as its name and `.mojo` as the module suffix. It
 does not choose an editor package from a target suffix. Check both
 application and library creation with no platform installation. Neither `@types/node` nor `undici-types` is a dependency or an exception to section 9, including in linked lock records.
 
-## 17. Declarations at a private handler (6)
-
-Decide the two parts of a local binding when writing it. A private handler protects an operation or translates a native failure. Its top-level typed locals belong to the surrounding block. Start a declaration list before writing the operation. Send the typed declaration there and only the initializer assignment to the protected body at its evaluation point. An uninitialized binding contributes no statement to the body. Do not inspect a completed body to turn declarations into assignments.
-
-Nested handlers at the same block depth share the outer declaration list. A branch, loop body or other lexical child keeps its own locals. A private handler there uses that child's scope. The extent of a handler does not change the stack of pending expressions. Complete expressions at the existing failure boundary. The handler and success route see the same bindings. Never evaluate an initializer on both paths. Check the value after a successful call, the order of ends when it fails and a native error translated inside a cleanup handler.
-
-## 18. Ordered cases from the shared choice proof (6)
-
-Ask the writer interface, `chain(program, code, nesting, choice)`, before writing the alternatives. The proof owns equality, order, distinctness, stability and the right to omit intermediate observations. Use the initial checked comparison's nonliteral operand once, on either side of an integer literal. Keep ordinary control on a missing proof, a noninteger label, an already selected branch, a device specialization or a resume point. The target must not infer a chain by scanning completed statements.
-
-For each supplied branch use its original choice, yes edge and body. Retain the last no edge and the whole remaining block as the default. Preserve the original starts, exits and ends. A branch carrying a pending value assigns the same typed result binding before it exits. Empty cases have their usual statement block. The tree records a subject expression, an ordered run of literal and block pairs and a default. The printer spells this decision without inspecting conditions. Check ordinary and reversed operands, duplicates, a changing subject and an effect in the default.
-
-## 19. Scalar alternatives with the same representation (2)
-
-Use section 15 for every tagged union of scalars. Mojo selects a `Variant` alternative by its type. In `Index<2> | uint32 | Index<4>`, the three values all use `UInt32`. Keep the plain number. Give each index its own named struct with a single `value` field. Two distinct entry types with native type `Int` need the same distinction. Without a collision keep the plain scalar. An index outside such a union still has its ordinary native type.
-
-Select this representation from the full set of alternatives in each union. Reserve source names before naming these structs. Share each required struct across modules and unions. Construct it at insertion and read its field after selection. Widening reads with the source type and constructs with the destination type, including when only one side needs the distinction. Never select by numeric value. Ordinary device captures of scalars keep the same typed payload after unpacking.
-
-Check equal values in distinct alternatives, both directions of conversion after narrowing, absence, reuse of one index in two unions and a spelling already used by a public type.
-
 ## 20. A selected failure report and the private Rust service (21)
 
-Use the shared failure report of the library contract throughout a program. Request its factory at the sites in the writer interface. Close these requests with the other roots. Take the factory from the selected instance. Its result identifies the report. Verify identity before writing any file. Status decoding belongs to the checked reader in the service package. No search by class spelling, assumed type position or path suffix can establish it. Keep private support out of the list of application exports.
+Use the shared failure report of the library contract throughout a program. Request its factory at the sites in the selected writer interface. Close these requests with the other roots. Take the factory from the selected instance. Its result identifies the report. Verify identity before writing any file. Status decoding belongs to the checked reader in the service package. No search by class spelling, assumed type position or path suffix can establish it. Keep private support out of the list of application exports.
 
 Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
 
-Use the ordinary reachable reader and [part 6 §13](lld/06a-boundaries.md#13-selected-archive-calls). Status interpretation stays in that reader. Only the checked failure.host operation constructs a host failure. No operation-specific symbol or status type belongs to this target.
+Use the ordinary reachable reader and [part 6 §13](hld/06a-boundaries.md#13-selected-archive-calls). Status interpretation stays in that reader. Only the checked failure.host operation constructs a host failure. No operation-specific symbol or status type belongs to this target.
 
 ## 21. Text path arguments and owned native handles (21)
 
@@ -257,7 +38,7 @@ the type once where it is defined. Read its methods from the same document
 and distinguish a read, a change and a consuming call. The latter transfers
 the receiver even on failure. Do not supply an implicit constructor, copy,
 field accessor, second close or separate handle table. Use the ordinary
-native call and the original source place. See [part 6 §14](lld/06a-boundaries.md#14-path-arguments-and-owned-handles).
+native call and the original source place. See [part 6 §14](hld/06a-boundaries.md#14-path-arguments-and-owned-handles).
 
 A new form in the reader is independent of proof that a call needs no
 acknowledgement. Preserve the existing condition and thread defaults
@@ -481,7 +262,7 @@ of a one-turn main with the installed common driver.
 ### 23.1. A call to the checked symbol
 
 Use a distinct selected archive binding for the reached external.
-Require the link verified under [part 6 §13](lld/06a-boundaries.md#13-selected-archive-calls).
+Require the link verified under [part 6 §13](hld/06a-boundaries.md#13-selected-archive-calls).
 A runtime operation and a named module binding cannot supply this call.
 Keep the shared declaration as the only authority for the symbol, result,
 input types and the count for each span. Require system ABI and a fixed
@@ -531,7 +312,7 @@ a reader rejection inside a catch. Neither may reach the catch body.
 
 ### 24.1. Selecting the factory
 
-Use shared part 21 §§5–6 and the writer interface. The installed runtime supplies
+Use shared part 21 §§5–6 and the selected writer interface. The installed runtime supplies
 its private import and export. Resolve that import from its wrapper
 with the ordinary provider request. Accept only the exact private
 export at that resolved package instance and module. A public export,
@@ -624,7 +405,7 @@ that an unrelated binding cannot join them.
 
 ### 24.4. Installed command
 
-Use the shared failure plan from part 21 §6 and the writer interface. The
+Use the shared failure plan from part 21 §6 and the selected writer interface. The
 command borrows plan.failure for selection and output. A direct caller
 supplies the same checked object with the output options. An absent
 plan registers no provider. Resolve no export, shape or kind order in
@@ -667,45 +448,6 @@ the exclusive call returns.
 
 Check two claims on the same report through a rethrow. The first
 succeeds, the second does not, and the message and detail survive.
-
-## 25. Text from ordered parts (26)
-
-Use the standard variadic String constructor for a Join. The argument
-order is the order of the source parts. Each argument has one read
-and one conversion. Keep saved operands where shared placement requires
-them. Use the ordinary string or literal directly. Use integers at their
-checked width, including the least signed and greatest unsigned values.
-Select the lowercase literals for a boolean with one conditional read.
-Render a float once with the existing width-specific operation before
-handing it to the constructor. The native boolean and floating spellings
-are not the language contract.
-
-When a proven append needs one converted suffix, use the same rule.
-Evaluate all possibly overlapping or effectful suffixes before the first
-mutation. For a replacement that reads its own target, preserve the
-ordinary saved value before assigning. A constructor that has already
-produced an owned string retains no loan of its parts. No private byte
-allocation, size pass or write through a pointer is needed.
-
-Check mixed literals, Unicode, both booleans, limits of the integer
-widths, negative zero and a changed source used twice. Also check a
-failed later operand, append to self and a field of a receiver.
-
-## 26. Empty types (R8)
-
-A class or record with no fields has an empty field list. Keep its
-nominal type, traits and methods. Use the native fieldwise constructor
-when the source has none. Print an empty statement in a body with
-no members. Supply zero field arguments at a construction, including
-when building an arm of a union. Entering an explicit constructor still
-checks the selected output slot. With no fields that step writes
-nothing. Constructor effects, failure, cleanup and the selected arm
-remain observable.
-
-An object's identity belongs to the source reference owner. Empty
-values need no artificial field. Check two empty nominal types in a
-union, a constructor with effects and repeated storage in a list. No
-union discriminator may depend on the payload's size or address.
 
 ## 27. Output system (21, 27)
 
@@ -752,159 +494,6 @@ Use existing position and fault entries for the same checks as
 other text operations. Test empty and multibyte ranges, an equal
 copy, a foreign end before the start, reversed positions, valid and
 invalid UTF-8, and mutation of the original bytes after conversion.
-
-## 29. Typed interface receivers (9)
-
-### 29.1. Interfaces supplied by read loans
-
-Choose one representation for each selected closed interface. Read
-the reached InterfaceBuild operations and their deliveries from the
-same selection used for dispatch. A nonempty set of local read
-deliveries with read receivers, no owner and no incoming native case
-needs only a typed view. Resolve it once before output. Keep the
-source owner live through every read. Never take the address of a copy
-of an object or of a temporary slice descriptor.
-
-One delivery needs just its receiver. Store a typed read pointer to
-the existing object with the receiver origin, or the read span itself
-for a slice. Use the ordinary checked pointer constructor. For several
-deliveries keep the existing dispatch number with one optional typed
-field per delivery. The constructor sets exactly that field and leaves
-the rest absent. Select a field only in its matching arm. Read the
-concrete object through the typed pointer. A slice already carries
-its element type, length and origin. Keep one evaluation of the source
-and the existing requirement order. No untyped address, cast, backing
-allocation or separate count belongs to this view.
-
-A loan of an owner still needs to represent the live owner. Do not
-apply this representation to an ownership transfer, a mutable
-receiver, or a separately supplied native implementation. Test a
-single receiver, two unrelated receivers, two generic applications
-and a slice, with calls across a module boundary and on failure.
-
-## 30. Owned and borrowed alternatives (10)
-
-### 30.1. Host storage with native destruction
-
-For a host union with several payload types, first apply §15 for
-scalars. If Mojo can destroy the whole value at the checked end and
-no arm needs a recursive box, store a UInt32 tag and one Optional of
-the exact stored type per nonempty arm. The layout of a device argument
-is separate. Use the original arm number even when the native types of
-two arms coincide. Zero means absence, with all fields empty. Otherwise
-exactly the named field is present. A zero-size object is present too.
-The ordinary one-payload optional keeps its own representation.
-
-The companion for a read has that same tag and one Optional per arm,
-this time of its read form. Give it a fresh name after public names have
-been reserved. It owns nothing. Lend from the active field in place.
-Keep the origin of the backing object on the loan, the element origin
-on a span and the original receiver on a call. A mutable view stays a
-reference to the whole owner. A field read follows the selected tag.
-Never convert a loan by copying its owner.
-
-Construct from one evaluated argument. To widen or narrow, bind the
-source once, test only the possible arms in the verified conversion,
-and form only the selected destination. This also governs conversions
-to and from a scalar choice or single optional. A conditional removal
-from a collection remains inside its present branch. For a move, consume
-the source and take only that field. For a copy, duplicate only the
-selected, copyable field. The empty shell and the remaining optionals
-end by Mojo's ordinary destruction. No word array, bit transfer or
-conversion of an address belongs to these host operations.
-
-Check a move-only class beside a string, a loan into the class, null,
-a copy, a change, narrowing, widening, a removed element and failure.
-A payload needing ordered cleanup or recursive destruction has its
-own release path. Do not discard its plan by applying this case.
-
-#### 30.1.1. Origins of optional payloads
-
-Mojo 1.3 gives each optional's interior a distinct origin. A reference
-to that value cannot claim the origin of the entire receiver. Use one
-read origin parameter for each field whose read is a pointer. For a
-read of stored fields, name each exact origin from the type of a pointer
-to the corresponding value. These are compile-time queries. Only the
-live branch may call the value accessor at run time. When there is only
-one supplied backing origin, all inactive fields can use it too. A
-pointer already in the view passes on unchanged. Neither an origin
-cast nor a second backing copy is part of the conversion.
-
-### 30.2. Explicit cleanup of an alternative
-
-Use the fields of §30.1 also when a nonrecursive owner has a release
-plan. Keep its explicit end, failure type and loop input. It cannot
-be destroyed implicitly. A transfer consumes the chosen optional,
-takes its value once, and ends the empty shell. Each other optional
-which needs explicit destruction must be empty. End it as empty.
-A transfer of absence consumes the shell too. It gives the destination
-its absence, with no payload to end.
-
-For release, test the tag before taking anything. End the unselected
-explicit fields before invoking the checked end of the chosen value.
-An exception from that end must propagate once, after all the shells
-have ended. Use the existing ordered release for the value. Never
-replace it with a native copy, implicit destruction or a cleanup on
-the success path alone. Keep the separate work list for recursive
-owners. Test two different destructors, a transfer, absence, a throw
-during a call and a failing end.
-
-### 30.3. Typed fields in a release traversal
-
-A release traversal may reach the same union again through a list
-or another independent allocation. This is not a cycle of inline
-fields. Use the same typed optionals when no arm needs a recursive
-box. Keep the existing release work list and the checked branch order.
-A step borrows the owning storage until the nested step completes.
-Select with the tag and give that step the live optional value in
-place. A direct end may take it instead. Absence adds no work. There
-is no separate allocation for a union payload to free. Do not emit
-a recursive release method beside this traversal. Check the order
-of drops on multiple levels, a native payload and absence.
-
-### 30.4. Recursive owners with inline fields
-
-Use the shared recursive ownership groups and the inline storage
-edges. When a closed group consists of ordinary classes or records
-and tagged unions, a cycle through a union needs a finite size. Store
-the inline recursive arm as an Optional of OwnedPointer to its actual
-type. Read through that owner. Its read origin is the interior of
-the pointed-to value. Transfer the arm with `into_inner` exactly once.
-Never separate the allocation from its owner.
-
-For a group with no borrowed fields, no failing end, and no other
-planned work entering or leaving it, the release traversal can own
-all pending values. Use one stack of type numbers and one stack of
-typed values per member. Each number corresponds to exactly one
-unconsumed owner in its stack. Pop a number, consume its owner, run
-the hook before touching fields and put the owned children on the
-stacks in declaration order. The last field therefore ends first,
-including its descendants. A union sends only its selected child
-onward. Absence and native leaves schedule nothing. Preserve the loop
-argument if the hook needs it.
-
-Each entry gives the traversal one owner. No recursive native call,
-saved address, untyped payload or delayed free is needed. Consume each
-empty stack after the last number. The enclosing type cannot end the
-same child a second time. Do not split a group between this traversal
-and an enclosing release that still depends on stable addresses.
-Check a chain, siblings, taking an arm, and a read before the end.
-
-### 30.4.1. Pass a typed union read by value
-
-A read of a stored union is a small copyable view. Pass that view
-by value at a call. Its tag and the selected loan travel together.
-The callee owns only the view and never the value it names. Retain
-the origin and read-only rights of the referenced arm. A stored
-view can be used again. Do not change a mutable or owning input.
-
-Mojo 1.3 can report an abandoned owner when a temporary read view
-is itself borrowed by a call, the owner is consumed and an unrelated
-operation returns a pointer with an unrestricted mutable origin.
-This occurs even with a single integer and no recursion. Giving the
-callee its own view ends that temporary at the call. Check a read,
-transfer and subsequent state access in that order. Do not extend
-the owner lifetime, cast a loan or add a heap allocation.
 
 ## 31. Process storage
 

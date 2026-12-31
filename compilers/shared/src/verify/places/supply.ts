@@ -148,7 +148,10 @@ function provided(ledger: mut<Ledger>, held: Lending, input: SlotId, source: uin
             const cells = positionCells(ledger.storage, place.region, slot.type, source);
             for (let at: uint32 = 0; at < cells.count(); at += 1) {
                 const support = ledger.supportOf(held, cells.at(at));
-                const part = new Handed(handed.reads, handed.exact, cells.at(at));
+                // A mutable input can give away an entire stored value.
+                // Only reborrowing its contents adds this cell as a parent.
+                const transferred = slot.content.mutable() && !handed.reads;
+                const part = new Handed(handed.reads, handed.exact, transferred ? null : cells.at(at));
                 result = lent(ledger, result, support, place.way, part);
             }
         }
@@ -190,7 +193,10 @@ function lent(ledger: mut<Ledger>, to: SupportId, from: SupportId, way: Way, han
         const access = new Access(entry.access.changes && !handed.reads, entry.access.pins, entry.access.cleans);
         const region = handed.exact ? entry.region : ledger.storage.inner(entry.region, null);
         const status = granted(ledger.operation());
-        result = ledger.supports.withEntry(result, new Entry(region, access, new Way(through, needs, null), status));
+        result = ledger.supports.withEntry(
+            result,
+            new Entry(region, access, new Way(through, needs, null, entry.way.extent, entry.way.readBacking), status),
+        );
     }
     ledger.work += count;
     return result;

@@ -33,7 +33,10 @@ export function main(): void {
     if (apply(first, 22) !== 42 || apply(second, 12) !== 42) throw new Error("environment");
     if (apply(first, 0) !== 20 || invoke(answer) !== 42) throw new Error("sole");
 }`);
-    assert.doesNotMatch(code, /\bD\d+\(/);
+    // The step for a sole callable names its target and makes no choice.
+    for (const [, step] of code.matchAll(/internal static int D\d+\([^)]*\)\s*\{([^]*?)\n    \}/g)) {
+        assert.match(step, /^\s*return M0\.\w+\([^;]*\);\s*$/);
+    }
     assert.match(code, /M0\.answer\(/);
 });
 
@@ -76,7 +79,8 @@ export async function main(): Task<void> {
 });
 
 test("rest text joins accept an empty span and multiple elements", () => {
-    run(`function lines(...items: Slice<string>): string { return items.join("/"); }
+    run(`import { join } from "common:text";
+function lines(...items: Slice<string>): string { return items.join("/"); }
 export function main(): void {
     if (lines() !== "" || lines("a", "b") !== "a/b") throw new Error("join");
 }`);
@@ -100,7 +104,7 @@ public static class Wide {
         `import { add as checkedAdd } from "common:checked";
 import { Wide } from "./Wide.cs";
 import { int128, uint128 } from "lang:numbers";
-import { checked } from "lang:arithmetic";
+import { wrappingAdd } from "lang:arithmetic";
 import { attr, native } from "lang:attributes";
 attr(native({binds: Wide.Bits, thread: "any", requires: "nothing"}), {n: native({escapes: "no"})});
 declare function bits(n: int128): uint128;
@@ -124,7 +128,7 @@ export function main(): void {
     if (top !== (high >> 1) + 1 || signed(high) !== -1) throw new Error("sign");
     if (top / 18446744073709551616 !== 9223372036854775808 || top % 18446744073709551616 !== 0) throw new Error("divide");
     if (classify(top >> 63) !== 2 || classify(high) !== 3) throw new Error("case");
-    if (!overflow(high) || bits(-1) + 1 !== 0) throw new Error("add");
+    if (!overflow(high) || wrappingAdd(bits(-1), 1) !== 0) throw new Error("add");
 }`,
     );
     execFileSync("dotnet", ["restore", "Example.csproj", "--disable-parallel", "--disable-build-servers"], {

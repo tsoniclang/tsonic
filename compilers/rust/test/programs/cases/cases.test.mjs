@@ -4,18 +4,21 @@ import * as api from "@tsonic/rust";
 import { runClient } from "../../support/build.mjs";
 import { caseApi, engine, selected, shared, sourceProject } from "../../support/adapter.mjs";
 import { interpreterCases } from "../../support/miri.mjs";
-import { groups, runAll } from "../../support/join.mjs";
+import { groups, runAll, runRows } from "../../support/join.mjs";
 
 const { requests } = await shared("comparison/judge.mjs");
-const { calledCases, everyOutput, runCalls } = await shared("runner.mjs");
+const { calledCases, everyOutput, part, runCalls } = await shared("runner.mjs");
 
 // Only observed temporary refusals belong here. Unrun cases remain required.
 const pending = [];
 
 test("shared calls agree with the case results and pending inventory", async context => {
     const called = await calledCases();
-    const cases = [...interpreterCases(called, context), ...returnedLoans()];
-    const { ran, wrong } = await runCalls(engine(), cases, { runAll, pending });
+    const cases = part([...interpreterCases(called, context), ...returnedLoans()]);
+    const failures = [];
+    const every = rows => runAll(rows, undefined, failures);
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll: every, pending });
+    wrong.push(...failures);
     context.diagnostic(ran + " cases ran");
     assert.ok(ran > 0);
     assert.equal(wrong.length, 0, wrong.join("\n"));
@@ -109,6 +112,37 @@ test("rejected Rust crates keep their names and later cases still run", () => {
             }),
         /driver/,
     );
+});
+
+test("a program that stops with a panic keeps its name and the others keep their results", () => {
+    const rows = [1, 2, 1, 2].map((count, i) => ({ name: "row-" + i, calls: new Array(count) }));
+    const line = (row, call) => (call ? "" : `#${row}\n`) + JSON.stringify({ gives: row * 10 + call }) + "\n";
+    const starts = [];
+    const { answers, stopped } = runRows(rows, first => {
+        starts.push(first);
+        if (first === 0) {
+            return { status: 101, stdout: line(0, 0) + "#1\n", stderr: "overflow\n" };
+        }
+        if (first === 2) {
+            return { status: 101, stdout: line(2, 0), stderr: "live blocks\n" };
+        }
+        return { status: 0, stdout: line(3, 0) + line(3, 1), stderr: "" };
+    });
+    assert.deepEqual(starts, [0, 2, 3]);
+    assert.deepEqual(answers, [[{ gives: 0 }], null, null, [{ gives: 30 }, { gives: 31 }]]);
+    assert.deepEqual(
+        [...stopped],
+        [
+            [1, "overflow"],
+            [2, "live blocks"],
+        ],
+    );
+    const failures = [];
+    assert.deepEqual(
+        groups(rows, () => ({ answers, stopped }), failures),
+        answers,
+    );
+    assert.deepEqual(failures, ["row-1 overflow", "row-2 live blocks"]);
 });
 
 // The normal call runner selects only the entry points it invokes.
@@ -225,11 +259,11 @@ import { read, type Row, type Choice } from "./left";
 export function visit(row: Row, item: Choice): int32 { return read(row, item); }`),
     );
     api.addRoot(input, "project", "left.ts");
-    const { program, diagnostics } = api.checkSource(input);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
-    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
-    const { project, diagnostic } = api.emitRust(program, options);
+    api.programEntries(assembly.program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = api.emitRust(assembly, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.equal(types.match(/pub struct Row\b/g)?.length, 1, types);
@@ -248,7 +282,7 @@ fn main() {
 // Other refusals, including a refused single entry, fail the test.
 function additional(rows, name) {
     return {
-        emit(program, positions) {
+        emit(assembly, positions) {
             if (!positions.length) {
                 return null;
             }
@@ -256,7 +290,7 @@ function additional(rows, name) {
             for (const position of positions) {
                 api.selectEntry(options, position);
             }
-            return { ...selected(program, options), multiple: positions.length > 1 };
+            return { ...selected(assembly, options), multiple: positions.length > 1 };
         },
         single(output) {
             return (
@@ -276,44 +310,220 @@ function additional(rows, name) {
     };
 }
 
+// Cargo checks every library that was written, also when others were not, and both lists stand in one report.
+function report(context, rows, failures, kind) {
+    assert.ok(rows.length);
+    runAll(rows, undefined, failures);
+    context.diagnostic(rows.length + " " + kind + " libraries");
+    assert.equal(failures.length, 0, failures.length + " findings\n" + failures.join("\n"));
+}
+
 test("Cargo checks accepted original libraries without calls", async context => {
     const { readCases } = await shared("read.mjs");
     const { found } = await shared("comparison/judge.mjs");
     const compiler = engine();
     const rows = [];
-    for (const { name, content } of await readCases()) {
-        if (!content.accepted?.length || content.calls !== undefined) {
+    const failures = [];
+    const uncalled = (await readCases()).filter(row => row.content.accepted?.length && row.content.calls === undefined);
+    for (const { name, content } of part(uncalled)) {
+        const { program: assembly, differences } = found(compiler, content);
+        if (differences.length) {
+            failures.push(name + " " + differences.join(" "));
             continue;
         }
-        const { program, differences } = found(compiler, content);
-        assert.deepEqual(differences, [], name);
         const check = additional(rows, name);
-        const positions = [...api.programEntries(program).keys()];
+        const positions = [...api.programEntries(assembly.program).keys()];
         assert.ok(positions.length, name);
-        const output = check.emit(program, positions);
-        if (check.single(output)) {
-            for (const position of positions) {
-                assert.equal(check.check(check.emit(program, [position])), null, name);
+        const output = check.emit(assembly, positions);
+        const outputs = check.single(output) ? positions.map(position => check.emit(assembly, [position])) : [output];
+        for (const each of outputs) {
+            const refused = check.check(each);
+            if (refused !== null) {
+                failures.push(name + " " + refused);
             }
-        } else {
-            assert.equal(check.check(output), null, name);
         }
     }
-    assert.ok(rows.length);
-    context.diagnostic(rows.length + " original libraries");
-    runAll(rows);
+    report(context, rows, failures, "original");
 });
 
 test("Cargo checks each additional entry exposed by shared inline cases", async context => {
     const { readCases } = await shared("read.mjs");
     const rows = [],
         failures = [];
-    for (const row of await readCases()) {
+    for (const row of part(await readCases())) {
         const { wrong } = await everyOutput(caseApi, [row], additional(rows, row.name));
         failures.push(...wrong);
     }
-    assert.deepEqual(failures, []);
-    assert.ok(rows.length);
-    context.diagnostic(rows.length + " additional libraries");
-    runAll(rows);
+    report(context, rows, failures, "additional");
+});
+
+test("an owned four-arm union narrows to one optional payload before the call", () => {
+    const input = sourceProject(
+        false,
+        `
+class A { n: int32; constructor(n: int32) { this.n = n; } }
+class B { m: int32; constructor(m: int32) { this.m = m; } }
+function take(a: owned<A | null>): int32 { return a === null ? 7 : a.n; }
+function one(x: owned<A | B | string | null>): int32 {
+    if (is<B>(x)) return x.m;
+    if (is<string>(x)) return 5;
+    return take(move(x));
+}
+export function run(kind: int32): int32 {
+    if (kind === 0) return one(null);
+    if (kind === 1) return one(new A(1));
+    if (kind === 2) return one(new B(2));
+    return one("text");
+}`,
+    );
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectNamedEntry(options, 0, "run");
+    const { project, diagnostic } = selected(checked.assembly, options);
+    assert.equal(diagnostic, null);
+    runClient(
+        project,
+        `
+fn main() {
+    assert_eq!(library::run(0), 7);
+    assert_eq!(library::run(1), 1);
+    assert_eq!(library::run(2), 2);
+    assert_eq!(library::run(3), 5);
+}
+`,
+    );
+});
+
+test("a present or fallback Mark is acquired and ended exactly once", async () => {
+    const cases = [];
+    for (const nested of [false, true]) {
+        const fallback = nested ? "maybe(!on) ?? new Mark(6)" : "new Mark(6)";
+        const content = {
+            library: true,
+            boundary: true,
+            ambient: { app: ["lang:all"] },
+            accepted: ["run"],
+            source: [
+                'import { record, notes } from "./boundary";',
+                "class Mark {",
+                "    n: int32;",
+                "    constructor(n: int32) { this.n = n; }",
+                "    @drop end(this: mut<Mark>): void { record(this.n); }",
+                "}",
+                "function maybe(on: boolean): Mark | null { return on ? new Mark(3) : null; }",
+                "function useMark(on: boolean): void {",
+                "    const got: Mark = maybe(on) ?? " + fallback + ";",
+                "    record(got.n + 10);",
+                "}",
+                "export function run(on: boolean): int32[] { useMark(on); return notes(); }",
+            ],
+            calls: [
+                { call: "run", with: [true], gives: [13, 3] },
+                { call: "run", with: [false], gives: nested ? [13, 3] : [16, 6] },
+            ],
+        };
+        cases.push({ name: nested ? "rust/coalesce:nested" : "rust/coalesce:plain", content });
+    }
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, cases.length);
+});
+
+test("a nested choice borrows its selected local through the consuming call", async () => {
+    const content = {
+        library: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            "interface Shape { area(): int32; }",
+            "class A implements Shape { area(): int32 { return 1; } }",
+            "class B implements Shape { area(): int32 { return 2; } }",
+            "function readArea(s: Shape): int32 { return s.area(); }",
+            "export function run(first: boolean, second: boolean): int32 {",
+            "    return readArea(first ? (second ? new A() : new B()) : new A());",
+            "}",
+        ],
+        calls: [
+            { call: "run", with: [true, true], gives: 1 },
+            { call: "run", with: [true, false], gives: 2 },
+            { call: "run", with: [false, false], gives: 1 },
+        ],
+    };
+    const cases = [{ name: "rust/choices:borrowed-owner", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
+test("a discarded call releases its result once before the next effect", async () => {
+    const content = {
+        library: true,
+        boundary: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            'import { record, notes } from "./boundary";',
+            "class Token {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Token>): void { record(this.id); }",
+            "}",
+            "function make(id: int32): Token {",
+            '    if (id === 0) throw new Error("failed");',
+            "    return new Token(id);",
+            "}",
+            "function consume(first: owned<Token>, next: int32): void { record(next); }",
+            'function stop(): never { throw new Error("stop"); }',
+            "export function run(id: int32): int32[] {",
+            "    try {",
+            "        make(id);",
+            "        record(9);",
+            "        consume(make(4), stop());",
+            "    } catch (error) { record(8); }",
+            "    return notes();",
+            "}",
+        ],
+        calls: [
+            { call: "run", with: [2], gives: [2, 9, 4, 8] },
+            { call: "run", with: [0], gives: [8] },
+        ],
+    };
+    const cases = [{ name: "rust/calls:discard-on-production", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});
+
+test("a reused closure takes its owner, restores the field and releases the last occupant", async () => {
+    const content = {
+        library: true,
+        boundary: true,
+        ambient: { app: ["lang:all"] },
+        accepted: ["run"],
+        source: [
+            'import { record, notes } from "./boundary";',
+            "class Item {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Item>): void { record(this.n); }",
+            "}",
+            "function advance(n: int32): void {",
+            "    let item = new Item(n);",
+            "    let next = move((): int32 => {",
+            "        const old = move(item);",
+            "        item = new Item(old.n + 1);",
+            "        return item.n;",
+            "    });",
+            "    record(next() + 10);",
+            "    record(next() + 10);",
+            "}",
+            "export function run(n: int32): int32[] { advance(n); return notes(); }",
+        ],
+        calls: [{ call: "run", with: [1], gives: [1, 12, 2, 13, 3] }],
+    };
+    const cases = [{ name: "rust/captures:release-restored-owner", content }];
+    const { ran, wrong } = await runCalls(engine(), cases, { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, cases.length);
 });

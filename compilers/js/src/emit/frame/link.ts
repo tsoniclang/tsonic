@@ -1,3 +1,4 @@
+import type { Stored } from "./address.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
@@ -12,17 +13,24 @@ import type {
     InstanceKey,
     ModuleConstantId,
 } from "@core/storage/key";
-import type { Origin } from "@core/storage/origin";
+import type { SourceSite, Program } from "@program/rows/program";
+import {
+    move,
+    type owned,
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    type mut,
+    type uint32,
+} from "@platform/core";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
 import type { Module } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Program } from "@program/rows/program";
-import type { ModuleId } from "@source/project";
+import type { ModuleId, ModuleKey } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeErrorFrom } from "../../runtime/catalog.js";
-import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
+import { runtimeErrorFrom, type RuntimeFile, type RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
 import { accessNamed, needsAdapter, provided, type LibraryExport } from "../../selection/library.js";
@@ -38,8 +46,31 @@ import { invoke, reference } from "./expression.js";
 // Remember the requesting item itself. Several instances can share a source span.
 type ItemId = InstanceId | ModuleConstantId;
 
-export function itemOrigin(program: Program, item: ItemId): Origin {
-    return is<Id<InstanceKey>>(item) ? program.instance(item).origin : program.constant(item).origin;
+export function itemSite(program: Program, item: ItemId): SourceSite {
+    const origin = is<Id<InstanceKey>>(item) ? program.instance(item).origin : program.constant(item).origin;
+    return siteOf(program, origin);
+}
+
+export class ClosureSite {
+    readonly number: uint32;
+    readonly expression: Id<Expression>;
+    readonly depth: uint32;
+    readonly captures: List<Stored>;
+    readonly pending: Id<Binding> | null;
+
+    constructor(
+        number: uint32,
+        expression: Id<Expression>,
+        depth: uint32,
+        captures: owned<List<Stored>>,
+        pending: Id<Binding> | null,
+    ) {
+        this.number = number;
+        this.expression = expression;
+        this.depth = depth;
+        this.captures = move(captures);
+        this.pending = pending;
+    }
 }
 
 class Request implements ImplicitlyCopyable {
@@ -98,7 +129,12 @@ export class Link {
     // The exports of libraries and native files, each imported once.
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
-    private siteBinding: Id<Binding> | null;
+    private sources: TextIndex;
+    private sites: IdList<Binding>;
+    private closures: List<ClosureSite>;
+    private writing: ClosureSite | null;
+    private delivery: Refusal | null;
+    private problemSite: SourceSite | null;
     private instances: Known;
     private constants: Known;
     private externals: Known;
@@ -114,7 +150,6 @@ export class Link {
     private views: Known;
     private values: Known;
     // By binding: is it never assigned again.
-    private unassigned: Uint32Vector;
     private runtimeFiles: List<RuntimeFile>;
     private current: ItemId | null;
     // The type whose function is written now, or null.
@@ -134,7 +169,12 @@ export class Link {
         this.runtimeBindings = new IdList<Binding>();
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
-        this.siteBinding = null;
+        this.sources = new TextIndex(0xffff_fff0);
+        this.sites = new IdList<Binding>();
+        this.closures = createList<ClosureSite>();
+        this.writing = null;
+        this.delivery = null;
+        this.problemSite = null;
         this.instances = new Known();
         this.constants = new Known();
         this.externals = new Known();
@@ -146,7 +186,6 @@ export class Link {
         this.steps = new Known();
         this.views = new Known();
         this.values = new Known();
-        this.unassigned = new Uint32Vector(0xffff_ffff);
         this.runtimeFiles = createList<RuntimeFile>();
         this.current = null;
         this.subject = null;
@@ -158,39 +197,43 @@ export class Link {
         appendRow(this.items, item);
     }
 
-    // Whether the binding is never assigned again: everything that the module declares, and what `settle` was called for.
-    settled(binding: Id<Binding>): boolean {
-        return binding.position < this.unassigned.count() && this.unassigned.at(binding.position) !== 0;
-    }
-
-    settle(this: mut<Link>, binding: Id<Binding>): void {
-        this.unassigned.extend(binding.position + 1);
-        this.unassigned.replace(binding.position, 1);
-    }
-
     private declare(this: mut<Link>, name: string): Id<Binding> {
         const binding = this.tree.bindings.add(new Binding(name));
-        this.settle(binding);
+        this.tree.settle(binding);
         return binding;
     }
 
     // A function or a constant of the program is written next.
     begin(this: mut<Link>, program: Program, item: ItemId): void {
         this.current = item;
-        this.from(program, itemOrigin(program, item));
+        this.from(program, itemSite(program, item));
     }
 
     // What is added to the tree from now on comes from this place. Resolve the path and position in the same module.
-    from(this: mut<Link>, program: Program, origin: Origin): void {
-        const site = program.site(origin);
-        const module = site.module.same(this.id) ? this.module : program.module(site.module);
+    private source(program: Program, site: SourceSite): ModuleId {
+        if (this.module.name === site.source && this.module.packageInstance === site.instance) {
+            return this.id;
+        }
+        for (let i: uint32 = 0; i < program.modules(); i += 1) {
+            const id = new Id<ModuleKey>(i);
+            const module = program.module(id);
+            if (module.packageInstance === site.instance && module.name === site.source) {
+                return id;
+            }
+        }
+        throw new Error("Missing module for selected source site");
+    }
+
+    from(this: mut<Link>, program: Program, site: SourceSite): void {
+        const id = this.source(program, site);
+        const module = program.module(id);
         // The language and the private driver have no source file.
         // A driver can still have a diagnostic path naming its registration.
         if (module.name === "") {
             return this.tree.from(0);
         }
-        const position = program.position(site.module, site.start);
-        const number = this.tree.mark(new Mark(module.path, position.line, position.column));
+        const position = program.position(id, site.start);
+        const number = this.tree.mark(new Mark(module.path, module.name, position.line, position.column));
         this.tree.from(number);
     }
 
@@ -201,20 +244,40 @@ export class Link {
 
     // Remembers that the module cannot be written.
     refuse(this: mut<Link>, message: string): void {
-        if (this.problem !== null) {
+        if (this.problem !== null || this.delivery !== null) {
             return;
         }
         this.problem = message;
         this.problemAt = this.current;
     }
 
+    limit(this: mut<Link>, message: string, site: SourceSite): void {
+        if (this.problem === null) {
+            this.refuse(message);
+            this.problemSite = site;
+        }
+    }
+
+    report(this: mut<Link>, issue: Refusal | null): void {
+        if (issue !== null && this.problem === null && this.delivery === null) {
+            this.delivery = issue;
+            this.problemAt = this.current;
+        }
+    }
+
     refusal(program: Program): Refusal | null {
+        const problem = this.delivery;
+        if (problem !== null) {
+            const owner = this.problemAt;
+            return is<Id<InstanceKey>>(owner) ? inInstance(program, owner, problem) : problem;
+        }
         const message = this.problem;
         const item = this.problemAt;
         if (message === null) {
             return null;
         }
-        const site = item === null ? null : siteOf(program, itemOrigin(program, item));
+        const place = this.problemSite;
+        const site = place !== null || item === null ? place : itemSite(program, item);
         const refusal = new Refusal(codeLimit, message, site);
         return is<Id<InstanceKey>>(item) ? inInstance(program, item, refusal) : refusal;
     }
@@ -257,12 +320,12 @@ export class Link {
 
     failurePlace(this: mut<Link>): Id<Expression> {
         const mark = this.tree.markAt(this.tree.current);
-        let place = this.module.path;
+        let place = this.module.name;
         if (mark !== null) {
-            const line = concat(concat(mark.source, ":"), decimal(mark.line + 1));
+            const line = concat(concat(mark.module, ":"), decimal(mark.line + 1));
             place = concat(concat(line, ":"), decimal(mark.column + 1));
         }
-        return this.tree.expressions.add(new TextLiteral(place));
+        return this.tree.addExpression(new TextLiteral(place));
     }
 
     nativeError(this: mut<Link>, input: Id<Expression>): Id<Expression> {
@@ -273,28 +336,50 @@ export class Link {
     }
 
     // The package and the source path, for the failures of the language.
-    site(this: mut<Link>): Id<Binding> {
-        const known = this.siteBinding;
-        if (known !== null) {
-            return known;
+    site(this: mut<Link>, origin: SourceSite): Id<Binding> {
+        const index = this.sources.intern(concat(concat(origin.instance, "\n"), origin.source));
+        if (index === null) {
+            throw new Error("Too many fault sources");
+        }
+        if (index < this.sites.count()) {
+            return this.sites.at(index);
         }
         const binding = this.declare("site");
-        this.siteBinding = binding;
+        this.sites.append(binding);
         let fields = new IdList<FieldValue>();
-        const packageInstance = this.tree.expressions.add(new TextLiteral(this.module.packageInstance));
+        const packageInstance = this.tree.addExpression(new TextLiteral(origin.instance));
         fields.append(this.tree.fields.add(new FieldValue("packageInstance", packageInstance)));
-        const source = this.tree.expressions.add(new TextLiteral(this.module.path));
+        const source = this.tree.addExpression(new TextLiteral(origin.source));
         fields.append(this.tree.fields.add(new FieldValue("source", source)));
         const run = this.tree.fields.run(fields);
-        const value: Id<Expression> = this.tree.expressions.add(new ObjectBuild(run, null));
+        const value: Id<Expression> = this.tree.addExpression(new ObjectBuild(run));
         this.item(new ConstantItem(binding, value));
         return binding;
     }
 
-    // The binding of a function of the program.
-    taskFrame(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
+    requestClosure(this: mut<Link>, site: owned<ClosureSite>): void {
+        appendRow(this.closures, move(site));
+    }
+
+    nextClosure(this: mut<Link>): uint32 | null {
+        if (rowCount(this.closures) === 0) {
+            this.writing = null;
+            return null;
+        }
+        const next = popRow(this.closures);
+        const number = next.number;
+        this.writing = move(next);
+        return number;
+    }
+
+    creation(): borrow<ClosureSite | null, this> {
+        return this.writing;
+    }
+
+    // The selected driver function for the task frame or the subscription installer.
+    driverFunction(this: mut<Link>, program: Program, id: InstanceId | null): Id<Expression> {
         if (id === null) {
-            throw new Error("Missing selected task frame");
+            throw new Error("Missing selected driver function");
         }
         const binding = this.instance(program, id);
         return reference(this.tree, binding);
@@ -305,11 +390,25 @@ export class Link {
         if (known !== null) {
             return known;
         }
-        const link = this.links.instance(this.id, id);
-        const row = program.instance(id);
-        const type = row.form.receiver === null ? null : program.classLayout(row.signature.result);
-        const binding = this.use(type === null ? row.name : type.name, link);
+        const link = this.links.host(this.id, id.position);
+        const local = this.links.localName(id);
+        const binding = this.use(local, link);
         this.instances.add(id.position, binding);
+        return binding;
+    }
+
+    host(this: mut<Link>, program: Program, number: uint32): Id<Binding> {
+        if (number < program.instances()) {
+            return this.instance(program, new Id<InstanceKey>(number));
+        }
+        const known = this.instances.at(number);
+        if (known !== null) {
+            return known;
+        }
+        const external = this.links.host(this.id, number);
+        const name = this.links.variant(number);
+        const binding = this.use(name, external);
+        this.instances.add(number, binding);
         return binding;
     }
 
@@ -373,7 +472,7 @@ export class Link {
     // A constant of a module, as an expression that can be used more than once.
     constant(this: mut<Link>, program: Program, id: ModuleConstantId): Id<Expression> {
         const binding = this.constantBinding(program, id);
-        return this.tree.expressions.add(new Reference(binding));
+        return this.tree.addExpression(new Reference(binding));
     }
 
     // The function that copies a value of the type. `emit/helper` writes it, and everything below.

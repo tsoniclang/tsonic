@@ -3,29 +3,15 @@ import { Finding } from "../../diagnostics/finding.js";
 import { is, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import type { Types } from "../../types/formation/formation.js";
-import {
-    exceededWidth,
-    ScalarSet,
-    OpenOperation,
-    type SelectedOperation,
-    shifts,
-} from "../../types/builtins/open-numbers.js";
+import { exceededWidth, type ScalarSet } from "../../types/builtins/open-numbers.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Value } from "./known.js";
 
-export function shiftLimit(
-    syntax: Syntax,
-    types: Types,
-    site: NodeId,
-    operation: SelectedOperation,
-    count: Value,
-): Finding | null {
-    if (!shifts(operation) || !is<Scalar>(count)) {
+export function shiftLimit(syntax: Syntax, site: NodeId, domains: ScalarSet, count: Value): Finding | null {
+    if (!is<Scalar>(count)) {
         return null;
     }
-    const set = is<OpenOperation>(operation) ? types.numbers(operation.type) : ScalarSet.of(operation.domain);
-    const width = set === null ? null : exceededWidth(set, count.bits.word3);
+    const width = exceededWidth(domains, count.bits.word3);
     if (width === null) {
         return null;
     }

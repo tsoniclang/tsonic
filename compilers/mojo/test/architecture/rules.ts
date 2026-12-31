@@ -21,7 +21,7 @@ const facts = new Set([
     "emit/adapters/runtime.ts",
 ]);
 
-// The rules of design/lld/01-output.md, sections 1 and 2.
+// The rules of design/hld/01-output.md, sections 1 and 2.
 export const rules: Rules = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {

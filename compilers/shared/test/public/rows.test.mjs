@@ -16,7 +16,7 @@ test("a discarded error cannot hide a nested error or a finding saved for later"
 
 test("a limit shows the place and the requests that led there, from the last to the first", () => {
     const check = client.nested();
-    assert.deepEqual([check.program, check.issue, check.diagnostics.length], [null, null, 0]);
+    assert.deepEqual([check.assembly, check.issue, check.diagnostics.length], [null, null, 0]);
     const { trail, ...facts } = check.limit;
     assert.deepEqual(facts, {
         kind: "budget",

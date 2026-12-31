@@ -1,5 +1,9 @@
 /** [lld]
  * Owns: compare types using the binding correspondence
+ * Compare the whole normalized term. Include constructor entries and template,
+ * the callee, receiver, specialization, operation and arithmetic policy of
+ * calculations, and bound entry depth. Compare conjuncts and alternatives
+ * independent of their written order. A request site never identifies a term.
  * Excludes: pairing names
  */
 

@@ -1,11 +1,17 @@
 /** [lld]
  * Owns: Resolve producers and prove task consumption and completion before selecting root frames
+ * Follow the sole taking use of each temporary from the producer to its await.
+ * Every completed path must reach that use directly or by finishing enclosing scopes.
+ * Require a quiet route at each step, including scope exits. A first installation
+ * may only install its own transfer. Disallow intervening ends, changes to flags
+ * or waiting context, named storage, other consumers and unrelated operations.
+ * Failure before the call returns a task is outside this proof.
  * Excludes: Choosing the platform resumption order
  */
 
 import { design } from "../../../design.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { Call } from "../../../core/operations/call.js";
+import type { Target } from "../../../core/operations/call.js";
 import { Fillers } from "../../../core/bodies/fillers.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { Verified } from "../../../core/bodies/verified.js";
@@ -19,7 +25,7 @@ export function makerOf(body: Body, fillers: Fillers, slot: SlotId): OperationId
     design();
 }
 
-export function frameBody(program: Program, bodies: BodyList, call: Call): uint32 | null {
+export function frameBody(program: Program, bodies: BodyList, callTarget: Target): uint32 | null {
     design();
 }
 

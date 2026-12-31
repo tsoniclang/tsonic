@@ -1,4 +1,4 @@
-import { Header, Pair, Aligned, Envelope } from "./headers";
+import { Header, Pair, Aligned, Envelope, Holder } from "./headers";
 
 function lengthOf(h: Header): uint32 {
     return h.length;
@@ -25,5 +25,14 @@ export function main(): void {
     outer.header.length = 70001;
     if (outer.marker !== 7 || outer.header.tag !== 3 || outer.header.length !== 70001 || outer.tail !== 1025) {
         throw new Error("nested field damaged its neighbors");
+    }
+    let holder = new Holder(70000);
+    holder.item.b = 80000;
+    holder.rows[1].a = 8;
+    if (holder.mark !== 9 || holder.item.a !== 4 || holder.item.b !== 80000 || holder.tail !== 1025) {
+        throw new Error("a record with a gap damaged a packed field");
+    }
+    if (holder.rows[0].a !== 5 || holder.rows[0].b !== 70001 || holder.rows[1].a !== 8 || holder.rows[1].b !== 70002) {
+        throw new Error("an array of records with gaps damaged a packed field");
     }
 }

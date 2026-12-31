@@ -23,7 +23,7 @@ import { between } from "../settings/paths";
 import type { Target } from "../target";
 import { join } from "node:path";
 
-export const mostModules: uint32 = 4096;
+const mostModules: uint32 = 4096;
 
 export function sourceProject(application: boolean, findings: uint32): SourceProject {
     let project = createProject(application);

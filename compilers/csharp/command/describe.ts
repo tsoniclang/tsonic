@@ -104,7 +104,9 @@ export class References {
             this.modules.push(move(lib));
         }
         this.reader.dependencies(this.modules, question.members);
-        publish(this.modules, question.sourceType("Pointer"), answer);
+        if (this.modules.len() !== 0) {
+            publish(this.modules, question.sourceType("Pointer"), answer);
+        }
         for (let i: uint32 = 0; i < question.uses.len(); i += 1) {
             const use: borrow<Use> = question.uses[i];
             const space = moduleKey(use);

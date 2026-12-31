@@ -1,0 +1,77 @@
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Call } from "@core/bodies/expressions";
+import type { Use, Event, Suspension, MeasuredLength } from "@program/targets/control/events";
+import type { Invocation } from "@program/targets/control/bodies";
+import { design } from "../../../design.js";
+import type { Invoke } from "../../tree/expression.js";
+import type { ExpressionRef, Point } from "@core/bodies/structure";
+
+/** [lld] Use the prepared callee, receiver and inputs. Apply the shared transfer point once after all children succeed. Select each formal callback from its suppliers and distinct call and end executor needs. For Call.bounds use the already evaluated list and position of the insertion. Read the bound policy and the selected measurement. Check the inclusive end position before transfer and leave all preparations with the caller on failure. Omit the comparison for proven or disabled test-only checks. */
+export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
+    design();
+}
+
+/** [lld] Read the kernel and destination from the expression at id. Invoke in the selected result type. On success widen a narrower owned result before storing it. Take requiresExecutor from the invocation. Only a directCallOnly binding reserved as a lexical function captures it instead of passing it. Emit the chosen direct, interface, callable, provider or machine call. Distinguish a bound host number, use the actual signature, require readonly members for struct loans or a static in helper, retain ref for writes and keep invocation failure separate. For a read union result use the same UnionLoan as the callee before creating a protected or saved home. Protect only the invocation itself. On success finishValue executes the projected invoke completion before the parent observation. A UnionLoan return is a descriptor passed by value, including when a local fault handler requires a temporary. Never bind a ref to its call expression. An interior-mutable formal takes ref even when lending its argument requires no separate backing. External results use the native result representation. Preserve an address result when storing the loan and select its Value for a direct use after successful completion. Use the same return convention as the selected function. A kept loan is a descriptor value during protection and completion. Return it whole to a saved or retained consumer and project Value for a plain read. Take the direct selected Signature.result by host body number, or Callable.result or DispatchSlot.result for an indirect invocation. Use selectedResult for the carrier. A normal CLR byref remains a place at its consumer. */
+export function invoke(
+    frame: mut<Frame>,
+    source: Source,
+    call: Call<Use, Invocation>,
+    values: uint32[],
+    id: ExpressionRef,
+): uint32 {
+    design();
+}
+
+/** [lld] At every invoke event follow replacement, independently of invocation.fails. Supply ContentCall for an effective range end. Respect the direct failed entry separately. Only a nonempty unprotected cleanup needs a local catch and bare rethrow. Evaluate the result inside that protection, after handoff. Emit the supplied range replacement in its active group. Keep the prepared operation single and separate the direct failure path from a removed item’s end failure. Record signalReplacement at its own group, independently of signalFailed, including a range with no residual work. Use the same operation boundary for a failing Observe, a pending wait and a request. Only the selected event may protect that evaluation. Leave earlier operands and successful handoff outside its catch. For a native await attach closePaused at the same operation. Use one protected evaluation even with both handlers. An empty failed block requires no Fault catch. A suspension names its own event and supplies the single outstanding child in each context. Ordinary operations have no such child. Record native propagation and impossible failures at the call or suspension. Explicit local work remains with the fault handler. */
+export function protectedValue(
+    frame: mut<Frame>,
+    source: Source,
+    operation: Event | Suspension,
+    call: uint32,
+    reference: string,
+): uint32 {
+    design();
+}
+
+/** [lld] A directCallOnly binding can have a lexical routine or a moved environment. For a known closure with that binding call the selected routine directly, passing the evaluated Binding when it carries captures. This preserves Invocation.requiresExecutor even when other functions of the same signature need a different executor. Otherwise use the value table with the evaluated callee. */
+function bindCallable(
+    frame: Frame,
+    source: Source,
+    call: Call<Use, Invocation>,
+    code: mut<Invoke>,
+    argument: uint32,
+): void {
+    design();
+}
+
+/** [lld] After evaluating the operand, restore the caller's destination. Use the selected observation, address and save, finish a distinct completion exactly once and apply any conversion. Use Use.discarded to suppress a second evaluation of a saved result. Only the observation point decides whether its completion is already handled by invoke. */
+export function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: uint32, stored: boolean): uint32 {
+    design();
+}
+
+/** [lld] Check the evaluated operands at the original fault site only for the selected policy. Preserve the unsigned boundary and inclusion rule. A split with its own possible failure checks through the end. Record a native or impossible failure at the bound itself, even when a proof removes the check. */
+export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
+    design();
+}
+
+/** [lld] Save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
+export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
+    design();
+}
+
+/** [lld] Emit the selected completion after evaluating the operand. Keep a direct expression when the projected path emits no work. Otherwise consume a void call or preserve a single value or reference before running cleanup. Never repeat the call. An owned invocation result with a selected save must be declared before invocation cleanup that names it. Use the caller’s scoped resultHome instead of another temporary. Return the same home to save. A null arm point means no installation. Preserve an actual result before emitting any nonempty work. If the call and its observation share a point, the invocation first binds the result to Frame.resultHome, then runs the completion. A completion with no emitted work leaves materialization to the ordinary save. */
+export function finishValue(
+    frame: mut<Frame>,
+    source: Source,
+    at: Point | null,
+    value: uint32,
+    reference: string,
+): uint32 {
+    design();
+}
+
+/** [lld] Read the selected target number for a direct method or direct-only closure. An indirect call uses its callable convention and has no single formal body. */
+export function argumentBody(source: Source, node: Call<Use, Invocation>): uint32 | null {
+    design();
+}

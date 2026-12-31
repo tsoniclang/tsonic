@@ -183,7 +183,7 @@ test("nullable handles and lists accept either empty value and return the declar
     const request = selected(program, ["run0", "run1"]);
     for (const { id, name } of api.externals(request)) {
         const send = name.startsWith("see");
-        api.linkFunction(options, id, "function", "./values.mjs", "named", name);
+        api.linkFunction(options, id, "function", api.libraryExport("./values.mjs", "named", name));
         if (!send) {
             api.linkValue(options, "same", 0);
         }
@@ -231,7 +231,7 @@ test("a link must agree with the receiver, input and result it describes", async
         const [{ id }] = api.externals(request);
         for (const [form, access] of bad) {
             const options = api.createOptions(false);
-            api.linkFunction(options, id, form, "./foreign.mjs", access, "take");
+            api.linkFunction(options, id, form, api.libraryExport("./foreign.mjs", access, "take"));
             for (const _ of inputs) {
                 api.linkValue(options, "same", 0);
             }
@@ -291,7 +291,7 @@ test("conversions of one union cannot nest unions or repeat a specific kind", as
         ],
     ]) {
         const options = api.createOptions(false);
-        api.linkFunction(options, id, "function", "./choice.mjs", "named", "accept");
+        api.linkFunction(options, id, "function", api.libraryExport("./choice.mjs", "named", "accept"));
         for (const [kind, count] of parts) {
             api.linkValue(options, kind, count);
         }

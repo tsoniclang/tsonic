@@ -5,7 +5,6 @@ const native = readFileSync(new URL("./native.rs", import.meta.url), "utf8");
 const operations = new Map([
     ["started", "started"],
     ["reset", "reset"],
-    ["same", "same"],
     ["first", "first"],
     ["size", "size"],
     ["join", "join"],
@@ -55,7 +54,15 @@ const operations = new Map([
     ["callKept", "call_kept"],
     ["B.constructor", "make"],
     ["B.value", "value"],
+    ["pass", "same"],
+    ["same", "same"],
+    ["foreign", "same"],
+    ["read", "same"],
+    ["local", "local"],
 ]);
+
+// Native declarations of a case beside its own entry.
+const own = new Set(["foreign", "read", "local"]);
 
 // Library declarations in projects without a shared boundary module.
 const declared = new Map([
@@ -74,7 +81,17 @@ const declared = new Map([
     ["put", "write_unknown"],
 ]);
 
-function conversion(target, input) {
+// Leading inputs of a copied class that the native declaration takes by reference.
+const lent = new Map([
+    ["raw", 1],
+    ["offset", 1],
+    ["add", 2],
+]);
+
+function conversion(target, input, position) {
+    if (position < (lent.get(target) ?? 0)) {
+        return "&";
+    }
     if (target === "same" && input.type === "tsonic_runtime::Text") {
         return "string";
     }
@@ -94,8 +111,15 @@ function operation(site) {
     if (site.id.startsWith("boundary#")) {
         return site.id.slice("boundary#".length);
     }
-    if (!fixture(site, "boundary")) {
+    if (fixture(site, "entry")) {
+        return own.has(site.name) ? site.name : null;
+    }
+    if (!fixture(site, "boundary") && !fixture(site, "native.ts")) {
         return null;
+    }
+    // The only class of these modules is the handle `Cell`, and a function `get` gives a callback.
+    if (site.source === "native.ts" && (site.name === "get" || site.name === "constructor")) {
+        return site.name === "constructor" ? "Cell.constructor" : site.method ? "Cell.echo" : "forward";
     }
     if (site.name === "abs") {
         const type = site.inputs[0].type;
@@ -113,13 +137,75 @@ function operation(site) {
     return site.method ? "B." + site.name : site.name;
 }
 
+// The provider takes the concrete arrow type of this application. Its
+// declared Rust signature controls whether the invocation returns Result.
+function callbackProvider(target, site) {
+    const input = site.inputs[0]?.type;
+    const output = site.result.type;
+    const consume =
+        "|mut action| complete(outcome(action.call()).and(tsonic_runtime::TryRelease::try_release(action)))";
+    switch (target) {
+        case "twice":
+            return `pub fn twice(action: &mut ${input}) {
+                outcome(action.call()).expect("first callback");
+                outcome(action.call()).expect("second callback");
+            }`;
+        case "each":
+            return `pub fn each(mut actions: ${input}) {
+                let mut result = actions.iter_mut().try_for_each(|action| outcome(action.call()));
+                while let Some(action) = actions.pop() {
+                    result = result.and(tsonic_runtime::TryRelease::try_release(action));
+                }
+                result.expect("each callback");
+            }`;
+        case "forward":
+            return `pub fn forward() -> ${output} { ${output}::Plain(${consume}) }`;
+        case "consumer":
+        case "generic_consumer":
+            return `pub fn ${target}${target === "consumer" ? "" : "<T>"}() -> ${output} {
+                ${output}::Plain(|n, mut action| {
+                    record(n);
+                    complete(outcome(action.call()).and(tsonic_runtime::TryRelease::try_release(action)))
+                })
+            }`;
+        case "nested": {
+            const returned = site.result.callbackResult;
+            if (!returned) {
+                throw new Error("Missing nested callback result");
+            }
+            return `pub fn nested() -> ${output} {
+                ${output}::Plain(|first| complete(outcome(first.call()).map(|()| ${returned}::Plain(${consume}))))
+            }`;
+        }
+        case "later_call":
+            return `pub fn later_call(action: ${input}) -> ${output} {
+                let action = RefCell::new(action);
+                ${output}::new(move || complete(outcome(action.borrow_mut().call()).map(|()| Text::literal("called"))))
+            }`;
+        default:
+            return "";
+    }
+}
+
+const callbackOutcomes = `
+trait ActionResult { fn outcome(self) -> Result<(), Failure>; }
+impl ActionResult for () { fn outcome(self) -> Result<(), Failure> { Ok(()) } }
+impl ActionResult for Result<(), Failure> { fn outcome(self) -> Result<(), Failure> { self } }
+fn outcome(action: impl ActionResult) -> Result<(), Failure> { action.outcome() }
+trait Completion<T> { fn complete(value: Result<T, Failure>) -> Self; }
+impl<T> Completion<T> for T { fn complete(value: Result<T, Failure>) -> T { value.expect("infallible callback") } }
+impl<T> Completion<T> for Result<T, Failure> { fn complete(value: Result<T, Failure>) -> Self { value } }
+fn complete<T, R: Completion<T>>(value: Result<T, Failure>) -> R { R::complete(value) }
+`;
+
 // Each native declaration supplies one recipe for all its applications.
 export function boundary(program, options) {
     const used = new Set();
     let source = native;
+    const providers = new Set();
     for (const [i, site] of api.externals(program).entries()) {
         if (site.id === "turn#later" || (fixture(site, "turn") && site.name === "later")) {
-            api.linkApplication(options, program, i, "crate::boundary::later");
+            api.linkApplication(options, program, i, "crate::case_driver::later");
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", "failure", null, "safe");
             used.add(site.id);
@@ -139,11 +225,22 @@ export function boundary(program, options) {
         if (target === "consumer" && site.name === "get") {
             target = "generic_consumer";
         }
-        api.linkApplication(options, program, i, "crate::boundary::" + target);
-        for (const input of site.inputs) {
-            api.linkValue(options, conversion(target, input));
+        if (!providers.has(target)) {
+            const provider = callbackProvider(target, site);
+            if (provider) {
+                if (!providers.size) {
+                    source += callbackOutcomes;
+                }
+                // One recipe serves callbacks that change their storage and those that only read it.
+                source += "\n#[allow(unused_mut)]\n" + provider + "\n";
+                providers.add(target);
+            }
         }
-        api.linkValue(options, target === "same" ? conversion(target, site.result) : "direct");
+        api.linkApplication(options, program, i, "crate::boundary::" + target);
+        for (const [position, input] of site.inputs.entries()) {
+            api.linkValue(options, conversion(target, input, position));
+        }
+        api.linkValue(options, target === "same" ? conversion(target, site.result, 0) : "direct");
         const fails = ["apply", "invoke", "map", "next", "call_kept", "stop", "fail_close"];
         api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null, null, "safe");
         used.add(site.id);
@@ -164,7 +261,10 @@ export function boundary(program, options) {
     const linked = new Set();
     for (const site of api.externalClasses(program)) {
         const id = site.id;
-        const name = fixture(site, "boundary") ? names.get("boundary#" + site.name) : names.get(id);
+        const name =
+            fixture(site, "boundary") || fixture(site, "native.ts")
+                ? names.get("boundary#" + site.name)
+                : names.get(id);
         if (!name || linked.has(id) || !used.size) {
             continue;
         }

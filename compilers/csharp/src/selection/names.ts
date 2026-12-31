@@ -4,7 +4,7 @@ import type { SourceSite } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import { className, identifier } from "../layout/platform.js";
+import { className, Declarations, identifier } from "../layout/platform.js";
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
 export class Supplier {
@@ -56,14 +56,14 @@ export class Supplier {
 
 export class OutputNames {
     images: Map<uint32, string>;
-    declarations: Map<string, string>;
+    declarations: Declarations;
     sourceStorage: Map<string, string>;
     sourceFields: Map<string, string>;
     owners: Map<uint32, string>;
     suppliers: Supplier[];
     constructor() {
         this.images = new Map<uint32, string>();
-        this.declarations = new Map<string, string>();
+        this.declarations = new Declarations();
         this.sourceStorage = new Map<string, string>();
         this.sourceFields = new Map<string, string>();
         this.owners = new Map<uint32, string>();

@@ -1,19 +1,28 @@
 /** [lld]
  * Owns: Ordered preparation and handoff to the selected instance, also the target and inputs of a call through a value
  * Excludes: Name lookup, choice of the function type
+ * Carry the direct inferred operand positions of a place-dependent call with its open occurrence.
+ * Count the receiver once. Keep the prepared operands and the original result destination. Do not
+ * evaluate an operand again or encode a place, proof or source position in the instance key.
  */
 
+import type { TypedRows } from "../../typing/rows/body.js";
 import { design } from "../../design.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
-import type { SlotId } from "../../core/storage/slot.js";
 import { type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type DirectCall, type TypedExpression, type ValueCall } from "../../typing/rows/expressions.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
+import type { Invoked } from "../frame/invocation.js";
 import type { Frame } from "../frame/frame.js";
 
+/** [lld]
+ * Keep each argument child in source order, with its access, conversion and
+ * acquisition before the next input. A typed rest construction is one final
+ * input, including its conversion, or the existing direct spread view.
+ */
 export function argumentsOf(
     frame: mut<Frame>,
     count: uint32,
@@ -22,34 +31,46 @@ export function argumentsOf(
     design();
 }
 
-export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
+/** [lld]
+ * Record an evaluation request as an ordinary call until closure selects
+ * its result. Retain only the constant when no other evaluation survives.
+ */
+export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): Invoked {
     design();
 }
 
+/** [lld] Keep the receiver separate from ordered inputs of the selected direct call. */
 export function invoke(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     design();
 }
 
+/** [lld]
+ * Give handoff and invocation distinct points on the same Call. The caller
+ * owns the prepared prefix until handoff, including on failed acquisition.
+ */
 export function directed(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     run: Run<Taken, BodyPool>,
-): SlotId | null {
+): Invoked {
     design();
 }
 
+/** [lld] Evaluate the callee child before any receiver and arguments. Link its actual target. */
 export function invokeValue(
     frame: mut<Frame>,
     row: TypedExpression,
     type: TypeId,
     call: ValueCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     design();
 }

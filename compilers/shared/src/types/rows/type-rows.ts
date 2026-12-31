@@ -1,3 +1,5 @@
+import type { NumericConversion, NumericOperation } from "../domains/operators.js";
+import type { CoreDeclaration, CoreId } from "../../names/declarations/core.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
@@ -11,6 +13,7 @@ import {
     Kind,
     kindApplication,
     kindCallable,
+    kindCondition,
     kindInterface,
     kindNominal,
     kindSelf,
@@ -18,6 +21,7 @@ import {
     kindRecord,
     kindTypeConstructor,
     kindUnion,
+    kindBoundEntry,
     kindVariable,
     kindWildcard,
 } from "../domains/domains.js";
@@ -92,6 +96,18 @@ export class Partition implements ImplicitlyCopyable {
     constructor(matched: TypeId, remaining: TypeId) {
         this.matched = matched;
         this.remaining = remaining;
+    }
+}
+
+// An interned nonempty sequence of trees or forwarded inputs.
+export class Quotes implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly firstSite: uint32;
+    constructor(first: uint32, count: uint32, firstSite: uint32) {
+        this.firstSite = firstSite;
+        this.first = first;
+        this.count = count;
     }
 }
 
@@ -181,15 +197,93 @@ export class Variable implements ImplicitlyCopyable {
     }
 }
 
+// Conditions occupy argument positions but never a storage position.
+export class Equal implements ImplicitlyCopyable {
+    readonly expected: TypeId;
+
+    constructor(expected: TypeId) {
+        this.expected = expected;
+    }
+}
+
+export class Claim implements ImplicitlyCopyable {
+    readonly contract: TypeId;
+
+    constructor(contract: TypeId) {
+        this.contract = contract;
+    }
+}
+
+export class Fields implements ImplicitlyCopyable {
+    readonly record: TypeId;
+
+    constructor(record: TypeId) {
+        this.record = record;
+    }
+}
+
+// Retain the resolved declaration. Its id keys identity. Its meaning supplies the storage law
+// without re-reading names or constructing a second catalog in the type store.
+export class Capability implements ImplicitlyCopyable {
+    readonly declaration: CoreDeclaration;
+
+    constructor(declaration: CoreDeclaration) {
+        this.declaration = declaration;
+    }
+}
+
+export class Together implements ImplicitlyCopyable {
+    readonly terms: TypeRange;
+
+    constructor(terms: TypeRange) {
+        this.terms = terms;
+    }
+}
+
+export class Either implements ImplicitlyCopyable {
+    readonly terms: TypeRange;
+
+    constructor(terms: TypeRange) {
+        this.terms = terms;
+    }
+}
+
+export type Predicate = Equal | Claim | Fields | Capability | Together | Either;
+
+// Index into the remaining entries of the enclosing constructor. Depth zero
+// names the nearest binder. This is never a declaration or an inference variable.
+export class BoundEntry implements ImplicitlyCopyable {
+    readonly depth: uint32;
+    readonly position: uint32;
+
+    constructor(depth: uint32, position: uint32) {
+        this.depth = depth;
+        this.position = position;
+    }
+}
+
+// Entries identify the formal domains, in hole order. Only BoundEntry
+// occurrences in the template refer to them. A Variable of this same
+// declaration in a fixed argument is still a free variable.
 export class ConstructorType implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
-    readonly arity: uint32;
+    readonly entries: TypeRange;
     readonly template: TypeId;
 
-    constructor(declaration: DeclarationId, arity: uint32, template: TypeId) {
+    constructor(declaration: DeclarationId, entries: TypeRange, template: TypeId) {
         this.declaration = declaration;
-        this.arity = arity;
+        this.entries = entries;
         this.template = template;
+    }
+}
+
+export class EquationHead implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly inputs: TypeRange;
+
+    constructor(declaration: DeclarationId, inputs: TypeRange) {
+        this.declaration = declaration;
+        this.inputs = inputs;
     }
 }
 
@@ -203,30 +297,56 @@ export class Application implements ImplicitlyCopyable {
     }
 }
 
-// A value by identity in the open body. Body substitutions number these slots separately from public parameters.
-export class StaticCalculation implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId;
-    readonly site: uint32;
-    readonly domain: TypeId;
-    readonly slot: uint32;
-    readonly parameter: Variable | null;
+// Keep the selected declaration, its enclosing specialization and its actuals.
+// The self term is null on a free call. Operands include captures in binding order.
+export class SelectedCall implements ImplicitlyCopyable {
+    readonly target: DeclarationId;
+    readonly self: TypeId | null;
+    readonly actuals: TypeRange;
 
-    constructor(declaration: DeclarationId, site: uint32, domain: TypeId, slot: uint32, parameter: Variable | null) {
-        this.parameter = parameter;
-        this.declaration = declaration;
-        this.site = site;
+    readonly selection: string | null;
+    constructor(target: DeclarationId, self: TypeId | null, actuals: TypeRange, selection: string | null) {
+        this.selection = selection;
+        this.target = target;
+        this.self = self;
+        this.actuals = actuals;
+    }
+}
+
+// Comparisons, boolean control, text joins and record selections
+// have their own operation. A field is identified by its name.
+// The ordered typed operands distinguish the input domains. Branch
+// identity includes both arms without demanding an unchosen arm.
+export class ScalarForm implements ImplicitlyCopyable {
+    readonly label: string;
+    constructor(label: string) {
+        this.label = label;
+    }
+}
+
+export type CalculationOp = SelectedCall | ScalarForm | NumericOperation | NumericConversion | CoreId;
+
+// The canonical operation includes the selected declaration or primitive,
+// arithmetic policy, conversions and parameterized receiver. No request position.
+export class StaticCalculation implements ImplicitlyCopyable {
+    readonly operation: CalculationOp;
+    readonly operands: TypeRange;
+    readonly domain: TypeId;
+
+    constructor(operation: CalculationOp, operands: TypeRange, domain: TypeId) {
+        this.operation = operation;
+        this.operands = operands;
         this.domain = domain;
-        this.slot = slot;
     }
 }
 
 export class StaticValue implements ImplicitlyCopyable {
     readonly domain: TypeId;
-    readonly bits: NumericBits;
+    readonly payload: NumericBits | string;
 
-    constructor(domain: TypeId, bits: NumericBits) {
+    constructor(domain: TypeId, payload: NumericBits | string) {
         this.domain = domain;
-        this.bits = bits;
+        this.payload = payload;
     }
 }
 
@@ -283,9 +403,11 @@ export class RecordType implements ImplicitlyCopyable {
 
 export type Type =
     | Primitive
+    | Predicate
     | Wildcard
     | SelfType
     | Variable
+    | BoundEntry
     | ConstructorType
     | StaticValue
     | StaticCalculation
@@ -293,9 +415,74 @@ export type Type =
     | InterfaceType
     | LibraryType
     | Application
+    | EquationHead
     | Signature
     | UnionType
     | RecordType;
+
+// The types that a type is made of. The result of a function type is not one of them.
+export function children(shape: Type): TypeRange | null {
+    if (is<Together | Either>(shape)) {
+        return conditionTerms(shape);
+    }
+    if (is<StaticCalculation>(shape)) {
+        return shape.operands;
+    }
+    if (is<Signature>(shape)) {
+        return shape.inputs;
+    }
+    if (is<UnionType>(shape)) {
+        return shape.alternatives;
+    }
+    if (is<Application>(shape)) {
+        return shape.actuals;
+    }
+    if (is<LibraryType>(shape)) {
+        return shape.actuals;
+    }
+    if (is<InterfaceType>(shape)) {
+        return shape.actuals;
+    }
+    if (is<ClassType>(shape)) {
+        return shape.actuals;
+    }
+    if (is<RecordType>(shape)) {
+        return shape.fields;
+    }
+    return null;
+}
+
+export function singleChild(shape: Type): TypeId | null {
+    if (is<Signature>(shape)) {
+        return shape.result;
+    }
+    if (is<Application>(shape)) {
+        return shape.head;
+    }
+    if (is<Equal>(shape)) {
+        return shape.expected;
+    }
+    if (is<Claim>(shape)) {
+        return shape.contract;
+    }
+    if (is<Fields>(shape)) {
+        return shape.record;
+    }
+    if (is<ConstructorType>(shape)) {
+        return shape.template;
+    }
+    if (is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
+        return shape.operation.self;
+    }
+    return null;
+}
+
+export function conditionTerms(condition: Together | Either): TypeRange {
+    if (is<Together>(condition)) {
+        return condition.terms;
+    }
+    return condition.terms;
+}
 
 // The same callable or interface with an explicit set of guarantees.
 export class ValueContract implements ImplicitlyCopyable {
@@ -393,10 +580,13 @@ export class TypeRow implements ImplicitlyCopyable {
         if (is<SelfType>(shape)) {
             return kindSelf;
         }
+        if (is<BoundEntry>(shape)) {
+            return kindBoundEntry;
+        }
         if (is<Variable>(shape)) {
             return kindVariable;
         }
-        if (is<ConstructorType>(shape)) {
+        if (is<ConstructorType | EquationHead>(shape)) {
             return kindTypeConstructor;
         }
         if (is<StaticValue | StaticCalculation>(shape)) {
@@ -420,6 +610,6 @@ export class TypeRow implements ImplicitlyCopyable {
         if (is<RecordType>(shape)) {
             return kindRecord;
         }
-        return kindUnion;
+        return is<UnionType>(shape) ? kindUnion : kindCondition;
     }
 }

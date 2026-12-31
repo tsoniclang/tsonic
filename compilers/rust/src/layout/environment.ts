@@ -1,20 +1,21 @@
+import { Declare, type StatementKind } from "@core/bodies/statements";
+import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
+import type { Dispatch } from "@program/targets/selection/dispatch";
+import { type List, rowAt, rowCount } from "@platform/list";
+import type { Input } from "@core/storage/signature";
+import { Host, type Invocation } from "@program/targets/control/bodies";
+import type { ClosureId, ClosureKey, DeliveryKey } from "@core/storage/key";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
-import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { ClosureBuild, Widen } from "@core/operations/build";
-import { Stays } from "@program/targets/control/stays";
-import { pointer } from "./loan.js";
-import type { ClosureId } from "@core/storage/key";
-
-import type { Selection } from "@program/targets/selection/selection";
-
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { pointer, viewAddress } from "./loan.js";
+import type { Selection } from "@program/targets/control/select";
 import { kindCallable, kindInterface, kindTask, steps } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
-
-import { is, type mut, type borrow, type uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32, move } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 
 export function environmentName(id: ClosureId): string {
     return concat("Captures", decimal(id.position));
@@ -30,38 +31,64 @@ function ordinary(program: Program, type: TypeId): boolean {
 // Only the private synchronous convention is a Rust function pointer.
 // The checked supplier set and the reachable ownership graph are shared.
 export function functionStorage(program: Program, selected: Selection, type: TypeId): boolean {
+    const dispatch: borrow<Dispatch> = selected.facts.dispatch;
+    for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
+        if (dispatch.seenType(i).same(type)) {
+            return true;
+        }
+    }
     return (
         program.callableOnce(type) ||
-        !selected.environmentFree(type) ||
-        selected.outside.crosses(type) ||
+        !selected.facts.environmentFree(type) ||
+        selected.facts.outside.crosses(type) ||
         !ordinary(program, type)
     );
 }
 
-export class Environments {
-    variants: PairIndex;
-    private inline: Uint32Vector;
-    private mutable: Uint32Vector;
-    private borrowed: Uint32Vector;
-    private adapted: Uint32Vector;
-    private transfers: PairIndex;
-    private tokens: Uint32Vector;
-    private jobSites: PairIndex;
-    private independents: PairIndex;
-    private namedJobs: PairIndex;
-    private workers: PairIndex;
-    private scopes: PairIndex;
-    suppliers: PairIndex;
-    views: PairIndex;
-
-    inherited(type: TypeId): boolean {
-        for (let i: uint32 = 0; i < this.views.count(); i += 1) {
-            if (this.views.rightAt(i) === type.position) {
-                return true;
+// The arrows whose every use is a direct call. Such an environment is a struct of its own and never a value of the function type.
+function calledOnly(selected: Selection): PairIndex {
+    let found = new PairIndex();
+    const host = new Host();
+    for (let i: uint32 = 0; i < selected.facts.bodies.count; i += 1) {
+        if (!selected.facts.index.body(i)) {
+            continue;
+        }
+        const body = selected.body(i, host);
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const binding = rowAt(body.bindings, j);
+            const declaration = binding.declaration;
+            if (!binding.storage.directCallOnly || declaration === null) {
+                continue;
+            }
+            const row: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(declaration).kind;
+            if (!is<Declare<Use>>(row)) {
+                continue;
+            }
+            const initial: borrow<Use | null> = row.initial;
+            if (initial === null) {
+                continue;
+            }
+            const value: borrow<ExpressionKind<Use, Invocation, Suspension>> = body.expression(initial.expression).kind;
+            const target = is<FunctionValue<Use>>(value) ? value.functionId : null;
+            if (is<Id<ClosureKey>>(target)) {
+                found.insert(target.position, 0, 1);
             }
         }
-        return false;
     }
+    return move(found);
+}
+
+export class Environments {
+    variants: PairIndex;
+    private mutable: Uint32Vector;
+    private changers: PairIndex;
+    private borrowed: Uint32Vector;
+    private tokens: Uint32Vector;
+    // Arrows of jobs that a thread of its own invokes, and the bodies that need a caller at the call or at the end.
+    private independents: Uint32Vector;
+    private demanding: Uint32Vector;
+    private scopes: PairIndex;
+    views: PairIndex;
 
     // Each direct upcast adds a supertrait. A concrete supplier must also
     // implement the parents inherited through intervening contracts.
@@ -80,124 +107,131 @@ export class Environments {
     }
 
     constructor(program: Program, selected: Selection) {
-        this.transfers = new PairIndex();
         this.tokens = zeros(program.types.count());
-        this.jobSites = new PairIndex();
-        this.independents = new PairIndex();
-        this.namedJobs = new PairIndex();
-        this.workers = new PairIndex();
+        this.independents = zeros(program.types.count());
+        this.demanding = zeros(selected.facts.bodies.count);
         this.scopes = new PairIndex();
-        this.suppliers = new PairIndex();
         this.views = new PairIndex();
         this.variants = new PairIndex();
-        this.inline = zeros(selected.bodies.count);
+        this.changers = new PairIndex();
         this.mutable = zeros(program.types.count());
         this.borrowed = zeros(program.types.count());
-        this.adapted = zeros(selected.bodies.count);
-        // One arrow can have both a stored producer and a local one
-        // whose capture changes. They must agree on the receiver.
-        for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-            if (!selected.index.body(i)) {
+        for (let i: uint32 = 0; i < selected.facts.bodies.count; i += 1) {
+            if (selected.facts.index.body(i) && selected.facts.needsExecutor(i)) {
+                this.demanding.replace(i, 1);
+            }
+        }
+        const host = new Host();
+        const direct = calledOnly(selected);
+        // The arrows that own another function value, with the type of that value.
+        let holders = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(selected.facts.demand); i += 1) {
+            const key = rowAt(selected.facts.demand, i).subject;
+            if (is<Id<DeliveryKey>>(key)) {
+                const delivery = program.delivery(key);
+                const type = delivery.seen;
+                const source = delivery.concrete;
+                if (!type.same(source) && program.types.kind(source).same(kindInterface)) {
+                    this.views.insert(type.position, source.position, 1);
+                }
                 continue;
             }
-            const code = selected.bodies.code(program, i);
-            const stays = new Stays(code);
-            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-                const op = code.body.row(id).operation;
-                if (is<Widen>(op) && !op.from.same(op.to)) {
-                    const to = program.types.kind(op.to);
-                    const from = program.types.kind(op.from);
-                    if (to.same(kindCallable) && from.same(kindCallable)) {
-                        this.suppliers.insert(op.to.position, op.from.position, 1);
-                    }
-                    if (to.same(kindInterface) && from.same(kindInterface)) {
-                        this.views.insert(op.to.position, op.from.position, 1);
+            if (!is<Id<ClosureKey>>(key)) {
+                continue;
+            }
+            const number = selected.facts.bodies.closure(key);
+            if (!selected.facts.index.body(number)) {
+                continue;
+            }
+            const body = selected.body(number, host);
+            const captures: borrow<List<Input>> = selected.environment(key);
+            if (rowCount(captures) === 0) {
+                continue;
+            }
+            const type = program.closure(key).type;
+            this.variants.insert(type.position, key.position, 1);
+            const stored = direct.lookup(key.position, 0) === null;
+            for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
+                const capture = rowAt(captures, j);
+                if (capture.content.owned() && selected.facts.needsExecutorRelease(capture.type)) {
+                    this.demanding.replace(number, 1);
+                }
+                const binding = body.binding(rowAt(body.signature.captures, j));
+                if (binding.mutable || capture.content.mutable() || binding.storage.changedAfterCapture) {
+                    this.changers.insert(key.position, 0, 1);
+                    if (stored) {
+                        this.mutable.replace(type.position, 1);
                     }
                 }
-                if (is<ClosureBuild>(op) && op.captures.count !== 0) {
-                    const instance = program.closure(op.body);
-                    const type = instance.type;
-                    const body = selected.bodies.closure(op.body);
-                    this.variants.insert(type.position, op.body.position, 1);
-                    if (op.exclusive && !program.callableOnce(type)) {
-                        this.mutable.replace(type.position, 1);
-                        this.workers.insert(body, 1, 1);
+                if (capture.content.owned() && program.types.kind(capture.type).same(kindCallable)) {
+                    holders.insert(key.position, capture.type.position, 1);
+                }
+                const plain =
+                    capture.content.read() &&
+                    program.types.kind(capture.type).same(kindCallable) &&
+                    !functionStorage(program, selected, capture.type);
+                if (
+                    (!plain && pointer(program, capture.type, capture.content)) ||
+                    (capture.content.read() && viewAddress(program, capture.type)) ||
+                    selected.facts.contents.containsLoan(capture.type)
+                ) {
+                    this.scope(number, true);
+                    if (stored) {
+                        this.borrowed.replace(type.position, 1);
                     }
-                    if (selected.contents.group(type) === null && stays.inside(program, id)) {
-                        this.inline.replace(body, 1);
-                    }
-                    this.loans(program, selected, op.body);
                 }
             }
+        }
+        // A Rust enum containing a supplier must be able to carry its
+        // references and to call it with the appropriate receiver.
+        const dispatch: borrow<Dispatch> = selected.facts.dispatch;
+        let changed = true;
+        while (changed) {
+            changed = false;
+            // A changing function is called through a changing loan, so the arrow that owns it changes its environment.
+            for (let i: uint32 = 0; i < holders.count(); i += 1) {
+                const key = holders.leftAt(i);
+                if (this.mutable.at(holders.rightAt(i)) === 0 || this.changers.lookup(key, 0) !== null) {
+                    continue;
+                }
+                this.changers.insert(key, 0, 1);
+                if (direct.lookup(key, 0) === null) {
+                    this.mutable.replace(program.closure(new Id<ClosureKey>(key)).type.position, 1);
+                }
+                changed = true;
+            }
+            for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
+                const from = dispatch.supplierType(i).position;
+                const to = dispatch.seenType(i).position;
+                if (this.mutable.at(from) !== 0 && this.mutable.at(to) === 0) {
+                    this.mutable.replace(to, 1);
+                    changed = true;
+                }
+                if (this.borrowed.at(from) !== 0 && this.borrowed.at(to) === 0) {
+                    this.borrowed.replace(to, 1);
+                    changed = true;
+                }
+            }
+        }
+        // One interface value can also be seen as another interface without a delivery of its own.
+        for (let i: uint32 = 0; i < dispatch.interfaceCount(); i += 1) {
+            this.views.insert(dispatch.interfaceSeen(i).position, dispatch.interfaceSupplier(i).position, 1);
         }
         this.inherit();
-        for (let i: uint32 = 0; i < this.suppliers.count(); i += 1) {
-            const from = this.suppliers.rightAt(i);
-            const to = this.suppliers.leftAt(i);
-            if (this.mutable.at(from) !== 0) {
-                this.mutable.replace(to, 1);
-            }
-            if (this.borrowed.at(from) !== 0) {
-                this.borrowed.replace(to, 1);
-            }
-        }
     }
 
-    private loans(this: mut<Environments>, program: Program, selected: Selection, id: ClosureId): void {
-        const code: borrow<Body> = program.closure(id).code.body;
-        for (let i: uint32 = 0; i < code.captures.count; i += 1) {
-            const slot = code.slot(code.at(code.captures, i));
-            if (pointer(program, slot.type, slot.content, null) || selected.contents.containsLoan(slot.type)) {
-                this.scope(selected.bodies.closure(id), true);
-                this.borrowed.replace(program.closure(id).type.position, 1);
-                return;
-            }
-        }
-    }
-
-    transfer(this: mut<Environments>, body: uint32, slot: uint32, closure: uint32): void {
-        this.transfers.insert(body, slot, 1);
-        this.adapted.replace(closure, 1);
-    }
-
-    retainIndependent(this: mut<Environments>, type: TypeId, invocation: uint32): void {
-        this.independents.insert(type.position, 0, 1);
-        this.independents.insert(type.position, invocation + 1, 1);
+    // The checked program gives a job of such a thread its own launch where it
+    // needs an executor. Every other value of the arrow keeps its caller.
+    retainIndependent(this: mut<Environments>, type: TypeId): void {
+        this.independents.replace(type.position, 1);
     }
 
     mixed(type: TypeId): boolean {
-        return this.independents.lookup(type.position, 0) !== null;
+        return this.independents.at(type.position) !== 0;
     }
 
     independent(type: TypeId, invocation: uint32): boolean {
-        return this.independents.lookup(type.position, invocation + 1) !== null;
-    }
-
-    jobSlot(this: mut<Environments>, body: uint32, slot: uint32): void {
-        this.transfers.insert(body, slot, 2);
-    }
-
-    named(this: mut<Environments>, body: uint32, operation: uint32, input: uint32, constant: uint32): void {
-        const next = this.jobSites.count();
-        const site = this.jobSites.insert(body, operation, next) ?? next;
-        this.namedJobs.insert(site, input, constant);
-    }
-
-    namedJob(body: uint32, operation: uint32, input: uint32): uint32 | null {
-        const site = this.jobSites.lookup(body, operation);
-        return site === null ? null : this.namedJobs.lookup(site, input);
-    }
-
-    worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {
-        this.adapted.replace(body, 2);
-        this.workers.insert(body, 0, exclusive ? 1 : 0);
-    }
-
-    bounded(body: uint32): boolean {
-        return this.workers.lookup(body, 0) !== null;
-    }
-    exclusive(body: uint32): boolean {
-        return (this.workers.lookup(body, 0) ?? this.workers.lookup(body, 1) ?? 0) === 1;
+        return this.mixed(type) && this.demanding.at(invocation) === 0;
     }
 
     scope(this: mut<Environments>, body: uint32, capture: boolean): void {
@@ -207,9 +241,6 @@ export class Environments {
         return this.scopes.lookup(body, capture ? 1 : 0) !== null;
     }
 
-    job(body: uint32, slot: uint32): boolean {
-        return (this.transfers.lookup(body, slot) ?? 0) === 2;
-    }
     token(this: mut<Environments>, type: TypeId): void {
         this.tokens.replace(type.position, 1);
     }
@@ -217,18 +248,10 @@ export class Environments {
         return this.tokens.at(type.position) !== 0;
     }
 
-    transferred(body: uint32, slot: uint32): boolean {
-        return this.transfers.lookup(body, slot) !== null;
-    }
-
-    nativeEnd(body: uint32): boolean {
-        return this.adapted.at(body) === 1;
-    }
-    stored(body: uint32): boolean {
-        return this.adapted.at(body) === 0;
-    }
-    local(body: uint32): boolean {
-        return this.inline.at(body) !== 0;
+    // Whether the closure itself changes what it holds. Another closure of the same type can do so
+    // while this one only reads.
+    mutates(closure: Id<ClosureKey>): boolean {
+        return this.changers.lookup(closure.position, 0) !== null;
     }
     changes(type: TypeId): boolean {
         return this.mutable.at(type.position) !== 0;

@@ -1,10 +1,19 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueBIND01, issueSIG10 } from "../../diagnostics/codes.js";
+import { issueBIND01, issueBIND04, issueSIG10 } from "../../diagnostics/codes.js";
 import { chargeBinding } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, move, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
+import {
+    is,
+    move,
+    type borrow,
+    type ImplicitlyCopyable,
+    type origins,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { ComputedFunction, Constructor, Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import {
@@ -13,7 +22,8 @@ import {
     routineMethod,
     sequenceTypeArguments,
 } from "../../syntax/tokens/declaration-roles.js";
-import { Arrow, Call, Member } from "../../syntax/nodes/expression.js";
+import { unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
+import { Arrow, Call, Member, Unary } from "../../syntax/nodes/expression.js";
 import {
     constructorNameRole,
     decoratorNameRole,
@@ -34,6 +44,8 @@ import { Block, CaseTest, ForEach, ForLoop, Handler } from "../../syntax/nodes/s
 import type { Syntax } from "../../syntax/tree/tree.js";
 import {
     ArrayType,
+    Inferred,
+    ConditionalType,
     NegativeArgument,
     GroupedType,
     TypeApplication,
@@ -45,9 +57,10 @@ import type { CoreDeclaration } from "../declarations/core.js";
 import { nameId, spelling, type Declaration, type DeclarationId, pointed } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
 import { distinctFields, namesFields } from "../declarations/fields.js";
-import { boundCount, requiredOf } from "../bindings/arguments.js";
+import { boundCount } from "../bindings/arguments.js";
 import { moduleReceiver, parameters, typeNames, typeParameters } from "../bindings/inputs.js";
 import type { Links } from "../modules/links.js";
+import { TypeScopes } from "../bindings/heads.js";
 import { Region } from "../bindings/locals.js";
 import type { Declarations } from "../bindings/members.js";
 import { ClassConstants } from "./class-constants.js";
@@ -66,6 +79,18 @@ import {
     type ValueBinding,
 } from "../declarations/symbol.js";
 
+// A type argument can be a value. A callable candidate retains the whole
+// application so its nested names keep their own formal roles.
+class DeferredName implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly family: Family | null;
+
+    constructor(site: NodeId, family: Family | null) {
+        this.site = site;
+        this.family = family;
+    }
+}
+
 // The cursor visits each node once in preorder. Only the resolution tables
 // outlive this walk. A later pass cannot mutate a scope or observe the cursor.
 export class Resolver {
@@ -73,8 +98,9 @@ export class Resolver {
         VisibleNames,
         { syntax: syntax; links: links; declared: declared; rows: rows; reports: reports }
     >;
+    private scopes: TypeScopes;
     private arrows: NodeList;
-    private missing: NodeList;
+    private deferred: List<DeferredName>;
     private next: uint32;
     private pendingArrow: NodeId | null;
     private inlineCall: NodeId | null;
@@ -91,8 +117,9 @@ export class Resolver {
         reports: mut<Reports>,
     ) {
         this.names = new VisibleNames(syntax, declared, links, rows, reports);
+        this.scopes = new TypeScopes();
         this.arrows = new IdList<Node>();
-        this.missing = new IdList<Node>();
+        this.deferred = createList<DeferredName>();
         this.next = 0;
         this.pendingArrow = null;
         this.inlineCall = null;
@@ -156,6 +183,10 @@ export class Resolver {
     private candidate(this: mut<Resolver>, owner: DeclarationId, site: NodeId, binder: NodeId | null): void {
         const syntax: borrow<Syntax> = this.names.syntax;
         const data = syntax.production(site);
+        if (is<TypeApplication>(data) && binder !== null) {
+            this.names.rows.inputs.application(site, binder);
+            return;
+        }
         if (is<Member>(data)) {
             this.names.rows.inputs.expression(syntax, site);
         }
@@ -209,11 +240,7 @@ export class Resolver {
         offset: uint32,
     ): void {
         const count = this.names.syntax.childCount(list);
-        if (
-            formal !== null &&
-            (count > this.names.syntax.childCount(formal) + offset ||
-                count < requiredOf(this.names.syntax, formal) + offset)
-        ) {
+        if (formal !== null && count > this.names.syntax.childCount(formal) + offset) {
             return;
         }
         for (let index = offset; index < count; index += 1) {
@@ -253,7 +280,42 @@ export class Resolver {
         return true;
     }
 
+    // A type binder can head a static member call or a conversion. It is never a
+    // stand-alone value. Locals and parameters keep their priority.
+    private value(owner: DeclarationId, site: NodeId): ValueBinding | null {
+        const value = this.names.value(owner, site);
+        if (site.position === 0 || is<LocalValue | ParameterValue | BinderValue>(value)) {
+            return value;
+        }
+        let head = site;
+        let parent = new Id<Node>(site.position - 1);
+        let data = this.names.syntax.production(parent);
+        while (
+            parent.position > 0 &&
+            is<Unary>(data) &&
+            data.operator.same(unaryGroupedExpression) &&
+            data.operand.of(parent).same(head)
+        ) {
+            head = parent;
+            parent = new Id<Node>(parent.position - 1);
+            data = this.names.syntax.production(parent);
+        }
+        const receiver = is<Member>(data) && data.receiver.of(parent).same(head);
+        const call = is<Call>(data) && data.callee.of(parent).same(head);
+        if (!receiver && !call) {
+            return value;
+        }
+        const key = nameId(this.names.syntax, site);
+        const binder = this.names.rows.inputs.variable(this.names.syntax, owner, key);
+        return binder === null ? value : new BinderValue(binder.declaration.site);
+    }
+
     private unknown(this: mut<Resolver>, site: NodeId): boolean {
+        if (this.scopes.known(nameId(this.names.syntax, site))) {
+            return this.names.reports.report(
+                Finding.named(issueBIND04, this.names.syntax.span(site), spelling(this.names.syntax, site), null),
+            );
+        }
         const finding = unknownName(this.names.syntax, this.names.links, this.names.declared.heads, site, true);
         return finding === null || this.names.reports.report(move(finding));
     }
@@ -261,9 +323,46 @@ export class Resolver {
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
         const name = this.names.syntax.nameId(site, data);
         const label = this.names.syntax.spelling(site, data);
+        if (label === "_" && site.position >= this.patternEnd && this.names.rows.inputs.hole(site)) {
+            return true;
+        }
+        const bound = this.scopes.binding(owner, name, site);
+        if (bound !== null) {
+            this.names.rows.inputs.types.exchange(site, bound);
+            return true;
+        }
+        if (data.role.same(typeHeadName) && site.position > 0) {
+            const use = new Id<Node>(site.position - 1);
+            if (
+                (this.names.rows.inputs.extent(use) || this.names.rows.inputs.pending(use)) &&
+                is<TypeApplication>(this.names.syntax.production(use))
+            ) {
+                const value = this.names.moduleValue(site);
+                if (is<Family>(value)) {
+                    const formals = typeParameters(
+                        this.names.syntax,
+                        this.names.syntax.definition(value.first.position),
+                    );
+                    this.argumentsOf(owner, use, formals, 1);
+                    if (this.names.rows.inputs.extent(use)) {
+                        this.names.rows.behind(site, value);
+                        this.names.rows.inputs.expression(this.names.syntax, use);
+                        return true;
+                    }
+                    appendRow(this.deferred, new DeferredName(use, value));
+                    if (this.names.typeMeaning(owner, site) === null) {
+                        return true;
+                    }
+                }
+            }
+        }
         if (this.names.rows.inputs.computed(site)) {
-            const base = this.names.rows.inputs.source(this.names.syntax, site);
-            this.names.rows.behind(site, base);
+            if (this.names.rows.inputs.pending(site)) {
+                appendRow(this.deferred, new DeferredName(site, null));
+            } else {
+                const base = this.names.rows.inputs.source(this.names.syntax, site);
+                this.names.rows.behind(site, base);
+            }
             return true;
         }
         if (site.position < this.patternEnd && label === "_") {
@@ -302,7 +401,7 @@ export class Resolver {
         }
         if (target === null) {
             if (this.names.rows.inputs.pending(site)) {
-                this.missing.append(site);
+                appendRow(this.deferred, new DeferredName(site, null));
             } else if (this.names.rows.inputs.source(this.names.syntax, site) === null) {
                 return this.unknown(site);
             }
@@ -386,7 +485,7 @@ export class Resolver {
                   )
                 : constructing
                   ? this.names.constructing(owner, site)
-                  : this.names.value(owner, site);
+                  : this.value(owner, site);
         if (this.names.reports.stopped()) {
             return false;
         }
@@ -466,7 +565,7 @@ export class Resolver {
             this.extent(owner, size);
             if (
                 !data.construction ||
-                is<StaticAtom | NegativeArgument>(form) ||
+                is<StaticAtom | NegativeArgument | TypeApplication>(form) ||
                 (is<Identifier>(form) && form.role.same(typeNameRole))
             ) {
                 continue;
@@ -650,6 +749,16 @@ export class Resolver {
             return true;
         }
         const data = this.names.syntax.production(site);
+        if (
+            is<TypeApplication | Inferred | Identifier | ConditionalType>(data) &&
+            !this.scopes.enter(this.names.syntax, site, this.names.rows.inputs, this.names.reports)
+        ) {
+            return false;
+        }
+        if (is<Inferred>(data)) {
+            const key = nameId(this.names.syntax, data.name.of(site));
+            this.names.rows.inputs.types.exchange(site, this.scopes.binding(owner, key, site));
+        }
         if (is<SlashLiteral>(data)) {
             this.names.rows.required.insert(owner.position, 1, 0);
         }
@@ -695,6 +804,7 @@ export class Resolver {
 
     // The source of the language comes last, and only if a name of the program leads there.
     run(this: mut<Resolver>): boolean {
+        const first = this.names.rows.inputs.required.count();
         const language = this.names.syntax.language();
         const count = this.names.syntax.count();
         const end = language === null ? count : this.names.syntax.file(language).start;
@@ -711,28 +821,43 @@ export class Resolver {
                 return false;
             }
         }
-        return this.unknowns();
+        return this.settle(first);
     }
 
     // The nodes and the definitions of a text of `code`, from these on.
     late(this: mut<Resolver>, node: uint32, definition: uint32): boolean {
         this.next = definition;
         const end = this.names.syntax.count();
-        return this.nodes(node, end) && this.unknowns();
+        const first = this.names.rows.inputs.required.count();
+        return this.nodes(node, end) && this.settle(first);
     }
 
-    private unknowns(this: mut<Resolver>): boolean {
-        for (let index: uint32 = 0; index < this.missing.count(); index += 1) {
-            const site = this.missing.at(index);
-            if (this.names.rows.inputs.staticInput(this.names.syntax, site) === null && !this.unknown(site)) {
+    // The head of a later formal's bound now has its lexical identity.
+    // Publish the value and the dependency together, before header formation.
+    private settle(this: mut<Resolver>, first: uint32): boolean {
+        for (let index: uint32 = 0; index < rowCount(this.deferred); index += 1) {
+            const candidate: DeferredName = rowAt(this.deferred, index);
+            const site = candidate.site;
+            const family = candidate.family;
+            const name = family === null ? site : this.names.syntax.child(site, 0);
+            if (this.names.rows.inputs.staticInput(this.names.syntax, site) !== null) {
+                if (family !== null) {
+                    this.names.rows.inputs.types.exchange(name, null);
+                    this.names.rows.behind(name, family);
+                    this.names.rows.inputs.expression(this.names.syntax, site);
+                } else if (this.names.rows.inputs.computed(site)) {
+                    const base = this.names.rows.inputs.source(this.names.syntax, site);
+                    this.names.rows.behind(site, base);
+                }
+            } else if (this.names.rows.inputs.types.at(name) === null && !this.unknown(name)) {
                 return false;
             }
         }
+        this.names.rows.dependencies(this.names.syntax, first);
         return true;
     }
 
     private nodes(this: mut<Resolver>, start: uint32, end: uint32): boolean {
-        const first = this.names.rows.inputs.required.count();
         let owner: DeclarationId | null = null;
         for (let position = start; position < end; position += 1) {
             const site = new Id<Node>(position);
@@ -762,7 +887,6 @@ export class Resolver {
                 return false;
             }
         }
-        this.names.rows.dependencies(this.names.syntax, first);
         return true;
     }
 }

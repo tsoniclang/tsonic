@@ -1,8 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import type { Constant } from "../../core/storage/constant.js";
 import type { ExternalKey } from "../../core/storage/key.js";
-import { is, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type uint32 } from "../../platform/core.js";
 import { BodyList } from "../rows/body-list.js";
 import type { Program } from "../rows/program.js";
 import { Outside } from "../types/outside.js";
@@ -10,7 +9,7 @@ import { TypeContents } from "../types/type-contents.js";
 import { nativeWalks } from "./control/frames.js";
 import { Dispatch } from "./selection/dispatch.js";
 import { CallScope, Invocations, type Reached } from "./selection/invocations.js";
-import type { Selection } from "./selection/selection.js";
+import type { Facts } from "./selection/facts.js";
 
 export type { Reached } from "./selection/invocations.js";
 
@@ -18,8 +17,10 @@ export type { Reached } from "./selection/invocations.js";
 // Only these queries distinguish native traversal storage from unknown code.
 export class Callers {
     private readonly calls: Invocations;
+    private readonly scope: borrow<BodyList | Facts, scope>;
 
-    constructor(program: Program, scope: BodyList | Selection) {
+    constructor(program: Program, scope: BodyList | Facts) {
+        this.scope = scope;
         if (is<BodyList>(scope)) {
             const parts = new TypeContents(program);
             const outside = new Outside(program, scope, parts, null);
@@ -36,33 +37,26 @@ export class Callers {
         return this.calls.startsTask();
     }
     uses(constants: Uint32Vector, externals: Uint32Vector): Reached {
-        return this.calls.uses(constants, externals);
+        const scope: borrow<BodyList | Facts> = this.scope;
+        if (is<BodyList>(scope)) {
+            return this.calls.uses(constants, externals, null);
+        }
+        return this.calls.uses(constants, externals, scope.index);
     }
 }
 
-export function startsTask(program: Program, selection: Selection): Reached {
+export function startsTask(program: Program, selection: Facts): Reached {
     const callers = new Callers(program, selection);
     return callers.startsTask();
 }
 
-export function uses(
-    program: Program,
-    selection: Selection,
-    constants: Uint32Vector,
-    externals: Uint32Vector,
-): Reached {
-    let values = zeros(constants.count());
+export function uses(program: Program, selection: Facts, constants: Uint32Vector, externals: Uint32Vector): Reached {
     let providers = zeros(externals.count());
-    for (let i: uint32 = 0; i < values.count(); i += 1) {
-        if (selection.index.constant(new Id<Constant>(i))) {
-            values.replace(i, constants.at(i));
-        }
-    }
     for (let i: uint32 = 0; i < providers.count(); i += 1) {
         if (selection.index.external(new Id<ExternalKey>(i))) {
             providers.replace(i, externals.at(i));
         }
     }
     const callers = new Callers(program, selection);
-    return callers.uses(values, providers);
+    return callers.uses(constants, providers);
 }

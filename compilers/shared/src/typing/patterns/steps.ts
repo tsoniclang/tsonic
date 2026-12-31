@@ -159,12 +159,12 @@ export class Steps {
     ): ExpressionId | null {
         const row: TypedExpression = rows.expressions.at(id);
         const grant = Grant.binding(readPassing, row.type);
-        if (!grant.accepts(context, rows, row, reports) || !lasting(context, rows, id, reports)) {
+        if (!grant.accepts(context, rows, id, reports) || !lasting(context, rows, id, reports)) {
             return null;
         }
         const local = rows.locals.hide(new Local(row.node, null, row.type, readPassing, false));
         rows.known.bind(local, id);
-        this.add(context, rows, row.node, new Declaration(local, id), reports);
+        this.add(context, rows, row.node, new Declaration(local, id, null), reports);
         return rows.expression(row.node, row.type, new Read(local));
     }
 
@@ -254,10 +254,11 @@ export class Steps {
             return;
         }
         const site = context.bindings.syntax().span(value);
-        const row: TypedExpression = rows.expressions.at(id);
         const single = this.taker.writes && !nested;
         const copied =
-            !nested && !single && supportsCopy(context.headers.types(), row.type, implicitCopy, reports, site);
+            !nested &&
+            !single &&
+            supportsCopy(context.headers.types(), context.observed(rows, id), implicitCopy, reports, site);
         if (reports.stopped()) {
             return;
         }
@@ -293,7 +294,7 @@ export class Steps {
     ): ExpressionId | null {
         const row: TypedExpression = rows.expressions.at(id);
         const grant = Grant.binding(ownedPassing, row.type);
-        if (!grant.accepts(context, rows, row, reports)) {
+        if (!grant.accepts(context, rows, id, reports)) {
             return null;
         }
         // Only a name of `let` or a place can get a function that changes what it captured.
@@ -307,7 +308,7 @@ export class Steps {
         } else {
             rows.known.bind(local, id);
         }
-        this.add(context, rows, row.node, new Declaration(local, id), reports);
+        this.add(context, rows, row.node, new Declaration(local, id, null), reports);
         const read = rows.expression(row.node, row.type, new Read(local));
         const place = noteFunction(context, rows, read);
         if (copied) {

@@ -1,15 +1,16 @@
+import type { SelectedKernels } from "@program/targets/control/select";
+import { exchangeRow, appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
 import { type borrow, Error, move, type origins, type owned, type uint32 } from "@platform/core";
-import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry, ModuleConstant } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { Layout } from "../layout/layout.js";
-import { homeOf, HostInstances } from "./kernels.js";
+import { homeOf } from "./kernels.js";
 import { concat } from "../platform/format.js";
-import { ElementCalls } from "./elements.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
 import { Methods } from "./methods.js";
@@ -31,9 +32,7 @@ export class OutputNames {
     readonly methods: Methods;
     readonly closures: ClosureNames;
     readonly callables: Callables;
-    readonly elements: ElementCalls;
     frames: FrameNames;
-    readonly variants: HostInstances;
     // By instance and by module constant. Null if the output does not have it.
     private instances: List<string | null>;
     private hosts: List<string>;
@@ -66,8 +65,8 @@ export class OutputNames {
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             const row: borrow<Instance> = program.instance(new Id<InstanceKey>(position));
             const own =
-                order.selection.index.body(position) && constructors.type(new Id<InstanceKey>(position)) === null;
-            if (program.main === null && order.selection.index.entry(new Id<InstanceKey>(position))) {
+                order.selection.facts.index.body(position) && constructors.type(new Id<InstanceKey>(position)) === null;
+            if (program.main === null && order.selection.facts.index.entry(new Id<InstanceKey>(position))) {
                 appendRow<string | null>(this.instances, publicName(program, row));
             } else {
                 appendRow<string | null>(this.instances, own ? names.free(row.module.position, row.name) : null);
@@ -82,18 +81,26 @@ export class OutputNames {
             );
         }
         this.closures = new ClosureNames(program, order, layout.bodies, names);
-        this.callables = new Callables(program, order, layout.bodies);
-        this.variants = new HostInstances(program, order.selection.kernels);
-        this.frames = new FrameNames(program, order, layout, names, this.variants);
+        this.callables = new Callables(program, order);
+        this.frames = new FrameNames(program, order, layout, names);
         this.functions = move(functions);
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
-            const body = rowAt(program.kernels.hosts, i).body;
-            appendRow(this.hosts, names.free(homeOf(program, body).position, "launch"));
+            appendRow(this.hosts, "");
         }
-        this.elements = new ElementCalls(program, order, names, this.variants);
-        this.methods = new Methods(program, layout, this.structs, this.variants, this.elements);
+        const selected: borrow<SelectedKernels> = order.selection.facts.kernels;
+        for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
+            const index = selected.hosts.at(i).position;
+            const number = selected.hostNumber(index);
+            if (number < order.selection.facts.bodies.count) {
+                continue;
+            }
+            const body = order.selection.body(number, new Host());
+            const name = names.free(homeOf(program, body).position, "launch");
+            exchangeRow(this.hosts, index, name);
+        }
+        this.methods = new Methods(program, layout, this.structs);
         this.constructors = move(constructors);
     }
 

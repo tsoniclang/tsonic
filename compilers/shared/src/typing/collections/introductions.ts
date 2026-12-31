@@ -62,7 +62,7 @@ export class NewName implements ImplicitlyCopyable {
         const grant = Grant.binding(this.mode, this.type);
         const input = grant.source(rows, expression);
         const value = rows.expressions.at(expression);
-        if (!grant.accepts(context, rows, rows.expressions.at(input), reports)) {
+        if (!grant.accepts(context, rows, input, reports)) {
             return null;
         }
         if (!this.mode.owned() && !lasting(context, rows, input, reports)) {
@@ -74,7 +74,7 @@ export class NewName implements ImplicitlyCopyable {
         }
         const site = context.bindings.syntax().span(value.node);
         if (this.mode.mutable()) {
-            context.flow.exclusive(rows, input, site, reports);
+            context.flow.exclusive(context.headers.types(), rows, input, site, reports);
         }
         const local = new Local(
             this.name,
@@ -95,6 +95,6 @@ export class NewName implements ImplicitlyCopyable {
                 remember(context, rows, id, this.site, expression);
             }
         }
-        return new Declaration(id, input);
+        return new Declaration(id, input, null);
     }
 }

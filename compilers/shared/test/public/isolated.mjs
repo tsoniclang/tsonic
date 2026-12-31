@@ -34,7 +34,7 @@ const client = new SourceTextModule(
     }
     const accepted = check(${bytes("export function run(): int32 { return 42; }")});
     const refused = check(${bytes("export function run(): int32 { return false; }")});
-    export const answer = [api.programEntries(accepted.program).map(entry => entry.name), refused.diagnostics.map(row => row.code)];
+    export const answer = [api.programEntries(accepted.assembly.program).map(entry => entry.name), refused.diagnostics.map(row => row.code)];
 `,
     { context },
 );

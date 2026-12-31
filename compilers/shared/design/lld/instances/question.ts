@@ -2,11 +2,14 @@
  * Owns: What the walk asks about the closed types: the answer of a test, a constant, the name of a field, the union of
  *   two entries
  * Excludes: Answering it
+ * Division contains the exact surviving yes and no types after a test. A null side is unreachable. A
+ * closed two-sided split uses existing tag control. Text may answer a static query but never supplies
+ * truth or an extent.
  */
 
 import { design } from "../design.js";
 import type { BodyRows } from "../core/bodies/body.js";
-import type { Test } from "../core/operations/compute.js";
+import type { OperationId } from "../core/operations/operation.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import type { TypeId } from "../types/rows/type-rows.js";
@@ -33,8 +36,8 @@ export class Division implements ImplicitlyCopyable {
 
 export interface Question {
     closed(): boolean;
-    test(this: mut<this>, rows: BodyRows, row: Test, left: TypeId | null, reports: mut<Reports>): Division | null;
-    term(this: mut<this>, term: TypeId, reports: mut<Reports>): Scalar | null;
+    test(this: mut<this>, rows: BodyRows, id: OperationId, left: TypeId | null, reports: mut<Reports>): Division | null;
+    term(this: mut<this>, term: TypeId, reports: mut<Reports>): Scalar | string | null;
     field(type: TypeId, position: uint32): string;
     single(this: mut<this>, type: TypeId, reports: mut<Reports>): boolean;
     close(this: mut<this>, type: TypeId, reports: mut<Reports>): TypeId | null;

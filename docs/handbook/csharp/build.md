@@ -40,14 +40,15 @@ your project file and remove any other entry point.
 Add the following before `</Project>` in `app.csproj`. The SDK includes
 C# files below the project folder by default. Keep that behaviour for
 `src` and `out/csharp`, but exclude the dependencies in `node_modules`.
-Their own projects compile their C# files.
+The `Features` line turns on the asynchronous methods of the .NET 11
+runtime, which generated code uses. The project does not need
+`AllowUnsafeBlocks`.
 
 ```xml
 <PropertyGroup>
   <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
   <EnableAotAnalyzer>false</EnableAotAnalyzer>
   <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
-  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   <Features>$(Features);runtime-async=on</Features>
 </PropertyGroup>
 <ItemGroup>
@@ -69,21 +70,22 @@ for the build host.
 ```sh
 npm init -y
 npm install --save-dev tsonic @tsonic/csharp
+npm install @tsonic/common
 npx tsonic new csharp
 ```
 
 `new` writes `src/main.ts`, `tsonic.json` and `tsconfig.json`. To
 [add C# to an existing Tsonic project](../command-line/new.md#keep-existing-files),
 add `"csharp"` to `targets`. Run `npx tsonic help csharp` to see the
-setup instructions again.
+setup instructions again. The settings also [turn on the common library](../start/install.md#turn-on-the-common-library).
 
 ## Build
 
 ### 1. Tsonic writes the files
 
 The starter program has an empty `main`. Keep it for the first build.
-If you use [libraries](libraries.md), add their project references before
-restoring the project.
+If you use a [library with its own .NET project](libraries.md), add the
+reference before restoring.
 
 ```sh
 dotnet restore
@@ -91,8 +93,8 @@ npx tsonic check
 npx tsonic build
 ```
 
-The default settings are
-`{ "main": "src/main.ts", "targets": ["csharp"] }`.
+`new` wrote the entry, the target and the two entries for the common library
+into `tsonic.json`.
 `build` writes `out/csharp/manifest.json`, C# source under `generated`
 and the runtime source needed by the program under `runtime`.
 The manifest’s `start` points to `generated/Start.cs`. A small program
@@ -103,7 +105,14 @@ together. Use the manifest to find them if you manage the file list
 yourself.
 The command prints the SDK build command and stops.
 
+Some operations need code that the SDK compiles apart from your project,
+for example memory without initial values or a native file with `unsafe`.
+The build then also writes `out/csharp/Tsonic.targets`, and the printed
+command passes that file to MSBuild. Always use the printed command.
+
 ### 2. The platform builds them
+
+For the empty application the printed command is the first line below.
 
 ```sh
 dotnet build -c Release
@@ -125,6 +134,9 @@ npx tsonic build
 dotnet publish -c Release -o publish
 ./publish/app
 ```
+
+If the printed build command has a `-p:` option, pass the same option to
+`dotnet publish`.
 
 ## Keep output separate
 

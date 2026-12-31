@@ -90,13 +90,14 @@ const replaced = new Map([["bytes", "backend/libraries/bytes"]]);
 
 // Replace the host declarations with the Tsonic implementation for Mojo.
 export async function onMojo(sources) {
-    for (const [path, text] of await selfBuildSources("utf8")) {
+    const shared = await selfBuildSources("utf8");
+    for (const [path, text] of shared) {
         sources.set(path, { text: placed(path, text) });
     }
     for (const file of (await readdir(join(root, "host"), { recursive: true })).map(slashed)) {
         const [name, ending] = posix.basename(file).split(/\.(.*)/s),
             path = replaced.get(name) ?? "frontend/platform/" + name;
-        if (ending !== "ts") {
+        if (ending !== "ts" || shared.has(path + ".ts")) {
             continue;
         }
         if (path !== "frontend/platform/bitcast" && !sources.has(path + ".ts")) {

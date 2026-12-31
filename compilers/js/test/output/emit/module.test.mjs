@@ -59,7 +59,7 @@ for (const [name, [depth, head, tail]] of Object.entries(forms)) {
         assert.equal(api.count(true), expected);
         assert.equal(api.count(false), ["branches", "alternatives", "loops"].includes(name) ? 4 : expected);
         const root = { instance: "app", module: "main.ts", bytes: Buffer.from(source(depth + 1)), named: null };
-        const { program, limit } = target.checkSource(await collect(target, false, [root], {}));
+        const { assembly: program, limit } = target.checkSource(await collect(target, false, [root], {}));
         assert.equal(program, null);
         assert.equal(limit.dimension, "depth");
     });
@@ -177,7 +177,7 @@ function constant(depth, shared) {
 
 test("a compiler limit reports its exact work count", () => {
     const limit = { dimension: "work", requested: 9007199254740993n };
-    const api = { checkSource: () => ({ program: null, issue: null, limit, diagnostics: [] }) };
+    const api = { checkSource: () => ({ assembly: null, issue: null, limit, diagnostics: [] }) };
     assert.throws(() => accepted(api, null), { message: '{"dimension":"work","requested":"9007199254740993"}' });
 });
 
@@ -292,6 +292,48 @@ test("the shared chain permits reversed operands and preserves the first duplica
     assert.deepEqual(["aa", "bb", "cc"].map(api.reversed), [1, 2, 3]);
     assert.deepEqual([1, 2].map(api.duplicate), [7, 9]);
     assert.deepEqual([1, 2, 3].map(api.leaving), [1, 2, 3]);
-    assert.match(text, /case "aa":/);
+    assert.match(text, /if \("aa" === s\)/);
     assert.doesNotMatch(text, /case 1:/);
+});
+
+test("a specialized switch shares its final tested destination with the miss", async () => {
+    const { api } = await run(`
+        function value<T>(x: T): int32 {
+            switch (x) {
+                case has<{ n: int32 }>: return x.n + value<T[]>([]);
+                case is<string>: return 5;
+                default: return 9;
+            }
+        }
+        export function select(): int32 {
+            return value({ n: 2 }) * 100 + value("a") * 10 + value(1);
+        }
+    `);
+    assert.equal(api.select(), 1159);
+});
+
+test("coalescing a nullable class and a wider union preserves the tag on each path", async () => {
+    const { api } = await run(`
+        class A { n: int32; constructor(n: int32) { this.n = n; } }
+        class B { n: int32; constructor(n: int32) { this.n = n; } }
+        function first(take: boolean): A | null { return take ? new A(3) : null; }
+        function other(take: boolean): A | B | null { return take ? new B(7) : null; }
+        function read(x: A | B | null): int32 {
+            if (is<A>(x)) return x.n;
+            if (is<B>(x)) return x.n * 10;
+            return -1;
+        }
+        export function select(take: boolean, fallback: boolean): int32 {
+            const chosen = first(take) ?? other(fallback);
+            return read(chosen);
+        }
+        export function either(take: boolean): int32 {
+            return read(first(take) ?? new B(8));
+        }
+    `);
+    assert.equal(api.select(true, false), 3);
+    assert.equal(api.select(false, true), 70);
+    assert.equal(api.select(false, false), -1);
+    assert.equal(api.either(true), 3);
+    assert.equal(api.either(false), 80);
 });

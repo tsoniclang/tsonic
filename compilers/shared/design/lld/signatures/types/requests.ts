@@ -1,4 +1,7 @@
 /** [lld]
+ * An entry list belongs to a constructor domain. Reject it at the
+ * brackets if it reaches an ordinary type argument, before preparing
+ * its elements as standalone types, including for a shadowed typefn.
  * Data and work: A written range, its context, its delayed static arguments and their active trial
  * Excludes: classifying a named application
  */

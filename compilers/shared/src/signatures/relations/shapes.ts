@@ -1,14 +1,13 @@
-import { IdList } from "../../base/identity/list.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { Field } from "../../syntax/nodes/declaration.js";
-import { kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
+import { kindNominal, kindRecord } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { FieldHeader } from "../types/publication.js";
 
@@ -63,18 +62,12 @@ export function prepareShape(
     return true;
 }
 
-// The public field with this name. Null if the type has none. A union has none itself, only its members have.
-export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, name: string): ShapeField | null {
+// Search for the declared name alone. A caller checking possible placement
+// does not require public access or a prepared field type.
+export function fieldIndex(bindings: Bindings, headers: Headers, type: TypeId, name: string): uint32 | null {
     const types: borrow<Types> = headers.types();
     if (types.kind(type).same(kindRecord)) {
-        const position = types.fieldPosition(type, name);
-        return position === null ? null : new ShapeField(position, types.argument(type, position));
-    }
-    if (types.kind(type).same(kindVariable)) {
-        const variable = types.variable(type);
-        const bound = types.bounds.shape(variable.declaration, variable.position);
-        const position = bound === null ? null : types.fieldPosition(bound, name);
-        return bound === null || position === null ? null : new ShapeField(null, types.argument(bound, position));
+        return types.fieldPosition(type, name);
     }
     if (!types.kind(type).same(kindNominal)) {
         return null;
@@ -82,57 +75,32 @@ export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, n
     const owner = types.nominalOwner(type);
     for (let position: uint32 = 0; position < bindings.fieldCount(owner); position += 1) {
         const field = bindings.fieldAt(owner, position);
-        if (spelling(bindings.syntax(), bindings.nameNode(field)) !== name) {
-            continue;
+        if (spelling(bindings.syntax(), bindings.nameNode(field)) === name) {
+            return position;
         }
-        if (!offered(bindings, headers, field)) {
-            return null;
-        }
-        const component = headers.component(type, field);
-        if (component === null) {
-            throw new Error("The fields of the type were not prepared");
-        }
-        return new ShapeField(position, component);
     }
     return null;
 }
 
-// Whether the type has all fields of the record type, with exactly these types.
-export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
+// The public field with this name. A union has none itself, only its members have.
+export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, name: string): ShapeField | null {
+    const position = fieldIndex(bindings, headers, type, name);
+    if (position === null) {
+        return null;
+    }
     const types: borrow<Types> = headers.types();
-    if (type.same(shape)) {
-        return true;
+    if (types.kind(type).same(kindRecord)) {
+        return types.fieldAccess(type, position).owned()
+            ? new ShapeField(position, types.argument(type, position))
+            : null;
     }
-    for (let position: uint32 = 0; position < types.recordNames(shape).count; position += 1) {
-        const field = shapeField(bindings, headers, type, types.fieldName(shape, position));
-        if (field === null || !field.type.same(types.argument(shape, position))) {
-            return false;
-        }
+    const field = bindings.fieldAt(types.nominalOwner(type), position);
+    if (!offered(bindings, headers, field)) {
+        return null;
     }
-    return true;
-}
-
-// Whether a value of the type has the fields in any case: each member of a union has the shape.
-export function membersHaveShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
-    const count = headers.types().memberCount(type);
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const member = headers.types().member(type, position);
-        if (!hasShape(bindings, headers, member, shape)) {
-            return false;
-        }
+    const component = headers.component(type, field);
+    if (component === null) {
+        throw new Error("The fields of the type were not prepared");
     }
-    return true;
-}
-
-// The members of the type that have the shape, in their order.
-export function membersWithShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): IdList<TypeRow> {
-    let found = new IdList<TypeRow>();
-    const count = headers.types().memberCount(type);
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const member = headers.types().member(type, position);
-        if (hasShape(bindings, headers, member, shape)) {
-            found.append(member);
-        }
-    }
-    return move(found);
+    return new ShapeField(position, component);
 }

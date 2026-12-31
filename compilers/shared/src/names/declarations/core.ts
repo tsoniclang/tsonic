@@ -1,12 +1,4 @@
-import type { NodeId } from "../../syntax/nodes/node.js";
-import {
-    NumericOperator,
-    opAdd,
-    opSubtract,
-    opMultiply,
-    opDivide,
-    opRemainder,
-} from "../../syntax/tokens/operators.js";
+import { NumericOperator, opAdd, opSubtract, opMultiply, opNegate, opPower } from "../../syntax/tokens/operators.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
@@ -68,6 +60,16 @@ import {
     implicitlyCopyable,
 } from "./standard.js";
 
+export class WrappingOperator implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly operator: NumericOperator;
+
+    constructor(name: string, operator: NumericOperator) {
+        this.name = name;
+        this.operator = operator;
+    }
+}
+
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
 
@@ -104,6 +106,11 @@ export const attrPacked = new CoreMarker("packed", 5);
 
 const comptimeOperation = new Operation("comptime");
 const codeOperation = new Operation("code");
+const wrappingAdd = new WrappingOperator("wrappingAdd", opAdd);
+const wrappingSubtract = new WrappingOperator("wrappingSubtract", opSubtract);
+const wrappingMultiply = new WrappingOperator("wrappingMultiply", opMultiply);
+const wrappingNegate = new WrappingOperator("wrappingNegate", opNegate);
+const wrappingPower = new WrappingOperator("wrappingPower", opPower);
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
 const shapeOperation = new Operation("has");
@@ -129,6 +136,7 @@ const originContract = new Qualifier("origins");
 const borrowAccess = new Qualifier("borrow");
 const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
+const conditionKind = new Qualifier("condition");
 const constructorBound = new Qualifier("typefn");
 const unsafeClaim = new Qualifier("Unsafe");
 const typeIdentity = new Operation("typeid");
@@ -153,6 +161,7 @@ const dropDecorator = new Decoration("drop");
 const finishDecorator = new Decoration("finish");
 
 type Meaning =
+    | WrappingOperator
     | Primitive
     | NumericDomain
     | Library
@@ -160,21 +169,10 @@ type Meaning =
     | PlainCapability
     | ThreadCapability
     | Operation
-    | NumericOperator
     | Qualifier
     | Decoration
     | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
-
-export class OperatorRequirement implements ImplicitlyCopyable {
-    readonly site: NodeId;
-    readonly operator: NumericOperator;
-
-    constructor(site: NodeId, operator: NumericOperator) {
-        this.site = site;
-        this.operator = operator;
-    }
-}
 
 export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;
@@ -201,15 +199,14 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isPlain(): boolean {
         return is<PlainCapability>(this.meaning);
     }
-    operatorRequirement(): NumericOperator | null {
-        return is<NumericOperator>(this.meaning) ? this.meaning : null;
+    wrapping(): WrappingOperator | null {
+        return is<WrappingOperator>(this.meaning) ? this.meaning : null;
     }
 
     isCapability(): boolean {
         return (
             this.isPlain() ||
             this.isNonNull() ||
-            this.operatorRequirement() !== null ||
             is<TransferCapability>(this.meaning) ||
             is<ThreadCapability>(this.meaning)
         );
@@ -306,6 +303,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean {
         return this.qualifier(quotedAccess);
     }
+    isCondition(): boolean {
+        return this.qualifier(conditionKind);
+    }
     isConstructorBound(): boolean {
         return this.qualifier(constructorBound);
     }
@@ -349,7 +349,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
         return null;
     }
     const meaning = binding.meaning;
-    if (is<Decoration | CoreMarker | Primitive>(meaning)) {
+    if (is<Decoration | CoreMarker | Primitive | WrappingOperator>(meaning)) {
         return null;
     }
     if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) {
@@ -373,9 +373,6 @@ export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | nu
 }
 
 function spelling(meaning: Meaning): string {
-    if (is<NumericOperator>(meaning)) {
-        return meaning.label;
-    }
     if (is<NumericDomain>(meaning)) {
         return meaning.name();
     }
@@ -383,6 +380,9 @@ function spelling(meaning: Meaning): string {
         return meaning.name();
     }
     if (is<Primitive>(meaning)) {
+        return meaning.name;
+    }
+    if (is<WrappingOperator>(meaning)) {
         return meaning.name;
     }
     if (is<Operation>(meaning)) {
@@ -419,18 +419,19 @@ export class CoreCatalog {
         this.declare(dropDecorator, "lang:classes");
         this.declare(finishDecorator, "lang:classes");
         this.declare(mutableAccess, "lang:ownership");
-        this.declare(opAdd, "lang:capabilities");
-        this.declare(opSubtract, "lang:capabilities");
-        this.declare(opMultiply, "lang:capabilities");
-        this.declare(opDivide, "lang:capabilities");
-        this.declare(opRemainder, "lang:capabilities");
         this.declare(copyable, "lang:capabilities");
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");
         this.declare(cloneOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
+        this.declare(conditionKind, "lang:comptime");
         this.declare(constructorBound, "lang:comptime");
+        this.declare(wrappingAdd, "lang:arithmetic");
+        this.declare(wrappingSubtract, "lang:arithmetic");
+        this.declare(wrappingMultiply, "lang:arithmetic");
+        this.declare(wrappingNegate, "lang:arithmetic");
+        this.declare(wrappingPower, "lang:arithmetic");
         this.declare(operatorTable, "lang:arithmetic");
         this.declare(comptimeOperation, "lang:comptime");
         this.declare(codeOperation, "lang:comptime");

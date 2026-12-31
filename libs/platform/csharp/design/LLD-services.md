@@ -7,6 +7,13 @@ there. Import their actual CLR names without a compiler naming rule. Use ordinar
 typed fields. Keep policy and user ends in ets. No platform finalizer
 or GC reachability test decides a language end.
 
+Each owner in these provider files names Tsonic.Native.Owner directly.
+Only that marker in inspected source lets the reader infer ownership.
+For an explicit owner with platform release, the native class or struct
+must implement System.IDisposable in metadata, including through a base
+class. This allows unmodified library owners such as FileStream. Grant
+travels by move and is disposed in place without interface conversion.
+
 * Allocation.cs stores H and T together in one stable class. Raw
   construction accepts both owned fields. Header and value lend the
   corresponding field by readonly ref under the caller's live grant.
@@ -15,7 +22,11 @@ or GC reachability test decides a language end.
   Final release takes H and retires the storage. Ets checks liveness,
   orders both ends and owns failure cleanup. No empty check on read.
 * Threads.cs uses a non-reentrant grant over System.Threading.Lock.
-  Return false on reentry. Each WaitSet uses its own monitor. Bind it
+  Return a Grant struct with one nullable reference to the Lock and
+  fail on reentry. Pass it by reference to wait. Only Dispose releases
+  the grant. Clear the reference there so a repeated Dispose on the same
+  slot cannot release a later acquisition.
+  Each WaitSet uses its own monitor. Bind it
   under that monitor on first wait to the held lock's stable identity.
   A lock starts with identity zero. Under its grant, assign a nonzero
   number once from the process-wide 64-bit counter by compare-exchange,
@@ -36,7 +47,11 @@ or GC reachability test decides a language end.
   covers every idle worker. Refuse on start failure only if no worker
   exists. Enqueue the owned Action once, wake one waiter and return void.
   Run each job outside the monitor. The ets job owns completion,
-  including failure. Each job receives fresh executor evidence. Thread
+  including failure. A checked void job can still fail outside its
+  completion callback. Nobody can receive that failure, so the worker
+  lets the exception leave its thread and .NET ends the process with its
+  text. No program and no driver may rely on it.
+  Each job receives fresh executor evidence. Thread
   slots survive between jobs. Only the worker's outer finally retires
   them on exit. The concurrency contract requires a scoped group to join every
   worker and propagate the first failed join in registration order,
@@ -50,9 +65,9 @@ or GC reachability test decides a language end.
   may import the raw file. An allocator must check size and stride,
   preserve its unique deallocator, retain all loan origins and admit no
   address after retirement.
-* Loop.cs accepts the checked uint32 key supplied by ets at the raw
-  reservation boundary. The three scope markers select distinct ets
-  overloads. Only the key and the selected caller executor, where
+* The three scope markers select distinct reserve overloads in loop.ts.
+  Each derives the uint32 key from the complete allocation type and
+  passes it to a private binding. Only the key and the caller executor, where
   required, cross into C#. Use a Dictionary<uint, Entry> for each
   scope. A key identifies the same header and payload throughout
   its scope, including when two types have identical CLR layouts.
@@ -79,7 +94,9 @@ or GC reachability test decides a language end.
   contents. A host resource with an observable end requires an explicit
   release contract.
 * Text.cs exposes UTF-16 length, scalar-at-offset, exact unit slices and
-  scalar construction. Interior and end offsets yield absence. Reject
+  scalar construction. Compute utf8Length directly with Encoding.UTF8.GetByteCount,
+  including replacement of an unpaired surrogate. Counts beyond Int32.MaxValue
+  bytes exceed the supported platform size. Interior and end offsets yield absence. Reject
   non-scalar boundaries. Search, traversal and case policy stay in ets.
 * Hash.cs publishes one process key from RandomNumberGenerator through
   CLR type initialization. The map owns hashing and collision policy.
@@ -109,7 +126,8 @@ registry has no close state, shutdown, retirement list or cleanup job.
 
 Thread and executor slots are confined to their owner. Use a ThreadStatic
 registry for the present thread and one ScopeSlots on each executor.
-On publication link an owned void job to the preceding publication.
+On publication link an owned job to the preceding publication. The job
+takes the closing executor.
 Seal admission before draining. Clear the lookup and run all jobs in
 reverse publication order. Detach each job before invoking it. After
 all jobs have run, propagate the last escaping failure, which replaces

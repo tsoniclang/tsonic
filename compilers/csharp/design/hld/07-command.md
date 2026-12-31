@@ -23,6 +23,7 @@ package folder, even when several paths identify the same installation.
 | `links.ts` | Publish assembly descriptions, omissions and their metadata to Answer. |
 | `native.ts` | Bind the selected native source and transfer assembly spellings and conversions. |
 | `providers.ts` | Own SDK evaluations, project references, package paths and supplier identities. |
+| `inspection.ts` | Take the report about the C# sources from the store, or start the inspector on a miss. |
 | `source.ts`, `images.ts`, `raw.ts` | Resolve source input, inspected images and the isolated raw compilation of explicit operations. |
 | `setup.ts` | Supply the XML block and https://tsonic.org/handbook/csharp/build/ for `new csharp`, `help csharp` and project findings. |
 | `build.ts` | Print the next command as text. |
@@ -77,6 +78,9 @@ On Linux x64 use a glibc system with the [NativeAOT prerequisites](https://learn
 For macOS use Apple silicon and the Xcode command line tools.
 
     dotnet new console -n app -o . -f net11.0
+    npm init -y
+    npm install --save-dev tsonic @tsonic/csharp
+    npm install @tsonic/common
 
 Remove the template Program.cs to leave only the generated Main.
 Add this block before the closing Project tag in app.csproj. The SDK
@@ -113,13 +117,16 @@ Then set up Tsonic and emit source.
 With several backends installed use `npx tsonic new csharp`. The user
 then compiles and runs the application separately.
 
-    dotnet build -c Release
+    dotnet build -c Release -p:CustomAfterMicrosoftCommonTargets=out/csharp/Tsonic.targets
     dotnet run -c Release --no-build
+
+The first line is the one that `build` prints. It names `Tsonic.targets`
+only if this file was written, otherwise it is `dotnet build -c Release`.
 
 For a native executable use `dotnet publish -c Release -o publish` and
 run `./publish/app`. For C# callers use `dotnet new classlib -n app -o . -f net11.0`,
 remove Class1.cs, use the same properties and exclusion, select exports
-and run `dotnet build -c Release`. No Main is emitted for that case.
+and run the printed `dotnet build` line. No Main is emitted for that case.
 
 Install @tsonic/node-native for node: and @tsonic/globals-native for js:.
 Both supply Tsonic source. Resolve common, platform-csharp and the generated
@@ -181,8 +188,11 @@ a caller to accommodate generated storage or a library dependency.
    output intact. The entire folder belongs to Tsonic. Keep hand-written inputs elsewhere.
    A later successful build replaces even `bin`, `obj` and
    `publish` inside it. Move a binary to be kept elsewhere.
-5. Print `dotnet build -c Release` as text. Use the SDK only for evaluation
-   and declaration inspection. No project, targets or props file is written.
+5. Print the `dotnet build` line as text. Use the SDK only for evaluation
+   and declaration inspection. Write no project and no props file. If the
+   output needs the isolated raw storage unit described below, write
+   `Tsonic.targets` into the output folder and add
+   `-p:CustomAfterMicrosoftCommonTargets=<output>/Tsonic.targets` to the line.
 
 ### Existing inputs and SDK evaluation
 
@@ -223,6 +233,14 @@ stale signature or substitute another assembly with the same simple name.
 
 Regenerate after changing project inputs. For example, after replacing
 an assembly behind `File.ReadAllText(path)`, check and generate again.
+MSBuild evaluates the project in every command. The report of
+`inspection/Fields.dll` about the C# sources comes from the store of
+[Reusing native inspection documents](../../../shared/design/hld/writers.md#reusing-native-inspection-documents)
+while its inputs are the same. The request names all files that the
+inspector reads. Of an evaluation it has only the properties and the
+`Using` items that the inspector reads. Other items have the access times of
+files and the generated files, which would change the question alone.
+
 The SDK consumes the user's project directly. The module contract requires
 a record of the checked inputs in the manifest.
 
@@ -342,7 +360,7 @@ noEmit, moduleResolution and moduleSuffixes settings manually if absent. Map `no
 and package subpaths to installed declarations and the specified
 source fallbacks. No ambient catch-all.
 
-At package time the shared `build/editor.mjs` translates an in-memory
+At package time the shared `tools/release/src/editor.mjs` translates an in-memory
 copy of each library's `src` into `types`. Keep suffixes, re-exports,
 generic parameters, visibility and optional and rest inputs. Turn overload
 bodies into signatures first and omit origin arguments from access types.

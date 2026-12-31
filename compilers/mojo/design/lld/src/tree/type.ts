@@ -1,0 +1,174 @@
+import { design } from "../../design.js";
+import type { Id } from "@base/identity/id";
+import type { ImplicitlyCopyable, uint32 } from "@platform/core";
+import type { Binding } from "./binding.js";
+import type { Intrinsic, NumberName } from "./intrinsic.js";
+import type { Run } from "./run.js";
+
+export class CountName implements ImplicitlyCopyable {
+    readonly value: uint32;
+
+    constructor(value: uint32) {
+        design();
+    }
+}
+
+export class TruthName implements ImplicitlyCopyable {
+    readonly value: boolean;
+
+    constructor(value: boolean) {
+        design();
+    }
+}
+
+export class TextName implements ImplicitlyCopyable {
+    readonly value: string;
+    readonly prefix: Id<Binding> | null;
+
+    constructor(value: string, prefix: Id<Binding> | null) {
+        design();
+    }
+}
+
+class OriginName implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly bound: string;
+
+    constructor(name: string, bound: string) {
+        this.name = name;
+        this.bound = bound;
+    }
+}
+
+export type { OriginName };
+
+export const originRead = new OriginName("origin_r", "ImmOrigin");
+
+export function readOrigin(position: uint32): OriginName {
+    design();
+}
+
+export const originChange = new OriginName("origin_m", "MutOrigin");
+
+export class ComputedName implements ImplicitlyCopyable {
+    readonly callee: Id<Binding>;
+
+    constructor(callee: Id<Binding>) {
+        design();
+    }
+}
+
+export class SignatureInput implements ImplicitlyCopyable {
+    readonly convention: Convention;
+    readonly type: Id<Type>;
+
+    constructor(convention: Convention, type: Id<Type>) {
+        design();
+    }
+}
+
+export class Outcome implements ImplicitlyCopyable {
+    readonly value: Id<Type> | null;
+    readonly error: Id<Type> | null;
+
+    constructor(value: Id<Type> | null, error: Id<Type> | null) {
+        design();
+    }
+}
+
+export class Parameter implements ImplicitlyCopyable {
+    defaultNone: boolean;
+    readonly convention: Convention;
+    readonly binding: Id<Binding>;
+    readonly type: Id<Type>;
+
+    constructor(convention: Convention, binding: Id<Binding>, type: Id<Type>) {
+        design();
+    }
+}
+
+export class MethodType implements ImplicitlyCopyable {
+    readonly thin: boolean;
+    readonly receiver: SignatureInput;
+    readonly parameters: Run<Parameter>;
+    readonly outcome: Outcome;
+
+    constructor(receiver: SignatureInput, parameters: Run<Parameter>, outcome: Outcome, thin: boolean) {
+        design();
+    }
+}
+
+export class Associated implements ImplicitlyCopyable {
+    readonly owner: Id<Type>;
+    readonly name: string;
+
+    constructor(owner: Id<Type>, name: string) {
+        design();
+    }
+}
+
+export class TraitPair implements ImplicitlyCopyable {
+    readonly first: Id<Type>;
+    readonly second: Id<Type>;
+
+    constructor(first: Id<Type>, second: Id<Type>) {
+        design();
+    }
+}
+
+export class InteriorOrigin implements ImplicitlyCopyable {
+    readonly field: string;
+
+    readonly indirect: boolean;
+    readonly scheduled: boolean;
+
+    readonly arm: Id<Type> | null;
+
+    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null) {
+        design();
+    }
+}
+
+export type TypeName =
+    | InteriorOrigin
+    | TraitPair
+    | Associated
+    | MethodType
+    | Intrinsic
+    | NumberName
+    | CountName
+    | TruthName
+    | TextName
+    | OriginName
+    | ComputedName
+    | Id<Binding>;
+
+export class Type implements ImplicitlyCopyable {
+    readonly name: TypeName;
+    readonly inputs: Run<Type>;
+
+    constructor(name: TypeName, inputs: Run<Type>) {
+        design();
+    }
+}
+
+class Convention implements ImplicitlyCopyable {
+    readonly text: string;
+
+    constructor(text: string) {
+        this.text = text;
+    }
+    same(other: Convention): boolean {
+        design();
+    }
+}
+
+export type { Convention };
+
+export const conventionRead = new Convention("");
+export const conventionChange = new Convention("mut ");
+export const conventionOwn = new Convention("var ");
+export const conventionMake = new Convention("out ");
+export const conventionNamed = new Convention("*, ");
+export const conventionEnd = new Convention("deinit ");
+export const conventionPlace = new Convention("ref ");

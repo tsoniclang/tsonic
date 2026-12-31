@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
 import type { PackedPlacement } from "../../core/storage/packed.js";
@@ -58,7 +59,7 @@ import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
-import { explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
+import { assumes, explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
@@ -179,8 +180,12 @@ export class ProgramRows {
 
     nativeArguments(this: mut<ProgramRows>, types: Types, owner: DeclarationId, actuals: TypeRange): void {
         for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
-            const send = types.bounds.declaredThreadBound(owner, slot, sendable);
-            const share = types.bounds.declaredThreadBound(owner, slot, shareable);
+            const formal = types.parameterAt(owner, slot);
+            if (formal === null) {
+                continue;
+            }
+            const send = assumes(types, formal, sendable);
+            const share = assumes(types, formal, shareable);
             if (!send && !share) {
                 continue;
             }
@@ -348,6 +353,17 @@ export class ProgramRows {
             return this.absent;
         }
         return this.cleanups.at(new Id<Cleanup>(position));
+    }
+}
+
+// Only the allocation source advances when the caller makes a selection.
+export class Assembly {
+    readonly program: Program;
+    stamps: BodyStamps;
+
+    constructor(program: owned<Program>, stamps: owned<BodyStamps>) {
+        this.program = move(program);
+        this.stamps = move(stamps);
     }
 }
 
@@ -580,16 +596,18 @@ export class Program {
     }
 }
 
-// The package and the name of a source module, and an offset in its text. Two packages can have modules with the same name.
+// Half-open range in the originating module. Two packages can have modules with the same name.
 export class SourceSite implements ImplicitlyCopyable {
     readonly instance: string;
     readonly source: string;
     readonly start: uint32;
+    readonly end: uint32;
 
-    constructor(instance: string, source: string, start: uint32) {
+    constructor(instance: string, source: string, start: uint32, end: uint32) {
         this.instance = instance;
         this.source = source;
         this.start = start;
+        this.end = end;
     }
 }
 
@@ -611,5 +629,5 @@ export class Refusal implements ImplicitlyCopyable {
 export function siteOf(program: Program, origin: Origin): SourceSite {
     const site = program.site(origin);
     const module = program.rows.modules.at(site.module);
-    return new SourceSite(module.packageInstance, module.name, site.start);
+    return new SourceSite(module.packageInstance, module.name, site.start, site.end);
 }

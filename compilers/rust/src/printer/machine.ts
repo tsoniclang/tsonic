@@ -46,7 +46,7 @@ import {
 } from "@core/operations/machine";
 
 import { kindArray } from "@types/domains/domains";
-import { Error, is, move, type owned, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type origins, type owned, type mut, type uint32 } from "@platform/core";
 import { endCall, endTail } from "./release/header.js";
 import { MemoryOrder, relaxed, acquire, release, acquireRelease, sequential } from "@types/builtins/orders";
 function order(value: MemoryOrder): string {
@@ -82,7 +82,7 @@ type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
 // Machine operands are expressions. The outer printer supplies their recursive operation.
 export class MachinePrinter {
-    private readonly expression: Print;
+    private readonly expression: origins<Print, expression>;
     constructor(expression: owned<Print>) {
         this.expression = move(expression);
     }
@@ -255,7 +255,7 @@ export class MachinePrinter {
             }
             return;
         }
-        const fallible = row.element.policy === 2 || (clone !== null && clone.fails);
+        const fallible = row.element.policy === 2 || (clone !== null && clone.fails && clone.failure === null);
         out.text("{ let (ts0_items, ts0_n, ts0_value) = ");
         this.argumentsTo(out, tree, row, false);
         out.text("; ");
@@ -279,7 +279,15 @@ export class MachinePrinter {
             out.text("(ts0_value");
             endTail(out, clone.executor);
             if (clone.fails) {
-                out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
+                const failure = clone.failure;
+                if (failure === null) {
+                    out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
+                } else {
+                    out.text(" { Ok(v) => v, Err(ts0_error) => ");
+                    const blocks = out.blocks;
+                    blocks.block(out, tree, failure);
+                    out.text(" }");
+                }
             }
         }
         out.text("; ts0_items.push(ts0_next); } } ");
@@ -418,7 +426,7 @@ export class MachinePrinter {
             if (errorNativeError.same(op.action)) {
                 ioConstructor(out);
             } else {
-                const value = tree.expressions.at(tree.expressions.item(row.inputs, 0));
+                const value = tree.expressionAt(tree.expressions.item(row.inputs, 0));
                 out.text(is<TextValue>(value) ? "tsonic_runtime::literal_failure!" : "tsonic_runtime::Failure::new");
             }
             return this.argumentsTo(out, tree, row, true);

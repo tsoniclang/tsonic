@@ -180,3 +180,22 @@ test("private constants stay inside field comparisons even when other uses escap
     `,
     );
 });
+
+test("a reading formal still gets the old value of a local changed by another argument", () => {
+    const output = compile(
+        {
+            "main.ts": `
+        import { Copy } from "lang:capabilities";
+        class Tag implements Copy {
+            code: int32;
+            constructor(code: int32) { this.code = code; }
+        }
+        function read(first: Tag, later: int32): int32 { return 10 * first.code + later; }
+        function change(t: mut<Tag>): int32 { t.code = 7; return t.code; }
+        export function run(): int32 { let t = new Tag(3); return read(t, change(t)); }
+        `,
+        },
+        { names: ["run"] },
+    );
+    exercise(output, "assert.equal(api.run(), 37);");
+});

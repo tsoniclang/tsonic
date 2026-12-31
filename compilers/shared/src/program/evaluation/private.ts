@@ -1,3 +1,4 @@
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Span } from "../../source/span.js";
 import { Id } from "../../base/identity/id.js";
 import type { IdList } from "../../base/identity/list.js";
@@ -20,7 +21,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Activations } from "../search/activations.js";
-import type { Bodies } from "../search/bodies.js";
+import { type Bodies, OperandSource } from "../search/bodies.js";
 import type { Demand } from "../applications/demand.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { ProgramRows } from "../rows/program.js";
@@ -153,6 +154,10 @@ export class PrivateGroup {
         return this.operands.caller(site);
     }
 
+    calculation(position: uint32): TypeId | null {
+        return position < this.operands.end() || position === this.end() ? null : this.applied.at(position).term;
+    }
+
     application(position: uint32): Applied | null {
         return position < this.operands.end() || position === this.end() ? null : this.applied.at(position).application;
     }
@@ -273,12 +278,12 @@ export class PrivateGroup {
     ): boolean {
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
-            if (!search.fragment(headers, this.inputs.source(constants.at(i)), reports)) {
+            if (!bodies.searchFragment(search, headers, this.inputs.source(constants.at(i)), reports)) {
                 return false;
             }
         }
         const asked: borrow<Asked | null> = this.asked;
-        if (asked !== null && !search.fragment(headers, asked.source, reports)) {
+        if (asked !== null && !bodies.searchFragment(search, headers, asked.source, reports)) {
             return false;
         }
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
@@ -287,7 +292,7 @@ export class PrivateGroup {
             if (generic(this.bindings, headers, id)) {
                 continue;
             }
-            if (!search.definition(headers, bodies.source(id), reports)) {
+            if (!bodies.searchDefinition(search, headers, id, reports)) {
                 return false;
             }
         }
@@ -377,16 +382,19 @@ export class PrivateGroup {
         reports: mut<Reports>,
     ): boolean {
         const asked: borrow<Asked | null> = this.asked;
+        const empty: Source | null = null;
         for (let i = this.count(); i < this.operands.end(); i += 1) {
             const input = this.operands.at(i).origin;
             const first = group.arrows.count();
             // An owner that is neither a constant nor the question is a function whose source is checked.
             const owner = input.owner;
-            const body = this.inputs.has(owner)
-                ? input.lower(headers, group, this.inputs.source(owner).rows(), rows.constants, reports)
+            const fragment: borrow<Source | null> = this.inputs.has(owner)
+                ? this.inputs.source(owner)
                 : asked !== null && asked.owner.same(owner)
-                  ? input.lower(headers, group, asked.source.rows(), rows.constants, reports)
-                  : input.lower(headers, group, bodies.source(owner).rows(), rows.constants, reports);
+                  ? asked.source
+                  : empty;
+            const operand = new OperandSource(input, fragment);
+            const body = bodies.lowerOperand(headers, group, operand, rows, reports);
             if (body === null) {
                 return false;
             }

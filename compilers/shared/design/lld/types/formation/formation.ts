@@ -1,8 +1,17 @@
 /** [lld]
  * Data and work: `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union
  * Excludes: interpreting annotations
+ * Intern each predicate form in its own index. Use the type identity, capability
+ * declaration or ordered term sequence as the key. Do not encode another predicate tag.
+ * Intern predicate trees, constructor abstractions, applications and static
+ * terms in the existing type arena. Arity comes from the remaining entries.
+ * Use domain plus exact payload for a closed static. Text uses its decoded
+ * content, char a single scalar. An extent has the uint32 domain. Reject
+ * any non-type position before layout. Calculations record requests separately.
  */
 
+import { Equations } from "./equations.js";
+import type { Predicate } from "../rows/type-rows.js";
 import { design } from "../../design.js";
 import type { HiddenStorage, NativeSlots } from "../../source/facts.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -15,7 +24,6 @@ import { TypeBounds } from "./bounds.js";
 import { type Kind } from "../domains/domains.js";
 import { Carrier } from "../rows/carrier.js";
 import { Calculations, type Environment } from "../rows/environments.js";
-import { ScalarSet } from "../builtins/open-numbers.js";
 import { OriginLayouts, type ResultBinding, type ResultBindingId, type ResultMode } from "../rows/origins.js";
 import { type FieldNames, type RecordFields } from "../rows/records.js";
 import { type RecordNames, type StepId } from "../domains/steps.js";
@@ -38,6 +46,7 @@ export class Types {
     bounds: TypeBounds;
     layouts: OriginLayouts;
     quoted: QuotedArguments;
+    equations: Equations;
     calculations: Calculations;
 
     constructor() {
@@ -59,16 +68,7 @@ export class Types {
     open(type: TypeId): boolean {
         design();
     }
-    scalars(type: TypeId): ScalarSet | null {
-        design();
-    }
-    numbers(type: TypeId): ScalarSet | null {
-        design();
-    }
     numericDomain(type: TypeId): NumericDomain {
-        design();
-    }
-    openNumbers(type: TypeId): ScalarSet | null {
         design();
     }
     // Use the same loanless parameters as the declared layouts when projecting open types.
@@ -128,26 +128,19 @@ export class Types {
         design();
     }
 
+    // [lld] The result kind includes forwarded condition parameters and abstract applications.
+    condition(type: TypeId): boolean {
+        design();
+    }
+
+    predicate(this: mut<Types>, condition: Predicate): TypeId {
+        design();
+    }
+
     primitive(this: mut<Types>, kind: Kind): TypeId {
         design();
     }
-    computation(this: mut<Types>, owner: DeclarationId, site: uint32, domain: TypeId): TypeId {
-        design();
-    }
-
-    projected(this: mut<Types>, shape: StaticCalculation, receiver: TypeId): TypeId {
-        design();
-    }
-
-    converted(this: mut<Types>, source: TypeId, parameter: Variable, domain: TypeId): TypeId {
-        design();
-    }
-
-    computes(): boolean {
-        design();
-    }
-
-    calculation(owner: DeclarationId, slot: uint32): StaticCalculation | null {
+    computation(this: mut<Types>, calculation: StaticCalculation): TypeId {
         design();
     }
 
@@ -155,11 +148,11 @@ export class Types {
         design();
     }
 
-    staticValue(term: TypeId): Scalar {
+    staticValue(term: TypeId): Scalar | string {
         design();
     }
 
-    constant(this: mut<Types>, value: Scalar): TypeId {
+    constant(this: mut<Types>, value: Scalar | string): TypeId {
         design();
     }
 
@@ -171,11 +164,21 @@ export class Types {
         design();
     }
 
-    constructorType(this: mut<Types>, owner: DeclarationId, arity: uint32, template: TypeId): TypeId {
+    // Intern by relative binder depth and remaining argument position.
+    boundEntry(this: mut<Types>, depth: uint32, position: uint32): TypeId {
+        design();
+    }
+
+    constructorType(this: mut<Types>, owner: DeclarationId, entries: TypeRange, template: TypeId): TypeId {
         design();
     }
 
     constructorInfo(type: TypeId): ConstructorType {
+        design();
+    }
+
+    // [lld] Reserve a fresh equation head before reading any recursive use.
+    equation(this: mut<Types>, owner: DeclarationId, inputs: TypeRange): TypeId {
         design();
     }
 
@@ -371,6 +374,14 @@ export class Types {
         design();
     }
     member(id: TypeId, position: uint32): TypeId {
+        design();
+    }
+
+    /**
+     * The same union without `null`. The union itself if it has no `null`, if only one other member remains, or if the
+     * program has no such type. Adds no type.
+     */
+    withoutAbsence(id: TypeId): TypeId {
         design();
     }
 

@@ -2,12 +2,12 @@ import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { commandSources, compilerImports } from "../../build/command-package.mjs";
 import { bootstrap } from "../../build/bootstrap.mjs";
 import test from "node:test";
 import { boundedClient, boundedFixture } from "./bounded.mjs";
-import { application, dependency, documentation, feature } from "../../reader/tool.mjs";
+import { begin, dependency, documentation, feature, inputs, request } from "../../reader/tool.mjs";
 const source = `
 pub struct Measure { pub width: i32 }
 #[allow(non_snake_case)]
@@ -78,6 +78,11 @@ pub unsafe fn missing() {}
 pub unsafe fn checked(_x: i32) {}
 #[cfg(feature = "extra")] #[path = "extra.rs"] pub mod extra;
 `;
+// The rows of a crate that the application uses by a name.
+function crate(folder, alias) {
+    return documentation(folder, alias, folder, []);
+}
+
 function fixture(enabled = false) {
     const folder = temporaryDirectory("reader test ");
     mkdirSync(join(folder, "src"));
@@ -124,10 +129,10 @@ test("select a renamed dependency by package path and preserve the selected feat
     const folder = fixture();
     assert.deepEqual(dependency(folder, join(folder, "math")), ["", "calc"]);
     assert.match(feature(folder, "calc", "extra")[0], /feature extra/);
-    assert.match(documentation(folder, "reader_math")[0], /direct dependency/);
+    assert.match(crate(folder, "reader_math")[0], /direct dependency/);
     const enabled = fixture(true);
     assert.deepEqual(feature(enabled, "calc", "extra"), ["", ""]);
-    const rows = documentation(enabled, "calc");
+    const rows = crate(enabled, "calc");
     assert.equal(rows[0], "");
     assert.ok(rows.includes("available"));
 });
@@ -147,39 +152,41 @@ test("the invoking workspace member supplies Cargo configuration to each signatu
     writeFileSync(join(app, "src/lib.rs"), "");
     writeFileSync(join(root, "dep/src/lib.rs"), "#[cfg(test_mode)] pub fn switched() {}\npub fn original() {}");
     execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: app });
+    // Each call stands for a command of its own.
     function inspect(visible) {
-        const rows = documentation(app, "dep");
+        begin();
+        const rows = crate(app, "dep");
         assert.equal(rows[0], "");
         assert.ok(rows.includes("original"));
         assert.equal(rows.includes("switched"), visible);
-        return rows;
+        return request(app, "dep", app, [])[1];
     }
     const first = inspect(false);
     mkdirSync(join(app, ".cargo"));
     const config = join(app, ".cargo/config.toml");
     writeFileSync(config, '[build]\nrustdocflags=["--cfg","test_mode"]\n');
     const enabled = inspect(true);
-    assert.notEqual(enabled[1], first[1]);
-    assert.ok(enabled.slice(7, 7 + Number(enabled[3])).includes(realpathSync(config)));
-    assert.equal(inspect(true)[1], enabled[1]);
+    assert.notEqual(enabled, first);
+    assert.ok(enabled.includes(realpathSync(config)));
+    assert.equal(inspect(true), enabled);
     writeFileSync(config, "[build]\nrustdocflags=[]\n");
-    assert.notEqual(inspect(false)[1], enabled[1]);
+    assert.notEqual(inspect(false), enabled);
 });
 
-test("editing the dependency invalidates a successful read, a failed refresh cannot return the old answer", () => {
+test("the dependency file names each source, and a broken source gives no document", () => {
     const folder = fixture();
-    const read = () => documentation(folder, "calc");
-    const initial = read();
-    assert.equal(initial[0], "");
     const file = join(folder, "math/src/lib.rs");
+    const sources = inputs(folder, "calc", folder, []);
+    assert.equal(sources[0], "");
+    const own = sources.indexOf("dependencies");
+    assert.equal((own - 1) % 3, 0);
+    const named = sources[own + 1].split("\n").filter(line => line.endsWith(":"));
+    assert.ok(named.map(line => resolve(sources[own + 2], line.slice(0, -1))).includes(file), sources[own + 1]);
     writeFileSync(file, "pub fn changed() {}");
-    const changed = read();
-    assert.equal(changed[0], "");
-    assert.notEqual(changed[1], initial[1]);
-    assert.notEqual(changed[2], initial[2]);
-    assert.ok(changed.includes("changed"));
+    assert.ok(crate(folder, "calc").includes("changed"));
     writeFileSync(file, "pub fn invalid(");
-    assert.notEqual(read()[0], "");
+    assert.notEqual(crate(folder, "calc")[0], "");
+    assert.notEqual(inputs(folder, "calc", folder, [])[0], "");
 });
 
 test("application probe reads only selected native files and leaves the manifest and lock intact", () => {
@@ -189,19 +196,20 @@ test("application probe reads only selected native files and leaves the manifest
     writeFileSync(join(folder, "Cargo.lock"), lock);
     writeFileSync(join(folder, "src/render.rs"), "pub fn half(n:i32)->i32 {n/2}");
     writeFileSync(join(folder, "src/lib.rs"), "not the application");
-    const result = application(folder, ["app_render", "src/render.rs"]);
+    const result = documentation(folder, "", folder, ["app_render", "src/render.rs"]);
     assert.equal(result[0], "");
     assert.ok(result.includes("half"));
     assert.equal(readFileSync(join(folder, "Cargo.toml"), "utf8"), manifest);
     assert.equal(readFileSync(join(folder, "Cargo.lock"), "utf8"), lock);
-    assert.match(application(folder, ["bad name", "src/render.rs"])[0], /Invalid native/);
+    assert.match(documentation(folder, "", folder, ["bad name", "src/render.rs"])[0], /Invalid native/);
 });
 
 // Run the reader as a Tsonic client. The installed JS command reads only these modules.
 const client = `
 import { Set } from "common:collections";
+import { Inspections } from "../command/inspection";
 import { Reader } from "./describe";
-import { Declaration, compare, closeLink, closeMember } from "./native";
+import { closeLink, closeMember } from "./native";
 import { Link, Item, Library, InputShape } from "./links";
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string", "rename"];
@@ -262,17 +270,13 @@ function checkGeneric(lib: Library, item: Item): void {
     for (const type of ["int32", "string"]) {
         const conversion = type === "string" ? "string" : "direct";
         const input = type === "string" ? "owned<string>" : "int32";
-        let wanted = new Declaration(item.path, 0, type, false, false);
-        wanted.substitute("T", type);
-        wanted.input("value", input);
-        if (compare(lib, wanted).error.isEmpty()) { throw new Error("missing Clone"); }
-        wanted.bounds.push(type + ":core::clone::Clone");
-        const matched = compare(lib, wanted);
+        const types: string[] = [type];
+        const matched = closeLink(item.link, types);
         const closed: borrow<Link | null> = matched.link;
         if (closed === null) { throw new Error(matched.error); }
         if (closed.arguments[0] !== type || closed.result !== type || closed.inputs[0] !== input ||
             closed.conversions[0] !== conversion || closed.conversions[1] !== conversion ||
-            closed.bounds[0] !== wanted.bounds[0]) { throw new Error("closed " + type); }
+            closed.bounds.len() !== 1 || closed.bounds[0] !== type + ":core::clone::Clone") { throw new Error("closed " + type); }
     }
     if (item.link.result !== "T" || item.link.arguments.len() !== 0) { throw new Error("changed template"); }
 }
@@ -377,6 +381,19 @@ function checkOwner(reader: Reader, item: Item): void {
     }
 }
 
+// A value of any case has the lifetime of its enum, so every class of a case holds the loan.
+function checkCases(reader: mut<Reader>): void {
+    const names: string[] = ["Component"];
+    const lib = reader.select(".", "std::path", names);
+    let cases = 0;
+    let loans = 0;
+    for (const item of lib.items) {
+        if (item.type && item.name.startsWith("Component_")) cases += 1;
+        if (item.name === "_loan_0" && item.owner.contains("::Component::")) loans += 1;
+    }
+    if (cases !== 5 || loans !== 5) throw new Error("missing loan of a case");
+}
+
 function checkCarried(reader: mut<Reader>): void {
     const owners: string[] = ["HashMap"];
     const lib = reader.select(".", "std::collections", owners);
@@ -428,11 +445,7 @@ function checkConversions(reader: mut<Reader>): void {
             count += 1;
         }
         if (item.name === "from" && item.owner.endsWith("::Ipv6Addr") && item.link.inputs[0] === "uint8[16]" && item.link.conversions[0] === "copy") octets = true;
-    }
-    for (const omission of net.omissions) {
-        if (!omission.owner.endsWith("::Ipv6Addr") || omission.name !== "from") continue;
-        const signature: borrow<InputShape[] | null> = omission.signature;
-        if (signature !== null && signature.len() === 1 && (signature[0].kind ?? "") === "number") wide = true;
+        if (item.name === "from" && item.owner.endsWith("::Ipv6Addr") && item.link.inputs[0] === "uint128") wide = true;
     }
     if (count !== 1 || !octets || !wide) throw new Error("missing address conversions");
 }
@@ -441,6 +454,7 @@ function checkMarkers(reader: mut<Reader>): void {
     checkConversions(reader);
     checkPrimitives(reader);
     checkCarried(reader);
+    checkCases(reader);
     checkNativeCallback(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
@@ -465,14 +479,14 @@ function checkMarkers(reader: mut<Reader>): void {
 }
 
 export function main(): void {
-    let reader = new Reader();
+    let reader = new Reader(new Inspections());
     const lib = reader.read(".", "calc");
     if (!lib.error.isEmpty()) { throw new Error(lib.error); }
     const fileCount = reader.files.len();
     const requested: string[] = ["pick"];
     const child = reader.select(".", "calc::child", requested);
     if (fileCount === 0 || reader.files.len() !== fileCount) throw new Error("repeated crate inputs");
-    if (child.references.len() !== 1 || child.references[0].module !== "calc" || child.references[0].name !== "Pair") {
+    if (child.references.len() !== 1 || (child.references[0].module ?? "") !== "calc" || child.references[0].name !== "Pair") {
         throw new Error("cross-module type");
     }
     if (lib.references.len() !== 1 || !lib.references[0].exported || lib.references[0].name !== "Also" || lib.references[0].id !== child.references[0].id) {
@@ -486,7 +500,7 @@ export function main(): void {
         let facts = new Set<string>();
         for (const fact of item.facts) facts.insert(fact.name + "=" + fact.value);
         if (item.name === "missing" || item.name === "checked" || item.name === "wrong")
-            if (!item.link.unsafe || !facts.contains("requires=text") || !facts.contains("thread=any")) throw new Error("unsafe obligation");
+            if (item.link.unsafe !== (item.name !== "wrong") || !facts.contains(item.name === "missing" ? "requires=required" : "requires=text") || !facts.contains("thread=any")) throw new Error("unsafe obligation of " + item.name);
         if (item.name === "wrong") {
             if (!facts.contains("escapes=no")) throw new Error("raw premise");
             const optional = item.link.inputs[0].endsWith(" | null");
@@ -515,15 +529,6 @@ export function main(): void {
     }
     checkDeclarations(declarations);
     checkMarkers(reader);
-    let wanted = new Declaration("calc::twice", 0, "int32", false, false);
-    wanted.input("n", "int32");
-    const found = compare(lib, wanted);
-    if (!found.error.isEmpty()) { throw new Error(found.error); }
-    wanted.input("extra", "int32");
-    if (compare(lib, wanted).error.isEmpty()) { throw new Error("extra input accepted"); }
-    let bad = new Declaration("calc::read", 0, "string", false, false);
-    bad.input("p", "string");
-    if (compare(lib, bad).error.isEmpty()) { throw new Error("missing failure edge"); }
 }
 `;
 
@@ -561,11 +566,9 @@ test("a linked project keeps the same Cargo identity and repair paths", () => {
     const folder = fixture();
     const link = join(temporaryDirectory("linked project "), "app");
     symlinkSync(folder, link, "dir");
-    const direct = documentation(folder, "calc");
+    const direct = request(folder, "calc", folder, []);
     assert.equal(direct[0], "");
-    const linked = documentation(link, "calc");
-    assert.equal(linked[0], "");
-    assert.equal(linked[1], direct[1]);
+    assert.deepEqual(request(link, "calc", link, []), direct);
     assert.deepEqual(dependency(link, join(folder, "math")), ["", "calc"]);
     assert.equal(
         feature(link, "calc", "extra")[0],
@@ -600,7 +603,7 @@ test("standard imports require matching sources and target libraries", () => {
                     "-e",
                     "import { documentation } from " +
                         JSON.stringify(tool) +
-                        ';console.log(JSON.stringify(documentation(".", "core")));',
+                        ';console.log(JSON.stringify(documentation(".", "core", ".", [])));',
                 ],
                 { cwd: folder, env, encoding: "utf8" },
             ),
@@ -618,9 +621,13 @@ test("standard imports require matching sources and target libraries", () => {
     mkdirSync(join(installed, "bin"));
     writeFileSync(join(source, "lib.rs"), "");
     symlinkSync(env.RUSTC, join(installed, "bin/rustc"));
-    writeFileSync(join(installed, "bin/rustdoc"), version + 'for out do :; done\necho "{}" > "$out/core.json"\n', {
-        mode: 0o755,
-    });
+    writeFileSync(
+        join(installed, "bin/rustdoc"),
+        version + 'while [ "$1" != -o ]; do shift; done\necho "{}" > "$2/core.json"\n',
+        {
+            mode: 0o755,
+        },
+    );
     assert.match(read()[0], /Missing Rust target libraries/);
     mkdirSync(join(installed, "lib/rustlib/test-host/lib"), { recursive: true });
     assert.equal(read()[0], "");

@@ -23,10 +23,10 @@ function checked(edge, source) {
         ambient: { app: ["lang:all"] },
     });
     const result = api.checkSource(build(caseApi, project));
-    assert.ok(result.program, JSON.stringify(result.diagnostics));
+    assert.ok(result.assembly, JSON.stringify(result.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
-    return { program: result.program, options };
+    return { assembly: result.assembly, options };
 }
 
 const total = { thread: "any", fails: false, reenters: false, requires: "nothing", inputs: [] };
@@ -41,15 +41,15 @@ function host(facts) {
 
 test("only the role binds the target query and it cannot be overridden", () => {
     const missing = host(total);
-    assert.equal(emitUniform(missing.program, missing.options).diagnostic.code, "RUST_LINK");
-    const { program, options } = host({ ...total, runtime: "target.linux" });
-    const result = emitUniform(program, options);
+    assert.equal(emitUniform(missing.assembly, missing.options).diagnostic.code, "RUST_LINK");
+    const { assembly, options } = host({ ...total, runtime: "target.linux" });
+    const result = emitUniform(assembly, options);
     assert.equal(result.diagnostic, null);
     assert.match(result.project.files.find(row => row.path === "lib.rs").text, /cfg!\(target_os = "linux"\)/);
-    api.linkFunction(options, api.externals(program).find(site => site.name === "linux").id, "other::query");
+    api.linkFunction(options, api.externals(assembly.program).find(site => site.name === "linux").id, "other::query");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    assert.match(emitUniform(program, options).diagnostic.message, /already has a provider/);
+    assert.match(emitUniform(assembly, options).diagnostic.message, /already has a provider/);
 });
 
 test("a closed renamed pointer method uses the element and the receiver address", () => {
@@ -69,9 +69,7 @@ test("a closed renamed pointer method uses the element and the receiver address"
                 runtime: "pointer.Pointer",
                 category: "handle",
                 identity: true,
-                sendable: false,
-                shareable: false,
-                types: [{ takes: "any" }],
+                types: [{ takes: "any", storage: "absent" }],
             },
             "Addr.cast": { ...total, runtime: "pointer.cast", receiver: {}, types: [{ takes: "any" }] },
             "Addr.get": {
@@ -96,7 +94,7 @@ test("a closed renamed pointer method uses the element and the receiver address"
             },
         },
     );
-    const { program, options } = checked(
+    const { assembly, options } = checked(
         edge,
         `import { unsafe } from "lang:unsafe";
 import { first } from "./raw";
@@ -108,14 +106,18 @@ import { first } from "./raw";
             return value;
         }`,
     );
-    const result = emitUniform(program, options);
+    const result = emitUniform(assembly, options);
     assert.equal(result.diagnostic, null);
     const source = result.project.files.map(row => row.text).join("\n");
     assert.match(source, /core::ptr::NonNull<i32>/);
     assert.match(source, /\.cast::<u32>\(\)/);
     assert.match(source, /\.cast::<i32>\(\)/);
     assert.match(source, /\.read\(\)/);
-    assert.match(source, /\.write\(value\)/);
+    // The method is one function of its own. It writes its input once through the address it got.
+    const write = /pub fn (external_\d+)\((_v\d+): & [\w:]+, (_v\d+): i32\) \{[^}]*\{ \2\.write\(\3\) \}/.exec(source);
+    assert.ok(write);
+    assert.match(source, new RegExp(`crate::${write[1]}\\(&p, 7i32\\);`));
+    assert.equal(source.match(/\.write\(/g).length, 1);
 });
 
 test("a read address starts at the slice offset without an exclusive loan", () => {
@@ -133,9 +135,7 @@ test("a read address starts at the slice offset without an exclusive loan", () =
                 runtime: "pointer.Pointer",
                 category: "handle",
                 identity: true,
-                sendable: false,
-                shareable: false,
-                types: [{ takes: "any" }],
+                types: [{ takes: "any", storage: "absent" }],
             },
             "Addr.get": {
                 ...total,
@@ -152,7 +152,7 @@ test("a read address starts at the slice offset without an exclusive loan", () =
             },
         },
     );
-    const { program, options } = checked(
+    const { assembly, options } = checked(
         edge,
         `import { unsafe } from "lang:unsafe";
 import { at } from "./raw";
@@ -162,7 +162,7 @@ import { at } from "./raw";
             return unsafe(() => p.get());
         }`,
     );
-    const result = emitUniform(program, options);
+    const result = emitUniform(assembly, options);
     assert.equal(result.diagnostic, null);
     const source = result.project.files.map(row => row.text).join("\n");
     assert.match(source, /(_v\d+): &\s*\[i32\][^{]*\{\s*return core::ptr::NonNull::from\(\1\)\.cast\(\)/);
@@ -172,26 +172,28 @@ import { at } from "./raw";
 function iteratorProgram(body, conversion, failslater) {
     const declaration = "export declare function values(): Sequence<int32>;";
     const edge = unit("steps", declaration, { values: { ...total, failslater, failsclose: true } });
-    const { program, options } = checked(edge, 'import { values } from "./steps"; ' + body);
-    api.linkFunction(options, api.externals(program).find(site => site.name === "values").id, "native::values");
+    const { assembly, options } = checked(edge, 'import { values } from "./steps"; ' + body);
+    api.linkFunction(
+        options,
+        api.externals(assembly.program).find(site => site.name === "values").id,
+        "native::values",
+    );
     api.linkValue(options, conversion);
     api.linkNeeds(options, "none", null, "native::close", "safe");
-    return emitUniform(program, options);
+    return emitUniform(assembly, options);
 }
 
-test("a single external traversal runs a concrete iterator and closes early exactly once", () => {
+test("an external iterator is one stored cursor that closes early exactly once", () => {
     const body = "export function read(): int32 { for (const value of values()) return value; return 0; }";
     for (const fails of [false, true]) {
         const recipe = fails ? "iterator(item-io(direct))" : "iterator(direct)";
         const result = iteratorProgram(body, recipe, fails);
         assert.equal(result.diagnostic, null);
         const root = result.project.files.find(row => row.path === "lib.rs").text;
-        assert.match(root, /for value in std::iter::from_fn/);
-        assert.doesNotMatch(root, /sequence::cursor/);
+        assert.equal(root.match(/sequence::cursor\(Steps\(/g)?.length, 1);
         assert.equal(root.match(/close\(&mut source\)/g)?.length, 1);
-        assert.equal(root.includes("Some(Failed(error))"), fails);
-        assert.equal(root.includes("| Ok("), fails);
-        assert.equal(root.includes("fault::from_native(error"), fails);
+        assert.equal(root.includes(") = source.next() else { return Ok(None) }"), fails);
+        assert.equal(root.includes("Failure::from_io(error"), fails);
     }
     const rejected = iteratorProgram(body, "iterator(item-io(direct))", false);
     assert.equal(rejected.diagnostic?.code, "RUST_LINK");
@@ -201,7 +203,7 @@ test("a claim mutates the offered field of the caught report", () => {
     const edge = unit("claims", "export declare function take(e: mut<Error>): boolean;", {
         take: { ...total, runtime: "failure.claim", inputs: [{ escapes: "no", writes: ["contents", "none"] }] },
     });
-    const { program, options } = checked(
+    const { assembly, options } = checked(
         edge,
         `import { take } from "./claims";
         export function first(): boolean {
@@ -210,7 +212,7 @@ test("a claim mutates the offered field of the caught report", () => {
             return !take(error);
         }`,
     );
-    const result = emitUniform(program, options);
+    const result = emitUniform(assembly, options);
     assert.equal(result.diagnostic, null);
     const rust = result.project.files.map(row => row.text).join("\n");
     assert.match(rust, /!std::mem::replace\(&mut _v\d+\.offered, true\)/);

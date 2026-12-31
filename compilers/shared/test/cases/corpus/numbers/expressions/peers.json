@@ -4,37 +4,85 @@
       "rule": "only the established numeric peer supplies the same-domain context, in either operand order",
       "cases": [
         {
-          "name": "only-established-numeric-peer-supplies-1", "library": true, "accepted": ["main", "readResult"],
-          "calls": [{ "call": "readResult", "gives": true }]
+          "name": "only-established-numeric-peer-supplies-1", "library": true,
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-3", "library": true, "accepted": ["main", "readResult"],
-          "calls": [{ "call": "readResult", "gives": false }]
+          "name": "only-established-numeric-peer-supplies-3", "library": true,
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 26, "end": 33, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-5", "library": true, "accepted": ["main", "readResult"],
-          "calls": [{ "call": "readResult", "gives": true }]
+          "name": "only-established-numeric-peer-supplies-5", "library": true,
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
         },
         {
-          "name": "only-established-numeric-peer-supplies-7", "library": true, "accepted": ["main", "readResult"],
-          "calls": [{ "call": "readResult", "gives": false }]
+          "name": "only-established-numeric-peer-supplies-7", "library": true,
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 27, "end": 34, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
         },
-        { "name": "only-established-numeric-peer-supplies-9", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-11", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-13", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-15", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-17", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-19", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-21", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-23", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-25", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-27", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-29", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-31", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-33", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-35", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-37", "accepted": true },
-        { "name": "only-established-numeric-peer-supplies-39", "accepted": true }
+        {
+          "name": "only-established-numeric-peer-supplies-9",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-11",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 26, "end": 33, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-13",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-15",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 27, "end": 34, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-17",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-19",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 28, "end": 35, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-21",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-23",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 28, "end": 35, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-25",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-27",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 26, "end": 33, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-29",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-31",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 26, "end": 33, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-33",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-35",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 26, "end": 33, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-37",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 16, "end": 23, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        },
+        {
+          "name": "only-established-numeric-peer-supplies-39",
+          "refused": [{ "code": "CONST03", "at": "127 + 1", "start": 26, "end": 33, "expected": "int8", "reason": "The integer result does not fit the selected type." }]
+        }
       ]
     },
     {
@@ -42,7 +90,7 @@
       "cases": [
         {
           "name": "peer-dependency-does-not-change-3",
-          "refused": [{ "code": "BODY03", "at": "(int32(1)+2)", "start": 51, "end": 63, "related": [{ "at": "value", "start": 43, "end": 48 }] }]
+          "refused": [{ "code": "BODY03", "at": "int32(1)+2", "start": 52, "end": 62, "related": [{ "at": "value", "start": 43, "end": 48 }] }]
         },
         { "name": "peer-dependency-does-not-change-4", "refused": [{ "code": "NUM01", "at": "256", "start": 54, "end": 57 }] }
       ]
@@ -56,7 +104,7 @@
         },
         {
           "name": "shifts-contextualize-pure-left-operand-2",
-          "refused": [{ "code": "BODY03", "at": "distance", "start": 51, "end": 59, "related": [{ "at": "(1+2)", "start": 44, "end": 49 }] }]
+          "refused": [{ "code": "BODY03", "at": "distance", "start": 51, "end": 59, "related": [{ "at": "1+2", "start": 45, "end": 48 }] }]
         }
       ]
     },
@@ -108,8 +156,8 @@
           "calls": [{ "call": "run", "with": [true, false], "gives": -1 }, { "call": "run", "with": [false, true], "gives": 1 }, { "call": "run", "with": [false, false], "gives": 2.5 }]
         },
         {
-          "name": "field-of-narrowed-record", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 7 }, { "call": "run", "with": [false], "gives": 4 }]
+          "name": "field-of-narrowed-record", "library": true,
+          "refused": [{ "code": "CONST03", "at": "250 + 10", "start": 159, "end": 167, "expected": "uint8", "reason": "The integer result does not fit the selected type." }]
         },
         { "name": "int64-extent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "uint8-extent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },

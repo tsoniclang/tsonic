@@ -47,21 +47,22 @@ before(async () => {
     client.selectName(choices, 0, "sample");
     const request = prepared(client, program, choices);
     const link = client.createModule(request, client.links(request));
+    const frame = () => client.numericFrame(request, link);
     for (const suffix of ["wrapping", "sure"]) {
         for (const type of integers) {
             for (const operation of [...both, "Negate", "Complement"]) {
-                client.add(link, [operation, type, suffix].join("_"), operation, type, suffix);
+                client.add(frame(), [operation, type, suffix].join("_"), operation, type, suffix);
             }
         }
         for (const from of [...integers, ...floats]) {
             for (const to of [...integers, ...floats]) {
-                client.addConversion(link, [from, to, suffix].join("_"), from, to, suffix);
+                client.addConversion(frame(), [from, to, suffix].join("_"), from, to, suffix);
             }
         }
     }
     for (const type of floats) {
         for (const operation of ["Add", "Subtract", "Multiply", "Divide", "Remainder", "Negate"]) {
-            client.add(link, [operation, type].join("_"), operation, type, "wrapping");
+            client.add(frame(), [operation, type].join("_"), operation, type, "wrapping");
         }
     }
     text = client.print(link);

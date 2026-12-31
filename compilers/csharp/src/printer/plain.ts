@@ -29,7 +29,15 @@ function read(lines: mut<string[]>, row: PlainRow): void {
     lines.push(start);
     lines.push("        {");
     const count = row.count;
-    if (count !== null) {
+    if (!row.lanes.isEmpty()) {
+        const target = row.inline ? row.name + " value = default" : `var value = new ${row.lanes}[${count ?? 0}]`;
+        lines.push(`            ${target};`);
+        if (count !== null && count !== 0) {
+            const leaf = `L${row.children[0]}`;
+            lines.push(`            for (int i = 0; i < ${count}; ++i)`);
+            lines.push(`                value[i] = ${leaf}.Read(checked(at + i * (nint)${leaf}.Stride));`);
+        }
+    } else if (count !== null) {
         lines.push(`            var value = ${row.name}.Create(${count}U);`);
         if (count !== 0) {
             const leaf = `L${row.children[0]}`;
@@ -59,7 +67,13 @@ function write(lines: mut<string[]>, row: PlainRow): void {
     const count = row.count;
     if (count !== null) {
         if (count !== 0) {
-            const item = row.inline ? "value.Data[(int)i]" : "value.Element(i)";
+            const item = !row.lanes.isEmpty()
+                ? row.inline
+                    ? "value[(int)i]"
+                    : "value.Span[(int)i]"
+                : row.inline
+                  ? "value.Data[(int)i]"
+                  : "value.Element(i)";
             const leaf = `L${row.children[0]}`;
             lines.push(`            for (uint i = 0; i < ${count}U; ++i)`);
             lines.push(`                ${leaf}.Write(checked(at + (nint)(i * ${leaf}.Stride)), ${item});`);

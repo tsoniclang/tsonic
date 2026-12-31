@@ -2,691 +2,611 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import type { ActionId } from "@core/bodies/release";
+import { samePoint, StatementRef, BindingRef } from "@core/bodies/structure";
+import type { ScopeRef, Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
-import type { OperationId, OperationRow } from "@core/operations/operation";
-import type { LoopId } from "@core/storage/marks";
-import type { SlotId } from "@core/storage/slot";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { loanForm } from "../../layout/loan.js";
-import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
+import type { ClosureId } from "@core/storage/key";
+import { Error, is, move } from "@platform/core";
+import type { ImplicitlyCopyable, mut, uint32, borrow, owned } from "@platform/core";
+import { appendRow, editRow, popRow, createList, rowAt, rowCount } from "@platform/list";
+import type { List } from "@platform/list";
+import type { Emission, SelectedBody } from "@program/targets/control/bodies";
+import type { Cleanup } from "@program/targets/control/cleanup";
+import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/control/events";
+import type { Home } from "./bindings.js";
+import { passed } from "./ends.js";
+import { eventAt } from "./events.js";
+import { integer, binary, truth, member, reference, invoke0, temporaryName, shown } from "./expression.js";
+import type { ExpressionId } from "./expression.js";
+import { heldAs, exposed, fieldName, concreteField } from "./held.js";
+import type { Link } from "./link.js";
+import { valueType } from "../types/typing.js";
+import type { PackedValue } from "../values/packed.js";
+import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
+import type { Order } from "../../selection/order.js";
+import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Choice, type Expression, ListLiteral, Load, Member, Reference } from "../../tree/expression.js";
-import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js";
-import { Assign, Evaluate, If, Protect, type Statement, Variable } from "../../tree/statement.js";
-import type { Tree } from "../../tree/tree.js";
+import { receiver, Reference, Take } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
+import { AbsentLiteral } from "../../tree/literal.js";
+import { operatorAnd, operatorOr, operatorEqual } from "../../tree/operator.js";
+import { Assign, If, Stop, Variable, Inferred } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
-import { runtimeCall } from "../adapters/apply.js";
-import { type ExpressionId, load, member, method0, reference, take, temporaryName } from "./expression.js";
-import { FrameFields } from "../slots/field.js";
-import type { Link } from "./link.js";
+import { caught } from "../adapters/apply.js";
 
 // How many expressions can be inside each other. A deeper one gets a name.
-const highest: uint32 = 100;
-
-// What a slot holds.
-class Held implements ImplicitlyCopyable {
-    readonly label: string;
-
-    constructor(label: string) {
-        this.label = label;
-    }
-    same(other: Held): boolean {
-        return this.label === other.label;
-    }
-}
-
-export type { Held };
-
-// The value itself, or a loan that says everything.
-export const heldValue = new Held("value");
-// A pointer for reading, or for change.
-export const heldRead = new Held("read");
-export const heldChange = new Held("change");
-
-// An expression that no statement has used yet. A loan that is a pointer is open as the place behind it, such as `p[]`.
-export class Open implements ImplicitlyCopyable {
-    readonly value: ExpressionId;
-    // The type of a variable for it.
-    readonly type: Id<Type>;
-    readonly held: Held;
-    // It means the same at its use as here: a constant, or a place that nothing changes until then.
-    readonly late: boolean;
-    // A variable with it is empty after its use.
-    readonly moves: boolean;
-
-    constructor(value: ExpressionId, type: Id<Type>, held: Held, late: boolean, moves: boolean) {
-        this.value = value;
-        this.type = type;
-        this.held = held;
-        this.late = late;
-        this.moves = moves;
-    }
-}
-
-// What an operation gives.
-export class Result implements ImplicitlyCopyable {
-    readonly value: ExpressionId;
-    readonly late: boolean;
-
-    constructor(value: ExpressionId, late: boolean) {
-        this.value = value;
-        this.late = late;
-    }
-}
-
-export function literal(tree: Tree, value: ExpressionId): boolean {
-    const row = tree.expressions.at(value);
-    return is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
-}
-
-// Whether Mojo has to be told the type before it converts the expression to an `Optional`.
-export function bare(link: Link, value: ExpressionId): boolean {
-    const row = link.tree.expressions.at(value);
-    return literal(link.tree, value) || is<ListLiteral>(row) || staticText(link, row);
-}
-
-// A constant text, or a choice of two texts that the program writes. Its type is `StaticString`.
-function staticText(link: Link, row: Expression): boolean {
-    if (is<Reference>(row)) {
-        return link.text(row.binding);
-    }
-    if (!is<Choice>(row)) {
-        return false;
-    }
-    const other = link.tree.expressions.at(row.no);
-    return is<TextLiteral>(other) || staticText(link, other);
-}
-
-// How a slot or a field holds something of this type.
-export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
-    if (
-        content.owned() ||
-        link.gpu.registerRead(type, content) ||
-        loanForm(link.program, type, content.mutable()).whole
-    ) {
-        return heldValue;
-    }
-    return content.mutable() ? heldChange : heldRead;
-}
-
-// A reference parameter can be promoted to independent values for two aliases. Pass the cell address.
-export function inputHeld(link: Link, type: TypeId, content: PassingMode): Held {
-    return content.read() && link.layout.loans.cell(type) ? heldAs(link, type, content) : heldValue;
-}
-
-// The place behind a name with a pointer, or the name.
-export function behind(tree: mut<Tree>, name: ExpressionId, held: Held): ExpressionId {
-    return held.same(heldValue) ? name : load(tree, name, held.same(heldChange));
-}
-
-// What a variable holds for an open expression: `lend(place)`, or the pointer if the place is one behind a pointer.
-export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
-    if (held.same(heldValue)) {
-        return value;
-    }
-    const change = held.same(heldChange);
-    const row = link.tree.expressions.at(value);
-    if (is<Load>(row) && row.change !== null && row.change === change) {
-        return row.pointer;
-    }
-    return runtimeCall(link, change ? runtimeLendmut : runtimeLend, value);
-}
-
-// An action tail can be shared by normal and failing routes.
-export class Stop implements ImplicitlyCopyable {
-    readonly action: ActionId;
-    failing: boolean;
-
-    constructor(action: ActionId, failing: boolean) {
-        this.action = action;
-        this.failing = failing;
-    }
-}
-
-// Compiler state for a nested visitor. An exit from the body can leave
-// several enclosing visitors, one checked RunEnd at a time.
-export class Delivery implements ImplicitlyCopyable {
-    readonly loop: LoopId;
-    readonly owner: SlotId;
-    readonly item: ExpressionId;
-    readonly route: ExpressionId;
-    readonly leaving: ExpressionId;
-    returns: boolean;
-    closes: boolean;
-    result: SlotId | null;
-
-    constructor(loop: LoopId, owner: SlotId, item: ExpressionId, route: ExpressionId, leaving: ExpressionId) {
-        this.loop = loop;
-        this.owner = owner;
-        this.item = item;
-        this.route = route;
-        this.leaving = leaving;
-        this.returns = false;
-        this.closes = false;
-        this.result = null;
-    }
-}
-
-// The statements of one body while it is written, and its open expressions.
-class RoundItem implements ImplicitlyCopyable {
-    readonly at: SlotId;
-    readonly value: ExpressionId;
-
-    constructor(at: SlotId, value: ExpressionId) {
-        this.at = at;
-        this.value = value;
-    }
-}
-
-// A private handler protects execution without opening a source scope.
-class ProtectedRegion implements ImplicitlyCopyable {
-    readonly depth: uint32;
-    readonly body: uint32;
-    readonly declarations: uint32;
-
-    constructor(depth: uint32, body: uint32, declarations: uint32) {
-        this.depth = depth;
-        this.body = body;
-        this.declarations = declarations;
-    }
-}
 
 export class Frame {
-    link: mut<Link>;
-    // The loop of the thread, or null if the function does not have it.
-    loop: ExpressionId | null;
-    visitor: ExpressionId | null;
-    stop: ExpressionId | null;
-    delivery: Delivery | null;
-    stops: List<Stop>;
-    reads: IdList<Binding>;
-    private ends: Uint32Vector;
-    // The fields of the frame of a body that waits.
-    fields: FrameFields;
-    private partial: Uint32Vector;
-    private components: IdList<Expression>;
-    // The operation that is translated.
-    current: OperationId;
-    // By slot: one more than the expression that stands for it, or zero.
-    private variables: Uint32Vector;
-    // By slot: one more than the expression of its `Space` or `Keep`, or zero.
-    private spaces: Uint32Vector;
-    private tracked: Uint32Vector;
+    emission: Emission;
+    terminal: ScopeRef | null;
+    position: ExpressionId | null;
+    at(): ExpressionId {
+        const input = this.position;
+        if (input === null) {
+            throw new Error("A device call without its position");
+        }
+        return input;
+    }
+    link: mut<Link, link>;
+    readonly body: borrow<SelectedBody, body>;
+    storage: List<Home>;
+
+    context: ActiveRow | null;
+    route: FinalRoute | null;
+    nativeRoutes: List<FinalRoute>;
+    removed: RemovedRange | null;
+    contextAt(event: Event): uint32 {
+        const active = this.context;
+        if (active === null) {
+            return 0;
+        }
+        if (samePoint(active.point, event.point)) {
+            return active.index;
+        }
+        const origin = eventAt(this.body, active.point);
+        return event.index(origin.at(active.index).context);
+    }
+    // The statements of a finished block, in the block that is being written.
+    include(this: mut<Frame>, block: Block): void {
+        for (let i: uint32 = 0; i < block.count; i += 1) {
+            const row = this.link.tree.statement(block, i);
+            this.statement(row);
+        }
+    }
+    // Whether Mojo can come to the end of the block that is being written.
+    passes(): boolean {
+        const size = this.statements.count();
+        if (size === this.starts.at(this.starts.count() - 1)) {
+            return true;
+        }
+        return passed(this.link, this.link.tree.statementAt(this.statements.at(size - 1)));
+    }
+    // Mojo asks for an exit where the checked program has none.
+    unreached(this: mut<Frame>): void {
+        const name = this.link.runtime(runtimeUnreached);
+        const callee = reference(this.link.tree, name);
+        const stop = invoke0(this.link.tree, callee);
+        this.statement(new Stop(stop));
+    }
+    mark(): uint32 {
+        return this.destinations.count();
+    }
+    seal(this: mut<Frame>): void {
+        this.segments.pop();
+        this.resumes.pop();
+        this.segments.append(this.statements.count());
+        this.resumes.append(0);
+    }
+    private names: Uint32Vector;
+    private aliases: Uint32Vector;
     private statements: IdList<Statement>;
-    private regions: List<ProtectedRegion>;
-    private declarations: IdList<Statement>;
-    // Several branches can lend the same constant. Share one typed place per activation.
-    private constants: PairIndex;
-    private first: IdList<Statement>;
-    private cells: IdList<Statement>;
-    // Where the statements and the open expressions of each open block begin.
+    private prefix: IdList<Statement>;
+    private scopes: Uint32Vector;
+    private declarations: List<List<LocalDeclaration>>;
     private starts: Uint32Vector;
-    private bases: Uint32Vector;
-    // The open expressions, in the order of their operations, and how many are inside each other in each of them.
-    private open: List<Open>;
-    private heights: Uint32Vector;
-    private items: List<RoundItem>;
-    // Follow a named local reference back to its original place when ordering assignments.
-    private aliases: PairIndex;
-    // What the current operation took, how much of it was read, its height, and whether all of it can be read late.
-    private taken: List<Open>;
-    private position: uint32;
-    height: uint32;
-    late: boolean;
+    private destinations: PairIndex;
+    private nodes: PairIndex;
+    private constants: PairIndex;
+    private packedPaths: List<PackedValue>;
+    private packedByRead: PairIndex;
+    flags: PairIndex;
+    samples: List<Snapshot>;
+    loops: List<LoopBoundary>;
+    catching: List<CatchBoundary>;
+    /** The handler that is being written uses the error that it caught. */
+    failureRead: boolean;
+    /** An exit with a failure leaves the whole body. */
+    raises: boolean;
+    // The number of places so far that can raise in Mojo.
+    loud: uint32;
+    loop: ExpressionId | null;
+    pendingReturn: ReturnSlot | null;
+    aliasesUsed: Uint32Vector;
+    // By binding: one for a capture that stands in a Keep.
+    captured: Uint32Vector;
+    // By binding: one if its name is a native reference and not a pointer.
+    references: Uint32Vector;
+    /** By binding: one for an operand that owns in the program and here is the loan of a constant. */
+    views: Uint32Vector;
+    outer: Uint32Vector;
+    environment: ExpressionId | null;
+    private segments: Uint32Vector;
+    private resumes: Uint32Vector;
+    fields: Uint32Vector;
+    outstanding: BindingRef | null;
+    // Holder, field and name of each part of the objects under construction, the innermost object last.
+    private unbuilt: Uint32Vector;
+    private blockParts: Uint32Vector;
+    splits: Splits | null;
+    // The records with fields that are there on some ways only.
+    loose: Loose | null;
+    order: Order | null;
+    growing: Growing | null;
+    grown: IdList<Expression>;
 
-    constructor(link: mut<Link>, slots: uint32) {
-        this.link = link;
-        this.items = createList<RoundItem>();
-        this.aliases = new PairIndex();
-        this.loop = null;
-        this.visitor = null;
-        this.stop = null;
-        this.delivery = null;
-        this.stops = createList<Stop>();
-        this.reads = new IdList<Binding>();
-        this.ends = new Uint32Vector(slots);
-        this.fields = new FrameFields(slots);
-        this.partial = zeros(0);
-        this.components = new IdList<Expression>();
-        this.current = new Id<OperationRow>(0);
-        this.variables = zeros(slots);
-        this.spaces = zeros(slots);
-        this.tracked = zeros(slots);
-        this.statements = new IdList<Statement>();
-        this.regions = createList<ProtectedRegion>();
-        this.declarations = new IdList<Statement>();
-        this.constants = new PairIndex();
-        this.first = new IdList<Statement>();
-        this.cells = new IdList<Statement>();
-        this.starts = new Uint32Vector(0xffff_ffff);
-        this.bases = new Uint32Vector(0xffff_ffff);
-        this.open = createList<Open>();
-        this.heights = new Uint32Vector(0xffff_ffff);
-        this.taken = createList<Open>();
-        this.position = 0;
-        this.height = 0;
-        this.late = true;
-    }
-
-    // Whether the body waits or gives a sequence.
-    bindEnd(this: mut<Frame>, slot: SlotId, error: ExpressionId): void {
-        if (this.ends.count() === 0) {
-            this.ends.extend(this.variables.count());
-        }
-        this.ends.replace(slot.position, error.position + 1);
-    }
-
-    endAt(slot: SlotId): ExpressionId | null {
-        if (this.ends.count() === 0) {
-            return null;
-        }
-        const at = this.ends.at(slot.position);
-        return at === 0 ? null : new Id<Expression>(at - 1);
-    }
-
-    suspends(): boolean {
-        return this.fields.frame !== null;
-    }
-
-    // A new field of the frame, or null if the body has none.
-    field(this: mut<Frame>, wanted: string, type: Id<Type>, value: ExpressionId): ExpressionId | null {
-        const frame = this.fields.frame;
-        if (frame === null) {
-            return null;
-        }
-        const name = this.fields.add(wanted, type, value);
-        return member(this.link.tree, frame, name);
-    }
-
-    // What stands for a slot: its variable, the place behind the pointer in it, or a field of an environment.
-    openItem(this: mut<Frame>, at: SlotId, value: ExpressionId): void {
-        appendRow(this.items, new RoundItem(at, value));
-    }
-    closeItem(this: mut<Frame>): void {
-        popRow(this.items);
-    }
-
-    itemAt(at: SlotId): ExpressionId | null {
-        for (let i = rowCount(this.items); i > 0; i -= 1) {
-            const item = rowAt(this.items, i - 1);
-            if (item.at.same(at)) {
-                return item.value;
+    // The name of a part of an object that is not finished yet.
+    unfinished(root: BindingRef, field: uint32): ExpressionId | null {
+        for (let i = this.unbuilt.count(); i > 0; i -= 3) {
+            if (this.unbuilt.at(i - 3) === root.position && this.unbuilt.at(i - 2) === field) {
+                return new Id<Expression>(this.unbuilt.at(i - 1));
             }
         }
         return null;
     }
-
-    isItem(value: ExpressionId): boolean {
-        const count = rowCount(this.items);
-        return count !== 0 && rowAt(this.items, count - 1).value.same(value);
+    buildPart(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): ExpressionId {
+        const name = this.temporary(value, false);
+        this.unbuilt.append(root.position);
+        this.unbuilt.append(field);
+        this.unbuilt.append(name.position);
+        return name;
     }
-
-    alias(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId): void {
-        this.aliases.insert(binding.position, 0, value.position);
+    // A field with a variable of its own from here to the end of the block.
+    part(this: mut<Frame>, root: BindingRef, field: uint32, value: ExpressionId): void {
+        this.unbuilt.append(root.position);
+        this.unbuilt.append(field);
+        this.unbuilt.append(value.position);
     }
-
-    original(binding: Id<Binding>): ExpressionId | null {
-        const index = this.aliases.lookup(binding.position, 0);
-        return index === null ? null : new Id<Expression>(index);
-    }
-
-    settle(this: mut<Frame>, slot: SlotId, value: ExpressionId): void {
-        this.variables.replace(slot.position, value.position + 1);
-    }
-
-    // From Begin until Complete, a non-contiguous construction owns each field independently.
-    beginFields(this: mut<Frame>, slot: SlotId): void {
-        if (this.partial.count() === 0) {
-            this.partial = zeros(this.variables.count());
-        }
-        this.partial.replace(slot.position, this.components.count() + 1);
-    }
-
-    reserveField(this: mut<Frame>, type: Id<Type>): void {
-        const binding = this.link.tree.bindings.add(new Binding(null));
-        this.statement(new Variable(binding, type, null));
-        this.components.append(reference(this.link.tree, binding));
-    }
-
-    component(slot: SlotId, position: uint32): ExpressionId | null {
-        const start: uint32 = this.partial.count() === 0 ? 0 : this.partial.at(slot.position);
-        return start === 0 ? null : this.components.at(start - 1 + position);
-    }
-
-    finishFields(this: mut<Frame>, slot: SlotId): void {
-        this.partial.replace(slot.position, 0);
-    }
-
-    // Gives a slot a variable that holds this.
-    bind(this: mut<Frame>, slot: SlotId, binding: Id<Binding>, held: Held): void {
-        const name = reference(this.link.tree, binding);
-        const value = behind(this.link.tree, name, held);
-        this.settle(slot, value);
-    }
-
-    // A slot in a `Space` or in a `Keep`: a variable, or a field of a frame.
-    bindSpace(this: mut<Frame>, slot: SlotId, space: ExpressionId, held: Held, keep: boolean): void {
-        if (keep) {
-            this.tracked.replace(slot.position, 1);
-        }
-        this.spaces.replace(slot.position, space.position + 1);
-        const inside = method0(this.link.tree, space, "at");
-        const place = behind(this.link.tree, inside, held);
-        this.settle(slot, place);
-    }
-
-    // The checked producer initializes only the position, never a pointer.
-    bindPosition(this: mut<Frame>, slot: SlotId, field: ExpressionId): void {
-        this.spaces.replace(slot.position, field.position + 1);
-        const position = method0(this.link.tree, field, "value");
-        this.settle(slot, position);
-    }
-
-    // The `Space` or the `Keep` of a slot, or null.
-    space(slot: SlotId): ExpressionId | null {
-        const space = this.spaces.at(slot.position);
-        return space === 0 ? null : new Id<Expression>(space - 1);
-    }
-
-    // A Keep alone can discharge a storage end after a suspension emptied it.
-    trackedSpace(slot: SlotId): ExpressionId | null {
-        return this.tracked.at(slot.position) === 0 ? null : this.space(slot);
-    }
-
-    variable(slot: SlotId): ExpressionId {
-        const value = this.variables.at(slot.position);
-        if (value === 0) {
-            throw new Error("A slot without a variable");
-        }
-        return new Id<Expression>(value - 1);
-    }
-
-    // Adds the result of the current operation, for a later one that takes it.
-    push(this: mut<Frame>, value: Open): void {
-        if (literal(this.link.tree, value.value)) {
-            return this.add(new Open(value.value, value.type, value.held, true, value.moves), 0);
-        }
-        const height = this.height + 1;
-        if (height <= highest) {
-            return this.add(value, height);
-        }
-        this.flush();
-        const named = this.name(value);
-        this.add(named, 0);
-    }
-
-    private add(this: mut<Frame>, value: Open, height: uint32): void {
-        appendRow(this.open, value);
-        this.heights.append(height);
-    }
-
-    // An operation takes the last open expressions, and then reads them from left to right with `next`.
-    take(this: mut<Frame>, count: uint32): void {
-        const start = rowCount(this.open) - count;
-        this.taken = createList<Open>();
-        this.position = 0;
-        this.height = 0;
-        this.late = true;
-        for (let position = start; position < rowCount(this.open); position += 1) {
-            const row = rowAt(this.open, position);
-            appendRow(this.taken, row);
-            if (this.heights.at(position) > this.height) {
-                this.height = this.heights.at(position);
+    // The object of the constructor is whole, and `self` reaches its fields from here on.
+    joined(this: mut<Frame>, root: BindingRef): void {
+        for (let i: uint32 = 0; i < this.unbuilt.count(); i += 3) {
+            if (this.unbuilt.at(i) === root.position) {
+                this.unbuilt.replace(i, 0xffff_ffff);
             }
         }
-        this.truncate(start);
+    }
+    unfinishedParts(): uint32 {
+        return this.unbuilt.count();
+    }
+    // The object has all of its parts, and its own name reaches them from here on.
+    finishParts(this: mut<Frame>, first: uint32): void {
+        this.unbuilt.truncate(first);
     }
 
-    private truncate(this: mut<Frame>, count: uint32): void {
-        while (rowCount(this.open) > count) {
-            popRow(this.open);
+    reserve(this: mut<Frame>, id: BindingRef): boolean {
+        const position = id.position;
+        if (
+            this.names.at(position) !== 0 ||
+            this.aliases.at(position) !== 0 ||
+            rowAt(this.storage, position).field !== null ||
+            this.outer.at(position) !== 0
+        ) {
+            return false;
         }
-        this.heights.truncate(count);
+        this.outer.replace(position, 1);
+        return true;
     }
-
-    next(this: mut<Frame>): ExpressionId {
-        const value = rowAt(this.taken, this.position);
-        this.position += 1;
-        if (!value.late) {
-            this.late = false;
+    kept(id: BindingRef): boolean {
+        if (this.aliases.at(id.position) !== 0) {
+            return this.captured.at(id.position) !== 0;
         }
-        return value.value;
+        return rowAt(this.storage, id.position).guarded || this.outer.at(id.position) !== 0;
     }
-
-    private base(): uint32 {
-        return this.bases.count() === 0 ? 0 : this.bases.at(this.bases.count() - 1);
+    // The arrow of a local that is only called.
+    arrow(id: BindingRef): ClosureId | null {
+        this.body.binding(id);
+        return rowAt(this.storage, id.position).arrow;
     }
-
-    // The open expressions of this block.
-    pending(): uint32 {
-        return rowCount(this.open) - this.base();
-    }
-
-    pop(this: mut<Frame>): Open {
-        const height = this.heights.pop();
-        if (height > this.height) {
-            this.height = height;
+    name(this: mut<Frame>, id: BindingRef): Id<Binding> {
+        const row = this.body.binding(id);
+        const known = this.names.at(id.position);
+        if (known !== 0) {
+            return new Id<Binding>(known - 1);
         }
-        return popRow(this.open);
+        const name = this.link.tree.bindings.add(new Binding(row.name));
+        this.names.replace(id.position, name.position + 1);
+        return name;
     }
-
-    // Every open expression of this block that cannot be read late is computed before what comes next.
-    flush(this: mut<Frame>): void {
-        this.compute(false);
+    bind(this: mut<Frame>, id: BindingRef, value: ExpressionId): void {
+        this.body.binding(id);
+        this.aliases.replace(id.position, value.position + 1);
+        this.aliasesUsed.replace(id.position, 0);
     }
-
-    // Before a release, which ends a place that an open expression could still read.
-    settled(this: mut<Frame>): void {
-        this.compute(true);
+    // An exit gives its payload a name in its own block. The other exits do not see that name.
+    alias(id: BindingRef): uint32 {
+        return this.aliases.at(id.position);
     }
-
-    private compute(this: mut<Frame>, all: boolean): void {
-        const start = this.base();
-        let rows = createList<Open>();
-        for (let position = start; position < rowCount(this.open); position += 1) {
-            const row = this.row(position);
-            const stays = row.late && (!all || literal(this.link.tree, row.value));
-            appendRow(rows, stays ? row : this.name(row));
+    restore(this: mut<Frame>, id: BindingRef, alias: uint32): void {
+        this.aliases.replace(id.position, alias);
+    }
+    home(this: mut<Frame>, id: BindingRef): ExpressionId {
+        this.body.binding(id);
+        const alias = this.aliases.at(id.position);
+        if (alias !== 0) {
+            this.aliasesUsed.replace(id.position, 1);
+            return new Id<Expression>(alias - 1);
         }
-        this.truncate(start);
-        for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
-            const row = rowAt(rows, position);
-            this.add(row, 0);
+        const field = rowAt(this.storage, id.position).field;
+        if (field !== null) {
+            this.fields.replace(id.position, 1);
+            const self = this.link.tree.addExpression(receiver);
+            const place = member(this.link.tree, self, fieldName(field));
+            const type = rowAt(this.storage, id.position).type;
+            return type === null ? place : concreteField(this.link, type, place);
         }
+        const name = this.name(id);
+        return reference(this.link.tree, name);
     }
-
-    private row(position: uint32): Open {
-        return rowAt(this.open, position);
+    choice(this: mut<Frame>, test: ExpressionId): ExpressionId {
+        const name = this.link.tree.bindings.add(new Binding(null));
+        const initial = truth(this.link.tree, false);
+        this.prefix.append(this.link.tree.addStatement(new Inferred(name, initial, false)));
+        const selected = reference(this.link.tree, name);
+        this.statement(new Assign(selected, test));
+        return selected;
     }
-
-    private name(this: mut<Frame>, value: Open): Open {
-        if (value.moves && temporaryName(this.link.tree, value.value)) {
+    // A variable at the start of the step, which every part of the step sees.
+    reserveChoice(this: mut<Frame>, value: owned<Statement>): void {
+        this.prefix.append(this.link.tree.addStatement(move(value)));
+    }
+    temporary(this: mut<Frame>, value: ExpressionId, loan: boolean): ExpressionId {
+        const row = this.link.tree.expressions.at(value);
+        // `None` alone has no type that a name could keep. A value that leaves a temporary name can stay under it.
+        if (is<AbsentLiteral>(row)) {
             return value;
         }
-        const binding = this.link.tree.bindings.add(new Binding(null));
-        const stored = holding(this.link, value.value, value.held);
-        this.append(new Variable(binding, value.type, stored));
-        const name = reference(this.link.tree, binding);
-        return new Open(behind(this.link.tree, name, value.held), value.type, value.held, true, value.moves);
-    }
-
-    beginHandler(this: mut<Frame>): void {
-        const start = new ProtectedRegion(this.starts.count(), this.written(), this.declarations.count());
-        appendRow(this.regions, start);
-    }
-
-    private inHandler(): boolean {
-        const count = rowCount(this.regions);
-        return count > 0 && rowAt(this.regions, count - 1).depth === this.starts.count();
-    }
-
-    endHandler(this: mut<Frame>): IdList<Statement> {
-        if (!this.inHandler()) {
-            throw new Error("Private handler ends in another block");
+        if (is<Take>(row) && !loan && temporaryName(this.link.tree, row.place)) {
+            return row.place;
         }
-        this.flush();
-        const region = popRow(this.regions);
-        const body = this.cut(region.body);
-        if (!this.inHandler()) {
-            for (let i = region.declarations; i < this.declarations.count(); i += 1) {
-                this.statements.append(this.declarations.at(i));
-            }
-            this.declarations.truncate(region.declarations);
-        }
-        return move(body);
+        const name = this.link.tree.bindings.add(new Binding(null));
+        this.statement(new Inferred(name, value, loan));
+        return reference(this.link.tree, name);
     }
-
-    private append(this: mut<Frame>, statement: Statement): void {
-        if (is<Variable>(statement) && this.inHandler()) {
-            const local = new Variable(statement.binding, statement.type, null);
-            this.declarations.append(this.link.tree.addStatement(local));
-            const value = statement.value;
-            if (value === null) {
-                return;
-            }
-            const target = reference(this.link.tree, statement.binding);
-            this.statements.append(this.link.tree.addStatement(new Assign(target, value)));
-            return;
-        }
-        const id = this.link.tree.addStatement(statement);
-        this.statements.append(id);
+    packedValue(this: mut<Frame>, path: PackedValue): ExpressionId {
+        const index = rowCount(this.packedPaths);
+        this.packedByRead.insert(path.value.position, 0, index);
+        appendRow(this.packedPaths, path);
+        return path.value;
     }
-
-    // A loan can outlive the branch that chose it and the step that computed it.
+    packed(this: Frame, value: ExpressionId): PackedValue | null {
+        const index = this.packedByRead.lookup(value.position, 0);
+        return index === null ? null : rowAt(this.packedPaths, index);
+    }
     constantPlace(this: mut<Frame>, id: ConstantId, type: Id<Type>, value: ExpressionId): ExpressionId {
         const known = this.constants.lookup(id.position, 0);
         if (known !== null) {
             return new Id<Expression>(known);
         }
-        const place = this.enclosing("constant", type, value);
-        this.constants.insert(id.position, 0, place.position);
-        return place;
+        const name = this.link.tree.bindings.add(new Binding(null));
+        this.prefix.append(this.link.tree.addStatement(new Variable(name, type, value)));
+        const result = reference(this.link.tree, name);
+        this.constants.insert(id.position, 0, result.position);
+        return result;
     }
+    constructor(link: mut<Link>, body: SelectedBody, storage: owned<List<Home>>, cleanup: Cleanup) {
+        this.link = link;
+        this.position = null;
+        this.terminal = null;
+        this.body = body;
+        this.emission = body.emission(cleanup);
+        this.storage = move(storage);
 
-    // Storage that outlives any branch, loop and call of step.
-    enclosing(this: mut<Frame>, wanted: string, type: Id<Type>, initial: ExpressionId): ExpressionId {
-        const field = this.field(wanted, type, initial);
-        if (field !== null) {
-            return field;
+        this.context = null;
+        this.route = null;
+        this.nativeRoutes = createList<FinalRoute>();
+        this.removed = null;
+        this.names = zeros(rowCount(body.bindings));
+        this.aliases = zeros(rowCount(body.bindings));
+        this.aliasesUsed = zeros(rowCount(body.bindings));
+        this.references = zeros(rowCount(body.bindings));
+        this.views = zeros(rowCount(body.bindings));
+        this.captured = zeros(rowCount(body.bindings));
+        this.outer = zeros(rowCount(body.bindings));
+        this.statements = new IdList<Statement>();
+        this.prefix = new IdList<Statement>();
+        this.scopes = zeros(body.canSuspend ? rowCount(cleanup.regions) : 0);
+        this.declarations = createList<List<LocalDeclaration>>();
+        this.starts = new Uint32Vector(0xffff_ffff);
+        this.unbuilt = new Uint32Vector(0xffff_ffff);
+        this.blockParts = new Uint32Vector(0xffff_ffff);
+        this.splits = null;
+        this.loose = null;
+        this.order = null;
+        this.growing = null;
+        this.grown = new IdList<Expression>();
+        this.destinations = new PairIndex();
+        this.nodes = new PairIndex();
+        this.constants = new PairIndex();
+        this.packedPaths = createList<PackedValue>();
+        this.packedByRead = new PairIndex();
+        this.flags = new PairIndex();
+        this.samples = createList<Snapshot>();
+        this.loops = createList<LoopBoundary>();
+        this.catching = createList<CatchBoundary>();
+        this.raises = false;
+        this.loud = 0;
+        this.failureRead = false;
+        this.loop = null;
+        this.environment = null;
+        this.pendingReturn = null;
+        this.segments = new Uint32Vector(0xffff_ffff);
+        this.resumes = new Uint32Vector(0xffff_ffff);
+        this.fields = zeros(rowCount(body.bindings));
+        this.outstanding = null;
+    }
+    enter(this: mut<Frame>, scope: ScopeRef): void {
+        if (this.body.canSuspend) {
+            this.scopes.replace(scope.position, this.starts.count());
         }
-        const binding = this.link.tree.bindings.add(new Binding(null));
-        this.first.append(this.link.tree.addStatement(new Variable(binding, type, initial)));
-        return reference(this.link.tree, binding);
     }
-
-    // Check the actual place before its address leaves this scope.
-    requireEnclosing(place: ExpressionId): void {
-        const row = this.link.tree.expressions.at(place);
-        const frame = this.fields.frame;
-        if (frame === null) {
-            if (is<Reference>(row) && this.first.count() !== 0) {
-                const last = this.link.tree.statementAt(this.first.at(this.first.count() - 1));
-                if (is<Variable>(last) && last.binding.same(row.binding)) {
-                    return;
-                }
-            }
-        } else if (is<Member>(row) && this.fields.count() !== 0) {
-            const field = this.fields.row(this.fields.count() - 1);
-            if (row.value.same(frame) && field.name === row.name) {
+    prepend(this: mut<Frame>, id: BindingRef, value: owned<Statement>): void {
+        const statement = this.link.tree.addStatement(move(value));
+        const binding = this.body.binding(id);
+        if (this.body.canSuspend && binding.declaration !== null) {
+            const depth = this.scopes.at(binding.scope.position);
+            if (depth !== 0) {
+                appendRow(editRow(this.declarations, depth - 1), new LocalDeclaration(id, statement));
                 return;
             }
         }
-        throw new Error("Expected storage at function entry or in the frame");
+        this.prefix.append(statement);
     }
-
-    // Gives an expression a name, so that it can be used more than once.
-    keep(this: mut<Frame>, value: ExpressionId, type: Id<Type>): ExpressionId {
-        this.flush();
-        const binding = this.link.tree.bindings.add(new Binding(null));
-        this.append(new Variable(binding, type, value));
-        return reference(this.link.tree, binding);
+    statement(this: mut<Frame>, value: owned<Statement>): void {
+        this.statements.append(this.link.tree.addStatement(move(value)));
     }
-
-    // How many statements there are, and the statements from there on, which go into a block of their own.
     written(): uint32 {
         return this.statements.count();
     }
-
-    cut(this: mut<Frame>, start: uint32): IdList<Statement> {
-        let inside = new IdList<Statement>();
-        for (let position = start; position < this.statements.count(); position += 1) {
-            inside.append(this.statements.at(position));
+    // An answer is read before the statements that were written since `start`. They can end what it reads.
+    answered(this: mut<Frame>, start: uint32, value: ExpressionId): ExpressionId {
+        const count = this.statements.count();
+        const row = this.link.tree.expressions.at(value);
+        if (count <= start || is<Reference>(row) || this.link.tree.form(value).literal) {
+            return value;
+        }
+        const name = this.link.tree.bindings.add(new Binding(null));
+        let items = new IdList<Statement>();
+        items.append(this.link.tree.addStatement(new Inferred(name, value, false)));
+        for (let i = start; i < count; i += 1) {
+            items.append(this.statements.at(i));
         }
         this.statements.truncate(start);
-        return move(inside);
-    }
-
-    statement(this: mut<Frame>, statement: Statement): void {
-        this.flush();
-        this.append(statement);
-    }
-
-    // A statement that is in the tree already.
-    when(this: mut<Frame>, test: ExpressionId, statements: IdList<Statement>): void {
-        const yes = this.link.tree.block(statements);
-        this.statement(new If(test, yes, null));
-    }
-
-    includeAll(this: mut<Frame>, statements: IdList<Statement>): void {
-        for (let position: uint32 = 0; position < statements.count(); position += 1) {
-            this.include(statements.at(position));
+        for (let i: uint32 = 0; i < items.count(); i += 1) {
+            this.statements.append(items.at(i));
         }
+        return reference(this.link.tree, name);
     }
-
-    include(this: mut<Frame>, statement: Id<Statement>): void {
-        this.flush();
-        this.statements.append(statement);
-    }
-
-    // Statements and open expressions belong to a new block until `leave`.
-    enter(this: mut<Frame>): void {
-        this.starts.append(this.statements.count());
-        this.bases.append(rowCount(this.open));
-    }
-
-    leave(this: mut<Frame>): IdList<Statement> {
-        if (this.pending() !== 0) {
-            throw new Error("A value that nothing uses");
+    local(this: mut<Frame>, id: BindingRef): ExpressionId {
+        const raw = this.home(id);
+        const row = this.body.binding(id);
+        let value = raw;
+        if (this.kept(id)) {
+            value = shown(this.link.tree, raw, "at");
+            this.link.tree.markKept(value, raw);
         }
-        const base = this.base();
-        this.truncate(base);
-        this.bases.pop();
-        const start = this.starts.pop();
-        return this.cut(start);
+        if (this.aliases.at(id.position) !== 0 || this.references.at(id.position) !== 0) {
+            return value;
+        }
+        const held = heldAs(this.link, row.type, row.mode);
+        return exposed(this.link, value, held);
     }
-
-    // The sequence or task keeps an erased address. Give the native
-    // storage shell a visible last use after every possible handle end.
-    retainCell(this: mut<Frame>, slot: ExpressionId): void {
-        this.requireEnclosing(slot);
-        if (this.suspends()) {
-            return;
+    destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
+        const side: uint32 = is<StatementRef>(point.node) ? 0 : 1;
+        const node = point.node;
+        const position = is<StatementRef>(node) ? node.position : node.position;
+        const key = position * 2 + side;
+        let phase = this.nodes.lookup(key, point.phase);
+        if (phase === null) {
+            phase = this.nodes.count();
+            this.nodes.insert(key, point.phase, phase);
         }
-        const shell = take(this.link.tree, slot);
-        this.cells.append(this.link.tree.addStatement(new Evaluate(shell, false)));
+        const found = this.destinations.lookup(phase, context);
+        if (found !== null) {
+            return found;
+        }
+        const label = this.destinations.count() + 1;
+        this.destinations.insert(phase, context, label);
+        return label;
     }
-
-    // The statements of a body that is complete.
-    finish(this: mut<Frame>): Block {
-        if (this.starts.count() !== 0 || rowCount(this.open) !== 0 || rowCount(this.regions) !== 0) {
-            throw new Error("The body is not complete");
-        }
-        if (this.first.count() === 0) {
-            return this.link.tree.block(this.statements);
-        }
-        if (this.cells.count() !== 0) {
-            const body = this.link.tree.block(this.statements);
-            const cells = this.link.tree.block(this.cells);
-            this.first.append(this.link.tree.addStatement(new Protect(body, null, cells)));
-        } else {
-            for (let i: uint32 = 0; i < this.statements.count(); i += 1) {
-                this.first.append(this.statements.at(i));
+    segment(this: mut<Frame>, state: ExpressionId, next: uint32): void {
+        const start = this.segments.pop();
+        const prior = this.resumes.pop();
+        if (start !== this.statements.count()) {
+            let items = new IdList<Statement>();
+            for (let i = start; i < this.statements.count(); i += 1) {
+                items.append(this.statements.at(i));
+            }
+            this.statements.truncate(start);
+            const zero = integer(this.link.tree, 0);
+            let test = binary(this.link.tree, operatorEqual, state, zero);
+            if (prior !== 0) {
+                const label = integer(this.link.tree, prior);
+                const delivery = binary(this.link.tree, operatorEqual, state, label);
+                test = binary(this.link.tree, operatorOr, test, delivery);
+            }
+            const first = this.link.tree.statementAt(items.at(0));
+            if (items.count() === 1 && is<If>(first) && first.no === null) {
+                const combined = binary(this.link.tree, operatorAnd, test, first.test);
+                this.statement(new If(combined, first.yes, null));
+            } else {
+                const block = this.link.tree.block(items);
+                this.statement(new If(test, block, null));
             }
         }
-        return this.link.tree.block(this.first);
+        this.segments.append(this.statements.count());
+        this.resumes.append(next);
+    }
+    begin(this: mut<Frame>): void {
+        if (this.body.canSuspend) {
+            appendRow(this.declarations, createList<LocalDeclaration>());
+        }
+        this.segments.append(this.statements.count());
+        this.resumes.append(0);
+        this.starts.append(this.statements.count());
+        this.blockParts.append(this.unbuilt.count());
+    }
+    end(this: mut<Frame>): Block {
+        this.segments.pop();
+        this.resumes.pop();
+        const start = this.starts.pop();
+        this.unbuilt.truncate(this.blockParts.pop());
+        let items = new IdList<Statement>();
+        if (this.starts.count() === 0) {
+            for (let i: uint32 = 0; i < this.prefix.count(); i += 1) {
+                items.append(this.prefix.at(i));
+            }
+            this.prefix.truncate(0);
+        }
+        if (this.body.canSuspend) {
+            const declarations = popRow(this.declarations);
+            for (let i: uint32 = 0; i < rowCount(declarations); i += 1) {
+                const local = rowAt(declarations, i);
+                items.append(local.statement);
+                // Another route through the same finally emits a different native block.
+                this.outer.replace(local.binding.position, 0);
+                this.names.replace(local.binding.position, 0);
+            }
+        }
+        for (let i = start; i < this.statements.count(); i += 1) {
+            items.append(this.statements.at(i));
+        }
+        this.statements.truncate(start);
+        return this.link.tree.block(items);
+    }
+}
+
+export class Snapshot implements ImplicitlyCopyable {
+    readonly key: Guard;
+    readonly value: ExpressionId;
+    constructor(key: Guard, value: ExpressionId) {
+        this.key = key;
+        this.value = value;
+    }
+}
+
+export class Crossing implements ImplicitlyCopyable {
+    readonly loop: StatementRef;
+    readonly again: boolean;
+    constructor(loop: StatementRef, again: boolean) {
+        this.loop = loop;
+        this.again = again;
+    }
+}
+
+export class LoopBoundary {
+    readonly loop: StatementRef;
+    readonly signal: Id<Binding>;
+    crossings: List<Crossing>;
+    constructor(loop: StatementRef, signal: Id<Binding>) {
+        this.loop = loop;
+        this.signal = signal;
+        this.crossings = createList<Crossing>();
+    }
+}
+
+// Where the returns of a protected body put their value. Without a place the finalizer replaces every return.
+export class ReturnSlot implements ImplicitlyCopyable {
+    readonly value: ExpressionId | null;
+    readonly boundary: StatementRef | null;
+    constructor(value: ExpressionId | null, boundary: StatementRef | null) {
+        this.value = value;
+        this.boundary = boundary;
+    }
+}
+
+// The rest of an exit, which runs behind the `try` that the exit leaves.
+export class DeferredExit implements ImplicitlyCopyable {
+    readonly entry: EntryKey;
+    readonly pending: Pending;
+    readonly arrival: Arrival;
+    readonly context: ActiveRow | null;
+    constructor(entry: EntryKey, pending: Pending, arrival: Arrival, context: ActiveRow | null) {
+        this.entry = entry;
+        this.pending = pending;
+        this.arrival = arrival;
+        this.context = context;
+    }
+}
+
+// A native `try` with a handler. Scopes before `inner` stand outside of it.
+export class CatchBoundary {
+    readonly loop: StatementRef;
+    readonly inner: uint32;
+    readonly selector: ExpressionId;
+    exits: List<DeferredExit>;
+    constructor(loop: StatementRef, inner: uint32, selector: ExpressionId) {
+        this.loop = loop;
+        this.inner = inner;
+        this.selector = selector;
+        this.exits = createList<DeferredExit>();
+    }
+}
+
+export class ActiveRow implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly index: uint32;
+    constructor(point: Point, index: uint32) {
+        this.point = point;
+        this.index = index;
+    }
+}
+
+export class FinalRoute implements ImplicitlyCopyable {
+    readonly target: StatementRef;
+    readonly boundary: StatementRef;
+    readonly selector: ExpressionId;
+    constructor(target: StatementRef, boundary: StatementRef, selector: ExpressionId) {
+        this.target = target;
+        this.boundary = boundary;
+        this.selector = selector;
+    }
+}
+
+// The base of this frame with the type of its result, also where the frame has origins of its own.
+export function concreteBase(frame: mut<Frame>): ExpressionId {
+    const self = frame.link.tree.addExpression(receiver);
+    const field = member(frame.link.tree, self, "base");
+    const inner = frame.link.program.types.argument(frame.body.signature.result.type, 0);
+    const value = valueType(frame.link, inner);
+    const binding = frame.link.runtime(runtimeBase);
+    const form = frame.link.typeOf1(binding, value);
+    return concreteField(frame.link, form, field);
+}
+
+export class RemovedRange implements ImplicitlyCopyable {
+    readonly at: Point;
+    readonly action: ExpressionId;
+    constructor(at: Point, action: ExpressionId) {
+        this.at = at;
+        this.action = action;
+    }
+}
+
+class LocalDeclaration implements ImplicitlyCopyable {
+    readonly binding: BindingRef;
+    readonly statement: Id<Statement>;
+    constructor(binding: BindingRef, statement: Id<Statement>) {
+        this.binding = binding;
+        this.statement = statement;
+    }
+}
+
+export class Growing implements ImplicitlyCopyable {
+    readonly store: StatementRef;
+    readonly place: ExpressionId;
+    constructor(store: StatementRef, place: ExpressionId) {
+        this.store = store;
+        this.place = place;
     }
 }

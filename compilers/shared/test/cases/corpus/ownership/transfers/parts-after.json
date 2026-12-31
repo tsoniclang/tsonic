@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "rule": "a store into a part of a value does not change a copy that was made before it",
+      "cases": [
+        {
+          "name": "a-field-of-a-record", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "a-field-of-a-class", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 24 }]
+        },
+        {
+          "name": "a-field-inside-a-field", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 22 }]
+        },
+        {
+          "name": "after-each-round", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 125 }]
+        }
+      ]
+    },
+    {
+      "rule": "a store of the whole value before the store into a part leaves the copy alone",
+      "cases": [
+        {
+          "name": "the-whole-comes-first", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 23 }]
+        }
+      ]
+    }
+  ]
+}

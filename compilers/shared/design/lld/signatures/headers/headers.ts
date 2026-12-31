@@ -1,12 +1,45 @@
 /** [lld]
+ * Validate a question against its original site and lexical owner.
+ * Fit its result to the requested input domain exactly as for a constant.
+ * Visit every declared claim, including unused ones, through the same
+ * resumable member step as an early demand. A projected binary signature
+ * needs a unique proof before recording the implementation. Report a
+ * missing bound at the written claim.
+ * An arrow type can depend on the class loan paths of its inputs and result.
+ * Schedule it and its consumers with the existing header tasks. As soon as
+ * layouts are available, form tasks with no other prerequisites in source
+ * dependency order. Never publish an owned result merely because layouts
+ * have not been computed. Other inputs continue through ordinary evaluation.
+ * Publish the referenced domains and aliases before forming conditions and defaults in dependency order. Seal their
+ * lexical evidence before using it to derive loanless layouts. Check agreement
+ * of outputs and method premises before publication. Submit each written
+ * application to the same check, including defaults and constructor arguments.
+ * For an ordered alias, seal a child with the projected test and its reverse
+ * equalities at the true arm. A nested test inherits the nearest enclosing
+ * child. Restore the parent at the false arm, before checking its first use.
+ * Check each argument using the evidence at that occurrence, even in an
+ * unchosen result. Reduce demanded argument types before asking for evidence.
+ * A bound that uses a static calculation waits for the same selected expression
+ * as a parameter type. Publish the complete premises once, then their local
+ * equalities, before checking the dependent header. Never drop a conjunct
+ * because a static argument is still pending.
+ * Read the written parameters and result once. Reduce their open applications
+ * in the declaration scope before deriving origins, checking the result layout
+ * or making the signature available for inference. Retain a still undecided
+ * application for substitution. Use the same input annotations for an inferred
+ * result and a written one.
  * Data and work: `Headers` construction, declaration order and pass boundaries
  * Excludes: checking a function body
+ * Reserve heads and all four kinds of input. Form scopes, default obligations, equations and
+ * declaration claims. Check overlapping outputs and conformance before publishing claims. Submit
+ * pending applications to prove or reduce when their headers become available. Never assume an
+ * unfinished claim to prove itself. Report the first invalid dependency at its use.
  */
 
 import { design } from "../../design.js";
 import { type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Headers } from "../contracts/completed.js";
-import { type Header } from "../types/publication.js";
+import { type InspectedHeaders, type Header } from "../types/publication.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { type TypeStep } from "../../names/resolution/type-order.js";
@@ -18,7 +51,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { Types } from "../../types/formation/formation.js";
 import { NeedConstant, type HeaderId, type HeaderState, type PrerequisiteAnswer } from "../inputs/inputs.js";
 import { ReturnSource } from "../types/results.js";
-import { type InspectedHeaders, SignatureFormation } from "../types/annotations.js";
+import { SignatureFormation } from "../types/annotations.js";
 
 export class HeaderTasks {
     at(id: DeclarationId): borrow<Header | null, this> {
@@ -120,6 +153,9 @@ export class HeaderTasks {
         design();
     }
 
+    // [lld] Form a member input with the member's original domain before
+    // [lld] fitting to the requested domain. Do not change arithmetic domains
+    // [lld] for a signature size. Retain the input occurrence for diagnostics.
     constantInput(this: mut<HeaderTasks>, bindings: Bindings, need: NeedConstant): TypeId | null {
         design();
     }
@@ -173,6 +209,10 @@ export class HeaderTasks {
     editTypes(this: mut<HeaderTasks>): mut<Types> {
         design();
     }
+    /** [lld]
+     * An inspection takes the declaration rows and checked substitution cache
+     * directly from the finished header work. Release all transient formation state.
+     */
     intoTypes(this: owned<HeaderTasks>, reports: Reports, inspected: mut<InspectedHeaders>): Types {
         design();
     }

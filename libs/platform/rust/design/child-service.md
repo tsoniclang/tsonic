@@ -18,7 +18,7 @@ Check the borrowed source still works after the duplicate closes.
 
 ## Preparation before spawn
 
-Import prepare from `./native.rs` in src/native.ts. State the single
+Import prepare from `./native/native.rs` in src/native.ts. State the single
 spawn and descriptor condition on the Tsonic wrapper in `src/native.ts`. Borrow Command mutably for this call only. Pass the
 source as int32 and detached as boolean. Skip the call if the source
 is absent and detached is false. Register one pre_exec hook capturing

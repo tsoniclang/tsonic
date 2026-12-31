@@ -9,21 +9,26 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { CallableHeader, type Declarations, MemberEvidence } from "../types/publication.js";
-import { Id } from "../../base/identity/id.js";
-import { definitionName, type Declaration, type DeclarationId } from "../../names/declarations/declaration.js";
-import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
+import { definitionName, type DeclarationId } from "../../names/declarations/declaration.js";
+import { routineMethod, routineStaticMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine } from "../../syntax/nodes/declaration.js";
 import { takesRest, typeParameterCount } from "../../names/bindings/inputs.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
 import { issueAST05, issueEXTERNAL02, issueIMPL01, issueIMPL02 } from "../../diagnostics/codes.js";
-import { kindNominal } from "../../types/domains/domains.js";
-import { grantsTransfer } from "../../types/relations/relations.js";
-import { sendable, shareable } from "../../names/declarations/standard.js";
+import { kindVoid } from "../../types/domains/domains.js";
+import { staticRequirement } from "../inputs/type-syntax.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import type { TypeBounds } from "../../types/formation/bounds.js";
-import { type TypeId, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import {
+    type TypeId,
+    type TypeRow,
+    Capability,
+    Equal,
+    Together,
+    Either,
+    conditionTerms,
+} from "../../types/rows/type-rows.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
@@ -33,16 +38,34 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
-import { ClaimSearch, type Contract, type Contracts } from "./contracts.js";
+import { type Contract } from "./contracts.js";
 
 const quotedMember =
     "A method with an ast parameter cannot be the member of an interface. Each call gives it another body.";
 
-class MethodPair {
+// Check the full inherited requirement set. Empty is nominal.
+export function slotsOnly(bindings: Bindings, owner: DeclarationId): boolean {
+    const syntax = bindings.syntax();
+    let found = false;
+    for (let i = owner.position + 1; i < bindings.count() && syntax.belongsTo(i, owner.position); i += 1) {
+        const member = bindings.declarationAt(i);
+        if (bindings.operatorMethod(member) === null) {
+            return false;
+        }
+        found = true;
+    }
+    return found;
+}
+
+// Once the signature uniquely selects a generic implementation, check
+// its domain in the relation pass under the claim's enclosing substitution.
+// Input equality determines the candidate independently of bounds.
+export class MethodPair implements ImplicitlyCopyable {
+    readonly head: NodeId;
     readonly required: DeclarationId;
     readonly candidate: DeclarationId;
-
-    constructor(required: DeclarationId, candidate: DeclarationId) {
+    constructor(head: NodeId, required: DeclarationId, candidate: DeclarationId) {
+        this.head = head;
         this.required = required;
         this.candidate = candidate;
     }
@@ -62,13 +85,11 @@ export class Conformance {
         this.checked = 0;
     }
 
-    answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
+    answered(head: NodeId, required: DeclarationId): boolean {
         if (this.refused.lookup(head.position, required.position) !== null) {
             return true;
         }
-        return concrete
-            ? this.evidence.implementation(head, required) !== null
-            : this.evidence.requirement(head, required) !== null;
+        return this.evidence.implementation(head, required) !== null;
     }
 
     finished(): borrow<MemberEvidence> {
@@ -98,8 +119,16 @@ export class Conformance {
     ): void {
         this.evidence.implement(head, required, candidate);
         if (generic) {
-            appendRow(this.methods, new MethodPair(required, candidate));
+            appendRow(this.methods, new MethodPair(head, required, candidate));
         }
+    }
+
+    count(): uint32 {
+        return rowCount(this.methods);
+    }
+
+    pair(index: uint32): MethodPair {
+        return rowAt(this.methods, index);
     }
 
     checkDomains(
@@ -107,23 +136,16 @@ export class Conformance {
         syntax: Syntax,
         types: mut<Types>,
         values: ValueRequirements,
-        contracts: Contracts,
         reports: mut<Reports>,
     ): boolean {
-        if (!this.domains(syntax, types, values, contracts, reports)) {
+        if (!this.domains(syntax, types, values, reports)) {
             return false;
         }
         this.checked = rowCount(this.methods);
         return true;
     }
 
-    domains(
-        syntax: Syntax,
-        types: mut<Types>,
-        values: ValueRequirements,
-        contracts: Contracts,
-        reports: mut<Reports>,
-    ): boolean {
+    domains(syntax: Syntax, types: mut<Types>, values: ValueRequirements, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.methods); index += 1) {
             const pair = rowAt(this.methods, index);
             const definition = syntax.definition(pair.required.position);
@@ -136,12 +158,7 @@ export class Conformance {
                 if (
                     values.get(pair.candidate, slot) === null ||
                     values.get(pair.required, slot) !== null ||
-                    types.bounds.shape(pair.required, slot) !== null ||
-                    types.bounds.plainBound(pair.required, slot) ||
-                    types.bounds.nonNullBound(pair.required, slot) ||
-                    types.bounds.transferBound(pair.required, slot) !== null ||
-                    types.bounds.threadBound(pair.required, slot, shareable) ||
-                    contracts.groupIndex(types.parameter(pair.required, slot)) !== null
+                    requiresValue(types, pair.required, slot)
                 ) {
                     continue;
                 }
@@ -169,107 +186,57 @@ class MemberMatch implements ImplicitlyCopyable {
     }
 }
 
-// Whether the first record type has all fields of the second one.
-function includesFields(types: Types, whole: TypeId, part: TypeId): boolean {
-    for (let position: uint32 = 0; position < types.argumentCount(part); position += 1) {
-        const found = types.fieldPosition(whole, types.fieldName(part, position));
-        if (found === null || !types.argument(whole, found).same(types.argument(part, position))) {
-            return false;
+// A method can use a value where the contract guarantees one. Send
+// alone is also true of void, for which no result travels.
+function needsValue(types: Types, predicate: TypeId): boolean {
+    const shape = types.at(predicate).shape;
+    if (is<Capability>(shape)) {
+        const thread = shape.declaration.threadRequirement();
+        return thread === null || !thread.send;
+    }
+    if (is<Equal>(shape)) {
+        return !types.open(shape.expected) && !types.kind(shape.expected).same(kindVoid);
+    }
+    if (!is<Together | Either>(shape)) {
+        return !types.kind(predicate).open();
+    }
+    const every = is<Either>(shape);
+    const terms = conditionTerms(shape);
+    for (let i: uint32 = 0; i < terms.count; i += 1) {
+        if (needsValue(types, types.argument(terms, i)) !== every) {
+            return !every;
         }
     }
-    return true;
+    return every && terms.count !== 0;
 }
 
-// Whether the capabilities and the numeric types in the bounds of the first parameter include those of the second one.
-function grants(bounds: TypeBounds, given: Variable, asked: Variable): boolean {
-    if (
-        bounds.nonNullBound(asked.declaration, asked.position) &&
-        !bounds.nonNullBound(given.declaration, given.position)
-    ) {
+function requiresValue(types: Types, owner: DeclarationId, slot: uint32): boolean {
+    const variable = types.parameterAt(owner, slot);
+    if (variable === null) {
         return false;
     }
-    if (bounds.plainBound(asked.declaration, asked.position) && !bounds.plainBound(given.declaration, given.position)) {
-        return false;
+    const facts = types.bounds.conditions(variable);
+    for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+        if (needsValue(types, rowAt(facts, i).predicate)) {
+            return true;
+        }
     }
-    const added = bounds.transferBound(asked.declaration, asked.position);
-    const taken = bounds.numbers(asked.declaration, asked.position);
-    const promised = bounds.numbers(given.declaration, given.position);
-    if (taken !== null && (promised === null || !taken.contains(promised))) {
-        return false;
-    }
-    if (added !== null && !grantsTransfer(bounds.transferBound(given.declaration, given.position), added)) {
-        return false;
-    }
-    return (
-        (!bounds.threadBound(asked.declaration, asked.position, sendable) ||
-            bounds.threadBound(given.declaration, given.position, sendable)) &&
-        (!bounds.threadBound(asked.declaration, asked.position, shareable) ||
-            bounds.threadBound(given.declaration, given.position, shareable))
-    );
+    return false;
 }
 
 export class Witnesses {
     private readonly bindings: borrow<Bindings, bindings>;
-    private readonly contracts: borrow<Contracts, contracts>;
     private results: mut<Conformance, results>;
 
-    constructor(bindings: Bindings, contracts: Contracts, results: mut<Conformance>) {
+    constructor(bindings: Bindings, results: mut<Conformance>) {
         this.bindings = bindings;
-        this.contracts = contracts;
         this.results = results;
-    }
-
-    // Whether the method of a class takes each type constructor that the interface permits for this parameter.
-    private takesConstructors(
-        types: mut<Types>,
-        formation: mut<SignatureFormation>,
-        pair: MemberMatch,
-        slot: uint32,
-        reports: mut<Reports>,
-    ): boolean {
-        const required = pair.required;
-        const candidate = pair.candidate;
-        if (!types.bounds.hasEntries(required, slot)) {
-            return true;
-        }
-        const syntax = this.bindings.syntax();
-        const site = syntax.span(definitionName(syntax, syntax.definition(candidate.position)));
-        const count = types.bounds.binderArity(required, slot);
-        if (!reports.admitWork(chargeConformance, count, site)) {
-            return false;
-        }
-        for (let argument: uint32 = 0; argument < count; argument += 1) {
-            const asked = new Variable(required, types.bounds.entry(required, slot, argument), false);
-            const given = new Variable(candidate, types.bounds.entry(candidate, slot, argument), false);
-            if (!grants(types.bounds, given, asked)) {
-                return false;
-            }
-            const shape = types.bounds.shape(asked.declaration, asked.position);
-            const offered = types.bounds.shape(given.declaration, given.position);
-            if (shape !== null && (offered === null || !includesFields(types, offered, shape))) {
-                return false;
-            }
-            const group = this.contracts.groupIndex(types.parameter(asked.declaration, asked.position));
-            if (group === null) {
-                continue;
-            }
-            const actual = types.parameter(given.declaration, given.position);
-            for (let claim: uint32 = 0; claim < this.contracts.group(group).count(); claim += 1) {
-                const bound = this.contracts.inGroup(this.contracts.group(group), claim);
-                let search = new ClaimSearch(types, formation.substitutions, this.contracts, reports, site);
-                if (search.find(actual, actual, bound, null, null) === null) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     private matches(
         types: mut<Types>,
         formation: mut<SignatureFormation>,
         pair: MemberMatch,
-        parent: Contract,
         reports: mut<Reports>,
     ): boolean {
         const syntax = this.bindings.syntax();
@@ -278,7 +245,9 @@ export class Witnesses {
         const signature = pair.signature;
         const method = syntax.definition(candidate.position);
         const routine = syntax.production(method);
-        if (!is<Routine>(routine) || !routine.modifiers.role.same(routineMethod) || routine.modifiers.restricted) {
+        const shared = staticRequirement(this.bindings, this.bindings.definition(required));
+        const role = shared ? routineStaticMethod : routineMethod;
+        if (!is<Routine>(routine) || !routine.modifiers.role.same(role) || routine.modifiers.restricted) {
             return false;
         }
         const requirement = syntax.definition(required.position);
@@ -287,6 +256,7 @@ export class Witnesses {
             return false;
         }
         if (
+            !shared &&
             !formation.annotations
                 .receiverAccess(syntax, method)
                 .same(formation.annotations.receiverAccess(syntax, requirement))
@@ -306,38 +276,11 @@ export class Witnesses {
         }
         let argumentsList = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < arity; slot += 1) {
-            if (
-                !grants(types.bounds, new Variable(required, slot, false), new Variable(candidate, slot, false)) ||
-                !this.takesConstructors(types, formation, pair, slot, reports)
-            ) {
-                return false;
-            }
             argumentsList.append(types.parameter(candidate, slot));
         }
         const rename = formation.substitutions.bind(types, required, argumentsList, reports, site);
         if (rename === null) {
             return false;
-        }
-        for (let slot: uint32 = 0; slot < arity; slot += 1) {
-            const parameter = types.parameter(required, slot);
-            let search = new ClaimSearch(types, formation.substitutions, this.contracts, reports, site);
-            if (!search.acceptsRestrictions(parameter, argumentsList.at(slot), parent.environment, rename)) {
-                return false;
-            }
-            const added = types.bounds.shape(candidate, slot);
-            if (added === null) {
-                continue;
-            }
-            const promised = types.bounds.shape(required, slot);
-            const applied =
-                promised === null
-                    ? null
-                    : formation.substitutions.project(types, parent.environment, promised, reports, site);
-            const offered =
-                applied === null ? null : formation.substitutions.project(types, rename, applied, reports, site);
-            if (offered === null || !includesFields(types, offered, added)) {
-                return false;
-            }
         }
         const renamed = formation.substitutions.project(types, rename, signature, reports, site);
         return renamed !== null && renamed.position === actual.position;
@@ -351,13 +294,13 @@ export class Witnesses {
         contract: Contract,
         required: DeclarationId,
         reports: mut<Reports>,
-    ): boolean | DeclarationId {
+    ): boolean | DeclarationId | TypeId {
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
         const site = syntax.span(contract.site);
         const head = contract.head;
-        const owner = types.kind(contract.receiver).same(kindNominal) ? types.nominalOwner(contract.receiver) : null;
-        if (this.results.answered(head, required, owner !== null)) {
+        const owner = types.nominalOwner(contract.receiver);
+        if (this.results.answered(head, required)) {
             return true;
         }
         if (!reports.admitWork(chargeConformance, 1, site)) {
@@ -372,12 +315,14 @@ export class Witnesses {
         if (signature === null) {
             return !reports.stopped();
         }
-        if (owner === null) {
-            this.results.evidence.recordRequirement(head, required, signature);
-            return true;
-        }
         const operator = bindings.operatorMethod(required);
-        const method = operator === null ? bindings.instanceMember(owner, name) : null;
+        const shared = staticRequirement(this.bindings, this.bindings.definition(required));
+        const method =
+            operator !== null
+                ? null
+                : shared
+                  ? bindings.staticMember(owner, name)
+                  : bindings.instanceMember(owner, name);
         const family =
             operator !== null
                 ? bindings.operatorFamily(owner, operator.slot)
@@ -385,7 +330,12 @@ export class Witnesses {
                   ? null
                   : bindings.siblings(method);
         if (family === null) {
-            return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
+            const instance = shared ? bindings.instanceMember(owner, name) : null;
+            const failure =
+                instance === null
+                    ? Finding.plain(issueIMPL01, site, syntax.span(name))
+                    : Finding.plain(issueIMPL02, syntax.span(bindings.nameNode(instance)), syntax.span(name));
+            return this.results.refuse(head, required, move(failure), reports);
         }
         const first = family.first;
         for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
@@ -394,11 +344,14 @@ export class Witnesses {
             const data = syntax.production(member);
             if (
                 is<Routine>(data) &&
-                data.modifiers.role.same(routineMethod) &&
+                data.modifiers.role.same(shared ? routineStaticMethod : routineMethod) &&
                 !data.modifiers.restricted &&
                 formation.annotations.get(member) === null
             ) {
                 return candidate;
+            }
+            if (operator !== null && operator.slot.operation !== null) {
+                continue;
             }
             if (bindings.quotedCount(candidate) !== 0 || bindings.hasDropDecorator(candidate)) {
                 continue;
@@ -406,7 +359,7 @@ export class Witnesses {
             if (takesRest(syntax, member) !== takesRest(syntax, bindings.definition(required))) {
                 continue;
             }
-            if (this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
+            if (this.matches(types, formation, new MemberMatch(required, candidate, signature), reports)) {
                 this.results.implement(head, required, candidate, typeParameterCount(syntax, member) !== 0);
                 return true;
             }
@@ -414,35 +367,15 @@ export class Witnesses {
                 return false;
             }
         }
+        if (operator !== null && operator.slot.operation !== null) {
+            return signature;
+        }
         const place = syntax.span(bindings.nameNode(first));
         const finding =
             bindings.quotedCount(first) === 0
                 ? Finding.plain(issueIMPL02, place, syntax.span(name))
                 : Finding.hinted(issueAST05, place, syntax.span(name), quotedMember);
         return this.results.refuse(head, required, move(finding), reports);
-    }
-
-    check(this: mut<Witnesses>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
-        const limit = this.bindings.count();
-        const groups = this.contracts.groupCount();
-        for (let index: uint32 = 0; index < groups; index += 1) {
-            const count = this.contracts.group(index).count();
-            for (let slot: uint32 = 0; slot < count; slot += 1) {
-                const contract = this.contracts.inGroup(this.contracts.group(index), slot);
-                const parent = contract.environment.owner.position;
-                for (let member = parent + 1; member < limit; member += 1) {
-                    if (!this.bindings.syntax().belongsTo(member, parent)) {
-                        break;
-                    }
-                    const required = this.bindings.declarationAt(member);
-                    const answer = this.member(types, formation, contract, required, reports);
-                    if (!is<Id<Declaration>>(answer) && !answer) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
     }
 }
 

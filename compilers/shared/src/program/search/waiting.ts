@@ -1,3 +1,6 @@
+import { bind } from "../projection/applications.js";
+import { SelectedCall, StaticCalculation, StaticValue } from "../../types/rows/type-rows.js";
+import { Request } from "../../types/rows/environments.js";
 import type { IdList } from "../../base/identity/list.js";
 import type { Source } from "../applications/translation.js";
 import type { Initializers } from "../templates/initializers.js";
@@ -12,13 +15,12 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import type { Node, NodeId } from "../../syntax/nodes/node.js";
+import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Required, type TypedExpression } from "../../typing/rows/expressions.js";
 import { Followed } from "../applications/demand.js";
 import { Applied } from "../templates/requests.js";
-import { Search } from "./search.js";
-import type { Templates } from "../templates/templates.js";
+import { Search, type SearchInputs } from "./search.js";
 import { generic } from "../applications/translation.js";
 import { appliedText } from "../types/type-text.js";
 
@@ -168,10 +170,13 @@ export class Roots {
 export function waitingIn(
     roots: Roots,
     headers: mut<Headers>,
-    templates: mut<Templates>,
+    inputs: mut<SearchInputs>,
     progress: mut<Progress>,
     reports: mut<Reports>,
 ): List<Waiting> {
+    // A discovery round may instantiate a class before its static
+    // prerequisites run. Keep its speculative layouts local to the round.
+    const components = headers.types().layouts.components.count();
     let sizes = createList<Waiting>();
     const bindings: borrow<Bindings> = roots.bindings;
     let search = new Search(bindings);
@@ -192,7 +197,7 @@ export function waitingIn(
     let resume = createList<uint32>();
     let index: uint32 = 0;
     while (true) {
-        const position = index < previous ? rowAt(progress.pending, index) : search.next(headers, templates, reports);
+        const position = index < previous ? rowAt(progress.pending, index) : search.next(headers, inputs, reports);
         if (index < previous) {
             index += 1;
         }
@@ -203,21 +208,25 @@ export function waitingIn(
             break;
         }
         const application = new Applied(search.demand.key(position), search.demand.requested(position));
-        if (bindings.hasAssociated() && waitingForOwner(headers, application)) {
-            appendRow(resume, position);
-            continue;
-        }
-        const site = missing(headers, application.key);
-        if (site !== null) {
-            appendRow(sizes, new Waiting(site, application.key.declaration(), application, false, position + 1));
-            appendRow(resume, position);
-            continue;
+        if (headers.types().calculations.hasDeferred()) {
+            const request = missing(bindings, headers, application, reports);
+            if (request !== null) {
+                if (bindings.memberAt(bindings.memberSite(request.node) ?? request.node) !== null) {
+                    headers.editTypes().calculations.request(request);
+                } else {
+                    appendRow(
+                        sizes,
+                        new Waiting(request.node, application.key.declaration(), application, false, position + 1),
+                    );
+                }
+                appendRow(resume, position);
+                continue;
+            }
         }
         search.demand.asker = position;
-        const requests = search.requests(headers, templates, application, null, reports);
+        const requests = search.requests(headers, inputs, application, null, reports);
         if (requests === null) {
-            if (headers.editTypes().calculations.defer()) {
-                reports.resume();
+            if (headers.types().calculations.waiting()) {
                 appendRow(resume, position);
             }
             continue;
@@ -238,22 +247,19 @@ export function waitingIn(
     // The search has checked them. One with a finding is not there.
     for (let i = first; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
-        if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) {
+        if (!bindings.hasRequests(id) || !inputs.templates.sources.has(id) || generic(bindings, headers, id)) {
             continue;
         }
-        progress.texts.direct(id, templates.sources.at(id).rows());
+        progress.texts.direct(id, inputs.templates.sources.at(id).rows());
     }
-    return rowCount(sizes) !== 0 || headers.types().calculations.waiting() ? ordered(sizes) : progress.takeTexts();
-}
-
-function waitingForOwner(headers: mut<Headers>, application: Applied): boolean {
-    const owner = application.key.owner;
-    if (owner === null) {
-        return false;
+    if (rowCount(sizes) !== 0 || headers.types().calculations.waiting()) {
+        let types = headers.editTypes();
+        while (types.layouts.components.count() > components) {
+            types.layouts.components.pop();
+        }
+        return ordered(sizes);
     }
-    const actuals = headers.types().actuals(owner);
-    headers.editTypes().calculations.require(application.key.declaration(), actuals, application.site);
-    return headers.types().calculations.waiting();
+    return progress.takeTexts();
 }
 
 function ordered(rows: List<Waiting>): List<Waiting> {
@@ -273,15 +279,43 @@ function ordered(rows: List<Waiting>): List<Waiting> {
     return move(result);
 }
 
-// The operands may depend on earlier sizes in the same function.
-function missing(headers: Headers, key: InstanceKey): NodeId | null {
+// The first unresolved input stops this application. Earlier answers may decide
+// the arguments of later uses, so project in their original demand order.
+function missing(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    application: Applied,
+    reports: mut<Reports>,
+): Request | null {
+    const key = application.key;
+    if (headers.types().calculations.deferred(key.declaration(), 0) === null) {
+        return null;
+    }
+    const context = bind(headers, key, application.site, reports);
+    if (context === null) {
+        return null;
+    }
     for (let i: uint32 = 0; ; i += 1) {
-        const term = headers.types().calculation(key.declaration(), i);
+        const use = headers.types().calculations.deferred(key.declaration(), i);
+        if (use === null) {
+            return null;
+        }
+        const term = context.project(headers, use.term, application.site, reports);
         if (term === null) {
             return null;
         }
-        if (headers.calculated(term.site, key.owner, key.actuals.domain) === null) {
-            return new Id<Node>(term.site);
+        if (headers.types().calculations.answer(term) !== null || is<StaticValue>(headers.types().at(term).shape)) {
+            continue;
         }
+        const shape = headers.types().at(term).shape;
+        const op = is<StaticCalculation>(shape) ? shape.operation : null;
+        if (is<SelectedCall>(op) && op.self !== null && bindings.associated(op.target) !== null) {
+            const receiver = headers.receiver(op.self, reports, application.site);
+            if (receiver === null) {
+                return null;
+            }
+            return new Request(term, receiver, use.node, application.site);
+        }
+        return new Request(term, use.environment, use.node, application.site);
     }
 }

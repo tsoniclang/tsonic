@@ -18,6 +18,15 @@ export class Evaluate implements ImplicitlyCopyable {
     }
 }
 
+// A call whose native function gives `Never`. Nothing follows it.
+export class Stop implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
+}
+
 export class Variable implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly type: Id<Type>;
@@ -66,17 +75,17 @@ export class If implements ImplicitlyCopyable {
         this.compileTime = false;
         this.test = test;
         this.yes = yes;
-        this.no = no;
+        this.no = no !== null && no.count === 0 ? null : no;
     }
 }
 
 // A read round with a binding supplied by the collection.
 export class For implements ImplicitlyCopyable {
-    readonly binding: Id<Binding>;
+    readonly binding: Id<Binding> | null;
     readonly view: Id<Expression>;
     readonly body: Block;
 
-    constructor(binding: Id<Binding>, view: Id<Expression>, body: Block) {
+    constructor(binding: Id<Binding> | null, view: Id<Expression>, body: Block) {
         this.binding = binding;
         this.view = view;
         this.body = body;
@@ -118,7 +127,7 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-class Jump implements ImplicitlyCopyable {
+export class Jump implements ImplicitlyCopyable {
     readonly text: string;
 
     constructor(text: string) {
@@ -128,8 +137,6 @@ class Jump implements ImplicitlyCopyable {
         return this.text === other.text;
     }
 }
-
-export type { Jump };
 
 // Both belong to the innermost loop. Mojo has no labels.
 export const jumpBreak = new Jump("break");
@@ -200,6 +207,7 @@ export type Statement =
     | Destructure
     | Inferred
     | Evaluate
+    | Stop
     | Variable
     | Assign
     | Return

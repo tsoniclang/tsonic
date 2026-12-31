@@ -4,7 +4,20 @@ namespace Tsonic.Runtime;
 
 internal static class Number
 {
-    internal static T Read<T>(T value) where T : struct => value;
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal static T Truncate<T>(double value, uint site)
+        where T : struct, IBinaryInteger<T>, IMinMaxValue<T>
+    {
+        double n = System.Math.Truncate(value);
+        double lower = double.CreateChecked(T.MinValue);
+        // An exclusive power of two stays exact even when the largest integer rounds up.
+        double upper = lower < 0 ? -lower : double.CreateChecked(T.MaxValue) + 1.0;
+        if (!(lower <= n && n < upper))
+        {
+            throw Fault.At(site, Messages.ConversionRange);
+        }
+        return T.CreateTruncating(n);
+    }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static T Divide<T>(T value, T divisor, bool remainder, uint site)
@@ -22,6 +35,24 @@ internal static class Number
     }
 
     internal static T Power<T>(T value, uint exponent) where T : struct, IBinaryInteger<T>
+    {
+        T result = T.One;
+        while (exponent != 0)
+        {
+            if ((exponent & 1) != 0)
+            {
+                result = result * value;
+            }
+            exponent >>= 1;
+            if (exponent != 0)
+            {
+                value = value * value;
+            }
+        }
+        return result;
+    }
+
+    internal static T WrappingPower<T>(T value, uint exponent) where T : struct, IBinaryInteger<T>
     {
         T result = T.One;
         while (exponent != 0)

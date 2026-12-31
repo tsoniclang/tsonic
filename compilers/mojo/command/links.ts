@@ -102,7 +102,10 @@ function classes(
     }
     let linked = new Set<string>();
     for (let i: uint32 = 0; i < order.types.count(); i += 1) {
-        const layout = program.classLayout(new Id<TypeRow>(order.types.at(i)));
+        if (order.types.at(i) === 0) {
+            continue;
+        }
+        const layout = program.classLayout(new Id<TypeRow>(i));
         if (layout === null) {
             continue;
         }
@@ -111,29 +114,39 @@ function classes(
             continue;
         }
         const row = reader.handles[declarations[id]];
-        const item = new ExternalType(program, id, layout);
+        const item = new ExternalType(program, options.links, id, layout);
         const struct: borrow<DocStruct | null> = structOf(reader.documents[row.module], row.name);
         if (struct === null) {
-            return output.refuseAt(
-                item.instance,
-                item.source,
-                item.start,
-                code,
-                `${row.module} has no struct ${row.name}`,
-            );
+            output.refuseAt(item.instance, item.source, item.start, code, `${row.module} has no struct ${row.name}`);
+            return;
         }
-        if (struct.parameters.len() !== item.parameters) {
-            const reason = `${row.name} needs ${item.parameters} type parameter(s), found ${struct.parameters.len()}`;
-            return output.refuseAt(item.instance, item.source, item.start, code, reason);
+        const afterRead: uint32 = item.origins.reads ? item.parameters + 1 : item.parameters;
+        const count: uint32 = item.origins.changes ? afterRead + 1 : afterRead;
+        if (struct.parameters.len() !== count) {
+            const reason = `${row.name} needs ${count} parameter(s) including origins, found ${struct.parameters.len()}`;
+            output.refuseAt(item.instance, item.source, item.start, code, reason);
+            return;
+        }
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const bound = struct.parameters[j].bound;
+            const expected = j < item.parameters ? "" : j < afterRead ? "ImmOrigin" : "MutOrigin";
+            if (expected === "" ? bound === "ImmOrigin" || bound === "MutOrigin" : bound !== expected) {
+                const need = expected === "" ? "a type or value" : expected;
+                const reason = `${row.name} parameter ${j + 1} needs ${need}, found ${bound}`;
+                output.refuseAt(item.instance, item.source, item.start, code, reason);
+                return;
+            }
         }
         if (item.identity && !struct.identifiable) {
-            return output.refuseAt(item.instance, item.source, item.start, code, `${row.name} requires Identifiable`);
+            output.refuseAt(item.instance, item.source, item.start, code, `${row.name} requires Identifiable`);
+            return;
         }
         for (let j: uint32 = 0; j < rowCount(item.fields); j += 1) {
             const field = rowAt(item.fields, j);
             const problem = fieldProblem(struct, item.receiver, field.name, field.type);
             if (problem !== null) {
-                return output.refuseAt(item.instance, item.source, field.start, code, problem);
+                output.refuseAt(item.instance, item.source, field.start, code, problem);
+                return;
             }
         }
         if (linked.insert(id)) {
@@ -184,7 +197,7 @@ export function supplied(
             parameters(options, row, key.position);
             continue;
         }
-        const site = new ExternalSite(program, external);
+        const site = new ExternalSite(program, options.links, external);
         const contract = declaration(site, row, external.rules.effects.needsExecutor);
         const match = implement(contract, reader.documents[row.module], row);
         if (is<string>(match)) {
@@ -209,7 +222,7 @@ export function link(
     let archives: string[] = [];
     let included = new Set<string>();
     for (let i: uint32 = 0; i < order.providers.count(); i += 1) {
-        const use = rowAt(order.selection.demand, order.providers.at(i));
+        const use = rowAt(order.selection.facts.demand, order.providers.at(i));
         const at = siteOf(program, use.origin);
         const key = use.subject;
         if (!is<Id<ExternalKey>>(key)) {

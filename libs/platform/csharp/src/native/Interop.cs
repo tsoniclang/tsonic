@@ -11,5 +11,5 @@ public sealed class Handle : Owner
     private object? reference;
     internal Handle(object value) => reference = value ?? throw new ArgumentNullException(nameof(value));
     public Handle clone() => new(reference ?? throw new ObjectDisposedException(nameof(Handle)));
-    public override void Dispose() => reference = null;
+    public void Dispose() => reference = null;
 }

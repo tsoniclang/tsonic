@@ -1,3 +1,15 @@
+import {
+    BodyStamps,
+    Complete,
+    Enter,
+    Handoff,
+    Invoke,
+    Leave,
+    type StatementRef,
+} from "../../src/core/bodies/structure.js";
+import { Child } from "../../src/core/bodies/links.js";
+import { CallPoints, Call as Invocation } from "../../src/core/bodies/expressions.js";
+import { Evaluate, Sequence } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Table } from "../../src/base/identity/table.js";
@@ -60,10 +72,33 @@ const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
 
 // Only the reached targets and the ownership edges enter these two graphs.
 // The ordinary call fixtures in machine.tsonic.ts cover the operand layouts.
-function operation(rows: mut<ProgramRows>, signature: CallSignature, target: Target, name: string): void {
-    let builder = new Builder();
+function operation(
+    stamps: mut<BodyStamps>,
+    rows: mut<ProgramRows>,
+    signature: CallSignature,
+    target: Target,
+    name: string,
+): void {
+    let builder = new Builder(stamps.next());
+    const root = builder.statement(here);
+    const enter = builder.point(new Enter());
+    const use = builder.statement(here);
+    const expression = builder.expression(here, signature.result);
+    const handoff = builder.point(new Handoff());
+    const invoke = builder.point(new Invoke());
     let ops = new IdList<OperationRow>();
-    builder.append(ops, here, new Call(null, target, new Run<Taken, BodyPool>(0, 0)));
+    builder.append(ops, here, new Call(null, target, new Run<Taken, BodyPool>(0, 0)), invoke);
+    builder.endExpression(
+        expression,
+        new Invocation<Child, Target>(target, null, null, createList<Child>(), new CallPoints(handoff, invoke, null)),
+    );
+    const child = new Child(expression, ownedPassing, builder.point(new Complete()), null, null);
+    builder.endStatement(use, new Evaluate<Child>(child));
+    let children = createList<StatementRef>();
+    appendRow(children, use);
+    const scope = builder.scopeRef(builder.root);
+    const leave = builder.point(new Leave());
+    builder.endStatement(root, new Sequence(scope, move(children), enter, leave));
     const block = builder.rows.block(ops);
     const body = move(builder).finish(block, null);
     let facts = new Facts(neverFails);
@@ -82,7 +117,7 @@ function operation(rows: mut<ProgramRows>, signature: CallSignature, target: Tar
     );
 }
 
-function hook(rows: mut<ProgramRows>, signature: CallSignature, item: TypeId): void {
+function hook(stamps: mut<BodyStamps>, rows: mut<ProgramRows>, signature: CallSignature, item: TypeId): void {
     const source = new Definition(here, home, "tick");
     const effects = new OperationRule(
         new Failures(false, false, false),
@@ -94,7 +129,7 @@ function hook(rows: mut<ProgramRows>, signature: CallSignature, item: TypeId): v
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("tick", true, effects, null, move(inputs));
     rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
-    operation(rows, signature, new Id<ExternalKey>(0), "close");
+    operation(stamps, rows, signature, new Id<ExternalKey>(0), "close");
     rows.addCleanup(new Cleanup(item, new Id<InstanceKey>(1), new Run<CleanupPart, ProgramPool>(0, 0)));
     rows.addEvidence(item, false, false);
 }
@@ -137,11 +172,12 @@ function fixture(action: string): Program {
         ownedPassing,
         types.ownedBinding(),
     );
+    let stamps = new BodyStamps();
     let rows = new ProgramRows();
     rows.modules.append(new Module("demo", "main", "main.ts"));
     const target = call(types, rows, item, action);
-    operation(rows, signature, target, "run");
-    hook(rows, signature, item);
+    operation(stamps, rows, signature, target, "run");
+    hook(stamps, rows, signature, item);
     rows.entries.add(new Entry(home, "run", new Id<InstanceKey>(0), here));
     rows.addLibraryRoot(home);
     let sites = new Table<Node, Site>();

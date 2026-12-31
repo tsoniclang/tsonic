@@ -2,10 +2,9 @@ import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { addLaunch, freshJobTests, workerTests } from "./jobs.mjs";
 import { addExecutor } from "./executor.mjs";
-import { platformContracts } from "./platform-contracts.mjs";
+import { nativeAddressInputs, platformContracts } from "./platform-contracts.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { stateFacts } from "../../../bootstrap/statements.mjs";
 import { suspensionTests } from "./suspension.mjs";
 import { jobTests } from "./suspension.mjs";
 import { compileClient, inlineDeclarations } from "../build.mjs";
@@ -19,8 +18,10 @@ test("a clone of a described owner calls the declared operation", async () => {
     const rows = await readFileOfCases(new URL("../../cases/corpus/", import.meta.url), "modules/classes/interfaces");
     const example = rows.find(row => row.name === "modules/classes/interfaces:copied");
     const result = api.checkSource(build(api, projectOf(example.content)));
-    assert.ok(result.program, JSON.stringify(result.diagnostics));
-    const links = range(api.externalCount(result.program)).map(index => api.externalLink(result.program, index));
+    assert.ok(result.assembly?.program, JSON.stringify(result.diagnostics));
+    const links = range(api.externalCount(result.assembly?.program)).map(index =>
+        api.externalLink(result.assembly?.program, index),
+    );
     assert.equal(links.filter(link => link === "B.clone").length, 1);
 });
 
@@ -36,9 +37,11 @@ function compile(
         reason = null,
         linux = null,
         extra = null,
+        assembly = false,
         publicNative = false,
         executor = false,
         launch = false,
+        worker = true,
     },
 ) {
     const project = api.createProject(false);
@@ -50,9 +53,9 @@ function compile(
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, named)));
     if (executor) {
-        addExecutor(api, project);
+        addExecutor(api, project, worker);
     } else if (launch) {
-        addLaunch(api, project);
+        addLaunch(api, project, worker);
     }
     api.addRoot(project, "app", "entry.ts");
     if (publicNative) {
@@ -72,7 +75,7 @@ function compile(
             [...result.diagnostics].map(row => row.code),
             refused,
         );
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         if (reason !== null) {
             assert.equal([...result.diagnostics][0].reason, reason);
         }
@@ -82,9 +85,38 @@ function compile(
         [...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]),
         [],
     );
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
-    return result.program;
+    assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.limit]));
+    return assembly ? result.assembly : result.assembly?.program;
 }
+
+test("local retirement selects the owning executor per written argument and never starts a worker", () => {
+    const native = `export declare function wait():void;
+        export declare class Lease {
+            keep(this: owned<Lease>, key: int32, action: owned<once<() => void>>): void;
+        }`;
+    const prefix = 'import { Lease, wait } from "./native.ts"; ';
+    function retirement(executor, body, extra = "") {
+        const action = { executor, accepts: executor === "owner" ? "native" : "no", keeps: true, calls: ["later"] };
+        const named = [
+            { name: "wait", id: "wait", facts: { ...whole, executor: "caller" } },
+            { name: "Lease", id: "lease", facts: { category: "owner", release: "platform" } },
+            { name: "Lease.keep", id: "keep", facts: { ...whole, inputs: [{}, action] } },
+        ];
+        const entry =
+            prefix +
+            `export function run(a: owned<Lease>, b: owned<Lease>${extra}): void {
+            move(a).keep(1, () => {});
+            move(b).keep(2, ${body});
+        }`;
+        return api.retirement(compile(entry, { native, named, executor: true, assembly: true }));
+    }
+    assert.equal(retirement("owner", "() => wait()"), "PO");
+    assert.equal(retirement("owner", "() => {}"), "PP");
+    assert.equal(retirement("none", "() => {}"), "PP");
+    assert.match(retirement("none", "() => wait()"), /needs an executor/);
+    assert.match(retirement("none", '(): void => { throw new Error("end"); }'), /can fail.*executor/);
+    assert.match(retirement("owner", "move(action)", ", action: owned<once<() => void>>"), /unknown supplier/);
+});
 
 test("a mutable slice lends elements on each exit while a list can be replaced", () => {
     function writes(type, fails, input, refused = []) {
@@ -877,81 +909,7 @@ test("the pointer cast changes only the Plain element on the same address type",
     }
 });
 
-test("a native reader offers a loan or the exact raw address at the same input", () => {
-    function choose(expression) {
-        const project = api.createProject(false);
-        api.limitSource(project, 4, 100000, 10000, 100);
-        api.limitAnalysis(project, 128, 1000000, 100);
-        api.limitEvaluation(project, 1000, 64, 10000);
-        const entry = `import { Address } from "./native.ts";
-            import { bind, Record } from "sys";
-            export function run(p: Address<uint64>, r: Record): void { ${expression}; }`;
-        api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
-        api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
-        api.addModule(project, "app", "entry.ts", Buffer.from(entry));
-        api.addRoot(project, "app", "entry.ts");
-        const text =
-            "export declare class Address<T extends Plain> implements Copy { cast<U extends Plain>(): Address<U>; }";
-        const types = [{ takes: "any" }];
-        api.addModule(
-            project,
-            "app",
-            "native.ts",
-            Buffer.from(
-                inlineDeclarations(text, [
-                    {
-                        name: "Address",
-                        id: "p",
-                        facts: {
-                            runtime: "pointer.Pointer",
-                            category: "handle",
-                            identity: true,
-                            types: [{ takes: "any", storage: "absent" }],
-                        },
-                    },
-                    {
-                        name: "Address.cast",
-                        id: "c",
-                        facts: { ...whole, reenters: false, runtime: "pointer.cast", types, receiver: {}, inputs: [] },
-                    },
-                ]),
-            ),
-        );
-        api.mapModule(project, "app", "sys", "system", "m");
-        api.describeModule(project, "system", "m", "sys", "1");
-        api.referSource(project, "Local", "app", "native.ts", "Address");
-        api.declareType(project, "r", "Record", "sockaddr", "export declare class Record implements Copy, Plain");
-        api.stateFact(project, "r", "whole", 0, "category", "value");
-        api.declareMember(project, "r.family", "family", "family: uint16;");
-        for (const [id, type] of [
-            ["loan", "Record"],
-            ["raw", "Local<Record>"],
-        ]) {
-            api.declareItem(project, id, "bind", "bind", "export declare function bind(value: " + type + "): void;");
-            stateFacts(api, project, id, {
-                ...whole,
-                reenters: false,
-                requires: { text: "Supply a live record." },
-                inputs: [{ escapes: "no" }],
-            });
-        }
-        const result = api.checkSource(project);
-        assert.equal(result.issue, null);
-        return result;
-    }
-    for (const arg of ["r", "p.cast<Record>()"]) {
-        const accepted = choose("unsafe(() => bind(" + arg + "))");
-        assert.ok(accepted.program, JSON.stringify(accepted.diagnostics));
-        assert.deepEqual(
-            choose("bind(" + arg + ")").diagnostics.map(row => row.code),
-            ["UNSAFE01"],
-        );
-    }
-    assert.deepEqual(
-        choose("unsafe(() => bind(p))").diagnostics.map(row => row.code),
-        ["CALL03"],
-    );
-});
+nativeAddressInputs(() => api, whole);
 
 test("machine pointer members bind the receiver element and require the caller proof", () => {
     const native = `export declare class Address<T extends Plain> implements Copy {

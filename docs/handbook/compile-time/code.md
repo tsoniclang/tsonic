@@ -139,7 +139,7 @@ const price = code<() => int32>({ text: "() => 50", types: [] });
 Nor can the text ask for another `code`, `comptime` or `ast` operation. Do that calculation when building the text.
 
 ```ts {file="inside.ts" refused="CODE04"}
-import { code } from "lang:comptime";
+import { code, comptime } from "lang:comptime";
 
 export function quote(): int32 {
     const read = code<() => int32>({

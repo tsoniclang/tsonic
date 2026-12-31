@@ -10,7 +10,7 @@ import { Spellings } from "./packages/identity";
 // LLD 11 §4. The signature decoder distinguishes the class parameters
 // T0, T1 ... from method parameters. A result may contain several of them.
 function delivered(type: Type, pending: mut<Set<string>>): void {
-    if (type.parameter) {
+    if (type.parameter()) {
         pending.insert(type.name);
     }
     for (const part of type.args) {
@@ -47,7 +47,7 @@ function contents(item: mut<Item>, source: Assembly, row: uint32, arity: uint32)
     }
 }
 
-export function head(source: Assembly, path: string, names: Spellings): Item {
+export function head(source: Assembly, path: string, names: Spellings, ownership: string): Item {
     let item = new Item(new Link(source.id, path, "", 0));
     item.id = source.id + "::" + path;
     item.type = true;
@@ -66,6 +66,7 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
     item.text = "export declare class " + local + suffix + " implements Copy";
     const row = source.members.names.get(path) ?? 0;
     contents(item, source, row, arity);
+    item.link.result = ownership;
     if (source.project && providerOwner(source.doc, row)) {
         item.text = "export declare class " + local + suffix;
         item.whole("category", "owner");

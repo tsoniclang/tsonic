@@ -11,6 +11,7 @@ import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import type { Records } from "./records.js";
 import type { Ledger } from "./access.js";
 import type { Lending, SupportId } from "../state/supports.js";
 
@@ -43,6 +44,11 @@ export class Endings {
     }
 
     done(this: mut<Endings>): void {
+        design();
+    }
+
+    /** [lld] A completed inner scope or an earlier duty in this scope, excluding the pending return. */
+    past(records: Records, slot: SlotId): boolean {
         design();
     }
 

@@ -1,29 +1,62 @@
 import { design } from "../../design.js";
-import { MachineUnit } from "../tree/expression.js";
+import { MachineUnit, type View, type OptionalElement } from "../tree/expression.js";
 import { type Symbols } from "./types.js";
+import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
-import { type Expression, Invoke, type Operand, Reference } from "../tree/expression.js";
+import { type Expression, Invoke, type Operand, Reference, type Binary, type Cast } from "../tree/expression.js";
 
-export function operand(symbols: Symbols, value: Operand): string {
+/** [lld] Constants have no containing routine. A Child operand always has one. */
+export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
     design();
 }
 
-export function projection(symbols: Symbols, base: string, value: Reference): string {
+export function projection(symbols: Symbols, row: Routine | null, base: string, value: Reference): string {
     design();
 }
 
-export function invocation(symbols: Symbols, value: Invoke, entry: string): string {
+export function invocation(symbols: Symbols, row: Routine, value: Invoke, entry: string): string {
     design();
 }
 
-export function machine(symbols: Symbols, value: MachineUnit, site: string, kept: boolean): string {
+export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site: string, kept: boolean): string {
     design();
 }
 
-export function expression(symbols: Symbols, value: Expression, site: string): string {
+/** [lld] Render composed native operands by index in the supplied routine, parenthesizing by precedence and associativity. A closure environment is nested in M0. Qualify its type for both initialization and the Binding policy in a method emitted on its receiver struct. */
+export function expression(symbols: Symbols, row: Routine, value: Expression, site: string): string {
     design();
 }
 
 export function tagged(type: Type, armIndex: uint32, value: string): string {
+    design();
+}
+
+/** [lld] Print an operand from the native routine with its own fault site. */
+export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
+    design();
+}
+
+/** [lld] Print a view binding using a borrowed range, a stored loan or a transferred record according to the selected storage. */
+function viewBinding(symbols: Symbols, value: View): string {
+    design();
+}
+
+/** [lld] Pop or take the selected element once and encode presence with the supplied arm tag. Keep the empty list unchanged. For a single representation such as never[] popped as null, return the element directly when present and default on empty. Only a tagged result has a payload field. */
+function optionalElement(symbols: Symbols, value: OptionalElement): string {
+    design();
+}
+
+/** [lld] Omit a redundant conversion on a native floating sign. Pass the enclosing unchecked context only through compatible modular operations. Preserve its original parentheses, conversions and source site. Other operands use the normal printer. */
+function arithmeticOperand(symbols: Symbols, row: Routine, value: Operand, wrapped: boolean): string {
+    design();
+}
+
+/** [lld] Use unchecked only when the Binary requires it. Adjacent modular calculations can share it. A required cast alone never makes an operation modular. In a nested binary keep the parentheses and any explicit narrowing cast. Small floating operations retain their individual rounding. */
+function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean): string {
+    design();
+}
+
+/** [lld] Cast at the original operand. Apply unchecked only for a modular Cast lacking an enclosing unchecked scope. Never infer modular behavior from the width or sign. A trapping numeric conversion still uses its selected helper and site. */
+function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string, wrapped: boolean): string {
     design();
 }

@@ -1,54 +1,6 @@
-reader/packages/memory/src/index.rs	arrayMemory	pub unsafe fn arrayMemory<T, const N: usize>(_count: u32, _kind: u8) -> [T; N] {
-reader/packages/memory/src/index.rs	arrayMemory	unsafe { MaybeUninit::<[T; N]>::zeroed().assume_init() }
-reader/packages/memory/src/index.rs	fill_plain_without_copy	assert!(unsafe { arrayMemory::<u32, 0>(0, 0) }.is_empty());
-reader/packages/memory/src/index.rs	fill_plain_without_copy	assert!(unsafe { listMemory::<u8>(0, 1) }.unwrap().is_empty());
-reader/packages/memory/src/index.rs	fill_plain_without_copy	let mut bytes = unsafe { arrayMemory::<u8, 2>(2, 1) };
-reader/packages/memory/src/index.rs	fill_plain_without_copy	let mut list = unsafe { listMemory::<Pair>(2, 0) }.unwrap();
-reader/packages/memory/src/index.rs	listMemory	pub unsafe fn listMemory<T>(count: u32, _kind: u8) -> Result<Vec<T>, Failure> {
-reader/packages/memory/src/index.rs	listMemory	unsafe {
-reader/packages/pointers/src/index.rs	Pointer	pub struct Pointer<T>(*mut T);
-reader/packages/pointers/src/index.rs	copyPrefix	pub unsafe fn copyPrefix<T>(target: Pointer<T>, source: Pointer<T>, count: u32) {
-reader/packages/pointers/src/index.rs	copyPrefix	unsafe { source.0.copy_to_nonoverlapping(target.0, count as usize) };
-reader/packages/pointers/src/index.rs	freeBlock	pub unsafe fn freeBlock<T>(first: Pointer<T>, count: u32) {
-reader/packages/pointers/src/index.rs	freeBlock	unsafe { dealloc(first.0.cast(), layout) };
-reader/packages/pointers/src/index.rs	heapAllocate	let block = unsafe { alloc(layout) };
-reader/packages/pointers/src/index.rs	interior_offset	unsafe {
-reader/packages/pointers/src/index.rs	move_prefix_and_free_original_size	unsafe {
-reader/packages/pointers/src/index.rs	offset	Self(unsafe { self.0.offset(delta as isize) })
-reader/packages/pointers/src/index.rs	offset	pub unsafe fn offset(self, delta: i64) -> Self {
-reader/packages/pointers/src/index.rs	read	pub unsafe fn read(self) -> T { unsafe { self.0.read() } }
-reader/packages/pointers/src/index.rs	view	pub unsafe fn view<'a, T>(first: Pointer<T>, count: u32) -> &'a [T] {
-reader/packages/pointers/src/index.rs	view	unsafe { std::slice::from_raw_parts(first.0, count as usize) }
-reader/packages/pointers/src/index.rs	write	pub unsafe fn write(self, value: T) { unsafe { self.0.write(value) } }
 test/command/command.test.mjs	render	#[doc(hidden)] #[unsafe(export_name="occupied")] fn private() {}
 test/command/command.test.mjs	render	#[unsafe(no_mangle)] pub extern "C" fn exposed() {}
 test/command/manifest.test.mjs	inspectionProject	const source = "/// # Safety\n/// Call on the main thread.\npub unsafe fn restricted() {}";
-test/output/generators.test.mjs	main	let mut stream = unsafe { library::values(1000).transfer() };
-test/output/generators.test.mjs	main	let mut xs = unsafe { library::outer(4).transfer() };
-test/output/lending.test.mjs	run	/let (dest\d+) = [^;]*&raw mut[^;]*;\s*let (incoming\d+) = [^;]+;[\s\S]*\1\)\.read\(\)[\s\S]*\1[^;]*\.write\(\2\)/,
-test/output/storage.test.mjs	list	/pub enum View_\d+_Read \{ Object\(\*const dyn View_\d+\), Slice\(\*const \[tsonic_runtime::Text\]\)/,
-test/output/storage.test.mjs	run	`let task = unsafe { library::run()?.transfer() };
-test/output/waits.test.mjs	main	let task = ${arrow ? "unsafe { parent.transfer() }" : "parent"};
-test/output/waits.test.mjs	main	let task = unsafe { library::later().transfer() };
-test/output/waits.test.mjs	main	let task = unsafe { library::run().transfer() };
 test/reader/libraries.test.mjs	checked	pub unsafe fn checked(_x: i32) {}
 test/reader/libraries.test.mjs	missing	pub unsafe fn missing() {}
 test/reader/libraries.test.mjs	wrong	pub fn wrong(_x: *const i32) {}
-test/support/boundary/native.rs	Action	type Action = Function<unsafe fn(*mut ()) -> Result<(), Failure>>;
-test/support/boundary/native.rs	Consumer	type Consumer = Function<unsafe fn(*mut (), i32, Action) -> Result<(), Failure>>;
-test/support/boundary/native.rs	Forward	type Forward = Function<unsafe fn(*mut (), Action) -> Result<(), Failure>>;
-test/support/boundary/native.rs	Later	type Later = Function<unsafe fn(*mut ()) -> Result<Text, Failure>>;
-test/support/boundary/native.rs	Nested	type Nested = Function<unsafe fn(*mut (), *const Action) -> Result<Forward, Failure>>;
-test/support/boundary/native.rs	consume	fn consume(_: *mut (), action: Action) -> Result<(), Failure> {
-test/support/boundary/native.rs	consumer	unsafe { Function::plain(&Code { call: recorded, release: nothing }) }
-test/support/boundary/native.rs	delayed	run(unsafe { &*at.cast::<Action>() })?;
-test/support/boundary/native.rs	delayed	unsafe fn delayed(at: *mut ()) -> Result<Text, Failure> {
-test/support/boundary/native.rs	first_call	run(unsafe { &*action })?;
-test/support/boundary/native.rs	first_call	unsafe fn first_call(_: *mut (), action: *const Action) -> Result<Forward, Failure> {
-test/support/boundary/native.rs	forward	unsafe { Function::plain(&Code { call: consume, release: nothing }) }
-test/support/boundary/native.rs	later_call	unsafe { Function::owned(action, &Code { call: delayed, release: free::<Action> }) }
-test/support/boundary/native.rs	nested	unsafe { Function::plain(&Code { call: first_call, release: nothing }) }
-test/support/boundary/native.rs	recorded	fn recorded(at: *mut (), n: i32, action: Action) -> Result<(), Failure> {
-test/support/boundary/native.rs	run	unsafe { (action.call())(action.environment()) }
-test/support/emission.mjs	input	return "unsafe { tsonic_runtime::Borrowed::bind(" + inner + ") }";
-test/support/emission.mjs	invocation	const handle = entry.task ? "unsafe { " + task + ".transfer() }" : task;

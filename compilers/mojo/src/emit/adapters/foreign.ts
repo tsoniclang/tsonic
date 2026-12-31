@@ -1,11 +1,23 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { boundReceiver } from "@source/external";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeFromnative } from "../../runtime/catalog.js";
+import { archiveCall } from "./archive.js";
+import { callerExecutor } from "./driver.js";
+import { receiverEntry } from "./entry.js";
+import { runtimeExpression } from "./runtime.js";
+import { boundedWorker } from "./worker.js";
+import { invoke, invoke1, invoke2, method0, reference, typeValue } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import { heldRead, holding } from "../frame/held.js";
+import type { Link } from "../frame/link.js";
+import { holdsExecutor } from "../types/callbacks.js";
+import { valueType } from "../types/typing.js";
+import { nativeCount, numberKind } from "../../layout/shape.js";
 import {
     ArchiveLink,
     convertInt,
@@ -14,39 +26,17 @@ import {
     convertUInt,
     RuntimeLink,
 } from "../../selection/links.js";
-import { Binding } from "../../tree/binding.js";
-import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
+import { Invoke, Member, Specialize } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicStringSpan, intrinsicUInt } from "../../tree/intrinsic.js";
-import { Handler, Protect, Raise, type Statement } from "../../tree/statement.js";
-import { nativeCount, numberKind } from "../../layout/shape.js";
-import { CountName, type Type } from "../../tree/type.js";
-import { runtimeCall2 } from "./apply.js";
-import {
-    type ExpressionId,
-    invoke,
-    invoke1,
-    invoke2,
-    method0,
-    reference,
-    take,
-    typeValue,
-} from "../frame/expression.js";
-import { heldRead, holding, literal } from "../frame/frame.js";
-import type { Link } from "../frame/link.js";
-import { borrowsExecutor } from "../types/callbacks.js";
-import { valueType } from "../types/typing.js";
-
-import { callerExecutor } from "./driver.js";
-import { receiverEntry } from "./entry.js";
-import { boundedWorker } from "./worker.js";
-import { archiveCall } from "./archive.js";
-import { runtimeExpression } from "./runtime.js";
+import { CountName } from "../../tree/type.js";
+import type { Type } from "../../tree/type.js";
 
 // `Int(value)`, or the value itself.
 export function converted(link: mut<Link>, conversion: uint32, value: ExpressionId, type: TypeId): ExpressionId {
     if (conversion === convertNothing) {
         // A literal has a type of its own in Mojo, with which another overload could fit.
-        if (!literal(link.tree, value) || numeric(link.program.types.kind(type)) === null) {
+        if (!link.tree.form(value).literal || numeric(link.program.types.kind(type)) === null) {
             return value;
         }
         const own = valueType(link, type);
@@ -91,14 +81,14 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     }
     const types = parameters.count() === 0 ? null : link.tree.types.run(parameters);
     if (object !== null) {
-        return link.tree.expressions.add(new Member(object, row.name, types));
+        return link.tree.addExpression(new Member(object, row.name, types));
     }
     const binding = link.library(row.module, owner ?? row.name);
     if (owner === null && types !== null) {
-        return link.tree.expressions.add(new Specialize(binding, types));
+        return link.tree.addExpression(new Specialize(binding, types));
     }
     const callee = reference(link.tree, binding);
-    return owner === null ? callee : link.tree.expressions.add(new Member(callee, row.name, types));
+    return owner === null ? callee : link.tree.addExpression(new Member(callee, row.name, types));
 }
 
 // A native operation and its synchronous inputs have independent executor demands.
@@ -145,12 +135,13 @@ function calling(
         } else {
             const binding = link.common(edge);
             const wrap = reference(link.tree, binding);
-            if (borrowsExecutor(link, type, input.content.owned())) {
+            const owned = input.content.owned();
+            if (holdsExecutor(link, type, owned)) {
                 if (caller === null) {
-                    throw new Error("A synchronous callback needs its caller's executor");
+                    throw new Error("A function input needs the executor of its caller");
                 }
-                const loan = holding(link, caller, heldRead);
-                inputs.append(invoke2(link.tree, wrap, value, loan));
+                const given = owned ? method0(link.tree, caller, "retained") : holding(link, caller, heldRead);
+                inputs.append(invoke2(link.tree, wrap, value, given));
             } else {
                 inputs.append(invoke1(link.tree, wrap, value));
             }
@@ -165,7 +156,7 @@ function calling(
         return invoke(link.tree, callee, inputs);
     }
     const run = link.tree.expressions.run(inputs);
-    return link.tree.expressions.add(new Invoke(callee, run, true));
+    return link.tree.addExpression(new Invoke(callee, run, true));
 }
 
 // The closed effect alone selects the trailing executor input.
@@ -196,17 +187,4 @@ export function foreignCall(
     }
     const own = valueType(link, signature.result);
     return ofType(link, own, value);
-}
-
-// try: body, except error: raise fromnative(error^, "src/main.ts:3:5")
-export function caught(link: mut<Link>, body: IdList<Statement>, place: ExpressionId): Statement {
-    const error = link.tree.bindings.add(new Binding("error"));
-    const given = reference(link.tree, error);
-    const moved = take(link.tree, given);
-    const failure = runtimeCall2(link, runtimeFromnative, moved, place);
-    let rest = new IdList<Statement>();
-    rest.append(link.tree.addStatement(new Raise(failure)));
-    const handled = link.tree.block(rest);
-    const block = link.tree.block(body);
-    return new Protect(block, new Handler(error, handled), null);
 }

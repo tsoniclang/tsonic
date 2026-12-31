@@ -89,11 +89,11 @@ export function viewed(
             return id;
         }
         const row: TypedExpression = rows.expressions.at(source);
-        if (!Grant.argument(grant.mode, row.type, null).accepts(context, rows, row, reports)) {
+        if (!Grant.argument(grant.mode, row.type, null).accepts(context, rows, source, reports)) {
             return faulty(context, rows, value.node);
         }
         const site = context.bindings.syntax().span(value.node);
-        context.flow.exclusive(rows, source, site, reports);
+        context.flow.exclusive(context.headers.types(), rows, source, site, reports);
         result = source;
         while (parts.count() !== 0) {
             const next = parts.pop();

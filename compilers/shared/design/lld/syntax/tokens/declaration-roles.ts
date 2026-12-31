@@ -120,6 +120,5 @@ export const sequenceTypeParameters = new SequenceRole("TypeParameters");
 export const sequenceRecord = new SequenceRole("RecordType");
 export const sequenceRecordField = new SequenceRole("RecordField");
 export const sequenceEntries = new SequenceRole("ConstructorEntries");
-export const sequenceEntry = new SequenceRole("ConstructorEntry");
 export const sequenceImplements = new SequenceRole("Implements");
 export const sequenceConstructorTarget = new SequenceRole("ConstructorTarget");

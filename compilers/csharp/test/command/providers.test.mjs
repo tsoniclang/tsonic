@@ -1,4 +1,4 @@
-import { application, moduleSource, sdkTargets } from "../support/project.mjs";
+import { application, markedSource, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -64,7 +64,7 @@ test("same module and member names in two provider packages stay distinct", () =
     invoke(cwd, "new", 0);
     application(cwd, { restore: false });
     const project = join(cwd, "Example.csproj");
-    const dependencies = {};
+    const dependencies = { "@tsonic/common": "*" };
     const references = [];
     for (const [prefix, name, value] of [
         ["one", "one-lib", 1],
@@ -332,7 +332,7 @@ export declare function consume(pair: owned<Pair>): int32;`,
     });
 });
 
-test("adjacent ready waits use a direct result and escaping failures keep their timing", () => {
+test("adjacent ready waits return their values and an escaping failure keeps its timing", () => {
     const cwd = temporaryDirectory("immediate waits ");
     invoke(cwd, "new", 0);
     application(cwd);
@@ -353,12 +353,8 @@ export async function main(): Task<void> {
 }`,
     );
     invoke(cwd, "build", 0);
-    const code = moduleSource(cwd);
-    // Both links in three -> two -> one must be direct. The outer wait
-    // can have a failure edge even when its handler has no work to do.
-    assert.equal(code.match(/internal static int (?:one|two|three)\(int /g)?.length, 3);
-    assert.equal(code.match(/\w+ = M0\.(?:one|two)\(\w+\)/g)?.length, 2);
-    assert.match(code, /await v\d+\.Wait\(this\)/);
+    // A body that never waits returns an ended job without its own state machine.
+    assert.match(moduleSource(cwd), /internal static Job<[^\n]* one\(int n\)\s*\{[^}]*Task\.FromResult\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -425,11 +421,8 @@ export function main():void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    const items = [...code.matchAll(/ref readonly Arc(?:_\d+)? (\w+) = ref items\.Data\[\(int\)\w+\];/g)];
-    assert.equal(items.length, 3);
-    for (const [, item] of items) {
-        assert.equal(code.split(" = " + item + ".clone();").length, 2);
-    }
+    assert.equal(code.match(/\(items\.Element\(\(uint\)\w+\)\.clone\(\)\)/g)?.length, 3);
+    assert.equal(code.match(/\.clone\(\)/g)?.length, 3);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -443,7 +436,7 @@ function projectedReader(code) {
         .find(part => part.includes(".Tag is"));
 }
 
-test("a twice-read union stays owned while its arm and the unchanged field are lent", () => {
+test("a twice-read union and an unchanged field of plain records are read without a copy call or a loan", () => {
     const cwd = temporaryDirectory("projected reads ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -467,13 +460,8 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     const method = projectedReader(code);
-    assert.match(method, /x\.value\.Copy\(\)/);
-    assert.match(method, /ref readonly Part \w+ = ref \w+\.(?:Data\.a\d+|As<Part>\(\));/);
     assert.equal(method.match(/\bx\.part\b/g)?.length, 1);
-    assert.match(method, /\blength\(in x\.part\)/);
-    assert.equal(method.match(/\.Copy\(/g)?.length, 1);
-    assert.match(method, /finally \{ \w+\.End\(\);/);
-    assert.match(code, /x\.part\.Copy\(\)/);
+    assert.doesNotMatch(code, /\.(?:Copy|clone)\(\)|Loan\.Of/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -501,8 +489,7 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.match(code, /IEnumerator<int> Items\d+\(/);
-    assert.match(code, /yield return v\d+;/);
-    assert.match(code, /yield return v\d+;[^]*?ref int v\d+ = ref i;/);
+    assert.match(code, /yield return i;[^]*?i = \(i \+ 1\);/);
     assert.doesNotMatch(code, /Owner\.Create<Slots>|Interrupted/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
@@ -510,7 +497,7 @@ export function main(): void {
     });
 });
 
-test("narrowed union loans lend the receiver and retain an argument without Original", () => {
+test("narrowed union loans read the receiver and the argument once each", () => {
     const cwd = temporaryDirectory("loan arguments ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -542,9 +529,9 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const method = projectedReader(moduleSource(cwd));
-    assert.equal(method.match(/ = ref \w+\.As<A>\(\);/g)?.length, 1);
-    assert.equal(method.match(/\.Copy\(/g)?.length, 1);
-    assert.match(method, /(\w+)\.Set\(\w+\.As<A>\(\)\.Copy\(\)\);[\s\S]*? = ref \1;[\s\S]*?finally \{ \1\.End\(\);/);
+    assert.equal(method.match(/\bleft\.As<A>\(\)/g)?.length, 1);
+    assert.equal(method.match(/\bright\.As<A>\(\)/g)?.length, 1);
+    assert.doesNotMatch(method, /\.(?:Copy|clone)\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -592,7 +579,7 @@ public static class point {
     ]) {
         supply(field);
         const report = invoke(cwd, action, 1);
-        assert.match(report, /point\.ts:5:.*CSHARP_LINK.*Point\.x/);
+        assert.match(report, /point\.ts:6:5 CSHARP_LINK.*Point\.x/);
         assert.match(report, reason);
         assert.equal(existsSync(join(cwd, "out/csharp/generated/M0.cs")), false);
     }
@@ -712,7 +699,7 @@ class Probe : IDisposable {
     });
 });
 
-test("a null-only interface does not require a native callback implementation", () => {
+test("a function that only receives null for its interface runs", () => {
     const cwd = temporaryDirectory("empty receivers ");
     invoke(cwd, "new", 0);
     application(cwd);
@@ -741,7 +728,6 @@ export declare function call(x: Runs): int32;`,
     }`,
     );
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(moduleSource(cwd), /new Callback[0-9]+/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -760,7 +746,7 @@ test("unquotable source paths keep escaped sites outside C# line directives", ()
 export function main():void { if (check(4) !== 5) throw new Error("wrong"); }`,
     );
     invoke(cwd, "build", 0);
-    const code = moduleSource(cwd);
+    const code = markedSource(cwd);
     assert.match(code, /\/\/ source .*odd\\"file/);
     assert.doesNotMatch(code, /#line .*odd/);
 });

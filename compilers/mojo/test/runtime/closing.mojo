@@ -51,6 +51,9 @@ struct Call(Suspended):
         return stepends
 
     def drop(mut self, loop: Self.Executor) raises Failure:
+        if not self.base.value.there():
+            check(Bool(self.base.head.failure), "only a failed task can have no result")
+            return
         loop.ended[].append(self.index)
         _ = self.base.value.take()
 
@@ -214,9 +217,13 @@ def registered(mut loop: TestExecutor) raises Failure:
     var owner = ArcPointer(Root(True))
     var waiting = rootrights(owner, trace.copy(), notice, dropnotice, cancel)
     var value = retainroot(Task[UInt32](chain(1)), waiting^, trace.copy())
-    check(pollroot(owner, loop, step).value(), "completion of retained work")
-    endroot(owner, loop, close)
-    endroot(owner, loop, close)
+    try:
+        check(pollroot(owner, loop, step).value(), "completion of retained work")
+        endroot(owner, loop, close)
+        endroot(owner, loop, close)
+    except failure:
+        value^.release(loop, close)
+        raise failure^
     check(taketask[UInt32](value^.takeover(loop, close), loop, close) == 1, "retained outcome survives retirement")
     check(trace[] == [11, 13] and not loop.ended[], "retire the rights once without stopping")
     trace[].clear()

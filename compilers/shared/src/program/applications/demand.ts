@@ -408,7 +408,6 @@ export class Demand {
     private quote(
         this: mut<Demand>,
         headers: mut<Headers>,
-        rows: TypedRows,
         row: TypedExpression,
         call: DirectCall,
         reports: mut<Reports>,
@@ -417,10 +416,8 @@ export class Demand {
         if (quotes === null) {
             return true;
         }
-        const key = selectedKey(call.target, quotes.place);
+        const key = selectedKey(call.target, quotes);
         const site = this.asking(row.node, call);
-        let types = headers.editTypes();
-        types.quoted.keep(key.owner, key.actuals, rows.quotations, quotes);
         if (this.request(key, site, reports) === null) {
             return false;
         }
@@ -498,31 +495,34 @@ export class Demand {
     // Follows the types in the arrows of a call, because `ast(r)` can ask for each of them. An open one waits for the instance, where
     // `site` is the call that asks for it. If the arrow is written in this call, its own place is enough.
     quoted(this: mut<Demand>, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): void {
-        const first = key.quotes;
-        if (first === null || this.searches) {
+        const quotes = key.quotes;
+        if (quotes === null || this.searches) {
             return;
         }
-        const quotes = headers.types().quoted.at(first, key.owner, key.actuals);
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
-        const arrow = syntax.span(first);
-        const direct =
-            site.key().compare(arrow.key()) === 0 && site.start() <= arrow.start() && arrow.end() <= site.end();
         let output: mut<Descriptions> = editRow(this.descriptions, 0);
         for (let i: uint32 = 0; i < quotes.count; i += 1) {
-            const id = new Id<Quotation>(quotes.first.position + i);
+            const id = headers.types().quoted.at(quotes, i);
+            if (!is<Id<Quotation>>(id)) {
+                continue;
+            }
             const quotation: Quotation = headers.types().quoted.rows.at(id);
+            const written = headers.types().quoted.place(quotes, i);
+            const arrow = syntax.span(written);
+            const direct =
+                site.key().compare(arrow.key()) === 0 && site.start() <= arrow.start() && arrow.end() <= site.end();
             let list = new IdList<TypeRow>();
             headers.types().quoted.rows.collect(id, list);
-            const inputs = parameters(syntax, quotation.place);
+            const inputs = parameters(syntax, written);
             for (let position: uint32 = 0; position < list.count(); position += 1) {
                 if (headers.types().open(list.at(position))) {
                     continue;
                 }
                 const own =
                     inputs === null || position >= quotation.inputCount || position >= inputs.count
-                        ? quotation.place
-                        : syntax.child(quotation.place, inputs.first + position);
+                        ? written
+                        : syntax.child(written, inputs.first + position);
                 const place = syntax.span(own);
                 let search = new TypeSearch(bindings, direct ? new Asked(place, null) : new Asked(site, place));
                 if (!search.follow(headers, list.at(position), output, reports)) {
@@ -624,7 +624,11 @@ export class Demand {
             }
             if (is<Shown>(meaning)) {
                 const key = new DeliveryKey(rows.expressions.at(meaning.source).type, row.type);
-                if (this.deliver(headers, key, meaning.head, site, reports) === null) {
+                const head = meaning.head;
+                if (head === null && !this.symbolic) {
+                    throw new Error("Open interface conversion in a closed body");
+                }
+                if (this.deliver(headers, key, head ?? row.node, site, reports) === null) {
                     return false;
                 }
             }
@@ -647,7 +651,7 @@ export class Demand {
                     return false;
                 }
             } else if (quotes !== null) {
-                if (!this.quote(headers, rows, row, meaning, reports)) {
+                if (!this.quote(headers, row, meaning, reports)) {
                     return false;
                 }
             } else {

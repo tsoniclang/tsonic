@@ -1,3 +1,4 @@
+import { memberClaims, projectMember } from "../inputs/callee.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueLOOP03 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
@@ -22,7 +23,7 @@ import { term } from "../places/findings.js";
 import type { TypedRows } from "../rows/body.js";
 import type { ExpressionId, TypedExpression } from "../rows/expressions.js";
 import { CursorCalls } from "../rows/statements.js";
-import { Requirement, type Selected } from "../rows/targets.js";
+import type { Selected } from "../rows/targets.js";
 
 // Each bound is a distinct proof, even when two requirements have the same signature.
 class Hooks implements ImplicitlyCopyable {
@@ -37,10 +38,10 @@ class Hooks implements ImplicitlyCopyable {
     }
 
     private add(
-        context: Context,
+        context: mut<Context>,
         choices: mut<List<Callee>>,
         owner: DeclarationId,
-        head: NodeId | null,
+        head: TypeId | null,
         reports: mut<Reports>,
     ): void {
         const family = context.bindings.operatorFamily(owner, this.key);
@@ -59,11 +60,10 @@ class Hooks implements ImplicitlyCopyable {
             if (head === null) {
                 appendRow(choices, new Callee(method, this.receiver, header, null, null));
             } else {
-                const signature = context.headers.requirement(head, method);
-                if (signature === null) {
+                const bound = projectMember(context, this.receiver, head, method, reports);
+                if (bound === null) {
                     continue;
                 }
-                const bound = new Requirement(head, method, signature);
                 appendRow(
                     choices,
                     new Callee(method, this.receiver, requiredHeader(context, bound, header), head, null),
@@ -72,20 +72,20 @@ class Hooks implements ImplicitlyCopyable {
         }
     }
 
-    candidates(context: Context, reports: mut<Reports>): List<Callee> {
+    candidates(context: mut<Context>, reports: mut<Reports>): List<Callee> {
         let choices = createList<Callee>();
         const types = context.headers.types();
         const kind = types.kind(this.receiver);
         if (kind.same(kindNominal) || kind.same(kindInterface)) {
-            this.add(context, choices, types.nominalOwner(this.receiver), null, reports);
+            const owner = types.nominalOwner(this.receiver);
+            this.add(context, choices, owner, null, reports);
         } else if (kind.same(kindVariable)) {
-            const count = context.headers.claimCount(this.receiver);
-            if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(this.node))) {
-                return move(choices);
-            }
-            for (let i: uint32 = 0; i < count && !reports.stopped(); i += 1) {
-                const claim = context.headers.claim(this.receiver, i);
-                this.add(context, choices, claim.environment.owner, claim.head, reports);
+            const subject = context.declared(this.receiver);
+            const claims = memberClaims(context, subject, this.node, reports);
+            for (let i: uint32 = 0; i < claims.count() && !reports.stopped(); i += 1) {
+                const contract = claims.at(i);
+                const owner = context.headers.types().nominalOwner(contract);
+                this.add(context, choices, owner, contract, reports);
             }
         }
         return move(choices);
@@ -95,16 +95,17 @@ class Hooks implements ImplicitlyCopyable {
 function resolve(
     context: mut<Context>,
     callee: Callee,
-    node: NodeId,
+    rows: mut<TypedRows>,
     receiver: ExpressionId,
     reports: mut<Reports>,
 ): Selected | null {
+    const node = rows.expressions.at(receiver).node;
     const result = callee.select(context, node, receiver, reports);
     if (!is<PartialCall>(result)) {
         return result;
     }
     const inference = new Inference(context.headers.types(), result, new IdList<TypeRow>());
-    return inference.complete(context, node, reports);
+    return inference.complete(context, rows, node, reports);
 }
 
 function call(context: Context, rows: mut<TypedRows>, receiver: ExpressionId, target: Selected): ExpressionId {
@@ -131,12 +132,12 @@ class Pair implements ImplicitlyCopyable {
         reports: mut<Reports>,
     ): CursorCalls | null {
         const node = rows.expressions.at(source).node;
-        const first = resolve(context, this.iterate, node, source, reports);
+        const first = resolve(context, this.iterate, rows, source, reports);
         if (first === null) {
             return null;
         }
         const cursor = call(context, rows, source, first);
-        const second = resolve(context, this.next, node, cursor, reports);
+        const second = resolve(context, this.next, rows, cursor, reports);
         if (second === null) {
             return null;
         }
@@ -166,7 +167,7 @@ function select(context: mut<Context>, rows: mut<TypedRows>, source: ExpressionI
     for (let i: uint32 = 0; i < rowCount(constructors) && !reports.stopped(); i += 1) {
         const make = rowAt(constructors, i);
         const trial = new Attempt(context, rows, reports);
-        const target = resolve(context, make, node, source, reports);
+        const target = resolve(context, make, rows, source, reports);
         if (!trial.discard(context, rows, reports) || target === null) {
             continue;
         }

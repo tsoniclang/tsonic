@@ -9,9 +9,14 @@ import { build } from "../current.mjs";
 import { projectOf } from "../read.mjs";
 import { calledCases } from "../runner.mjs";
 import { checkBodyForms } from "../../program/bodies.mjs";
-import { checkCatalog, definitions } from "./definitions.mjs";
+import { checkCatalog, checkingForms, definitions } from "./definitions.mjs";
 
 export function checkForms(cases) {
+    // The check looks at all cases together, so only the first part of a divided run does it.
+    const share = process.env.TSONIC_CASE_PART;
+    if (share && !share.startsWith("1/")) {
+        return "The first part checks the forms.";
+    }
     const input = JSON.stringify(cases.map(row => row.name));
     return execFileSync(process.execPath, [fileURLToPath(import.meta.url)], {
         cwd: fileURLToPath(new URL("../../../", import.meta.url)),
@@ -21,10 +26,16 @@ export function checkForms(cases) {
     }).trim();
 }
 
-function namesFor(api, content, names) {
+function namesFor(api, content, names, unseen = null) {
     const project = projectOf(content);
-    const { program, diagnostics } = api.checkSource(build(api, project));
+    const { assembly, diagnostics } = api.checkSource(build(api, project));
+    const program = assembly?.program ?? null;
     assert.ok(program, JSON.stringify(diagnostics));
+    if (unseen?.size) {
+        for (const name of api.forms(api.tableTypes(program))) {
+            unseen.delete(name);
+        }
+    }
     const [instance, module] = project.roots[0];
     const root = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
     const entries = api.programEntries(program),
@@ -59,7 +70,7 @@ function controls(api, required) {
     };
     const closed = namesFor(api, computed, ["run"]);
     assert.ok(closed.has("Kind/kindArray") && !closed.has("Kind/kindStaticValue"));
-    const { program } = api.checkSource(build(api, projectOf(computed)));
+    const program = api.checkSource(build(api, projectOf(computed))).assembly?.program ?? null;
     assert.throws(() => api.observeOpenSize(program), /Open type in a closed body/);
     const seen = namesFor(
         api,
@@ -114,12 +125,14 @@ async function check(names) {
     const api = await compileClient(client, { roots: ["src/index.ts", "test/cases/evidence/reached.tsonic.ts"] });
     controls(api, required);
     const seen = new Set();
+    const unseen = new Set(checkingForms);
     for (const { name, content } of cases) {
         try {
             for (const form of namesFor(
                 api,
                 content,
                 content.calls.map(call => call.call),
+                name.startsWith("generics/") ? unseen : null,
             )) {
                 seen.add(form);
             }
@@ -127,6 +140,9 @@ async function check(names) {
             throw new Error("Cannot observe " + name, { cause });
         }
     }
+    // The real programs must exercise each form before selection. A leak
+    // into any closed value is still an unexpected form, checked by compare.
+    assert.deepEqual([...unseen], [], "No type table witness for " + [...unseen].join(", "));
     compare(required, seen);
     console.log(seen.size + " forms observed in " + cases.length + " called cases");
 }

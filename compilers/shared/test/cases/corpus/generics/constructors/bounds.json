@@ -50,12 +50,72 @@
           "refused": [{ "code": "KIND02", "at": "C", "start": 122, "end": 123, "related": [{ "at": "T extends Copy", "start": 8, "end": 22 }] }, { "code": "KIND02", "at": "D", "start": 131, "end": 132, "related": [{ "at": "T extends Send", "start": 36, "end": 50 }] }]
         },
         {
-          "name": "a-parameter-that-depends-on-another-one", "library": true,
-          "refused": [{ "code": "KIND02", "at": "P", "start": 190, "end": 191, "related": [{ "at": "Eq", "start": 62, "end": 64 }] }, { "code": "KIND02", "at": "P", "start": 202, "end": 203, "related": [{ "at": "Eq", "start": 62, "end": 64 }] }]
+          "name": "a-parameter-that-depends-on-another-one",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "P",
+              "start": 190,
+              "end": 191,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Eq<A>",
+                  "start": 62,
+                  "end": 67
+                }
+              ]
+            },
+            {
+              "code": "KIND02",
+              "at": "P",
+              "start": 202,
+              "end": 203,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Eq<A>",
+                  "start": 62,
+                  "end": 67
+                }
+              ]
+            }
+          ]
         },
         {
-          "name": "a-parameter-that-is-given-on", "library": true,
-          "refused": [{ "code": "KIND02", "at": "F", "start": 121, "end": 122, "related": [{ "at": "Ordered", "start": 104, "end": 111 }] }, { "code": "KIND02", "at": "F", "start": 227, "end": 228, "related": [{ "at": "F extends typefn<[Ordered & Clone]>", "start": 183, "end": 218 }] }]
+          "name": "a-parameter-that-is-given-on",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "F",
+              "start": 121,
+              "end": 122,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Ordered",
+                  "start": 104,
+                  "end": 111
+                }
+              ]
+            },
+            {
+              "code": "KIND02",
+              "at": "F",
+              "start": 227,
+              "end": 228,
+              "reason": "It does not take every type that can be given to it here. Its bound asks for more.",
+              "related": [
+                {
+                  "at": "Clone",
+                  "start": 211,
+                  "end": 216
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "an-argument-of-a-call", "library": true,
@@ -141,7 +201,7 @@
                 ],
                 "applications": [
                   {
-                    "name": "f<Sorted>",
+                    "name": "f<Sorted<_>>",
                     "at": "f<Sorted>()",
                     "start": 639,
                     "end": 650
@@ -182,27 +242,60 @@
       ]
     },
     {
-      "rule": "An entry is an interface, a shape, a capability or a union of scalar types, and names nothing that is chosen elsewhere.",
+      "rule": "Entries admit static values, constructors and conditions. A supplier must admit the entire promised domain, including enclosing parameters.",
       "cases": [
+        {
+          "name": "comptime-typefn-supplier",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
         {
           "name": "no-entry-with-a-bound", "library": true,
           "refused": [{ "code": "KIND01", "at": "[_]", "start": 24, "end": 27, "related": [] }, { "code": "KIND01", "at": "[_, _]", "start": 63, "end": 69, "related": [] }, { "code": "KIND01", "at": "[]", "start": 105, "end": 107, "related": [] }]
         },
-          {
-          "name": "comptime-and-typefn", "library": true,
-          "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 25, "end": 41, "related": [] }, { "code": "KIND01", "at": "typefn<1>", "start": 79, "end": 88, "related": [] }]
+          {"name": "comptime-and-typefn", "library": true, "accepted": []},
+        {
+          "name": "typefn-comptime-uint32-box",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND02",
+              "at": "Box",
+              "start": 81,
+              "end": 84,
+              "reason": "It does not accept every argument allowed here or guarantee the required result.",
+              "related": [
+                {
+                  "at": "F extends typefn<[comptime<uint32>]>",
+                  "start": 23,
+                  "end": 59
+                }
+              ]
+            }
+          ]
         },
-          {
-          "name": "a-type-parameter", "library": true,
-          "refused": [{ "code": "KIND01", "at": "T", "start": 72, "end": 73, "related": [] }, { "code": "KIND01", "at": "T", "start": 123, "end": 124, "related": [] }, { "code": "KIND01", "at": "this", "start": 164, "end": 168, "related": [] }]
+          {"name": "a-type-parameter", "library": true, "accepted": []},
+        {
+          "name": "typefn-eq-stricter-string", "library": true,
+          "refused": [{"code": "KIND02", "at": "Stricter", "start": 145, "end": 153, "related": [{"at": "Eq<int32>", "start": 66, "end": 75}]}]
         },
-          {
-          "name": "a-class-and-one-number", "library": true,
-          "refused": [{ "code": "KIND01", "at": "C", "start": 37, "end": 38, "related": [] }, { "code": "KIND01", "at": "int32", "start": 76, "end": 81, "related": [] }, { "code": "KIND01", "at": "int32 | C", "start": 119, "end": 128, "related": [] }]
+          {"name": "a-class-and-one-number", "library": true, "accepted": []},
+        {
+          "name": "typefn-union-only-int32", "library": true,
+          "refused": [{"code": "KIND02", "at": "Only", "start": 100, "end": 104, "related": [{"at": "X extends int32", "start": 22, "end": 37}]}]
         },
-          {
-          "name": "twice-the-same", "library": true,
-          "refused": [{ "code": "BIND01", "at": "Clone", "start": 70, "end": 75, "related": [{ "at": "Clone", "start": 62, "end": 67 }] }, { "code": "BIND01", "at": "Ordered", "start": 123, "end": 130, "related": [{ "at": "Ordered", "start": 113, "end": 120 }] }]
+          {"name": "twice-the-same", "library": true, "accepted": []},
+        {
+          "name": "typefn-constructor-field-conflict", "library": true,
+          "refused": [{"code": "BIND01", "at": "{ id: string }", "start": 88, "end": 102, "related": [{"at": "{ id: int32 }", "start": 72, "end": 85}]}]
         },
           {
           "name": "together-with-another-bound", "library": true,

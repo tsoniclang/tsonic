@@ -14,13 +14,13 @@ load. Consume operands once in source order. A projection returns its
 actual owner and previously evaluated key. No action dispatch, order
 tag, type test or source lookup belongs to the generated program.
 
-`emit/operations/machine.ts` maps actions that require a runtime call to
+`emit/expressions/instruction.ts` maps actions that require a runtime call to
 their helper after layout selection. Do not request a helper for a local
 initial value, an interior address, a length, a slice descriptor, the
 code of a character or a whole-place replacement. List removal writes
 a bounds check and a splice for ordinary arrays. Only packed removal
 needs a helper. The slice writer owns swap and range checks.
-`emit/operations/machine-call.ts` reads ordered operands, validates the shared shape,
+`emit/expressions/machine.ts` takes the selected action and prepared operands,
 executes the instruction and delivers the result. Dispatch on action before
 asking `program.types.carrier(target.type)` for a carrier. Whole-place
 exchange can itself have a carrier as payload. `emit/values/word.ts` selects
@@ -41,8 +41,9 @@ The `lang:cell` UnsafeCell and a local Word have the representation of the paylo
 their containing field. A standalone mutable place uses the normal
 address convention. Enclosing and opening transfer the value. A
 projection keeps the same base and key. Replace reads the previous
-value once and installs the already evaluated incoming owner without
-an end between them. Keep the old binding until its last checked use.
+value once into a name of its own, also where the place is a local, because
+the store that follows changes that local. It installs the already evaluated
+incoming owner without an end between them. Keep the old binding until its last checked use.
 Exclusive projects a mutable cell. Access and Inspect rely on the caller’s exclusion proof for a change or a read. None grants thread permission. A narrowed view describes only the old value. For a field, list item,
 interior access or block edit, keep both owner and key stable across
 evaluation of the incoming value. A read loan to an interior cell or

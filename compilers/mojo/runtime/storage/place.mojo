@@ -1,8 +1,8 @@
 # Loans, places that Mojo does not follow, and types whose release is planned.
 
-from std.ffi import _Global
-from std.os import abort
-from std.memory import MaybeUninit
+from std.collections.string.string_span import get_static_string
+from std.ffi import _get_global
+from std.memory import MaybeUninit, OwnedPointer
 from std.atomic import Atomic, Ordering
 
 comptime Read = ImmUnsafeAnyOrigin
@@ -12,32 +12,53 @@ comptime Around[mutable: Bool] = UnsafeAnyOrigin[mut=mutable]
 
 
 @always_inline
-def lend[T: AnyType](ref place: T) -> Pointer[T, Read]:
-    """A loan for reading. The wildcard keeps the owner alive as long as the loan is used."""
-    # Only read access escapes through this loan.
-    return Pointer(to=place).unsafe_mut_cast[False]()
+def lend[T: AnyType, //, O: ImmOrigin](ref[O] place: T) -> Pointer[T, O]:
+    """Read through the origin of the borrowed place."""
+    return Pointer(to=place)
+
+
+def _makeconstant[T: Movable, make: def() thin -> T]() -> Optional[Pointer[NoneType, MutUntrackedOrigin]]:
+    var owner = OwnedPointer[T](init_with=lambda (): make())
+    return owner^.unsafe_take_allocation().unsafe_leak().unsafe_bitcast[NoneType]()
+
+
+def _keepconstant(place: Optional[Pointer[NoneType, MutUntrackedOrigin]]):
+    # Another thread can read a constant while the process ends.
+    pass
 
 
 def constantplace[T: Movable, name: StaticString, make: def() thin -> T]() -> Pointer[T, Read]:
-    comptime Storage = _Global[name, make]
-    try:
-        var slot = Storage.get_or_create_ptr()
-        return lend(slot[])
-    except error:
-        abort(String(error))
+    # A key that the compiler joins is otherwise built on the heap at every access.
+    var slot = _get_global[get_static_string[name](), _makeconstant[T, make], _keepconstant]()
+    ref value = slot.value().unsafe_bitcast[T]()[]
+    return lend(value)
 
 
 @always_inline
-def lendmut[T: AnyType](ref place: T) -> Pointer[T, Change]:
-    """A loan for change. The shared compiler has proved that nobody else has one of this place."""
-    # The shared verifier grants exclusive access until the loan ends.
-    return Pointer(to=place).unsafe_mut_cast[True]()
+def lendmut[T: AnyType, //, O: MutOrigin](ref[O] place: T) -> Pointer[T, O]:
+    """Use the mutable origin granted for this place."""
+    return Pointer(to=place)
 
 
 @always_inline
 def _lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[T], Change]:
     # The caller can only use the atomic operations of this cell.
     return Pointer(to=place).unsafe_mut_cast[True]()
+
+
+@fieldwise_init
+struct Interior[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)):
+    var value: Self.T
+
+    @always_inline
+    def opencell(deinit self) -> Self.T:
+        return self.value^
+
+
+@always_inline
+def _lendinterior[T: Movable](ref cell: Interior[T]) -> Pointer[T, Change]:
+    # The author of the raw access excludes conflicting grants until the last use.
+    return Pointer(to=cell.value).unsafe_mut_cast[True]()
 
 
 # The shared order codes are not the numbers used by std.atomic.
@@ -98,11 +119,12 @@ def lendmaybe[T: Movable](ref place: Optional[T]) -> Optional[Pointer[T, Read]]:
     """The loan of `T | null`: of what is inside, or `None`."""
     if place is None:
         return None
-    return lend(place.value())
+    var inside: Pointer[T, Read] = lend(place.value())
+    return inside
 
 
 @always_inline
-def copymaybe[T: Copyable](loan: Optional[Pointer[T, Read]]) -> Optional[T]:
+def copymaybe[T: Copyable, //, O: ImmOrigin](loan: Optional[Pointer[T, O]]) -> Optional[T]:
     """The value behind a loan of `T | null`."""
     if loan is None:
         return None

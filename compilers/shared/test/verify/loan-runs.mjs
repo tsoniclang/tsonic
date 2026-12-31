@@ -66,6 +66,7 @@ class State {
         this.slots = slots;
         this.cells = new Map(from?.cells);
         this.dead = new Map(from?.dead);
+        this.trace = from?.trace ? [...from.trace] : null;
         this.fills = from ? [...from.fills] : [];
     }
     // The loan in a cell. What the caller has put there is made when somebody looks at it.
@@ -355,6 +356,13 @@ const drop = (state, slot) => {
     }
 };
 
+// A mutable reborrow lasts only for the borrow of its holder. It cannot
+// be installed back into that caller's storage, even through another field.
+function container(path) {
+    const last = path.lastIndexOf("*");
+    return last < 0 ? null : key(path.slice(0, last + 1));
+}
+
 function origins(state, row, ends, loans, paths) {
     const returned = state.slots[list(row.to)[0]].kind === "result";
     let internal = false;
@@ -366,11 +374,17 @@ function origins(state, row, ends, loans, paths) {
             const cell = [...place, ...paths[i]],
                 behind = cell.includes("*");
             const known = new Set(links.map(link => link.loan));
+            const destination = container(place);
             for (const entry of loan.entries) {
+                const borrowedHere =
+                    destination !== null &&
+                    (container(entry.place) === destination ||
+                        entry.through.some(link => container(link.cell) === destination));
                 const fits = returned
                     ? starts(entry.place, [0, "*"])
                     : behind
-                      ? part(entry.place, [...cell, "*"]) &&
+                      ? !borrowedHere &&
+                        part(entry.place, [...cell, "*"]) &&
                         entry.through.every(link => isGiven(state.slots, link.cell[0]) || known.has(link.loan))
                       : !overlap(entry.place, place) &&
                         (links.length !== 0 || !entry.through.some(link => overlap(link.cell, place)));
@@ -673,6 +687,25 @@ function run(context, rows, state, scopes, next) {
     }
 }
 function step(context, row, state, scopes, after) {
+    if (context.observe) {
+        // A write to one field can remove a dead loan. Keep its earlier
+        // invalidation until this whole installation has been replaced.
+        const broken = loans(state)
+            .filter(({ cell, loan }) => typeof cell[1] === "number" && state.dead.has(loan))
+            .map(({ cell, loan }) => ({ root: cell[0], field: cell[1], at: state.dead.get(loan) }));
+        state.trace.push({ row, broken });
+        const place = Array.isArray(row.from) ? row.from : row.to;
+        if (Array.isArray(place)) {
+            const [root] = place;
+            const installed = state.trace.findLastIndex(
+                ({ row: op }) => op.to != null && key(list(op.to)) === key([root]),
+            );
+            const history = state.trace.slice(installed + 1);
+            if (history.length) {
+                context.observe(place, history);
+            }
+        }
+    }
     if (row.kind === "choose") {
         for (const block of [row.yes, row.no]) {
             run(context, block, copyOf(state), scopes, after);
@@ -729,12 +762,16 @@ function step(context, row, state, scopes, after) {
 // the place of these first findings, and whether some write came to different places on different paths.
 // A call can change everything that it gets a loan for change of, and nobody sees it: that must not be a held place. `ruled` asks
 // for more: a pin reads its place, and that ends such loans at once, also if no call uses them inside.
-export function lendings(body, most = 4000, ruled = false) {
+export function lendings(body, most = 4000, ruled = false, observe = null) {
     const { slots } = body,
         finds = [],
         targets = new Map();
-    const context = { body, finds, targets, most, ruled, paths: 0, runs: 0 };
-    run(context, body.operations, new State(slots), [], () => {
+    const context = { body, finds, targets, most, ruled, observe, paths: 0, runs: 0 };
+    const initial = new State(slots);
+    if (observe) {
+        initial.trace = [];
+    }
+    run(context, body.operations, initial, [], () => {
         throw new Error("The body goes past its end");
     });
     return {

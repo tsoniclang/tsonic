@@ -39,7 +39,7 @@ export function main(): void {
     try { fail(new First()); } catch (error) { return; }
     throw new Error("missed failure");
 }`);
-    assert.match(types, /Plain\(fn\(\) -> i32\), Stored\(Box<dyn Fn\(\) -> i32>\)/);
+    assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
     assert.match(types, /fn call_0\(&self\) -> i32;/);
     assert.match(types, /fn call_1\(&self\) -> Result<i32,/);
     assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
@@ -67,7 +67,7 @@ test("boundary deliveries and task starts retain the failure convention", () => 
         "export function give(): () => int32 { return one; }",
     ]) {
         const arrow = checked("function one(): int32 { return 1; } " + entry, false);
-        assert.match(arrow.types, /Function<unsafe fn\(\*mut \(\)\) -> Result<i32,/);
+        assert.match(arrow.types, /Plain\(fn\(\) -> Result<i32,/);
     }
     const boundary = checked(
         `
@@ -87,8 +87,7 @@ export function run(): Task<int32> {
 }`,
         false,
     );
-    assert.match(task.types, /Function<unsafe fn\(\*mut \(\)\) -> Result</);
-    assert.match(task.code, /call: \|_env\| tsonic_runtime::task::started/);
+    assert.match(task.code, /tsonic_runtime::task::started\(/);
 });
 
 test("a private call keeps a failure from release at the end of its scope", () => {
@@ -107,7 +106,6 @@ export function main(): void {
     throw new Error("missed release");
 }`);
     assert.doesNotMatch(code, /ControlFlow::Break\(\(0u32,/);
-    assert.match(code, /ControlFlow::Continue\(\(\)\)\s*\}\) \{/);
     assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
     run(project);
 });
@@ -157,9 +155,10 @@ export function main(): void {
     const f = (): int32 => n;
     if (apply(f) !== 1 || apply(one) !== 1) throw new Error("stored");
 }`);
-    assert.match(types, /pub fn new\(call: impl Fn\(\) -> i32 \+ 'static\)/);
-    assert.match(code, /::new\(\{ let environment = Captures_/);
-    assert.match(code, /function\.call\(\)/);
+    assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
+    assert.match(code, /let f = [\w:]+::Captures\d+\([\w:]+::Captures\d+ \{ field0: n \}\);/);
+    assert.match(code, /\bf\.call\(\)/);
+    assert.doesNotMatch(code, /Box::new\(|dyn /);
     assert.doesNotMatch(code, /function::Code|\.environment\(\)|\*mut Captures|spacecapture/);
     run(project);
 });
@@ -169,8 +168,9 @@ test("an owned read capture uses a typed receiver after leaving its maker", () =
 function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
 function apply(f: owned<() => int32>): int32 { return f(); }
 export function main(): void { if (apply(make(5)) !== 5) throw new Error("moved read"); }`);
-    assert.match(code, /::new\(\{ let environment = Captures_/);
-    assert.match(code, /environment\d+: & Captures_/);
+    assert.match(code, /return [\w:]+::Captures\d+\([\w:]+::Captures\d+ \{ field0: n \}\);/);
+    assert.match(code, /environment\d+: & [\w:]*Captures\d+/);
+    assert.doesNotMatch(code, /Box::new\(|dyn /);
     assert.doesNotMatch(code, /\.environment\(\)|&raw mut .*environment/);
     run(project);
 });
@@ -182,14 +182,13 @@ export function main(): void {
     let next = move((): int32 => { n += 1; return n; });
     if (next() !== 1 || next() !== 2) throw new Error("counter");
 }`);
-    assert.match(code, /let next: /);
-    assert.match(code, /Space::<Captures_/);
-    assert.match(code, /function::end::<Captures_/);
-    assert.doesNotMatch(code, /environment\d+: & Captures_/);
+    assert.match(code, /let mut next = [\w:]+::Captures\d+ \{ field0: n \};/);
+    assert.match(code, /environment\d+: &mut [\w:]*Captures\d+/);
+    assert.doesNotMatch(code, /Box::new\(|dyn /);
     run(project);
 });
 
-test("only the stored environment ends on each exit of a mixed callable scope", () => {
+test("only an arrow with captures carries an environment in a mixed callable scope", () => {
     const { project } = checked(`
 function one(): int32 { return 1; }
 function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
@@ -201,10 +200,9 @@ export function main(): void {
     if (call(a) !== 1 || call(b) !== 4 || call(c) !== 6) throw new Error("mixed");
 }`);
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    const ends = [...body.matchAll(/TryRelease::try_release\((\w+)\)/g)];
-    assert.equal(ends.length, 2);
-    assert.equal(ends[0][1], ends[1][1]);
-    assert.doesNotMatch(body, /expect\("infallible end"\)/);
+    assert.match(body, /let a = [\w:]+::Plain\(crate::main::one\);\s*let b = [\w:]+::Plain\(closure_\d+\);/);
+    assert.match(body, /-> [\w:]+ \{\s*return [\w:]+::Captures\d+\(/);
+    assert.doesNotMatch(body, /Box::new\(|try_release|expect\(/);
     run(project);
 });
 
@@ -239,7 +237,7 @@ export function main(): void {
     assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
     assert.doesNotMatch(types, /Stored\(|impl tsonic_runtime::(?:Try)?Release/);
     assert.doesNotMatch(body, /\.call\(|::Plain|try_release\(|\.environment\(/);
-    assert.match(body, /function\(\)/);
+    assert.match(body, /\(holder\.f\)\(\)/);
     run(project);
 });
 
@@ -273,9 +271,8 @@ export function main(): void {
     const second = run({ shell: null });
     if (!is<string>(first) || first !== "ok" || !is<boolean>(second) || !second) throw new Error("loan");
 }`);
-    assert.match(code, /fn select\(shell: &\s*Option<crate::tsonic_types::Union_\d+>/);
-    assert.match(code, /matches!\(\*shell,/);
-    assert.doesNotMatch(code, /select\(match &/);
+    assert.match(code, /fn select\(shell: Option<crate::tsonic_types::Union_\d+_Loan<'_>>/);
+    assert.match(code, /matches!\(shell,/);
     run(project);
 });
 
@@ -291,7 +288,6 @@ export function main(): void {
     const local = erase(move(shape));
     if (local.area() !== 5) throw new Error("shape");
 }`);
-    assert.match(types, /trait View_\d+: Send \+ View_\d+/);
-    assert.match(types, /Ok\(View_\d+::call_0\(self\)\)/);
+    assert.match(types, /trait View_\d+: Send \+ View_\d+ \{/);
     run(project);
 });

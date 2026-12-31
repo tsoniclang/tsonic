@@ -2,6 +2,8 @@
  * Owns: the category of each library class, whether its head and fields agree, and its device representation when one
  *   is declared
  * Excludes: layout
+ * Read the single recursive domain of each binder before comparing it with a required library or
+ * device parameter kind. Static shape arguments are still uint32.
  */
 
 import { design } from "../../design.js";

@@ -1,9 +1,12 @@
-import type { Id } from "@base/identity/id";
+import { Arena } from "@base/identity/arena";
+import { PairIndex } from "@base/identity/pair-index";
+import { Id } from "@base/identity/id";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { IntegerLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
+import { Choice, Load, Member, Receiver, Reference, ListLiteral, type Expression } from "./expression.js";
 import type { IdList } from "@base/identity/list";
-import type { mut, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import { Block } from "./block.js";
-import type { Expression } from "./expression.js";
 import type { Item, Method, StructField } from "./item.js";
 import { Rows } from "./rows.js";
 import type { Deprecation } from "./routine.js";
@@ -11,22 +14,63 @@ import { Run } from "./run.js";
 import type { MatchCase, Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
+export class PlaceForm implements ImplicitlyCopyable {
+    readonly followed: boolean;
+    // A name bound with `ref`, or a field behind one. Mojo moves nothing out of it.
+    readonly lent: boolean;
+    readonly projection: Load | null;
+    constructor(followed: boolean, lent: boolean, projection: Load | null) {
+        this.followed = followed;
+        this.lent = lent;
+        this.projection = projection;
+    }
+}
+
+export class NativeForm implements ImplicitlyCopyable {
+    readonly literal: boolean;
+    readonly contextual: boolean;
+    readonly staticText: boolean;
+    // How Mojo reaches the place that the expression names.
+    readonly place: PlaceForm;
+    constructor(literal: boolean, contextual: boolean, staticText: boolean, place: PlaceForm) {
+        this.literal = literal;
+        this.contextual = contextual;
+        this.staticText = staticText;
+        this.place = place;
+    }
+}
+
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
+    private forms: Arena<NativeForm>;
+    private texts: PairIndex;
+    private lent: PairIndex;
+    // The Keep behind an expression that shows its content.
+    private keeps: PairIndex;
+    // The names that an expression uses.
+    private uses: PairIndex;
     parameters: Rows<Parameter>;
     fields: Rows<StructField>;
     methods: Rows<Method>;
     cases: Rows<MatchCase>;
     types: Rows<Type>;
     private statements: Rows<Statement>;
+    /** True as soon as an emitted import requests the project identity. */
+    usesIdentity: boolean;
     items: Rows<Item>;
     notes: Rows<Deprecation>;
 
     constructor() {
+        this.usesIdentity = false;
         this.bindings = new Rows<Binding>();
         this.expressions = new Rows<Expression>();
+        this.forms = new Arena<NativeForm>();
+        this.texts = new PairIndex();
+        this.lent = new PairIndex();
+        this.keeps = new PairIndex();
+        this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
         this.methods = new Rows<Method>();
@@ -37,6 +81,49 @@ export class Tree {
         this.notes = new Rows<Deprecation>();
     }
 
+    used(binding: Id<Binding>): boolean {
+        return this.uses.lookup(binding.position, 0) !== null;
+    }
+    markText(this: mut<Tree>, binding: Id<Binding>): void {
+        this.texts.insert(binding.position, 0, 1);
+    }
+    markLent(this: mut<Tree>, binding: Id<Binding>): void {
+        this.lent.insert(binding.position, 0, 1);
+    }
+    markKept(this: mut<Tree>, content: Id<Expression>, home: Id<Expression>): void {
+        this.keeps.insert(content.position, 0, home.position);
+    }
+    keptIn(content: Id<Expression>): Id<Expression> | null {
+        const home = this.keeps.lookup(content.position, 0);
+        return home === null ? null : new Id<Expression>(home);
+    }
+    form(id: Id<Expression>): NativeForm {
+        return this.forms.at(new Id<NativeForm>(id.position));
+    }
+    addExpression(this: mut<Tree>, row: Expression): Id<Expression> {
+        const literal =
+            is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
+        let text = is<TextLiteral>(row);
+        let followed = is<Reference>(row) || is<Receiver>(row);
+        let lent = false;
+        let projection: Load | null = null;
+        if (is<Reference>(row)) {
+            text = this.texts.lookup(row.binding.position, 0) !== null;
+            this.uses.insert(row.binding.position, 0, 1);
+            lent = this.lent.lookup(row.binding.position, 0) !== null;
+        } else if (is<Choice>(row)) {
+            text = this.form(row.yes).staticText && this.form(row.no).staticText;
+        } else if (is<Member>(row)) {
+            const owner = this.form(row.value).place;
+            followed = owner.followed;
+            lent = owner.lent;
+        } else if (is<Load>(row)) {
+            projection = row;
+        }
+        const contextual = literal || is<ListLiteral>(row) || text;
+        this.forms.add(new NativeForm(literal, contextual, text, new PlaceForm(followed, lent, projection)));
+        return this.expressions.add(row);
+    }
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
         return this.statements.add(statement);
     }

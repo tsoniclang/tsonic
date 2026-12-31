@@ -31,6 +31,7 @@ import {
     direct,
 } from "./generic.js";
 import { errorInput, scalarLoan, mutableFields, outcome, passage } from "./arguments.js";
+import { structOwner } from "../layout/shape.js";
 
 export function plainAdapter(
     program: Program,
@@ -44,7 +45,11 @@ export function plainAdapter(
     }
     const owner = row.application.owner;
     if (link.signature !== null) {
-        if (productCall(program, row)) {
+        if (owner !== null && storedHandle(program, owner)) {
+            if (!storageMatches(program, layout, row, owner, link)) {
+                return null;
+            }
+        } else if (productCall(program, row)) {
             const adapter = sourceAdapter(program, layout, row, id, link);
             if (adapter === null) {
                 return null;
@@ -54,12 +59,8 @@ export function plainAdapter(
                 return issue;
             }
             return move(adapter);
-        }
-        if (owner === null || !storedHandle(program, owner)) {
+        } else {
             return assemblyAdapter(program, layout, row, id, link);
-        }
-        if (!storageMatches(program, layout, row, owner, link)) {
-            return null;
         }
     }
     return sourceAdapter(program, layout, row, id, link);
@@ -146,6 +147,7 @@ function sourceAdapter(
         method &&
         owner !== null &&
         platformOwner(program, owner) &&
+        !structOwner(layout.shapes, owner) &&
         sig.content.read() &&
         program.types.kind(sig.result).same(kindString);
     if (
@@ -389,7 +391,7 @@ class Products {
         for (let i: uint32 = 0; i < members.count; i += 1) {
             const field: Field = fieldAt(this.program, id, i);
             const child = this.part(layout, field, adapter, callbacks);
-            if (child === null || (this.input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) {
+            if (child === null || (this.input && child.scalar.foreign())) {
                 return null;
             }
             fields.push(child);

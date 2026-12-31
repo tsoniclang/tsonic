@@ -183,7 +183,7 @@ export interface TrailRow {
 export class Check {
     private constructor();
     private readonly brand: void;
-    readonly program: object | null;
+    readonly assembly: { readonly program: object } | null;
     readonly issue: {
         readonly code: string;
         readonly field: string;
@@ -244,6 +244,9 @@ export class Bindings {
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null;
 }
 export function fitInteger(bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null;
+export class IntegerOverflow {
+    readonly domain: NumericDomain;
+}
 export class Calculation {
     private readonly brand: void;
     takeFault(this: mut<Calculation>): Fault | null;
@@ -257,11 +260,10 @@ export class Calculation {
     ): boolean;
     calculate(
         this: mut<Calculation>,
-        operator: NumericOperator,
-        domain: NumericDomain,
+        operation: NumericOperation,
         first: NumericBits,
         second: NumericBits | null,
-    ): NumericBits | null;
+    ): NumericBits | IntegerOverflow | null;
     convert(
         this: mut<Calculation>,
         bits: NumericBits,
@@ -297,12 +299,7 @@ export class Components {
 }
 export class TypeBounds {
     private constructor();
-    declareTransfer(
-        this: mut<TypeBounds>,
-        owner: DeclarationId,
-        slot: uint32 | null,
-        capability: TransferCapability,
-    ): void;
+    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, capability: TransferCapability): void;
 }
 export class TransferCapability {
     private constructor();
@@ -652,7 +649,10 @@ export class Types {
     fieldName(record: TypeId, position: uint32): string;
     fieldPosition(record: TypeId, name: string): uint32 | null;
     stepName(step: StepId): string | null;
+    memberCount(id: TypeId): uint32;
+    member(id: TypeId, position: uint32): TypeId;
     alternativeCount(id: TypeId): uint32;
+    withoutAbsence(id: TypeId): TypeId;
     alternative(id: TypeId, position: uint32): TypeId;
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;

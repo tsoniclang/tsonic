@@ -1,5 +1,6 @@
 import type { Id } from "../../base/identity/id.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type owned, type uint32 } from "../../platform/core.js";
+import type { List } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { SelectedOperation } from "../../types/builtins/open-numbers.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -117,7 +118,10 @@ export class Declaration implements ImplicitlyCopyable {
     readonly local: LocalId;
     readonly initializer: ExpressionId | null;
 
-    constructor(local: LocalId, initializer: ExpressionId | null) {
+    readonly reserved: ExpressionId | null;
+
+    constructor(local: LocalId, initializer: ExpressionId | null, reserved: ExpressionId | null) {
+        this.reserved = reserved;
         this.local = local;
         this.initializer = initializer;
     }
@@ -207,6 +211,40 @@ export class Branch implements ImplicitlyCopyable {
     }
 }
 
+export class CaseKey implements ImplicitlyCopyable {
+    readonly subject: ExpressionId;
+    readonly test: ExpressionId;
+
+    constructor(subject: ExpressionId, test: ExpressionId) {
+        this.subject = subject;
+        this.test = test;
+    }
+}
+
+export class CaseArm {
+    readonly node: NodeId;
+    readonly keys: List<CaseKey>;
+    readonly otherwise: boolean;
+    readonly body: StatementId;
+
+    constructor(node: NodeId, keys: owned<List<CaseKey>>, otherwise: boolean, body: StatementId) {
+        this.node = node;
+        this.keys = move(keys);
+        this.otherwise = otherwise;
+        this.body = body;
+    }
+}
+
+export class SwitchChoice implements ImplicitlyCopyable {
+    readonly subject: ExpressionId;
+    readonly arms: Id<List<CaseArm>>;
+
+    constructor(subject: ExpressionId, arms: Id<List<CaseArm>>) {
+        this.subject = subject;
+        this.arms = arms;
+    }
+}
+
 export class Loop implements ImplicitlyCopyable {
     readonly initializer: StatementId | null;
     readonly test: ExpressionId | null;
@@ -273,10 +311,12 @@ export class Iteration implements ImplicitlyCopyable {
 export class Relaying implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly element: TypeId;
+    readonly copy: boolean;
 
-    constructor(source: ExpressionId, element: TypeId) {
+    constructor(source: ExpressionId, element: TypeId, copy: boolean) {
         this.source = source;
         this.element = element;
+        this.copy = copy;
     }
 }
 
@@ -359,6 +399,7 @@ export type Action =
     | Combine
     | Evaluation
     | Branch
+    | SwitchChoice
     | Loop
     | Iteration
     | Return

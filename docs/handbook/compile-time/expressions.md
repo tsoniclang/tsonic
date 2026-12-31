@@ -1,6 +1,6 @@
 ---
 title: "Reading expressions"
-description: "An `ast` parameter receives the structure of an arrow written at the call. The compiler checks the expression but never executes that arrow."
+description: "An `ast` parameter receives the structure of an arrow. Write the arrow at the call or give it a name with `const`. The compiler checks the expression but never executes the arrow."
 spec: ["LANGUAGE.md", "GENERICS.md"]
 ---
 
@@ -33,9 +33,80 @@ export function heading(): string {
 
 Only the resulting text is needed at run time. The expression argument has no run-time position. Two different call sites can produce different answers for the same function.
 
-## Write the arrow at the call
+## Give the expression a name
 
-A name supplies a function value instead of an expression the compiler can inspect. An arrow with a block also has the wrong form.
+Write `ast<F>` as the type of a `const` to use one expression in several places. The constant can stand in a function or at the top of a file, and other files can import it.
+
+```ts {file="named.ts" call='total()' gives='4'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+
+type User = { age: int32 };
+
+export const adult: ast<(user: User) => boolean> = user => user.age >= 18;
+
+function inputs(test: ast<(user: User) => boolean>): uint32 {
+    return comptime(test.inputs.len());
+}
+
+export function total(): uint32 {
+    const child: ast<(user: User) => boolean> = user => user.age < 18;
+    return inputs(adult) + inputs(child) + inputs(u => u.age >= 65)
+        + comptime(adult.inputs.len());
+}
+```
+
+The compiler checks the arrow where the constant is declared, even if nothing uses it. A named arrow and the same arrow written at the call give the same result. The name of an input makes no difference.
+
+Always write the type. Use `const`, because `let` could change. The running program contains no value for the name, so you cannot call it, store it or return it.
+
+```ts {file="stored.ts" refused="CALL01"}
+import { ast } from "lang:ast";
+
+const large: ast<(n: int32) => boolean> = n => n > 100;
+
+export function check(): boolean {
+    return large(5);
+}
+```
+
+```errors
+return large(5);
+       ^ CALL01 expected Callable found FunctionAst This expression cannot be called.
+```
+
+## Pass an expression on
+
+A function can give its own `ast` parameter to another function. The second function sees the arrow from the original call.
+
+```ts {file="forward.ts" call='heading()' gives='"by price"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { ExpressionAst, FieldRead } from "common:ast";
+
+type Product = { price: int32, stock: int32 };
+
+function name(expression: ExpressionAst): string {
+    if (is<FieldRead>(expression)) { return expression.name; }
+    throw new Error("Select a field");
+}
+
+function field(column: ast<(row: Product) => int32>): string {
+    return comptime(name(column.result));
+}
+
+function order(column: ast<(row: Product) => int32>): string {
+    return "by " + field(column);
+}
+
+export function heading(): string {
+    return order(item => item.price);
+}
+```
+
+## Use an arrow with one expression
+
+The name of an ordinary function supplies a function value instead of an expression the compiler can inspect. An arrow with a block also has the wrong form.
 
 ```ts {file="variable.ts" refused="AST03"}
 import { ast } from "lang:ast";
@@ -52,10 +123,10 @@ export function heading(): string {
 
 ```errors
 return field(twice);
-             ^ AST03 An ast parameter takes an arrow that is written at the call and has one expression. Write an arrow with one expression here, as in u => u.age >= 18.
+             ^ AST03 An ast input needs a single-expression arrow, a quoted constant or a quoted parameter. Write an arrow with one expression here, as in u => u.age >= 18.
 ```
 
-Supply one expression directly, as in the first call. A parameter of this kind belongs on a function or method with a body. It cannot appear on a constructor, an interface method, a function type or another arrow. A function that has one cannot itself become a function value.
+Write the arrow at the call or declare `twice` with an `ast` type. A parameter of this kind belongs on a function or method with a body. It cannot appear on a constructor, an interface method, a function type or another arrow. A function that has one cannot itself become a function value.
 
 ## Pass all inputs explicitly
 
@@ -172,7 +243,7 @@ An expression can read a public field only when its object is known to be one cl
 
 ## Select a field by name or by expression
 
-Two [overloads](../functions/overloads.md) let callers choose. An arrow written at the call selects the `ast` parameter. A string selects the ordinary parameter. Other arguments keep their order when the program runs.
+Two [overloads](../functions/overloads.md) let callers choose. An arrow, or a constant with an `ast` type, selects the `ast` parameter. A string selects the ordinary parameter. Other arguments keep their order when the program runs.
 
 ```ts {file="columns.ts" call='labels()' gives='"Code, stock"'}
 import { comptime } from "lang:comptime";

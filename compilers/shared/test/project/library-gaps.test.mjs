@@ -9,7 +9,8 @@ function check(text, expected = null) {
     api.limitEvaluation(p, 1000000, 128, 8000000);
     api.addModule(p, "pkg", "case.ts", Buffer.from(text));
     api.addRoot(p, "pkg", "case.ts");
-    const { issue, limit, diagnostics, program } = api.checkSource(p);
+    const { issue, limit, diagnostics, assembly } = api.checkSource(p);
+    const program = assembly?.program ?? null;
     const details = JSON.stringify([issue, limit, diagnostics.slice(0, 5)]);
     assert.equal(program !== null, expected === null, details);
     if (expected !== null) {
@@ -284,7 +285,7 @@ test("a read receiver cannot be a mutable subscript", () =>
         "ACCESS01",
     ));
 
-test("a failing keyed projection skips the right side and the key runs once", () =>
+test("a simple assignment evaluates the key and right side once before a failing indexMut", () =>
     check(
         projections.replace(
             "k: string): mut<uint32, this> {",
@@ -292,12 +293,13 @@ test("a failing keyed projection skips the right side and the key runs once", ()
         ) +
             `
     function key(count: mut<uint32>): string { count += 1; return "bad"; }
-    function rhs(count: mut<uint32>): uint32 { count += 1; return 4; }
+    function rhs(count: mut<uint32>): uint32 { count = count * 10 + 2; return 4; }
     function run(): uint32 {
         let g = new G();
         let count: uint32 = 0;
-        try { g[key(count)] = rhs(count); } catch (e) {}
-        if (count !== 1 || g.calls !== 0 || g.n !== 3) throw new Error("order");
+        let caught = false;
+        try { g[key(count)] = rhs(count); } catch (e) { caught = true; }
+        if (!caught || count !== 12 || g.calls !== 0 || g.n !== 3) throw new Error("order");
         return count;
     }
     export const result = run();`,

@@ -1,35 +1,34 @@
-import { carrierWord, type Carrier } from "@types/rows/carrier";
+import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { Layout } from "../../layout/layout.js";
-import type { borrow, mut, uint32 } from "@platform/core";
+import { fieldLifetimes } from "../../layout/layout.js";
+import type { Lending, LentNames } from "../../layout/origins.js";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Program } from "@program/rows/program";
-import { startsAt, sliceUnits, scalarAt, unitLength } from "@platform/strings";
+import { scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import { arrowPath, identifier } from "../../selection/names.js";
 import { concat, decimal } from "../../platform/format.js";
 import { readPath, viewPath } from "../../layout/view.js";
 import {
-    kindStaticValue,
-    kindUInt32,
-    kindString,
-    kindUnion,
-    kindTask,
-    kindSequence,
-    kindAsyncSequence,
-    kindInterface,
-    kindCallable,
     kindArray,
+    kindAsyncSequence,
+    kindCallable,
+    kindInterface,
     kindList,
+    kindSequence,
     kindSlice,
+    kindStaticValue,
+    kindString,
+    kindTask,
+    kindUInt32,
+    kindUnion,
 } from "@types/domains/domains";
-import { readPassing, type PassingMode, type TypeId } from "@types/rows/type-rows";
-
+import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
 import { nativeOwner, pointerClass } from "../../layout/class.js";
-import { pointer } from "../../layout/loan.js";
-import { absence, loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
-
+import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
@@ -71,7 +70,7 @@ export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
 export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (forms.program.types.kind(id).same(kindStaticValue)) {
         const value = forms.program.types.staticValue(id);
-        if (!value.kind.same(kindUInt32)) {
+        if (is<string>(value) || !value.kind.same(kindUInt32)) {
             return null;
         }
         return new Type(decimal(value.bits.word3), null, null, null);
@@ -87,6 +86,15 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
 
 // Row ids belong to this module. Only the value representation is
 // independent of the input position and the passing mode.
+// The box may own a value containing a loan. Keep the trait path as a
+// type atom so public aliases and lifetimes compose through containers.
+export function objectType(tree: mut<Tree>, forms: Forms, id: TypeId, ownedObject: boolean): Type {
+    const path = tree.types.add(new Type(viewPath(id), null, null, null));
+    let object = new Type(ownedObject ? "boxed-object" : "read-object", path, null, null);
+    object.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
+    return object;
+}
+
 export function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | null {
     const known = tree.typeIndex.lookup(id.position, 0);
     if (known !== null) {
@@ -129,20 +137,20 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     }
     const kind = program.types.kind(id);
     if (kind.same(kindInterface)) {
-        return new Type(concat("::std::boxed::Box<dyn ", concat(viewPath(id), ">")), null, null, null);
+        return objectType(tree, forms, id, true);
     }
     if (kind.same(kindCallable)) {
         const path = arrowPath(id);
         tree.usage.name(path);
         let arrow = new Type(path, null, null, null);
-        arrow.lifetime = forms.layout.environments.borrows(id);
+        arrow.lifetimes = forms.layout.environments.borrows(id) ? 1 : 0;
         return arrow;
     }
     if (tagged(program, id)) {
-        const path = unionPath(id);
+        const path = unionPath(program, id);
         tree.usage.name(path);
         let choice = new Type(path, null, null, null);
-        choice.lifetime = forms.layout.carriesLoan(id);
+        choice.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
         if (!nullable(program, id)) {
             return choice;
         }
@@ -165,8 +173,10 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return new Type(wrapper, inside, null, null);
     }
     if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
-        let item = new Type(forms.layout.structs.path(id), null, null, null);
-        item.lifetime = forms.layout.carriesLoan(id);
+        const path = forms.layout.structs.path(id);
+        tree.usage.name(path);
+        let item = new Type(path, null, null, null);
+        item.lifetimes = forms.layout.lifetimeCount(id);
         return nativeOwner(program, id) ? new Type("tsonic_runtime::Native", tree.types.add(item), null, null) : item;
     }
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) {
@@ -201,11 +211,12 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
         const only = optionalPayload(forms.program, id);
         if (only === null) {
-            tree.usage.name(loanPath(id));
+            tree.usage.name(loanPath(forms.program, id));
         }
-        let payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
+        let payload =
+            only === null ? new Type(loanPath(forms.program, id), null, null, null) : lentArm(tree, forms, only);
         if (payload !== null && only === null) {
-            payload.lifetime = carriesAddress(forms, id);
+            payload.lifetimes = carriesAddress(forms, id) ? 1 : 0;
         }
         if (payload === null || !nullable(forms.program, id)) {
             return payload;
@@ -214,13 +225,12 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
     }
     if (mode.read() && forms.layout.sliced(id)) {
         let view = new Type(readPath(id), null, null, null);
-        view.lifetime = true;
+        view.lifetimes = 1;
         return view;
     }
     if (mode.read() && forms.program.types.kind(id).same(kindInterface)) {
-        const name = viewPath(id);
-        const object = concat("(dyn ", concat(name, " + 'static)"));
-        const inner = tree.types.add(new Type(object, null, null, null));
+        const object = objectType(tree, forms, id, false);
+        const inner = tree.types.add(object);
         return new Type("&", inner, null, null);
     }
     const storage = valueRow(tree, forms, id);
@@ -228,7 +238,7 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
         return null;
     }
     const value = tree.types.at(storage);
-    if (!pointer(forms.program, id, mode, forms.layout)) {
+    if (!forms.layout.pointer(id, mode)) {
         return value;
     }
     const inner = value.inner;
@@ -236,39 +246,66 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
     return new Type(mode.mutable() ? "&mut" : "&", row, null, null);
 }
 
-// Option<&T> retains the null niche, including for trait objects.
-// A read union carries a reference to the value of its active payload.
-// A union of scalar values has no borrowed storage to protect.
+export function lentType(tree: mut<Tree>, type: Type, lending: Lending, names: LentNames): Type {
+    const inside = names.content;
+    let lent = type;
+    lent.bound = names.bound();
+    lent.address = names.address !== 0;
+    lent.content = inside === null || inside !== 0;
+    lent.letter = names.address;
+    lent.inside = inside ?? 0;
+    lent.declared = lending.count();
+    if (inside === null) {
+        lent.names = namesOf(tree, lending, names);
+    }
+    return lent;
+}
+
+export function namesOf(tree: mut<Tree>, lending: Lending, names: LentNames): uint32 {
+    const first = tree.lifetimes.count();
+    for (let i: uint32 = 0; i < names.count; i += 1) {
+        tree.lifetimes.append(lending.name(names.first + i));
+    }
+    return first;
+}
+
+export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
+    const fields = forms.program.fieldsOf(owner);
+    if (fields === null) {
+        return null;
+    }
+    const field = forms.program.field(forms.program.at(fields, position));
+    let type = contentType(tree, forms, field.type, field.content, false);
+    if (type === null || forms.layout.lifetimeCount(owner) < 2) {
+        return type;
+    }
+    const names = fieldLifetimes(forms.program, forms.layout, owner, position);
+    type.letter = names.address === 0 ? names.first : names.address;
+    type.inside = names.first;
+    if (names.count > 1) {
+        type.names = tree.lifetimes.count();
+        for (let i: uint32 = 0; i < names.count; i += 1) {
+            tree.lifetimes.append(names.first + i);
+        }
+    }
+    return type;
+}
+
 export function carriesAddress(forms: Forms, id: TypeId): boolean {
-    if (forms.layout.sliced(id)) {
-        return true;
-    }
-    if (!forms.program.types.kind(id).same(kindUnion)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < forms.program.types.memberCount(id); i += 1) {
-        const part = forms.program.types.member(id, i);
-        if (absence(forms.program, part)) {
-            continue;
-        }
-        if (forms.layout.sliced(part) || pointer(forms.program, part, readPassing, forms.layout)) {
-            return true;
-        }
-    }
-    return false;
+    return forms.layout.viewAddress(id);
 }
 
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (forms.layout.sliced(id)) {
         let view = new Type(readPath(id), null, null, null);
-        view.lifetime = true;
+        view.lifetimes = 1;
         return view;
     }
-    if (!pointer(forms.program, id, readPassing, forms.layout)) {
+    if (!forms.layout.pointer(id, readPassing)) {
         return valueType(tree, forms, id);
     }
     const payload = forms.program.types.kind(id).same(kindInterface)
-        ? new Type(concat("(dyn ", concat(viewPath(id), " + 'static)")), null, null, null)
+        ? objectType(tree, forms, id, false)
         : valueType(tree, forms, id);
     if (payload === null) {
         return null;

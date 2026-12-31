@@ -1,6 +1,6 @@
 import type { Symbols } from "./types.js";
 import type { Routine } from "../tree/routine.js";
-import { quoted } from "./words.js";
+import { quoted } from "./machine/words.js";
 import { typeName } from "./types.js";
 
 // LLD 10. Only explicit, selected scalar cname exports reach this file.
@@ -22,7 +22,7 @@ function nativeSymbol(symbols: Symbols, lines: mut<string[]>, row: Routine, name
     let parameters: string[] = [];
     let args: string[] = [];
     for (const id of row.inputs) {
-        const slot = row.slots[id];
+        const slot = row.variables[id];
         const truth = slot.type.keyword === "bool";
         parameters.push(`${truth ? "byte" : typeName(slot.type)} v${id}`);
         args.push(truth ? `v${id} != 0` : `${slot.mode}v${id}`);

@@ -1,4 +1,4 @@
-import type { Runtime } from "./catalog.js";
+import type { Runtime } from "../tree/catalog.js";
 
 export function needsFault(used: Runtime): boolean {
     return (
@@ -39,6 +39,9 @@ export function runtimeFiles(used: Runtime): string[] {
     if (used.foreign) {
         files.push("storage/Foreign.cs");
     }
+    if (used.foreignValue) {
+        files.push("storage/ForeignValue.cs");
+    }
     arrays(used, files);
     tasks(used, files);
     const faults = needsFault(used);
@@ -55,6 +58,9 @@ export function runtimeFiles(used: Runtime): string[] {
     }
     if (used.small) {
         files.push("numbers/SmallFloat.cs");
+    }
+    if (used.readJoin) {
+        files.push("storage/Ref.cs");
     }
     if (used.tasks || used.addresses || used.bindings || used.objects || used.records || used.foreign) {
         files.push("storage/Loan.cs");

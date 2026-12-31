@@ -41,7 +41,7 @@ import {
 } from "../../src/tree/literal.js";
 import { runtimeBounds, runtimeExchange, machineAllocate } from "../../src/runtime/catalog.js";
 import { Mark } from "../../src/tree/mark.js";
-import { ConstantItem, Export, FunctionItem, Import, Reexport, StartItem } from "../../src/tree/module.js";
+import { ConstantItem, Export, FunctionItem, Import, Reexport } from "../../src/tree/module.js";
 import {
     type BinaryOperator,
     type UnaryOperator,
@@ -86,7 +86,6 @@ import {
     Raise,
     Repeat,
     Return,
-    Tail,
     Variable,
     type Statement,
 } from "../../src/tree/statement.js";
@@ -227,7 +226,7 @@ export function print(builder: Builder): PrintedModule {
 }
 // What is added from now on comes from this place, or from none for zero.
 export function mark(builder: mut<Builder>, line: uint32, column: uint32, source: string): uint32 {
-    return builder.tree.mark(new Mark(source, line, column));
+    return builder.tree.mark(new Mark(source, source, line, column));
 }
 export function from(builder: mut<Builder>, number: uint32): void {
     builder.tree.from(number);
@@ -311,8 +310,8 @@ export function choice(builder: mut<Builder>, test: uint32, yes: uint32, no: uin
 export function assign(builder: mut<Builder>, to: uint32, from: uint32): uint32 {
     return builder.tree.expressions.add(new Assign(expression(to), expression(from))).position;
 }
-export function suspend(builder: mut<Builder>, result: uint32 | null): uint32 {
-    return builder.tree.expressions.add(new YieldValue(optional(result))).position;
+export function suspend(builder: mut<Builder>, result: uint32): uint32 {
+    return builder.tree.expressions.add(new YieldValue(expression(result))).position;
 }
 export function invoke(builder: mut<Builder>, callee: uint32): uint32 {
     const items = takeValues(builder);
@@ -342,7 +341,7 @@ export function array(builder: mut<Builder>): uint32 {
 export function object(builder: mut<Builder>): uint32 {
     const items = builder.tree.fields.run(builder.fields);
     builder.fields.clear();
-    return builder.tree.expressions.add(new ObjectBuild(items, null)).position;
+    return builder.tree.expressions.add(new ObjectBuild(items)).position;
 }
 export function arrow(builder: mut<Builder>, body: uint32): uint32 {
     const routine = takeRoutine(builder, body);
@@ -408,10 +407,6 @@ export function group(builder: mut<Builder>, label: uint32 | null, body: uint32)
     const row = new Group(target(label), block(builder, body));
     return builder.tree.addStatement(row).position;
 }
-export function tail(builder: mut<Builder>, statement: uint32, rest: uint32): uint32 {
-    const row = new Tail(new Id<Statement>(statement), new Id<Statement>(rest));
-    return builder.tree.addStatement(row).position;
-}
 export function finalized(builder: mut<Builder>, body: uint32, finalizer: uint32): uint32 {
     const row = new Protect(block(builder, body), new Finalized(block(builder, finalizer)));
     return builder.tree.addStatement(row).position;
@@ -440,9 +435,6 @@ export function reexportItem(builder: mut<Builder>, specifier: string, name: str
 }
 export function constantItem(builder: mut<Builder>, name: uint32, id: uint32): void {
     builder.tree.items.add(new ConstantItem(binding(name), expression(id)));
-}
-export function startItem(builder: mut<Builder>, id: uint32): void {
-    builder.tree.items.add(new StartItem(expression(id)));
 }
 export function functionItem(builder: mut<Builder>, name: uint32, star: boolean, body: uint32): void {
     const routine = takeRoutine(builder, body);

@@ -109,7 +109,7 @@ public abstract class Lease : Owner
         return ref lease.Resource;
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         var endpoint = Interlocked.Exchange(ref owner, null);
         if (endpoint is null) return;

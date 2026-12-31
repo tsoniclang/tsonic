@@ -1,7 +1,12 @@
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, is, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is } from "@platform/core";
+import type { mut, owned, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
+import { invoke, invoke0, invoke1, invoke2, invoke3, reference, typeValue, take } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { valueType, whichType } from "../types/typing.js";
 import {
     runtimeAcknowledgedindex,
     runtimeAddressof,
@@ -9,7 +14,6 @@ import {
     runtimeLendmaybe,
     runtimeLendmaybebox,
     runtimeLendmut,
-    type RuntimeName,
     runtimeObjectof,
     runtimePackedat,
     runtimePlaceas,
@@ -17,30 +21,15 @@ import {
     runtimeUnionarm,
     runtimeViewarray,
     runtimeViewlist,
+    runtimeFromnative,
 } from "../../runtime/catalog.js";
-import {
-    type Expression,
-    Invoke,
-    Load,
-    Member,
-    Subscript,
-    Receiver,
-    Reference,
-    Specialize,
-} from "../../tree/expression.js";
+import type { RuntimeName } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import { Invoke, Load, Member, Subscript, Receiver, Reference, Specialize } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
+import { Handler, Protect, Raise } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
-import {
-    type ExpressionId,
-    invoke,
-    invoke0,
-    invoke1,
-    invoke2,
-    invoke3,
-    reference,
-    typeValue,
-} from "../frame/expression.js";
-import type { Link } from "../frame/link.js";
-import { valueType, whichType } from "../types/typing.js";
 
 // name[T](input)
 export function applied(link: mut<Link>, name: RuntimeName, type: Id<Type>, input: ExpressionId): ExpressionId {
@@ -48,7 +37,7 @@ export function applied(link: mut<Link>, name: RuntimeName, type: Id<Type>, inpu
     let types = new IdList<Type>();
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     return invoke1(link.tree, callee, input);
 }
 
@@ -58,7 +47,7 @@ export function appliedTo(link: mut<Link>, name: RuntimeName, type: Id<Type>): E
     let types = new IdList<Type>();
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     const inputs = new IdList<Expression>();
     return invoke(link.tree, callee, inputs);
 }
@@ -75,7 +64,7 @@ export function applied2(
     let types = new IdList<Type>();
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     return invoke2(link.tree, callee, first, second);
 }
 
@@ -84,7 +73,7 @@ export function requirePlace(link: Link, input: ExpressionId): void {
     let at = input;
     while (true) {
         const row = link.tree.expressions.at(at);
-        if (is<Reference>(row) && !link.text(row.binding)) {
+        if (is<Reference>(row) && !link.tree.form(at).staticText) {
             return;
         }
         if (is<Receiver>(row) || is<Load>(row)) {
@@ -112,14 +101,7 @@ export function requirePlace(link: Link, input: ExpressionId): void {
             at = link.tree.expressions.item(row.inputs, 0);
             continue;
         }
-        if (!is<Member>(callee)) {
-            break;
-        }
-        const name = callee.name;
-        if (name !== "at" && name !== "value" && name !== "keyat" && name !== "valueat") {
-            break;
-        }
-        at = callee.value;
+        break;
     }
     throw new Error("A Mojo loan needs a place with storage");
 }
@@ -190,9 +172,31 @@ export function whichConstructor(link: mut<Link>, number: uint32): ExpressionId 
     return invoke0(link.tree, callee);
 }
 
-// Point(x=a, y=b), an object with all its fields
+// Point(x=a, y=b), an object with all its fields. A class with written constructors has one more that takes them.
 export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Expression>>): ExpressionId {
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
-    return invoke(link.tree, callee, fields);
+    const whole = link.names.constructors.whole(type);
+    if (whole === null) {
+        return invoke(link.tree, callee, fields);
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(whichConstructor(link, whole));
+    for (let position: uint32 = 0; position < fields.count(); position += 1) {
+        inputs.append(fields.at(position));
+    }
+    return invoke(link.tree, callee, inputs);
+}
+
+// try: body, except error: raise fromnative(error^, "src/main.ts:3:5")
+export function caught(link: mut<Link>, body: IdList<Statement>, place: ExpressionId): Statement {
+    const error = link.tree.bindings.add(new Binding("error"));
+    const given = reference(link.tree, error);
+    const moved = take(link.tree, given);
+    const failure = runtimeCall2(link, runtimeFromnative, moved, place);
+    let rest = new IdList<Statement>();
+    rest.append(link.tree.addStatement(new Raise(failure)));
+    const handled = link.tree.block(rest);
+    const block = link.tree.block(body);
+    return new Protect(block, new Handler(error, handled), null);
 }

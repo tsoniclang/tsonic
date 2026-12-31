@@ -1,0 +1,89 @@
+/** [lld]
+ * Owns: The native call boundary after child evaluation.
+ * Excludes: Choosing suppliers or repeating argument preparation.
+ */
+
+import { design } from "../../../design.js";
+import { IdList } from "@base/identity/list";
+import type { Call } from "@core/bodies/expressions";
+import type { ClosureId } from "@core/storage/key";
+import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
+import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import type { Expression } from "../../tree/expression.js";
+
+/** [lld] The type and the access that a call wants for one input. */
+export class Formal implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly owned: boolean;
+    readonly lent: boolean;
+    constructor(type: TypeId, access: PassingMode) {
+        design();
+    }
+}
+
+/** [lld] The input at `position` of `Call.inputs`. A CallSignature has its inputs in the program, after the receiver if it is a separate operand. A called value has them in its function type. Null for a machine operation, whose signature is only its result type. */
+export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
+    design();
+}
+
+/** [lld] The place of the captures of a direct arrow, for a call that lends them. A call that takes them over gets null: the operand of the callee adopts the arrow, and the caller writes the use. */
+export function directCaptures(
+    reading: Reading,
+    frame: mut<Frame>,
+    callee: Use,
+    arrow: ClosureId,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Bind a direct native destination and prepare the observed arguments. Null delegates to the selected adapter without requesting a module function, a struct for an intrinsic operand or an unused receiver. Take Forward.number or Submissions.launches from expression.kernel. Perform all fallible adapter preparation while the caller still owns the values. */
+export function prepareCall(
+    callee: ExpressionId | null,
+    frame: mut<Frame>,
+    expression: SelectedExpression,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Exercise the specified simultaneous or deferred rights at their cuts. Commit the prepared transfers at Call.handoff once. No conversion, launch selection or failing preparation remains. */
+export function handoff(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): void {
+    design();
+}
+
+/** [lld] At a host function or dispatch boundary deliver the typed pointer for a read of an inline cell. A projected read reuses its pointer. A separately declared native method receives self directly. Device, machine and library operations use their own conventions. */
+export function callInput(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    input: Use,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] The fixed text that a device feature or a device failure names, or null for any other call. */
+export function deviceText(reading: Reading, call: Call<Use, Invocation>): string | null {
+    design();
+}
+
+/** [lld] Two elements of one list in one call. Mojo sees no difference between them, so all but the last are lent before the call without a tracked origin. Not in a kernel. */
+export function separateElements(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    args: mut<IdList<Expression>>,
+): void {
+    design();
+}

@@ -10,7 +10,14 @@ function run(source) {
     const cwd = temporaryDirectory("csharp owners ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "tsonic.json"),
+        JSON.stringify({
+            main: "src/main.ts",
+            targets: ["csharp"],
+            slash: { module: "common:pattern", export: "literal" },
+        }),
+    );
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], {
@@ -74,13 +81,16 @@ class Ticket {
 }
 export function main(): void {
     let tickets: Ticket[] = [];
-    tickets.add(new Ticket(1));
-    tickets.add(new Ticket(2));
+    tickets.push(new Ticket(1));
+    tickets.push(new Ticket(2));
     let map = new Map<int32, Ticket>();
     map.set(7, tickets.remove(0));
     map.set(7, new Ticket(3));
     const a = new Arc<Ticket>(new Ticket(4));
     const b = a.clone();
+    if (a.value.id !== 4 || b.value.id !== 4) {
+        throw new Error("stored record field");
+    }
     tickets.clear();
     map.clear();
 }
@@ -115,6 +125,9 @@ export function main(): void {
         let outer = new Many();
         outer.rows.push(move(many));
         many = move(outer);
+    }
+    // HLD 03 section 9: Rc, Arc and Map may use stack for each level.
+    for (let i: int32 = 0; i < 1000; i += 1) {
         let other = new Named();
         other.rows.set(i, move(named));
         named = move(other);
@@ -164,7 +177,8 @@ class Owned {
 }
 export function main(): void {
     let head = new Arc<Owned>(new Owned(0, null));
-    for (let i: int32 = 1; i < 150000; i += 1) head = new Arc<Owned>(new Owned(i, move(head)));
+    // HLD 03 section 9: Rc, Arc and Map may use stack for each level.
+    for (let i: int32 = 1; i < 1000; i += 1) head = new Arc<Owned>(new Owned(i, move(head)));
     const second = head.clone();
 }
 `);
@@ -295,9 +309,11 @@ type Box = { inner: Label };
 export function main(): void {
     let values = new Map<int32, Box>();
     values.set(0, { inner: { name: "retained" + " value" } });
-    const got = values.get(0);
+    const found = values.get(0);
+    if (found === null) throw new Error("missing");
+    const got = found.inner.clone();
     values.clear();
-    while (got === null || got.inner.name !== "retained value") {}
+    while (got.name !== "retained value") {}
 }
 `);
 });
@@ -365,9 +381,7 @@ export function main(): void {
 `);
     const code = moduleSource(cwd);
     assert.match(code, /IEnumerator<int> Items\d+\(/);
-    assert.equal(code.match(/\.MoveNext\(out turn/g)?.length, 3);
-    assert.equal(code.match(/\.Step\(out turn/g)?.length, 3);
-    assert.equal(code.match(/finally \{ if \(!more\d+\) v\d+\.End\(\); \}/g)?.length, 3);
+    assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.match(code, /v\d+\.End\(\);/);
 });
@@ -644,3 +658,65 @@ export async function main(): Task<void> {
     if (log.value.load() !== 2) throw new Error("returned");
 }`);
 });
+
+for (const asynchronous of [false, true]) {
+    const sequence = asynchronous ? "AsyncSequence" : "Sequence";
+    const prefix = asynchronous ? "async " : "";
+    const loop = asynchronous ? "for await" : "for";
+    test(sequence + " closes the inner finally before the overriding loop exit", () => {
+        const cwd = run(`import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { ${sequence} } from "lang:sequences";
+import { drop } from "lang:classes";
+class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }
+function mark(log: Arc<Log>, d: int32): void {
+    log.value.n.store(log.value.n.load() * 100 + d);
+}
+class Token {
+    log: Arc<Log>;
+    constructor(log: Arc<Log>) { this.log = log.clone(); }
+    @drop end(this: mut<Token>): void { mark(this.log, 7); }
+}
+${prefix}function* untouched(Produce: owned<Token>, CloseCurrent: owned<int32>, Interrupted: owned<int32>, CloseUnopened: owned<int32>, __resumeClose: owned<int32>): ${sequence}<int32> {
+    mark(Produce.log, 1);
+    yield CloseCurrent + Interrupted + CloseUnopened + __resumeClose;
+}
+${prefix}function* steps(log: owned<Arc<Log>>, start: owned<int32>): ${sequence}<int32> {
+    let n = start;
+    yield 0;
+    while (n <= 3) {
+        try {
+            try { yield n; } finally { mark(log, 20 + n); }
+            mark(log, 88);
+        } finally {
+            mark(log, 10 + n);
+            if (n === 2) break;
+            if (n === 3) throw new Error("finalizer");
+        }
+        n += 1;
+    }
+    mark(log, 99);
+}
+export ${prefix}function main(): ${asynchronous ? "Task<void>" : "void"} {
+    const log = new Arc<Log>(new Log());
+    { const lazy = untouched(new Token(log), 1, 2, 3, 4); }
+    if (log.value.n.load() !== 7) throw new Error("unopened input");
+    log.value.n.store(0);
+    { const pending = steps(log.clone(), 2); }
+    ${loop} (const item of steps(log.clone(), 2)) { break; }
+    if (log.value.n.load() !== 0) throw new Error("unrequested item");
+    ${loop} (const item of steps(log.clone(), 2)) { if (item === 2) break; }
+    if (log.value.n.load() !== 221299) throw new Error("close order");
+    log.value.n.store(0);
+    let caught = false;
+    try {
+        ${loop} (const item of steps(log.clone(), 3)) { if (item === 3) break; }
+    } catch { caught = true; }
+    if (!caught || log.value.n.load() !== 2313) throw new Error("close fault");
+}
+`);
+        const code = moduleSource(cwd);
+        assert.match(code, /override void CloseCurrent\(/);
+        assert.match(code, /yield return [^;]+;\s*if \(this\.Interrupted\)/);
+    });
+}

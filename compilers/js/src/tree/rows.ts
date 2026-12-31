@@ -1,4 +1,5 @@
-import { Arena } from "@base/identity/arena";
+import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
+import { Error } from "@platform/core";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -7,25 +8,45 @@ import { Run } from "./run.js";
 
 // All rows of one type in a tree, and the pool for lists of them. Rows are small values, so reading one copies it.
 export class Rows<Row extends ImplicitlyCopyable> {
-    private rows: Arena<Row>;
+    private rows: List<Row | null>;
     private pool: Uint32Vector;
 
     constructor() {
-        this.rows = new Arena<Row>();
+        this.rows = createList<Row | null>();
         this.pool = new Uint32Vector(0xffff_ffff);
     }
 
     count(): uint32 {
-        return this.rows.count();
+        return rowCount(this.rows);
     }
     add(this: mut<Rows<Row>>, row: Row): Id<Row> {
-        return this.rows.add(row);
+        const id = new Id<Row>(rowCount(this.rows));
+        appendRow<Row | null>(this.rows, row);
+        return id;
     }
+
+    reserve(this: mut<Rows<Row>>): Id<Row> {
+        const id = new Id<Row>(rowCount(this.rows));
+        appendRow<Row | null>(this.rows, null);
+        return id;
+    }
+
+    complete(this: mut<Rows<Row>>, id: Id<Row>, row: Row): void {
+        if (id.position >= rowCount(this.rows) || rowAt(this.rows, id.position) !== null) {
+            throw new Error("Invalid native row reservation");
+        }
+        replaceRow<Row | null>(this.rows, id.position, row);
+    }
+
     at(id: Id<Row>): origins<Row, this> {
-        return this.rows.at(id);
+        return this.row(id.position);
     }
     row(position: uint32): origins<Row, this> {
-        return this.rows.at(new Id<Row>(position));
+        const value = rowAt(this.rows, position);
+        if (value === null) {
+            throw new Error("Incomplete native function expression");
+        }
+        return value;
     }
 
     run(this: mut<Rows<Row>>, ids: IdList<Row>): Run<Row> {

@@ -8,6 +8,9 @@ define what programs mean.
 JavaScript, Mojo, C# and Rust read the same [checked program](#8-the-program-that-backends-read).
 Each target describes the libraries it can read and supplies [external contracts](../../../docs/language/BOUNDARIES.md).
 
+[Generic types and conditions](hld/generics.md) describes how a declaration supplies
+evidence, when an open application can reduce and what an instance must settle.
+
 ## Basis
 
 One owner transfers a value or ends it. A loan lets somebody use it within a smaller lifetime. A duty such as finish limits the next legal operation. These choices use [linear and affine use](https://www.cs.cmu.edu/~fp/courses/15814-f20/lectures/23-linearity.pdf), [typestate](https://web4.ensiie.fr/~guillaume.burel/download/strom86typestate.pdf), [regions](https://ropas.snu.ac.kr/lib/dock/ToTa1997.pdf), [Rust borrowing](https://rustc-dev-guide.rust-lang.org/borrow-check.html) and [Mojo origins](https://mojolang.org/docs/manual/values/lifetimes/). A Tsonic end can itself fail.
@@ -50,15 +53,14 @@ Each row gives the guarantee that would be lost with an ordinary call.
 | `MustNotSuspend` | Reject every live marked owner at suspension, including during cleanup. A lint cannot enforce this. |
 | Scalar units and unfilled memory | Check constant one-unit conversions early and prove fill before observation. |
 | Native effects | Even bodyless calls require checked retention, callback, thread, failure and safety contracts. |
-| Place transfer | Exchange preserves separate old and new loan origins. A split grants disjoint mutable halves without general alias permission. |
+| Place transfer | Exchange combines the origins of the inputs for both outputs. A whole assignment installs the origins of its new value. A split grants disjoint mutable halves without general alias permission. |
 
 ## Level of the checked program
 
 The shared compiler chooses the meaning and order of operations and proves the obligations of each departure. The target chooses a native representation and executes those answers. A target does not recover a traversal, a place relationship or a cleanup decision from a pattern of smaller operations.
 
 The [core program](#5-core-program) defines the work. The [backend boundary](#9-backends)
-separates checked decisions from representation choices. [Derived views](lld/program/reads)
-serve compilation or presentation and confer no further semantics.
+separates checked decisions from representation choices. The [closed typed body](hld/bodies.md) is the single executable interface to every writer. Its attached proof records ordering, access, transfers and exits. See [one page for all four writers](hld/body-page.md), [writer decisions](hld/body-answers.md), [four readings](hld/body-readings.md), [examples](hld/body-examples.md) and [scope of the change](hld/body-change.md).
 
 ## First condition: native first
 
@@ -78,6 +80,8 @@ For a new decision of the design this means:
 
 **Numbers.** Keep the native result of each operator and library function within the language rules for its type. The compatibility libraries share rounding decisions. They do not impose the other numerical behaviour of JavaScript. The language itself fixes [the text of a number](../../../docs/language/VALUES.md#from-token-to-number) so a constant has the same text on every host.
 
+**Integer arithmetic.** The [overflow rule](../../../docs/language/VALUES.md#integer-overflow) belongs to the selected operation. For ordinary integer addition, subtraction, multiplication, negation and power, select Target. Keep the existing rules for division, remainder, shifts and conversions. A program requests a particular modular operation through a public declaration of `lang:arithmetic`. Its identity survives imports and re-exports. This is the only extra mechanism needed to reach the native wrapping instruction when ordinary arithmetic could stop. Checking and the generic `Wrapping` class are ordinary library code. There is no setting or privileged package.
+
 **Tasks.** Each target implements [background calls](../../../docs/language/LANGUAGE.md#a-task-as-a-statement), including on workers. On Mojo, C# and Rust, a timer or listener alone does not prolong a [finished program](../../../docs/handbook/modules/programs.md). Node continues while referenced handles are active. The target designs set out the native forms, refusals and unavoidable differences. The .NET design uses runtime async on .NET 11. Rust uses `async fn` and a loop on each thread to run its futures. The common compiler requires no specific runtime.
 
 **Shared tests.** Each common case has one expected result for every target. Cases depending on a platform belong to that target. Never use a target branch, exception list or skip to reconcile different outcomes.
@@ -86,7 +90,7 @@ For a new decision of the design this means:
 
 `tsonic build` writes the target files without generating a platform project or manifest, prints the next command as text and stops. The user initializes the platform project, installs and restores dependencies, and invokes the platform tools to compile, bundle, publish and run. Tsonic starts none of those steps and forwards no options. Platform settings belong to the platform manifest. Reading imported types may require `mojo doc`, locked offline `cargo metadata` or `rustdoc`. C# reads existing assembly metadata.
 
-The shared compiler lives in `tsonic`. The four target compilers live in `tsonic-js`, `tsonic-csharp`, `tsonic-rust` and `tsonic-mojo`. All libraries live in `libs`, including the common runtime source. Repository names do not determine package identity.
+The shared compiler lives in `compilers/shared`. The four target compilers live in `compilers/js`, `compilers/csharp`, `compilers/rust` and `compilers/mojo`. All libraries live in `libs`, including the common runtime source. Repository names do not determine package identity.
 
 All Tsonic packages come through npm. Platform package managers supply platform libraries. A program can import an installed package by name or an ordinary native source file by its explicit relative path. Both use the same target reader. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](../../../docs/handbook/modules/native-files.md) can wrap such an operation.
 
@@ -98,10 +102,10 @@ This is no promise about any particular package or what its code does while load
       -> syntax tree        what is written
       -> names              what each name refers to
       -> signatures         types of declarations
-      -> typed bodies       what each expression means (per body, kept only while a stage can ask for it again)
-      -> core bodies        what happens, in order, with every ownership event
+      -> typed bodies       chosen constructs and uses, with transient typing data removed
+      -> core bodies        private proof operations linked to their typed occurrences
       -> verified bodies    checked operations, lifetime demands and complete typed departures
-      -> program            closed instances and constants, read by backends
+      -> program            selected typed bodies with proven facts, layouts and constants
 
 **What verification guarantees.** These promises cover every possible way through a checked body, including hidden work, calls, finalizers, instantiated bodies and compiler evaluation. A native writer must preserve them. External code is responsible for its declared contract.
 
@@ -174,22 +178,22 @@ private helpers and re-exports.
 | flow | places and their overlap, sparse facts with branch, join, loop and exits | - |
 | typing | typed tree, expected types, inference, selection, narrowing | language feature |
 | core | core program: places, operations, regions, one walker | - |
-| lowering | typed body -> core body | language feature |
+| lowering | typed body -> executable structure and linked proof operations | language feature |
 | verify | flow driver, rules, release decisions, effect summaries | rule |
-| instances | core template -> closed core body | - |
+| instances | template -> closed structure and corresponding private proof body | - |
 | evaluate | interpreter for verified closed core bodies | operation group |
 | program | the driver, the closed program, queries for tools | - |
 | project | input inventory, limits, collecting, the answers of a target | - |
 | public | rows of the result for a caller in JavaScript | kind of result |
 
-Beside `src`, in the same repository:
+The [source tree](../../../docs/architecture/structure.md) also includes these directories.
 
 | Folder | Owns | Must not |
 | --- | --- | --- |
-| command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
-| launcher | the npm package `tsonic`, which starts `tsonic-js build` for `tsonic js build` ([files](../test/architecture/coverage.json)) | contain a compiler, read settings, have dependencies |
-| bootstrap, scripts | building the frontend with the released compiler, and exporting it for the build of a backend ([files](../test/architecture/coverage.json)) | be imported by `src` or `command` |
-| test | Tests for every module in the [module map](hld/modules.md). Modules may share a test folder. `architecture` checks section 10, `model` holds data for several stages, `fixtures` and `owners` supply shared test inputs, and `cases` holds [whole programs](../test/architecture/target-reads.mjs). | know a backend, except where a command gets one as an input |
+| `cli/command/src` | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
+| `cli/launcher` | the npm package `tsonic`, which starts `tsonic-js build` for `tsonic build js` ([files](../test/architecture/coverage.json)) | contain a compiler, read settings, have dependencies |
+| `compilers/shared/bootstrap`, `compilers/shared/scripts` | building the frontend with the released compiler, and exporting it for the build of a backend ([files](../test/architecture/coverage.json)) | be imported by `src` or `command` |
+| `compilers/shared/test` | Tests for every module in the [module map](hld/modules.md). Modules may share a test folder. `architecture` checks section 10, `model` holds data for several stages, `fixtures` and `owners` supply shared test inputs, and `cases` holds [whole programs](../test/cases/corpus/). | know a backend, except where a command gets one as an input |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing, every rule in verify and the answers of tests in instances use it with their own `V`. Nobody writes a second join.
 
@@ -264,6 +268,8 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 - **Expected type** is an input (`Expectation`: none, a type, a type with binders), not state.
 - **Candidates.** An `Attempt` is an overlay: its own substitution, findings, typed nodes and fact changes, on top of the unchanged outer state. It copies nothing. The winner is appended once, the others are dropped. The work they used stays charged. Findings that explain a failed selection are part of the result of the attempt.
 - **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then the default types of numbers. Before and after the defaults, an arrow whose inputs are known and whose result is still needed gives it from its body, in rounds that do not depend on the order in the source. If no candidate fits, a second choice also reads what a class says that it implements ([Generics](../../../docs/language/OVERLOADS.md#types-from-claims)). ([Inferred results](../../../docs/language/OVERLOADS.md))
+- **Numeric selection.** For an integer bound, preserve the ordinary operator or explicit wrapping declaration until the type closes. Select one `NumericOperation` with operator, domain and policy. Carry it in the calculation or update, its verification operation and the published body. A generic operator bound selects the ordinary operation on an integer or the proved method on a class. The writer receives the decision in both cases. An explicit numeric conversion can have a parameter at either end. Typing checks every admitted choice, including the input type of a written number for each destination. Instantiation substitutes both types and selects the ordinary conversion with its own failure proof. [Explicit numeric conversions](../../../docs/language/VALUES.md#explicit-numeric-conversions)
+- **Constant overflow.** Use the same constant operands as for index and shift checks. Check ordinary constant operations before discarding any arm, even an arm that cannot run. If operands depend on the instance, check the operation in each instance that retains it. An arm removed by a constant choice in that instance has no dependent overflow check. Reject a Target overflow at the operation even when a subsequent cast or call would hide it. Required evaluation also refuses any Target overflow it encounters with evaluated arguments. This is a source diagnostic, with no catch or cleanup edge. The evaluator and optional folding use the same width calculation as typing. Never publish a folded value from an overflowing ordinary calculation.
 - **Narrowing** is an analysis inside typing: which union arms are possible for a stable place, and whether a point can be reached. A test narrows, a possible write or exclusive use of an overlapping place widens. It knows nothing about ownership.
 - **Loops.** Each fact that enters a loop is provisional. The body is checked again with weaker facts until they are stable. If the candidates of a selection in the loop have different effects, the loop is also checked under two bounds: once with only the effects that all open selections have in common, and once with all effects that they can have. A selection that is the same under both is settled. Selections that stay open depend on themselves and are LOOP02, each related to the call that caused it. A stable answer that a left-to-right pass happens to find does not count, because another order would give another program. ([overload selection](../../../docs/language/OVERLOADS.md))
 - **Static inputs.** An array extent or a static value argument requests evaluation. A named immutable initializer supplies one answer for all reads. The check of the place still sees a move or a join that ended the value (LOCAL01). Typing keeps optional scalar facts for indices and shifts. Only a required evaluation can run a function to obtain a static input. A [class constant](../../../docs/handbook/compile-time/constants.md) that depends on static class parameters supplies one value per closed class application. The compiler resolves it before comparing closed signatures or laying out fields.
@@ -271,9 +277,29 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. A `TypedExp
 - **Constants on demand.** `comptime(...)` inside a body is a `Fragment`: the typed expression with the known values and earlier arrows it uses, as a body of its own. It never needs the function around it. `program` lowers, verifies and evaluates it in a private group, and `lowering` finds the closed answer in the table of requests. Module constants are fragments too. ([Evaluation](../../../docs/language/GENERICS.md#mandatory-evaluation))
 - **Order instead of pausing.** The driver sorts bodies and module constants by the references that `names` already knows, callees and constants first, recursive groups together. Most requests are answered before they are asked. The rest (closed instances) are nested calls. Each request has a state for inference and one for evaluation, so that CONST01 and CONST02 stay distinct. Their nesting is limited by the instance and depth limits. There is no resumable half-checked body.
 - **Inferred results**. The header of a function without a written result is formed without it, and the result is open. The driver asks for it like for the type of a constant: the body is checked once by the ordinary `typing`, the union of its returns completes the header, and only then the bodies that need it are checked. If a check meets an open result that the driver did not foresee, it is dropped and starts again after the result is there. A circle needs a written result. `signatures` never checks a body. ([Inferred results](#4-typing))
-- **Shapes**. A record type is a row with its fields in the order of their names. One function in `signatures` says whether a type has a public field with a name and a type, and where. `has`, bounds by shape, a field that all members of a union have, and the instances ask it. No program looks at names of fields while it runs.
+- **[Conditions](hld/generics.md).** Signatures answers the same question for a bound, a conditional alias and `has`. Each field query uses the public fields of the subject. A value test on a union partitions its arms and grants rights to the observed place. The selected instance keeps an existing tag test if both outcomes remain possible. No field names or claims are searched at run time.
 - **[Operator bounds](../../../docs/language/GENERICS.md#operator-bounds).** The operation and its two ordered input types determine one result. Share the operator choice with a direct expression. An explicit class claim checks this choice for the whole class domain. It contributes no overload. A bound is static evidence, so the checked program needs no interface value for it. Inference may project the result of a choice once its operands are known. The result never selects the operation. A template records the requirement. Closing the application supplies the verified call or the same calculation used by a direct expression.
 - **Generic requests.** In a template a request with open types stays in the core body as a call with an open target and is answered in each instance. A calculation needed by a type has an opaque identity in the template. Close it once in the application before forming dependent keys, testing bounds or choosing storage. Instances are keyed by declaration, owning type and all ordered arguments, including static values. A target receives only closed values. See [static values](../../../docs/language/GENERICS.md#static-values-and-shapes) and [mandatory evaluation](../../../docs/language/GENERICS.md#mandatory-evaluation).
+
+### Quoted arrows
+
+Names resolves the language declaration of `ast` at the root of a
+parameter or constant annotation. Signatures owns the function type.
+Typing checks a constant's arrow once at its declaration with the same
+expression and capture checks as a direct argument. The body sees a
+reference to a checked tree or an enclosing quotation input position.
+The only consumers are quotation arguments and compile-time inspection.
+A forbidden use identifies its declaration.
+
+Types owns the checked trees and interns ordered quotation arguments.
+Matching a file for one target against a common file includes the typed
+structure of each exported quotation. Applications projects open types
+and replaces every forwarded input with its enclosing argument before
+looking up the closed instance. Two different tuples can start with the
+same named tree. Using the first arrow's source position as a key would
+conflate them. The evaluator reads the closed trees as `FunctionAst`.
+The compiler discards the trees after evaluation. No target receives
+a quotation, a module initializer or a slot for the declared name.
 
 ### Precision of decimal literals
 
@@ -287,7 +313,7 @@ scale of 1200 in either direction a nonzero retained magnitude overflows or roun
 
 ## 5. Core program
 
-A body is a tree of blocks holding flat operations. An `Operand` reads a place or a constant. A `Taken` supplies a prepared temporary or a constant. For example, `combine(first, await second())` can borrow first into t0, call second into t1, await t1 into t2 and call combine with t0 and t2. The usual suspension rules apply to the loan in t0.
+The typed body retains the program’s constructs. Its private verification form is a tree of blocks holding flat operations. Lowering records which evaluation and phase owns each operation. An `Operand` reads a place or a constant. A `Taken` supplies a prepared temporary or a constant. For example, `combine(first, await second())` can borrow first into t0, call second into t1, await t1 into t2 and call combine with t0 and t2. The usual suspension rules apply to the loan in t0.
 
 A [place](lld/core/storage/place.ts) names storage by a root and a path. For example, a loan of a field keeps both the way to that field and the access it requires.
 
@@ -307,7 +333,7 @@ Record logical occupancy even when there is no observable hook. Keep the conditi
 
 The [operation rules](lld/core/operations) define the possible outcomes. Verification applies them with the selected call effects and publishes `Verified.fails` for the operation. A later cleanup failure has its own departure. Every operation has an `Origin` with its syntax node and role for diagnostics.
 
-The [block tree](lld/program/rows/outline.ts) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. All consumers follow that order. A target can express every body without an unstructured jump.
+The [block tree](lld/program/rows/outline.ts) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. The verifier and shared interpreter follow that order. Shared checks the correspondence to the typed children, including all departures and suspensions, before delivery. A target follows the supplied children and proof sites.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` are classes of a library. ([Arrays](../../../docs/handbook/collections/arrays.md), [text and maps](../../../docs/handbook/basics/strings.md))
 
@@ -381,14 +407,14 @@ findings, names, types and selected calls to clients of each compiler package.
 The [writer contract](hld/writers.md) defines selection, delivery, executor demands,
 machine instructions and the representation obligations of all four targets.
 
-`Program`: modules, declarations, types, constants, admitted closed bodies with ordered actions, live backing, guarded cleanup and exact destinations in stable order, external requirements. All as the unions above, read only. Program supplies the closed call contract of each interface slot, including slots without a local implementation. The exact types are in the [low-level design of core and Program](lld/program/rows/program.ts). The [optional placement view](lld/program/reads/late-reads.ts) gives independent permissions to evaluate at a use and to read the original place. A writer can still retain a temporary for native reasons.
+`Program` owns modules, declarations, types, constants, closed bodies and external requirements. It supplies the closed call contract of each interface slot, including slots without a local implementation. See the [internal tables](lld/program/rows/program.ts). A writer receives a read-only selection with [typed bodies and proven uses](hld/bodies.md#2-interface). It can retain a necessary native binding. Verification tables, their walkers and the indexes into them stay in shared.
 
-`Program` lends [rows and layouts](#5-core-program)
+`Program` lends selected declarations and layouts
 to the backend. A [`Kind`](lld/types/domains/domains.ts) is
 a position in the shared type vocabulary. A backend can copy a position
 and consult the vocabulary without copying a row.
 
-The shared compiler binds [attributes](../../../docs/handbook/compile-time/attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. A target uses [`Bound.check(test)`](lld/core/operations/compute.ts) for each bound. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
+The shared compiler binds [attributes](../../../docs/handbook/compile-time/attributes.md) once. `Program.attributes` gives each target the subject, declaration identity and constant arguments. The target must implement the request or report why it cannot at the marker. Each typed access supplies its bound policy. Emit the check on a possible failure unless the range is acknowledged and this is a non-test build. Only emission takes the build's test mode. Verification and compile-time evaluation keep the same obligations.
 
 [Call conditions](../../../docs/language/BOUNDARIES.md) belong to the selected operation, including a checked body or an interface method. They do not turn a checked body into a foreign function. [Vectors](../../../libs/packages/simd/design/LLD.md) and [storage and addresses](../../../libs/packages/memory/design/LLD.md) use ordinary library declarations and target implementations. The [editor declarations](../../../cli/command/design/21-command.md#editor-declarations) are a packaging output. Only Tsonic sources and facts enter the checker.
 
@@ -396,7 +422,7 @@ An operation’s `Origin` names its syntax node and role. The body containing th
 
 ## 9. Backends
 
-Each backend has its own repository and native executable. The public
+Each backend has its own directory and native executable. The public
 [`tsonic` script](../../../cli/command/design/21-command.md#12-installation-with-npm) starts the selected
 compiler, or the configured compilers in project order. The [compiler build](../../../docs/guide/rebuild.md)
 is independent of the language of the generated files. All use the same frontend and [command](../../../cli/command/design/21-command.md). The backend reads [`Program`](lld/program/rows/program.ts) and uses the general data structures of `base`. Decisions that are the same on every target belong to the shared compiler.
@@ -416,7 +442,7 @@ The [JavaScript design](https://github.com/tsoniclang/tsonic/blob/main/compilers
 | printer | rendering the tree in the format of the target |
 | layout | representation of values, places and captures |
 | selection | entries, reachability, names and links to external declarations |
-| emit | operations of the checked program to nodes of the target tree |
+| emit | closed typed constructs and their proven facts to nodes of the target tree |
 | project | order of the steps, files, manifest and launcher |
 
 **Execution order.** The project selects entries and finds what they reach. On [JavaScript](https://github.com/tsoniclang/tsonic/blob/main/compilers/js/design/HLD.md), linking needs the shapes of values, so layout precedes linking. On [Mojo](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/HLD.md), layout needs to know which external calls take the loop. On [C#](https://github.com/tsoniclang/tsonic/blob/main/compilers/csharp/design/HLD.md), layout needs assembly identities and calling conventions. Mojo and C# therefore link first. On [Rust](https://github.com/tsoniclang/tsonic/blob/main/compilers/rust/design/HLD.md), layout is independent of links. Both stages can refuse the program, so link first to report a binding failure before a layout error. Each target then emits its tree and prints it. The target designs give their implementation status.

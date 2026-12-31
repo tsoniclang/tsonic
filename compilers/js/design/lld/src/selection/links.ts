@@ -30,7 +30,13 @@ export function constantName(program: Program, id: ModuleConstantId): string {
     design();
 }
 
+/** [lld] Assign ES bindings from selected definitions, public names and original module identities. */
 export class Links {
+    /** [lld] Use the selected class layout name for constructor bindings and the ordinary source name otherwise. Public aliases stay separate. */
+    localName(id: InstanceId): string {
+        design();
+    }
+
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
 
@@ -44,6 +50,11 @@ export class Links {
         design();
     }
 
+    /** [lld] Export each selected private specialization by the same number used at every referring call. */
+    variant(number: uint32): string {
+        design();
+    }
+
     launcher(id: InstanceId): ImportLink {
         design();
     }
@@ -52,7 +63,8 @@ export class Links {
         design();
     }
 
-    instance(from: ModuleId, id: InstanceId): ImportLink | null {
+    /** [lld] Resolve a private host reference including any Forward specialization by its selected number. */
+    host(from: ModuleId, number: uint32): ImportLink | null {
         design();
     }
 

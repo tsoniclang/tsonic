@@ -250,6 +250,52 @@ The shared cases cover type rules, captures and calls on every backend. Verify d
   Count false errors separately from intended refusals
   and confirm that editing an editor declaration cannot alter compilation.
 
+## Handbook examples
+
+`node tests/handbook/handbook.mjs --target=js` checks the examples of the whole handbook for one target. The targets are `js`, `mojo`, `csharp` and `rust`. Pages or folders after the options limit the run to them. `--extract` writes the folder tree and stops. `--write` replaces the printed diagnostics of the pages, on JavaScript only, because all targets share them.
+
+The run reads all pages first and writes every example into a new folder `.temp/handbook-<target>-XXXXXX`. All targets have the same layout.
+
+| Path | Contents |
+| --- | --- |
+| `examples.md` | One row for each example: number, page and line, folder, main file, expected result |
+| `accepted/` | One project with every example that must compile. Each example has its own folder `src/<chapter>/<page>/<example>`. |
+| `accepted/src/callers/` | One generated module for each page, with one function for each example |
+| `accepted/src/main.ts` | The generated entry. Its arguments are the numbers of the examples to run. |
+| `refused/` | One project with every example that must be refused, in folders of the same form |
+| `projects/` | One project for each example with its own settings, package or commands |
+
+An example without a project name has the name of its file. A second one with the same name on the same page gets a number.
+
+**Accepted examples.** Run the command and the platform build once for the project. The caller compares each result with the literal on the page, and each error by its message. The program prints the number of an example before it starts it, and the message if it fails. One process runs all examples with a call. If it ends early, the last number names the example, and a new process of the same build runs the ones after it. A program that prints runs in its own process of the same build, so that its output, its exit and its background tasks stay separate. An example with `result="compiles"` is part of the build and is not started.
+
+**A failed build.** A diagnostic names a file of the tree. Its folder gives the example, and the line of the opening fence plus the line in the file gives the line of the page. A platform compiler reports the source file where the target writes one. Report every example that is named, take it out of the generated entry and the tree of sources, and repeat the failed step. The compiler checks in phases, so a repeat can name further examples. Stop after five repeats, or when a failure names no example, and report the text of the failure. Never build an example alone to find a cause.
+
+**Refused examples.** One Node process loads the compiled command once and evaluates its entry `start.mjs` for each example, with settings whose `source` is the folder of the example. Compare the codes in their order. The public API of the packages is not enough here. `common:prelude` imports native files of the platform library. Their description comes from the reader of the target, which the command has and the API leaves to its caller. The command is the same code for all four targets, and its printed messages are the ones in the pages. An example that imports a library not made for the selected target must be refused with `LINK07` there.
+
+**Projects.** Run them last, at most four at once. Each has its own installation. Run the commands of the page in their order. `npx tsonic` starts the command under test. After `build`, a target with a platform build also runs that build and the program.
+
+The command under test is a `start.mjs` compiled for Node: `TSONIC_JS`, `TSONIC_MOJO_COMMAND`, `TSONIC_CSHARP_COMMAND` or `TSONIC_RUST_COMMAND`. Mojo also needs `TSONIC_SERVICE`, the folder of the built `@tsonic/service` package, and `mojo` on `PATH` or in `TSONIC_MOJO`. C# finds its runtime through `TSONIC_CSHARP_RUNTIME`, if it is not beside the command. A target supplies four things in `targets.mjs`: the platform files of a project, the build after the command, the start of the program and the environment variable. Everything else is common.
+
+| File in `tests/handbook` | Owns |
+| --- | --- |
+| `handbook.mjs` | the arguments, the order of the steps and the report |
+| `pages.mjs` | fences, attributes, the examples of a page and `--write` |
+| `expected.mjs` | the calls and literal results in the attributes |
+| `tree.mjs` | folders, `examples.md`, and the way back from a file and line to a page |
+| `callers.mjs` | the generated modules |
+| `packages.mjs` | the libraries and settings of a project |
+| `targets.mjs` | the four platforms |
+| `accepted.mjs` | the one build and its runs |
+| `refused.mjs`, `refusals.mjs` | the refused examples, and the process that checks them |
+| `projects.mjs` | the separate projects |
+| `process.mjs` | child processes with a limit of time and output |
+| `coverage.json` | the page of each form, name and diagnostic |
+| `sample.md` | one example for each kind of block, to check the tool itself |
+| `gaps.md` | what is not checked yet, and why |
+
+The tests beside these files check the width and braces of the examples, the editor declarations, the attributes, the generated callers and the way back to a page. They start no compiler.
+
 ## Integrated witness F03
 
 These source units form the minimal complete application. A specifier names the file of the source unit.

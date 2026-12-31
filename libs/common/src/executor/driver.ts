@@ -1,23 +1,12 @@
 import { once } from "lang:ownership";
-import { unsafe } from "lang:unsafe";
-import { Executor } from "platform:loop";
 import { beginMain, endMain, run } from "./loop";
+import { enter } from "./entry";
+import { start } from "./drive";
 
 export { Executor } from "platform:loop";
 
 type Action = once<() => void>;
 type AsyncAction = once<() => Task<void>>;
-
-// Only thread exit retires thread slots. A failing close takes
-// precedence over a pending exception from enter.
-function drive(body: owned<Action>): void {
-    let executor = unsafe(() => new Executor());
-    try {
-        unsafe(() => executor.enter(move(body)));
-    } finally {
-        unsafe(() => executor.close());
-    }
-}
 
 function synchronous(main: owned<Action>): void {
     beginMain();
@@ -28,7 +17,6 @@ function synchronous(main: owned<Action>): void {
         failure = move(error);
     }
     endMain(move(failure));
-    run();
 }
 
 async function complete(main: owned<AsyncAction>): Task<void> {
@@ -49,11 +37,20 @@ function asynchronous(main: owned<AsyncAction>): void {
     } catch (error) {
         endMain(move(error));
     }
-    run();
+}
+
+// A worker drains only its own executor. It has no program exit status.
+export function worker(job: owned<Action>): void {
+    enter(
+        move((): void => {
+            synchronous(move(job));
+            run();
+        }),
+    );
 }
 
 export function launch(main: owned<Action>): void {
-    drive(
+    start(
         move((): void => {
             synchronous(move(main));
         }),
@@ -61,7 +58,7 @@ export function launch(main: owned<Action>): void {
 }
 
 export function launch(main: owned<AsyncAction>): void {
-    drive(
+    start(
         move((): void => {
             asynchronous(move(main));
         }),

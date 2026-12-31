@@ -9,7 +9,7 @@ import type { Diagnostics } from "../diagnostics/diagnostics.js";
 import { InputIssue } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
 import { type mut, type borrow } from "../platform/core.js";
-import type { Program } from "../program/rows/program.js";
+import type { Assembly } from "../program/rows/program.js";
 import type { SourceProject } from "./project.js";
 
 import type { Bindings } from "../names/resolution/scopes.js";
@@ -38,7 +38,8 @@ export function readFileSyntax(project: mut<SourceProject>, inspection: mut<Insp
     design();
 }
 
-export type Outcome = Program | InputIssue | Diagnostics | LimitIssue;
+/** [lld] A successful check transfers both the frozen program and its one stamp source to the caller. */
+export type Outcome = Assembly | InputIssue | Diagnostics | LimitIssue;
 
 export function checkProject(project: mut<SourceProject>): Outcome {
     design();

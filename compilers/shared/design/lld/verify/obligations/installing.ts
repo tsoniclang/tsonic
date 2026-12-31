@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Puts the loans of a value into the cells of the place that gets it
+ * Data and work: A position of an owned result protected by a no-source field
+ *   cannot receive loans from the enclosing collection. Check the
+ *   position on the result type even when the input places are pooled.
  * Excludes: What an operation does
  */
 

@@ -1,0 +1,362 @@
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
+import type { CallableLink, Dispatch } from "../../../src/program/targets/selection/dispatch.js";
+import { Id } from "../../../src/base/identity/id.js";
+import type { ClosureKey, ExternalKey, InstanceId, ModuleConstantId } from "../../../src/core/storage/key.js";
+import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
+import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
+import { FieldPart, type TypeContents } from "../../../src/program/types/type-contents.js";
+import type { TypeRow } from "../../../src/types/rows/type-rows.js";
+import type { Assembly, Program } from "../../../src/program/rows/program.js";
+import {
+    type Binding,
+    type Emission,
+    type Signal,
+    type Disposition,
+    signalCompleted,
+    signalFailed,
+    signalLeft,
+    signalYes,
+    signalNo,
+    signalExhausted,
+    signalClosed,
+    signalReplacement,
+    writtenSignal,
+    nativeSignal,
+    impossibleSignal,
+    type Expression,
+    Host,
+    type SelectedBody,
+    type Statement,
+} from "../../../src/program/targets/control/bodies.js";
+import {
+    type Context,
+    type Event,
+    type Outcome,
+    type Outcomes,
+    type FrameOccupancy,
+    FrameOccupied,
+    FrameVacant,
+} from "../../../src/program/targets/control/events.js";
+import type { Cleanup, NativeGroup } from "../../../src/program/targets/control/cleanup.js";
+import {
+    ById,
+    type Choice,
+    type Entry,
+    select,
+    selectWithFrameStorage,
+    type Selection,
+    SelectionIssue,
+} from "../../../src/program/targets/control/select.js";
+import { allBindings } from "./projection.tsonic.js";
+
+// Choose the actual library root, which can differ from the function under test.
+export function textSelection(assembly: mut<Assembly>, root: string | null): Selection {
+    return readSelection(assembly, root, false);
+}
+
+export function frameSelection(assembly: mut<Assembly>, root: string): Selection {
+    return readSelection(assembly, root, true);
+}
+
+export function frameState(answer: FrameOccupancy | null): string {
+    if (answer === null) {
+        return "none";
+    }
+    if (is<FrameVacant>(answer)) {
+        return "vacant";
+    }
+    return is<FrameOccupied>(answer) ? "occupied" : "guard";
+}
+
+function readSelection(assembly: mut<Assembly>, root: string | null, explicit: boolean): Selection {
+    let choices = createList<Choice>();
+    if (root !== null) {
+        let found = false;
+        for (let i: uint32 = 0; i < assembly.program.entries(); i += 1) {
+            if (assembly.program.entry(i).name === root) {
+                if (found) {
+                    throw new Error("Ambiguous text fixture root");
+                }
+                appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
+                found = true;
+            }
+        }
+        if (!found) {
+            throw new Error("Missing text fixture root");
+        }
+    }
+    const selection = explicit ? selectWithFrameStorage(assembly, choices) : select(assembly, choices);
+    if (is<SelectionIssue>(selection)) {
+        throw new Error(selection.reason);
+    }
+    return move(selection);
+}
+
+export function selectedCircle(selection: Selection, body: uint32): uint32 | null {
+    return selection.frameCircle(body);
+}
+
+// Follow a selected support edge without consulting source syntax or a target layout.
+export function mutablePart(assembly: Assembly, selection: Selection, owner: string, position: uint32): string | null {
+    const contents: borrow<TypeContents> = selection.facts.contents;
+    const program: borrow<Program> = assembly.program;
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const layout = program.classLayout(type);
+        if (layout === null || layout.name !== owner) {
+            continue;
+        }
+        for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
+            const edge = contents.edge(cursor);
+            const path = edge.path;
+            const access = edge.access;
+            if (
+                is<FieldPart>(path) &&
+                path.position === position &&
+                edge.support &&
+                access !== null &&
+                access.mutable()
+            ) {
+                const inner = program.classLayout(edge.type);
+                return inner === null ? null : inner.name;
+            }
+        }
+    }
+    return null;
+}
+
+export function constantLoanEscapes(selection: Selection, id: ModuleConstantId): boolean {
+    return selection.constantLoanEscapes(id);
+}
+
+export function textBody(selection: Selection, name: string, module: string | null): borrow<SelectedBody, selection> {
+    return namedBody(selection, name, module, false);
+}
+
+export function textMethod(selection: Selection, name: string, module: string | null): borrow<SelectedBody, selection> {
+    return namedBody(selection, name, module, true);
+}
+
+function namedBody(
+    selection: Selection,
+    name: string,
+    module: string | null,
+    method: boolean,
+): borrow<SelectedBody, selection> {
+    let found: uint32 | null = null;
+    for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
+        if (!selection.facts.index.body(i)) {
+            continue;
+        }
+        const selected = selection.body(i, new Host());
+        // The broker reaches both retire and Broker.retire in one module.
+        if ((selected.definition.owner !== null) !== method) {
+            continue;
+        }
+        if (module !== null && selected.definition.site.source !== module) {
+            continue;
+        }
+        const candidate = selected.definition.name;
+        if (candidate !== null && candidate === name) {
+            if (found !== null) {
+                throw new Error("Ambiguous selected text fixture");
+            }
+            found = i;
+        }
+    }
+    if (found === null) {
+        throw new Error("Text fixture was not reached");
+    }
+    return selection.body(found, new Host());
+}
+
+export function textStatement(body: SelectedBody, id: StatementRef): borrow<Statement, body> {
+    return body.statement(id);
+}
+
+export function textExpression(body: SelectedBody, id: ExpressionRef): borrow<Expression, body> {
+    return body.expression(id);
+}
+
+export function textBinding(body: SelectedBody, position: uint32): borrow<Binding, body> {
+    return body.binding(new BindingRef(body.owner, position));
+}
+
+export function eventAt(event: Event, index: uint32): borrow<Outcomes, event> {
+    return event.at(index);
+}
+
+export function eventIndex(event: Event, active: Context): uint32 {
+    return event.index(active);
+}
+
+export function nativeGroups(cleanup: Cleanup, event: Event): List<NativeGroup> {
+    return cleanup.nativeGroups(event);
+}
+
+export function openEmission(body: SelectedBody, cleanup: Cleanup): Emission {
+    return body.emission(cleanup);
+}
+
+function emissionSignal(name: string): Signal {
+    if (name === "completed") {
+        return signalCompleted;
+    }
+    if (name === "failed") {
+        return signalFailed;
+    }
+    if (name === "left") {
+        return signalLeft;
+    }
+    if (name === "yes") {
+        return signalYes;
+    }
+    if (name === "no") {
+        return signalNo;
+    }
+    if (name === "exhausted") {
+        return signalExhausted;
+    }
+    if (name === "closed") {
+        return signalClosed;
+    }
+    if (name === "replacement") {
+        return signalReplacement;
+    }
+    throw new Error("Unknown test signal");
+}
+
+export function emissionOutcome(row: Outcomes, name: string): borrow<Outcome | null, row> {
+    return emissionSignal(name).outcome(row);
+}
+
+export function emissionReplacing(name: string): boolean {
+    return emissionSignal(name).replacing();
+}
+
+function emissionDisposition(how: string): Disposition {
+    return how === "written" ? writtenSignal : how === "native" ? nativeSignal : impossibleSignal;
+}
+
+export function emissionHandle(record: mut<Emission>, event: Event, index: uint32, name: string, how: string): void {
+    record.handle(event, index, emissionSignal(name), emissionDisposition(how));
+}
+
+export function emissionGroup(
+    record: mut<Emission>,
+    event: Event,
+    group: NativeGroup,
+    name: string,
+    how: string,
+): void {
+    record.handle(event, group, emissionSignal(name), emissionDisposition(how));
+}
+
+export function emissionLabels(
+    record: mut<Emission>,
+    body: SelectedBody,
+    cleanup: Cleanup,
+    id: StatementRef,
+    index: uint32,
+): void {
+    record.labels(body, cleanup, id, index);
+}
+
+export function checkEmission(record: Emission): void {
+    record.check();
+}
+
+export function textCleanup(body: SelectedBody): Cleanup {
+    return body.cleanup(createList<BindingRef>(), null);
+}
+
+export function textLoanCleanup(body: SelectedBody, size: uint32, type: uint32 | null): Cleanup {
+    let through = zeros(size);
+    if (type !== null) {
+        through.replace(type, 1);
+    }
+    return body.cleanup(createList<BindingRef>(), through);
+}
+
+export function textRetainedCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
+    return body.cleanup(retained, null);
+}
+
+export function textFullCleanup(body: SelectedBody): Cleanup {
+    return body.cleanup(allBindings(body), null);
+}
+
+export function textInstance(selection: Selection, instance: InstanceId): borrow<SelectedBody, selection> {
+    return selection.body(selection.facts.bodies.instance(instance), new Host());
+}
+
+export function callableLinks(selection: Selection): List<CallableLink | null> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let links = createList<CallableLink | null>();
+    for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
+        appendRow<CallableLink | null>(links, dispatch.callable(i));
+    }
+    return move(links);
+}
+
+export function pastCallable(selection: Selection): CallableLink | null {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    return dispatch.callable(dispatch.count());
+}
+
+export function supplierName(assembly: Assembly, selection: Selection, link: CallableLink): string | null {
+    const supplier = link.supplier;
+    if (is<Id<ExternalKey>>(supplier)) {
+        return assembly.program.external(supplier).name;
+    }
+    const body = selection.body(supplier, new Host());
+    return is<Id<ClosureKey>>(body.id) ? "closure" : body.definition.name;
+}
+
+export function callablePairs(selection: Selection): List<uint32> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let pairs = createList<uint32>();
+    for (let i: uint32 = 0; i < dispatch.callableCount(); i += 1) {
+        appendRow(pairs, dispatch.supplierType(i).position);
+        appendRow(pairs, dispatch.seenType(i).position);
+    }
+    return move(pairs);
+}
+
+export function deliveryLinks(selection: Selection): List<uint32> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let links = createList<uint32>();
+    for (let i: uint32 = 0; i < dispatch.deliveryCount(); i += 1) {
+        appendRow(links, dispatch.deliveryId(i).position);
+        appendRow(links, dispatch.deliveryType(i).position);
+    }
+    return move(links);
+}
+
+export function interfacePairs(selection: Selection): List<uint32> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let pairs = createList<uint32>();
+    for (let i: uint32 = 0; i < dispatch.interfaceCount(); i += 1) {
+        appendRow(pairs, dispatch.interfaceSupplier(i).position);
+        appendRow(pairs, dispatch.interfaceSeen(i).position);
+    }
+    return move(pairs);
+}
+
+export function captureMutability(selection: Selection): List<boolean> {
+    let values = createList<boolean>();
+    for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
+        if (selection.facts.index.body(i)) {
+            const body = selection.body(i, new Host());
+            const captures: borrow<List<BindingRef>> = body.signature.captures;
+            for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
+                const binding = body.binding(rowAt(captures, j));
+                if (binding.mode.owned()) {
+                    appendRow(values, binding.mutable);
+                }
+            }
+        }
+    }
+    return move(values);
+}

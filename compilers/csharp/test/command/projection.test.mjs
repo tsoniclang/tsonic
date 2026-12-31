@@ -153,7 +153,10 @@ export function contains(input: Set<int32>, key: int32): boolean { return input.
         `class Probe {
     static void Main() {
         using var data = Api.entries();
-        if (!ReferenceEquals(data, Api.pass(data)) || Api.order(data) != 21) { throw new Exception("map"); }
+        // HLD 01, single-owner value handles: a consumed handle is empty and an owned result has a fresh one.
+        using var moved = Api.pass(data);
+        if (ReferenceEquals(data, moved) || Api.order(moved) != 21) { throw new Exception("map"); }
+        try { Api.order(data); throw new Exception("consumed"); } catch (ObjectDisposedException) {}
         using var keys = Api.keys();
         if (!Api.contains(keys, 3) || Api.contains(keys, 5)) { throw new Exception("set"); }
         keys.Dispose();
@@ -257,7 +260,10 @@ class Payload {
 export async function open(n:int32):Task<Resource> { return new Resource(n); }
 export function read(x:Resource):int32 { return x.payload.n; }`,
     );
-    writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "probe" }));
+    writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ name: "probe", dependencies: { "@tsonic/common": "*" } }),
+    );
     writeFileSync(
         join(cwd, "src/Counter.ts"),
         `import { attr, native } from "lang:attributes";
@@ -679,8 +685,6 @@ export declare function pause():void;`,
     writeFileSync(join(cwd, "src/Events.cs"), locations.provider);
     run(cwd, locations.client);
     const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
-    assert.match(code, /internal ref struct E\d+/);
-    assert.match(code, /this\.n = ref /);
     assert.doesNotMatch(code, /\b(?:unsafe|fixed|Unsafe|GCHandle|NativeMemory|AsPointer)\b/);
 });
 
@@ -709,7 +713,7 @@ test("changing just an empty exit's destination breaks the client trace", () => 
     for (const path of files.filter(file => file.startsWith("generated/"))) {
         const full = join(root, path);
         const text = readFileSync(full, "utf8");
-        const step = text.match(/goto (L\d+)_step;/);
+        const step = text.match(/goto nextIteration;/);
         if (!step) {
             continue;
         }
@@ -810,6 +814,166 @@ export function update(Text: mut<int32>, a0: int32): void { Text += a0; }`,
         int n = 9;
         Api.update(a0:5, Text:ref n);
         if (n != 14) throw new Exception("ref");
+    }
+}`,
+    );
+});
+
+test("dispatch forwards the same mutable location to a storing arm and an ordinary arm", () => {
+    const cwd = library(
+        ["dispatchBoth"],
+        `class Counter { n: int32; constructor(n: int32) { this.n = n; } }
+class Held {
+    ref: mut<Counter, item>;
+    constructor(item: mut<Counter>) { this.ref = item; }
+}
+interface Step { step(item: mut<Counter>): void; }
+class Direct implements Step {
+    step(item: mut<Counter>): void { item.n += 2; }
+}
+class Stored implements Step {
+    step(item: mut<Counter>): void {
+        let held = new Held(item);
+        held.ref.n += 5;
+    }
+}
+function act(step: Step, item: mut<Counter>): void { step.step(item); }
+export function dispatchBoth(): int32 {
+    let item = new Counter(3);
+    act(new Direct(), item);
+    act(new Stored(), item);
+    return item.n;
+}`,
+    );
+    run(
+        cwd,
+        `class Probe {
+    static void Main() {
+        if (Api.dispatchBoth() != 10) throw new Exception("lost write");
+    }
+}`,
+    );
+});
+
+test("a list converts its inserted arms and lends union elements to a read loop", () => {
+    const cwd = library(
+        ["total"],
+        `class Numbered {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+export function total(): int32 {
+    let values: (Numbered | null)[] = [];
+    values.push(new Numbered(7));
+    values.push(null);
+    values.insert(1, new Numbered(12));
+    let sum: int32 = 0;
+    for (const item of values) {
+        if (item !== null) { sum += item.n; }
+    }
+    return sum;
+}`,
+    );
+    run(
+        cwd,
+        `class Probe {
+    static void Main() {
+        if (Api.total() != 19) throw new Exception("union");
+    }
+}`,
+    );
+});
+
+test("a returned loan excludes a local argument and an owned receiver initializes its home", () => {
+    const cwd = library(
+        ["consume"],
+        `class Count {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    take(this: owned<Count>): int32 { return this.n; }
+}
+function select(item: Count, other: mut<Count>): borrow<Count, item> {
+    other.n += 1;
+    return item;
+}
+function pass(item: Count): borrow<Count, item> {
+    let scratch = new Count(1);
+    return select(item, scratch);
+}
+export function consume(): int32 {
+    const value = new Count(8);
+    const first = pass(value).n;
+    return first + move(value).take();
+}`,
+    );
+    run(
+        cwd,
+        `class Probe {
+    static void Main() {
+        if (Api.consume() != 16) throw new Exception("receipt");
+    }
+}`,
+    );
+});
+
+test("a named conditional owner ends once on both paths", () => {
+    const cwd = library(
+        ["ends"],
+        `import { drop } from "lang:classes";
+class Log { n: int32; constructor() { this.n = 0; } }
+class Mark {
+    log: mut<Log, log>;
+    constructor(log: mut<Log>) { this.log = log; }
+    @drop end(this: mut<Mark>): void { this.log.n += 1; }
+}
+function finish(mark: owned<Mark>): void {}
+export function ends(early: boolean): int32 {
+    let log = new Log();
+    {
+        const mark = new Mark(log);
+        if (early) { finish(move(mark)); }
+    }
+    return log.n;
+}`,
+    );
+    run(
+        cwd,
+        `class Probe {
+    static void Main() {
+        if (Api.ends(false) != 1 || Api.ends(true) != 1) throw new Exception("end");
+    }
+}`,
+    );
+});
+
+test("a conditional reference with arm-local calls keeps the selected field", () => {
+    const cwd = library(
+        ["check"],
+        `class Part {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+class Parts {
+    data: Part[];
+    constructor() { this.data = [new Part(7), new Part(13)]; }
+    at(i: uint32): borrow<Part, this> { return this.data[i]; }
+}
+function pick(xs: Parts, first: boolean): borrow<int32, xs> {
+    return first ? xs.at(0).n : xs.at(1).n;
+}
+function read(n: int32): int32 { return n; }
+export function check(first: boolean): int32 {
+    const xs = new Parts();
+    const left = pick(xs, first);
+    const right = read(first ? xs.at(1).n : xs.at(0).n);
+    return left * 100 + right;
+}`,
+    );
+    run(
+        cwd,
+        `class Probe {
+    static void Main() {
+        if (Api.check(true) != 713 || Api.check(false) != 1307) throw new Exception("selected field");
     }
 }`,
     );

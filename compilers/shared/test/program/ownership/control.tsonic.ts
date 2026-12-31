@@ -17,7 +17,7 @@ import {
     Closer,
 } from "../../../src/core/bodies/release.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
-import type { ScopeMark } from "../../../src/core/storage/marks.js";
+import { BindingRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
@@ -26,77 +26,100 @@ import { frameBody, makerOf } from "../../../src/program/targets/selection/ready
 import { Stays } from "../../../src/program/targets/control/stays.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Call } from "../../../src/core/operations/call.js";
-import { project, wholeEnd, type Retained } from "../../../src/program/targets/control/releases.js";
+import { Host, type SelectedBody } from "../../../src/program/targets/control/bodies.js";
+import {
+    Action as CleanupAction,
+    type Cleanup,
+    EndValue,
+    Ordered,
+    OrderedStart,
+    StepRef,
+} from "../../../src/program/targets/control/cleanup.js";
+import type { Program } from "../../../src/program/rows/program.js";
+import { Closing, type Departure, Finish, Raise } from "../../../src/program/targets/control/events.js";
+import { readingSelection } from "../bodies/coverage.tsonic.js";
 import { Place } from "../../../src/core/storage/place.js";
 import { Pool } from "../../../src/core/storage/pool.js";
 import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
-import type { Region } from "../../../src/program/targets/control/regions.js";
-import { Actions } from "../../../src/program/targets/control/exits.js";
-import { Flags } from "../../../src/program/targets/control/flags.js";
-import { failingTicketProgram } from "./ending.tsonic.js";
-import { ticketProgram, ticketFacts, ticketBody } from "./ticket.tsonic.js";
+import {
+    Actions,
+    ActionScope,
+    Flags,
+    Initializations,
+    type Retained,
+} from "../../../src/program/targets/control/exits.js";
+import { failingTicketAssembly, failingTicketProgram } from "./ending.tsonic.js";
+import { ticketAssembly, ticketProgram, ticketFacts, ticketBody } from "./ticket.tsonic.js";
 
 function same(left: Answer, right: Answer): boolean {
     return is<Possible>(left) && is<Possible>(right) && left.route.same(right.route);
 }
 
 export function unknownBody(): boolean {
-    const program = ticketProgram();
-    const bodies = new BodyList(program);
-    return project(program, bodies, bodies.count, createList<Retained>()).work(new Id<Action>(0));
+    let assembly = ticketAssembly();
+    const selection = readingSelection(assembly, 0);
+    const body = selection.body(selection.facts.bodies.count, new Host());
+    return body.canSuspend;
+}
+
+function planFor(body: SelectedBody, mode: string): Cleanup {
+    let kept = createList<BindingRef>();
+    const count: uint32 = mode === "none" ? 0 : mode === "one" ? 1 : rowCount(body.bindings);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        appendRow(kept, new BindingRef(body.owner, i));
+    }
+    return body.cleanup(kept, null);
 }
 
 export function ticketControl(mode: string): boolean {
-    const program = ticketProgram();
-    const bodies = new BodyList(program);
-    const code = bodies.code(program, 0);
-    let keep = createList<Retained>();
-    if (mode !== "none") {
-        appendRow<Retained>(keep, new Id<Action>(0));
-    }
-    if (mode === "all") {
-        appendRow<Retained>(keep, new Id<Action>(1));
-    }
-    const p = project(program, bodies, 0, keep);
-    for (let n: uint32 = 0; n < 2; n += 1) {
-        const action = new Id<Action>(n);
-        if (!p.work(action) || p.fails(action)) {
-            return false;
-        }
-    }
-    const awaitId = new Id<OperationRow>(11);
-    const close = code.frame(code.at(code.starts(awaitId), 3)).close;
-    if (!p.matters(close)) {
+    let assembly = ticketAssembly();
+    const selection = readingSelection(assembly, 0);
+    const body = selection.body(0, new Host());
+    const plan = planFor(body, mode);
+    const root = rowAt(plan.regions, 0);
+    if (root === null || !is<Ordered>(root.form) || rowCount(root.initial) !== 0 || rowCount(root.form.ends) !== 1) {
         return false;
     }
-    const inner = p.region(new Id<ScopeMark>(4));
-    if (inner === null || inner.first > 1 || inner.after !== 2) {
+    const end = rowAt(root.form.ends, 0);
+    if (end.fails || !is<EndValue>(end.work) || !is<BindingRef>(end.work.value.root)) {
         return false;
     }
-    const root = p.region(new Id<ScopeMark>(0));
-    if (root === null || root.first !== 0 || root.after !== 1) {
-        return false;
-    }
-    if (rowCount(root.cases) < 3) {
+    const name = body.binding(end.work.value.root).name;
+    if (name === null || name !== "ticket") {
         return false;
     }
     let seen: uint32 = 0;
-    for (let i: uint32 = 0; i < rowCount(root.cases); i += 1) {
-        const item = rowAt(root.cases, i);
-        if (item.number !== i || item.starts.count() === 0) {
+    let closes: uint32 = 0;
+    for (let i: uint32 = 0; i < rowCount(plan.entries); i += 1) {
+        const entry = rowAt(plan.entries, i);
+        const scope = entry.scope;
+        const step = entry.start;
+        if (entry.key.position !== i || entry.key.owner.serial !== body.owner.serial) {
             return false;
         }
-        for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-            const start: Id<Start> = item.starts.at(j);
-            if (!same(item.answer, code.answer(start))) {
+        if (scope !== null && scope.position === 0 && is<OrderedStart>(step)) {
+            if (step.index !== 0 || entry.onFailure !== null) {
                 return false;
             }
             seen += 1;
+        } else if (scope !== null && scope.position === 4 && is<StepRef>(step)) {
+            const action = rowAt(rowAt(plan.generals, step.plan.position).steps, step.position);
+            if (
+                !is<CleanupAction>(action) ||
+                action.failure !== null ||
+                !is<EndValue>(action.work) ||
+                !is<BindingRef>(action.work.value.root) ||
+                action.work.value.root.position !== 4 ||
+                rowCount(entry.changes) !== 0
+            ) {
+                return false;
+            }
+            closes += 1;
         }
     }
-    return seen >= 3 && p.flags(new Id<ScopeMark>(0)).count() === 0 && p.changes(close).count() === 0;
+    return seen === 3 && closes === 1;
 }
 
 export function tickFrame(): boolean {
@@ -109,7 +132,7 @@ export function tickFrame(): boolean {
         return false;
     }
     const slot = tick.result;
-    if (slot === null || frameBody(program, bodies, tick) !== null) {
+    if (slot === null || frameBody(program, bodies, tick.target) !== null) {
         return false;
     }
     const source = makerOf(code.body, new Fillers(code.body), slot);
@@ -121,49 +144,45 @@ export function tickFrame(): boolean {
     return stays.inside(program, call) && !frames.inside(0, call) && frames.circle(0) === null;
 }
 
-function covers(region: Region, start: Id<Start>, answer: Answer): boolean {
-    let matches: uint32 = 0;
-    for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
-        const item = rowAt(region.cases, i);
-        for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-            if (!item.starts.at(j).same(start)) {
-                continue;
-            }
-            if (!same(answer, item.answer)) {
-                return false;
-            }
-            matches += 1;
+// Distinct apparent completions may share a failed-end continuation.
+// The same recipient must always lead to the same remaining work.
+function covers(plan: Cleanup, closing: boolean): boolean {
+    let key: uint32 | null = null;
+    for (let i: uint32 = 0; i < rowCount(plan.entries); i += 1) {
+        const entry = rowAt(plan.entries, i);
+        const failed: borrow<Departure | null> = entry.onFailure;
+        if (failed === null || closing !== is<Closing>(failed.pending.reason)) {
+            continue;
         }
+        const target = rowAt(plan.entries, failed.entry.position);
+        if (
+            !is<OrderedStart>(entry.start) ||
+            !is<Finish>(failed.arrival) ||
+            failed.pending.payload === null ||
+            (!closing && !is<Raise>(failed.pending.reason)) ||
+            closing !== (rowCount(failed.context.closing) !== 0) ||
+            failed.entry.owner.serial !== plan.owner.serial ||
+            target.key.position !== failed.entry.position ||
+            (key !== null && key !== failed.entry.position)
+        ) {
+            return false;
+        }
+        key = failed.entry.position;
     }
-    return matches === 1;
+    return key !== null;
 }
 
-// Independently walk the published starts, including failed ends which
-// already left their last scope and consequently have no more intervals.
 export function recipients(mode: string, body: uint32): string {
-    const program = failingTicketProgram();
-    const bodies = new BodyList(program);
-    const code = bodies.code(program, body);
-    let kept = createList<Retained>();
-    if (mode !== "none") {
-        appendRow<Retained>(kept, new Id<Place>(0));
+    let assembly = failingTicketAssembly();
+    const selection = readingSelection(assembly, 0);
+    const plan = planFor(selection.body(body, new Host()), mode);
+    const program: borrow<Program> = assembly.program;
+    const code = selection.facts.bodies.code(program, body);
+    const root = rowAt(plan.regions, 0);
+    if (root === null || !is<Ordered>(root.form) || rowCount(root.form.ends) !== 1 || !rowAt(root.form.ends, 0).fails) {
+        return "missing fallible end";
     }
-    if (mode === "all") {
-        for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) {
-            appendRow<Retained>(kept, new Id<Action>(i));
-        }
-    }
-    const p = project(program, bodies, body, kept);
-    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
-        const id = new Id<Action>(i);
-        if (p.fails(id) && wholeEnd(code, id) !== null) {
-            return "fallible grant";
-        }
-    }
-    const root: borrow<Region | null> = p.region(rootScope());
-    if (root === null) {
-        return "missing root";
-    }
+    const actions = new Actions(program, code, createList<Retained>(), new ActionScope(selection.facts, body));
     let report = createText();
     let first = true;
     for (let i: uint32 = 0; i < code.facts.starts.count(); i += 1) {
@@ -176,16 +195,16 @@ export function recipients(mode: string, body: uint32): string {
         if (!is<FailedEnd>(site)) {
             continue;
         }
-        if (!p.work(site.action) || !p.fails(site.action)) {
+        if (!actions.work(site.action) || !actions.fails(site.action)) {
             return "missing end";
         }
         if (!same(code.action(site.action).failure, answer)) {
             return "different failure";
         }
-        if (!covers(root, id, answer)) {
+        const to = code.route(answer.route).to;
+        if (!covers(plan, is<Closer>(to))) {
             return "missing case";
         }
-        const to = code.route(answer.route).to;
         if (!first) {
             appendText(report, ",");
         }
@@ -234,11 +253,11 @@ export function storage(mode: string): boolean {
     if (mode === "place" || mode === "all") {
         appendRow<Retained>(kept, place);
     }
-    if (wholeEnd(code, a) !== null || wholeEnd(code, pick) !== null) {
+    const actions = new Actions(program, code, kept, null);
+    if (actions.semantic(a) || actions.semantic(pick)) {
         return false;
     }
-    const actions = new Actions(program, code, kept, null);
-    const flags = new Flags(code, actions);
+    const flags = new Flags(code, actions, new Initializations(code));
     const needed = mode !== "none";
     if (actions.work(a) !== needed || actions.work(pick) !== needed) {
         return false;
@@ -276,7 +295,7 @@ export function afterClear(old: boolean): boolean {
     const never = facts.actions.at(new Id<Action>(0)).failure;
     facts.actions.add(new Action(scope, new Select(f, new Id<Action>(0), null), null, never, empty));
     const code = new Verified(ticketBody(), move(facts));
-    const flags = new Flags(code, new Actions(program, code, createList<Retained>(), null));
+    const flags = new Flags(code, new Actions(program, code, createList<Retained>(), null), new Initializations(code));
     const changes = flags.changes(at);
     let presence = old;
     let result = true;
@@ -303,7 +322,7 @@ export function unknownAction(): boolean {
     const program = ticketProgram();
     const bodies = new BodyList(program);
     const count = bodies.code(program, 0).actionCount();
-    const projection = project(program, bodies, 0, createList<Retained>());
+    const projection = new Actions(program, bodies.code(program, 0), createList<Retained>(), null);
     return projection.work(new Id<Action>(count));
 }
 
@@ -325,7 +344,7 @@ export function unknownRetention(place: boolean): boolean {
     } else {
         appendRow<Retained>(keep, new Id<Action>(code.actionCount()));
     }
-    return project(program, bodies, 0, keep).work(new Id<Action>(0));
+    return new Actions(program, code, keep, null).work(new Id<Action>(0));
 }
 
 export function runRead(first: uint32, count: uint32, position: uint32, copy: boolean): uint32 {

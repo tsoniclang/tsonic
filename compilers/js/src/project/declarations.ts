@@ -1,10 +1,10 @@
 import { zeros } from "@base/identity/uint32-vector";
-import type { Body } from "@core/bodies/body";
+import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import type { Entry } from "@program/rows/boundary";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { concat, decimal } from "../platform/format.js";
@@ -31,23 +31,33 @@ function reserve(prefix: string, name: string): string {
     return concat(sliceUnits(name, 0, i) ?? "", "$");
 }
 
+function parameterName(body: SelectedBody, i: uint32): string | null {
+    const receiver = body.signature.receiver;
+    if (receiver !== null && i === 0) {
+        return body.binding(receiver).name;
+    }
+    const at: uint32 = receiver === null ? i : i - 1;
+    return body.binding(rowAt(body.signature.parameters, at)).name;
+}
+
 function prefixOf(program: Program, selection: Selection): string {
-    const entries: borrow<List<Entry>> = selection.entries;
+    const entries: borrow<List<Entry>> = selection.facts.entries;
     let prefix = "$";
     for (let i: uint32 = 0; i < program.aliases(); i += 1) {
         const alias = program.alias(i);
-        if (selection.names.selected(alias.root)) {
+        if (selection.facts.names.selected(alias.root)) {
             prefix = reserve(prefix, alias.name);
         }
     }
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);
         prefix = reserve(prefix, entry.name);
-        const body: borrow<Body> = program.instance(entry.instance).code.body;
-        for (let j: uint32 = 0; j < body.inputs.count; j += 1) {
-            const named = body.slot(body.at(body.inputs, j)).name;
+        const body = selection.body(selection.facts.bodies.instance(entry.instance), new Host());
+        const count = program.instance(entry.instance).signature.inputs.count;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const named = parameterName(body, j);
             if (named !== null) {
-                prefix = reserve(prefix, named.text ?? "");
+                prefix = reserve(prefix, named);
             }
         }
     }
@@ -99,7 +109,8 @@ function keys(d: mut<Declaration>, row: JavaScriptExport): void {
 function parameters(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: JavaScriptExport): void {
     const instance = types.program.instance(entry.instance);
     const inputs = instance.signature.inputs;
-    const body: borrow<Body> = instance.code.body;
+    const selection: borrow<Selection> = types.layout.selection;
+    const body = selection.body(selection.facts.bodies.instance(entry.instance), new Host());
     keys(d, row);
     d.out.text("(");
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
@@ -107,9 +118,7 @@ function parameters(d: mut<Declaration>, types: PublicTypes, entry: Entry, row: 
             d.out.text(", ");
         }
         const input = types.program.input(types.program.at(inputs, i));
-        const slot = body.slot(body.at(body.inputs, i));
-        const name = slot.name;
-        const text = name === null ? null : name.text;
+        const text = parameterName(body, i);
         const place = rowAt(row.parameters, i) === "Location";
         if (text !== null && bindingName(text)) {
             d.out.text(text);
@@ -187,7 +196,7 @@ export function declarations(
     selection: Selection,
     rows: List<JavaScriptExport>,
 ): List<JavaScriptFile> {
-    const entries: borrow<List<Entry>> = selection.entries;
+    const entries: borrow<List<Entry>> = selection.facts.entries;
     let files = createList<JavaScriptFile>();
     let d = new Declaration(program.types.count(), prefixOf(program, selection));
     let seen = zeros(modules.count());

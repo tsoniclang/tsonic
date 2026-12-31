@@ -191,3 +191,25 @@ test("a loan that comes from two fields has the key of the one it comes from", a
     assert.equal(api.run([one], 0, 5, 0), 10);
     assert.deepEqual(one, { red: 5, blue: 6 });
 });
+
+test("a keyed contents loan preserves the identity of a runtime error", async () => {
+    const { api } = await run(
+        `declare function mark(error: mut<Error>): boolean;
+        export function offered(): boolean {
+            let report = new Error("failed");
+            if (!mark(report)) return false;
+            return !mark(report);
+        }`,
+        {
+            rules: { mark: { ...quiet, inputs: [{ escapes: "no", writes: ["contents", "none"] }] } },
+            provided: `const offered = new WeakSet();
+                export function mark(base, key) {
+                    const report = base[key];
+                    if (offered.has(report)) return false;
+                    offered.add(report);
+                    return true;
+                }`,
+        },
+    );
+    assert.equal(api.offered(), true);
+});

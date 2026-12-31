@@ -425,9 +425,12 @@ or parent environment, even on body failure. The first failed worker
 in registration order supplies the single group cleanup failure. It
 replaces a pending body failure. Without one, resume the body exit.
 
-A Lock holds the platform gate inline. Test the calling thread for
-reentry and return false on a second entry. Release wakes only a
-registered waiter. No uncontended operation needs a system call.
+A Lock holds its gate and identity inline. Test the calling thread for
+reentry before returning a Grant that points to the borrowed lock.
+Fail on reentry. The pointer has the origin of the receiver and the
+loan keeps the lock in place. Only destruction releases a grant.
+A moved grant transfers this obligation. Wake only a registered waiter. No uncontended operation needs
+a system call.
 The identity word starts at zero. On first wait use the process
 counter and compare and exchange to install a permanent nonzero number.
 A counter that cannot advance must fail before releasing the grant.
@@ -436,8 +439,9 @@ A WaitSet stores the number of the first lock under its enrollment
 lock. A wait on another lock returns false with its grant intact.
 Otherwise release the grant under the enrollment lock and wait
 atomically. Notifications take that same lock. Reacquire the grant
-before returning true or propagating a wait failure. No pointer to a
-movable lock survives a wait. Notifications carry no stored credit.
+before returning true or propagating a wait failure. Only the borrowed
+grant keeps the lock pointer. The wait set retains the number alone
+after returning. Notifications carry no stored credit.
 
 Dedicated jobs use the native thread completion for void or failure.
 A detached worker retains its own completion. The process pool ensures
@@ -465,7 +469,7 @@ special cases in sections 4, 6 and 11 as their users migrate.
 | --- | --- |
 | allocation | Allocation[H,T] is a copyable identity of one aligned block. A header and a value occupy separate fields. Each survives a move of the handle. Loan either in place. Take moves out T once. Release transfers H and frees the block. Neither runs a user end. Preserve a distinct address for empty payloads too. |
 | threads | Dedicated and pooled transfers own one void job. A handle has one join right. Jobs communicate results through ets storage. Preserve the original failure through join or ordinary ets completion. Use the grants and enrollment protocol in §11. |
-| loop | One slot per nominal closed type and actual scope. Only process slots need a shared grant. Thread and executor slots use a local initialization flag. A reservation serializes construction and rejects recursive initialization. Abandoning it permits a retry. Publish the allocation identity with its cleanup job for local slots. The scope runs those jobs in reverse publication order. Only ets may construct, clone or end the payload. The broker owns idle accounting. |
+| loop | One slot per closed allocation type and actual scope. Only a private binding takes the key derived by reserve. Only process slots need a shared grant. Thread and executor slots use a local initialization flag. A reservation serializes construction and rejects recursive initialization. Abandoning it permits a retry. Check the process grant or local vacancy before changing an entry. Publish the allocation identity with its cleanup job for local slots. The scope runs those jobs in reverse publication order. Only ets may construct, clone or end the payload. The broker owns idle accounting. |
 | io | Keep the existing ets timer queue over monotonic waits. Keep service:io as the single owner of endpoint identities and leases. A wait uses the supplied executor. Never retain a descriptor without its live registration. |
 | words, pointers | Use the existing volatile and fence module. Check the allocation product and use a typed aligned sentinel for empty storage. A view is exactly the requested Span backed by the pointer, with the input grant and origin. |
 | diagnostics | Read the native cause and code without changing them. Claim a failure once under exclusive access. EMLINK gives 10, EBUSY and ETXTBSY give 11. ELOOP retains its code with kind zero. Stack and fatal exit are native. |
@@ -477,12 +481,26 @@ Keep a missing provider capability unavailable. In particular, a target
 cannot substitute a printed type name for a closed identity, choose an
 executor state number locally or invent an idle time.
 
-The caller supplies the UInt32 key to reserve under a raw premise that
-one key denotes one closed H and T in that scope. Keep the addresses of
-entries stable as the registry grows. Reserve cleanup capacity before the
+Derive the UInt32 key inside each reserve overload with
+`typeid<Allocation<H, T>>()`. Only its private native call takes the key.
+Use the process grant or local initialization flag to check that this
+reservation owns a vacancy before publication. Keep entry addresses
+stable as the registry grows. Reserve cleanup capacity before the
 initializer. Publish in completion order even for nested initializers.
-A driver owns one Executor with slot storage alone. Close its slots
-before retiring its thread. Foreign threads use the thread exit hook.
+Each cleanup job is an Entry, which takes the executor as its one input.
+Executor.close passes itself. The thread exit hook passes a new unused
+Executor, which a job of a thread never reads.
+A driver owns one Executor with slot storage alone. Put the registry,
+end list and closed flag together in one shared allocation of `_State`.
+Access it directly through `ArcPointer[_State]` on the driver path. Do
+not add a second pointer to reach the state. `Executor.retained()` returns
+a handle to that same allocation for an owned native callback selected
+under [the callback rule](../../../../compilers/shared/design/hld/writers.md#native-callbacks-that-keep-the-calling-executor).
+Copy that one handle at handoff, lend its Executor view on dispatch, and
+release it after end. A confined call only borrows. A reservation borrows
+its state during initialization. Moving the driver leaves the registry
+in place. Close once before retiring its thread and refuse a reservation
+after close even when a callback still holds the allocation. Foreign threads use the thread exit hook.
 Process roots have no cleanup job or shutdown. Detached threads may still
 clone their values after the driver returns. The caller’s ets broker
 accounts for idle time. Diagnostics projects only a native Fault with kind ordinal,
@@ -498,6 +516,10 @@ and retires thread slots at exit. It does not wrap or inspect the job.
 
 The process pool only accepts void jobs. Publish a job to the queue
 once a worker is available. On refusal the caller still owns cleanup.
+The completion callback inside the job takes the result and the error of
+the work. A checked void job can still fail outside that callback. Nobody
+can receive such a failure, so the worker reports its text and place and
+ends the process with code 1. No program and no driver may rely on it.
 The ets broker owns result posting and the single shared timer. There
 is no native timer or executor wake. End all detached elements even on
 failure, after committing the smaller length. The last escaping error wins.

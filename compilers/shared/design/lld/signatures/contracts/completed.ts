@@ -1,13 +1,20 @@
+import type { ScopeId } from "../../types/formation/bounds.js";
 /** [lld]
  * Data and work: Queries over completed headers, instance formation and completion of prepared body types
+ *   The optional index of native lenders is available only after all external sources are known.
+ *   Before publication and on an unresolved source every native owner remains a possible lender.
  * Excludes: Building declaration records
+ * Expose raw declared contract groups and operator candidates to the proof owner. Header lookup
+ * itself makes no claim about satisfaction. Preserve active scopes when preparing structural thread
+ * requests. Each generic declaration has a sealed domain before consumers see it.
  */
 
-import type { OperatorBound } from "../../types/formation/bounds.js";
-import type { NumericOperator } from "../../syntax/tokens/operators.js";
+import type { Omitted } from "../../types/relations/substitution.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
 import { ScalarCalls } from "./scalar-calls.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { sendable, type ThreadCapability } from "../../names/declarations/standard.js";
@@ -25,14 +32,7 @@ import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import { type SubstitutionMark, type ValuePosition } from "../../types/relations/requirements.js";
-import {
-    Input,
-    type ParameterList,
-    type PassingMode,
-    type TypeId,
-    type TypeList,
-    type Variable,
-} from "../../types/rows/type-rows.js";
+import { Input, type ParameterList, type PassingMode, type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 
 import { AstTypes } from "../types/ast-types.js";
 import { CallableHeader, type Header, type Declarations, type Place } from "../types/publication.js";
@@ -41,11 +41,40 @@ import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { type ReturnSource } from "../types/results.js";
 import { Storage } from "../types/storage.js";
-import { type Filled, permitsThreads, type ThreadInput } from "./applications.js";
 import type { Application } from "../inputs/kinds.js";
 import { ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
+/** [lld] Index distinct declared results by native source. Null source means any owner.
+ * Null result means retention without a declared result constraint. Traverse only
+ * the results of the selected owner and the unknown source. Zero ends a chain.
+ */
+export class NativeLenders {
+    private heads: Uint32Vector;
+    private links: PairIndex;
+
+    constructor() {
+        design();
+    }
+
+    add(this: mut<NativeLenders>, owner: DeclarationId | null, result: TypeId | null): void {
+        design();
+    }
+
+    first(owner: DeclarationId | null): uint32 {
+        design();
+    }
+
+    next(link: uint32): uint32 {
+        design();
+    }
+
+    result(link: uint32): TypeId | null {
+        design();
+    }
+}
+
 export class Members {
+    nativeLenders: NativeLenders | null;
     deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
     contracts: Contracts;
@@ -72,6 +101,14 @@ export class Headers {
         members: mut<Members>,
         claims: mut<List<ThreadClaim>>,
     ) {
+        design();
+    }
+
+    publishLenders(this: mut<Headers>, lenders: owned<NativeLenders>): void {
+        design();
+    }
+
+    lenders(): borrow<NativeLenders | null, this> {
         design();
     }
 
@@ -108,14 +145,6 @@ export class Headers {
         design();
     }
 
-    calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
-        design();
-    }
-
-    supply(this: mut<Headers>, site: uint32, owner: TypeId | null, domain: uint32, term: TypeId): void {
-        design();
-    }
-
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void {
         design();
     }
@@ -138,6 +167,11 @@ export class Headers {
     rewindAnnotations(this: mut<Headers>, mark: uint32): void {
         design();
     }
+    // [lld] Prepare each explicit input of a type-position call as a normal call argument.
+    callInputs(this: mut<Headers>, bindings: Bindings, site: NodeId, reports: mut<Reports>): boolean {
+        design();
+    }
+
     inputs(root: NodeId): uint32 {
         design();
     }
@@ -152,7 +186,7 @@ export class Headers {
         design();
     }
 
-    requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+    requireInput(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         design();
     }
 
@@ -174,13 +208,7 @@ export class Headers {
         design();
     }
 
-    complete(
-        this: mut<Headers>,
-        declaration: DeclarationId,
-        actuals: mut<TypeList>,
-        reports: mut<Reports>,
-        site: Span,
-    ): boolean {
+    complete(this: mut<Headers>, inputs: Omitted, actuals: mut<TypeList>, reports: mut<Reports>, site: Span): boolean {
         design();
     }
 
@@ -188,7 +216,19 @@ export class Headers {
         design();
     }
 
-    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
+    // [lld] Form the same whole head for a named argument and a nominal
+    // [lld] proposal. Abstract the declaration on demand, never the observed arguments.
+    constructorOf(
+        this: mut<Headers>,
+        bindings: Bindings,
+        owner: DeclarationId,
+        written: NodeId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
+
+    constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId, reports: mut<Reports>): TypeId | null {
         design();
     }
 
@@ -203,6 +243,17 @@ export class Headers {
     }
 
     receiver(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): Environment | null {
+        design();
+    }
+
+    // [lld] Apply the constructor with the same substitutions as an ordinary written application.
+    openConstructor(
+        this: mut<Headers>,
+        constructor: TypeId,
+        actuals: TypeList,
+        reports: mut<Reports>,
+        site: Span,
+    ): TypeId | null {
         design();
     }
 
@@ -222,6 +273,15 @@ export class Headers {
     editScalarCalls(this: mut<Headers>): mut<ScalarCalls> {
         design();
     }
+    // [lld] Resolve lexical assumptions at a use, preserving an explicit inner proof scope.
+    scopeAt(bindings: Bindings, site: NodeId): ScopeId | null {
+        design();
+    }
+
+    subjectAt(bindings: Bindings, site: NodeId, subject: Subject): Subject {
+        design();
+    }
+
     types(): borrow<Types> {
         design();
     }
@@ -282,7 +342,7 @@ export class Headers {
         design();
     }
 
-    sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+    sendable(syntax: Syntax, subject: Subject, reports: mut<Reports>, site: Span): boolean {
         design();
     }
 
@@ -290,23 +350,17 @@ export class Headers {
         design();
     }
 
-    permitsThreads(
-        this: mut<Headers>,
-        syntax: Syntax,
-        parameter: Variable,
-        input: ThreadInput,
-        reports: mut<Reports>,
-    ): boolean {
-        design();
-    }
-
     threadNeeds(
         syntax: Syntax,
-        type: TypeId,
+        subject: Subject,
         capability: ThreadCapability,
         reports: mut<Reports>,
         site: Span,
     ): ThreadNeeds {
+        design();
+    }
+
+    readOperator(write: DeclarationId): DeclarationId | null {
         design();
     }
 
@@ -344,34 +398,12 @@ export class Headers {
         design();
     }
 
-    operatorClaim(index: uint32): OperatorBound | null {
-        design();
-    }
-
-    operatorMatches(
+    operatorCandidates(
         this: mut<Headers>,
         bindings: Bindings,
         use: OperatorUse,
         reports: mut<Reports>,
     ): List<OperatorEvidence> {
-        design();
-    }
-
-    applyBound(
-        this: mut<Headers>,
-        bound: OperatorBound,
-        filled: Filled,
-        site: Span,
-        reports: mut<Reports>,
-    ): OperatorBound | null {
-        design();
-    }
-
-    missingInterface(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
-        design();
-    }
-
-    operatorFor(left: TypeId, operator: NumericOperator, right: TypeId): OperatorBound | null {
         design();
     }
 
@@ -395,10 +427,6 @@ export class Headers {
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
-        design();
-    }
-
-    requirement(head: NodeId, required: DeclarationId): TypeId | null {
         design();
     }
 

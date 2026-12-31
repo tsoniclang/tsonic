@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Module rows and source locations for origins
  * Excludes: Writing diagnostics
+ * Keep the use of a canonical calculation at its own requesting node and span. Do not recover an
+ * origin by indexing the first occurrence of an equal term.
  */
 
 import { design } from "../../design.js";
@@ -74,6 +76,11 @@ export class DimensionSites implements Sites {
     }
 
     part(origin: Origin, input: uint32): Locations {
+        design();
+    }
+
+    /** [lld] The entire operation, including a unary operator and its operand. */
+    operation(origin: Origin): Span {
         design();
     }
 
@@ -288,6 +295,10 @@ export class BodyEvidence implements Evidence {
         design();
     }
     delayed(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] Read NativeSlots.waitsForAsyncEnd from this project's admitted items. Null slots mean immediate release. */
+    waitsAtEnd(type: TypeId, closing: boolean): boolean {
         design();
     }
     excludesSuspension(type: TypeId): boolean {

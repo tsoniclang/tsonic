@@ -1,6 +1,8 @@
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { ModuleConstant } from "../../syntax/nodes/declaration.js";
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { IdList } from "../../base/identity/list.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
@@ -37,8 +39,8 @@ import {
 } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
-import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../../types/domains/domains.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
+import { noArguments, StaticCalculation, StaticValue, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { Subscript } from "../collections/arrays.js";
 import { noteFunction } from "../closures/callables.js";
@@ -56,14 +58,13 @@ import {
     type ExpressionId,
     Faulty,
     StaticRead,
-    Projection,
     Required,
     type TypedExpression,
 } from "../rows/expressions.js";
 import { required } from "./computed.js";
 import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
-import { fixedInput, operatorOverloads } from "../inference/overloads.js";
+import { fixedInput, operatorOverloads, requiredOperation } from "../inference/overloads.js";
 import { Apply } from "../calls/application.js";
 import {
     Alternatives,
@@ -81,6 +82,7 @@ import {
     Prefix,
     Ready,
     FirstInput,
+    WrappingInput,
     Require,
     Settle,
     Then,
@@ -96,7 +98,7 @@ import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { waitingArrow } from "../calls/waiting.js";
 import { Operands, Request } from "../choices/operands.js";
 import { binaryOperator, secondType } from "../values/operators.js";
-import { decisive, recall } from "../inputs/static.js";
+import { argumentStart, associated, checkedTerm, demand, decisive, recall } from "../inputs/static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -144,7 +146,7 @@ class Spine {
             operator !== null &&
             !comparison(operator) &&
             request.expected !== null &&
-            types.numbers(request.expected) !== null
+            numericChoices(types, context.declared(request.expected), false) !== null
         ) {
             expected = request.expected;
         }
@@ -188,14 +190,14 @@ class Spine {
     // What the other side of `**` is, after one side is there.
     private exponent(context: Context, task: Pair, first: TypeId): Expectation {
         const types = context.headers.types();
-        const set = types.numbers(first);
+        const set = numericChoices(types, context.declared(first), false);
         if (set === null) {
             return null;
         }
         if (task.rightFirst) {
             return set.first(false) === null ? null : first;
         }
-        return secondType(types, opPower, first);
+        return secondType(context, opPower, first);
     }
 
     // `2 ** 0.5` begins with an integer. Whether it was refused.
@@ -206,7 +208,7 @@ class Spine {
         if (base === null || exponent === null || base.floating || !exponent.floating) {
             return false;
         }
-        const wanted = secondType(context.headers.types(), opPower, first);
+        const wanted = secondType(context, opPower, first);
         if (wanted.same(first)) {
             return false;
         }
@@ -311,7 +313,7 @@ class Spine {
                     : fixedInput(context, declared, task.rightFirst ? 0 : 1);
         } else if (
             (operator === null || !shift(operator)) &&
-            context.headers.types().numbers(type) !== null &&
+            context.finite(type, true) &&
             this.calls.stack.peers.at(other) !== null
         ) {
             expected = type;
@@ -354,7 +356,7 @@ class Spine {
         if (known !== null) {
             this.calls.stack.results.append(known);
         } else if (writtenNumber(syntax, node) !== null) {
-            this.calls.stack.results.append(request.number(context, rows, reports));
+            this.calls.stack.results.append(request.number(context, rows, reports, false));
         } else if (is<Binary>(data)) {
             this.pair(context, request, data, reports);
         } else if (is<Unary>(data)) {
@@ -384,9 +386,15 @@ class Spine {
             }
             this.calls.stack.push(new SelectField(node, data.name.of(node), request.changing));
             this.calls.stack.push(request.receiver(receiver));
-        } else if (is<Call | Construct>(data)) {
+        } else if (is<Call | TypeApplication | Construct>(data)) {
             if (is<Construct>(data)) {
                 sizes(context, rows, data.target.of(node), reports);
+            } else if (is<TypeApplication>(data)) {
+                if (!context.headers.callInputs(context.bindings, node, reports)) {
+                    this.calls.stack.results.append(faulty(context, rows, node));
+                    return;
+                }
+                argumentsOf(context, rows, node, reports);
             } else if (data.typeArguments !== null) {
                 argumentsOf(context, rows, data.typeArguments.of(node), reports);
             }
@@ -417,15 +425,20 @@ class Spine {
         reports: mut<Reports>,
     ): void {
         const node = request.node;
+        // A compound member is an ordinary required initializer. Only a
+        // complete scalar selection can serve as a static argument.
         const site = context.bindings.memberSite(node);
-        if (site !== null && context.headers.types().calculations.required(site.position)) {
+        if (site !== null) {
             const data = context.bindings.syntax().production(site);
             const owner = context.bindings.memberAt(site);
             if (is<ModuleConstant>(data) && owner !== null) {
-                const header = context.headers.typeAt(site);
-                this.calls.stack.push(new Require(site, rows.expressions.count(), null));
-                this.calls.stack.push(new Request(data.value.of(site), header, false));
-                return;
+                const term = context.headers.term(owner);
+                const domain = term === null ? null : context.headers.types().staticDomain(term);
+                if (domain !== null && !staticKind(context.headers.types().kind(domain))) {
+                    this.calls.stack.push(new Require(site, rows.expressions.count(), null));
+                    this.calls.stack.push(new Request(data.value.of(site), domain, false));
+                    return;
+                }
             }
         }
         const name = request.leaf(context, rows, reports);
@@ -457,8 +470,10 @@ class Spine {
         const right = rows.expressions.at(inputs.right);
         const sound = !is<Faulty>(left.meaning) && !is<Faulty>(right.meaning);
         const operator = binaryOperator(pair.data.operator);
-        const bound = operator === null ? null : context.headers.operatorFor(left.type, operator, right.type);
-        const overloads = sound && bound === null ? operatorOverloads(context, operator, left.type, right.type) : null;
+        const leftType = left.type;
+        const rightType = right.type;
+        const required = sound ? requiredOperation(context, rows, inputs.left, operator, reports) : null;
+        const overloads = sound ? (required ?? operatorOverloads(context, operator, leftType, rightType)) : null;
         if (overloads !== null) {
             this.calls.stack.results.append(inputs.left);
             this.calls.stack.results.append(inputs.right);
@@ -634,6 +649,8 @@ class Spine {
                 this.calls.method(context, rows, task, reports);
             } else if (is<Through>(task)) {
                 this.calls.through(context, rows, task, reports);
+            } else if (is<WrappingInput>(task)) {
+                this.calls.wrappingInput(context, rows, task, reports);
             } else if (is<FirstInput>(task)) {
                 this.calls.firstInput(context, rows, task, reports);
             } else if (is<Pair>(task)) {
@@ -652,7 +669,7 @@ class Spine {
                 arms.enter(context, task.yes);
                 appendRow(this.forks, move(arms));
                 const type = rows.expressions.at(first).type;
-                const numeric = task.peer && context.headers.types().numbers(type) !== null;
+                const numeric = task.peer && context.finite(type, true);
                 this.calls.stack.push(numeric ? task.request.arm(task.request.node, type) : task.request);
             } else if (is<LiteralInput>(task)) {
                 if (reports.admitWork(chargeExpression, 1, context.bindings.syntax().span(task.node))) {
@@ -694,23 +711,10 @@ export function checkExpression(
 
 function argumentsOf(context: mut<Context>, rows: mut<TypedRows>, list: NodeId, reports: mut<Reports>): void {
     const count = context.bindings.syntax().childCount(list);
-    for (let i: uint32 = 0; i < count; i += 1) {
+    for (let i = argumentStart(context.bindings.syntax(), list); i < count; i += 1) {
         const item = context.bindings.syntax().child(list, i);
         sizes(context, rows, item, reports);
     }
-}
-
-// Both spellings of a record projection have the same storage path.
-function inputSite(context: mut<Context>, rows: TypedRows, node: NodeId, id: ExpressionId): uint32 {
-    const field = rows.expressions.at(id).meaning;
-    if (!is<Projection>(field)) {
-        return node.position;
-    }
-    const path = rows.places.stable(id);
-    if (path === null) {
-        return node.position;
-    }
-    return context.extents.insert(path.position, 1, node.position) ?? node.position;
 }
 
 // A size is a request, without a run-time operand of the containing expression.
@@ -730,16 +734,16 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         }
         const type = rows.expressions.at(id).type;
         const meaning = rows.expressions.at(id).meaning;
-        if (is<StaticRead>(meaning)) {
-            context.extents.insert(node.position, 0, meaning.term.position);
+        const term = checkedTerm(context, rows, id);
+        if (term === null) {
+            // Resolution owns a single finding with the path to the
+            // first unavailable input, even for a compound extent.
             continue;
         }
-        const site = inputSite(context, rows, node, id);
-        if (!is<Required>(meaning)) {
+        if (!is<Required | StaticRead>(meaning)) {
             rows.expression(node, type, new Required(first, id, false));
         }
-        const term = context.headers.editTypes().computation(context.declaration, site, type);
-        context.extents.insert(node.position, 0, term.position);
+        demand(context, node, term);
     }
 }
 
@@ -791,16 +795,19 @@ function selectedField(
         const member = context.bindings.memberAt(site);
         const owner = member === null ? null : context.bindings.associated(member);
         const type = rows.expressions.at(field).type;
-        if (owner !== null) {
-            if (context.application !== null) {
-                const term = context.headers.calculated(site.position, null, context.application.domain);
-                if (term === null) {
-                    return faulty(context, rows, node);
-                }
+        if (owner !== null && member !== null) {
+            const receiver = context.headers.typeAt(context.bindings.definition(owner));
+            const operation = new SelectedCall(member, receiver, noArguments, context.bindings.memberPath(node));
+            const template = context.headers
+                .editTypes()
+                .computation(new StaticCalculation(operation, noArguments, type));
+            const term = associated(context, node, template, reports);
+            if (term === null) {
+                return faulty(context, rows, node);
+            }
+            if (is<StaticValue>(context.headers.types().at(term).shape)) {
                 return rows.expression(node, type, context.headers.types().staticValue(term));
             }
-            context.headers.editTypes().calculations.member(site.position, true);
-            const term = context.headers.editTypes().computation(owner, site.position, type);
             return rows.expression(node, type, new StaticRead(term, site));
         }
     }

@@ -53,6 +53,10 @@
         "name": "a-hook-that-runs-in-front-of-a-handler", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [], "gives": 912 }]
       },
+      {
+        "name": "redundant-test-of-untouched-index", "library": true,
+        "refused": [{ "code": "SHAPE01", "at": "A", "start": 270, "end": 271, "related": [] }]
+      },
       { "name": "elements-of-a-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": "10 1110" }] },
       {
         "name": "a-value-that-is-made-for-the-test", "library": true, "accepted": ["run"],

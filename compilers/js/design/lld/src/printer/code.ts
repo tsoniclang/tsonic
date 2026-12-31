@@ -5,6 +5,7 @@ import type { Binding } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
 import { type Expression } from "../tree/expression.js";
 import type { ClassItem } from "../tree/module.js";
+import type { ArrayPattern } from "../tree/statement.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { Names } from "./names.js";
@@ -41,7 +42,17 @@ export class Code {
         design();
     }
 
+    /** [lld] Print consecutive labels with one shared body. A single terminating transfer can follow its label directly. Use a block for declarations and a break for normal completion before another arm. */
+    private caseBody(this: mut<Code>, body: Block, stop: boolean): void {
+        design();
+    }
+
     block(this: mut<Code>, block: Block): void {
+        design();
+    }
+
+    /** [lld] Declare every binding in this scope, print the bracketed names and optional rest, then the source expression. */
+    private arrayPattern(this: mut<Code>, row: ArrayPattern): void {
         design();
     }
 

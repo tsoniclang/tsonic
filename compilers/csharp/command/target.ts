@@ -3,8 +3,8 @@ import { rawDigest, type RawSources } from "./raw";
 import { manifestText } from "./manifest";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
-import type { Program } from "@program/rows/program";
-import { selectName } from "../src/selection/exports";
+import type { Assembly } from "@program/rows/program";
+import { selectName } from "../src/selection/public/exports";
 import { jsonOf } from "@command/package/metadata";
 import { isFile } from "@command/package/sources";
 import { readFileSync } from "node:fs";
@@ -66,7 +66,7 @@ export class CSharp implements Target {
         this.references.describe(question, answer, this.classLibrary);
     }
 
-    emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<CSharp>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         const owner = projectReady(plan.folder, this.classLibrary, this.references.providers, output);
         if (owner === null) {
             return;
@@ -76,7 +76,7 @@ export class CSharp implements Target {
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         for (const entry of plan.entries) {
-            const issue = selectName(program, options, entry.module, entry.name);
+            const issue = selectName(assembly.program, options, entry.module, entry.name);
             if (issue !== null) {
                 report(issue, output);
                 return;
@@ -103,19 +103,19 @@ export class CSharp implements Target {
                 options.sites.set(row.id, row.link.sites);
             }
         }
-        const selection = selectProgram(program, options);
+        const selection = selectProgram(assembly, options);
         if (is<Refusal>(selection)) {
             report(selection, output);
             return;
         }
         metadata(this.references.modules, options.names);
-        if (!local(program, selection, this.references.providers, options.names, output)) {
+        if (!local(assembly.program, selection, this.references.providers, options.names, output)) {
             return;
         }
         for (const path of this.references.providers.inputs) {
             output.uses(path);
         }
-        const emission = emitProject(program, options, selection);
+        const emission = emitProject(assembly.program, options, selection);
         const refused = emission.diagnostic;
         if (refused !== null) {
             report(refused, output);

@@ -109,7 +109,7 @@ function checkImports(file, source, entries) {
 }
 
 test("each source folder names its public entries and other folders use only those files", async () => {
-    const page = await readFile("design/lld/01-output.md", "utf8");
+    const page = await readFile("design/hld/01-output.md", "utf8");
     const table = page.split("| Module folder | Public files |\n")[1].split("\n\n")[0];
     const files = (await Promise.all(folders.filter(f => f !== "test").map(filesOf))).flat();
     const sources = new Set(files.filter(file => /\.(ts|js|mjs)$/.test(file)));
@@ -135,7 +135,7 @@ test("each source folder names its public entries and other folders use only tho
 });
 
 test("the files are the ones in the design", async () => {
-    const { written, planned, open, fixtures } = listing(await readFile("design/lld/01-output.md", "utf8"));
+    const { written, planned, open, fixtures } = listing(await readFile("design/hld/01-output.md", "utf8"));
     const files = (await Promise.all(folders.map(filesOf))).flat();
     const listed = new Set(written);
     const input = file => /\.(?:ts|mojo|txt|json)$/.test(file) && fixtures.some(folder => file.startsWith(folder));
@@ -228,7 +228,7 @@ test("only the owners of loans make them, and no output casts one", async () => 
     }
     assert.deepEqual(
         lending.sort(),
-        ["adapters/apply", "frame/frame", "operations/call", "slots/operand"].map(name => `src/emit/${name}.ts`),
+        ["adapters/apply", "frame/frame"].map(name => `src/emit/${name}.ts`),
     );
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast/);
 });
@@ -251,6 +251,11 @@ test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", 
         [runtime, "origins.append(link.plain(intrinsicUntracked));"],
         [typing, "intrinsicUntracked,"],
         [typing, "const from = link.plain(intrinsicUntracked);"],
+        // The type of a raw pointer in the signature that a native function has to have.
+        [
+            "src/selection/native.ts",
+            'return element === "" ? "" : around("Pointer", concat(element, ", MutUntrackedOrigin"));',
+        ],
         [names, 'export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");'],
         [names, 'name === "MutUntrackedOrigin" ||'],
     ]);

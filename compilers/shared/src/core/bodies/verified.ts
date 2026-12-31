@@ -4,11 +4,20 @@ import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Table } from "../../base/identity/table.js";
-import { type ImplicitlyCopyable, is, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
+import {
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    Error,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import type { Body } from "./body.js";
 import { wholeSlot } from "./fillers.js";
 import type { ClosureId, ClosureKey } from "../storage/key.js";
-import type { PlaceId } from "../storage/place.js";
+import type { FieldStep, Place, PlaceId } from "../storage/place.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { Block } from "../storage/block.js";
@@ -235,6 +244,20 @@ export class OperationFacts implements ImplicitlyCopyable {
     }
 }
 
+export class FieldCut {
+    readonly boundary: OperationId;
+    readonly root: SlotId;
+    readonly field: FieldStep;
+    readonly reads: IdList<OperationRow>;
+
+    constructor(boundary: OperationId, root: SlotId, field: FieldStep, reads: owned<IdList<OperationRow>>) {
+        this.boundary = boundary;
+        this.root = root;
+        this.field = field;
+        this.reads = move(reads);
+    }
+}
+
 // The last installation at a read of storage that can change. A null write
 // denotes the original value. A field store itself reads the other fields.
 export class ReachingWrite implements ImplicitlyCopyable {
@@ -285,13 +308,13 @@ export class FunctionEnds {
 
 // Part 8 §5. A local implication in the proof of an escaping error.
 // 0 is entry, 1 an escape. A second premise is another local fact,
-// failure of an invocation, or failure of an end of the given type.
+// failure of an invocation, or failure of an end of a whole local or type.
 export class FailureStep implements ImplicitlyCopyable {
     readonly from: uint32;
-    readonly also: uint32 | OperationId | TypeId | null;
+    readonly also: uint32 | OperationId | TypeId | SlotId | null;
     readonly to: uint32;
 
-    constructor(from: uint32, also: uint32 | OperationId | TypeId | null, to: uint32) {
+    constructor(from: uint32, also: uint32 | OperationId | TypeId | SlotId | null, to: uint32) {
         this.from = from;
         this.also = also;
         this.to = to;
@@ -316,6 +339,7 @@ export class Facts {
     readonly fails: boolean;
     pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
+    cuts: Arena<FieldCut>;
     writes: Arena<ReachingWrite>;
     blocks: Arena<Block>;
     starts: Arena<Start>;
@@ -326,6 +350,7 @@ export class Facts {
     replacements: Arena<Replacement>;
     flags: Arena<Flag>;
     changes: Arena<FlagChange>;
+    guardProofs: PairIndex;
     exits: Arena<ScopeExit>;
     proofs: Arena<Proof>;
     closings: Arena<Closing>;
@@ -334,6 +359,10 @@ export class Facts {
     // A live trace belongs to one holder at one arrival. The operation
     // and the frame both cite it. Keep its origin out of target queries.
     saved: PairIndex;
+    receiverCompletions: PairIndex;
+    frameWrites: PairIndex;
+    priorWrites: PairIndex;
+    finalizerDifferences: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
     deliveries: Arena<FrameDelivery>;
@@ -357,6 +386,7 @@ export class Facts {
         this.fails = !effect.same(neverFails);
         this.pool = new Pool<VerifiedPool>();
         this.ends = new FunctionEnds();
+        this.cuts = new Arena<FieldCut>();
         this.writes = new Arena<ReachingWrite>();
         this.blocks = new Arena<Block>();
         this.starts = new Arena<Start>();
@@ -367,12 +397,17 @@ export class Facts {
         this.replacements = new Arena<Replacement>();
         this.flags = new Arena<Flag>();
         this.changes = new Arena<FlagChange>();
+        this.guardProofs = new PairIndex();
         this.exits = new Arena<ScopeExit>();
         this.proofs = new Arena<Proof>();
         this.closings = new Arena<Closing>();
         this.waiting = new Arena<Waiting>();
         this.supports = new Arena<Support>();
         this.saved = new PairIndex();
+        this.receiverCompletions = new PairIndex();
+        this.frameWrites = new PairIndex();
+        this.priorWrites = new PairIndex();
+        this.finalizerDifferences = new PairIndex();
         this.live = new Arena<LivePlace>();
         this.frames = new Arena<Frame>();
         this.deliveries = new Arena<FrameDelivery>();
@@ -435,6 +470,15 @@ export class Verified {
     }
     flag(id: Id<Flag>): Flag {
         return this.facts.flags.at(id);
+    }
+    observed(id: Id<FlagChange> | Id<Flag>): boolean {
+        if (is<Id<Flag>>(id)) {
+            return this.facts.guardProofs.lookup(id.position, 1) === null;
+        }
+        return this.facts.guardProofs.lookup(id.position, 0) === null;
+    }
+    rewritten(id: Id<Flag>): boolean {
+        return this.facts.guardProofs.lookup(id.position, 2) === null;
     }
     change(id: Id<FlagChange>): FlagChange {
         return this.facts.changes.at(id);
@@ -579,6 +623,23 @@ export class Verified {
         return is<Id<Action>>(site) ? this.facts.actionUses.at(site) : this.facts.operations.at(site).uses;
     }
 
+    completesReceiver(start: StartId): boolean {
+        return this.facts.receiverCompletions.lookup(start.position, 0) !== null;
+    }
+
+    conditionalReceiver(start: StartId): boolean {
+        const state = this.facts.receiverCompletions.lookup(start.position, 0);
+        return state !== null && state === 2;
+    }
+
+    priorWrite(operation: OperationId): boolean {
+        return this.facts.priorWrites.lookup(operation.position, 0) !== null;
+    }
+
+    conditionalAtFinalizer(slot: SlotId): boolean {
+        return this.facts.finalizerDifferences.lookup(slot.position, 0) !== null;
+    }
+
     replaced(start: StartId): Replacement {
         const id = this.facts.replaced.at(start);
         if (id === null) {
@@ -635,6 +696,14 @@ export class Verified {
         return null;
     }
 
+    cutCount(): uint32 {
+        return this.facts.cuts.count();
+    }
+
+    cut(position: uint32): borrow<FieldCut, this> {
+        return this.facts.cuts.at(new Id<FieldCut>(position));
+    }
+
     writeCount(): uint32 {
         return this.facts.writes.count();
     }
@@ -647,4 +716,17 @@ export class Verified {
         const slot = is<Id<Slot>>(place) ? place : wholeSlot(this.body.rows, place);
         return slot === null ? null : this.facts.ends.at(slot);
     }
+}
+
+export function slotOf(code: Verified, subject: Subject): SlotId | null {
+    if (is<Id<Slot>>(subject)) {
+        return subject;
+    }
+    if (is<Id<Place>>(subject)) {
+        const root = code.body.place(subject).root;
+        if (is<Id<Slot>>(root)) {
+            return root;
+        }
+    }
+    return null;
 }

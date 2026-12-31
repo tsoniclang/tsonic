@@ -515,7 +515,11 @@ export function quote(machine: mut<Machine>, source: Source, account: mut<Accoun
         return null;
     }
     const quotations: borrow<Quotations> = source.quotations();
-    const quotation = quotations.at(operation.quotation);
+    const id = operation.quotation;
+    if (!is<Id<Quotation>>(id)) {
+        throw new Error("Unresolved quotation input at evaluation");
+    }
+    const quotation = quotations.at(id);
     const inputs = node.list(machine, source, account, "inputs", quotation.inputCount);
     if (inputs === null) {
         return null;

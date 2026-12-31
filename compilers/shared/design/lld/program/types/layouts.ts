@@ -4,6 +4,9 @@
  * For a closed class request its stated unconditional thread proofs. Leave derived
  * capabilities and conditional promises to uses that require them.
  * Excludes: Physical representation
+ * Demand only closed value types. Static actuals participate in the enclosing type identity. Never
+ * request layout of a condition, static argument or constructor. Resolve an extent before its element
+ * layout is consumed.
  */
 
 import { design } from "../../design.js";
@@ -82,6 +85,7 @@ export class Layouts {
         design();
     }
 
+    /** [lld] The step is `declaredStep` of the original declaration for a class, and `namedStep` of the names of the type for a record. */
     field(headers: Headers, type: TypeId, position: uint32): Field {
         design();
     }

@@ -1,44 +1,21 @@
-import { Id } from "../../../src/base/identity/id.js";
+import { readSource } from "./expressions.tsonic.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { Counter } from "../../../src/diagnostics/counter.js";
-import { budgetWork } from "../../../src/diagnostics/dimensions.js";
-import { Reports } from "../../../src/diagnostics/reports.js";
-import { Error, is, move, type mut } from "../../../src/platform/core.js";
-import { appendRow, createList } from "../../../src/platform/list.js";
-import { unitLength } from "../../../src/platform/strings.js";
-import { SourceText } from "../../../src/platform/text.js";
-import { Items } from "../../../src/source/items.js";
-import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
-import { ModuleKey, SourcePaths, UnitSource } from "../../../src/source/project.js";
+import type { Reports } from "../../../src/diagnostics/reports.js";
+import type { Bindings } from "../../../src/names/resolution/scopes.js";
+import { Error, is, move, type mut, type owned } from "../../../src/platform/core.js";
+import type { InputBytes } from "../../../src/platform/input.js";
+import { resolveHeaders } from "../../../src/signatures/headers/headers.js";
 import { ModuleConstant } from "../../../src/syntax/nodes/declaration.js";
-import { parseModule } from "../../../src/syntax/declarations/declarations.js";
-import type { ParsedFile } from "../../../src/syntax/events/file.js";
-import { Syntax } from "../../../src/syntax/tree/tree.js";
+import type { Syntax } from "../../../src/syntax/tree/tree.js";
+import { ArrowBodies } from "../../../src/typing/bodies/check.js";
+import { Trials } from "../../../src/typing/context/trials.js";
 import { kindInt8, kindInt16, kindInt32, kindUInt8 } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
-import { preparePrimitives } from "../../../src/typing/context/context.js";
+import { Context, preparePrimitives, Unit } from "../../../src/typing/context/context.js";
 import { OpenNumber } from "../../../src/types/builtins/open-numbers.js";
 import { fitNumber, Unfit } from "../../../src/typing/values/literals.js";
-
-function parsed(text: string, reports: mut<Reports>): Syntax {
-    const paths = new SourcePaths("main.ts", "main.ts", "main.ts");
-    const unit = new UnitSource(
-        new Id<ModuleKey>(0),
-        new ModuleKey("app", "main", 0),
-        paths,
-        new SourceText(text, unitLength(text)),
-        null,
-    );
-    const file = parseModule(move(unit), reports);
-    if (file === null || reports.hasErrors()) {
-        throw new Error("Invalid literal input");
-    }
-    let sources = createList<ParsedFile>();
-    appendRow(sources, move(file));
-    return new Syntax(move(sources), new Items());
-}
 
 function destination(name: string, syntax: Syntax, types: mut<Types>, reports: mut<Reports>): TypeId | null {
     if (name === "default") {
@@ -56,24 +33,34 @@ function destination(name: string, syntax: Syntax, types: mut<Types>, reports: m
     return types.union(arms, reports, syntax.span(syntax.definition(0)));
 }
 
-export function sample(text: string, name: string): string {
-    const limits = new ProjectLimits(
-        new SourceLimits(1, 4096, 1024, 50),
-        new AnalysisLimits(128, 10000, 100),
-        new EvaluationLimits(100, 100, 100),
-    );
-    let reports = new Reports(limits, new Counter(budgetWork, 10000));
-    const syntax = parsed(text, reports);
+export function sample(bytes: owned<InputBytes>, name: string): string {
+    let source = readSource(move(bytes));
+    return inspect(source.bindings, name, source.reports);
+}
+
+function inspect(bindings: Bindings, name: string, reports: mut<Reports>): string {
+    const syntax = bindings.syntax();
     const node = syntax.definition(0);
     const data = syntax.production(node);
     if (!is<ModuleConstant>(data)) {
         throw new Error("Expected a module constant");
     }
-    let types = new Types();
-    preparePrimitives(types);
-    const type = destination(name, syntax, types, reports);
+    let tasks = resolveHeaders(bindings, reports);
+    if (tasks === null) {
+        throw new Error("Expected literal headers");
+    }
+    preparePrimitives(tasks.editTypes());
+    const type = destination(name, syntax, tasks.editTypes(), reports);
+    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) {
+        throw new Error("Header publication failed");
+    }
+    let headers = tasks.publish(reports);
+    const arrows = new ArrowBodies();
+    let trials = new Trials();
+    const context = new Context(bindings, headers, arrows, trials, new Unit(bindings.declarationAt(0), null, null));
+    const types = context.headers.types();
     const count = types.count();
-    const value = fitNumber(syntax, types, data.value.of(node), type, reports);
+    const value = fitNumber(context, data.value.of(node), type, reports, false);
     if (value === null) {
         return reports.latestCode().name;
     }

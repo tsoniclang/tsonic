@@ -58,6 +58,7 @@ A `Position` belongs to a text. Use it only with equal text. In the table `p` an
 | `s.findLast(t)` | Last position of `t` or `null` |
 | `p.after(t)` | Position after `t` if it begins at `p`, otherwise `null` |
 | `p.next()`, `p.previous()` | One character forwards or back, or `null` at the boundary |
+| `p.compare(q)` | An `int32` below, equal to or above zero in the order of the text |
 | `p.code()` | Number of the character following `p`, or `null` at the end |
 | `s.slice(p)`, `s.slice(p, q)` | Text from `p` to the end or up to `q`, excluding `q` |
 | `s.offset8(p)` | Number of UTF-8 bytes before `p` |
@@ -156,7 +157,7 @@ A [map](../collections/maps.md) stores a value for each key. A [set](../collecti
 | `m.containsKey(k)`, `s.contains(k)` | Whether the key is present |
 | `m.set(k, v)` | Adds or replaces the value, releasing any previous value |
 | `m.replace(k, v)` | Stores the new value and returns the old one or `null` |
-| `m.get(k)` | A copy for an implicitly copied type, a read borrow otherwise, or `null` for an absent key |
+| `m.get(k)` | A read borrow of the value, or `null` for an absent key. Give the result a type such as `int32 \| null` to copy it |
 | `m[k]` | The stored value as a place. A missing key throws |
 | `m.remove(k)` | Removed value or `null` |
 | `s.insert(k)`, `s.remove(k)` | Whether this operation added or removed the key |

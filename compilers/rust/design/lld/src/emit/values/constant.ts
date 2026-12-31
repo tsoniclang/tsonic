@@ -1,0 +1,34 @@
+/** [lld]
+ * Owns: Constants in place and of a module.
+ * Excludes: Reading verification instructions or deciding program behavior.
+ */
+
+import type { Program } from "@program/rows/program";
+import type { Layout } from "../../layout/layout.js";
+import { design } from "../../../design.js";
+import { type Refusal } from "@program/targets/refusal";
+import { type Expression } from "../../tree/expression.js";
+import { type Forms } from "../types/typing.js";
+import { Id } from "@base/identity/id";
+
+import { FilledConstant, type ConstantId } from "@core/storage/constant";
+import { type mut } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Tree } from "../../tree/tree.js";
+
+export function constant(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
+    design();
+}
+
+export function zeros(tree: mut<Tree>, forms: Forms, type: TypeId, row: FilledConstant | null): Id<Expression> | null {
+    design();
+}
+
+/** [lld] Publish the lazy flag when storing each named constant. Do not scan finished items. */
+export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>): Refusal | null {
+    design();
+}
+
+export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
+    design();
+}

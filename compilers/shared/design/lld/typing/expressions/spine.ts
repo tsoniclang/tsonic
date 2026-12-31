@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Iterative descent and return along expression chains
  * Excludes: A second type decision, the steps of a call
+ * Build a canonical term for a checked extent by following immutable definitions. The selected
+ * callable, actuals, receiver, captures, conversions, result and operands matter. Keep one request
+ * per reached use. Refuse a dependency that cannot be named in an escaping signature. Preserve the
+ * execution order of all nonconstant children.
  */
 
 import { design } from "../../design.js";

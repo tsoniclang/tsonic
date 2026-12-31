@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Body arenas, lists, parameters and locals
  * Excludes: Program storage
+ * Rewind the direct input positions along with the expressions of a discarded trial.
  */
 
 import { design } from "../../design.js";
@@ -13,7 +14,8 @@ import { type List } from "../../platform/list.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BuiltIn } from "../../types/builtins/operations.js";
-import { Quotations, type Quotes } from "../../types/formation/quotations.js";
+import type { Quotes } from "../../types/rows/type-rows.js";
+import { Quotations } from "../../types/formation/quotations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import {
     type Arrival,
@@ -37,15 +39,17 @@ import { type SharedMember, SharedName, type SourceField } from "./field-rows.js
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, type CaseArm, Sequence, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
-import type { Requirement, Selected } from "./targets.js";
+import type { DirectInput, Requirement, Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
     readonly declarations: uint32;
     readonly expressions: uint32;
     readonly statements: uint32;
+    /** [lld] Arm lists committed before the speculative suffix. */
+    readonly switches: uint32;
     readonly arguments: uint32;
     readonly actions: uint32;
     readonly known: uint32;
@@ -57,6 +61,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly members: uint32;
     readonly lessons: uint32;
     readonly ways: uint32;
+    readonly directInputs: uint32;
     readonly positions: uint32;
     readonly quotations: uint32;
 
@@ -77,11 +82,14 @@ export class TypedRows {
     hasRequests: boolean;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
+    /** [lld] The arm lists move with this typing round. They never outlive its ids. */
+    switches: Arena<List<CaseArm>>;
     parts: List<RecordPart>;
     fields: List<SourceField>;
     members: List<SharedMember>;
     lessons: List<Lesson>;
     ways: List<Way>;
+    directInputs: List<DirectInput>;
     positions: Uint32Vector;
     quotations: Quotations;
 
@@ -89,10 +97,15 @@ export class TypedRows {
         design();
     }
 
+    /** [lld] Remember the unpublished suffix of every arena, including switch arms. */
     boundary(): Boundary {
         design();
     }
 
+    /** [lld]
+     * Drop speculative arm lists with their tests, statements and local ids.
+     * Only the committed round can be handed to the body producer.
+     */
     rewind(this: mut<TypedRows>, mark: Boundary): void {
         design();
     }
@@ -164,6 +177,7 @@ export class TypedRows {
         design();
     }
 
+    /** [lld] Record explicit acknowledgement on the checked resource call or indexed access. */
     acknowledge(this: mut<TypedRows>, id: ExpressionId): void {
         design();
     }
@@ -197,7 +211,12 @@ export class TypedRows {
         design();
     }
 
-    valueCall(this: mut<TypedRows>, callee: ExpressionId, inputs: IdList<TypedExpression>): ValueCall {
+    valueCall(
+        this: mut<TypedRows>,
+        callee: ExpressionId,
+        inputs: IdList<TypedExpression>,
+        mode: PassingMode,
+    ): ValueCall {
         design();
     }
 

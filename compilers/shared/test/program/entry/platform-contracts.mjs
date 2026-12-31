@@ -1,8 +1,11 @@
+import { build } from "../../cases/current.mjs";
+import { projectOf, readFileOfCases } from "../../cases/read.mjs";
+import { stateFacts } from "../../../bootstrap/statements.mjs";
 import { inlineDeclarations } from "../build.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-export function platformContracts(client, compile, whole, range, use) {
+function externalOrigins(compile, whole) {
     test("empty origins require an explicit no escape from every external input", () => {
         const entry = `import { log } from "./native.ts";
             export function run(a: string): origins<() => string, never> { return log(a, 5); }`;
@@ -32,7 +35,9 @@ export function platformContracts(client, compile, whole, range, use) {
             compile(entry, { native, named, refused: receiver.escapes === "no" ? [] : ["EXTERNAL02"] });
         }
     });
+}
 
+function externalFailures(client, compile, whole, range) {
     test("failure detail reads one Error and returns an owned optional nominal value", () => {
         const native = "export class D {}\nexport declare function inspect(error: Error): D | null;";
         const entry =
@@ -113,7 +118,9 @@ export function platformContracts(client, compile, whole, range, use) {
             compile(entry, { native: invalid, named, refused: ["EXTERNAL02"] });
         }
     });
+}
 
+function moduleSignatures(client, compile, whole, range, use) {
     test("a program-thread archive entry cannot be reached by a Send method", () => {
         const native =
             "export declare function use<T extends Send>(x: T): void; export declare function local(): void;";
@@ -186,7 +193,9 @@ export function platformContracts(client, compile, whole, range, use) {
             refused: ["ATTR03"],
         });
     });
+}
 
+function foreignLinks(client, compile, whole, range) {
     test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
         const native =
             "export declare function copy(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32;";
@@ -275,6 +284,34 @@ export function platformContracts(client, compile, whole, range, use) {
             });
         }
     });
+}
+
+function describedThread(client) {
+    test("a missing thread in a description restricts calls to the program thread", async () => {
+        const api = client();
+        const folder = new URL("../../cases/corpus/", import.meta.url);
+        const rows = await readFileOfCases(folder, "modules/descriptions/described-inputs");
+        const row = rows.find(r => r.name === "modules/descriptions/described-inputs:no-thread");
+        const program = api.checkSource(build(api, projectOf(row.content))).assembly?.program;
+        assert.ok(program);
+        assert.equal(api.needsProgramThread(program), true);
+        const source = `import { size } from "files";
+            type Job = once<() => void> & Send;
+            export function make(): Job { return move((): void => { size("a"); }); }`;
+        const result = api.checkSource(build(api, projectOf({ ...row.content, source })));
+        assert.deepEqual(
+            [...result.diagnostics].map(d => d.code),
+            ["SEND01"],
+        );
+    });
+}
+
+export function platformContracts(client, compile, whole, range, use) {
+    describedThread(client);
+    externalOrigins(compile, whole);
+    externalFailures(client, compile, whole, range);
+    moduleSignatures(client, compile, whole, range, use);
+    foreignLinks(client, compile, whole, range);
 
     test("a damaged installation stops outside application failure", () => {
         const native = "export declare function stop(message: string): never;";
@@ -318,5 +355,97 @@ export function platformContracts(client, compile, whole, range, use) {
         compile(entry, { native: native.replace("owned<Payload>", "Payload"), named, refused: ["EXTERNAL02"] });
         rules.file.inputs[0].escapes = "no";
         compile(entry, { native, named, refused: ["EXTERNAL02"] });
+    });
+}
+
+export function nativeAddressInputs(client, whole) {
+    test("a native reader offers a loan or the exact raw address at the same input", () => {
+        const api = client();
+        function choose(expression) {
+            const project = api.createProject(false);
+            api.limitSource(project, 4, 100000, 10000, 100);
+            api.limitAnalysis(project, 128, 1000000, 100);
+            api.limitEvaluation(project, 1000, 64, 10000);
+            const entry = `import { Address } from "./native.ts";
+            import { bind, Record } from "sys";
+            export function run(p: Address<uint64>, r: Record): void { ${expression}; }`;
+            api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+            api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
+            api.addModule(project, "app", "entry.ts", Buffer.from(entry));
+            api.addRoot(project, "app", "entry.ts");
+            const text =
+                "export declare class Address<T extends Plain> implements Copy { cast<U extends Plain>(): Address<U>; }";
+            const types = [{ takes: "any" }];
+            api.addModule(
+                project,
+                "app",
+                "native.ts",
+                Buffer.from(
+                    inlineDeclarations(text, [
+                        {
+                            name: "Address",
+                            id: "p",
+                            facts: {
+                                runtime: "pointer.Pointer",
+                                category: "handle",
+                                identity: true,
+                                types: [{ takes: "any", storage: "absent" }],
+                            },
+                        },
+                        {
+                            name: "Address.cast",
+                            id: "c",
+                            facts: {
+                                ...whole,
+                                reenters: false,
+                                runtime: "pointer.cast",
+                                types,
+                                receiver: {},
+                                inputs: [],
+                            },
+                        },
+                    ]),
+                ),
+            );
+            api.mapModule(project, "app", "sys", "system", "m");
+            api.describeModule(project, "system", "m", "sys", "1");
+            api.referSource(project, "Local", "app", "native.ts", "Address");
+            api.declareType(project, "r", "Record", "sockaddr", "export declare class Record implements Copy, Plain");
+            api.stateFact(project, "r", "whole", 0, "category", "value");
+            api.declareMember(project, "r.family", "family", "family: uint16;");
+            for (const [id, type] of [
+                ["loan", "Record"],
+                ["raw", "Local<Record>"],
+            ]) {
+                api.declareItem(
+                    project,
+                    id,
+                    "bind",
+                    "bind",
+                    "export declare function bind(value: " + type + "): void;",
+                );
+                stateFacts(api, project, id, {
+                    ...whole,
+                    reenters: false,
+                    requires: { text: "Supply a live record." },
+                    inputs: [{ escapes: "no" }],
+                });
+            }
+            const result = api.checkSource(project);
+            assert.equal(result.issue, null);
+            return result;
+        }
+        for (const arg of ["r", "p.cast<Record>()"]) {
+            const accepted = choose("unsafe(() => bind(" + arg + "))");
+            assert.ok(accepted.assembly?.program, JSON.stringify(accepted.diagnostics));
+            assert.deepEqual(
+                choose("bind(" + arg + ")").diagnostics.map(row => row.code),
+                ["UNSAFE01"],
+            );
+        }
+        assert.deepEqual(
+            choose("unsafe(() => bind(p))").diagnostics.map(row => row.code),
+            ["CALL03"],
+        );
     });
 }

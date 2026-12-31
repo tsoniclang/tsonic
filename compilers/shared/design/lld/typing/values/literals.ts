@@ -1,6 +1,11 @@
 /** [lld]
+ * For a direct conversion, fit the digits to the source domain selected by each destination.
+ * A floating token uses its default for an integer destination. Ordinary contextual fitting
+ * does not acquire this permission.
  * Owns: Signed literals, peer and destination evidence
  * Excludes: Bit encoding
+ * Check representability across the projected alternatives in canonical order. Never use a literal to
+ * invent a type satisfying a declaration constraint.
  */
 
 import { design } from "../../design.js";
@@ -10,7 +15,6 @@ import { NumericDomain } from "../../names/declarations/standard.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import type { Types } from "../../types/formation/formation.js";
 import { Literal as Magnitude } from "../../types/domains/literals.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -53,11 +57,11 @@ export class Unfit implements ImplicitlyCopyable {
 }
 
 export function fitNumber(
-    syntax: Syntax,
-    types: Types,
+    context: Context,
     node: NodeId,
     destination: TypeId | null,
     reports: mut<Reports>,
+    conversion: boolean,
 ): Scalar | OpenNumber | Unfit | null {
     design();
 }

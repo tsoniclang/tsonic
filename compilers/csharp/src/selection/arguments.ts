@@ -8,7 +8,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
 import { identifier, qualified } from "../layout/platform.js";
-import { armType, managedType, plainType, foreignType } from "../layout/shape.js";
+import { armType, managedType, plainType, foreignType, structOwner } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag } from "../layout/union.js";
 import { Type } from "../tree/type.js";
@@ -217,6 +217,9 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         return part;
     }
     if (platformOwner(program, actual) || clrHandle(program, actual)) {
+        if (access.read() && structOwner(layout.shapes, actual)) {
+            return null;
+        }
         const owner = ownerName(program, layout, actual);
         const type = layout.select(program, id);
         if (owner === null || type === null) {
@@ -224,7 +227,7 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         }
         return new Transport(
             access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type,
-            clrHandle(program, actual) ? managedType() : foreignType(),
+            clrHandle(program, actual) ? managedType() : foreignType(layout.shapes, actual),
             armTag(program, actual),
             owner,
         );
@@ -342,8 +345,12 @@ export function passage(program: Program, layout: mut<Layout>, id: TypeId, acces
         if (owner === null) {
             return null;
         }
-        let value = new Transport(foreignType(), foreignType(), 0, owner);
+        const type = foreignType(layout.shapes, id);
+        let value = new Transport(type, type, 0, owner);
         value.mode = access.read() ? "in " : access.mutable() ? "ref " : "";
+        if (type.foreignValue && !access.owned()) {
+            value.native = "&" + owner;
+        }
         return value;
     }
     if (tagged(program, id)) {
@@ -384,7 +391,8 @@ export function outcome(program: Program, layout: mut<Layout>, id: TypeId, acces
         if (type === null || owner === null || !access.owned()) {
             return null;
         }
-        let result = new Transport(type, foreignType(), 0, owner + "[]");
+        const item = foreignType(layout.shapes, program.types.argument(id, 0));
+        let result = new Transport(type, item, 0, owner + "[]");
         result.conversion = "Owners";
         return result;
     }

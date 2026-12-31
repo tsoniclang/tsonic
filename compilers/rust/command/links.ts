@@ -1,3 +1,4 @@
+import { type Assembly } from "@program/rows/program";
 import { attrCname } from "@program/rows/attributes";
 import type { ClassLayout } from "@core/storage/layout";
 import { Output } from "@command/output/output";
@@ -8,13 +9,13 @@ import { External } from "@program/rows/boundary";
 import { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { optionalPayload } from "@program/types/type-contents";
-import { kindSlice } from "@types/domains/domains";
+import { kindBoolean, kindCallable, kindSlice, kindUnion } from "@types/domains/domains";
 import { pointerClass } from "../src/layout/class";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { Reader } from "../reader/describe";
 import { Link } from "../reader/links";
-import { closeLink, closeMember, compareClass, Match } from "../reader/native";
+import { closeLink, closeMember, compareClass, compareFunction, Declared, Match, renamed } from "../reader/native";
 import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
 import { internalCode } from "../src/selection/diagnostic";
@@ -59,18 +60,19 @@ export class Bindings {
     prepare(
         this: mut<Bindings>,
         reader: Reader,
-        program: Program,
+        assembly: mut<Assembly>,
         options: mut<RustOptions>,
         output: mut<Output>,
     ): Selected | null {
-        const selected = selectExports(program, options);
+        const selected = selectExports(assembly, options);
+        const program: borrow<Program> = assembly.program;
         if (is<Refusal>(selected)) {
             reportEmission(output, selected);
             return null;
         }
         this.collect(program, selected);
-        for (let i: uint32 = 0; i < rowCount(selected.selection.attributes); i += 1) {
-            const row = program.attributes.at(rowAt(selected.selection.attributes, i));
+        for (let i: uint32 = 0; i < rowCount(selected.selection.facts.attributes); i += 1) {
+            const row = program.attributes.at(rowAt(selected.selection.facts.attributes, i));
             const core = row.core;
             if (core !== null && core.same(attrCname)) {
                 const name = program.attributes.text(row);
@@ -103,6 +105,8 @@ export class Bindings {
         if (output.refusals.len() !== 0) {
             return null;
         }
+        const driver = selected.selection.facts.driver.executor;
+        const executor = driver === null ? "" : rustText(program, reader, driver);
         for (let i: uint32 = 0; i < selected.providers.externals.count(); i += 1) {
             const key = selected.providers.externals.at(i);
             const row = program.external(key);
@@ -117,7 +121,15 @@ export class Bindings {
             }
             const link = reader.find(row.rules.id);
             if (link !== null) {
-                const closed = closedBinding(program, row, reader, link);
+                let closed = closedBinding(program, row, reader, link);
+                const chosen: borrow<Link | null> = closed.link;
+                const issue =
+                    chosen === null || !row.rules.id.endsWith("#binding")
+                        ? ""
+                        : compareFunction(chosen, declaration(program, row, reader), executor);
+                if (!issue.isEmpty()) {
+                    closed = new Match(null, issue);
+                }
                 supply(options, program, key, closed, output);
             }
         }
@@ -221,6 +233,56 @@ function closedBinding(program: Program, row: External, reader: Reader, link: Li
         }
     }
     return new Match(null, link.path + ": no matching native address or range for the declared inputs");
+}
+
+// A class that stands for a Rust type has the name of that type in the text.
+function rustText(program: Program, reader: Reader, type: TypeId): string {
+    let names = new Map<string, string>();
+    let work: TypeId[] = [type];
+    let next = work.pop();
+    while (next !== null) {
+        const layout: borrow<ClassLayout | null> = program.classLayout(next);
+        const id = layout === null ? null : layout.form.external;
+        const link = id === null ? null : reader.find(id);
+        if (layout !== null && link !== null) {
+            names.set(layout.name, link.home);
+        }
+        const kind = program.types.kind(next);
+        if (kind.same(kindUnion)) {
+            for (let i: uint32 = 0; i < program.types.alternativeCount(next); i += 1) {
+                work.push(program.types.alternative(next, i));
+            }
+        } else if (kind.same(kindCallable)) {
+            work.push(program.types.resultType(next));
+            for (let i: uint32 = 0; i < program.types.parameterCount(next); i += 1) {
+                work.push(program.types.parameterType(next, i));
+            }
+        } else if (program.types.applied(next)) {
+            for (let i: uint32 = 0; i < program.types.argumentCount(next); i += 1) {
+                work.push(program.types.argument(next, i));
+            }
+        }
+        next = work.pop();
+    }
+    return renamed(textOfType(program, type), names);
+}
+
+function declaration(program: Program, row: External, reader: Reader): Declared {
+    const signature = row.signature;
+    const content = signature.content;
+    const text = rustText(program, reader, signature.result);
+    let declared = new Declared(content.owned() ? text : content.mutable() ? `mut<${text}>` : `borrow<${text}>`);
+    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+        const input = program.input(program.at(signature.inputs, i));
+        const type = rustText(program, reader, input.type);
+        const kind = program.types.kind(optionalPayload(program, input.type) ?? input.type);
+        // Rust takes a number or a boolean by value in either mode.
+        const scalar = kind.numeric() || kind.same(kindBoolean);
+        declared.inputs.push(
+            input.content.mutable() ? `mut<${type}>` : input.content.owned() && !scalar ? `owned<${type}>` : type,
+        );
+    }
+    return move(declared);
 }
 
 function addressInputs(program: Program, row: External, link: Link): boolean {

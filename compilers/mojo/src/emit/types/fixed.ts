@@ -1,51 +1,79 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Body } from "@core/bodies/body";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
-import type { Slot, SlotId } from "@core/storage/slot";
-import { type borrow, type mut, type uint32 } from "@platform/core";
-import { rowAt } from "@platform/list";
-import type { Program } from "@program/rows/program";
+import { type ImplicitlyCopyable, type mut, type uint32, is } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
+import { rowAt, rowCount } from "@platform/list";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
 import { copyBits, copyWritten, type Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "../frame/link.js";
 import { deviceForm } from "./device.js";
-import { captureCount, captureName, captureSlot } from "./environment.js";
+import { captureName } from "./environment.js";
+import { Device } from "@program/targets/control/bodies";
 
-export function environment(program: Program, fixed: uint32): ClosureId | null {
-    const fn = rowAt(program.kernels.functions, fixed);
-    if (fn.build === null) {
-        return null;
+export function environment(link: Link, fixed: uint32): ClosureId | null {
+    const device = link.layout.selected.body(fixed, new Device());
+    const id = device.id;
+    return is<Id<ClosureKey>>(id) && rowCount(device.signature.captures) > 0 ? id : null;
+}
+
+// One field of the fixed value that a device body receives.
+export class FixedField implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly owned: boolean;
+    readonly layout: uint32 | null;
+
+    constructor(type: TypeId, owned: boolean, layout: uint32 | null) {
+        this.type = type;
+        this.owned = owned;
+        this.layout = layout;
     }
-    const id = new Id<ClosureKey>(fn.body - program.instances());
-    return captureCount(program, id) === 0 ? null : id;
 }
 
-export function nested(program: Program, fixed: uint32, id: ClosureId, i: uint32): uint32 | null {
-    const body: borrow<Body> = program.closure(id).code.body;
-    const slot = body.at<Slot>(body.captures, i);
-    const fn = rowAt(program.kernels.functions, fixed);
-    return program.kernels.fixed(fn.bindings, slot);
+export function storedField(link: Link, fixed: uint32, position: uint32): FixedField {
+    const row = rowAt(rowAt(link.layout.selected.facts.kernels.environments, fixed).fields, position);
+    return new FixedField(row.type, row.mode.owned(), row.layout);
 }
 
-// The binding selects the code. Only the values needed by that code belong in the environment.
-export function fixedForm(link: mut<Link>, fixed: uint32): Id<Type> {
-    const known = link.gpu.fixed.lookup(fixed, 0);
+export function capture(link: Link, device: uint32, position: uint32): FixedField {
+    const body = link.layout.selected.body(device, new Device());
+    const slot = body.binding(rowAt(body.signature.captures, position));
+    const supplier = slot.supplier;
+    return new FixedField(slot.type, slot.mode.owned(), supplier === null ? null : supplier.layout);
+}
+export function fixedCapture(link: mut<Link>, device: uint32, position: uint32): Id<Type> {
+    const field = capture(link, device, position);
+    return fieldType(link, field);
+}
+function fieldType(link: mut<Link>, field: FixedField): Id<Type> {
+    const layout = field.layout;
+    return layout === null ? deviceForm(link, field.type) : fixedLayout(link, layout);
+}
+export function fixedForm(link: mut<Link>, device: uint32): Id<Type> {
+    const body = link.layout.selected.body(device, new Device());
+    const count = rowCount(body.signature.captures);
+    return form(link, device, count, true);
+}
+export function fixedLayout(link: mut<Link>, layout: uint32): Id<Type> {
+    const count = rowCount(rowAt(link.layout.selected.facts.kernels.environments, layout).fields);
+    return form(link, layout, count, false);
+}
+function form(link: mut<Link>, fixed: uint32, count: uint32, invoked: boolean): Id<Type> {
+    const key: uint32 = invoked ? 1 : 0;
+    const known = link.gpu.fixed.lookup(fixed, key);
     if (known !== null) {
         return new Id<Type>(known);
     }
-    const id = environment(link.program, fixed);
-    if (id === null) {
+    if (count === 0) {
         return link.plain(intrinsicBool);
     }
     let fields = new IdList<StructField>();
     let packed = false;
-    for (let i: uint32 = 0; i < captureCount(link.program, id); i += 1) {
-        const slot: Slot = captureSlot(link.program, id, i);
-        const inner = nested(link.program, fixed, id, i);
-        const type = inner === null ? deviceForm(link, slot.type) : fixedForm(link, inner);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field = invoked ? capture(link, fixed, i) : storedField(link, fixed, i);
+        const type = fieldType(link, field);
         if (link.gpu.needsPacking(type.position)) {
             packed = true;
         }
@@ -60,15 +88,6 @@ export function fixedForm(link: mut<Link>, fixed: uint32): Id<Type> {
     if (packed) {
         link.gpu.markPacked(result.position);
     }
-    link.gpu.fixed.insert(fixed, 0, result.position);
+    link.gpu.fixed.insert(fixed, key, result.position);
     return result;
-}
-
-export function fixedSlot(link: mut<Link>, slot: SlotId): Id<Type> | null {
-    const index = link.gpu.device;
-    if (index === null) {
-        return null;
-    }
-    const fixed = rowAt(link.program.kernels.devices, index).values.lookup(slot.position, 0);
-    return fixed === null ? null : fixedForm(link, fixed);
 }

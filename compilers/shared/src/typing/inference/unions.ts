@@ -1,3 +1,4 @@
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
@@ -8,7 +9,7 @@ import { kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeList, TypeRow } from "../../types/rows/type-rows.js";
 import type { Context } from "../context/context.js";
-import { Equations, Slots, type UnionEquation } from "./equations.js";
+import { Equations, Slots, type InputEquation } from "./equations.js";
 import { fitNumber, Unfit } from "../values/literals.js";
 
 // What an equation with a union leaves for a bare parameter.
@@ -87,7 +88,7 @@ class Rest {
 
 // The members of a parameter that have a constructor around a type parameter.
 class Built {
-    private readonly equation: UnionEquation;
+    private readonly equation: InputEquation;
     private patterns: TypeList;
     private taken: PairIndex;
     // The bare parameters among the members, and those that have taken their type away.
@@ -97,7 +98,7 @@ class Built {
     slots: Slots;
     found: boolean;
 
-    constructor(equation: UnionEquation, slots: owned<Slots>) {
+    constructor(equation: InputEquation, slots: owned<Slots>) {
         this.equation = equation;
         this.patterns = new IdList<TypeRow>();
         this.taken = new PairIndex();
@@ -201,7 +202,7 @@ class Built {
 }
 
 // What the members of the parameter say about those of the argument.
-export function remainder(context: Context, slots: Slots, equation: UnionEquation, reports: mut<Reports>): Remainder {
+export function remainder(context: Context, slots: Slots, equation: InputEquation, reports: mut<Reports>): Remainder {
     const types = context.headers.types();
     const patterns = members(types, equation.pattern);
     let rest = new Rest(members(types, equation.actual));
@@ -272,9 +273,9 @@ export function free(
 // Whether the type has this number, with its sign.
 function takes(context: Context, type: TypeId, literal: NodeId, reports: mut<Reports>): boolean {
     const types = context.headers.types();
-    if (types.numbers(type) === null) {
+    if (numericChoices(types, context.declared(type), false) === null) {
         return false;
     }
-    const value = fitNumber(context.bindings.syntax(), types, literal, type, reports);
+    const value = fitNumber(context, literal, type, reports, false);
     return value !== null && !is<Unfit>(value);
 }

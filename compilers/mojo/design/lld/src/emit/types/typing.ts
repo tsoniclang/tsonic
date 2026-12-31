@@ -1,0 +1,125 @@
+/** [lld]
+ * Owns: Native types and constrained origins for selected signatures and inputs.
+ * Excludes: Calculating loan flow from the producer graph.
+ */
+
+import { design } from "../../../design.js";
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { type mut, type uint32, type borrow, is } from "@platform/core";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { RuntimeName } from "../../runtime/catalog.js";
+import { Parameter, SignatureInput, Type } from "../../tree/type.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+
+/** [lld] A type of the runtime with one type argument. */
+export function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {
+    design();
+}
+
+/** [lld] The storage of an owned variable that knows whether a value is in it: KeepMaybe for `T | null` with a planned release, Keep for every other type. */
+export function keepType(link: mut<Link>, type: TypeId, inside: Id<Type>): Id<Type> {
+    design();
+}
+
+export function storeType(link: mut<Link>, inside: Id<Type>, keeps: boolean): Id<Type> {
+    design();
+}
+
+export function origin(link: mut<Link>, change: boolean): Id<Type> {
+    design();
+}
+
+export function wildcard(link: Link, type: Id<Type>): boolean {
+    design();
+}
+
+export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean {
+    design();
+}
+
+export function pointerTo(link: mut<Link>, target: Id<Type>, change: boolean): Id<Type> {
+    design();
+}
+
+export function readsLoans(link: Link, type: TypeId): boolean {
+    design();
+}
+
+export function changesLoans(link: Link, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Append NativeOrigins after the native class arguments. Use the enclosing
+ * origin in a field and the ordinary origin for a local value.
+ */
+export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
+    design();
+}
+
+export function armType(link: mut<Link>, arm: TypeId): Id<Type> {
+    design();
+}
+
+export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
+    design();
+}
+
+/** [lld] Apply the read origin to the view. For a typed union read whose contents borrow mutably, supply its mutable origin as the second required argument. The remaining arm origins default to the first read origin. */
+export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
+    design();
+}
+
+export function contentType(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
+    design();
+}
+
+export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {
+    design();
+}
+
+export function loopInput(link: mut<Link>): SignatureInput {
+    design();
+}
+
+export function resultType(link: mut<Link>, type: TypeId, owned: boolean, change: boolean): Id<Type> | null {
+    design();
+}
+
+export function whichType(link: mut<Link>, number: uint32): Id<Type> {
+    design();
+}
+
+export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): ExpressionId {
+    design();
+}
+
+export function frameInput(link: mut<Link>, loan: boolean): SignatureInput {
+    design();
+}
+
+export function frameArgument(link: mut<Link>, loop: ExpressionId | null, loan: boolean): ExpressionId {
+    design();
+}
+
+export function closeLoan(link: Link, body: uint32): boolean {
+    design();
+}
+
+export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, loan: boolean): ExpressionId {
+    design();
+}
+
+export function frameType(link: mut<Link>, body: uint32): Id<Type> {
+    design();
+}
+
+export function frameTypeAt(link: mut<Link>, position: uint32): Id<Type> {
+    design();
+}
+
+/** [lld] A read of a type containing an inline cell that would otherwise use an ordinary place is passed as its typed pointer. Use the same convention on calls, function entry and suspended entry. Whole read values, mutable references and device register values retain their own conventions. */
+export function cellInput(link: Link, type: TypeId, content: PassingMode): boolean {
+    design();
+}

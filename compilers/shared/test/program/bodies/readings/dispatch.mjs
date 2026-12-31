@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { checked, selection } from "../readings.mjs";
+
+function convertedSuppliers(api) {
+    const source = `
+        type Mobile = (() => int32) & Send;
+        type Job = once<() => int32> & Send;
+        function number(): int32 { return 42; }
+        function fire(job: owned<once<() => int32>>): int32 { return job(); }
+        function receive(job: owned<Job>): int32 { return fire(move(job)); }
+        function begin(f: owned<Mobile>): int32 { return receive(move(f)); }
+        function unrelated(): int32 { return 21; }
+        export function run(): int32 { const f: Mobile = number; return begin(move(f)); }
+        export function other(): int32 { return fire(unrelated); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const types = ["begin", "receive", "fire"].map(name => {
+        const body = api.textBody(selected, name, null);
+        return api.textBinding(body, body.signature.parameters[0].position).type.position;
+    });
+    const [begin, receive, fire] = types;
+    assert.equal(new Set(types).size, 3);
+    const pairs = api.callablePairs(selected);
+    assert.equal(pairs.length, 4);
+    assert.equal(pairs[pairs.indexOf(begin) + 1], receive);
+    assert.ok(pairs.some((from, i) => i % 2 === 0 && from === receive && pairs[i + 1] === fire));
+    const links = api.callableLinks(selected).filter(link => link !== null);
+    assert.deepEqual(links.map(link => link.type.position).sort(), [...types].sort());
+    assert.deepEqual(
+        links.map(link => api.supplierName(assembly, selected, link)),
+        ["number", "number", "number"],
+    );
+}
+
+export function callablePairs(api) {
+    convertedSuppliers(api);
+    const source = `
+        function use(f: () => int32): int32 { return f(); }
+        function flag(f: () => boolean): boolean { return f(); }
+        export function run(f: (() => int32) & Send): int32 { return use(f) + use(f); }
+        export function other(f: (() => boolean) & Send): boolean { return flag(f); }
+        export function ordinary(f: () => int32): int32 { return use(f); }
+    `;
+    for (const [root, target] of [
+        ["run", "use"],
+        ["other", "flag"],
+        ["ordinary", "use"],
+    ]) {
+        const selected = selection(api, { library: true, source }, root);
+        function parameter(name) {
+            const body = api.textBody(selected, name, null);
+            return api.textBinding(body, body.signature.parameters[0].position).type.position;
+        }
+        const expected = root === "ordinary" ? [] : [parameter(root), parameter(target)];
+        assert.deepEqual(api.callablePairs(selected), expected, root);
+        assert.deepEqual(api.interfacePairs(selected), [], root);
+    }
+}
+
+export function interfacePairs(api) {
+    for (const method of [false, true]) {
+        const text = `
+            interface View { ${method ? "size(): int32;" : ""} }
+            class Item implements View { ${method ? "size(): int32 { return 5; }" : ""} }
+            function read(v: owned<View>): int32 { return ${method ? "v.size()" : "5"}; }
+            export function run(): int32 {
+                const item: View & Send = new Item();
+                return read(move(item));
+            }
+        `;
+        const selected = selection(api, { library: true, source: text }, "run");
+        const [from, to] = api.interfacePairs(selected);
+        assert.notEqual(from, to);
+        const links = api.deliveryLinks(selected);
+        assert.deepEqual(links, [links[0], from, links[0], to]);
+        assert.equal(api.callableLinks(selected).filter(link => link === null).length, method ? 2 : 0);
+    }
+    const source = `
+        interface Shape { area(): int32; }
+        type Mobile = Shape & Send;
+        export function erase(x: owned<Mobile>, a: boolean): Shape { if (a) return move(x); return move(x); }
+        export function ordinary(x: owned<Shape>): Shape { return move(x); }
+    `;
+    for (const root of ["erase", "ordinary"]) {
+        const selected = selection(api, { library: true, source }, root);
+        const body = api.textBody(selected, root, null);
+        const from = api.textBinding(body, body.signature.parameters[0].position).type.position;
+        const to = body.signature.result.type.position;
+        assert.equal(from === to, root === "ordinary");
+        assert.deepEqual(api.interfacePairs(selected), root === "ordinary" ? [] : [from, to], root);
+        assert.deepEqual(api.callablePairs(selected), [], root);
+    }
+}
+
+export function closureUses(api) {
+    const fn = "const f = (n: int32): int32 => n + 1;";
+    const bump = "let n: int32 = 0; let bump = (): void => { n += 1; }; bump(); bump(); return n;";
+    for (const [code, names] of [
+        [bump, ["bump"]],
+        [fn + "return f(f(1));", ["f"]],
+        [fn + "return 1;", []],
+        [fn + "return f(1) + use(f);", []],
+        [fn + "const alias = move(f); return alias(1);", []],
+        [fn + "const g = (): int32 => f(1); return g();", ["g"]],
+    ]) {
+        const source = `
+            function use(action: (n: int32) => int32): int32 { return action(1); }
+            export function run(): int32 { ${code} }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        const body = api.textBody(selected, "run", null);
+        const direct = body.bindings.filter(binding => binding.storage.directCallOnly);
+        assert.deepEqual(
+            direct.map(binding => binding.name),
+            names,
+            code,
+        );
+    }
+}

@@ -106,13 +106,12 @@ test("the command names no target and no library", () => {
     const named = /^(js|cil|mojo|rust)$|\btsonic-(js|cil|mojo|rust)\b|^(node|js):|^@.|\b(npm|nuget)\b/i;
     assert.equal(named.test("@scope/pkg"), true);
     assert.equal(named.test("@"), false, "An instance separator alone does not name a package");
+    const refused = (file: string, source: string): string[] => textsOf(file, source).filter(text => named.test(text));
     for (const [file, source] of sources) {
-        assert.deepEqual(
-            textsOf(file, source).filter(text => named.test(text)),
-            [],
-            file,
-        );
+        assert.deepEqual(refused(file, source), [], file);
     }
+    assert.deepEqual(refused("package/npm.ts", 'const a = "@tsonic/common";'), ["@tsonic/common"]);
+    assert.deepEqual(refused("package/npm.ts", "const a = `npm install ${b}`;"), ["npm install "]);
     assert.deepEqual(
         textsOf("a.ts", 'import { a } from "node:fs"; const b = `tsonic-js ${c} js`; f("js:x");').filter(text =>
             named.test(text),

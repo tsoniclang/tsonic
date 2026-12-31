@@ -4,8 +4,12 @@
  * The checked task.suspend driver constructs the resume function locally.
  * No foreign supplier enters through its registration input.
  * Excludes: Discovery of new instances
+ * Use the selected requirement supplier and its closed arguments at the call site. Keep the existing
+ * treatment of closed interface values. For a static body use the exact domain to materialize the
+ * corresponding text or scalar constant. A type-only argument causes no emitted value.
  */
 
+import type { Quotes } from "../../types/rows/type-rows.js";
 import { design } from "../../design.js";
 import { CopyTarget, EvaluationTarget, type Target } from "../../core/operations/call.js";
 import { type Constant, type ConstantId } from "../../core/storage/constant.js";
@@ -37,7 +41,7 @@ export class ResolvedTargets implements Targets {
         design();
     }
 
-    call(target: Selected, quotes: NodeId | null): Target {
+    call(target: Selected, quotes: Quotes | null): Target {
         design();
     }
 
@@ -83,9 +87,6 @@ export class ResolvedTargets implements Targets {
     }
 
     convertsContract(from: TypeId, to: TypeId): boolean {
-        design();
-    }
-    callableOnce(type: TypeId): boolean {
         design();
     }
     input(type: TypeId, position: uint32): Input {

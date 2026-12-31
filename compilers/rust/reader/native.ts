@@ -194,6 +194,110 @@ export function closeLink(link: Link, actuals: string[]): Match {
     return new Match(move(closed), "");
 }
 
+// Replaces whole names in the text of a type.
+export function renamed(text: string, names: Map<string, string>): string {
+    let result = "";
+    let token = "";
+    for (const code of text + " ") {
+        const ch = fromCode(code.code) ?? "";
+        if (!",<>[]()|;: ={}".contains(ch)) {
+            token += ch;
+            continue;
+        }
+        result += (names.get(token) ?? token) + ch;
+        token = "";
+    }
+    return result.trim();
+}
+
+// The types of a function as its declaration in TypeScript states them. Classes have their Rust names here.
+export class Declared {
+    inputs: string[];
+    result: string;
+
+    constructor(result: string) {
+        this.inputs = [];
+        this.result = result;
+    }
+}
+
+function signature(inputs: string[], result: string): string {
+    return "(" + inputs.join(", ") + "): " + result;
+}
+
+// The declaration owns the inputs that a returned loan depends on. Rust checks them in the emitted call.
+function withoutOrigin(result: string): string {
+    const loan = result.startsWith("borrow<") || result.startsWith("mut<");
+    if (!loan && !result.startsWith("origins<")) {
+        return result;
+    }
+    const at = result.findLast(", ");
+    const inner = result.start().after("origins<");
+    if (at === null) {
+        return result;
+    }
+    return inner === null ? result.slice(result.start(), at) + ">" : result.slice(inner, at);
+}
+
+// The types alone: without the names of the inputs of a callback, without `owned` and `once`, which the conversion of the
+// call decides, without the marker `Send`, and without the executor that the adapter adds to a callback.
+function typesOnly(text: string, executor: string): string {
+    let result = "";
+    let token = "";
+    let kept: boolean[] = [];
+    let previous = "";
+    for (const code of text + " ") {
+        const ch = fromCode(code.code) ?? "";
+        if (!",<>[]()|;: ={}&".contains(ch)) {
+            token += ch;
+            continue;
+        }
+        const named = ch === ":" && token.startsWith("arg");
+        const wraps = ch === "<" && (token === "owned" || token === "once");
+        if (!named && !wraps) {
+            result += token;
+        }
+        if (ch === "<") {
+            kept.push(!wraps);
+        }
+        const closes = ch === ">" && previous !== "=" ? (kept.pop() ?? true) : true;
+        if (!named && !wraps && closes) {
+            result += ch;
+        }
+        token = "";
+        previous = ch;
+    }
+    result = result.replaceAll(" & Send", "").replaceAll("( ", "(").replaceAll("  ", " ").trim();
+    return executor.isEmpty() ? result : result.replaceAll(`(${executor})`, "()").replaceAll(`, ${executor})`, ")");
+}
+
+// The types of a declared function against those of the Rust function that it names. Rust itself resolves an input of
+// the form `impl Trait`.
+export function compareFunction(link: Link, declared: Declared, executor: string): string {
+    const found = typesOnly(withoutOrigin(link.result), executor);
+    const expected = typesOnly(declared.result, "");
+    let native: string[] = [];
+    let wanted: string[] = [];
+    let reason = "";
+    for (let i: uint32 = 0; i < declared.inputs.len(); i += 1) {
+        const want = typesOnly(declared.inputs[i], "");
+        const have = i < link.inputs.len() ? typesOnly(link.inputs[i], executor) : "nothing";
+        wanted.push(want);
+        native.push(have);
+        if (reason.isEmpty() && want !== have && !have.contains("impl ")) {
+            reason = `input ${i + 1}`;
+        }
+    }
+    if (reason.isEmpty() && found !== expected) {
+        reason = "the result";
+    }
+    if (reason.isEmpty()) {
+        return "";
+    }
+    const declaration = signature(wanted, expected);
+    return `${link.path}: ${reason} differs. The declaration has ${declaration}, and Rust has ${signature(native, found)}.`;
+}
+
 export function compareClass(link: Link, actuals: string[], fields: { name: string; type: string }[]): string {
     if (fields.len() === 0) {
         return "";

@@ -1,21 +1,23 @@
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
 import { kindInterface, kindSlice } from "@types/domains/domains";
-
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
-import { siteOf, type Refusal } from "@program/targets/refusal";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type Refusal, siteOf } from "@program/targets/refusal";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { AsyncSequence, Host, SequenceBody, Task } from "@program/targets/control/bodies";
 import { scalarType } from "../../layout/shape.js";
-import { pointer } from "../../layout/loan.js";
-import { originIndex } from "../../layout/origins.js";
+import { Lending, originIndex } from "../../layout/origins.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
-import { carriesAddress, contentType, type Forms } from "../types/typing.js";
+import { type Forms, carriesAddress, contentType, lentType } from "../types/typing.js";
+import type { Id } from "@base/identity/id";
+import type { Layout } from "../../layout/layout.js";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 
 // Only the parameters in the result contract share the lifetime of the
 // returned reference. A scalar read passed by value has no reference.
@@ -29,28 +31,39 @@ function tied(type: Type): Type | null {
     return null;
 }
 
+// A caller outside of the program holds a value with an end in this wrapper, which runs the end once. An end that needs an
+// executor keeps a clone of it beside the value. Used for owned inputs and for the result of an entry.
+function owner(tree: mut<Tree>, layout: Layout, value: Id<Type>, type: TypeId): Id<Type> {
+    const executor = layout.releaseExecutor(type);
+    if (executor === null) {
+        return tree.types.add(new Type("tsonic_runtime::Owned", value, null, null));
+    }
+    const caller = tree.types.add(new Type(executor, null, null, null));
+    return tree.types.add(new Type("tsonic_runtime::OwnedWith", value, null, caller));
+}
+
 // A public aggregate can be consumed, inspected or changed without returning
 // any of its loans. Keep the lifetime wrapper in each signature.
-function aggregate(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Type | null {
+function aggregate(tree: mut<Tree>, layout: Layout, type: Type, link: uint32, planned: TypeId | null): Type | null {
     const value = type.inner;
     const byRef = type.name === "&" || type.name === "&mut";
     if (byRef && value === null) {
         return null;
     }
     const inner = byRef && value !== null ? value : tree.types.add(type);
-    const owner = planned ? tree.types.add(new Type("tsonic_runtime::Owned", inner, null, null)) : inner;
+    const held = planned === null ? inner : owner(tree, layout, inner, planned);
     if (byRef) {
-        const binding = tree.types.add(new Type("borrowed-local", owner, null, null));
+        const binding = tree.types.add(new Type("borrowed-local", held, null, null));
         const ref = new Type(type.name, binding, null, null);
         return link === 0 ? ref : tied(ref);
     }
     if (link === 1) {
         return null;
     }
-    return new Type(link === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", owner, null, null);
+    return new Type(link === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed", held, null, null);
 }
 
-function expose(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Type | null {
+function expose(tree: mut<Tree>, layout: Layout, type: Type, link: uint32, planned: TypeId | null): Type | null {
     if (optionalLoan(tree, type)) {
         return new Type(link === 0 ? "optional-ref" : "optional-bound", type.inner, null, null);
     }
@@ -60,7 +73,12 @@ function expose(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Ty
     if (link === 1) {
         return new Type("copied-bound", tree.types.add(type), null, null);
     }
-    const value = planned ? new Type("tsonic_runtime::Owned", tree.types.add(type), null, null) : type;
+    let value = type;
+    if (planned !== null) {
+        const content = tree.types.add(type);
+        const held = owner(tree, layout, content, planned);
+        value = tree.types.at(held);
+    }
     if (link !== 2) {
         return value;
     }
@@ -71,13 +89,14 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const instance = forms.program.instance(entry.instance);
     const item = forms.layout.routines.at(entry.instance);
     const signature = instance.signature;
-    const loan =
-        !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
-    const waits = instance.form.waits && !instance.form.yields;
+    const loan = !signature.content.owned() && forms.layout.pointer(signature.result, signature.content);
     const selection: borrow<Selection> = forms.layout.selection;
-    const body = selection.bodies.instance(entry.instance);
+    const body = selection.facts.bodies.instance(entry.instance);
+    const form = selection.body(body, new Host()).form;
+    const waits = is<Task>(form);
+    const yields = is<SequenceBody | AsyncSequence>(form);
     const site = siteOf(forms.program, entry.origin);
-    if (loan && (instance.form.waits || instance.form.yields)) {
+    if (loan && (waits || yields)) {
         return internal("the owned suspension result", site);
     }
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
@@ -90,9 +109,25 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const optional = optionalLoan(tree, result);
     const nested = origins.count() !== 0 && !loan && !optional && scalarType(forms.program.types.kind(id)) === null;
     const mode = loan ? "loan" : optional ? "optional" : nested ? "bound" : "value";
-    const output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
+    let output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
     if (output === null) {
         return internal("public dynamic loan", site);
+    }
+    if (release !== 0) {
+        const content = tree.types.add(output);
+        const held = owner(tree, forms.layout, content, id);
+        output = tree.types.at(held);
+    }
+    let given = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
+        given.append(forms.program.input(forms.program.at(signature.inputs, i)).type);
+    }
+    let lending = new Lending(forms.layout, id, origins, given, signature.receiver);
+    if (!loan) {
+        lending.merge();
+    }
+    if (mode !== "value") {
+        output = lentType(tree, output, lending, lending.result());
     }
     let linked = zeros(signature.inputs.count);
     let wrap = waits || mode !== "value" || release !== 0;
@@ -125,7 +160,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
             !kind.same(kindSlice) &&
             !(input.content.read() && kind.same(kindInterface));
         const erased = input.content.read() && !optionalLoan(tree, type) && carriesAddress(forms, input.type);
-        const exposed = erased
+        let exposed = erased
             ? new Type(
                   linked.at(i) === 0 ? "borrowed-local" : "tsonic_runtime::Borrowed",
                   tree.types.add(type),
@@ -133,10 +168,13 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
                   null,
               )
             : stored && !optionalLoan(tree, type)
-              ? aggregate(tree, type, linked.at(i), releaseInput)
-              : expose(tree, type, linked.at(i), planned);
+              ? aggregate(tree, forms.layout, type, linked.at(i), releaseInput ? input.type : null)
+              : expose(tree, forms.layout, type, linked.at(i), planned ? input.type : null);
         if (exposed === null) {
             return internal("a checked public loan provider", site);
+        }
+        if (mode !== "value") {
+            exposed = lentType(tree, exposed, lending, lending.input(i));
         }
         if (stored || erased || planned || optionalLoan(tree, type)) {
             wrap = true;
@@ -144,7 +182,8 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         inputs.append(tree.types.add(exposed));
     }
     const caller = bodyExecutor(selection, body);
-    if (caller) {
+    // The end of the result can need an executor that the function itself does not take.
+    if (caller || release === 3) {
         const executor = executorReference(tree, forms.layout);
         if (executor === null) {
             return internal("public executor type", site);
@@ -159,7 +198,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const boundary = new Boundary(
         output,
         signature.content.mutable(),
-        !instance.form.yields && !waits && selection.failures.body(body),
+        !yields && !waits && selection.facts.failures.body(body),
         gate,
         caller,
     );

@@ -277,7 +277,8 @@ export class VisibleNames {
         if (this.rows.missingGraph) {
             return;
         }
-        const home = this.syntax.homeOf(site);
+        const file = this.syntax.homeOf(site);
+        const home = this.syntax.outlined(site) ? this.syntax.inForce(file) : file;
         const previous = this.rows.graph;
         if (previous !== null && this.syntax.homeOf(previous.site) === home) {
             return;

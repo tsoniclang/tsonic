@@ -95,8 +95,8 @@ export function withCaseDriver(api, source) {
     };
 }
 
-export function addExecutor(api, project) {
-    addLaunch(api, project);
+export function addExecutor(api, project, worker = true) {
+    addLaunch(api, project, worker);
     api.addDriver(project, "executor", "driver", "executor.ts", "Executor");
 }
 
@@ -108,6 +108,7 @@ export function withDriver(api, project, name) {
         `
         attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }));
         declare function open(): Executor;
+        export function work(job: owned<once<() => void>>): void { const e = open(); e.enter(move(job)); }
         export function drive(job: owned<once<() => void>>): void { const e = open(); e.enter(move(job)); }
         export function drive(job: owned<once<() => Task<void>>>): void {
             const e = open();
@@ -116,8 +117,9 @@ export function withDriver(api, project, name) {
     api.addModule(project, "driver", "executor.ts", Buffer.from(text));
     api.addDriver(project, "executor", "driver", "executor.ts", "Executor");
     api.addDriver(project, "launch", "driver", "executor.ts", "drive");
+    api.addDriver(project, "worker", "driver", "executor.ts", "work");
     addFrame(api, project);
     const checked = api.checkSource(project);
-    assert.ok(checked.program, name + " " + JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
-    return checked.program;
+    assert.ok(checked.assembly, name + " " + JSON.stringify([checked.issue, checked.limit, checked.diagnostics]));
+    return checked.assembly;
 }

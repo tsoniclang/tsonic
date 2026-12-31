@@ -1,10 +1,18 @@
 /** [lld]
+ * For a conversion, form denotes the destination type and type denotes the operand's type.
+ * Only conversions supply a destination domain to close. An open literal stores the direct
+ * encoding from its digits for every possible input domain. With no integer encoding a
+ * conversion to an integer takes its operand from the default floating domain.
  * Data and work: `ScalarSet` orders the numeric, text and boolean domains of a bound. `OpenNumber` keeps the
  *   bits for each numeric member. `OpenOperation` records an operation on a type parameter and its closed form.
  * Excludes: Forming the set from a declaration and the rules of typing
+ * ScalarSet is a transient operation domain. It has no parameter identity and does not check a bound.
+ * Keep exact members including boolean and string, applying numeric restrictions only at a numeric
+ * operation.
  */
 
 import { design } from "../../design.js";
+import type { WrappingOperator } from "../../names/declarations/core.js";
 import { NumericDomain, numericTypes } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -73,7 +81,7 @@ export class OpenNumber implements ImplicitlyCopyable {
 
     private constructor(
         type: TypeId,
-        whole: NumericBits,
+        whole: NumericBits | null,
         small: NumericBits,
         single: NumericBits,
         double: NumericBits,
@@ -89,12 +97,17 @@ export class OpenNumber implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Index by the representations compared by same. Equality still compares every word. */
+    hash(): uint32 {
+        design();
+    }
+
     same(other: OpenNumber): boolean {
         design();
     }
 }
 
-type OpenForm = NumericOperator | Relation | NumericDomain;
+type OpenForm = NumericOperator | WrappingOperator | Relation | TypeId;
 
 export class ClosedRelation implements ImplicitlyCopyable {
     readonly relation: Relation;
@@ -115,7 +128,12 @@ export class OpenOperation implements ImplicitlyCopyable {
         design();
     }
 
-    close(domain: NumericDomain): ClosedOperation {
+    /** [lld]
+     * A WrappingOperator closes through NumericOperation.wrapping. Ordinary numeric syntax
+     * closes through select. Never infer the policy from the closed type alone. A modular
+     * operation cannot raise a language fault for any admitted member.
+     */
+    close(domain: NumericDomain, destination: NumericDomain | null): ClosedOperation {
         design();
     }
 

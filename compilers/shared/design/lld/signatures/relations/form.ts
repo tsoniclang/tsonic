@@ -1,9 +1,22 @@
 /** [lld]
  * Owns: compares a file of a target with the file for all targets
- * Excludes: choosing the file, values
+ * Compare exported quotation constants by the entire typed arrow and its signature.
+ * Excludes: choosing the file, runtime values
+ * Compare the recursive input kinds, normalize the two sets of predicates under the same arbitrary
+ * inputs, then require implication in the promised direction. No separate scalar mask comparison or
+ * parameter lookup. Pair by signature before considering the residual demands.
+ * Compare structural demands one required field at a time. Use the ordinary
+ * guaranteed field of the common subject, comparing its type through the
+ * declaration correspondence of these files. Grouping fields in separate
+ * conjuncts does not alter the promise. Leave residual demands to proof.
+ * A corresponding premise is already enough. For each unmatched demand project
+ * its binder onto the common file's arbitrary parameters and ask the same
+ * proof entry used for an application. Never use the target file's premises.
+ * Complete this work before accepting a common, device or native match.
  */
 
 import { design } from "../../design.js";
+import type { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
@@ -27,6 +40,12 @@ export class Forms {
     }
 
     parameters(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
+        design();
+    }
+
+    // [lld] Release the read view of the two signatures before forming the projections.
+    // [lld] Locate the first excluded input at the implementation and relate the common declaration.
+    excluded(this: mut<Forms>, bindings: Bindings, headers: mut<Headers>): Finding | null {
         design();
     }
 
@@ -55,6 +74,6 @@ export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, repo
     design();
 }
 
-export function compareForms(bindings: Bindings, headers: Headers, reports: mut<Reports>): boolean {
+export function compareForms(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
     design();
 }

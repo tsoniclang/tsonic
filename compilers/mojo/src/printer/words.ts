@@ -71,6 +71,11 @@ function reserved(text: string): boolean {
     );
 }
 
+// The word for a convention of an input. Mojo reads it as the convention also in backticks.
+export function conventionWord(text: string): boolean {
+    return text === "deinit" || text === "imm" || text === "mut" || text === "out" || text === "read";
+}
+
 function plainStart(scalar: uint32): boolean {
     return scalar === 0x5f || (scalar >= 0x41 && scalar <= 0x5a) || (scalar >= 0x61 && scalar <= 0x7a);
 }

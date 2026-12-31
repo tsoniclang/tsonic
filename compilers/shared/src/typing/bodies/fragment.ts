@@ -1,10 +1,15 @@
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { Specialization } from "../../signatures/headers/specialize.js";
+import { CallableHeader } from "../../signatures/types/publication.js";
+import { Selected } from "../rows/targets.js";
+import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueLOCAL03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
 import { BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
-import { kindBoolean, kindVoid } from "../../types/domains/domains.js";
+import { staticKind, kindVoid } from "../../types/domains/domains.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, move, type mut, type owned } from "../../platform/core.js";
 import type { ModuleConstant } from "../../syntax/nodes/declaration.js";
@@ -15,18 +20,34 @@ import { ownedPassing } from "../../types/rows/type-rows.js";
 import { declare } from "../statements/assignment.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
-import { refuseMade } from "../expressions/computed.js";
+import { quoteInitializer, refuseMade } from "../expressions/computed.js";
 import type { Context } from "../context/context.js";
-import { type ExpressionId, Faulty } from "../rows/expressions.js";
+import { type TypedExpression, type ExpressionId, Faulty } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import { held } from "../inference/interfaces.js";
 import { Request } from "../choices/operands.js";
 import { type Divided, Given, record } from "../patterns/bindings.js";
 import type { Unresolved } from "../rows/returned.js";
 import { checkExpression, selectPath } from "../expressions/spine.js";
-import { resolve } from "../inputs/static.js";
+import { checkedTerm, resolvedType } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
+
+// Bind only the checked tree. There is no value or storage for a quotation.
+export function declareQuote(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): boolean {
+    const id = quoteInitializer(context, rows, node, reports);
+    if (id === null) {
+        return false;
+    }
+    let types = context.headers.editTypes();
+    types.quoted.bind(node, id);
+    return true;
+}
 
 // Returning from a declaration, an arrow or a constant initializer requires the same transfer.
 export class Result {
@@ -50,7 +71,7 @@ export class Result {
             (!is<Faulty>(value.meaning) && destination.fits(context, rows, source, value, reports));
         if (
             possible &&
-            grant.accepts(context, rows, value, reports) &&
+            grant.accepts(context, rows, input, reports) &&
             (grant.mode.mutable() || destination.fits(context, rows, source, value, reports))
         ) {
             settled(context, rows, input, reports);
@@ -160,14 +181,18 @@ function around(
     for (let i = source.position; i < end; i += 1) {
         const node = new Id<Node>(i);
         const value = context.bindings.reads(node) ? context.bindings.value(node) : null;
-        if (is<BinderValue | ParameterValue | QuotedValue>(value)) {
+        if (is<ParameterValue | QuotedValue>(value) || (is<BinderValue>(value) && context.application === null)) {
             return false;
         }
         if (!is<LocalValue>(value)) {
             continue;
         }
         const site = value.site;
-        if (rows.locals.settled(site) || context.headers.learned(site) !== null) {
+        if (
+            context.bindings.quotedConstant(site) ||
+            rows.locals.settled(site) ||
+            context.headers.learned(site) !== null
+        ) {
             continue;
         }
         const data = context.bindings.syntax().production(site);
@@ -193,28 +218,75 @@ function around(
     return true;
 }
 
+// A closed signature calculation already selected a declaration. Its
+// environment holds that declaration's arguments, independent of the caller.
+function selectedInput(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): ExpressionId | null {
+    const scope = context.application;
+    if (scope === null) {
+        return null;
+    }
+    const header = context.headers.at(scope.owner);
+    if (!is<CallableHeader>(header)) {
+        return null;
+    }
+    const at = context.bindings.syntax().span(node);
+    const applied = new Specialization(null, scope, null).signature(
+        context.bindings,
+        context.headers,
+        header,
+        at,
+        reports,
+    );
+    if (applied === null) {
+        return null;
+    }
+    const selected = new Selected(scope.owner, null, scope.actuals, applied, null);
+    const call = rows.call(selected, null, new IdList<TypedExpression>(), null, false);
+    return rows.expression(node, context.headers.types().resultType(applied.signature), call);
+}
+
 function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
     const start = reports.findingCount();
     const data = context.bindings.syntax().production(node);
     const source = is<Local>(data) ? data.value.of(node) : node;
     const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
-    if (annotation !== null && !resolve(context, annotation, reports)) {
+    const expected = annotation === null ? null : resolvedType(context, annotation, reports);
+    if (annotation !== null && expected === null) {
         return null;
     }
-    const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) {
         return null;
     }
     const request = new Request(source, expected, false);
-    const id = checkExpression(context, rows, request, reports);
+    const application = is<TypeApplication>(data);
+    const id =
+        application && context.application !== null
+            ? selectedInput(context, rows, source, reports)
+            : checkExpression(context, rows, request, reports);
     if (id === null || rows.faulty()) {
         return null;
     }
+    if (application && context.application === null && start === reports.findingCount()) {
+        const term = checkedTerm(context, rows, id);
+        if (term !== null && context.headers.types().open(term)) {
+            context.headers.editTypes().calculations.locate(term, source);
+            context.headers.learn(source, term);
+            return null;
+        }
+    }
     const type = expected ?? rows.expressions.at(id).type;
     const types = context.headers.types();
-    if (types.open(type) || (types.numbers(type) === null && !types.kind(type).same(kindBoolean))) {
+    if (
+        types.open(type) ||
+        (numericChoices(types, context.declared(type), false) === null && !staticKind(types.kind(type)))
+    ) {
         return null;
     }
     const output = new BodyResult(type, ownedPassing, false);

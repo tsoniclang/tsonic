@@ -42,11 +42,11 @@ import {
 import { kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
 import { appendRow } from "../../platform/list.js";
-import { assign, declare } from "../statements/assignment.js";
+import { WriteSite, declare } from "../statements/assignment.js";
 import { Round } from "../context/attempt.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { term } from "../places/findings.js";
-import { expressionBody, Result } from "./fragment.js";
+import { declareQuote, expressionBody, Result } from "./fragment.js";
 import { bindInputs } from "../inputs/construction.js";
 import { condition } from "../choices/conditions.js";
 import type { Bodies, Context, Output } from "../context/context.js";
@@ -73,9 +73,9 @@ import { elementType, ownInputs, refuse, suspension, YieldSite } from "../resour
 import {
     type Action,
     asks,
-    assigned,
     type Combine,
     Branch,
+    type SwitchChoice,
     Evaluation,
     Handler,
     Iteration,
@@ -160,7 +160,7 @@ class Checker {
         node: NodeId,
         data: Switch,
         reports: mut<Reports>,
-    ): Branch | Sequence | null {
+    ): SwitchChoice | Sequence | null {
         const opened = Cases.open(context, this.rows, node, data, reports);
         if (opened === null) {
             return null;
@@ -173,13 +173,13 @@ class Checker {
             if (!is<Clause>(form)) {
                 throw new Error("Expected the cases of a body");
             }
-            const test = cases.enter(context, this.rows, clause, form, reports);
+            const keys = cases.enter(context, this.rows, clause, form, reports);
             this.inCase = true;
             const body = this.statement(context, form.body.of(clause), reports);
             this.inCase = outer;
-            cases.leave(context, clause, test, body, reports);
+            cases.leave(context, clause, move(keys), body, reports);
         }
-        return cases.close(context, this.rows, reports);
+        return move(cases).close(context, this.rows, reports);
     }
 
     private loop(
@@ -628,24 +628,17 @@ class Checker {
             throw new Error("Expected a statement");
         }
         const source = data.expression.of(node);
-        const access = acknowledgedWrite(context, source);
-        const write = access ?? source;
-        const value = context.bindings.syntax().production(write);
+        const write = new WriteSite(source, acknowledgedWrite(context, source));
+        const value = context.bindings.syntax().production(write.node);
         if (is<Assignment>(value)) {
-            if (hasParts(context.bindings.syntax(), value.target.of(write))) {
-                return distribute(context, this.rows, write, value, reports);
+            if (hasParts(context.bindings.syntax(), value.target.of(write.node))) {
+                return distribute(context, this.rows, write.node, value, reports);
             }
-            let action: Store | Settling | Update | Extend | Combine | null;
             if (settles(value.operator)) {
-                action = settle(context, this.rows, write, value, reports);
-            } else {
-                action = assign(context, this.rows, write, value, reports);
+                const action = settle(context, this.rows, write.node, value, reports);
+                return action === null ? null : write.check(context, this.rows, action, reports);
             }
-            if (access !== null && action !== null) {
-                const target = assigned(action);
-                this.rows.acknowledge(target);
-            }
-            return action;
+            return write.check(context, this.rows, value, reports);
         }
         const id = checkExpression(context, this.rows, new Request(source, null, false), reports);
         return id === null ? null : new Evaluation(id);
@@ -724,6 +717,13 @@ class Checker {
         }
         if (is<Protected>(data)) {
             return this.guarded(context, node, data, reports);
+        }
+        if (is<Binding>(data) && context.bindings.quotedConstant(node)) {
+            if (!declareQuote(context, this.rows, node, reports)) {
+                return null;
+            }
+            const children = new IdList<TypedStatement>();
+            return this.rows.sequence(children);
         }
         if (is<Binding | Uninitialized>(data)) {
             const binding = declare(context, this.rows, node, data, reports);

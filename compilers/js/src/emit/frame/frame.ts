@@ -1,32 +1,41 @@
 import { PairIndex } from "@base/identity/pair-index";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
-import { Binary, Element, type Expression, Reference } from "../../tree/expression.js";
-import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
-import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
+import { Assign, Element, type Expression } from "../../tree/expression.js";
+import {
+    Variable,
+    Caught,
+    Constant,
+    Evaluate,
+    If,
+    Protect,
+    Raise,
+    type Statement,
+    Finalized,
+} from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
-import { Storage } from "./storage.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import type { Emission } from "@program/targets/control/bodies";
+import type { Guard } from "@program/targets/control/events";
+import { TruthLiteral } from "../../tree/literal.js";
+import type { SourceSite } from "@program/rows/program";
+import type { Homes } from "./bindings.js";
+import type { TypeId } from "@types/rows/type-rows";
 
-// How many expressions can be inside each other. A deeper one gets a name.
-const highest: uint32 = 100;
-
-// The operation and the part of the source that a failure names.
 export class FaultSite implements ImplicitlyCopyable {
     readonly operation: string;
-    readonly start: uint32;
-    readonly end: uint32;
+    readonly site: SourceSite;
 
-    constructor(operation: string, start: uint32, end: uint32) {
+    constructor(operation: string, site: SourceSite) {
         this.operation = operation;
-        this.start = start;
-        this.end = end;
+        this.site = site;
     }
 }
 
@@ -41,49 +50,139 @@ export function receipt(link: mut<Link>, body: Block): Protect {
     return new Protect(body, new Caught(caught, block, null));
 }
 
-// The statements of one body while it is written, and the expressions that no statement has used yet.
+// A flag of the cleanup. It is declared at the start of the body if the body uses it.
+export class LiveFlag {
+    readonly id: Id<Binding>;
+    readonly initial: boolean | null;
+    used: boolean;
+
+    constructor(id: Id<Binding>, initial: boolean | null) {
+        this.id = id;
+        this.initial = initial;
+        this.used = false;
+    }
+}
+
+// Each selected body owns one set of homes and one cleanup projection.
 export class Frame {
     link: mut<Link>;
-    storage: Storage;
-    // Pairs of selector binding and assigned route in this body.
+    homes: Homes;
+    emission: Emission;
+    active: StatementRef | null;
+    storing: StatementRef | null;
+    // The declaration whose initial value is written now.
+    declaring: StatementRef | null;
+    // The local that a following declaration gives to an unnamed part of a decomposition.
+    partNames: PairIndex;
+    prefix: Id<Binding> | null;
+    prefixType: TypeId | null;
+    handlers: Uint32Vector;
+    finalizerDepth: PairIndex;
+    bypasses: PairIndex;
+    closing: Id<Binding> | null;
+    selectors: PairIndex;
+    limits: Uint32Vector;
     labels: PairIndex;
+    // Loops with the step in the header.
+    steps: PairIndex;
+    // Uses that a consumer takes whole: one, or two if it also takes the original of a copy.
+    direct: PairIndex;
+    // The wide result of an operation before its reduction, by the reduced expression.
+    exact: PairIndex;
+    // A local that the next store declares.
+    unset: BindingRef | null;
+    // The row in flags by scope and number of a guard.
+    private guards: PairIndex;
+    private flags: List<LiveFlag>;
+    samples: List<PairIndex>;
+    depth: uint32;
+    private marks: Uint32Vector;
     private statements: IdList<Statement>;
-    // Where the statements of each open block begin.
     private starts: Uint32Vector;
-    // Where the open expressions of each open block begin.
-    private bases: Uint32Vector;
-    // Results of nested temporaries, in the order of their operations.
-    private open: IdList<Expression>;
-    // How many expressions are inside each other in each of them, and in what was taken last.
-    private heights: Uint32Vector;
-    private height: uint32;
-    // The highest expression of this body so far.
-    tallest: uint32;
-    // What the current operation took from the open expressions, and how much of it was read.
-    private taken: IdList<Expression>;
-    private read: uint32;
-    // Whether the last thing written is an open expression and not a statement.
-    gave: boolean;
-    // The array in which a function returns the key of a loan.
+    private pending: IdList<Binding>;
+    armDepth: uint32;
+    private armSlots: IdList<Binding>;
     private keyArray: Id<Binding> | null;
     executor: Id<Binding> | null;
+    outputKey: Id<Binding> | null;
 
-    constructor(link: mut<Link>, slots: uint32) {
+    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>, emission: owned<Emission>) {
+        const creation = link.creation();
+        const depth: uint32 = creation === null ? 0 : creation.depth;
         this.link = link;
-        this.storage = new Storage(slots);
+        this.homes = move(homes);
+        this.emission = move(emission);
+        this.active = null;
+        this.storing = null;
+        this.declaring = null;
+        this.partNames = new PairIndex();
+        this.prefix = null;
+        this.prefixType = null;
+        this.handlers = new Uint32Vector(0xffff_ffff);
+        this.finalizerDepth = new PairIndex();
+        this.bypasses = new PairIndex();
+        this.closing = null;
+        this.selectors = new PairIndex();
+        this.limits = move(limits);
         this.labels = new PairIndex();
-        this.taken = new IdList<Expression>();
-        this.read = 0;
+        this.steps = new PairIndex();
+        this.direct = new PairIndex();
+        this.exact = new PairIndex();
+        this.unset = null;
+        this.guards = new PairIndex();
+        this.flags = createList<LiveFlag>();
+        this.samples = createList<PairIndex>();
+        this.depth = depth;
+        this.marks = new Uint32Vector(0xffff_ffff);
         this.statements = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
-        this.bases = new Uint32Vector(0xffff_ffff);
-        this.open = new IdList<Expression>();
-        this.heights = new Uint32Vector(0xffff_ffff);
-        this.height = 0;
-        this.tallest = 0;
-        this.gave = false;
+        this.pending = new IdList<Binding>();
+        this.armDepth = 0;
+        this.armSlots = new IdList<Binding>();
         this.keyArray = null;
         this.executor = null;
+        this.outputKey = null;
+    }
+
+    selector(this: mut<Frame>, body: StatementRef): Id<Binding> {
+        const found = this.selectors.lookup(body.position, 0);
+        if (found !== null) {
+            return new Id<Binding>(found);
+        }
+        const binding = this.link.tree.bindings.add(new Binding("pending"));
+        this.selectors.insert(body.position, 0, binding.position);
+        this.pending.append(binding);
+        return binding;
+    }
+
+    guard(this: mut<Frame>, guard: Guard, initial: boolean | null): void {
+        const id = this.link.tree.bindings.add(new Binding("live"));
+        this.guards.insert(guard.scope.position, guard.position, rowCount(this.flags));
+        appendRow(this.flags, new LiveFlag(id, initial));
+    }
+
+    flag(this: mut<Frame>, guard: Guard): Id<Binding> {
+        const position = this.guards.lookup(guard.scope.position, guard.position);
+        if (position === null) {
+            throw new Error("Missing native lifetime guard");
+        }
+        let row: mut<LiveFlag> = editRow(this.flags, position);
+        row.used = true;
+        return row.id;
+    }
+
+    enterLevel(this: mut<Frame>, site: SourceSite): void {
+        this.marks.append(this.link.tree.current);
+        this.depth += 1;
+        if (this.depth > 384) {
+            this.link.limit("JavaScript nesting exceeds 384 levels", site);
+        }
+    }
+
+    leaveLevel(this: mut<Frame>): void {
+        this.depth -= 1;
+        const mark = this.marks.pop();
+        this.link.tree.from(mark);
     }
 
     executorValue(this: mut<Frame>): ExpressionId {
@@ -94,134 +193,9 @@ export class Frame {
         return reference(this.link.tree, binding);
     }
 
-    // Adds an expression that a later operation takes with `take`.
-    push(this: mut<Frame>, value: ExpressionId): void {
-        this.gave = true;
-        if (this.stable(value)) {
-            this.add(value, 0);
-            return;
-        }
-        const height = this.height + 1;
-        if (height > this.tallest) {
-            this.tallest = height;
-        }
-        if (height <= highest) {
-            this.add(value, height);
-            return;
-        }
-        const name = this.keep(value, null);
-        this.add(name, 0);
-    }
-
-    private add(this: mut<Frame>, value: ExpressionId, height: uint32): void {
-        this.open.append(value);
-        this.heights.append(height);
-    }
-
-    // The current operation builds an arrow, and this is the highest expression in its body.
-    contain(this: mut<Frame>, height: uint32): void {
-        if (height > this.height) {
-            this.height = height;
-        }
-        if (height > this.tallest) {
-            this.tallest = height;
-        }
-    }
-
-    // An operation takes the last open expressions, and then reads them from left to right with `next`.
-    take(this: mut<Frame>, count: uint32): void {
-        const start = this.open.count() - count;
-        this.taken.clear();
-        this.read = 0;
-        this.height = 0;
-        for (let position = start; position < this.open.count(); position += 1) {
-            const value = this.open.at(position);
-            this.taken.append(value);
-            if (this.heights.at(position) > this.height) {
-                this.height = this.heights.at(position);
-            }
-        }
-        this.open.truncate(start);
-        this.heights.truncate(start);
-        // A block inside a `try` can use names that were given before it.
-        if (start >= this.base()) {
-            return;
-        }
-        const last = this.bases.count() - 1;
-        this.bases.replace(last, start);
-    }
-
-    next(this: mut<Frame>): ExpressionId {
-        const value = this.taken.at(this.read);
-        this.read += 1;
-        return value;
-    }
-
-    // Whether the value can be used twice, and later, without a difference.
-    stable(value: ExpressionId): boolean {
-        const row = this.link.tree.expressions.at(value);
-        if (is<Reference>(row)) {
-            return this.link.settled(row.binding);
-        }
-        return (
-            is<IntegerLiteral>(row) ||
-            is<TextLiteral>(row) ||
-            is<TruthLiteral>(row) ||
-            is<WideLiteral>(row) ||
-            is<FloatLiteral>(row)
-        );
-    }
-
-    // Whether the value means the same outside of a block that began with so many bindings.
-    outlives(value: ExpressionId, bindings: uint32): boolean {
-        const row = this.link.tree.expressions.at(value);
-        return this.stable(value) && (!is<Reference>(row) || row.binding.position < bindings);
-    }
-
-    // Marks a binding that is never assigned again, for example an input that no operation writes.
-    settle(this: mut<Frame>, binding: Id<Binding>): void {
-        this.link.settle(binding);
-    }
-
-    // Every open expression of this block is computed before what comes next.
-    flush(this: mut<Frame>): void {
-        const start = this.base();
-        const count = this.open.count();
-        if (count === start) {
-            return;
-        }
-        let named = new IdList<Expression>();
-        for (let position = start; position < count; position += 1) {
-            const value = this.open.at(position);
-            named.append(this.stable(value) ? value : this.name(value, null));
-        }
-        this.open.truncate(start);
-        this.heights.truncate(start);
-        for (let position: uint32 = 0; position < named.count(); position += 1) {
-            this.add(named.at(position), 0);
-        }
-    }
-
-    private base(): uint32 {
-        return this.bases.count() === 0 ? 0 : this.bases.at(this.bases.count() - 1);
-    }
-
-    // The open expressions of this block.
-    pending(): uint32 {
-        return this.open.count() - this.base();
-    }
-
-    pop(this: mut<Frame>): ExpressionId {
-        const height = this.heights.pop();
-        if (height > this.height) {
-            this.height = height;
-        }
-        return this.open.pop();
-    }
-
-    private name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+    name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
         const binding = this.link.tree.bindings.add(new Binding(wanted));
-        this.settle(binding);
+        this.link.tree.settle(binding);
         this.append(new Constant(binding, value));
         return reference(this.link.tree, binding);
     }
@@ -232,23 +206,12 @@ export class Frame {
     }
 
     statement(this: mut<Frame>, statement: Statement): void {
-        this.gave = false;
-        this.flush();
         this.append(statement);
     }
 
     // Computes a value that nothing uses. Reading a name does nothing.
     effect(this: mut<Frame>, value: ExpressionId): void {
-        const row = this.link.tree.expressions.at(value);
-        if (this.stable(value) || is<Reference>(row)) {
-            return;
-        }
-        if (
-            is<Binary>(row) &&
-            (row.operator.same(operatorEqual) || row.operator.same(operatorNotEqual)) &&
-            (this.stable(row.left) || is<Reference>(this.link.tree.expressions.at(row.left))) &&
-            this.stable(row.right)
-        ) {
+        if (this.link.tree.inert(value)) {
             return;
         }
         this.statement(new Evaluate(value));
@@ -256,31 +219,34 @@ export class Frame {
 
     // A statement that is in the tree already.
     include(this: mut<Frame>, statement: Id<Statement>): void {
-        this.gave = false;
-        this.flush();
         this.statements.append(statement);
     }
 
     // The value under a name, so that it can be used more than once.
     keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
-        if (this.stable(value)) {
+        if (this.link.tree.repeatable(value)) {
             return value;
         }
-        this.flush();
         return this.name(value, wanted);
     }
 
-    // Statements and open expressions belong to a new block until `leave`.
+    // A block without a statement cannot fail, so its finalizer simply follows it.
+    finalize(this: mut<Frame>, body: Block, finalizer: Block): void {
+        if (body.count !== 0) {
+            this.append(new Protect(body, new Finalized(finalizer)));
+            return;
+        }
+        for (let i: uint32 = 0; i < finalizer.count; i += 1) {
+            const item = this.link.tree.identity(finalizer, i);
+            this.include(item);
+        }
+    }
+
     enter(this: mut<Frame>): void {
         this.starts.append(this.statements.count());
-        this.bases.append(this.open.count());
     }
 
     leave(this: mut<Frame>): IdList<Statement> {
-        if (this.pending() !== 0) {
-            throw new Error("The block ends with an unconsumed expression");
-        }
-        this.bases.pop();
         const start = this.starts.pop();
         let inside = new IdList<Statement>();
         for (let position = start; position < this.statements.count(); position += 1) {
@@ -296,7 +262,7 @@ export class Frame {
         if (known === null) {
             known = this.link.tree.bindings.add(new Binding("keys"));
             this.keyArray = known;
-            this.settle(known);
+            this.link.tree.settle(known);
         }
         return reference(this.link.tree, known);
     }
@@ -305,23 +271,77 @@ export class Frame {
     returnedKey(this: mut<Frame>): ExpressionId {
         const keys = this.keys();
         const zero = integer(this.link.tree, 0);
-        return this.link.tree.expressions.add(new Element(keys, zero));
+        return this.link.tree.addExpression(new Element(keys, zero));
+    }
+
+    enterArm(this: mut<Frame>): void {
+        this.armDepth += 1;
+        this.enter();
+    }
+
+    leaveArm(this: mut<Frame>): IdList<Statement> {
+        const inside = this.leave();
+        this.armDepth -= 1;
+        if (this.armDepth === 0) {
+            for (let i: uint32 = 0; i < this.armSlots.count(); i += 1) {
+                const name = this.armSlots.at(i);
+                this.statement(new Variable(name, null));
+            }
+            this.armSlots.clear();
+        }
+        return move(inside);
+    }
+
+    setSlot(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId, throughExit: boolean): void {
+        const target = reference(this.link.tree, binding);
+        const write = this.link.tree.addExpression(new Assign(target, value));
+        this.effect(write);
+        if (!throughExit) {
+            this.armSlots.append(binding);
+            return;
+        }
+        // A nested exit and an outer exit can fill the same pending home.
+        for (let i: uint32 = 0; i < this.pending.count(); i += 1) {
+            if (this.pending.at(i).same(binding)) {
+                return;
+            }
+        }
+        this.pending.append(binding);
     }
 
     // The statements of a body that is complete.
     finish(this: mut<Frame>): Block {
-        if (this.starts.count() !== 0 || this.open.count() !== 0) {
+        if (
+            this.starts.count() !== 0 ||
+            this.marks.count() !== 0 ||
+            this.armDepth !== 0 ||
+            this.armSlots.count() !== 0
+        ) {
             throw new Error("The body is not complete");
         }
         const keys = this.keyArray;
-        if (keys === null) {
+        if (keys === null && this.pending.count() === 0 && rowCount(this.flags) === 0) {
             return this.link.tree.block(this.statements);
         }
-        let items = new IdList<Expression>();
-        items.append(nothing(this.link.tree));
-        const cell = list(this.link.tree, items);
         let all = new IdList<Statement>();
-        all.append(this.link.tree.addStatement(new Constant(keys, cell)));
+        for (let i: uint32 = 0; i < rowCount(this.flags); i += 1) {
+            const row = rowAt(this.flags, i);
+            if (row.used) {
+                const initial = row.initial;
+                const value = initial === null ? null : this.link.tree.addExpression(new TruthLiteral(initial));
+                all.append(this.link.tree.addStatement(new Variable(row.id, value)));
+            }
+        }
+        if (keys !== null) {
+            let items = new IdList<Expression>();
+            items.append(nothing(this.link.tree));
+            const cell = list(this.link.tree, items);
+            all.append(this.link.tree.addStatement(new Constant(keys, cell)));
+        }
+        for (let i: uint32 = 0; i < this.pending.count(); i += 1) {
+            const binding = this.pending.at(i);
+            all.append(this.link.tree.addStatement(new Variable(binding, null)));
+        }
         for (let position: uint32 = 0; position < this.statements.count(); position += 1) {
             all.append(this.statements.at(position));
         }
@@ -330,12 +350,13 @@ export class Frame {
 
     // A failed check cannot return to the next operation, even if the helper is not inlined.
     fault(this: mut<Frame>, test: ExpressionId, failure: RuntimeFunction, site: FaultSite): void {
-        this.flush();
         const call = this.failure(failure, site);
         let yes = new IdList<Statement>();
         yes.append(this.link.tree.addStatement(new Evaluate(call)));
         const block = this.link.tree.block(yes);
-        this.append(new If(test, block, null));
+        const id = this.link.tree.addStatement(new If(test, block, null));
+        this.link.tree.check(id);
+        this.include(id);
     }
 
     private failure(this: mut<Frame>, failure: RuntimeFunction, site: FaultSite): ExpressionId {
@@ -346,10 +367,10 @@ export class Frame {
 
     // Adds what a runtime function needs to report a failure: operation, site, start, end.
     locate(this: mut<Frame>, inputs: mut<IdList<Expression>>, site: FaultSite): void {
-        const module = this.link.site();
+        const module = this.link.site(site.site);
         inputs.append(text(this.link.tree, site.operation));
         inputs.append(reference(this.link.tree, module));
-        inputs.append(integer(this.link.tree, site.start));
-        inputs.append(integer(this.link.tree, site.end));
+        inputs.append(integer(this.link.tree, site.site.start));
+        inputs.append(integer(this.link.tree, site.site.end));
     }
 }

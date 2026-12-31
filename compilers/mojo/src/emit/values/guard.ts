@@ -1,91 +1,163 @@
-import type { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import { is, move, type mut, type uint32 } from "@platform/core";
-import { runtimeFailure } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
-import { Reference } from "../../tree/expression.js";
-import { intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
-import { absent } from "../../tree/literal.js";
-import { operatorIsNot } from "../../tree/operator.js";
-import { Assign, Handler, jumpBreak, Protect, Raise, type Statement, Variable } from "../../tree/statement.js";
-import type { Type } from "../../tree/type.js";
-import type { Scopes } from "../control/scope.js";
-import { binary, type ExpressionId, integer, method0, reference, take } from "../frame/expression.js";
-import type { Guard } from "../control/finalizer.js";
+import { Sequence } from "@core/bodies/statements";
+import { sameNode } from "@core/bodies/structure";
+import type { StatementRef, Point } from "@core/bodies/structure";
+import { is, Error } from "@platform/core";
+import type { borrow, uint32, mut } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import type { List } from "@platform/list";
+import { signalCompleted } from "@program/targets/control/bodies";
+import { Outcomes, Raise, ReturnResult, Path } from "@program/targets/control/events";
+import type { Outcome, Event, Context } from "@program/targets/control/events";
+import { enterCleanup, groupTransfer } from "../cleanup/entries.js";
+import { GroupedOutcome, arrive } from "../cleanup/route.js";
+import { reserveHome } from "../expressions/places.js";
+import { eventAt } from "../frame/events.js";
+import { binary, reference, integer } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import { FinalRoute } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
+import { handled, disposition } from "../frame/signals.js";
+import type { Reading } from "../frame/source.js";
+import { Binding } from "../../tree/binding.js";
+import { intrinsicInt } from "../../tree/intrinsic.js";
+import { operatorEqual } from "../../tree/operator.js";
+import { If, Variable } from "../../tree/statement.js";
 
-// A variable of a finalizer before the `try`, or the field of the frame that stands for it.
-function begin(frame: mut<Frame>, place: ExpressionId, type: Id<Type>, value: ExpressionId): void {
-    const row = frame.link.tree.expressions.at(place);
-    if (is<Reference>(row)) {
-        frame.statement(new Variable(row.binding, type, value));
-    } else {
-        frame.statement(new Assign(place, value));
+export function restore(reading: Reading, frame: mut<Frame>, enter: Point, index: uint32): void {
+    const event = eventAt(reading.body, enter);
+    const context: borrow<Context> = event.at(index).context;
+    if (rowCount(context.waiting) === 0) {
+        throw new Error("No waiting transfer at the selected finalizer");
     }
+    const active = rowAt(context.waiting, 0);
+    if (rowCount(active.resume) === 0) {
+        throw new Error("Missing finalizer destination");
+    }
+    arrive(reading, frame, rowAt(active.resume, 0), active.pending, null);
 }
 
-// way = 0; error = None
-export function waiting(frame: mut<Frame>, guard: Guard, numbered: boolean): void {
-    const way = guard.way;
-    const error = guard.error;
-    const field = way !== null && !is<Reference>(frame.link.tree.expressions.at(way));
-    if (way !== null && (numbered || field)) {
-        const type = frame.link.plain(intrinsicUInt32);
-        const none = integer(frame.link.tree, 0);
-        begin(frame, way, type, none);
-    }
-    if (error === null) {
-        return;
-    }
-    const failed = frame.link.runtimeType(runtimeFailure);
-    const type = frame.link.typeOf1(intrinsicOptional, failed);
-    const nothing = frame.link.tree.expressions.add(absent);
-    begin(frame, error, type, nothing);
-}
-
-export function resumeError(frame: mut<Frame>, scopes: mut<Scopes>, guard: Guard): void {
-    const error = guard.error;
-    if (error === null) {
-        return;
-    }
-    frame.enter();
-    scopes.failed(frame, guard);
-    const kept = method0(frame.link.tree, error, "take");
-    frame.statement(new Raise(kept));
-    const inside = frame.leave();
-    const none = frame.link.tree.expressions.add(absent);
-    const failed = binary(frame.link.tree, operatorIsNot, error, none);
-    frame.when(failed, inside);
-}
-
-// The body of a `try` with a finalizer: an error is kept, and a way out ends the single round around it.
-export function guardedBody(
+export function nativeSelector(
+    reading: Reading,
     frame: mut<Frame>,
-    guard: Guard,
-    body: IdList<Statement>,
-    left: boolean,
-    completes: boolean,
-): IdList<Statement> {
-    let result = new IdList<Statement>();
-    if (guard.kinds === 0) {
-        for (let position: uint32 = 0; position < body.count(); position += 1) {
-            result.append(body.at(position));
-        }
-    } else {
-        const failure = frame.link.tree.bindings.add(new Binding("failure"));
-        const error = guard.error;
-        let kept = new IdList<Statement>();
-        if (error !== null) {
-            const caught = reference(frame.link.tree, failure);
-            const value = take(frame.link.tree, caught);
-            kept.append(frame.link.tree.addStatement(new Assign(error, value)));
-        }
-        const inside = frame.link.tree.block(body);
-        const handler = new Handler(failure, frame.link.tree.block(kept));
-        result.append(frame.link.tree.addStatement(new Protect(inside, handler, null)));
+    boundary: StatementRef,
+    target: StatementRef,
+): FinalRoute | null {
+    const suite = reading.body.statement(target);
+    if (!is<Sequence>(suite.kind)) {
+        throw new Error("Expected a lexical finalizer sequence");
     }
-    if (left && (completes || guard.kinds !== 0)) {
-        result.append(frame.link.tree.addStatement(jumpBreak));
+    const exit = eventAt(reading.body, suite.kind.fallthrough);
+    if (!exit.reachable) {
+        return null;
     }
-    return move(result);
+    const groups = reading.cleanup.nativeGroups(exit);
+    if (rowCount(groups) < 2) {
+        return null;
+    }
+    const name = frame.link.tree.bindings.add(new Binding(null));
+    // Every way into the finalizer writes the number of its group before it goes.
+    const type = frame.link.plain(intrinsicInt);
+    frame.statement(new Variable(name, type, null));
+    const selector = reference(frame.link.tree, name);
+    return new FinalRoute(target, boundary, selector);
+}
+
+export function finishWaiting(reading: Reading, frame: mut<Frame>, id: StatementRef, event: Event): void {
+    const count = rowCount(frame.nativeRoutes);
+    if (count === 0 || !sameNode(rowAt(frame.nativeRoutes, count - 1).target, id)) {
+        const edge: borrow<Outcome | null> = event.at(frame.contextAt(event)).completed;
+        if (edge !== null) {
+            handled(reading, frame, event, signalCompleted, disposition(edge));
+        }
+        if (edge !== null && is<Path>(edge)) {
+            enterCleanup(reading, frame, edge.transfer, null, null);
+        }
+        return;
+    }
+    groupTransfer(reading, frame, event, new GroupedOutcome(signalCompleted, null, event.resumesWaiting));
+}
+
+export function holdsResult(reading: Reading, frame: Frame, target: StatementRef): boolean {
+    const suite = reading.body.statement(target);
+    if (!is<Sequence>(suite.kind)) {
+        throw new Error("Expected a lexical finalizer sequence");
+    }
+    const enter = eventAt(reading.body, suite.kind.enter);
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const context: borrow<Context> = enter.at(i).context;
+        if (rowCount(context.waiting) === 0) {
+            continue;
+        }
+        const pending = rowAt(context.waiting, 0).pending;
+        const payload = pending.payload;
+        if (
+            payload !== null &&
+            is<ReturnResult>(pending.reason) &&
+            (count > 1 || rowCount(context.waiting) > 1 || rowAt(frame.storage, payload.position).explicitEnd)
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Whether nothing follows this finalizer, because it returns, throws or jumps on every way.
+export function alwaysLeaves(reading: Reading, target: StatementRef): boolean {
+    const suite = reading.body.statement(target);
+    return is<Sequence>(suite.kind) && !eventAt(reading.body, suite.kind.fallthrough).reachable;
+}
+
+// Whether a return, or a failure, of the protected body waits for this finalizer.
+export function waitsFor(reading: Reading, target: StatementRef, returned: boolean): boolean {
+    const suite = reading.body.statement(target);
+    if (!is<Sequence>(suite.kind)) {
+        throw new Error("Expected a lexical finalizer sequence");
+    }
+    const enter = eventAt(reading.body, suite.kind.enter);
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const context: borrow<Context> = enter.at(i).context;
+        if (rowCount(context.waiting) === 0) {
+            continue;
+        }
+        const reason = rowAt(context.waiting, 0).pending.reason;
+        if (returned ? is<ReturnResult>(reason) : is<Raise>(reason)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function reserveWaiting(frame: mut<Frame>, event: Event): void {
+    const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const context: borrow<Context> = event.at(i).context;
+        if (rowCount(context.waiting) === 0) {
+            continue;
+        }
+        const payload = rowAt(context.waiting, 0).pending.payload;
+        if (payload !== null) {
+            reserveHome(frame, payload);
+        }
+    }
+}
+
+export function restoreSelected(reading: Reading, frame: mut<Frame>, enter: Event, selector: ExpressionId): void {
+    const rows: borrow<Outcomes | List<Outcomes>> = enter.outcomes;
+    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        frame.begin();
+        restore(reading, frame, enter.point, i);
+        const action = frame.end();
+        if (action.count === 0) {
+            continue;
+        }
+        const index = integer(frame.link.tree, i + 1);
+        const selected = binary(frame.link.tree, operatorEqual, selector, index);
+        frame.statement(new If(selected, action, null));
+    }
 }

@@ -5,6 +5,8 @@
 
 import { design } from "../../design.js";
 import { type SlotId } from "../../core/storage/slot.js";
+import type { ScopeId } from "../../core/storage/marks.js";
+import type { PlaceId } from "../../core/storage/place.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { OperationId } from "../../core/operations/operation.js";
@@ -41,6 +43,47 @@ export class Records {
     returns: Returns;
 
     constructor(body: Body, evidence: Evidence, judges: boolean, request: Span | null) {
+        design();
+    }
+
+    /** [lld] Only a direct field of the receiver opened by the root statement can finish its assembly.
+     * A generated clone builds its result with Begin but has no constructor receiver.
+     */
+    receiverAt(place: PlaceId): SubjectId | null {
+        design();
+    }
+
+    /** [lld] Index only settled releases, once, for both safety walks. Consult the target protocol and
+     * the active close of the exact point. Within one release list duties can only disappear. A live
+     * value crossing a later wait also crosses the first possible wait on its path. Use both alternatives
+     * of a guard and include a displaced result before the scope's own releases. No end creates a frame.
+     */
+    indexWaits(this: mut<Records>): void {
+        design();
+    }
+
+    hasEndWait(): boolean {
+        design();
+    }
+
+    /** [lld] First surviving rank at a possible wait. Null scope denotes a replacement.
+     * A missing answer means no possible crossing at this departure.
+     */
+    waitRank(point: uint32 | null, scope: ScopeId | null): uint32 | null {
+        design();
+    }
+
+    /** [lld] A displaced return ending separately after a cleanup failure. */
+    waitsOnLoss(point: uint32 | null): boolean {
+        design();
+    }
+
+    /** [lld] Original operation even on a resumed departure or a failed release. */
+    waitOperation(point: uint32): OperationId | null {
+        design();
+    }
+
+    mayWait(operation: OperationId): boolean {
         design();
     }
 

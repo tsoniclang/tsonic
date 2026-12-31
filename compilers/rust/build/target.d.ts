@@ -2,7 +2,8 @@ export type RustOptions = Handle<"RustOptions"> & { test: boolean; modulePrefix:
 
 export type TargetCode = "RUST_ATTRIBUTE" | "RUST_LINK" | "RUST_EXPORT" | "RUST_UNSUPPORTED";
 export interface RustVariant { readonly owner: string; readonly name: string; readonly payload: string }
-export interface RustFile { readonly variants: readonly RustVariant[]; readonly path: string; readonly text: string; readonly statics: readonly string[] }
+export interface Authored { readonly line: number; readonly word: string; readonly declaration: boolean; readonly write: boolean }
+export interface RustFile { readonly authored: readonly Authored[]; readonly variants: readonly RustVariant[]; readonly path: string; readonly text: string; readonly statics: readonly string[] }
 export interface RustExport {
     readonly name: string;
     readonly module: string;
@@ -43,13 +44,14 @@ export type RustEmission =
 export function createOptions(): RustOptions;
 export function selectNamedEntry(options: RustOptions, root: number, name: string): void;
 export function selectEntry(options: RustOptions, entry: number): void;
-export function emitRust(program: Program, options: RustOptions): RustEmission;
+export function emitRust(assembly: Assembly, options: RustOptions): RustEmission;
 
 export interface ExternalInput {
     readonly convention: "value" | "&" | "&mut";
     readonly type: string;
     readonly callback: boolean;
     readonly listOfCallbacks: boolean;
+    readonly callbackResult: string | null;
 }
 export interface ExternalSite {
     readonly id: string;

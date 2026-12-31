@@ -1,26 +1,28 @@
-import { IdList } from "@base/identity/list";
-import type { ArrayBuild, ArrayFill } from "@core/operations/build";
-import type { mut, uint32 } from "@platform/core";
-import type { Expression } from "../../tree/expression.js";
-import { type ExpressionId, invoke0, list, typeValue } from "../frame/expression.js";
-import type { Frame } from "../frame/frame.js";
-import { taken } from "../slots/operand.js";
-import type { Source } from "../frame/source.js";
 import { valueType } from "../types/typing.js";
+import { list, typeValue, invoke0, type ExpressionId } from "../frame/expression.js";
+import { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import { kindArray } from "@types/domains/domains";
+import type { mut } from "@platform/core";
+import type { Frame } from "../frame/frame.js";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
 
-// [a, b, c]. The place where it is stored says whether it is an array or a list.
-export function elements(frame: mut<Frame>, source: Source, operation: ArrayBuild): ExpressionId {
-    let items = new IdList<Expression>();
-    for (let position: uint32 = 0; position < operation.elements.count; position += 1) {
-        const value = source.code.body.taken(source.code.body.at(operation.elements, position));
-        items.append(taken(frame, source, value));
+function emptyArray(program: Program, type: TypeId): boolean {
+    if (!program.types.kind(type).same(kindArray)) {
+        return false;
     }
-    return list(frame.link.tree, items);
+    const size = program.types.size(program.types.extent(type));
+    return size !== null && size === 0;
 }
 
-// Array[T, N](). Every element has the zero value of its type.
-export function filled(frame: mut<Frame>, operation: ArrayFill): ExpressionId {
-    const type = valueType(frame.link, operation.type);
-    const callee = typeValue(frame.link.tree, type);
+export function filled(frame: mut<Frame>, type: TypeId): ExpressionId {
+    // Without elements no zero value of the element type is needed.
+    if (emptyArray(frame.link.program, type)) {
+        const nothing = new IdList<Expression>();
+        return list(frame.link.tree, nothing);
+    }
+    const form = valueType(frame.link, type);
+    const callee = typeValue(frame.link.tree, form);
     return invoke0(frame.link.tree, callee);
 }

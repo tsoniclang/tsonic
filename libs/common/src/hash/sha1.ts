@@ -1,3 +1,4 @@
+import { wrappingAdd } from "lang:arithmetic";
 import { bigWord } from "./words";
 
 function rotate(word: uint32, bits: uint32): uint32 {
@@ -23,25 +24,25 @@ export function sha1(state: mut<uint32[8]>, data: Slice<uint8>): void {
             }
             let term: uint32 = 0;
             if (i < 20) {
-                term = ((b & c) | (~b & d)) + 0x5a827999;
+                term = wrappingAdd((b & c) | (~b & d), 0x5a827999);
             } else if (i < 40) {
-                term = (b ^ c ^ d) + 0x6ed9eba1;
+                term = wrappingAdd(b ^ c ^ d, 0x6ed9eba1);
             } else if (i < 60) {
-                term = ((b & c) | (b & d) | (c & d)) + 0x8f1bbcdc;
+                term = wrappingAdd((b & c) | (b & d) | (c & d), 0x8f1bbcdc);
             } else {
-                term = (b ^ c ^ d) + 0xca62c1d6;
+                term = wrappingAdd(b ^ c ^ d, 0xca62c1d6);
             }
-            const next = rotate(a, 5) + term + e + words[index];
+            const next = wrappingAdd(wrappingAdd(wrappingAdd(rotate(a, 5), term), e), words[index]);
             e = d;
             d = c;
             c = rotate(b, 30);
             b = a;
             a = next;
         }
-        state[0] += a;
-        state[1] += b;
-        state[2] += c;
-        state[3] += d;
-        state[4] += e;
+        state[0] = wrappingAdd(state[0], a);
+        state[1] = wrappingAdd(state[1], b);
+        state[2] = wrappingAdd(state[2], c);
+        state[3] = wrappingAdd(state[3], d);
+        state[4] = wrappingAdd(state[4], e);
     }
 }

@@ -1,3 +1,7 @@
+import { requireArrow, writtenQuote } from "../calls/quoting.js";
+import { ModuleConstant } from "../../syntax/nodes/declaration.js";
+import { Local } from "../../syntax/nodes/statement.js";
+import type { QuotationId } from "../../types/formation/quotations.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueCODE01, issueCODE03 } from "../../diagnostics/codes.js";
@@ -17,13 +21,36 @@ import type { Invocation } from "../calls/calls.js";
 import type { Context } from "../context/context.js";
 import { ArrowValue, type ExpressionId, Required, type TypedExpression } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
-import { resolve } from "../inputs/static.js";
+import { resolvedType } from "../inputs/static.js";
 import { MadeForm, type Require } from "./tasks.js";
 import { Call } from "../../syntax/nodes/expression.js";
 
 const wantedForm = "`code` needs the type of the function that it makes, for example `code<(x: int32) => string>(…)`.";
 const wantedArgument = "`code` takes one record with the text and the list of types: `{ text, types }`.";
 const early = "This is computed while the compiler runs, and no function is made then. Write `code` in a function.";
+
+export function quoteInitializer(
+    context: mut<Context>,
+    rows: mut<TypedRows>,
+    node: NodeId,
+    reports: mut<Reports>,
+): QuotationId | null {
+    const syntax = context.bindings.syntax();
+    const form = syntax.production(node);
+    const value = is<Local>(form) ? form.value.of(node) : is<ModuleConstant>(form) ? form.value.of(node) : null;
+    if (value === null) {
+        throw new Error("Expected an annotated constant");
+    }
+    const annotation = syntax.child(node, 1);
+    const type = context.headers.typeAt(annotation);
+    if (type === null) {
+        return null;
+    }
+    if (!requireArrow(syntax, value, syntax.child(node, 0), reports)) {
+        return null;
+    }
+    return writtenQuote(context, rows, value, Destination.value(type, annotation), reports);
+}
 
 // The names of the record that `code` takes.
 export const textField = "text";
@@ -36,11 +63,11 @@ function written(context: mut<Context>, callee: NodeId, supplied: NodeId | null,
         return refuse(syntax, supplied ?? callee, wantedForm, reports);
     }
     const site = syntax.child(supplied, 0);
-    if (!resolve(context, site, reports)) {
+    const type = resolvedType(context, site, reports);
+    if (type === null) {
         return null;
     }
-    const type = context.headers.typeAt(site);
-    if (type !== null && context.headers.types().kind(type).same(kindCallable)) {
+    if (context.headers.types().kind(type).same(kindCallable)) {
         return type;
     }
     return refuse(context.bindings.syntax(), site, wantedForm, reports);
@@ -58,7 +85,7 @@ export function madeForm(
     callee: NodeId,
     reports: mut<Reports>,
 ): MadeForm | null {
-    const supplied = invocation.supplied === null ? null : invocation.supplied.of(invocation.call);
+    const supplied = invocation.supplied;
     const form = written(context, callee, supplied, reports);
     if (form === null) {
         return null;

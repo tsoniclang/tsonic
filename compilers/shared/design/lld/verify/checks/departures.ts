@@ -25,6 +25,13 @@ export function validContext(checked: Verified, blocks: Blocks, start: Start, an
     design();
 }
 
+/** [lld]
+ * A completed operation proceeds normally to its exact next sibling
+ * or the structured destination of its enclosing block. Reject a Leave
+ * on this edge. A break or continue must use its own left edge even
+ * when no work separates it from the destination. Emission relies on
+ * this distinction when crediting ordinary sequential completion.
+ */
 export function validDepartures(checked: Verified): boolean {
     design();
 }

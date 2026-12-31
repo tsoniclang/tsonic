@@ -3,14 +3,22 @@
     {
       "rule": "synchronous main can need the executor solely through a drop hook that ends a failing task",
       "cases": [
-        { "name": "task-in-drop", "turn": true, "accepted": true }
+        { "name": "task-in-drop", "turn": true, "accepted": true },
+        {
+          "name": "failed-task-in-synchronous-drop", "library": true, "boundary": true, "turn": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": [1, 2, 3, 4, 5], "evaluation": "CONST03" }]
+        }
       ]
     },
     {
       "rule": "early exit closes the producer and ends its owned input even before any suspension",
       "cases": [
         { "name": "producer-task-in-drop", "library": true, "accepted": ["run"] },
-        { "name": "producer-pending-in-drop", "library": true, "turn": true, "accepted": ["run"] }
+        { "name": "producer-pending-in-drop", "library": true, "turn": true, "accepted": ["run"] },
+        {
+          "name": "producer-ends-input-before-resume", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": [1, 2, 3, 4], "evaluation": "CONST03" }]
+        }
       ]
     },
     {
@@ -60,6 +68,15 @@
           "refused": [{ "code": "FINISH02", "at": "g = () => {}", "start": 174, "end": 186, "related": [{ "at": "const t = new Ticket();", "start": 150, "end": 173 }] }]
         },
         { "name": "variable-that-gets-one-function", "library": true, "accepted": true }
+      ]
+    },
+    {
+      "rule": "a returned value ends when an owner of the body fails at its end",
+      "cases": [
+        {
+          "name": "a-returned-value-ends-when-an-owner-fails", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": [12, 2, 4, -1, 17, 7], "evaluation": "CONST03" }]
+        }
       ]
     }
   ]

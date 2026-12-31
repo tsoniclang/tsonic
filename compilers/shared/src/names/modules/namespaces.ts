@@ -9,11 +9,12 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type PointedName, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
-import { type Links, MissingMember } from "./links.js";
+import { type Links, MissingMember, unavailableNative } from "./links.js";
 import type { Resolution } from "./resolution.js";
 import {
     ConstantValue,
     NamespaceValue,
+    NativeValue,
     type Targets,
     type TypeTarget,
     type ValueBinding,
@@ -55,6 +56,11 @@ export class BehindModule {
         if (!is<MissingMember>(found)) {
             return found;
         }
+        const native = this.syntax.items.nativeExport(module.position, name);
+        if (native !== null) {
+            reports.report(unavailableNative(this.syntax, new NativeValue(native, module.position), span));
+            return null;
+        }
         const unit = this.syntax.file(module.position).parsed.unit();
         const left = this.syntax.items.left(unit.key(), name);
         if (left !== null) {
@@ -83,6 +89,10 @@ export class BehindModule {
     ): ValueBinding | null {
         const targets = this.member(site, space.module, name, span, reports);
         if (targets === null) {
+            return null;
+        }
+        if (!space.typeOnly && is<NativeValue>(targets.value)) {
+            reports.report(unavailableNative(this.syntax, targets.value, span));
             return null;
         }
         const value = space.typeOnly ? null : targets.value;

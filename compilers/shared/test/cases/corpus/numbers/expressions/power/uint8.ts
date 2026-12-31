@@ -1,1 +1,1 @@
-export function run(): uint8 { let n: uint8 = 7; n **= 3; return n; }
+export function run(): uint8 { let n: uint8 = 6; n **= 3; return n; }

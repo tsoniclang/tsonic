@@ -70,7 +70,7 @@ export class Initializers {
             const node = bindings.definition(id);
             const whole = bindings.whole(id);
             const part = !whole.same(id);
-            if (bindings.associated(id) !== null) {
+            if (bindings.associated(id) !== null || bindings.quotedConstant(node)) {
                 continue;
             }
             if (!part && !is<ModuleConstant>(syntax.production(node))) {

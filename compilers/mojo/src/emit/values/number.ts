@@ -1,6 +1,15 @@
+import {
+    type NumericOperation,
+    type NumericConversion,
+    type Relation,
+    relationEqual,
+    relationGreater,
+    relationGreaterEqual,
+    relationLess,
+    relationLessEqual,
+} from "@types/domains/operators";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Convert } from "@core/operations/compute";
 import {
     domainBFloat16,
     domainFloat16,
@@ -36,15 +45,6 @@ import {
 } from "@syntax/tokens/operators";
 import { floating } from "@types/domains/domains";
 import { signedInteger } from "@types/domains/numbers";
-import type { Arithmetic, Unary } from "@core/operations/compute";
-import {
-    type Relation,
-    relationEqual,
-    relationGreater,
-    relationGreaterEqual,
-    relationLess,
-    relationLessEqual,
-} from "@types/domains/operators";
 import { numberKind, numberType } from "../../layout/shape.js";
 import {
     runtimeDivide,
@@ -90,7 +90,6 @@ import {
 } from "../../tree/operator.js";
 import type { Type } from "../../tree/type.js";
 import { binary, type ExpressionId, invoke, invoke1, reference, unary } from "../frame/expression.js";
-import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 
 export function relation(relation: Relation): BinaryOperator {
@@ -110,13 +109,13 @@ export function relation(relation: Relation): BinaryOperator {
 }
 
 function converted(link: mut<Link>, domain: NumericDomain, value: ExpressionId): ExpressionId {
-    const type = link.tree.expressions.add(numberType(domain));
+    const type = link.tree.addExpression(numberType(domain));
     return invoke1(link.tree, type, value);
 }
 
 // A literal has no type of its own in Mojo. Here it gets one.
 export function typed(link: mut<Link>, domain: NumericDomain, value: ExpressionId): ExpressionId {
-    return literal(link.tree, value) ? converted(link, domain, value) : value;
+    return link.tree.form(value).literal ? converted(link, domain, value) : value;
 }
 
 // The same with a type of the output. A text and a truth value need none.
@@ -126,7 +125,7 @@ export function typedAs(link: mut<Link>, type: Id<Type>, value: ExpressionId): E
     if (!is<Intrinsic>(name) || !is<IntegerLiteral | FloatLiteral>(row)) {
         return value;
     }
-    const callee = link.tree.expressions.add(name);
+    const callee = link.tree.addExpression(name);
     return invoke1(link.tree, callee, value);
 }
 
@@ -138,7 +137,7 @@ export function operands(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId {
-    const first = literal(link.tree, right) ? typed(link, domain, left) : left;
+    const first = link.tree.form(right).literal ? typed(link, domain, left) : left;
     return binary(link.tree, operator, first, right);
 }
 
@@ -187,7 +186,12 @@ function symbol(operator: NumericOperator): BinaryOperator {
     throw new Error("Expected an operator that all numbers have");
 }
 
-function decimalNumber(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId): ExpressionId {
+function decimalNumber(
+    link: mut<Link>,
+    operation: NumericOperation,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opRemainder)) {
         if (domain.same(domainFloat16) || domain.same(domainBFloat16)) {
@@ -207,7 +211,7 @@ function decimalNumber(link: mut<Link>, operation: Arithmetic, left: ExpressionI
 // `//` and `%` of Mojo round down, which is the same as toward zero without a sign.
 function divided(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -244,7 +248,7 @@ function unsigned(domain: NumericDomain): NumericDomain {
 // `>>>` fills with zeros: Mojo does that for an unsigned type.
 function filled(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -268,13 +272,13 @@ function rightShift(
         const first = typed(link, domain, left);
         return runtime(link, runtimeRight, first, right, place);
     }
-    const count = literal(link.tree, right) || domain.same(domainUInt32) ? right : converted(link, domain, right);
+    const count = link.tree.form(right).literal || domain.same(domainUInt32) ? right : converted(link, domain, right);
     return operands(link, domain, operatorShiftRight, left, count);
 }
 
 function shifted(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -291,14 +295,14 @@ function shifted(
         return runtime(link, runtimeLeft, first, right, place);
     }
     // Mojo wants the count in the type of the value.
-    const count = literal(link.tree, right) || domain.same(domainUInt32) ? right : converted(link, domain, right);
+    const count = link.tree.form(right).literal || domain.same(domainUInt32) ? right : converted(link, domain, right);
     return operands(link, domain, operatorShiftLeft, left, count);
 }
 
 // The result of an operation with two operands. `place` is null if it cannot fail.
 export function arithmetic(
     link: mut<Link>,
-    operation: Arithmetic,
+    operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
     place: ExpressionId | null,
@@ -320,7 +324,7 @@ export function arithmetic(
     return operands(link, operation.domain, symbol(operator), left, right);
 }
 
-export function single(link: mut<Link>, operation: Unary, operand: ExpressionId): ExpressionId {
+export function single(link: mut<Link>, operation: NumericOperation, operand: ExpressionId): ExpressionId {
     if (operation.operator.same(opPositive)) {
         return operand;
     }
@@ -344,7 +348,7 @@ export function checked(
     const type: Id<Type> = link.plain(numberKind(to));
     types.append(type);
     const run = link.tree.types.run(types);
-    const callee = link.tree.expressions.add(new Specialize(binding, run));
+    const callee = link.tree.addExpression(new Specialize(binding, run));
     let inputs = new IdList<Expression>();
     inputs.append(value);
     if (place !== null) {
@@ -355,7 +359,7 @@ export function checked(
 
 export function convert(
     link: mut<Link>,
-    conversion: Convert,
+    conversion: NumericConversion,
     operand: ExpressionId,
     place: ExpressionId | null,
 ): ExpressionId {

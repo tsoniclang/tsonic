@@ -101,9 +101,57 @@ export function build(folder, release, name = "application") {
     return join(target(folder), release ? "release" : "debug", name);
 }
 
+// Builds a program of the author. Rust reports a write that the program itself never reads, and the writer keeps it.
+export function buildAuthored(folder, files) {
+    const built = execute(folder, "cargo", ["build", "--quiet", "--offline", "--message-format=json"]);
+    const messages = built.stdout
+        .split("\n")
+        .filter(Boolean)
+        .map(line => JSON.parse(line))
+        .filter(event => event.reason === "compiler-message" && ["warning", "error"].includes(event.message.level));
+    const other = messages.filter(({ message }) => {
+        const spans = message.spans.map(span => ({ ...span, file_name: resolve(folder, span.file_name) }));
+        return sourceWarning({ ...message, spans }, join(folder, "out/rust"), files) === null;
+    });
+    assert.equal(other.map(event => event.message.rendered ?? event.message.message).join("\n"), "");
+    assert.equal(built.status, 0, built.stderr);
+    return join(target(folder), "debug", "application");
+}
+
+// A generated write to an authored local is still a compiler diagnostic.
+// Use only the primary span and the writer's record of this exact operation.
+export function sourceWarning(message, folder, files) {
+    const code = message.code?.code;
+    if (message.level !== "warning" || !files || !["unused_variables", "unused_assignments"].includes(code)) {
+        return null;
+    }
+    const primary = message.spans.filter(span => span.is_primary);
+    // rustc reports the parameter of an async function inside its own desugaring. A macro is another matter.
+    const expanded = primary[0]?.expansion?.macro_decl_name;
+    if (primary.length !== 1 || (expanded !== undefined && !expanded.startsWith("desugaring of "))) {
+        return null;
+    }
+    const span = primary[0];
+    const file = files.find(file => resolve(folder, file.path) === resolve(span.file_name));
+    const word = /`([^`]+)`/.exec(message.message)?.[1];
+    if (!file || !word) {
+        return null;
+    }
+    const sites = file.authored?.filter(
+        row =>
+            row.line === span.line_start &&
+            (row.word === word || row.word === "r#" + word) &&
+            (code === "unused_variables" ? row.declaration : row.write),
+    );
+    if (sites?.length !== 1) {
+        return null;
+    }
+    return { code, file: file.path, line: span.line_start, column: span.column_start, word };
+}
+
 // Only a diagnostic belonging to a generated case can be isolated. A
 // failure of Cargo, the runtime or the driver must fail the whole build.
-export function buildCalls(folder, release, checkOnly) {
+export function buildCalls(folder, release, checkOnly, sources = new Map(), name = "calls") {
     const profile = release ? ["--release"] : [];
     const built = execute(folder, "cargo", [
         checkOnly ? "check" : "build",
@@ -114,6 +162,7 @@ export function buildCalls(folder, release, checkOnly) {
         ...profile,
     ]);
     const rejected = new Map();
+    const warnings = new Map();
     const other = [];
     for (const line of built.stdout.split("\n")) {
         if (!line) {
@@ -128,19 +177,33 @@ export function buildCalls(folder, release, checkOnly) {
         }
         const text = event.message.rendered ?? event.message.message;
         const match = /^case_(\d+)$/.exec(event.target.name);
-        if (!match || realpathSync(event.target.src_path) !== join(realpathSync(folder), event.target.name, "lib.rs")) {
+        const index = name === "public_client" && event.target.name === "library" ? 0 : match ? Number(match[1]) : null;
+        if (
+            index === null ||
+            realpathSync(event.target.src_path) !== join(realpathSync(folder), event.target.name, "lib.rs")
+        ) {
             other.push(text);
-        } else if (!rejected.has(Number(match[1]))) {
-            rejected.set(Number(match[1]), text);
+            continue;
+        }
+        const message = event.message;
+        const spans = message.spans.map(span => ({ ...span, file_name: resolve(folder, span.file_name) }));
+        const warning = sourceWarning({ ...message, spans }, join(folder, event.target.name), sources.get(index));
+        if (warning) {
+            if (!warnings.has(index)) {
+                warnings.set(index, []);
+            }
+            warnings.get(index).push(warning);
+        } else if (!rejected.has(index)) {
+            rejected.set(index, text);
         }
     }
     assert.equal(other.length, 0, other.join("\n"));
     if (rejected.size) {
-        return { rejected };
+        return { rejected, warnings };
     }
     assert.equal(built.status, 0, built.stderr);
     assert.equal(built.stderr, "");
-    return { executable: join(target(folder), release ? "release" : "debug", "calls") };
+    return { executable: join(target(folder), release ? "release" : "debug", name), warnings };
 }
 
 export function runClient(project, client, release = false) {
@@ -182,6 +245,19 @@ ${dependency}
         stagePlatform(join(dir, "library"), runtime);
     }
     write("src/main.rs", client);
-    const result = execute(dir, build(dir, release, "public_client"), []);
+    const built = buildCalls(dir, release, false, new Map([[0, project.files]]), "public_client");
+    assert.equal(built.rejected?.get(0), undefined, built.rejected?.get(0));
+    const warnings = built.warnings.get(0) ?? [];
+    if (warnings.length) {
+        const variables = warnings.filter(warning => warning.code === "unused_variables").length;
+        console.info(
+            "Rust source warnings",
+            "unused_variables",
+            variables,
+            "unused_assignments",
+            warnings.length - variables,
+        );
+    }
+    const result = execute(dir, built.executable, []);
     assert.equal(result.status, 0, result.stderr);
 }

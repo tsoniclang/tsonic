@@ -1,11 +1,9 @@
 import { SlashLiteral } from "../../syntax/nodes/pattern.js";
 import { answerKey } from "../projection/answers.js";
-import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
-import type { Constant } from "../../core/storage/constant.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import { Fragment } from "../../lowering/frame/required.js";
-import { gather, operand } from "../../lowering/statements/lower.js";
+import { LoweringInputs, gather, operand } from "../../lowering/statements/lower.js";
 import { operandRows, Range } from "../../typing/context/requests.js";
 import { ResolvedTargets } from "../applications/targets.js";
 import { Id } from "../../base/identity/id.js";
@@ -31,7 +29,7 @@ import {
     ValueCall,
 } from "../../typing/rows/expressions.js";
 import type { Demand } from "../applications/demand.js";
-import { stored } from "../applications/translation.js";
+import type { BodyOutput } from "../applications/translation.js";
 
 export class Applied implements ImplicitlyCopyable {
     readonly key: InstanceKey;
@@ -143,7 +141,7 @@ export class Origin implements ImplicitlyCopyable {
         headers: mut<Headers>,
         demand: mut<Demand>,
         outer: TypedRows,
-        constants: mut<Arena<Constant>>,
+        output: mut<BodyOutput>,
         reports: mut<Reports>,
     ): List<Body> | null {
         const rows: borrow<TypedRows> = bodyAt(outer, this.body);
@@ -165,9 +163,10 @@ export class Origin implements ImplicitlyCopyable {
         let arrows = new Arrows(demand.arrows.count());
         gather(rows, range, arrows);
         const fragment = new Fragment(rows, range, form.operand);
-        const code = operand(fragment, arrows, new ResolvedTargets(headers, demand), constants, reports);
+        const targets = new ResolvedTargets(headers, demand);
+        const code = operand(output.stamps, fragment, new LoweringInputs(arrows, targets), output.constants, reports);
         demand.arrows.append(arrows);
-        return code === null ? null : stored(headers, demand, this.owner, move(code), reports);
+        return code === null ? null : output.stored(headers, demand, this.owner, move(code), reports);
     }
 }
 
@@ -190,7 +189,10 @@ export class AppliedOperand implements ImplicitlyCopyable {
     readonly root: InstanceId;
     readonly application: Applied;
 
-    constructor(site: NodeId, root: InstanceId, application: Applied) {
+    readonly term: TypeId | null;
+
+    constructor(site: NodeId, root: InstanceId, application: Applied, term: TypeId | null) {
+        this.term = term;
         this.site = site;
         this.root = root;
         this.application = application;
@@ -214,14 +216,21 @@ export class AppliedRequests {
         return rowAt(this.operands, position - this.first);
     }
 
-    add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
+    add(
+        this: mut<AppliedRequests>,
+        group: mut<Demand>,
+        owner: Applied,
+        node: NodeId,
+        type: TypeId,
+        term: TypeId | null,
+    ): void {
         const key = answerKey(group.bindings, node, owner.key);
         if (group.answers.has(node, key)) {
             return;
         }
         const root = group.reserveFragment(owner.key, type, owner.site);
         group.answers.reserve(node, this.end(), root, key);
-        appendRow(this.operands, new AppliedOperand(node, root, owner));
+        appendRow(this.operands, new AppliedOperand(node, root, owner, term));
     }
 }
 

@@ -4,11 +4,12 @@ import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { StructNames } from "../layout/class.js";
 import { environmentName } from "../layout/environment.js";
 import { viewName } from "../layout/view.js";
 import { loanName, unionName } from "../layout/union.js";
+import { AsyncSequence, ConstructorBody, type Form, Host, SequenceBody } from "@program/targets/control/bodies";
 import type { Selected } from "./exports.js";
 import { kindCallable, kindInterface, kindRecord, kindUnion } from "@types/domains/domains";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -53,8 +54,8 @@ export function structNames(program: Program, selected: Selected | null): Struct
         } else if (kind.same(kindInterface)) {
             words.occupy("", viewName(type));
         } else if (kind.same(kindUnion)) {
-            words.occupy("", unionName(type));
-            words.occupy("", loanName(type));
+            words.occupy("", unionName(program, type));
+            words.occupy("", loanName(program, type));
         }
     }
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -74,8 +75,8 @@ export function structNames(program: Program, selected: Selected | null): Struct
         if (!program.types.kind(type).same(kindRecord) || program.classLayout(type) !== null) {
             continue;
         }
-        const alias = selected.selection.names.alias(type);
-        const name = alias === null ? concat("Record_", selected.selection.names.code(type)) : alias.name;
+        const alias = selected.selection.facts.names.alias(type);
+        const name = alias === null ? concat("Record_", selected.selection.facts.names.code(type)) : alias.name;
         reserveType(words, name);
         names.add(type, words.claim("", name));
     }
@@ -94,16 +95,15 @@ function owner(program: Program, instance: Instance, structs: StructNames): stri
     return concat("tsonic_types::", structs.name(type));
 }
 
-function spelling(instance: Instance): string {
-    return instance.form.receiver !== null ? "new" : instance.name;
+function formOf(selection: Selection, id: Id<InstanceKey>): Form {
+    return selection.body(selection.facts.bodies.instance(id), new Host()).form;
 }
 
-function reserve(words: mut<RustNames>, instance: Instance, home: string | null, worker: string, module: string): void {
-    const name = spelling(instance);
-    if (instance.form.yields) {
-        words.occupy(module, concat("produce_", worker));
-        words.occupy(module, concat("Walk_", worker));
-    }
+function spelling(instance: Instance, form: Form): string {
+    return is<ConstructorBody>(form) ? "new" : instance.name;
+}
+
+function reserve(words: mut<RustNames>, module: string, home: string | null, name: string): void {
     if (home !== null) {
         // A value.clone() in a copy operation must still call Clone.
         if (name === "clone") {
@@ -122,9 +122,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
     const selection: borrow<Selection> = output.selection;
     const structs = structNames(program, output);
     let words = new RustNames();
-    let names = new RoutineNames(selection.bodies.instances, program.closures());
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    let names = new RoutineNames(selection.facts.bodies.instances, program.closures());
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         const id = row.subject;
         if (row.reason !== "Code") {
             continue;
@@ -138,10 +138,15 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             continue;
         }
         const instance: borrow<Instance> = program.instance(id);
-        reserve(words, instance, owner(program, instance, structs), functionName(id), modules.name(row.home));
+        const module = modules.name(row.home);
+        const form = formOf(selection, id);
+        if (is<SequenceBody | AsyncSequence>(form)) {
+            words.occupy(module, concat("produce_", functionName(id)));
+        }
+        reserve(words, module, owner(program, instance, structs), spelling(instance, form));
     }
-    for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
-        const row = rowAt(selection.demand, i);
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
         const id = row.subject;
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
             continue;
@@ -149,7 +154,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const instance: borrow<Instance> = program.instance(id);
         const home = owner(program, instance, structs);
         const module = modules.name(row.home);
-        const name = words.claim(home === null ? module : home, spelling(instance));
+        const name = words.claim(home === null ? module : home, spelling(instance, formOf(selection, id)));
         names.add(id, new RoutineName(module, functionName(id), home, name));
     }
     return new ItemNames(move(structs), move(names));

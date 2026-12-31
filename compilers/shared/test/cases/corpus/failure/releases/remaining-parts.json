@@ -13,6 +13,14 @@
       {
         "name": "clear-detaches-once-despite-two-failed-ends", "boundary": true, "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [], "gives": [3, 2, 1, 9], "evaluation": "CONST03" }]
+      },
+      {
+        "name": "a-shortening-in-a-generic-constructor", "boundary": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [2, 6, 7, 8], "evaluation": "CONST03" }]
+      },
+      {
+        "name": "shorten-replace-and-pop-fallible-items", "boundary": true, "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [], "gives": [3, 2, 4, 1, 5, 7, 6, 8], "evaluation": "CONST03" }]
       }
     ]
   }]

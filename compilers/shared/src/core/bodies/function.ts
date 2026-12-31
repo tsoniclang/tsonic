@@ -4,6 +4,7 @@ import type { Origin } from "../storage/origin.js";
 import type { Verified } from "./verified.js";
 import { type ImplicitlyCopyable, move, type owned } from "../../platform/core.js";
 import type { ModuleId } from "../../source/project.js";
+import { type Kind, kindAsyncSequence } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Run, ProgramPool } from "../storage/run.js";
 import type { CallSignature, Definition } from "../storage/signature.js";
@@ -24,6 +25,10 @@ class BodyForm implements ImplicitlyCopyable {
         this.label = label;
         this.waits = waits;
         this.yields = yields;
+    }
+
+    mayWaitAtEnd(kind: Kind, closing: boolean): boolean {
+        return this.waits && !closing && kind.same(kindAsyncSequence);
     }
 
     same(other: BodyForm): boolean {

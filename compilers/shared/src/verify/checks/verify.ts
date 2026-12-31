@@ -1,3 +1,4 @@
+import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
@@ -6,7 +7,7 @@ import { partSlots } from "../../core/bodies/inputs.js";
 import { beforeOperation, enteringBody, type Points } from "../state/recording.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../core/bodies/body.js";
 import { filled, type Fillers } from "../../core/bodies/fillers.js";
 import { Place, type Step } from "../../core/storage/place.js";
@@ -15,6 +16,7 @@ import { rootScope } from "../../core/storage/marks.js";
 import { ownedPassing } from "../../types/rows/type-rows.js";
 import {
     Facts,
+    type FieldCut,
     ReachingWrite,
     neverFails,
     type Outcome,
@@ -22,6 +24,7 @@ import {
     Verified,
     writtenFailurePossible,
 } from "../../core/bodies/verified.js";
+import { chargeFlow } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Region } from "../../flow/regions.js";
@@ -36,7 +39,7 @@ import type { Evidence } from "../state/evidence.js";
 import { Fallible } from "../obligations/fallible.js";
 import { Forward } from "./forward.js";
 import type { Handover } from "../releases/handover.js";
-import { type Journal, Misuse, type NewPlace } from "../places/journal.js";
+import { FinalizerEntry, type Journal, Misuse, type NewPlace } from "../places/journal.js";
 import { Loans } from "./loans.js";
 import { Ownership } from "./ownership.js";
 import { solveComparisons } from "../places/overlap.js";
@@ -46,7 +49,7 @@ import { planPublication, Publication } from "../releases/publish.js";
 import { fillPrefixes } from "../places/prefixes.js";
 import { lends } from "../obligations/quiet.js";
 import { crossed } from "../releases/retention.js";
-import type { State } from "../state/state.js";
+import { present, type State, type StateId, unsure } from "../state/state.js";
 import type { Subject } from "../state/subjects.js";
 import { Suppliers } from "../effects/suppliers.js";
 import type { Support } from "../state/supports.js";
@@ -137,17 +140,21 @@ function checkLoans(
     suppliers: Suppliers,
     handover: mut<Handover>,
     reports: mut<Reports>,
-): boolean {
+): Arena<FieldCut> | null {
     if (!lends(course.body, course.evidence)) {
-        return true;
+        return new Arena<FieldCut>();
     }
     let rule = new Loans(course, owners.records, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body, owners.conditions, false);
     if (!walk.run(course, rule, reports) || !clean(rule.blame.journal, reports)) {
-        return false;
+        return null;
+    }
+    const cuts = rule.separations(reports);
+    if (cuts === null || !clean(rule.blame.journal, reports)) {
+        return null;
     }
     move(rule).finish();
-    return true;
+    return move(cuts);
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.
@@ -157,7 +164,7 @@ function checkSuspensions(
     suppliers: Suppliers,
     reports: mut<Reports>,
 ): Survivors | null {
-    if (!waits(course.body)) {
+    if (!owners.records.hasEndWait() && !waits(course.body)) {
         return new Survivors(course.body);
     }
     let rule = new Suspension(course, owners.records, owners.fallible, suppliers);
@@ -302,6 +309,91 @@ function publishWrites(points: Points, course: Course, facts: mut<Facts>): void 
     }
 }
 
+// Zero means that the backwards scan has not encountered this slot yet.
+// A missing whole-slot row is empty. A partial move inside it is a separate fact.
+function presence(state: StateId | null): uint32 {
+    if (state === null || !present(state)) {
+        return 1;
+    }
+    return unsure(state) ? 3 : 2;
+}
+
+// Pair consecutive settled visits of each Protect, even when visits to
+// nested finalizers intervene. The log includes changes made by undo.
+function publishFinalizers(
+    journal: Journal,
+    held: FlowFacts<Subject, State>,
+    course: Course,
+    facts: mut<Facts>,
+    reports: mut<Reports>,
+): boolean {
+    const rows: borrow<BodyRows> = course.body.rows;
+    let last = zeros(rows.operations.count());
+    let previous = new Uint32Vector(0xffff_ffff);
+    let repeated = false;
+    for (let i: uint32 = 0; i < journal.count(); i += 1) {
+        const entry = journal.at(i);
+        if (is<FinalizerEntry>(entry)) {
+            const before = last.at(entry.protect.position);
+            previous.append(before);
+            last.replace(entry.protect.position, entry.log + 1);
+            if (before !== 0) {
+                repeated = true;
+            }
+        }
+    }
+    if (!repeated) {
+        return true;
+    }
+    const slots = rows.slots.count();
+    let seen = zeros(slots);
+    let later = zeros(slots);
+    let end = held.logged();
+    for (let i = journal.count(); i > 0; i -= 1) {
+        const entry = journal.at(i - 1);
+        if (!is<FinalizerEntry>(entry)) {
+            continue;
+        }
+        const before = previous.pop();
+        if (before === 0) {
+            continue;
+        }
+        const start = before - 1;
+        const cost = entry.log - start;
+        if (cost !== 0 && !reports.spend(cost)) {
+            const site = course.evidence.span(rows.operations.at(entry.protect).origin);
+            if (!reports.admitWork(chargeFlow, cost, site)) {
+                return false;
+            }
+        }
+        // Restore the later entry once, without disturbing holdings needed by releases.
+        while (end > entry.log) {
+            end -= 1;
+            const change = held.loggedAt(end);
+            const slot = change.key.position;
+            if (slot < slots) {
+                later.replace(slot, presence(change.before));
+            }
+        }
+        // Only the first change of a whole slot in this interval gives its
+        // state at the earlier entry. Other subjects start beyond the slots.
+        for (let j = start; j < entry.log; j += 1) {
+            const change = held.loggedAt(j);
+            const slot = change.key.position;
+            if (slot >= slots || seen.at(slot) === i) {
+                continue;
+            }
+            seen.replace(slot, i);
+            const known = later.at(slot);
+            const after = known === 0 ? presence(held.get(change.key)) : known;
+            if (presence(change.before) !== after) {
+                facts.finalizerDifferences.insert(slot, 0, 1);
+            }
+        }
+    }
+    return true;
+}
+
 function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): Published | null {
     const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
@@ -329,15 +421,21 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     requestComparisons(course, rule.records);
     solveComparisons(course, rule.records);
     checkComparisons(course, rule.records);
+    rule.records.indexWaits();
     const owned = clean(rule.records.journal, reports);
-    if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) {
+    const cuts = checkLoans(course, rule, suppliers, handover, reports);
+    if (cuts === null || !owned) {
         return null;
     }
+    facts.cuts = move(cuts);
     const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) {
         return null;
     }
     publishWrites(rule.records.points, course, facts);
+    if (rule.records.points.hasFrames() && !publishFinalizers(rule.records.journal, held, course, facts, reports)) {
+        return null;
+    }
     crossed(handover, rule.records);
     relate(handover.threads, handover.owner, rule.records, outcomes, course);
     const work = planPublication(rule.records, held, reports);

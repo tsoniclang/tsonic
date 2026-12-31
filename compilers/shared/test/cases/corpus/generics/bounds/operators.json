@@ -67,6 +67,19 @@
               "gives": 42
             }
           ]
+        },
+        {
+          "name": "one-argument",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 11
+            }
+          ]
         }
       ]
     },
@@ -144,43 +157,32 @@
           ]
         },
         {
-          "name": "one-argument",
+          "name": "three-arguments",
           "library": true,
           "refused": [
             {
               "code": "SIG03",
-              "at": "Add<int32>",
+              "at": "Add<int32, int32, int32>",
               "start": 21,
-              "end": 31,
+              "end": 45,
               "related": []
             }
           ]
         },
         {
-          "name": "conflict",
-          "library": true,
-          "refused": [
-            {
-              "code": "BIND01",
-              "at": "Add<T,int32>",
-              "start": 32,
-              "end": 44,
-              "related": [
-                {
-                  "at": "Add<T,T>",
-                  "start": 21,
-                  "end": 29
-                }
-              ]
-            }
-          ]
+          "name": "conflict", "library": true,
+          "refused": [{"code": "BIND01", "at": "Add<T,int32>", "start": 32, "end": 44, "related": [{"at": "Add<T,T>", "start": 21, "end": 29}]}]
+        },
+        {
+          "name": "capability-add-bound-conflict", "library": true,
+          "refused": [{"code": "BIND01", "at": "Add<T, string>", "start": 82, "end": 96, "related": [{"at": "Add<T, int32>", "start": 66, "end": 79}]}]
         },
         {
           "name": "named-method",
           "library": true,
           "refused": [
             {
-              "code": "BOUND01",
+              "code": "IMPL01",
               "at": "Add",
               "start": 19,
               "end": 22,

@@ -25,9 +25,9 @@ function check(project, expected) {
     const codes = result.diagnostics.map(d => d.code);
     const details = JSON.stringify([result.issue, result.limit, result.diagnostics]);
     if (!expected) {
-        assert.ok(result.program, details);
+        assert.ok(result.assembly?.program, details);
     } else {
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         if (expected === "invalid") {
             assert.equal(result.issue?.code, "IN10", details);
             assert.equal(result.issue.field, "EXTERNAL02", details);
@@ -331,7 +331,7 @@ test("class thread claims use the imported declaration and check every legal app
     }
     claim("class Job implements Trust<S>, Trust<R> {}");
     claim("function f(x: Trust<S>):void {}", "CAP01");
-    claim("function f<T extends Trust<S>>(x:T):void {}", "KIND01");
+    claim("function f<T extends Trust<S>>(x:T):void {}", "CAP01");
 });
 
 function checkTied(source, expected) {
@@ -396,7 +396,7 @@ test("the task type is exported and other names use ordinary lookup", () => {
         check(begin("type OtherJob<T> = T; export function run(x:OtherJob<string>):string { return x; }", [home]));
     }
     const result = api.checkSource(begin("export async function load(): Promise<string> { return 'ok'; }"));
-    assert.equal(result.program, null);
+    assert.equal(result.assembly, null);
     assert.ok(result.diagnostics.some(d => d.code === "BIND02" && d.spelling === "Promise" && !d.reason));
 });
 
@@ -452,7 +452,7 @@ function contract(source, expected) {
 }
 
 test("qualified interfaces retain only the guarantees proved at delivery", () => {
-    contract(`interface A {} interface B {} type X = A & B; export function f(x:X):void {}`, "BOUND01");
+    contract(`interface A {} interface B {} type X = A & B; export function f(x:X):void {}`, "KIND01");
     contract(shape + `export function make():Mobile { return new Box(); }`);
     contract(shape + `export function read(s:Mobile):int32 {return s.area();}`);
     contract(shape + `export function make():Mobile { return new Local(); }`, "SEND01");
@@ -531,7 +531,7 @@ test("native evidence uses the directive, marker, member and parameter identitie
     );
     contract('attr(native({thread:"any"})); declare function f():void; export function run():void {f();}', "UNSAFE01");
     contract('attr(native({thread:"any",requires:"nothing"})); export function f():void {}', "EXTERNAL02");
-    contract('attr(native({requires:"nothing"})); declare function f():void;', "EXTERNAL01");
+    contract('attr(native({requires:"nothing"})); declare function f():void;', "EXTERNAL02");
     contract('attr(native({thread:"any",fails:1})); declare function f():void;', "ATTR03");
     contract(
         'attr(native({thread:"any",requires:"nothing"})); export declare function f(a: uint32[]):void;',
@@ -581,12 +581,12 @@ test("a binding keeps the reader identity and checks the provider before use", (
     check(input(count.replace("binds:", "fails:false, binds:"), { thread: undefined }));
     const direct = `import { size as provider } from "./x.rs";
         export function read():uint32 { return provider(); }`;
-    check(input(direct, unknown), "LINK10");
-    check(input(direct, { thread: undefined }), "LINK10");
+    check(input(direct, unknown), "UNSAFE01");
+    check(input(direct, { thread: undefined }));
     check(input(direct, { requires: undefined }), "UNSAFE01");
     const acknowledged = direct.replace("return provider()", "return unsafe(() => provider())");
     check(input(acknowledged, { requires: undefined }));
-    check(input(acknowledged, unknown), "LINK10");
+    check(input(acknowledged, unknown));
     check(input(count, { thread: "program", requires: undefined }), "EXTERNAL02");
     check(input(count, { thread: undefined, requires: { text: "Hold the lock" } }), "EXTERNAL02");
     check(input(count.replace("binds:", "reenters:false, binds:"), { ...unknown, reenters: true }), "EXTERNAL02");
@@ -642,7 +642,8 @@ test("a direct SDK member with no stated premise needs unsafe and still checks i
     check(receive(call), "UNSAFE01");
     check(receive(checked));
     check(receive(call, { requires: "nothing" }));
-    check(receive(checked, { thread: undefined }), "LINK10");
+    check(receive(checked, { thread: undefined }));
+    check(receive(call, { thread: undefined }), "UNSAFE01");
     check(receive(checked, { inputs: [] }), "invalid");
     check(receive(checked, {}, "Slice<uint8>"), "ACCESS01");
 });
@@ -785,25 +786,27 @@ test("a generated worker refusal names the registration, transfer and thread-bou
         const driver = `import { attr, native } from "lang:attributes";
 attr(native({ thread: "${thread}", requires: "nothing", fails: false, reenters: false }));
 declare function tied(): void;
-export function drive(job: owned<once<() => void>>): void {
+export function work(job: owned<once<() => void>>): void {
     /* 🦀 */ tied();
     job();
 }
+export function drive(job: owned<once<() => void>>): void {}
 export function drive(job: owned<once<() => Task<void>>>): void {}`;
         const p = begin("export function main(): void {}", ["lang:all"], { "launch.ts": driver });
         api.addDriver(p, "launch", "app", "launch.ts", "drive");
+        api.addDriver(p, "worker", "app", "launch.ts", "work");
         const result = api.checkSource(p);
         const issue = result.issue;
         const details = JSON.stringify([issue, result.diagnostics, result.limit]);
         if (thread === "any") {
-            assert.ok(result.program, details);
+            assert.ok(result.assembly?.program, details);
             continue;
         }
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(result.diagnostics, []);
         assert.deepEqual([issue?.code, issue?.field, issue?.module], ["IN10", "SEND01", "launch.ts"], details);
         assert.equal(issue.site.site.path, "<generated driver>");
-        assert.match(issue.site.value, /drive\(move\(job\)\)/);
+        assert.match(issue.site.value, /work\(move\(job\)\)/);
         const related = issue.related;
         assert.equal(related.site.path, "src/launch.ts");
         assert.equal(related.site.line, 4);
@@ -871,14 +874,14 @@ test("a failed thread proof points to the type of the matching overload", () => 
             ["slot(new Process(),()=>new Local());", "()=>new Local()"],
         ]) {
             const result = api.checkSource(probe(call));
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(row => row.code),
                 ["SEND01"],
             );
             const { site, related } = result.diagnostics[0];
             assert.equal((prefix + call).slice(site.start, site.end), at);
-            assert.equal(prefix.slice(related[0].start, related[0].end), "T extends Send & Sync");
+            assert.deepEqual([related[0].start, related[0].end], [prefix.indexOf("Send"), prefix.indexOf("Send") + 4]);
         }
         check(probe("slot<Local>(new Thread(),()=>new Local());"));
         check(probe("slot<Free>(new Process(),()=>new Free());"));
@@ -956,7 +959,27 @@ test("a native shape belongs solely to an authored binding", () => {
     check(input(caller, fn.with(4, 2)));
     check(input(callable, cls), "EXTERNAL02");
     check(input(callable, fn.with(4, 2)), "EXTERNAL02");
-    check(input("export function f():uint32 {return host(2);}", fn), "refused");
+    const omitted = input(callable, fn);
+    api.omitItem(omitted, "lost", null, "provider", null, "the input needs a name");
+    check(omitted);
+    const use = "export function f():uint32 {return host(2);}";
+    for (const reason of [null, "the input needs a name"]) {
+        const project = input(use, fn);
+        if (reason !== null) {
+            api.omitItem(project, "lost", null, "provider", null, reason);
+        }
+        const { diagnostics } = api.checkSource(project);
+        assert.deepEqual(
+            diagnostics.map(d => d.code),
+            ["LINK10"],
+        );
+        assert.equal(diagnostics[0].reason, reason ?? "the export has no form in Tsonic");
+        assert.equal(diagnostics[0].spelling, "provider");
+    }
+    const rowsDiagnostics = api.checkSource(input(callable.replace("binds:host", "binds:host.rows"), cls)).diagnostics;
+    const external = rowsDiagnostics.find(d => d.code === "EXTERNAL02");
+    assert.ok(external);
+    assert.ok(external.reason.includes("host.rows"));
     check(input("export function f(x:host):void {}", cls), "refused");
     check(input(owner, cls, ctor, method, factory));
     check(input(owner, cls, ctor.with(0, "default").with(4, 0), ctor, method, factory));
@@ -969,7 +992,7 @@ test("a native shape belongs solely to an authored binding", () => {
     check(input(callable.replace("binds:host", "binds:host.make"), cls, factory));
     for (const bad of [fn.with(2, "different"), fn.with(0, "different"), method, fn.with(3, "unknown")]) {
         const result = api.checkSource(input(callable, fn, bad));
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.equal(result.issue?.code, "IN10");
         assert.equal(result.issue.field, "native binding");
     }

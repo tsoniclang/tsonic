@@ -1,4 +1,4 @@
-import { hasShape, type Headers, membersWithShape, prepareShape, shapeField, type TypeId } from "../owners/client.mjs";
+import { meetsFields, type Headers, prepareShape, shapeField, type TypeId } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolved } from "../fixtures/declarations.ts";
@@ -27,10 +27,11 @@ function inputs(source: string) {
             const row = shapeField(bindings, headers, type, name);
             return row === null ? null : [row.position, row.type.position];
         },
-        has: (type: TypeId, shape: TypeId) => hasShape(bindings, headers, type, shape),
+        has: (type: TypeId, shape: TypeId) => meetsFields(bindings, headers, type, shape),
         members: (type: TypeId, shape: TypeId) => {
-            const rows = membersWithShape(bindings, headers, type, shape);
-            return Array.from({ length: rows.count() }, (_, at) => rows.at(at).position);
+            return Array.from({ length: types.memberCount(type) }, (_, at) => types.member(type, at))
+                .filter(member => meetsFields(bindings, headers, member, shape))
+                .map(member => member.position);
         },
     };
 }

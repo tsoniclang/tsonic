@@ -48,6 +48,11 @@ export class Type implements ImplicitlyCopyable {
         }
         return this.retained || this.indirect || this.block;
     }
+    // A struct with an end stays inline. A class with an end stands behind Foreign.
+    foreignValue: boolean;
+    foreign(): boolean {
+        return this.foreignValue || this.keyword === "global::Tsonic.Runtime.Foreign";
+    }
     indirect: boolean;
     separate: boolean;
     address: boolean;
@@ -95,6 +100,7 @@ export class Type implements ImplicitlyCopyable {
         this.nestedBinding = false;
         this.retainedElement = false;
         this.smallElement = false;
+        this.foreignValue = false;
         this.indirect = false;
         this.separate = false;
         this.address = false;

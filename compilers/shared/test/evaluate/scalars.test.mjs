@@ -32,29 +32,37 @@ test("integers of every width follow the policy and name the fault", () => {
             for (const [position, left] of values.entries()) {
                 const right = values[(position * 3 + at) % values.length],
                     exact = apply(left, right);
-                const program = new Program();
-                const actual = result(program, program[type], code =>
-                    code.compute(
-                        code.temporary(program[type]),
-                        name,
-                        constant(program, type, left),
-                        constant(program, type, right),
-                        { type },
-                    ),
-                );
-                const expected = typeof exact === "string" ? "escaped: " + exact : wrap(type, exact);
-                assert.equal(
-                    typeof actual === "number" ? BigInt(actual) : actual,
-                    expected,
-                    [type, name, left, right].join(" "),
-                );
+                const checked = ["Add", "Subtract", "Multiply"].includes(name);
+                for (const wrapping of checked ? [false, true] : [false]) {
+                    const program = new Program();
+                    const actual = result(program, program[type], code =>
+                        code.compute(
+                            code.temporary(program[type]),
+                            name,
+                            constant(program, type, left),
+                            constant(program, type, right),
+                            { type, wrapping },
+                        ),
+                    );
+                    const expected =
+                        typeof exact === "string"
+                            ? "escaped: " + exact
+                            : checked && !wrapping && wrap(type, exact) !== exact
+                              ? "prohibited"
+                              : wrap(type, exact);
+                    assert.equal(
+                        typeof actual === "number" ? BigInt(actual) : actual,
+                        expected,
+                        [type, name, left, right, wrapping].join(" "),
+                    );
+                }
             }
         }
     }
 });
 
 test("a shift and a power have a uint32 on the right", () => {
-    for (const [type, value, count, name, expected] of [
+    for (const [type, value, count, name, expected, wrapping] of [
         ["int8", -128, 7, "ShiftRight", -1],
         ["uint8", 128, 7, "ShiftRight", 1],
         ["uint8", 1, 8, "ShiftRight", "escaped: ShiftRange"],
@@ -66,7 +74,8 @@ test("a shift and a power have a uint32 on the right", () => {
         ["int32", -1, 32, "ShiftRightUnsigned", "escaped: ShiftRange"],
         ["int64", -1, 1, "ShiftRightUnsigned", (1n << 63n) - 1n],
         ["int64", -3, 39, "Power", -(3n ** 39n)],
-        ["int64", 3, 40, "Power", BigInt.asIntN(64, 3n ** 40n)],
+        ["int64", 3, 40, "Power", "prohibited"],
+        ["int64", 3, 40, "Power", BigInt.asIntN(64, 3n ** 40n), true],
         ["uint8", 0, 0, "Power", 1],
     ]) {
         const program = new Program();
@@ -77,7 +86,7 @@ test("a shift and a power have a uint32 on the right", () => {
                     name,
                     constant(program, type, value),
                     constant(program, "uint32", count),
-                    { type },
+                    { type, wrapping },
                 ),
             ),
             expected,
@@ -86,19 +95,21 @@ test("a shift and a power have a uint32 on the right", () => {
 });
 
 test("one operand", () => {
-    for (const [type, name, value, expected] of [
+    for (const [type, name, value, expected, wrapping] of [
         ["int32", "Negate", 5, -5],
-        ["int32", "Negate", -2147483648, -2147483648],
+        ["int32", "Negate", -2147483648, "prohibited"],
+        ["int32", "Negate", -2147483648, -2147483648, true],
         ["uint8", "Complement", 1, 254],
         ["int8", "Complement", 1, -2],
         ["float64", "Negate", 0, -0],
         ["int16", "Positive", -3, -3],
-        ["uint32", "Negate", 1, 4294967295],
+        ["uint32", "Negate", 1, "prohibited"],
+        ["uint32", "Negate", 1, 4294967295, true],
     ]) {
         const program = new Program();
         assert.equal(
             result(program, program[type], code =>
-                code.computeOne(code.temporary(program[type]), name, constant(program, type, value), type),
+                code.computeOne(code.temporary(program[type]), name, constant(program, type, value), type, wrapping),
             ),
             expected,
         );

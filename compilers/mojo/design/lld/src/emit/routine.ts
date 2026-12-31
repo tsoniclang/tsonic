@@ -1,0 +1,30 @@
+/** [lld]
+ * Owns: Mojo signatures and assembly of native routines from completed blocks.
+ * Excludes: Writing statements, closure bodies and binding layout.
+ */
+
+import type { Reading } from "./frame/source.js";
+import { design } from "../../design.js";
+import type { mut } from "@platform/core";
+import type { SelectedBody, Signature } from "@program/targets/control/bodies";
+import type { Block } from "../tree/block.js";
+import type { Routine } from "../tree/routine.js";
+import type { Run } from "../tree/run.js";
+import type { Parameter } from "../tree/type.js";
+import type { Frame } from "./frame/frame.js";
+import type { Link } from "./frame/link.js";
+
+/** [lld] Place the receiver, formal inputs, captures and selected implicit inputs in ABI order. A nonempty host Signature.captures owns one native environment pointer first, before an executor. Bind each capture with heldAs and exposed, the inverse of settleCaptures. Whole views stay whole. Bind a captured owner by the field itself. Frame.kept opens the cell on a read and empties it on a whole move when Storage.movesOutOfCapture is true. Use ref for a fixed address and mut for writable rights. Leave a scalar capture with an activation field addressed through that field. Only the maker can see the incoming environment parameter. Do not request an activation field just because the wrapper names an argument. A direct step access or a retained input home requests the field. This rule also covers a borrowed capture with a pointer representation. Its environment argument belongs to the maker. For a local owned parameter marked conditional by shared, keep the native input type and move it once from its own incoming name into the guarded home. Subsequent moves and ends use the same Keep. Fields remain the responsibility of the suspension frame. Expose a cell read pointer as its original place on function entry. The incoming parameter already carries the pointer. Project it exactly once. */
+export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> {
+    design();
+}
+
+/** [lld] Use signature.result and fails, or the selected task result convention. Attach definition.site and the cost hint without changing identity. */
+export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
+    design();
+}
+
+/** [lld] Whether a frame needs the address of its environment, because a capture has no field or a guarded one. */
+export function readsCaptured(frame: Frame, signature: Signature): boolean {
+    design();
+}

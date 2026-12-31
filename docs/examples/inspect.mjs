@@ -18,8 +18,9 @@ for (const name of ["main.ts", "tick.ts"]) {
 }
 api.addRoot(project, "pixels", "main.ts");
 
-const { program, issue, diagnostics, limit } = api.checkSource(project);
-if (program !== null) {
+const { assembly, issue, diagnostics, limit } = api.checkSource(project);
+if (assembly !== null) {
+    const { program } = assembly;
     console.log("Functions:", api.functionNames(program).join(", "));
     const modules = api.programModules(program);
     for (const { from, to, module, start, end } of api.changedArguments(program)) {

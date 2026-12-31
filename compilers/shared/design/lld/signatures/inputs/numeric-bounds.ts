@@ -1,25 +1,15 @@
 /** [lld]
- * Data and work: Mark scalar parameters, Plain parameters and independent operator results
- * before forming loan layouts. A short operator bound names its own parameter as result.
- * Follow parentheses, aliases and their defaults to the result parameter. Do not descend
- * into the arguments of a constructed result. Neither input gains a loan restriction by
- * being an operand.
- * Excludes: reporting a union that is no such bound
+ * Owns: validating the element domain of a packed library declaration and its
+ * operations. Use scalarChoices on the declared element. Require a nonempty
+ * wholly numeric domain for a packed carrier or vector role. A pointer role
+ * promising arbitrary plain elements must admit that full domain.
+ * Excludes: parsing any bound, deriving scalar alternatives or deciding admission.
  */
 
 import { design } from "../../design.js";
-import type { Reports } from "../../diagnostics/reports.js";
-import type { Bindings } from "../../names/resolution/scopes.js";
-import type { TypeStep } from "../../names/resolution/type-order.js";
-import { type mut } from "../../platform/core.js";
-import { type List } from "../../platform/list.js";
+import type { Subject } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 
-export function declareNumbers(
-    bindings: Bindings,
-    order: List<TypeStep>,
-    types: mut<Types>,
-    reports: mut<Reports>,
-): boolean {
+export function vectorElements(types: Types, element: Subject): boolean {
     design();
 }

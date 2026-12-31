@@ -1,3 +1,4 @@
+import { type Assembly } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
@@ -32,8 +33,8 @@ export function selectNamedEntry(options: mut<RustOptions>, root: uint32, name: 
     options.named(root, name);
 }
 
-export function emitRust(program: Program, options: RustOptions): RustEmission {
-    return emitProject(program, options);
+export function emitRust(assembly: mut<Assembly>, options: RustOptions): RustEmission {
+    return emitProject(assembly, options);
 }
 
 export function externals(program: Program): List<ExternalSite> {

@@ -43,16 +43,21 @@ struct Quiet(Planned, not Deinitable):
     def __init__(out self, id: Int32, mut report: Report): self.id = id; self.report = Pointer(to=report).unsafe_origin_cast[MutUntrackedOrigin]()
     def release(deinit self): self.report[].order += String(self.id) + " "
 
+# A wildcard union loan in places can also refer to local strings.
+# Check the projected origin and its last use without that unrelated loan.
+def optionalplaces(mut r: Report):
+    var maybe = Optional(String("there"))
+    r.text(takeoption(lendmaybe(maybe))[], "there")
+    r.text(takeoption(copymaybe(lendmaybe(maybe))), "there")
+    r.text(takeoption(maybe^), "there")
+    r.same(lendmaybe(Optional[String](None)) is None, True)
+
 def places(mut r: Report):
     var text = String("a long text that has a block of its own")
     r.text(lend(text)[], text)
     lendmut(text)[] += "!"
     r.same(exchangeplace(text, String("other")).byte_length(), 40)
     r.text(text, "other")
-    var maybe = Optional(String("there"))
-    r.text(lendmaybe(maybe).value()[], "there")
-    r.text(takeoption(maybe^), "there")
-    r.same(lendmaybe(Optional[String](None)) is None, True)
     r.text(takearm[String](armof(String("in the parts of a union, longer than the small form"), 2)), "in the parts of a union, longer than the small form")
     var loan = armloan(lend(text), 5)
     r.number(loan.tag, 5)
@@ -203,7 +208,7 @@ def main():
     var r = Report()
     try:
         clearitems(r)
-        places(r); lists(r); failedreleases(r); characters(r); blocks(r)
+        optionalplaces(r); places(r); lists(r); failedreleases(r); characters(r); blocks(r)
     except failure:
         print("failed", failure.text, failure.place)
         r.wrong += 1

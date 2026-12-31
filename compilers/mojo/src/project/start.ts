@@ -1,6 +1,6 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut } from "@platform/core";
+import type { mut } from "@platform/core";
 import { printModule } from "../printer/module.js";
 import { runtimeReport } from "../runtime/catalog.js";
 import { Binding } from "../tree/binding.js";
@@ -15,13 +15,13 @@ import { MojoFile } from "./files.js";
 function call(tree: mut<Tree>, module: string, symbol: string, name: string, input: Id<Binding> | null): Id<Statement> {
     const binding = tree.bindings.add(new Binding(name));
     tree.items.add(new Import(module, symbol, binding));
-    const target = tree.expressions.add(new Reference(binding));
+    const target = tree.addExpression(new Reference(binding));
     let inputs = new IdList<Expression>();
     if (input !== null) {
-        inputs.append(tree.expressions.add(new Reference(input)));
+        inputs.append(tree.addExpression(new Reference(input)));
     }
     const run = tree.expressions.run(inputs);
-    const value = tree.expressions.add(new Invoke(target, run, false));
+    const value = tree.addExpression(new Invoke(target, run, false));
     return tree.addStatement(new Evaluate(value, true));
 }
 

@@ -81,7 +81,7 @@ function templateClassTests(client, check, accepted) {
         const root = "export function run(): boolean { return relay<void>(); }";
         for (const text of [probe + relay + root, root + relay + probe]) {
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start]),
                 [["SIG01", text.indexOf("void")]],
@@ -94,7 +94,7 @@ function templateClassTests(client, check, accepted) {
         const root = "export function run(): void { f<Item>(); }";
         for (const text of [declaration + root, root + declaration]) {
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["BOUND01", text.indexOf("<Item>") + 1, text.indexOf("T extends")]],
@@ -113,7 +113,7 @@ function templateStaticArgumentTests(client, check, accepted) {
         const text = source(0);
         const rejected = check({ "entry.ts": text });
         const index = text.indexOf("a[0]");
-        assert.equal(rejected.program, null);
+        assert.equal(rejected.assembly, null);
         assert.deepEqual(
             rejected.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
             [["INDEX01", index + 2, [index, text.indexOf("first<0>")], 0, 0]],
@@ -133,7 +133,7 @@ function templateStaticArgumentTests(client, check, accepted) {
         for (const argument of ["-129", "128", "true"]) {
             const text = source(argument);
             const rejected = check({ "entry.ts": text });
-            assert.equal(rejected.program, null);
+            assert.equal(rejected.assembly, null);
             assert.deepEqual(
                 rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["KIND03", text.lastIndexOf(argument), text.indexOf("N extends")]],
@@ -148,7 +148,7 @@ function templateStaticArgumentTests(client, check, accepted) {
             export function run(): void { relay<3>(); relay<3>(); }
         `;
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
             [["CALL02", text.indexOf("[1, 2]"), text.indexOf("relay<3>"), 3, 2]],
@@ -167,7 +167,7 @@ function templateOwnershipTests(check, accepted) {
         const request =
             text + " class Tx { @finish end(this:owned<Tx>):void{} } export function run():void{" + call + ";}";
         const result = check({ "entry.ts": request });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
             [["FINISH02", request.indexOf(call), text.indexOf("}")]],
@@ -215,7 +215,7 @@ function templateOwnershipTests(check, accepted) {
         for (const statement of ["move(n);", "if (flag) { move(n); }"]) {
             const text = example(statement);
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["LOCAL01", text.indexOf("<n>") + 1, text.indexOf("n = uint32")]],
@@ -237,7 +237,7 @@ function templateArithmeticTests(check, accepted) {
             accepted(check({ "entry.ts": source(30, operation) }));
             const text = source(31, operation);
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
                 [["NUM04", text.indexOf("(N + 1)"), [text.indexOf("x <<"), text.indexOf("scale<31>")], 31, 32]],
@@ -245,7 +245,7 @@ function templateArithmeticTests(check, accepted) {
         }
     });
 
-    test("an index computed from a static operand is checked at the original subscript", () => {
+    test("a static subscript checks arithmetic before its array bound", () => {
         const source = n => `
             import { comptime } from "lang:comptime";
             function last<N extends comptime<uint32>>(a: int32[N]): int32 { return a[N - 1]; }
@@ -254,10 +254,17 @@ function templateArithmeticTests(check, accepted) {
         accepted(check({ "entry.ts": source(1) }));
         const text = source(0);
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
-            [["INDEX01", text.indexOf("N - 1"), [text.indexOf("a[N"), text.indexOf("last<0>")], 0, 4294967295]],
+            [["CONST03", text.indexOf("N - 1"), [text.indexOf("last<0>")], "uint32", null]],
+        );
+        const outside = source(1).replace("N - 1", "N + 1");
+        const bounded = check({ "entry.ts": outside });
+        assert.equal(bounded.assembly, null);
+        assert.deepEqual(
+            bounded.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", outside.indexOf("N + 1"), [outside.indexOf("a[N"), outside.indexOf("last<1>")], 1, 2]],
         );
     });
 }
@@ -279,7 +286,7 @@ function templateOpenBooleanTests(check, accepted) {
         const bad = files(4);
         const text = bad["entry.ts"];
         const result = check(bad);
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start)]),
             [["INDEX01", text.indexOf("N]"), [text.indexOf("a[N]"), text.indexOf("get<true")]]],
@@ -295,7 +302,7 @@ function templateOpenBooleanTests(check, accepted) {
             export function run(): int32 { return choose<true>(); }
         `,
         });
-        assert.equal(open.program, null);
+        assert.equal(open.assembly, null);
         assert.deepEqual(
             open.diagnostics.map(d => d.code),
             ["LOCAL01"],

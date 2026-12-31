@@ -53,6 +53,7 @@ export class Ledger {
     readonly comparisons: borrow<Comparisons, records>;
     point: uint32 | null;
     observing: uint32 | null;
+    brokenFields: PairIndex;
     uses: UseEvidence;
     readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, course>;
@@ -97,6 +98,7 @@ export class Ledger {
         this.comparisons = records.comparisons;
         this.point = null;
         this.observing = null;
+        this.brokenFields = new PairIndex();
         this.uses = new UseEvidence();
         this.suppliers = suppliers;
         this.storage = new Storage(body, evidence);
@@ -357,7 +359,10 @@ export class Ledger {
         // What is left has nothing to do with the changes of a place that was taken out.
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            const next = new Reached(end.region, new Way(end.way.through, noMembers<Region>(), end.way.view));
+            const next = new Reached(
+                end.region,
+                new Way(end.way.through, noMembers<Region>(), end.way.view, end.way.extent, end.way.readBacking),
+            );
             exchangeRow(reach.ends, position, next);
         }
     }
@@ -432,7 +437,8 @@ export class Ledger {
                 const relay = separate && !isLoop(this.body.rows.slots.at(this.rootOf(cell)));
                 const all = this.supports.cells.union(relay ? place.way.through : used, row.way.through);
                 const needed = this.supports.cells.union(separate ? place.way.needs : needs, row.way.needs);
-                addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view)));
+                const extent = row.way.extent ?? (separate ? row.region : null);
+                addEnd(ends, new Reached(row.region, new Way(all, needed, row.way.view, extent, row.way.readBacking)));
             }
         }
     }

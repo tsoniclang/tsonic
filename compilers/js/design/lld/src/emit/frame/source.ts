@@ -1,104 +1,46 @@
+import type { Cleanup, End } from "@program/targets/control/cleanup";
+/** [lld] Lend the selected body and native layout for one emission. */
 import { design } from "../../../design.js";
-import { type LoopGuard } from "@program/reads/guard";
-import type { TypeId } from "@types/rows/type-rows";
-import type { OperationId } from "@core/operations/operation";
-import { type Place, type PlaceId } from "@core/storage/place";
-import type { Slot, SlotId } from "@core/storage/slot";
-import type { Verified } from "@core/bodies/verified";
+import type { owned, borrow, mut, uint32 } from "@platform/core";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+import type { BindingRef } from "@core/bodies/structure";
 import type { Program } from "@program/rows/program";
-import type { BodyForm } from "@core/bodies/function";
-import { type borrow, type uint32 } from "@platform/core";
+import type { Domain, SelectedBody } from "@program/targets/control/bodies";
+import type { Selection } from "@program/targets/control/select";
 import type { Layout } from "../../layout/layout.js";
-import { rootType } from "../../layout/model/place.js";
-import { FaultSite } from "./frame.js";
 
+/** [lld] Read selection.body once for this number and domain, using the dense selected device number for a device. Preserve its stamp through all local reads. */
+export function selectedBody(selection: Selection, number: uint32, domain: Domain): borrow<SelectedBody, selection> {
+    design();
+}
+
+/** [lld] One invocation of the writer, independent of all other selections and domains. */
 export class Source {
-    ends(type: TypeId, place: PlaceId | SlotId): boolean {
-        design();
-    }
-
+    /** [lld] Resolve only global data, constants, types and the declared ABI. */
     readonly program: borrow<Program, program>;
+    /** [lld] Native representations and closed selected facts. */
     readonly layout: borrow<Layout, layout>;
-    readonly code: borrow<Verified, code>;
-    readonly body: uint32;
-    readonly form: BodyForm;
-
-    caseCount(choice: OperationId): uint32 {
+    /** [lld] Root, signature, named bindings, occurrences and suspension contract. */
+    readonly body: borrow<SelectedBody, body>;
+    /** [lld] Own one read-only cleanup projection per routine. Keep it independent of mutations to the tree and guard stack. */
+    readonly cleanup: Cleanup;
+    /** [lld] Bind all three loans for the duration of this emission. */
+    constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
         design();
     }
 
-    constructor(program: Program, layout: Layout, code: Verified, body: uint32, form: BodyForm) {
-        design();
-    }
-
-    original(copy: OperationId): PlaceId | null {
-        design();
-    }
-
-    header(id: OperationId): LoopGuard | null {
-        design();
-    }
-
-    implicit(slot: SlotId): boolean {
-        design();
-    }
-
-    expanded(place: PlaceId): boolean {
-        design();
-    }
-
-    iterator(place: PlaceId): boolean {
-        design();
-    }
-
-    slot(id: SlotId): Slot {
-        design();
-    }
-    name(id: SlotId): string | null {
-        design();
-    }
-    place(id: PlaceId): Place {
-        design();
-    }
-
-    nested(id: SlotId): boolean {
-        design();
-    }
-
-    reducedBySum(id: SlotId): boolean {
-        design();
-    }
-
-    spared(id: OperationId): boolean {
-        design();
-    }
-
-    lent(id: SlotId): boolean {
-        design();
-    }
-    named(id: SlotId): PlaceId | null {
-        design();
-    }
-    pin(id: SlotId): boolean {
-        design();
-    }
-    boxed(id: SlotId): boolean {
-        design();
-    }
-
-    addressed(id: SlotId): boolean {
-        design();
-    }
-
-    returnsKey(): boolean {
-        design();
-    }
-
-    rootType(place: Place): TypeId {
+    /** [lld] Whether the cleanup projection has an end of a value in this binding. Read the regions and general steps once. */
+    ends(id: BindingRef): boolean {
         design();
     }
 }
 
-export function faultSite(source: Source, id: OperationId, operation: string): FaultSite {
+/** [lld] Note the binding whose value this step ends. */
+function mark(found: mut<Uint32Vector>, work: End): void {
+    design();
+}
+
+/** [lld] Collect the bindings with an end of a value from the ordered regions and the general actions. */
+function endings(cleanup: Cleanup, count: uint32): Uint32Vector {
     design();
 }

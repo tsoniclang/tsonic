@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "../cases/current.mjs";
 import { projectOf, readCases } from "../cases/read.mjs";
+import { stateFacts } from "../../bootstrap/statements.mjs";
 import * as api from "@tsonic/host";
 
 function check(text, bytes = 100000) {
@@ -21,7 +22,7 @@ test("compareExchange checks two values of the cell type and returns that type",
             return compareExchange<${type}, 0, 0>(cell, from, to);
         }`);
         assert.deepEqual(result.diagnostics, [], type);
-        assert.ok(result.program, type);
+        assert.ok(result.assembly?.program, type);
     }
     for (const [args, code] of [
         ["", "CALL02"],
@@ -33,7 +34,7 @@ test("compareExchange checks two values of the cell type and returns that type",
         const result = check(
             `import { Word, compareExchange } from "lang:atomic";\nexport function claim(cell: Word<int32>): int32 { return compareExchange<int32, 0, 0>(cell${args === "" ? "" : ", " + args}); }`,
         );
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => d.code),
             [code],
@@ -53,29 +54,31 @@ test("a project copy has the same input fields and needs no original object iden
     for (const copied of [false, true]) {
         const input = build(api, project);
         const result = api.checkSource(copied ? { ...input } : input);
-        assert.ok(result.program);
-        assert.deepEqual(api.programEntries(result.program), [{ root: 0, name: "run" }]);
+        assert.ok(result.assembly?.program);
+        assert.deepEqual(api.programEntries(result.assembly?.program), [{ root: 0, name: "run" }]);
     }
 });
 
 test("the installed package returns a program and describes its modules and exports", () => {
     const result = check("export function run(): int32 { return 42; }");
     assert.deepEqual([result.issue, result.limit, result.diagnostics], [null, null, []]);
-    assert.ok(result.program);
-    assert.deepEqual(api.programModules(result.program), [{ instance: "app", module: "entry.ts", path: "entry.ts" }]);
-    assert.deepEqual(api.programEntries(result.program), [{ root: 0, name: "run" }]);
+    assert.ok(result.assembly?.program);
+    assert.deepEqual(api.programModules(result.assembly?.program), [
+        { instance: "app", module: "entry.ts", path: "entry.ts" },
+    ]);
+    assert.deepEqual(api.programEntries(result.assembly?.program), [{ root: 0, name: "run" }]);
 });
 
 test("a source diagnostic and a resource refusal are different results", () => {
     const text = "export function run(): int32 { return false; }";
     const rejected = check(text);
-    assert.deepEqual([rejected.issue, rejected.limit, rejected.program], [null, null, null]);
+    assert.deepEqual([rejected.issue, rejected.limit, rejected.assembly], [null, null, null]);
     assert.deepEqual(
         rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
         [["BODY02", text.indexOf("false"), text.indexOf("int32")]],
     );
     const refused = check(text, text.length - 1);
-    assert.deepEqual([refused.program, refused.issue, refused.diagnostics], [null, null, []]);
+    assert.deepEqual([refused.assembly, refused.issue, refused.diagnostics], [null, null, []]);
     assert.equal(refused.limit.dimension, "bytes");
 });
 
@@ -143,14 +146,14 @@ test("common public forms follow native types through resolved signatures and re
     ];
     for (const source of cases) {
         const ordinary = checkForm(source, false);
-        assert.ok(ordinary.program, source + JSON.stringify([ordinary.issue, ordinary.diagnostics]));
+        assert.ok(ordinary.assembly?.program, source + JSON.stringify([ordinary.issue, ordinary.diagnostics]));
         const result = checkForm(source, true);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, d.related.length]),
             [["LINK08", 1]],
             source,
         );
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
     }
     const forwarded = checkForm(echo, true, true);
     assert.deepEqual(
@@ -163,7 +166,40 @@ test("common public forms follow native types through resolved signatures and re
         "export class Link { next(): Link { return new Link(); } }",
     ]) {
         const result = checkForm(source, true);
-        assert.ok(result.program, source + JSON.stringify([result.issue, result.diagnostics]));
+        assert.ok(result.assembly?.program, source + JSON.stringify([result.issue, result.diagnostics]));
+    }
+});
+
+test("an omitted member or overload follows the published name of a renamed class", () => {
+    function invoke(call) {
+        return described(
+            `import { Box as B } from "boxes"; export function f():uint32 {return B.${call};}`,
+            project => {
+                api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+                api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
+                api.mapModule(project, "app", "boxes", "native", "m");
+                api.describeModule(project, "native", "m", "boxes", "1");
+                api.declareType(project, "box", "Box", "Box", "export declare class LocalBox implements Copy");
+                api.stateFact(project, "box", "whole", 0, "category", "handle");
+                api.declareMember(project, "one", "Box.read#0", "static read(v:boolean):uint32;");
+                stateFacts(api, project, "one", { thread: "any", requires: "nothing" });
+                api.omitItem(project, "operator", "box", "shift", 1, "operator unavailable");
+                api.omitItem(project, "string", "box", "read", 1, "string overload unavailable");
+                api.omittedInput(project, "string", 0, "string");
+            },
+        );
+    }
+    const fit = invoke("read(true)");
+    assert.ok(fit.assembly, JSON.stringify([fit.issue, fit.diagnostics]));
+    for (const [call, reason] of [
+        ["shift(2)", "operator unavailable"],
+        ['read("x")', "string overload unavailable"],
+    ]) {
+        const { diagnostics } = invoke(call);
+        assert.deepEqual(
+            diagnostics.map(d => [d.code, d.reason]),
+            [["LINK10", reason]],
+        );
     }
 });
 
@@ -177,9 +213,15 @@ test("the text of a description declares what its row says, and has no code", ()
         api.stateFact(project, "S", "whole", 0, "category", "handle");
     };
     assert.equal(invalid(run, type(head)), null);
-    for (const text of ["export declare class T", "export class S"]) {
-        assert.deepEqual(invalid(run, type(text)), ["IN10", "declaration", "S"], text);
+    // A published type can have a different local name in its description.
+    // Its handle category still requires Copy, regardless of that spelling.
+    const use = 'import { S } from "files";\nexport function echo(x: S): S { return x; }';
+    const renamed = described(use, type("export declare class T implements Copy"));
+    assert.ok(renamed.assembly?.program, JSON.stringify([renamed.issue, renamed.diagnostics]));
+    for (const local of ["S", "T"]) {
+        assert.deepEqual(invalid(run, type("export declare class " + local)), ["IN10", "EXTERNAL02", "S"]);
     }
+    assert.deepEqual(invalid(run, type("export class S")), ["IN10", "declaration", "S"]);
     for (const text of [
         "export declare class",
         "export declare function S(): void;",
@@ -213,6 +255,7 @@ test("the text of a description declares what its row says, and has no code", ()
     };
     const f = "export declare function f(): void;";
     assert.equal(invalid(run, item(f, plain)), null);
+    assert.deepEqual(invalid(run, item("export declare function g(): void;", plain)), ["IN10", "declaration", "f"]);
     assert.deepEqual(
         invalid(
             run,
@@ -295,7 +338,7 @@ test("a zero significand admits either exponent letter but no extra integer digi
             api.mapModule(p, "app", "m", "lib", "m");
         });
         if (["0e2", "-0E+1", "0.0e-2"].includes(value)) {
-            assert.ok(result.program, value);
+            assert.ok(result.assembly?.program, value);
         } else {
             const { code, field, item } = result.issue;
             assert.deepEqual([code, field, item], ["IN10", "values", "f"], value);
@@ -356,7 +399,7 @@ test("native attributes are checked in modules reached for parsing", () => {
                 'import { attr, native } from "lang:attributes"; attr(native({ thread: "wrong" })); export declare function g():void;';
             api.addModule(p, "app", "misc.ts", Buffer.from(file));
         });
-    assert.ok(row(false).program);
+    assert.ok(row(false).assembly?.program);
     assert.deepEqual(
         row(true).diagnostics.map(d => d.code),
         ["ATTR03"],
@@ -390,7 +433,7 @@ test("a never argument rules out none of the omitted kinds", () => {
                     type + " " + kind,
                 );
             } else {
-                assert.ok(result.program, type + " " + kind);
+                assert.ok(result.assembly?.program, type + " " + kind);
             }
         }
     }
@@ -441,13 +484,13 @@ test("a nonempty callback statement needs a time on an input or a result place",
                 }
             }
             for (const words of [["never"], ["during", "repeated"], ["overlapping", "later"]]) {
-                assert.ok(row(words, true).program);
+                assert.ok(row(words, true).assembly?.program);
             }
-            assert.ok(row(["during", "foreign"]).program);
+            assert.ok(row(["during", "foreign"]).assembly?.program);
             const used = row(["during", "foreign"], true);
             // Part 9 checks a single owned operation at the transfer. A returned function has no such proof.
             if (input) {
-                assert.ok(used.program);
+                assert.ok(used.assembly?.program);
             } else {
                 assert.deepEqual(
                     used.diagnostics.map(d => d.code),
@@ -482,7 +525,7 @@ test("only position zero names the whole declaration or its receiver", () => {
             }
         });
     for (const field of ["category", "identity", "shareable", "escapes"]) {
-        assert.ok(row(field, 0).program, field);
+        assert.ok(row(field, 0).assembly?.program, field);
         const issue = row(field, 1).issue;
         assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", field, field === "escapes" ? "g" : "X"]);
     }
@@ -502,14 +545,14 @@ test("the item form and its statements match the declaration", () => {
             }
         });
     const head = "export declare class X implements Copy";
-    assert.ok(row(head, true, true).program);
+    assert.ok(row(head, true, true).assembly?.program);
     for (const text of [head, "export interface X"]) {
         const issue = row(text + " {}", false, text === head).issue;
         assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "X"]);
     }
     for (const text of ["export type X = int32;", "export const X: int32 = 1;", "export interface X"]) {
         const type = text.includes("interface");
-        assert.ok(row(text, type, false).program, text);
+        assert.ok(row(text, type, false).assembly?.program, text);
         const issue = row(text, type, true).issue;
         assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "X"], text);
     }
@@ -532,7 +575,7 @@ test("an interface requirement permits only an explicit text condition", () => {
             }
         });
     for (const condition of [null, "text"]) {
-        assert.ok(row(condition).program);
+        assert.ok(row(condition).assembly?.program);
     }
     for (const condition of ["nothing", "fails"]) {
         const issue = row(condition).issue;
@@ -563,9 +606,9 @@ test("explicit overlap contradicts mut callbacks even when another fact would re
                 }
             });
         for (const accepts of ["native", "no", null]) {
-            assert.ok(row([], accepts).program);
+            assert.ok(row([], accepts).assembly?.program);
             for (const words of [["during"], ["during", "foreign"]]) {
-                assert.ok(row(words, accepts).program);
+                assert.ok(row(words, accepts).assembly?.program);
                 const issue = row([...words, "overlapping"], accepts).issue;
                 assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "f"]);
             }
@@ -616,8 +659,8 @@ test("an owned argument containing a loan needs escapes only if the result depen
             export declare function take(v: ${type}): void; export function run():void {}`;
         return described(text, () => {});
     };
-    assert.ok(take("owned<View>").program);
-    assert.ok(take("owned<View>", "no").program);
+    assert.ok(take("owned<View>").assembly?.program);
+    assert.ok(take("owned<View>", "no").assembly?.program);
     assert.deepEqual(
         take("owned<View>", "result").diagnostics.map(d => d.code),
         ["EXTERNAL02"],
@@ -626,7 +669,7 @@ test("an owned argument containing a loan needs escapes only if the result depen
         take("View").diagnostics.map(d => d.code),
         ["EXTERNAL02"],
     );
-    assert.ok(take("View", "no").program);
+    assert.ok(take("View", "no").assembly?.program);
 });
 
 test("throw converts only the native error identified by a reader, with the ordinary ownership checks", () => {
@@ -656,7 +699,7 @@ test("throw converts only the native error identified by a reader, with the ordi
         "try { throw last(); } catch (error) { throw move(error); }",
     ]) {
         const result = native(body);
-        assert.ok(result.program, JSON.stringify([body, result.issue, result.diagnostics]));
+        assert.ok(result.assembly?.program, JSON.stringify([body, result.issue, result.diagnostics]));
     }
     assert.deepEqual(
         native("throw last();", false).diagnostics.map(d => d.code),
@@ -704,35 +747,45 @@ test("the native reader and a source re-export use one Pointer identity in a Pla
             api.declareMember(p, "packet.pad", "pad", "pad: uint8[8];");
             api.declareMember(p, "packet.path", "path", "path: int8[108];");
         });
-        assert.ok(result.program, JSON.stringify([link, result.issue, result.diagnostics]));
+        assert.ok(result.assembly?.program, JSON.stringify([link, result.issue, result.diagnostics]));
     }
 });
 
 test("a private source root requests transitive imports before the reader describes a type", () => {
-    const result = described('import type { Packet } from "socket"; export function run(v: Packet): void {}', p => {
-        api.addModule(p, "wrapper", "pass.ts", Buffer.from('export { Address as Public } from "provider";'));
-        api.includeModule(p, "wrapper", "pass.ts");
-        api.includeModule(p, "wrapper", "pass.ts");
-        api.includeModule(p, "app", "entry.ts");
-        const wanted = () => api.wantedModules(p).rows.map(r => [r.instance, r.specifier]);
-        assert.deepEqual(wanted(), [
-            ["app", "socket"],
-            ["wrapper", "provider"],
-        ]);
-        addressSource(p, "provider.ts");
-        api.mapModule(p, "wrapper", "provider", "app", "provider.ts");
-        assert.deepEqual(wanted(), [["app", "socket"]]);
-        api.mapModule(p, "app", "socket", "sys", "socket");
-        api.describeModule(p, "sys", "socket", "socket", "1");
-        api.referSource(p, "Local", "wrapper", "pass.ts", "Public");
-        api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements Copy, Plain");
-        api.stateFact(p, "packet", "whole", 0, "category", "value");
-        api.declareMember(p, "packet.link", "link", "link: Local<uint8>;");
-    });
-    assert.ok(result.program, JSON.stringify([result.issue, result.diagnostics]));
+    for (const late of [false, true]) {
+        const result = described('import type { Packet } from "socket"; export function run(v: Packet): void {}', p => {
+            const wanted = () => api.wantedModules(p).rows.map(r => [r.instance, r.specifier]);
+            if (late) {
+                assert.deepEqual(wanted(), [["app", "socket"]]);
+            }
+            api.addModule(p, "wrapper", "pass.ts", Buffer.from('export { Address as Public } from "provider";'));
+            api.includeModule(p, "wrapper", "pass.ts");
+            api.includeModule(p, "wrapper", "pass.ts");
+            api.includeModule(p, "app", "entry.ts");
+            assert.deepEqual(wanted(), [
+                ["app", "socket"],
+                ["wrapper", "provider"],
+            ]);
+            api.includeModule(p, "wrapper", "pass.ts");
+            assert.deepEqual(wanted(), [
+                ["app", "socket"],
+                ["wrapper", "provider"],
+            ]);
+            addressSource(p, "provider.ts");
+            api.mapModule(p, "wrapper", "provider", "app", "provider.ts");
+            assert.deepEqual(wanted(), [["app", "socket"]]);
+            api.mapModule(p, "app", "socket", "sys", "socket");
+            api.describeModule(p, "sys", "socket", "socket", "1");
+            api.referSource(p, "Local", "wrapper", "pass.ts", "Public");
+            api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements Copy, Plain");
+            api.stateFact(p, "packet", "whole", 0, "category", "value");
+            api.declareMember(p, "packet.link", "link", "link: Local<uint8>;");
+        });
+        assert.ok(result.assembly?.program, JSON.stringify([result.issue, result.diagnostics]));
+    }
 });
 
-test("included source roots have to exist before the first question", () => {
+test("each include needs a present source and must precede the first description", () => {
     const text = "export function run(): void {}";
     assert.deepEqual(
         invalid(text, p => api.includeModule(p, "app", "missing.ts")),
@@ -740,7 +793,8 @@ test("included source roots have to exist before the first question", () => {
     );
     assert.deepEqual(
         invalid(text, p => {
-            api.wantedModules(p);
+            api.describeModule(p, "sys", "socket", "socket", "1");
+            api.includeModule(p, "wrapper", "pass.ts");
             api.includeModule(p, "app", "entry.ts");
         }),
         ["IN10", "include", null],

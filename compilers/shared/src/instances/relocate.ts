@@ -1,4 +1,4 @@
-import type { OperatorBound } from "../types/formation/bounds.js";
+import { IdList } from "../base/identity/list.js";
 import { MemoryOrder, type OrderArgument } from "../types/builtins/orders.js";
 import {
     Atomic,
@@ -43,25 +43,36 @@ import {
 import type { Operand, Taken } from "../core/storage/place.js";
 import { Scalar } from "../types/domains/value.js";
 import type { NumericBits } from "../platform/bits.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, type mut, type uint32, type ImplicitlyCopyable } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Types } from "../types/formation/formation.js";
 import { OpenNumber } from "../types/builtins/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { Witnesses } from "./witnesses.js";
-import type { Quotation, QuotationId } from "../types/formation/quotations.js";
+import type { Quotation, QuoteRef } from "../types/formation/quotations.js";
 
 const ofOperand: uint32 = 0;
 const ofModule: uint32 = 1;
+
+export class ProjectedCall implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
+    readonly widen: TypeId | null;
+    constructor(target: InstanceId | ExternalId, widen: TypeId | null) {
+        this.target = target;
+        this.widen = widen;
+    }
+}
 
 // From the ids of a template to those of an instance. Calls and types may coalesce.
 // `matches` and `safe` have the numbers of slots and operations, which every body counts from zero, so `begin` empties them.
 // The keys of all other fields are ids of the whole template or of the program, and `begin` leaves them.
 export class Relocation {
+    private body: uint32;
+    private sites: PairIndex;
+    private projected: List<ProjectedCall>;
+    private views: PairIndex;
     types: PairIndex;
     copies: PairIndex;
-    private operatorIndex: PairIndex;
-    private operators: List<Target>;
     targets: PairIndex;
     witnesses: Witnesses;
     externals: PairIndex;
@@ -79,15 +90,17 @@ export class Relocation {
     constants: PairIndex;
     closures: PairIndex;
     // The first row of the arrows that the call gives. Null for a function without an `ast` parameter.
-    quotes: QuotationId | null;
+    quotes: IdList<Quotation>;
 
     constructor() {
+        this.body = 0;
+        this.sites = new PairIndex();
+        this.projected = createList<ProjectedCall>();
+        this.views = new PairIndex();
         this.constants = new PairIndex();
         this.closures = new PairIndex();
         this.types = new PairIndex();
         this.copies = new PairIndex();
-        this.operatorIndex = new PairIndex();
-        this.operators = createList<Target>();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
         this.externals = new PairIndex();
@@ -99,7 +112,28 @@ export class Relocation {
         this.bits = createList<NumericBits>();
         this.captures = new PairIndex();
         this.arrow = null;
-        this.quotes = null;
+        this.quotes = new IdList<Quotation>();
+    }
+
+    select(this: mut<Relocation>, body: uint32, position: uint32, call: ProjectedCall): void {
+        if (this.sites.insert(body, position, rowCount(this.projected)) !== null) {
+            throw new Error("Duplicate application at one call");
+        }
+        appendRow(this.projected, call);
+    }
+    selected(position: uint32): ProjectedCall | null {
+        const index = this.sites.lookup(this.body, position);
+        return index === null ? null : rowAt(this.projected, index);
+    }
+    prepare(this: mut<Relocation>, body: uint32, slot: uint32, type: TypeId): void {
+        const earlier = this.views.insert(body, slot, type.position);
+        if (earlier !== null && earlier !== type.position) {
+            throw new Error("Conflicting types of a prepared input");
+        }
+    }
+    view(slot: uint32): TypeId | null {
+        const index = this.views.lookup(this.body, slot);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     prove(this: mut<Relocation>, position: uint32): void {
@@ -118,15 +152,12 @@ export class Relocation {
     }
 
     // From the position of the `ast` parameter to the row.
-    quotation(id: QuotationId): QuotationId {
-        const first = this.quotes;
-        if (first === null) {
-            throw new Error("Missing arrows of an instance");
-        }
-        return new Id<Quotation>(first.position + id.position);
+    quotation(id: QuoteRef): QuoteRef {
+        return is<Id<Quotation>>(id) ? id : this.quotes.at(id.position);
     }
 
-    begin(this: mut<Relocation>, arrow: ClosureId | null): void {
+    begin(this: mut<Relocation>, arrow: ClosureId | null, body: uint32): void {
+        this.body = body;
         this.arrow = arrow;
         this.matches = new PairIndex();
         this.safe = new PairIndex();
@@ -233,7 +264,12 @@ export class Relocation {
         return row === null ? null : rowAt(this.bits, row);
     }
 
-    private constant(id: ConstantId): ConstantId {
+    literal(id: ConstantId, type: TypeId): TypeId {
+        const selected = this.constants.lookup(id.position, 1);
+        return selected === null ? this.type(type) : new Id<TypeRow>(selected);
+    }
+
+    constant(id: ConstantId): ConstantId {
         const result = this.constants.lookup(id.position, 0);
         if (result === null) {
             throw new Error("Constant outside of the instance");
@@ -272,21 +308,11 @@ export class Relocation {
         if (is<MemoryOrder>(value)) {
             return value;
         }
-        return new MemoryOrder(types.staticValue(this.type(value)).bits.word3);
-    }
-
-    supplyOperator(this: mut<Relocation>, bound: OperatorBound, target: Target): void {
-        if (this.operatorIndex.insert(bound.requirement.site.position, 0, rowCount(this.operators)) === null) {
-            appendRow(this.operators, target);
+        const constant = types.staticValue(this.type(value));
+        if (is<string>(constant)) {
+            throw new Error("Memory order is not an integer");
         }
-    }
-
-    operator(bound: OperatorBound): Target {
-        const index = this.operatorIndex.lookup(bound.requirement.site.position, 0);
-        if (index === null) {
-            throw new Error("Missing implementation of operator requirement");
-        }
-        return rowAt(this.operators, index);
+        return new MemoryOrder(constant.bits.word3);
     }
 
     copy(type: TypeId): InstanceId | null {
@@ -341,14 +367,10 @@ export class Relocation {
         }
         if (is<ValueTarget>(target)) {
             const known = target.known;
-            return new ValueTarget(
-                this.taken(target.callee),
-                known === null ? null : this.known(known),
-                target.exclusive,
-            );
+            return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known), target.mode);
         }
         if (is<RequirementTarget>(target)) {
-            return this.witnesses.at(target);
+            throw new Error("A requirement needs its prepared operands");
         }
         if (is<EvaluationTarget>(target)) {
             throw new Error("Unresolved open call");
@@ -356,7 +378,7 @@ export class Relocation {
         return target;
     }
 
-    value(types: Types, row: Constant): Constant {
+    value(this: mut<Relocation>, types: Types, id: ConstantId, row: Constant): Constant {
         if (is<TypeKeyConstant>(row)) {
             const type = this.type(row.type);
             const subject = this.type(row.subject);
@@ -372,11 +394,17 @@ export class Relocation {
             if (domain === null || !domain.same(type) || types.open(term)) {
                 throw new Error("Unresolved static operand");
             }
-            return new ScalarConstant(type, types.staticValue(term));
+            const value = types.staticValue(term);
+            return is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
         }
         if (is<OpenNumber>(row)) {
             const type = this.type(row.type);
-            return new ScalarConstant(type, row.value(types.numericDomain(type)));
+            const value = row.value(types.numericDomain(type));
+            const source = types.existingPrimitive(value.kind);
+            if (!source.same(type)) {
+                this.constants.insert(id.position, 1, source.position);
+            }
+            return new ScalarConstant(source, value);
         }
         if (is<TextConstant>(row)) {
             return row;

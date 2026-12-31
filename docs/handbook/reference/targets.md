@@ -30,6 +30,19 @@ A project can share its source and select more than one backend.
 An attribute may request a native facility. Check that the selected
 target can supply it even when its placement is valid.
 
+## Integer overflow
+
+An ordinary `+`, `-`, `*`, `**` or negation becomes the ordinary operation of the target. If the result does not fit its type, the target and its build decide what happens.
+
+| Target | An ordinary addition | When the result does not fit |
+| --- | --- | --- |
+| JavaScript | `a + b \| 0` for `int32` | The low bits remain. |
+| Mojo | `a + b` | The low bits remain. |
+| C# | `a + b` | The low bits remain, unless the project sets `CheckForOverflowUnderflow`. Then the operation throws. |
+| Rust | `a + b` | A debug build stops the program with a panic. A release build keeps the low bits, unless the Cargo profile sets `overflow-checks`. |
+
+Do not write a program that depends on one row. Use [`common:wrapping`](../basics/arithmetic.md#recognise-overflow) to keep the low bits and [`common:checked`](../basics/arithmetic.md#stop-on-overflow) to report an error. Both mean the same on every target.
+
 ## Tasks and async sequences
 
 A [background call](../concurrency/tasks.md#run-work-in-the-background) leaves its result to the runtime. Wait explicitly to use the result or handle a failure. Avoid relying on the delay before a completed task resumes. Task ownership, closing an iterator and the reporting of an unhandled failure can depend on the platform.
@@ -77,4 +90,4 @@ export function label(length: int32): string {
 }
 ```
 
-The program uses the same rules for [integer arithmetic](../basics/arithmetic.md), [cleanup](../errors/cleanup.md) and [map order](../collections/maps.md) across targets. Calls into a native library and the scheduling of [tasks](../concurrency/tasks.md) use the platform. A program should not depend on a particular delay when a completed task is awaited.
+The program uses the same rules for [division and rounding](../basics/arithmetic.md), [cleanup](../errors/cleanup.md) and [map order](../collections/maps.md) across targets. Calls into a native library and the scheduling of [tasks](../concurrency/tasks.md) use the platform. A program should not depend on a particular delay when a completed task is awaited.

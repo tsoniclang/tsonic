@@ -26,12 +26,12 @@ function compile(text) {
     api.limitSource(input, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(input, limits.depth, limits.work, limits.instances);
     api.limitEvaluation(input, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);
-    api.addModule(input, "app", "main", Buffer.from(text));
+    api.addModule(input, "app", "main.ts", Buffer.from(text));
     api.nameModule(input, "main.ts", "main.ts", "main.ts");
-    api.addRoot(input, "app", "main");
+    api.addRoot(input, "app", "main.ts");
     const checked = api.checkSource(input);
-    assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
-    const { project, diagnostic } = api.emitMojo(checked.program, api.createOptions());
+    assert.ok(checked.assembly, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
+    const { project, diagnostic } = api.emitMojo(checked.assembly, api.createOptions());
     assert.equal(diagnostic, null, diagnostic?.message);
     return project;
 }
@@ -81,6 +81,23 @@ export function main(): void {
     const result = execute(first);
     assert.equal(result.code, 0, result.errors);
     assert.equal(result.out, "");
+    assert.equal(result.errors, "");
+});
+
+test("explicit modular operations retain their selected width", () => {
+    const result = run(`import { uint8, uint32 } from "lang:numbers";
+import { Error } from "lang:basics";
+import { wrappingAdd as add, wrappingSubtract as sub, wrappingMultiply as mul,
+         wrappingNegate as neg, wrappingPower as power } from "lang:arithmetic";
+
+function testWord(x:uint8, n:uint32):uint8 {
+    return sub(add(mul(x, x), power(x, n)), neg(x));
+}
+export function main(): void {
+    if (testWord(255, 256) !== 1) { throw new Error("modular arithmetic"); }
+}
+`);
+    assert.equal(result.code, 0, result.errors);
     assert.equal(result.errors, "");
 });
 

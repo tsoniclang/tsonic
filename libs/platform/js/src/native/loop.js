@@ -3,7 +3,7 @@ class Slots {
     last = null;
     closed = false;
 
-    close() {
+    close(executor) {
         if (this.closed) return;
         this.closed = true;
         let failed = false;
@@ -14,8 +14,8 @@ class Slots {
             this.entries.delete(entry.key);
             const retire = entry.retire;
             try {
-                try { retire(); }
-                finally { retire.release?.(); }
+                try { retire(executor); }
+                finally { retire.release?.(executor); }
             } catch (error) {
                 failed = true;
                 failure = error;
@@ -45,7 +45,7 @@ export class Executor {
         }
     }
 
-    close() { if (!this.bell.notify) this.slots.close(); }
+    close() { if (!this.bell.notify) this.slots.close(this); }
     release() { this.close(); }
 }
 

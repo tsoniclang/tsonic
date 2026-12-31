@@ -1,7 +1,14 @@
 /** [lld]
  * Data and work: Iterative dependency order for aliases, constraints and default types, with their circles, and which
  *   names leave arguments out
+ * Publish each declaration head before its argument completion step.
+ * Order the defaults and conditions together after the heads they name.
+ * Only a use leaving out arguments depends on that completion step.
+ * A fully supplied recursive use requires just the head.
  * Excludes: rejecting a recursive function
+ * Reserve a conditional alias before its dependencies. A reference in a result is a suspended
+ * application. Keep immediate cycles in ordinary aliases and direct unfinished domains as errors. A
+ * reference naming the head inside its promise alone does not expand it.
  */
 
 import { design } from "../../design.js";
@@ -24,9 +31,9 @@ export class ConstructorPlaces {
 
 export class TypeStep implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
-    readonly defaults: boolean;
+    readonly completion: boolean;
 
-    constructor(declaration: DeclarationId, defaults: boolean) {
+    constructor(declaration: DeclarationId, completion: boolean) {
         design();
     }
 }

@@ -1,5 +1,6 @@
 import { design } from "../../design.js";
 import { Symbols } from "./types.js";
+import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 
 export function programScope(runtime: boolean): string {
@@ -20,6 +21,22 @@ export class Part {
     }
 }
 
+/** [lld] Emit a capture environment as an internal nested partial struct of M0 so methods on receiver structs can construct it. */
 export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean): Part[] {
+    design();
+}
+
+/** [lld] Write a local async function when the runtime execution suffices and no reference will cross a wait. */
+function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
+    design();
+}
+
+/** [lld] Print a module routine and give its control printer access to nested lexical routines. Direct closures already use their environment fields. No local managed reference may be captured by another local function. */
+function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
+    design();
+}
+
+/** [lld] Print module support and release methods using the same native control printer. */
+function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
     design();
 }

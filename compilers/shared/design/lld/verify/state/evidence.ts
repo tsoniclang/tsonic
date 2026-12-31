@@ -64,9 +64,10 @@ export class Placing implements ImplicitlyCopyable {
     readonly lasts: boolean;
     readonly nested: boolean;
     readonly behind: boolean;
+    readonly interior: boolean;
     readonly work: uint32;
 
-    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, work: uint32) {
+    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, interior: boolean, work: uint32) {
         design();
     }
 }
@@ -107,6 +108,8 @@ export interface Evidence {
     stores(target: Target): boolean;
     unreliable(type: TypeId): boolean;
     delayed(type: TypeId): boolean;
+    /** [lld] At a semantic release, require both BodyForm.mayWaitAtEnd and a waiting target protocol. */
+    waitsAtEnd(type: TypeId, closing: boolean): boolean;
     doubtful(type: TypeId): boolean;
     conceals(type: TypeId): boolean;
     hooks(type: TypeId): IdList<InstanceKey>;

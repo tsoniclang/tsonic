@@ -1,5 +1,9 @@
 // The modules and names of the frontend that the tests of single stages use.
 export const modules = {
+    "typing/context/context.ts": "Context Unit",
+    "typing/context/trials.ts": "Trials",
+    "typing/bodies/check.ts": "ArrowBodies",
+    "typing/inputs/callee.ts": "memberClaims projectMember",
     "names/bindings/closure.ts": "Closure",
     "names/modules/discovery.ts": "Discovery",
     "names/modules/components.ts": "Components",
@@ -36,7 +40,7 @@ export const modules = {
     "diagnostics/counter.ts": "Counter",
     "diagnostics/refusal.ts": "LimitIssue Usage",
     "types/domains/operators.ts":
-        "ArithmeticPolicy NumericConversion NumericOperation Fault faultConversionRange faultShiftRange faultZeroDivisor modeIEEE modeWrapping policy",
+        "ArithmeticPolicy NumericConversion NumericOperation Fault faultConversionRange faultShiftRange faultZeroDivisor modeIEEE modeTarget modeWrapping policy",
     "syntax/tokens/operators.ts":
         "NumericOperator comparison opAdd opBitAnd opBitOr opBitXor opComplement opDivide opGreater opGreaterEqual opLess opLessEqual opMultiply opNegate opPower opRemainder opShiftLeft opShiftRight opShiftRightUnsigned opSubtract shift",
     "base/order/order.ts": "OrderedPositions",
@@ -48,7 +52,7 @@ export const modules = {
     "source/span.ts": "Span",
     "syntax/tokens/terminals.ts": "Terminal tokenName",
     "types/domains/domains.ts":
-        "Kind kindBoolean kindList kindInt16 kindInt32 kindInt8 kindNever kindNominal kindString kindVoid",
+        "Kind kindAbsence kindBoolean kindList kindInt16 kindInt32 kindInt8 kindNever kindNominal kindString kindVoid",
     "names/declarations/standard.ts":
         "TransferCapability NumericDomain domainFloat16 domainBFloat16 domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8",
     "types/rows/type-names.ts": "typeName",
@@ -76,13 +80,14 @@ export const modules = {
     "signatures/inputs/inputs.ts":
         "HeaderState HeaderId Pending NeedHeader NeedConstant Finished Failed PrerequisiteAnswer ConstantAnswer",
     "types/domains/value.ts": "Scalar",
-    "signatures/relations/shapes.ts": "ShapeField prepareShape shapeField hasShape membersWithShape",
+    "signatures/relations/shapes.ts": "ShapeField prepareShape shapeField",
+    "signatures/relations/shape-bounds.ts": "meetsFields",
     "signatures/headers/headers.ts": "HeaderTasks resolveHeaders",
     "syntax/declarations/declarations.ts": "parseModule",
     "syntax/tokens/scan.ts": "Scanner",
     "syntax/events/file.ts": "ParsedFile SyntaxFile",
     "syntax/tree/tree.ts": "Syntax",
-    "types/domains/arithmetic.ts": "Calculation fitInteger",
+    "types/domains/arithmetic.ts": "Calculation IntegerOverflow fitInteger",
     "types/builtins/faults.ts": "arithmeticFails conversionFails",
     "types/formation/bounds.ts": "TypeBounds",
     "types/formation/formation.ts": "Types",

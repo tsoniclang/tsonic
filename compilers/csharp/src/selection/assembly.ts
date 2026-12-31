@@ -140,12 +140,7 @@ function output(
             continue;
         }
         const value = clrField(program, layout, member.type, ownedPassing);
-        if (
-            value === null ||
-            value.type.block ||
-            value.type.runner !== "" ||
-            value.scalar.keyword === "global::Tsonic.Runtime.Foreign"
-        ) {
+        if (value === null || value.type.block || value.type.runner !== "" || value.scalar.foreign()) {
             return null;
         }
         return new OutputSlot(value, position, i, name === "returned");
@@ -340,7 +335,7 @@ function inputsOf(
         let value =
             errorInput(program, layout, input.type, input.content) ??
             clrField(program, layout, input.type, input.content);
-        if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") {
+        if (value === null || value.scalar.foreign()) {
             return false;
         }
         const vector = input.content.owned() && value.conversion === "Arrays" && value.type.block;
@@ -357,12 +352,12 @@ function inputsOf(
         } else if (value.type.block) {
             return false;
         }
-        if (
-            value.mode === "ref " &&
-            value.scalar.keyword === "global::Tsonic.Runtime.Managed" &&
-            !(link.exclusive && i === 0)
-        ) {
-            return false;
+        if (value.mode === "ref " && value.scalar.keyword === "global::Tsonic.Runtime.Managed" && !link.exclusive) {
+            // A method of a CLR class changes its object. Only a struct needs its own location.
+            if (!link.instance || i !== 0) {
+                return false;
+            }
+            value.mode = "in ";
         }
         if (
             link.instance &&

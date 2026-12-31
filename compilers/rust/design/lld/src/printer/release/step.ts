@@ -1,0 +1,26 @@
+/** [lld]
+ * Owns: Iterative release of structs and enums.
+ * Excludes: Choosing ownership, control flow or evaluation order.
+ */
+
+import { design } from "../../../design.js";
+import { type mut, type uint32 } from "@platform/core";
+import type { Cleanup, Descent, Enumeration } from "../../tree/item.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Writer } from "../writer.js";
+
+export function structureStep(out: mut<Writer>, tree: Tree, name: string, lifetimes: uint32, cleanup: Cleanup): void {
+    design();
+}
+
+export function cleanupBody(out: mut<Writer>, tree: Tree, cleanup: Cleanup): void {
+    design();
+}
+
+export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
+    design();
+}
+
+export function descent(out: mut<Writer>, tree: Tree, name: string, row: Descent): void {
+    design();
+}

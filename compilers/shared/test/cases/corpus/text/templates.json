@@ -4,6 +4,17 @@
       "rule": "A template joins texts, numbers and truth values",
       "cases": [
         {
+          "name": "saved-sibling", "library": true, "accepted": ["run", "nested", "joined", "lent", "lentBeforeSave", "lentArgument"],
+          "calls": [
+            { "call": "run", "with": [], "gives": "1223" },
+            { "call": "nested", "with": [], "gives": "start:12:2:3:end" },
+            { "call": "joined", "with": [], "gives": "a223z" },
+            { "call": "lent", "with": [], "gives": "1x2" },
+            { "call": "lentBeforeSave", "with": [], "gives": "1x2x" },
+            { "call": "lentArgument", "with": [], "gives": "1x2" }
+          ]
+        },
+        {
           "name": "every-kind-of-value", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["a", -5, 0.1, 0.10000000149011612, true, { "integer": "18446744073709551615" }], "gives": "a: -5 0.1 0.1 true 18446744073709551615" }]
         },

@@ -1,4 +1,5 @@
 import { emitText } from "./source.mjs";
+import { stagePlatform } from "../programs/applications/packages.mjs";
 import { caseApi, shared } from "../support/adapter.mjs";
 import { emitClient, frameModule } from "../support/boundary/frame.mjs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -163,12 +164,12 @@ test("a repeated selection reports the second position and emits nothing", () =>
     const source = sourceProject(false);
     api.addModule(source, "project", "main.ts", Buffer.from("export function f(): void {}"));
     api.addRoot(source, "project", "main.ts");
-    const { program, diagnostics } = api.checkSource(source);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.selectEntry(options, 0);
-    const { project, diagnostic } = emitClient(program, options);
+    const { project, diagnostic } = emitClient(assembly, options);
     assert.equal(project, null);
     assert.equal(diagnostic.code, "RUST_EXPORT");
     assert.match(diagnostic.message, /repeat|duplicate/i);
@@ -197,11 +198,11 @@ export function read(value:Box):int32 {return value.n;}`),
         );
         api.addRoot(source, "project", path);
     }
-    const { program, diagnostics } = api.checkSource(source);
-    assert.ok(program, JSON.stringify(diagnostics));
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
     const options = api.createOptions();
-    api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
-    const { project, diagnostic } = emitClient(program, options);
+    api.programEntries(assembly.program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = emitClient(assembly, options);
     assert.equal(diagnostic, null);
     const exports = Object.fromEntries(project.manifest.exports.map(e => [e.symbol, e.types[0]]));
     assert.match(exports.count, /::types::Label$/);
@@ -242,13 +243,13 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         "concurrency/sequences/results-without-values:async-generator-of-an-interface-gives-an-error",
     ];
     for (const { name, content } of await readCases(cases)) {
-        const { program, diagnostics } = api.checkSource(build(caseApi, { ...projectOf(content), library: true }));
-        assert.ok(program, JSON.stringify(diagnostics));
+        const { assembly, diagnostics } = api.checkSource(build(caseApi, { ...projectOf(content), library: true }));
+        assert.ok(assembly, JSON.stringify(diagnostics));
         const options = api.createOptions();
-        const index = api.programEntries(program).findIndex(e => e.name === "run");
+        const index = api.programEntries(assembly.program).findIndex(e => e.name === "run");
         assert.ok(index >= 0, name);
         api.selectEntry(options, index);
-        const { project, diagnostic } = emitClient(program, options);
+        const { project, diagnostic } = emitClient(assembly, options);
         if (name.startsWith("modules/")) {
             assert.equal(diagnostic.code, "RUST_LINK");
             assert.match(diagnostic.message, /GPU/);
@@ -279,16 +280,16 @@ import { Weak } from "common:rc";
 function alive<T>(source: Weak<T>): boolean { return source.upgrade() !== null; }
 export function weak(source: Weak<int32>): boolean { return alive<int32>(source); }`);
     assert.equal(diagnostic, null);
-    const file = project.files.find(f => f.path === "lib.rs");
-    assert.match(file.text, /pub fn weak\([^)]*: &/);
-    assert.doesNotMatch(file.text, /(?:TryRelease::try_release|Release::release)\(a0\)/);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /pub fn weak\(source: &/);
+    assert.doesNotMatch(code, /(?:let _released = |Release::release\(|try_release\()source\b/);
 });
 
 test("loan union inputs and their variant table use the same public path", () => {
     const { project, diagnostic } = emit("export function run(value: int32 | string): int32 { return 1; }");
     assert.equal(diagnostic, null);
     const type = project.manifest.exports[0].types[0];
-    const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + ">"));
+    const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + "<"));
     assert.equal(arms.length, 2, type);
     assert.match(arms[0].owner, /^crate::types::Union_[a-f0-9]{8}_Loan$/);
 });
@@ -318,13 +319,9 @@ attr({ get: inline });
 class Count { get():int32 {return 1;} }
 export function run():int32 {return new Count().get();}`);
     assert.equal(diagnostic, null);
-    assert.equal(
-        project.files
-            .map(f => f.text)
-            .join("")
-            .match(/#\[inline\]/g)?.length,
-        1,
-    );
+    const code = project.files.map(f => f.text).join("");
+    assert.match(code, /#\[inline\]\s+pub\(crate\) fn get\(/);
+    assert.doesNotMatch(code, /#\[inline\]\s+#\[inline/);
 });
 
 test("an exported task finishes its initial read at call and stays on its loop thread", () => {
@@ -354,6 +351,7 @@ path = "main.rs"
 tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 `,
     );
+    stagePlatform(dir, runtime);
     const client = (code, action) => {
         writeFileSync(join(dir, "main.rs"), code);
         return execute(dir, "cargo", [action, "--bin", "client", "--offline", "--quiet"]);
@@ -404,17 +402,17 @@ test("kernel demand names the first selected launch before Rust provider lookup"
     );
     const first = modules.find(row => row.module === "entry.ts").text.indexOf("each(i");
     assert.ok(first >= 0);
-    const { program, diagnostics } = api.checkSource(
+    const { assembly, diagnostics } = api.checkSource(
         build(caseApi, { ...projectOf({ ...content, modules }), library: true }),
     );
-    assert.ok(program, JSON.stringify(diagnostics));
-    const names = api.programEntries(program).map(entry => entry.name);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const names = api.programEntries(assembly.program).map(entry => entry.name);
     for (const testBuild of [false, true]) {
         const select = name => {
             const options = api.createOptions();
             options.test = testBuild;
             api.selectEntry(options, names.indexOf(name));
-            return emitClient(program, options);
+            return emitClient(assembly, options);
         };
         const cpu = select("cpu");
         assert.equal(cpu.diagnostic, null);
@@ -444,7 +442,10 @@ export function pick(k: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    assert.match(body, /'(choice\d+): \{[\s\S]*?break '\1;[\s\S]*?break '\1;/);
+    assert.match(
+        body,
+        /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if crate::\w+::later\(k\)\? \{\s*value = 42i32;/,
+    );
     runClient(
         project,
         `
@@ -616,15 +617,15 @@ ${extra}`),
         );
         api.addRoot(source, instance, path);
     }
-    const { program, diagnostics } = api.checkSource(source);
-    assert.ok(program, JSON.stringify(diagnostics));
-    const ids = [...api.programEntries(program).keys()];
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const ids = [...api.programEntries(assembly.program).keys()];
     for (const order of [ids, ids.toReversed()]) {
         const options = api.createOptions();
         for (const i of order) {
             api.selectEntry(options, i);
         }
-        const { project, diagnostic } = emitClient(program, options);
+        const { project, diagnostic } = emitClient(assembly, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
             "other::main",

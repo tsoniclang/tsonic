@@ -112,7 +112,32 @@ export class Pause implements ImplicitlyCopyable {
     }
 }
 
-export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause;
+/** [lld]
+ * Bind a field installation to its after-operation point. Like any journal row
+ * it is rewound with the loop visit that supplied it.
+ */
+export class ReceiverInstall implements ImplicitlyCopyable {
+    /** [lld] Preserve the joined field state before the write, including both absent and present. */
+    readonly before: StateId;
+    /** [lld] The receiver is usable as a whole after installation on this visit. */
+    readonly whole: boolean;
+
+    constructor(before: StateId, whole: boolean) {
+        design();
+    }
+}
+
+/** [lld] One entry to the written finalizer. Loop rewinds remove provisional entries with the rest of the journal. */
+export class FinalizerEntry implements ImplicitlyCopyable {
+    readonly protect: OperationId;
+    readonly log: uint32;
+
+    constructor(protect: OperationId, log: uint32) {
+        design();
+    }
+}
+
+export type Entry = Misuse | Departure | Replacement | Fill | Drain | Pause | ReceiverInstall | FinalizerEntry;
 
 export class Journal {
     constructor() {

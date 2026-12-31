@@ -11,12 +11,20 @@ export class NativeSlots implements ImplicitlyCopyable {
     readonly slice: boolean;
     readonly interior: boolean;
     readonly valueReceiver: boolean;
+    readonly waitsForAsyncEnd: boolean;
 
-    constructor(mutable: boolean, slice: boolean, interior: boolean, valueReceiver: boolean) {
+    constructor(
+        mutable: boolean,
+        slice: boolean,
+        interior: boolean,
+        valueReceiver: boolean,
+        waitsForAsyncEnd: boolean,
+    ) {
         this.mutable = mutable;
         this.slice = slice;
         this.interior = interior;
         this.valueReceiver = valueReceiver;
+        this.waitsForAsyncEnd = waitsForAsyncEnd;
     }
 
     explicitReceiver(category: Category, runtime: RuntimeRole | null): boolean {
@@ -555,8 +563,11 @@ export class CallerExecutor implements ImplicitlyCopyable {}
 // A callback whose caller supplies its execution context.
 export class CallbackExecutor implements ImplicitlyCopyable {
     readonly fresh: boolean;
-    constructor(fresh: boolean) {
+    // Null for entry or worker. A retained local action can have an owner executor or none.
+    readonly owner: boolean | null;
+    constructor(fresh: boolean, owner: boolean | null) {
         this.fresh = fresh;
+        this.owner = owner;
     }
 }
 
@@ -768,6 +779,19 @@ export function fits(subject: Subject, fact: Fact): boolean {
     );
 }
 
+function acceptsNamed(value: string): Accepts | null {
+    if (value === "kernel") {
+        return new Accepts(false, false, true);
+    }
+    if (value === "native") {
+        return new Accepts(true, false, false);
+    }
+    if (value === "passes") {
+        return new Accepts(true, true, false);
+    }
+    return value === "no" ? new Accepts(false, false, false) : null;
+}
+
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
     if (name === "region") {
@@ -793,7 +817,10 @@ export function factNamed(name: string, value: string): Fact | null {
             return new CallerExecutor();
         }
         if (value === "receiver" || value === "fresh") {
-            return new CallbackExecutor(value === "fresh");
+            return new CallbackExecutor(value === "fresh", null);
+        }
+        if (value === "owner" || value === "none") {
+            return new CallbackExecutor(false, value === "owner");
         }
         return null;
     }
@@ -830,16 +857,7 @@ export function factNamed(name: string, value: string): Fact | null {
         return validLabel(value) ? new DeviceFact(name, value) : null;
     }
     if (name === "accepts") {
-        if (value === "kernel") {
-            return new Accepts(false, false, true);
-        }
-        if (value === "native") {
-            return new Accepts(true, false, false);
-        }
-        if (value === "passes") {
-            return new Accepts(true, true, false);
-        }
-        return value === "no" ? new Accepts(false, false, false) : null;
+        return acceptsNamed(value);
     }
     if (name === "escapes") {
         return value === "result" ? new Escapes(true) : value === "no" ? new Escapes(false) : null;

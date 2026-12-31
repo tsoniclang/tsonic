@@ -1,0 +1,66 @@
+/** [lld]
+ * Owns: The native call boundary after child evaluation.
+ * Excludes: Choosing suppliers or repeating argument preparation.
+ */
+
+import { design } from "../../../design.js";
+import type { IdList } from "@base/identity/list";
+import type { Call } from "@core/bodies/expressions";
+import type { ClosureId } from "@core/storage/key";
+import type { mut, uint32 } from "@platform/core";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Use } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Expression } from "../../tree/expression.js";
+
+/** [lld] Exercise the specified simultaneous or deferred rights at their cuts. Commit the prepared transfers at Call.handoff once. No conversion, launch selection or failing preparation remains. */
+export function handoff(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): void {
+    design();
+}
+
+/** [lld] At Call.invoke enter the already bound routine with the prepared arguments, including any selected executor. Use the declaration ABI for direct, uniform and requirement calls. Leave the selected failure edge and task admission to rawCall. */
+export function invoke(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    target: ExpressionId,
+    values: IdList<Expression>,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Look up only a concrete capture record registered by its declaration. A known supplier behind a uniform value still uses the uniform ABI. */
+function directClosure(frame: Frame, page: Source, call: Call<Use, Invocation>): ClosureId | null {
+    design();
+}
+
+/** [lld] Return the selected body number only when the called Rust item itself produces a future. Use it for executor ownership and payload release. */
+export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>): uint32 | null {
+    design();
+}
+
+/** [lld] Take the address of a union place that a later input could still change. The view of its arm follows at the handoff. */
+export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Whether the use is a changing loan of an element at a constant position. Its selection has no effect, so the call itself can form it. */
+export function constantElement(page: Source, use: Use): boolean {
+    design();
+}
+
+/** [lld] Whether the frame of the callee would contain the frame of this body again. */
+export function ownCircle(page: Source, callee: uint32): boolean {
+    design();
+}
+
+/** [lld] `Box::pin` of a future. */
+export function pinned(frame: mut<Frame>, value: ExpressionId): ExpressionId {
+    design();
+}

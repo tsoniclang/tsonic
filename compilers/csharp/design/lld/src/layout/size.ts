@@ -1,15 +1,25 @@
 import { design } from "../../design.js";
 import { Addressed } from "./address.js";
-import { type StorageUses } from "@program/targets/selection/storage";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Type } from "../tree/type.js";
+import type { Declarations } from "./platform.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
+/** [lld] Give a union and the same union with null one placement and one size after both are measured. A cycle of either separates the payload of both. A size alone does so only if neither is addressed inline. */
+function joinNullable(
+    program: Program,
+    addressed: Addressed,
+    flags: mut<Uint32Vector>,
+    sizes: mut<Uint32Vector>,
+): void {
+    design();
+}
+
+/** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
 export class ShapeTable {
     readonly addressed: Addressed;
-    readonly uses: StorageUses;
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
@@ -25,14 +35,14 @@ export class Shapes {
     readonly program: borrow<Program, program>;
     readonly table: borrow<ShapeTable, table>;
     readonly selected: borrow<Selection, selected>;
-    readonly declarations: borrow<Map<string, string>, declarations>;
+    readonly declarations: borrow<Declarations, declarations>;
     readonly owners: borrow<Map<uint32, string>, owners>;
     constructor(
         program: Program,
         table: ShapeTable,
         selected: Selection,
         owners: Map<uint32, string>,
-        declarations: Map<string, string>,
+        declarations: Declarations,
     ) {
         design();
     }

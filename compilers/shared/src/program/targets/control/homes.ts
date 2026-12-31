@@ -1,0 +1,752 @@
+import type { Transfers } from "../selection/transfers.js";
+import { Initializations } from "./exits.js";
+import { Id } from "../../../base/identity/id.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Construct, FieldGroup, type ExpressionKind } from "../../../core/bodies/expressions.js";
+import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
+import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
+import {
+    type Action,
+    ByFlag,
+    Conditional,
+    Install,
+    RunEnd,
+    type Release,
+    Start,
+    Possible,
+    type Frame,
+    Replace,
+    type Support as ProofSupport,
+} from "../../../core/bodies/release.js";
+import {
+    Declare,
+    Destructure,
+    Elements,
+    Scalars,
+    PatternCheck,
+    Protected,
+    Split,
+    type StatementKind,
+    Store,
+    Traversal,
+    Update,
+} from "../../../core/bodies/statements.js";
+import {
+    Acquire,
+    BindingRef,
+    type BodyStamp,
+    ExpressionRef,
+    Point,
+    ScopeRef,
+    StatementRef,
+    sameNode,
+    samePoint,
+} from "../../../core/bodies/structure.js";
+import { PointUses } from "../../../core/bodies/uses.js";
+import { Use, slotOf, useEnd, usePut, useRead, useTake, type Verified } from "../../../core/bodies/verified.js";
+import { ClosureBuild } from "../../../core/operations/build.js";
+import { Call, type Target } from "../../../core/operations/call.js";
+import type { InstanceKey } from "../../../core/storage/key.js";
+import { Compare, Compute } from "../../../core/operations/compute.js";
+import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations/control.js";
+import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Copy, Write } from "../../../core/operations/transfer.js";
+import { ElementStep, Place, type PlaceId } from "../../../core/storage/place.js";
+import {
+    CaptureSlot,
+    InputSlot,
+    isLocal,
+    isResult,
+    isTemporary,
+    Slot,
+    type SlotId,
+} from "../../../core/storage/slot.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { kindBoolean, kindChar, kindString } from "../../../types/domains/domains.js";
+import { compareIdentity, compareExternal, PlainSubject } from "../../../types/domains/operators.js";
+import type { Program } from "../../rows/program.js";
+import type { Facts } from "../selection/facts.js";
+import { Outline } from "../../rows/outline.js";
+import { endedSlot, requiresSave } from "./storage.js";
+
+// The typed tree lists every slot, including unnamed verification storage.
+// Count an actual producer, never the presence of a binding row.
+const needed: uint32 = 1;
+const supplied: uint32 = 2;
+
+function requireSlot(marks: mut<Uint32Vector>, slot: SlotId | null): void {
+    if (slot !== null && marks.at(slot.position) === 0) {
+        marks.replace(slot.position, needed);
+    }
+}
+
+function requirePlace(code: Verified, marks: mut<Uint32Vector>, id: PlaceId): void {
+    requireSlot(marks, slotOf(code, id));
+    const place = code.body.place(id);
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        const step = code.body.step(code.body.at(place.steps, i));
+        if (is<ElementStep>(step) && is<Id<Slot>>(step.index)) {
+            requireSlot(marks, step.index);
+        }
+    }
+}
+
+function provide(code: Verified, marks: mut<Uint32Vector>, binding: BindingRef | null): void {
+    if (binding !== null) {
+        marks.replace(rowAt(code.body.structure().bindings, binding.position).slot.position, supplied);
+    }
+}
+
+// A replacement can have several routes, but only one verified write.
+// Installations matches each route to this same write before publication.
+function internalValue(code: Verified, points: PointUses, makers: Fillers, write: OperationId, slot: SlotId): boolean {
+    const maker = makers.source(slot);
+    if (maker === null || !code.reached(maker) || !code.reached(write)) {
+        return false;
+    }
+    const operation = code.body.row(write).operation;
+    if (!is<Write>(operation) || !is<Id<Slot>>(operation.value) || !operation.value.same(slot)) {
+        return false;
+    }
+    const tree = code.body.structure();
+    const from = tree.link(maker).point;
+    const at = tree.link(write).point;
+    if (sameNode(from.node, at.node)) {
+        return from.phase < at.phase;
+    }
+    // The handoff itself can be the acquisition into a retained home.
+    const child = from.node;
+    if (!is<ExpressionRef>(child)) {
+        return false;
+    }
+    const take = points.edge(child).take;
+    const node = at.node;
+    const phase = is<StatementRef>(node)
+        ? rowAt(rowAt(tree.statements, node.position).site.phases, at.phase)
+        : rowAt(rowAt(tree.expressions, node.position).site.phases, at.phase);
+    return is<Acquire>(phase) && sameNode(node, take.node) && at.phase === take.phase;
+}
+
+// A single write can have several routes through a finalizer. An end
+// or test before Install on any one route rules out a direct operand.
+function immediateStores(code: Verified): Uint32Vector {
+    let stores = zeros(code.body.operationCount());
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const at = code.start(id).site;
+        const answer = code.answer(id);
+        if (!is<Replace>(at) || !is<Possible>(answer) || stores.at(at.write.position) === 2) {
+            continue;
+        }
+        const first = code.route(answer.route).first;
+        const work = first === null ? null : code.action(first).work;
+        const immediate = is<Install>(work) && work.write.same(at.write);
+        stores.replace(at.write.position, immediate ? 1 : 2);
+    }
+    return move(stores);
+}
+
+function directStore(
+    code: Verified,
+    points: PointUses,
+    outline: Outline,
+    maker: OperationId | null,
+    write: OperationId,
+): boolean {
+    if (maker === null || !code.reached(maker) || !code.reached(write)) {
+        return false;
+    }
+    const tree = code.body.structure();
+    const from = tree.link(maker).point;
+    const child = from.node;
+    const at = tree.link(write).point;
+    const parent = at.node;
+    if (!is<ExpressionRef>(child) || !is<StatementRef>(parent)) {
+        return false;
+    }
+    const row = rowAt(tree.statements, parent.position);
+    const operand = points.edge(child);
+    return (
+        is<Store<Child>>(row.kind) &&
+        row.kind.condition === null &&
+        row.kind.previous === null &&
+        sameNode(row.kind.value.expression, child) &&
+        samePoint(row.kind.install, at) &&
+        samePoint(operand.take, row.kind.replace) &&
+        operand.decision === null &&
+        operand.convert === null &&
+        from.phase <= points.observed(child).phase &&
+        !requiresSave(code, outline, maker, write, null)
+    );
+}
+
+function supplies(code: Verified, counts: Uint32Vector, states: List<SlotState>, marks: mut<Uint32Vector>): void {
+    const tree = code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
+        const local = rowAt(tree.bindings, i);
+        const slot = code.body.slot(local.slot);
+        if (local.declaration !== null || is<InputSlot | CaptureSlot>(slot.role)) {
+            marks.replace(local.slot.position, supplied);
+        }
+    }
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        if (isResult(code.body.slot(new Id<Slot>(i)))) {
+            marks.replace(i, supplied);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, i).kind;
+        if (is<Declare<Child>>(op)) {
+            provide(code, marks, op.binding);
+        } else if (is<Destructure<Child>>(op)) {
+            provide(code, marks, op.count);
+            provide(code, marks, op.skipped);
+            for (let j: uint32 = 0; j < rowCount(op.parts); j += 1) {
+                const destination = rowAt(op.parts, j).binding;
+                if (destination === null) {
+                    continue;
+                }
+                const part = rowAt(tree.bindings, destination.position);
+                const slot = part.slot.position;
+                // Unpack reserves a checked slot for each field, even for
+                // holes. A staging read or individual end still needs it.
+                if (
+                    part.name !== null ||
+                    marks.at(slot) !== 0 ||
+                    counts.at(slot) !== 0 ||
+                    rowAt(states, slot).demands !== 0
+                ) {
+                    marks.replace(slot, supplied);
+                }
+            }
+        } else if (is<PatternCheck<Child>>(op) && op.delivery !== null) {
+            provide(code, marks, op.delivery.staged);
+            provide(code, marks, op.delivery.binding);
+        } else if (is<Split<Child>>(op)) {
+            provide(code, marks, op.left);
+            provide(code, marks, op.right);
+        } else if (is<Store<Child>>(op) && op.previous !== null) {
+            provide(code, marks, op.previous.saved);
+        } else if (is<Update<Child>>(op)) {
+            provide(code, marks, op.saved);
+        } else if (is<Traversal<Child, Pause, Point>>(op)) {
+            provide(code, marks, op.item);
+            if (is<Elements>(op.protocol)) {
+                provide(code, marks, op.protocol.index);
+            } else if (is<Scalars>(op.protocol)) {
+                provide(code, marks, op.protocol.index);
+            }
+        } else if (is<Protected>(op) && op.handler !== null) {
+            provide(code, marks, op.handler.error);
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+            tree.expressions,
+            i,
+        ).kind;
+        if (is<Construct<Child>>(op)) {
+            provide(code, marks, op.receiver);
+            for (let j: uint32 = 0; j < rowCount(op.parts); j += 1) {
+                const part = rowAt(op.parts, j);
+                if (is<FieldGroup<Child>>(part)) {
+                    provide(code, marks, part.binding);
+                    for (let k: uint32 = 0; k < rowCount(part.parts); k += 1) {
+                        provide(code, marks, rowAt(part.parts, k));
+                    }
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
+        const frame = code.frameRow(new Id<Frame>(i));
+        if (frame.ready !== null) {
+            marks.replace(frame.ready.position, supplied);
+        }
+        if (frame.outstanding !== null) {
+            marks.replace(frame.outstanding.position, supplied);
+        }
+    }
+}
+
+export class SlotState {
+    captured: boolean;
+    changed: boolean;
+    conditional: boolean;
+    partial: boolean;
+    takesWholeCapture: boolean;
+    readOnlyInput: boolean;
+    suspended: boolean;
+    advance: SlotId | null;
+    escapes: boolean;
+    written: boolean;
+    rights: List<ProofSupport>;
+    demands: uint32;
+    backing: boolean;
+
+    constructor() {
+        this.captured = false;
+        this.changed = false;
+        this.conditional = false;
+        this.partial = false;
+        this.takesWholeCapture = false;
+        this.readOnlyInput = false;
+        this.suspended = false;
+        this.advance = null;
+        this.escapes = false;
+        this.written = false;
+        this.rights = createList<ProofSupport>();
+        this.demands = 0;
+        this.backing = false;
+    }
+
+    direct(): boolean {
+        return (
+            this.demands === 1 &&
+            !this.conditional &&
+            !this.partial &&
+            !this.backing &&
+            !this.captured &&
+            !this.escapes &&
+            !this.suspended &&
+            rowCount(this.rights) === 0
+        );
+    }
+}
+
+// A local can be initialized and never read. Take its incoming rights
+// from the transfer itself, before a later use could narrow the choice.
+function localLoan(code: Verified, use: Use, states: mut<List<SlotState>>): void {
+    const destination = use.recipient;
+    if (!use.action.same(useTake) || use.access.owned() || !is<Id<Place>>(destination)) {
+        return;
+    }
+    const slot = wholeSlot(code.body, destination);
+    if (slot === null) {
+        return;
+    }
+    const row = code.body.slot(slot);
+    if (!isLocal(row) || row.content.owned()) {
+        return;
+    }
+    for (let i: uint32 = 0; i < use.support.count; i += 1) {
+        const right = code.support(code.at(use.support, i));
+        if (wholeSlot(code.body, right.at) !== null) {
+            appendRow(editRow(states, slot.position).rights, right);
+        }
+    }
+}
+
+// Copy is itself a verified Read, even when the copy later leaves the body.
+// Only a scalar projection severs the connection to an aggregate input.
+// A whole scalar still has to pass the checks on its consumers.
+function scalar(program: Program, slot: Slot): boolean {
+    const kind = program.types.kind(slot.type);
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString);
+}
+
+function observation(program: Program, code: Verified, use: Use): boolean {
+    const site = use.site;
+    if (!is<Id<OperationRow>>(site)) {
+        return false;
+    }
+    if (!code.reached(site)) {
+        return true;
+    }
+    if (!use.action.same(useRead)) {
+        return false;
+    }
+    const op = code.body.row(site).operation;
+    if (is<Copy>(op)) {
+        const result = code.body.slot(op.result);
+        return isTemporary(result) && scalar(program, result);
+    }
+    if (is<Compare>(op)) {
+        const subject = op.subject;
+        return !is<PlainSubject>(subject) || (!subject.same(compareIdentity) && !subject.same(compareExternal));
+    }
+    return is<Compute | Choose>(op);
+}
+
+function detached(program: Program, code: Verified, source: SlotId, input: SlotId): boolean {
+    const value = code.body.slot(source);
+    return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
+}
+
+function storageFacts(
+    program: Program,
+    selected: Facts,
+    number: uint32,
+    points: PointUses,
+    counts: mut<Uint32Vector>,
+): List<SlotState> {
+    const code = selected.bodies.code(program, number);
+    let states = createList<SlotState>();
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const slot = new Id<Slot>(i);
+        const node = selected.loans.nodes.slot(number, slot);
+        let state = new SlotState();
+        state.conditional = code.conditionalAtFinalizer(slot);
+        state.suspended = selected.lifetimes.suspended(node);
+        state.written = selected.loans.changed(node) || selected.loans.replaced(node);
+        appendRow(states, move(state));
+    }
+    for (let i: uint32 = 0; i < code.body.inputs.count; i += 1) {
+        const input = code.body.at(code.body.inputs, i);
+        editRow(states, input.position).readOnlyInput = points.valid;
+    }
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        inspectOperation(code, id, states);
+    }
+    // An arm may acquire an owner that is never replaced. Its end
+    // still tests for presence after the paths join, even for plain storage.
+    for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
+        const release = code.release(new Id<Release>(i));
+        if (is<ByFlag>(release.when)) {
+            const place = points.valid ? points.destination(release.place) : release.place;
+            const slot = wholeSlot(code.body, place);
+            if (slot !== null) {
+                editRow(states, slot.position).conditional = true;
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < code.supportCount(); i += 1) {
+        const right = code.support(new Id<ProofSupport>(i));
+        const at = slotOf(code, right.at);
+        const backing = slotOf(code, right.backing);
+        if (at !== null) {
+            appendRow(editRow(states, at.position).rights, right);
+        }
+        if (backing === null || at === null || at.same(backing)) {
+            continue;
+        }
+        editRow(states, backing.position).backing = true;
+        if (isResult(code.body.slot(at))) {
+            editRow(states, backing.position).escapes = true;
+        }
+    }
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const key = new Id<Use>(i);
+        const use = code.use(key);
+        localLoan(code, use, states);
+        const source = slotOf(code, use.subject);
+        // Include saved selectors and dependent backings in the same demand count.
+        // A later end has a use of its own, even when it runs on a failed exit.
+        if (!use.action.same(usePut) && points.valid) {
+            const needed = points.supporting(key);
+            for (let k: uint32 = 0; k < needed.count(); k += 1) {
+                const slot = needed.at(k);
+                let state: mut<SlotState> = editRow(states, slot.position);
+                state.demands += 1;
+                if (state.readOnlyInput && !observation(program, code, use)) {
+                    // A transfer of an independent scalar field value does
+                    // not transfer its containing input or any loan of it.
+                    state.readOnlyInput = source !== null && detached(program, code, source, slot);
+                }
+            }
+        }
+        if (source === null) {
+            continue;
+        }
+        if (!use.action.same(usePut)) {
+            const count = counts.at(source.position);
+            counts.replace(source.position, count + 1);
+        }
+        const subject = use.subject;
+        if (is<Id<Place>>(subject) && code.body.place(subject).steps.count !== 0) {
+            if (use.action.same(useTake) || use.action.same(useEnd)) {
+                editRow(states, source.position).partial = true;
+            }
+        } else if (use.action.same(useTake) && use.access.owned()) {
+            const slot = code.body.slot(source);
+            if (is<CaptureSlot>(slot.role) && slot.content.owned()) {
+                editRow(states, source.position).takesWholeCapture = true;
+            }
+        }
+    }
+    return move(states);
+}
+
+function inspectOperation(code: Verified, id: OperationId, states: mut<List<SlotState>>): void {
+    const op = code.body.row(id).operation;
+    if (is<Advance>(op)) {
+        if (is<Element>(op.item)) {
+            editRow(states, op.source.position).advance = op.item.at;
+        } else if (is<Scalar>(op.item)) {
+            const tree = code.body.structure();
+            const node = tree.link(id).point.node;
+            if (is<StatementRef>(node)) {
+                const row = rowAt(tree.statements, node.position);
+                if (is<Traversal<Child, Pause, Point>>(row.kind) && is<Scalars>(row.kind.protocol)) {
+                    const index = row.kind.protocol.index;
+                    if (index !== null) {
+                        editRow(states, op.source.position).advance = rowAt(tree.bindings, index.position).slot;
+                    }
+                }
+            }
+        }
+    }
+    if (is<ClosureBuild>(op)) {
+        for (let j: uint32 = 0; j < op.captures.count; j += 1) {
+            const capture = code.body.capture(code.body.at(op.captures, j));
+            const slot = slotOf(code, capture.source);
+            if (slot !== null) {
+                let state: mut<SlotState> = editRow(states, slot.position);
+                // The acquisition already counts a Copy or Move from the source.
+                // Only a capture that keeps a loan needs the original binding.
+                if (!code.body.slot(capture.value).content.owned()) {
+                    state.captured = true;
+                }
+                state.readOnlyInput = false;
+            }
+        }
+    }
+    if (is<Write>(op)) {
+        const target = slotOf(code, op.place);
+        if (target !== null) {
+            let state: mut<SlotState> = editRow(states, target.position);
+            state.written = true;
+            state.readOnlyInput = false;
+            if (state.captured) {
+                state.changed = true;
+            }
+            const starts = code.starts(id);
+            for (let j: uint32 = 0; j < starts.count; j += 1) {
+                const start = code.at(starts, j);
+                if (is<Replace>(code.start(start).site) && is<Conditional>(code.replaced(start))) {
+                    state.conditional = true;
+                }
+            }
+        }
+    }
+    const live = code.live(id);
+    for (let j: uint32 = 0; j < live.count; j += 1) {
+        const place = code.livePlace(code.at(live, j));
+        const slot = slotOf(code, place.place);
+        if (slot !== null) {
+            let state: mut<SlotState> = editRow(states, slot.position);
+            if (place.parts !== null) {
+                state.partial = true;
+            }
+        }
+    }
+}
+
+// Bind the checked slots once. Some homes belong to the verifier and
+// have no source declaration. Keep these after the source bindings.
+export class Homes {
+    readonly slots: Uint32Vector;
+    readonly scopes: Uint32Vector;
+    readonly initial: Initializations;
+    readonly consumers: Uint32Vector;
+    readonly outline: Outline;
+    private states: List<SlotState>;
+    private readonly counters: Uint32Vector;
+    private readonly marks: Uint32Vector;
+    private readonly writes: Uint32Vector;
+    private readonly positions: Uint32Vector;
+
+    constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
+        const code = selected.bodies.code(program, number);
+        const tree = code.body.structure();
+        const count = code.body.slotCount();
+        let slots = new Uint32Vector(count);
+        let positions = zeros(count);
+        let scopes = zeros(code.body.scopeCount());
+        for (let i: uint32 = 0; i < rowCount(tree.scopes); i += 1) {
+            const scope = rowAt(tree.scopes, i);
+            scopes.replace(scope.proof.position, i + 1);
+        }
+        for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
+            const local = rowAt(tree.bindings, i);
+            const slot = local.slot.position;
+            if (positions.at(slot) !== 0 || local.binding.position !== i) {
+                throw new Error("Inconsistent binding index");
+            }
+            slots.append(slot);
+            positions.replace(slot, i + 1);
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (positions.at(i) === 0) {
+                slots.append(i);
+                positions.replace(i, slots.count());
+            }
+        }
+        let counts = zeros(count);
+        let states = storageFacts(program, selected, number, points, counts);
+        let counters = zeros(count);
+        if (code.frameRowCount() !== 0) {
+            for (let i: uint32 = 0; i < rowCount(states); i += 1) {
+                const step = rowAt(states, i).advance;
+                if (step !== null && rowAt(states, i).suspended) {
+                    counters.replace(positions.at(i) - 1, positions.at(step.position));
+                    editRow(states, step.position).suspended = true;
+                    editRow(states, step.position).written = true;
+                }
+            }
+        }
+
+        const initial = new Initializations(code);
+        const immediate = immediateStores(code);
+        const outline = new Outline(code.body);
+        let computed = zeros(code.body.operationCount());
+        let marks = zeros(code.body.slotCount());
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+            const id = new Id<Action>(i);
+            const work = code.action(id).work;
+            if (is<Install>(work)) {
+                const place = code.body.place(work.place);
+                const root = place.root;
+                const separate = initial.owner(id) === null;
+                if (place.steps.count === 0 && is<Id<Slot>>(root)) {
+                    // A direct initialization runs at its producer. It has no
+                    // separate installation to supply a temporary to cleanup.
+                    if (separate) {
+                        marks.replace(root.position, supplied);
+                    }
+                } else {
+                    requirePlace(code, marks, points.destination(work.place));
+                }
+                const value = work.value;
+                if (is<Id<Slot>>(value) && separate) {
+                    const state = rowAt(states, value.position);
+                    if (
+                        points.valid &&
+                        counts.at(value.position) === 1 &&
+                        !state.suspended &&
+                        !state.backing &&
+                        !state.captured &&
+                        isTemporary(code.body.slot(value)) &&
+                        (internalValue(code, points, makers, work.write, value) ||
+                            (immediate.at(work.write.position) === 1 &&
+                                state.direct() &&
+                                directStore(code, points, outline, makers.source(value), work.write)))
+                    ) {
+                        computed.replace(work.write.position, 1);
+                    } else {
+                        requireSlot(marks, value);
+                    }
+                }
+            } else if (is<RunEnd>(work)) {
+                requirePlace(code, marks, points.destination(code.release(work.step).place));
+            } else {
+                requireSlot(marks, endedSlot(code, id));
+            }
+        }
+        supplies(code, counts, states, marks);
+        this.slots = move(slots);
+        this.positions = move(positions);
+        this.scopes = move(scopes);
+        this.consumers = move(counts);
+        this.states = move(states);
+        this.counters = move(counters);
+        this.initial = move(initial);
+        this.outline = move(outline);
+        this.writes = move(computed);
+        this.marks = move(marks);
+    }
+
+    transferred(this: mut<Homes>, transfers: Transfers): void {
+        const code: borrow<Verified> = transfers.code;
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            if (!transfers.moves(id)) {
+                continue;
+            }
+            const op = code.body.row(id).operation;
+            if (is<Copy>(op)) {
+                const place = code.body.place(op.place);
+                const root = place.root;
+                if (is<Id<Slot>>(root)) {
+                    let state: mut<SlotState> = editRow(this.states, root.position);
+                    state.readOnlyInput = false;
+                    if (place.steps.count !== 0) {
+                        state.partial = true;
+                    }
+                }
+            }
+        }
+    }
+
+    localInput(program: Program, selected: Facts, code: Verified, source: OperationId, site: OperationId): boolean {
+        const copy = code.body.row(source).operation;
+        const call = code.body.row(site).operation;
+        if (!is<Copy>(copy) || !is<Call>(call)) {
+            return false;
+        }
+        const root = code.body.place(copy.place).root;
+        const target = call.target;
+        if (!is<Id<Slot>>(root) || !is<Id<InstanceKey>>(target)) {
+            return false;
+        }
+        if (is<CaptureSlot>(code.body.slot(root).role) || this.state(root).captured) {
+            return false;
+        }
+        const form = selected.bodies.form(program, selected.bodies.instance(target));
+        const signature = program.instance(target).signature;
+        return (
+            !form.waits &&
+            !form.yields &&
+            signature.content.local().value() &&
+            !selected.contents.containsLoan(signature.result)
+        );
+    }
+
+    lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {
+        const use = code.use(key);
+        const site = use.site;
+        if (!is<Id<OperationRow>>(site) || use.until.count !== 0) {
+            return false;
+        }
+        let block = this.outline.spot(site).block;
+        while (block !== 0) {
+            const parent = new Id<OperationRow>(this.outline.owner(block) - 1);
+            if (is<Loop>(code.body.row(parent).operation)) {
+                return false;
+            }
+            block = this.outline.spot(parent).block;
+        }
+        const support = points.supporting(key);
+        for (let i: uint32 = 0; i < support.count(); i += 1) {
+            const slot = support.at(i);
+            const state = this.state(slot);
+            if (state.demands !== 1 || state.suspended || state.captured || state.escapes || state.partial) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    state(slot: SlotId): borrow<SlotState, this> {
+        return rowAt(this.states, slot.position);
+    }
+
+    required(position: uint32): boolean {
+        return this.marks.at(position) === needed;
+    }
+
+    supplied(slot: SlotId): boolean {
+        return this.marks.at(slot.position) === supplied;
+    }
+
+    computed(write: OperationId): boolean {
+        return this.writes.at(write.position) !== 0;
+    }
+
+    binding(owner: BodyStamp, slot: SlotId): BindingRef {
+        return new BindingRef(owner, this.positions.at(slot.position) - 1);
+    }
+
+    scope(owner: BodyStamp, slot: Slot): ScopeRef {
+        const position = this.scopes.at(slot.scope.position);
+        if (position === 0) {
+            throw new Error("An observation has no enclosing scope");
+        }
+        return new ScopeRef(owner, position - 1);
+    }
+
+    progress(source: BindingRef): BindingRef | null {
+        const counter = this.counters.at(source.position);
+        return counter === 0 ? null : new BindingRef(source.owner, counter - 1);
+    }
+}

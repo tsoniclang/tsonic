@@ -6,7 +6,13 @@ namespace Tsonic.Runtime;
 internal sealed partial class Fault : Exception
 {
     internal readonly record struct Site(uint Body, uint Operation, string Path, uint Line, uint Column);
-    internal Site? Origin { get; private init; }
+    internal Site? Origin { get; private set; }
+
+    internal Fault AtThrow(uint site)
+    {
+        Origin ??= M0.CheckSite(site);
+        return this;
+    }
     private readonly Text message;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]

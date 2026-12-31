@@ -2,9 +2,18 @@
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Excludes: Typing its syntax
+ * Retire the separate operators pass. Resolve each reachable requirement once through
+ * Projection.method. Intern an instance for a method or retain the selected primitive or dispatch
+ * slot directly. Keep copy handling and the ordinary relocation of module constants. Text has no
+ * numeric observation for the bounds pass.
+ * Project observed uses before demand and before grouping calls by target. Equal completed
+ * applications share the existing canonical key. Different live arguments at two occurrences
+ * of the same open target can require different bodies. Relocate each such occurrence separately.
+ * No evidence identity belongs in an application key. Never demand an instance for a discarded arm.
  */
 
 import { design } from "../../design.js";
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Projected } from "./pending.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Table } from "../../base/identity/table.js";
@@ -37,7 +46,11 @@ export class Shared {
 }
 
 export class Expansion {
-    constructor(template: Template, shared: Shared, site: Span) {
+    /**
+     * [lld] Borrow the project source for the duration of this expansion, including a reach-only trial.
+     * Never copy or reset the counter in a nested request or when a trial fails.
+     */
+    constructor(template: Template, shared: Shared, site: Span, stamps: mut<BodyStamps>) {
         design();
     }
 
@@ -45,6 +58,7 @@ export class Expansion {
         design();
     }
 
+    /** [lld] Select the surviving part with the same project stamps before demanding layouts and witnesses. */
     reach(
         this: mut<Expansion>,
         headers: mut<Headers>,
@@ -55,6 +69,13 @@ export class Expansion {
         design();
     }
 
+    /**
+     * [lld] After supplying constants and evidence, begin the map separately for the principal body and each
+     * reached closure. Pass part.code(i) and the same stamp source to substitute each time, even for an identity
+     * type map. Keep the callee's origins, return and pause destinations in that body. The caller keeps its
+     * handoff and surrounding destinations. A native inline hint creates no copy. Repeating this build creates
+     * disjoint local identities even when the same template, types and origins are chosen.
+     */
     build(
         this: mut<Expansion>,
         headers: mut<Headers>,

@@ -18,7 +18,7 @@ import { ExecutorInputs } from "../../src/printer/runtime/executor.js";
 import { Tree } from "../../src/tree/tree.js";
 import { MachineUnit } from "../../src/tree/expression.js";
 import { Indexed, listAction, sliceAction } from "../../src/printer/indexed.js";
-import { Runtime, requireMachine } from "../../src/runtime/catalog.js";
+import { Runtime, requireMachine } from "../../src/tree/catalog.js";
 import { indexedMethod, machineMethod } from "../../src/selection/machine.js";
 import { runtimeFiles } from "../../src/runtime/files.js";
 import { messages } from "../../src/project/messages.js";
@@ -120,9 +120,9 @@ function checkStorage(runtime: string): void {
     set.add(runtime, true);
     const names = new Spellings(set.spellings, "System.Threading.Tasks");
     for (const name of ["Task", "ValueTask", "TaskCompletionSource"]) {
-        storageFacts(head(set.rows[0], "System.Threading.Tasks." + name + "\u00601", names), "pending", 1);
+        storageFacts(head(set.rows[0], "System.Threading.Tasks." + name + "\u00601", names, ""), "pending", 1);
     }
-    storageFacts(head(set.rows[0], "System.Tuple\u00602", names), "stored", 2);
+    storageFacts(head(set.rows[0], "System.Tuple\u00602", names, ""), "stored", 2);
 }
 
 function checkShapes(): void {
@@ -164,8 +164,12 @@ export function fixtureProgram(runtime: string): string {
         if (is<ListAction | SliceAction>(op)) {
             used.collections = true;
             let layout = new Indexed();
-            layout.absence = "default(int?)";
             const method = indexedMethod(op);
+            if (method.name === "Pop") {
+                // The writer gives a removed last element as an OptionalElement and not as a call.
+                calls.push("(arg0.Count() > 0U ? arg0.RemoveKnown(arg0.Count() - 1U) : default(int?))");
+                continue;
+            }
             calls.push(
                 is<ListAction>(op)
                     ? listAction(method, layout, names, `${i}U`)

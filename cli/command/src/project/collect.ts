@@ -41,7 +41,7 @@ import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
 import type { Plan, WrapperImport } from "./plan";
-import { Library, Question, SourceType, Use } from "./question";
+import { Question, SourceType, Use } from "./question";
 
 export class Collecting {
     project: SourceProject;
@@ -51,7 +51,6 @@ export class Collecting {
     omissions: Map<string, string[]>;
     // The modules that the project has, and the packages with their ambient modules.
     private added: Set<string>;
-    private opened: Set<uint32>;
     private types: Map<string, SourceType>;
 
     constructor(application: boolean, libraries: owned<Libraries>, findings: uint32) {
@@ -61,7 +60,6 @@ export class Collecting {
         this.coverage = new Coverage();
         this.omissions = new Map<string, string[]>();
         this.added = new Set<string>();
-        this.opened = new Set<uint32>();
         this.types = new Map<string, SourceType>();
     }
 
@@ -161,6 +159,7 @@ export class Collecting {
         const linux = plan.linux;
         nativeEnding(this.project, target.sourceEnding());
         nativeSlots(this.project, target.slots());
+        let typed = false;
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
             if (wanted.state === "stopped") {
@@ -178,6 +177,16 @@ export class Collecting {
             }
             if (!this.findings.none()) {
                 return;
+            }
+            // Only the description of a native module can name a source type. Its module can ask for others.
+            if (!typed && rowCount(wanted.rows) !== 0) {
+                typed = true;
+                for (let i: uint32 = 0; i < plan.imports.len() && this.findings.none(); i += 1) {
+                    if (!plan.imports[i].driver) {
+                        this.wrapperImport(plan.imports[i], target);
+                    }
+                }
+                continue;
             }
             if (linux === null) {
                 this.describe(wanted.rows, target, plan.build);
@@ -411,9 +420,10 @@ export class Collecting {
 
     // Register the package profile once, before discovery of its first module.
     private open(this: mut<Collecting>, owner: uint32, instance: string): void {
-        if (!this.opened.insert(owner)) {
+        if (this.libraries.packages[owner].profileOpened) {
             return;
         }
+        this.libraries.packages[owner].profileOpened = true;
         const settings: borrow<Settings> = this.libraries.packages[owner].settings;
         const span = settings.uses.profile.list;
         if (span !== null) {
@@ -459,16 +469,7 @@ export class Collecting {
             );
         }
         const members = listOf(spelledMembers(this.project));
-        let libraries: Library[] = [];
-        for (let i: uint32 = 1; i < this.libraries.packages.len(); i += 1) {
-            if (!this.opened.contains(i)) {
-                continue;
-            }
-            const source: borrow<Package> = this.libraries.packages[i];
-            libraries.push(new Library(source.folder, source.instance));
-        }
-        const root: borrow<Package> = this.libraries.packages[0];
-        const question = new Question(root, build, this.types, move(uses), move(members), move(libraries));
+        const question = new Question(this.libraries.packages, build, this.types, move(uses), move(members));
         const replies = asked(this.project, question, target, this.findings);
         if (!this.findings.none()) {
             return;

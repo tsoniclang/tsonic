@@ -15,7 +15,9 @@ const service = slot<Service>(executor, startService);
 The example calls belong in function bodies. The selectors are empty
 value-class constants. Select by nominal type. A number or string cannot
 select a lifetime. The slot overloads in common:threads choose a reservation in
-platform:loop. The checked type key comes from typeid. The process
+platform:loop. The reserve overload derives the checked key from typeid
+of the complete allocation type. No public numeric key can select a
+different payload. The process
 overload stores an Arc, the thread and executor overloads store an Rc.
 The platform sees allocation identities and retirement actions. Only
 the caller of the common overload runs the factory.
@@ -38,12 +40,19 @@ Once shutdown starts admit no new initializer. Finish pending calls and
 release thread and executor shares in reverse publication order. Ordinary shares
 can outlive the registry. Never substitute one lifetime for a missing one.
 
+`current<T>(executor)` in threads/slot returns the live share of the
+executor or null. It reserves the key, reads the entry and releases the
+reservation without a publication, so it creates no state and no
+retirement. Only common code uses it: the driver asks for the event
+registry and the exit status at every end of a program.
+
 | Use | Scope and reason |
 | --- | --- |
 | Rust process MaskLock, process/signals Slot list and os MachHost | process. Threads share the mask, signal installation and host port. |
 | Rust, Mojo and C# process/native TerminalState | executor. Each owner holds its own lease on the service. |
 | executor/loop Loop and executor/broker Broker | executor. Tickets, interests and continuations belong to a single driver. |
-| events/program Owner, console/program ConsoleState, stream/marks Defaults | executor. The owner registry, console groups and high water defaults retire together. |
+| console/program ConsoleState | process. All threads write to one terminal and share its groups, counters and timers. |
+| events/program Owner, stream/marks Defaults | executor. The owner registry and high water defaults retire together. |
 | performance/clock Origin, performance/timeline Timeline, random Samples | executor. Clock baseline, observer deliveries and the sample cache follow the loop. |
 | network/agent Manager, pool Fetch, settings Defaults, socket Ids | executor. Socket ownership, limits, defaults and ids cannot alias another loop. |
 | network/dns/resolver Order and ResolverState | executor. Share ordering and resolver defaults within one instance. |

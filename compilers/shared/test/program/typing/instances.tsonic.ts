@@ -1,6 +1,7 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+
 import {
     Call,
     EvaluationTarget,
@@ -22,7 +23,7 @@ import { move, type uint32 } from "../../../src/platform/core.js";
 import { settled } from "../../../src/program/types/declarations.js";
 import { kindInt32, kindString } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
-import { noArguments, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import { noArguments, Quotes, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
 export function identities(): boolean {
     let types = new Types();
@@ -56,13 +57,16 @@ export function identities(): boolean {
     keys.intern(new InstanceKey(first, null, a.actuals, null));
     keys.intern(new InstanceKey(first, integer, noArguments, null));
     keys.intern(new InstanceKey(first, integer, c.actuals, null));
-    // The place of an arrow makes a key of its own.
-    const place = new Id<Node>(3);
+    // The complete quotation group determines identity. Source offsets do not.
+    const place = new Quotes(3, 1, 0);
     const quoted = keys.intern(new InstanceKey(first, integer, a.actuals, place));
-    if (quoted.same(selected) || !keys.intern(new InstanceKey(first, integer, b.actuals, place)).same(quoted)) {
+    if (
+        quoted.same(selected) ||
+        !keys.intern(new InstanceKey(first, integer, b.actuals, new Quotes(3, 1, 12))).same(quoted)
+    ) {
         return false;
     }
-    if (keys.intern(new InstanceKey(first, integer, a.actuals, new Id<Node>(4))).same(quoted)) {
+    if (keys.intern(new InstanceKey(first, integer, a.actuals, new Quotes(4, 1, 0))).same(quoted)) {
         return false;
     }
     if (keys.count() !== 8 || keys.at(5).actuals.domain !== c.domain) {
@@ -74,17 +78,18 @@ export function identities(): boolean {
 
 // Whether a body with this one call can be a closed body of the program, or one that runs while the compiler runs.
 function closes(target: Target, early: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const node = new Id<Node>(0);
     let operations = new IdList<OperationRow>();
     operations.append(
-        rows.operations.add(
+        proofOperation(
+            rows,
             new OperationRow(new Origin(node, roleWritten), new Call(null, target, new Run<Taken, BodyPool>(0, 0))),
         ),
     );
     const root = rows.block(operations);
     const none = new Run<Slot, BodyPool>(0, 0);
-    const body = new Body(move(rows), none, none, null, root);
+    const body = proofBody(move(rows), none, none, null, root);
     try {
         settled(body, early);
     } catch (error) {
@@ -114,11 +119,11 @@ export function open(): uint32 {
     const asked = new EvaluationTarget(node, false);
     const body = new Id<InstanceKey>(0);
     let digits: uint32 = both(body);
-    digits = digits * 10 + both(new ValueTarget(value, null, false));
-    digits = digits * 10 + both(new ValueTarget(value, body, false));
+    digits = digits * 10 + both(new ValueTarget(value, null, readPassing));
+    digits = digits * 10 + both(new ValueTarget(value, body, readPassing));
     digits = digits * 10 + both(made);
-    digits = digits * 10 + both(new ValueTarget(value, made, false));
+    digits = digits * 10 + both(new ValueTarget(value, made, readPassing));
     digits = digits * 10 + both(asked);
-    digits = digits * 10 + both(new ValueTarget(value, asked, false));
+    digits = digits * 10 + both(new ValueTarget(value, asked, readPassing));
     return digits * 10 + both(new RequirementTarget(integer, new Id<Declaration>(0), noArguments, node, integer));
 }

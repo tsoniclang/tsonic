@@ -1,3 +1,5 @@
+import { BodyStamps, Point } from "../../../src/core/bodies/structure.js";
+import { TicketTree, record } from "./ticket/tree.tsonic.js";
 import { validateBody } from "../../../src/verify/checks/coverage.js";
 import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
 import { Arena } from "../../../src/base/identity/arena.js";
@@ -74,7 +76,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../../sr
 import { createList } from "../../../src/platform/list.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { External, Overload } from "../../../src/program/rows/boundary.js";
-import type { Program, ProgramRows } from "../../../src/program/rows/program.js";
+import { Assembly, type Program, type ProgramRows } from "../../../src/program/rows/program.js";
 import {
     ExternalRules,
     Failures,
@@ -90,9 +92,10 @@ import { categoryOwner } from "../../../src/source/facts.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindInt32, kindNominal, kindSequence } from "../../../src/types/domains/domains.js";
+import { declaredStep } from "../../../src/types/domains/steps.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { mutablePassing, ownedPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { addRun, ticketBody, ticketFacts, ticketImports, ticketSites, TicketTypes } from "./ticket.tsonic.js";
+import { addRun, makeBody, makeFacts, ticketImports, ticketSites, TicketTypes } from "./ticket.tsonic.js";
 
 // The hook calls endTicket(): Sequence<int32> synchronously. No error can
 // escape that call. It is the release of the unstarted sequence that fails.
@@ -168,8 +171,8 @@ function boundary(f: mut<Facts>, row: Start, answer: Answer, work: ActionId | nu
     return id;
 }
 
-function hookBody(t: TicketTypes, sequence: TypeId): Body {
-    let rows = new BodyRows();
+function hookBody(stamps: mut<BodyStamps>, t: TicketTypes, sequence: TypeId): Body {
+    let rows = new BodyRows(stamps.next());
     const root = rows.scopes.add(new ScopeMark());
     rows.slots.add(new Slot(new InputSlot(0), t.ticket, mutablePassing, null, root));
     rows.slots.add(new Slot(temporarySlot, sequence, ownedPassing, null, root));
@@ -177,7 +180,13 @@ function hookBody(t: TicketTypes, sequence: TypeId): Body {
     rows.places.add(new Place(slot(1), new Run<Step, BodyPool>(0, 0), sequence));
     const invoke = new Call(slot(1), new Id<ExternalKey>(4), new Run<Taken, BodyPool>(0, 0));
     let block = new IdList<OperationRow>();
-    block.append(rows.operations.add(new OperationRow(site(19), invoke)));
+    let tree = new TicketTree(rows.owner);
+    const scope = tree.scope(null);
+    const call = tree.call(site(19), new Id<ExternalKey>(4), sequence, false);
+    const drop = tree.use(site(19), call, false);
+    const entry = tree.sequence(site(17), scope, drop, null);
+    block.append(record(rows, new OperationRow(site(19), invoke), new Point(call, 1)));
+    move(tree).seal(rows, entry);
     const operations = rows.block(block);
     const receiver = rows.pool.single(slot(0));
     let body = new Body(move(rows), receiver, new Run<Slot, BodyPool>(0, 0), null, operations);
@@ -198,7 +207,13 @@ function heldRows(types: mut<Types>, t: TicketTypes, damaged: boolean): ProgramR
     rows.addEvidence(ticket, false, false);
     rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     const field = rows.fields.add(
-        new Field(new FieldDeclaration(site(21), false, false), "ticket", ticket, ownedPassing),
+        new Field(
+            new FieldDeclaration(site(21), false, false),
+            declaredStep(new Id<Declaration>(2)),
+            "ticket",
+            ticket,
+            ownedPassing,
+        ),
     );
     const form = damaged
         ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "HeldTicket")
@@ -217,11 +232,12 @@ export function closeAnswer(damaged: boolean): boolean {
     const t = new TicketTypes(types);
     let rows = heldRows(types, t, false);
     const sequence = external(types, rows);
-    return validateBody(hookCode(t, sequence, damaged), null);
+    let stamps = new BodyStamps();
+    return validateBody(hookCode(stamps, t, sequence, damaged), null);
 }
 
-function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified {
-    const body = hookBody(t, sequence);
+function hookCode(stamps: mut<BodyStamps>, t: TicketTypes, sequence: TypeId, damaged: boolean): Verified {
+    const body = hookBody(stamps, t, sequence);
     let f = new Facts(releaseFailureOnly);
     f.blocks = blockOccurrences(body);
     const enter = path(f, new Route(new Normal(), null, new First(new Id<Block>(0))));
@@ -259,7 +275,7 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     return new Verified(move(body), move(f));
 }
 
-function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: TypeId, name: string): void {
+function hook(stamps: mut<BodyStamps>, types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: TypeId): void {
     const receiver = rows.inputs.add(new Input(t.ticket, mutablePassing));
     const signature = new CallSignature(
         rows.pool.single(receiver),
@@ -269,8 +285,10 @@ function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: Ty
         types.ownedBinding(),
     );
     const application = new Application(t.ticket, new Run<TypeRow, ProgramPool>(0, 0));
-    const source = new Definition(site(17), new Id<ModuleKey>(0), name);
-    rows.instances.append(new Instance(source, application, ordinaryForm, signature, hookCode(t, sequence, false)));
+    const source = new Definition(site(17), new Id<ModuleKey>(0), "drop");
+    rows.instances.append(
+        new Instance(source, application, ordinaryForm, signature, hookCode(stamps, t, sequence, false)),
+    );
 }
 
 // D used to be shared. Its ordinary failure now transfers e to the caller,
@@ -283,27 +301,18 @@ function splitEnd(f: mut<Facts>): ActionId {
     const close = f.actions.add(new Action(rootScope(), d.work, null, duringClose, d.changes));
     const end = use(f, close, useEnd, new Id<Place>(0));
     f.actionUses.append(end);
-    let starts = new Arena<Start>();
-    for (let i: uint32 = 0; i < f.starts.count(); i += 1) {
-        const id = new Id<Start>(i);
-        const row: Start = f.starts.at(id);
-        const from = row.site;
-        if (is<FailedEnd>(from) && from.action.same(ordinary)) {
-            const action = row.closing === null ? ordinary : close;
-            starts.add(new Start(new FailedEnd(action), row.waiting, row.closing));
-            f.answers.exchange(id, row.closing === null ? fail : duringClose);
-            const rest = f.exits.add(new ScopeExit(rootScope(), id, null, null));
-            f.spans.exchange(id, f.pool.single(rest));
-        } else {
-            starts.add(row);
-        }
-    }
-    f.starts = move(starts);
+    const closing = f.waiting.at(new Id<Waiting>(2)).closing;
+    const enter = f.pool.at(f.boundaries.at(rootScope()), 0);
+    let starts = new IdList<Start>();
+    starts.append(enter);
+    starts.append(boundary(f, new Start(new FailedEnd(ordinary), null, null), fail, null));
+    starts.append(boundary(f, new Start(new FailedEnd(close), null, closing), duringClose, null));
+    f.boundaries.exchange(rootScope(), f.pool.run(starts));
     return close;
 }
 
-function failingFacts(): Facts {
-    let f = ticketFacts();
+function failingFacts(body: Body, t: TicketTypes): Facts {
+    let f = makeFacts(body, t, "");
     const close = splitEnd(f);
     let routes = new Arena<Route>();
     for (let i: uint32 = 0; i < f.routes.count(); i += 1) {
@@ -328,23 +337,37 @@ function failingFacts(): Facts {
     return move(f);
 }
 
-function candidate(damaged: boolean): Program {
+function candidate(stamps: mut<BodyStamps>, damaged: boolean): Program {
     let types = new Types();
     const t = new TicketTypes(types);
     let rows = heldRows(types, t, damaged);
     const sequence = external(types, rows);
-    const code = new Verified(ticketBody(), failingFacts());
+    const body = makeBody(stamps, t, "");
+    const facts = failingFacts(body, t);
+    const code = new Verified(move(body), move(facts));
     addRun(types, t, rows, move(code));
-    hook(types, rows, t, sequence, "drop");
-    return ticketSites(move(types), move(rows));
+    hook(stamps, types, rows, t, sequence);
+    return ticketSites(stamps, move(types), move(rows));
 }
 
 export function acceptsExternalHook(): boolean {
-    return validateProgram(candidate(true));
+    let stamps = new BodyStamps();
+    return validateProgram(candidate(stamps, true));
+}
+
+export function failingTicketAssembly(): Assembly {
+    let stamps = new BodyStamps();
+    const program = failingTicketProject(stamps);
+    return new Assembly(move(program), move(stamps));
 }
 
 export function failingTicketProgram(): Program {
-    const program = candidate(false);
+    let stamps = new BodyStamps();
+    return failingTicketProject(stamps);
+}
+
+export function failingTicketProject(stamps: mut<BodyStamps>): Program {
+    const program = candidate(stamps, false);
     if (!validateProgram(program)) {
         throw new Error("Invalid failing Ticket program");
     }

@@ -1,3 +1,4 @@
+import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { issueLOOP03 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -99,7 +100,7 @@ export class Visited implements ImplicitlyCopyable {
         }
         // The storage of a temporary lives as long as the loop.
         const grant = stepped ? Grant.binding(ownedPassing, value.type) : Grant.argument(readPassing, value.type, null);
-        if (!grant.accepts(context, rows, value, reports)) {
+        if (!grant.accepts(context, rows, id, reports)) {
             return null;
         }
         if (!stepped && !text && first === null) {
@@ -175,11 +176,13 @@ export function relayed(
     const type = modifier.waits() && other ? value.type : own;
     if (
         is<Faulty>(value.meaning) ||
-        !Grant.binding(ownedPassing, type).accepts(context, rows, value, reports) ||
+        !Grant.binding(ownedPassing, type).accepts(context, rows, id, reports) ||
         !Destination.value(type, annotation).fits(context, rows, value.node, value, reports) ||
         !settled(context, rows, id, reports)
     ) {
         return null;
     }
-    return new Relaying(id, element);
+    const site = context.bindings.syntax().span(value.node);
+    const copy = supportsCopy(context.headers.types(), context.declared(element), implicitCopy, reports, site);
+    return reports.stopped() ? null : new Relaying(id, element, copy);
 }

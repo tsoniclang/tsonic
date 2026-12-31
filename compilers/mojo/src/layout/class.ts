@@ -6,12 +6,24 @@ import { type borrow, Error, type uint32 } from "@platform/core";
 import { startsAt } from "@platform/strings";
 import { concat } from "../platform/format.js";
 import type { Program } from "@program/rows/program";
-import { kindRecord } from "@types/domains/domains";
+import { kindNominal, kindRecord } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "./union.js";
 
 export function rawPointer(layout: ClassLayout | null): boolean {
     return layout !== null && rolePointer.same(layout.form.runtime);
+}
+
+// The values of an imported class compare as handles.
+export function nativeHandle(program: Program, id: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = program.classLayout(id);
+    return program.types.kind(id).same(kindNominal) && layout !== null && layout.form.external !== null;
+}
+
+// Two values of the class are the same only as objects.
+export function identity(program: Program, id: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = program.classLayout(id);
+    return layout !== null && layout.form.reference;
 }
 
 // The fields of a class or a record, in the order of the struct.

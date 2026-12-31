@@ -29,11 +29,11 @@ function accepted(text, count, native) {
     assert.equal(result.issue, null);
     assert.equal(result.limit, null);
     assert.deepEqual(result.diagnostics, []);
-    assert.ok(result.program);
+    assert.ok(result.assembly?.program);
     if (count !== null) {
-        assert.equal(api.instanceCount(result.program), count);
+        assert.equal(api.instanceCount(result.assembly?.program), count);
     }
-    return result.program;
+    return result.assembly?.program;
 }
 
 test("the checked body publishes closed scalar and error actions with their own failure edges", () => {
@@ -62,7 +62,7 @@ test("checked list calls, slice rights and whole replacement reach the writer", 
             "(x:mut<int32[]>):void{let [left,right]:mut<Slice<int32>>=x.split(x.len()/2);left[0]=right[0];}",
             "LenSplitLenLen",
         ],
-        ["(x:int32[]):int32[]{return [...x, 3];}", "PartAppendPush"],
+        ["(x:int32[]):int32[]{return [...x, 3];}", "AppendPush"],
         ["():int32[]{let x:int32[]=[1];return [...move(x), 3];}", "AppendOwnedPush"],
         ["(x:int32[3]):uint32{return x.len();}", "Len"],
     ]) {
@@ -145,7 +145,7 @@ test("storage checks the raw gate, both block grants, element type, and loan dur
         const result = check(carriers + "export function run" + source);
         assert.equal(result.issue, null);
         assert.equal(result.limit, null);
-        assert.equal(result.program, null, source);
+        assert.equal(result.assembly, null, source);
         assert.ok(
             result.diagnostics.some(d => d.code.startsWith(code)),
             source + JSON.stringify(result.diagnostics),
@@ -207,7 +207,7 @@ test("a cell retains completion duties while raw insertion refuses them, also af
         const result = check(prefix + source);
         assert.equal(result.issue, null);
         assert.equal(result.limit, null);
-        assert.equal(result.program, null, source);
+        assert.equal(result.assembly, null, source);
         assert.ok(
             result.diagnostics.some(d => d.code === "FINISH02"),
             source + JSON.stringify(result.diagnostics),
@@ -220,7 +220,7 @@ test("superseded member spellings are absent on lists", () => {
         const result = check("export function run(xs:mut<int32[]>):void{" + body + "}");
         assert.equal(result.issue, null);
         assert.equal(result.limit, null);
-        assert.ok(result.diagnostics.length > 0 && result.program === null, body);
+        assert.ok(result.diagnostics.length > 0 && result.assembly === null, body);
     }
 });
 
@@ -253,7 +253,7 @@ function refused(text, code, marked, member) {
         result.diagnostics.map(d => [d.code, d.site.start, d.site.end]),
         [[code, start, start + marked.length]],
     );
-    assert.equal(result.program, null);
+    assert.equal(result.assembly, null);
     if (member) {
         const row = result.diagnostics[0];
         assert.equal(row.actualSource ?? row.reason, member);
@@ -395,18 +395,20 @@ test("a literal must fit every member and is stored with the selected width", ()
     refused(source.replace("127", "128"), "CALL03", "pick(x,128)", "K = int8");
 });
 
-test("a scalar bound excludes a union value and a singleton declaration", () => {
+test("scalar alternatives exclude a stored union and a singleton requires equality", () => {
     refused(
         family + generic + "export function run(x:boolean|string):void{forward<boolean|string>(x);}",
         "BOUND01",
         "boolean|string",
     );
-    refused("function f<K extends boolean>(x:K):void{} export function run():void{}", "KIND01", "boolean");
-    refused(
-        "type One = int32 | int32; function f<K extends One>(x:K):void{} export function run():void{}",
-        "KIND01",
-        "One",
-    );
+    for (const [declaration, bound, value] of [
+        ["", "boolean", "true"],
+        ["type One = int32 | int32; ", "One", "1"],
+    ]) {
+        const head = declaration + "function f<K extends " + bound + ">(x:K):void{} ";
+        accepted(head + "export function run():void{f<" + bound + ">(" + value + ");}", 2);
+        refused(head + 'export function run():void{f<string>("x");}', "BOUND01", "string");
+    }
 });
 
 test("the same rule for an overloaded method keeps its receiver", () => {

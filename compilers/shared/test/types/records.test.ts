@@ -3,6 +3,7 @@ import {
     Counter,
     explicitCopy,
     implicitCopy,
+    kindAbsence,
     kindBoolean,
     kindList,
     kindInt32,
@@ -97,7 +98,7 @@ test("a record can be copied as all its fields can", () => {
         number = types.primitive(kindInt32),
         text = types.primitive(kindString);
     const owner = new DeclarationId(0);
-    types.bounds.declareTransfer(owner, null, explicitCopy.grant);
+    types.bounds.declareTransfer(owner, explicitCopy.grant);
     const handle = types.nominal(owner, listOf(), kindNominal),
         list = types.library(kindList, listOf(number));
     const plain = recordOf(types, ["a", number], ["b", text]);
@@ -257,5 +258,32 @@ test("a map of origins names the fields of the record", () => {
             reports.rejection(syntax).diagnostics.some(row => row.code === "ORIGIN01" && row.site.start === name),
             map,
         );
+    }
+});
+
+test("a union names the same union without null, and only if the program has that type", () => {
+    const types = new Types();
+    const number = types.primitive(kindInt32),
+        text = types.primitive(kindString),
+        flag = types.primitive(kindBoolean),
+        absent = types.primitive(kindAbsence);
+    const union = (...members: TypeId[]): TypeId => {
+        const type = types.union(listOf(...members), reports, site);
+        assert.ok(type);
+        return type;
+    };
+    const wide = union(number, text, absent);
+    const other = union(number, flag, absent);
+    const count = types.count();
+    assert.equal(types.withoutAbsence(wide).position, wide.position);
+    assert.equal(types.count(), count, "The question adds no type");
+    const present = union(text, number);
+    assert.equal(types.withoutAbsence(wide).position, present.position);
+    assert.equal(types.withoutAbsence(present).position, present.position);
+    assert.equal(types.withoutAbsence(other).position, other.position);
+    // The payload of an optional value is no union.
+    const optional = union(number, absent);
+    for (const type of [optional, number, absent]) {
+        assert.equal(types.withoutAbsence(type).position, type.position);
     }
 });

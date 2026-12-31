@@ -7,6 +7,68 @@ gpu, including the Tsonic programs that exercise them. The shared language
 defines name resolution and character operations. The module and external contracts define
 module selection and the evidence a native reader must supply.
 
+## Generic inputs and public names
+
+The [generic contract](../../../compilers/shared/design/hld/generics.md)
+requires two library changes.
+
+### Arithmetic interfaces
+
+The source of these definitions is the ordinary library part of
+`lang:capabilities`. The shared language module supplies them so that
+a project with no common prelude can import the same declarations.
+`lang:all` re-exports their identities. Do not place shadow copies in
+`common:prelude` or give these spellings compiler roles.
+
+```ts
+import { operators } from "lang:arithmetic";
+export interface Add<R = this, out Out = this> {
+    [operators.add](left: this, right: R): Out;
+}
+export interface Subtract<R = this, out Out = this> {
+    [operators.subtract](left: this, right: R): Out;
+}
+export interface Multiply<R = this, out Out = this> {
+    [operators.multiply](left: this, right: R): Out;
+}
+export interface Divide<R = this, out Out = this> {
+    [operators.divide](left: this, right: R): Out;
+}
+export interface Remainder<R = this, out Out = this> {
+    [operators.remainder](left: this, right: R): Out;
+}
+```
+
+Both defaults refer to the subject. `Multiply<int32>` fixes the second
+operand and leaves the result equal to the subject. Only the public slot
+determines the result. The five existing common interfaces Allocator,
+Observer, Upload, Monitor and Address have named requirements and retain
+their existing declarations.
+
+### Removing null
+
+Define the alias once in `libs/common/src/nullable.ts`.
+
+```ts
+import { NonNull } from "lang:capabilities";
+class Cell<T> {}
+export type WithoutNull<X> = Cell<X> extends Cell<(infer T extends NonNull) | null> ? T : X;
+```
+
+Add `export type { WithoutNull } from "./nullable"` to `src/prelude.ts`.
+The private nominal head makes the argument a stored type pattern. No
+program constructs a Cell. The residual must exclude null and reconstruct
+the original union. Thus `WithoutNull<int32 | string | null>` is
+`int32 | string`, `WithoutNull<null>` is `never` and `WithoutNull<int32>`
+is `int32`. An unresolved input stays deferred.
+
+Use this alias whenever common or a module derives a type by removing null
+from another type. The present sources declare optional inputs, stored
+values and callback results with `| null`. They have no existing generic
+null-removal alias or conditional to replace. Keep those optional values,
+run-time checks and API contracts intact. Check the alias with the actual
+prelude and from an explicitly importing module.
+
 ## Source and target selection
 
 Use the implicit `lang:defaults` of an omitted `autoImport`. An explicit
@@ -104,12 +166,19 @@ Retain the declared element bounds and the individual access contracts.
 
 ### Text bindings and nullable results
 
-The four Rust text bindings in platform-rust/src/text.ts run on any
+The four Rust text bindings in libs/platform/rust/src/text.ts run on any
 thread without reentry. They retain no inputs. Under the language text
 size limit, unitLength and scalarAt cannot fail. At a non-boundary
 scalarAt returns null. Keep the failure paths of sliceUnits and
 scalarText, which construct text. Bind the four functions directly to
 the existing native/text.rs exports.
+
+For byteCount, ask the selected text units implementation for utf8Length.
+Rust and Mojo use their existing UTF-8 unit length. C# binds its native
+UTF-8 count. JavaScript and evaluation add the UTF-8 widths of the
+scalars in one pass. Share the width calculation with the encoder.
+Positions continue to use native units. Counting never constructs an
+encoded buffer and introduces no compiler knowledge of library names.
 
 In the Unicode client, evaluate a parse or decode once and test the
 result for absence before comparing its payload. For example, for
@@ -139,7 +208,8 @@ notifyOne and notifyAll. Allow non_snake_case at each method alone.
 Their bodies still invoke the corresponding standard condition variable
 methods. The external contract permits no instance member alias.
 
-For SIMD and JSON, import TypeAst, TypeReference and FunctionAst
+The common prelude supplies TypeAst, TypeReference and FunctionAst.
+Only SIMD or JSON packages without that prelude need to import the three
 together from the common graph module. These three declarations
 identify one graph for ast and code requests under the syntax tree interface.
 
@@ -177,6 +247,12 @@ common pattern literal function for slash literals. A file of observations
 beside each group keeps the input calls and expected results, source
 locations for refusals, and module paths for programs with multiple files.
 The relative path and name identify the original case in the shared test plan.
+Compare common:wrapping against a client re-export under unrelated names.
+Check all five operations on each width, generic sums and products on
+Wrapping and a user-defined class, and a same-named ordinary function.
+Check the boundary, the first overflow and signed minimum. Include powers
+with exponents zero and one. Reject ordinary constant overflow in an
+untaken arm and after substitution. Keep the division and shift checks.
 A function of common:checked checks one specified operation. Nested
 arithmetic needs its own call for each checked result. No client selects
 an overflow mode. Use the class declarations and the receiver methods of

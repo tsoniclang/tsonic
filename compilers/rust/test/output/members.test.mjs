@@ -49,7 +49,7 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn clone_2\(&self\)/);
     assert.match(code, /fn take\(self\)/);
     assert.match(code, /fn advance\(mut self\)/);
-    assert.match(code, /fn get\(this: \*const crate::tsonic_types::Label\) -> \*const/);
+    assert.match(code, /fn get[^(]*\(&(?:'\w+ )?self\) -> &/);
     const names = [...code.matchAll(/fn (choose(?:_2)?)\(/g)].map(match => match[1]);
     assert.equal(new Set(names).size, 2);
     const folder = application(project);

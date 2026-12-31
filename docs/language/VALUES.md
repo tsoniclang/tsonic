@@ -51,7 +51,7 @@ classify over/underflow against the requested format or report a resource error.
   an operator. This includes signs and parentheses. Nested choices resolve
   from the inside out. Two literal arms keep their usual defaults. Both
   arms must fit, even when the test is known.
-- Integer width W is 8, 16, 32, 64 or [128](#from-token-to-number). Signed range is −2^(W−1) through
+- Integer width W is 8, 16, 32, 64 or 128. Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
 - `float16` is IEEE binary16 with five exponent bits and ten fraction bits.
@@ -80,17 +80,16 @@ also fails: lossless parsing does not mean an arbitrary default type.
 
 ## Operator table
 
-All operations here use the same rules in required evaluation, optimized
-folding and executable code. A **fault** is a normal language error exit
-with cleanup, not host undefined behavior. A fault actually reached in a
-required constant invalidates compilation. Do not turn a runtime error into
-an error in an unexecuted branch simply because operands are literals.
+A **fault** takes a language error exit with cleanup. A fault reached in
+required evaluation invalidates compilation. An untaken branch does not
+raise a fault. Static validity checks, including the check for integer
+overflow on constant operands, apply to every typed operation.
 
 | Operation | Required inputs | Result and edge behavior |
 | --- | --- | --- |
-| Integer `+ - *`, unary minus | One selected integer type | Reduce modulo 2^W, interpret using selected signedness. Unary plus preserves. No dependency on a backend debug mode. |
-| Integer `**` | An integer type and a `uint32` exponent | As if multiplied that often: modulo 2^W, and 1 for the exponent 0. There is no negative exponent. |
-| Integer `/ %` | Same type | Divide toward zero; remainder has dividend sign or zero. Zero divisor faults. Signed minimum divided by −1 yields minimum under wrapping; remainder zero. Avoid executing a native undefined/throwing division in that case. |
+| Integer `+ - *`, unary minus | One selected integer type | Exact when representable. Otherwise apply [integer overflow](#integer-overflow). Unary plus preserves the value. |
+| Integer `**` | An integer type and a `uint32` exponent | The mathematical power with the same overflow rule as multiplication. Exponent zero gives 1, including for base zero. |
+| Integer `/ %` | Same type | Divide toward zero; remainder has dividend sign or zero. Zero divisor faults. Signed minimum divided by −1 yields minimum and the remainder is zero. Avoid executing a native undefined/throwing division in that case. |
 | Bit operations | Matching integer types; `~` unary | Exactly W bits. Left shift discards high bits. Right shift extends sign only for signed input. `>>>` fills with zeros in the width W of its left side and has the type of it, so `int32(-1) >>> 28` is 15 and `int32(-1) >>> 0` is −1. Count is `uint32` in [0,W); known invalid constant counts are errors, dynamic invalid counts fault. No count masking. |
 | Float `+ - * / %` and unary signs | Matching float types | IEEE behavior including infinities and NaN; remainder uses truncated quotient semantics (finite nonzero divisor, sign of dividend), not nearest-even quotient. Infinite dividend or zero divisor gives NaN. Finite dividend modulo infinity is the dividend. |
 | Float `**` | Matching float types | The power function of the platform. The last digits, and the result for `1 ** NaN` and for ±1 with an infinite exponent, can differ between platforms, so a program must not rely on them. For the same reason the compiler does not work it out: in a value that has to be known at compile time it is refused like a call of an external function. |
@@ -98,26 +97,75 @@ an error in an unexecuted branch simply because operands are literals.
 | `< <= > >=` | Same numeric type | Boolean; all ordered comparisons with NaN false. No silent signed or float conversion. |
 | Boolean logic | `boolean` | `!` negates; logical AND and OR are conditional, not overloads. |
 
-Use [explicit checked functions](../handbook/basics/arithmetic.md)
-at each operation requiring overflow detection. Function arguments use
-ordinary arithmetic. Each inner checked call completes before the next.
-Zero divisors, invalid shifts, bounds and floating conversions keep
-their own checks.
+## Integer overflow
+
+An ordinary integer addition, subtraction, multiplication, negation or
+power overflows when its mathematical result is outside the selected type.
+This includes the arithmetic step of an update. It does not change the
+order of evaluation or the point at which the new value is stored.
+
+* If every operand is a [constant](GENERICS.md#constant-expressions),
+  reject overflow at the operation. Check each intermediate result, also
+  in run-time code and in an arm that may never execute. If the operands
+  depend on a generic instance, [check each instance that keeps the
+  operation](GENERICS.md#constant-expressions). The sign of a signed
+  minimum literal belongs to its formation.
+* Required evaluation also rejects any ordinary overflow it encounters
+  while executing a calculation. Folding must preserve these checks.
+* Otherwise the target and build determine what happens on overflow. A
+  program must not rely on a particular value, continued execution or a
+  catchable error. A native compiler can also reject overflow that it
+  proves by further propagation, for example through a mutable local.
+  Overflow never permits unsafe access to memory.
+
+For example, `const n: int8 = 127;` makes `n + 1` invalid even in
+`flag ? n + 1 : 0`. For a parameter `n: int8`, `n + 1` is valid and has
+target-dependent behavior at 127. Division, remainder, shifts, conversions
+and user-defined operator bodies retain their own rules.
+
+## Explicit integer operations
+
+Choose wrapping or checking at each operation. Arguments keep their own
+arithmetic and are evaluated once in source order. In `add(a, b * c)`
+the choice for the addition does not extend to the product.
+
+| Language declaration in `lang:arithmetic` | Re-export in `common:wrapping` | Result in T |
+| --- | --- | --- |
+| `wrappingAdd` | `add` | a + b |
+| `wrappingSubtract` | `subtract` | a − b |
+| `wrappingMultiply` | `multiply` | a × b |
+| `wrappingNegate` | `negate` | −a |
+| `wrappingPower` | `power` | a raised to n, with exponent zero giving 1 |
+
+Here a and b have the same integer type T and n has type `uint32`.
+T can be any of the ten integer types or a parameter bounded by a set
+of them. The usual rules for literals apply. There is no promotion or
+user operator selection. Keep the low W bits of the mathematical result
+and interpret them with the signedness of T, also in a constant expression.
+An out-of-range literal such as `uint8(256)` remains invalid.
+
+Any module can import or re-export these operations under any name.
+`common:wrapping` also exports an ordinary `Wrapping<T>` class with a
+read-only `value: T`. Its [operator methods](GENERICS.md#operator-bounds)
+implement `Add`, `Subtract` and `Multiply` on two values of the same
+`Wrapping<T>`. The result holds the corresponding wrapped value.
+A generic function using those bounds can therefore request wrapping
+by choosing its argument type.
+
+Use [checked functions](../handbook/basics/arithmetic.md#stop-on-overflow)
+from `common:checked` where overflow must raise a language error.
 
 ```ts
-import { add } from "common:checked";
-function next(value: int8): int8 {
-    return value + 1;
-}
+import { add as cycle } from "common:wrapping";
+import { add as checked } from "common:checked";
 
-function nextChecked(value: int8): int8 {
-    return add(value, 1);
-}
+function tick(n: int8): int8 { return cycle(n, 1); }
+function count(n: int8): int8 { return checked(n, 1); }
 ```
 
-For 127 these return −128 and raise an overflow fault respectively.
-Overflow of a *literal* such as `const wrong: int8 = 128;` is always
-invalid; it is not an operation to wrap.
+For 127, `tick` returns −128 and `count` raises an overflow error.
+
+## Power syntax
 
 `**` goes from right to left: `2 ** 3 ** 2` is `2 ** (3 ** 2)`. A sign, `!`, `~`
 or `await` directly before the left side is refused, as in TypeScript: write
@@ -135,9 +183,27 @@ destination; use an established source to intentionally narrow. An explicit
 integer conversion of a floating token first types it as a float using its
 default. No conversions between boolean, string, identity and numbers.
 
+A type parameter can be the destination. The body must admit the same
+conversion for every choice of the destination and the source allowed by
+their bounds. Occurrences of one parameter use the same choice. A conversion
+that can fail for any choice can fail in the generic body. Each instance
+uses the ordinary conversion and its failure rules.
+
+```ts
+function digit<I extends uint32 | uint64 | uint128>(code: uint32): I {
+    return I(code - 48);
+}
+```
+
+For `I extends float32 | uint32`, `I(3.7)` rounds the digits directly to
+`float32` in one instance. In the other it converts the default float
+to `uint32`, yielding 3. For `I extends int8 | uint8`, `I(128)` is refused
+in the body because 128 does not fit `int8`. An established `int32` source
+of value 128 can be converted to either destination.
+
 | Established source | Destination | Rule |
 | --- | --- | --- |
-| Integer | Integer | Preserve value if representable; otherwise modulo destination width or checked fault. Widening is also explicit. |
+| Integer | Integer | Preserve the value if representable. Otherwise keep the low bits of the destination width and interpret them with its signedness. For an error use a function such as `toInt8` from `common:checked`. Widening is also explicit. |
 | Integer | Float | Round **once** from the exact integer. |
 | Float | Integer | Truncate toward zero; fault if nonfinite or the truncated result is outside range. No saturation. |
 | Float | Float | Round in the requested format, preserving sign of zero and IEEE exceptional classes. Finite overflow in a conversion can produce infinity. |

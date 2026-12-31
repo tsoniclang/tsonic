@@ -3,6 +3,10 @@
     {
       "rule": "Two texts are joined with a plus",
       "cases": [
+      {
+        "name": "a-text-grows-in-every-kind-of-place", "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "gives": "ap.ggz7sk50f1e xab2y!3/trueq3abwab2y!3/trueq3abwcyend|ab2y!3/trueq3abwt xfwfwc|fwt xtwtwcyend|twt" }]
+      },
         {
           "name": "return-joined-text-through-a-union", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["Union_0 Union_1 Union_2 Union_3", true], "gives": "Union_0 Union_1 Union_2 Union_3!" }, { "call": "run", "with": ["Union_1", false], "gives": 7 }]

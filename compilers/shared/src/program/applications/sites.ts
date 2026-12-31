@@ -1,4 +1,3 @@
-import { OperatorBound } from "../../types/formation/bounds.js";
 import { MachineTarget, projection, ReplaceValue } from "../../core/operations/machine.js";
 import { boundReceiver } from "../../source/facts.js";
 import type { Arena } from "../../base/identity/arena.js";
@@ -264,6 +263,10 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(position), this.syntax.span(origin.node));
     }
 
+    operation(origin: Origin): Span {
+        return this.syntax.span(origin.node);
+    }
+
     shift(origin: Origin): Locations {
         const statement = this.syntax.production(origin.node);
         const node = is<Evaluation>(statement) ? statement.expression.of(origin.node) : origin.node;
@@ -515,7 +518,7 @@ export class BodyEvidence implements Evidence {
     }
 
     fits(place: TypeId, seen: TypeId): boolean {
-        return fits(this.headers, place, seen);
+        return fits(this.demand.bindings, this.headers, place, seen);
     }
     placing(outer: TypeId, seen: TypeId | null): Placing {
         return placingOf(this.demand.bindings, this.headers, outer, seen);
@@ -575,9 +578,6 @@ export class BodyEvidence implements Evidence {
             const element = this.element(access.type);
             return element === null || !this.isNever(element);
         }
-        if (is<OperatorBound>(target)) {
-            return !this.isNever(target.result);
-        }
         if (is<CopyTarget | EvaluationTarget | Id<InstanceKey>>(target)) {
             return true;
         }
@@ -625,9 +625,6 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
-        if (is<OperatorBound>(target)) {
-            return 0;
-        }
         if (is<CopyTarget>(target)) {
             return this.loanCount(target.type);
         }
@@ -840,6 +837,14 @@ export class BodyEvidence implements Evidence {
     }
     delayed(type: TypeId): boolean {
         return produces(this.headers.types().kind(type));
+    }
+    waitsAtEnd(type: TypeId, closing: boolean): boolean {
+        const slots = this.syntax().items.slots;
+        return (
+            slots !== null &&
+            slots.waitsForAsyncEnd &&
+            this.form().mayWaitAtEnd(this.headers.types().kind(type), closing)
+        );
     }
     excludesSuspension(type: TypeId): boolean {
         const types = this.headers.types();

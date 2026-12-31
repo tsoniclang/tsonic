@@ -1,17 +1,42 @@
 import { design } from "../../../design.js";
-import type { Shapes } from "../../layout/size.js";
-import type { Body } from "@core/bodies/body";
-import { Arithmetic, Convert, Unary } from "@core/operations/compute";
-import { Assign } from "../../tree/statement.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Scalar, Negate, Cast } from "@core/bodies/expressions";
+import type { NumericOperation } from "@types/domains/operators";
+import type { Use } from "@program/targets/control/events";
 
-export function binaryNumber(shapes: Shapes, rows: Body, row: Arithmetic): Assign | null {
+/** [lld] Apply the selected scalar operation, width and checked fault. */
+export function binaryNumber(
+    frame: mut<Frame>,
+    source: Source,
+    node: Scalar<Use>,
+    left: uint32,
+    right: uint32 | null,
+): uint32 {
     design();
 }
 
-export function unaryNumber(shapes: Shapes, rows: Body, row: Unary): Assign | null {
+/** [lld] Normalize the one unary operand at its own width. */
+export function unaryNumber(frame: mut<Frame>, source: Source, node: Negate<Use>, value: uint32): uint32 {
     design();
 }
 
-export function conversion(shapes: Shapes, rows: Body, row: Convert): Assign | null {
+/** [lld] Use the selected numeric conversion and its original range or finite check.
+ * The IntegerModulo cast needs modular syntax. Keep ordinary arithmetic in its input
+ * outside that scope. */
+export function conversion(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32): uint32 {
+    design();
+}
+
+/** [lld] Choose one scalar operator for expressions and updating stores.
+ * Target leaves the C# overflow context unchanged, including on a required narrowing.
+ * Mark explicit wrapping sums, differences, products and negations modular. For unsigned
+ * negation use typed zero minus the single operand where necessary. Keep integer division,
+ * remainder and shifts on their existing checked paths. Choose Power for a Target integer,
+ * WrappingPower for a wrapping integer and Pow for floating operands. Capture any nested
+ * ordinary arithmetic outside a modular scope at its evaluation point. Preserve the old
+ * observation of an update, earlier operands and failure exits. Never widen the scope to
+ * save a temporary. */
+export function operation(frame: mut<Frame>, row: NumericOperation, left: uint32, right: uint32 | null): uint32 {
     design();
 }

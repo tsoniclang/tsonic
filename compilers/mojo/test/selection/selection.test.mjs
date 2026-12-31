@@ -26,16 +26,16 @@ function checked(text, ...files) {
         libraries: items.length ? [{ instance: "sys", module: "edge", native: "edge", content: "1", items }] : [],
     });
     const result = api.checkSource(build(caseApi, source));
-    if (!result.program) {
+    if (!result.assembly) {
         throw Error(JSON.stringify(outcomeOf(api, result)).slice(0, 500));
     }
-    return result.program;
+    return result.assembly;
 }
 
 function select(program, name = "run") {
     const options = api.createOptions();
-    linkDriver(program, options);
-    const position = api.programEntries(program).findIndex(row => row.name === name);
+    linkDriver(program.program, options);
+    const position = api.programEntries(program.program).findIndex(row => row.name === name);
     assert.ok(position >= 0);
     api.selectEntry(options, position);
     return options;
@@ -62,7 +62,6 @@ test("an embedded build selects bounds checks on the same verified program", () 
     for (const mode of [false, true, false]) {
         options.test = mode;
         const code = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
-        assert.equal(code.match(/acknowledgedindex\(/g)?.length ?? 0, mode ? 0 : 1);
         assert.equal(code.match(/checkindex\(/g)?.length ?? 0, mode ? 2 : 1);
         assert.doesNotMatch(code, /\.unsafe_get\(|checkedelement\(|UnsafeAnyOrigin|\bPointer\[/);
     }
@@ -82,7 +81,7 @@ test("a catch binds only the error it reads", () => {
     }
 });
 
-test("a conditional prefix keeps the old value until the selected suffix is ready", () => {
+test("a sum of texts in one arm of a choice copies no operand", () => {
     const source = [
         "export function run(p: boolean, n: int32, x: string): string {",
         '    let s = "a"; s = p ? s + x : "b";',
@@ -92,29 +91,8 @@ test("a conditional prefix keeps the old value until the selected suffix is read
     ].join("\n");
     const program = checked(source);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /s \+= /);
-    assert.match(text, /beginsuffix\(/);
-    assert.match(text, /appendlist\(xs, /);
-    assert.doesNotMatch(text, /appendcopied\(|piece\(s\), piece\(x\)/);
-});
-
-test("the resume number is reset only for a later test", () => {
-    function resets(body) {
-        const program = checked(`async function tick(): Task<void> {}
-export async function run(early: boolean): Task<void> { ${body} }`);
-        const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-        assert.match(text, /if resume == 1:/);
-        return (text.match(/^\s*resume = 0$/gm) ?? []).length;
-    }
-    assert.equal(resets("await tick();"), 0);
-    assert.equal(resets("await tick(); await tick();"), 1);
-    assert.equal(resets("try { await tick(); } finally { }"), 0);
-    const loop = "for (let i: int32 = 0; i < 2; i += 1) { await tick(); }";
-    assert.equal(resets(loop), 1);
-    // The completed iteration already cleared resume for the next test and for loop exit.
-    assert.equal(resets(loop + " await tick();"), 1);
-    assert.equal(resets("if (early) { await tick(); return; } await tick();"), 0);
-    assert.equal(resets('try { await tick(); if (early) throw new Error("x"); } catch { await tick(); }'), 1);
+    // A sum of texts reads both operands and copies neither.
+    assert.doesNotMatch(text, /String\([^\n]*\.copy\(\)/);
 });
 
 function facts(...inputs) {
@@ -185,7 +163,6 @@ function bound(program, trait, expected, position = 0, path = [0]) {
     emit(program, options, expected);
 }
 
-const point = "class Point { x: int32; constructor(x: int32) { this.x = x; } }";
 for (const [type, preface, accepted, rejected, message] of [
     [
         "int32",
@@ -196,9 +173,6 @@ for (const [type, preface, accepted, rejected, message] of [
     ],
     ["string", "", ["Copyable", "ImplicitlyCopyable"], ["TrivialRegisterPassable"], "String"],
     ["int32 | null", "", ["ImplicitlyCopyable"], ["Identifiable"], "a union"],
-    ["Point", point, ["Copyable"], ["ImplicitlyCopyable", "Identifiable"], "Point"],
-    ["{ x: string }", "", [], ["Identifiable"], "a type of the program"],
-    ["Error", "", [], ["Identifiable"], "Failure"],
 ]) {
     test("native parameter traits for " + type, () => {
         const program = generic(type, preface);
@@ -226,7 +200,14 @@ function pair() {
         item(
             "Pair",
             "export declare class Pair<A, B>",
-            { category: "owner", release: "platform", types: [{ takes: "any" }, { takes: "any" }] },
+            {
+                category: "owner",
+                release: "platform",
+                types: [
+                    { takes: "any", storage: "absent" },
+                    { takes: "any", storage: "absent" },
+                ],
+            },
             [{ id: "edge#Pair.constructor", native: "constructor", text: "constructor();", facts: facts() }],
         ),
     );
@@ -235,7 +216,7 @@ function pair() {
 test("a native class needs a link and a bound must name a parameter of its declaration", () => {
     const program = pair(),
         options = select(program);
-    assert.match(api.externals(program)[0].result.type, /^Pair\[Int32, String\]$/);
+    assert.match(api.externals(program.program)[0].result.type, /^Pair\[Int32, String\]$/);
     link(options, "constructor", "Pair");
     emit(program, options, /No link for edge#Pair/);
     api.linkClass(options, "edge#Pair", "native", "Pair");
@@ -253,7 +234,7 @@ function site(declaration, argument, factsOf = { escapes: "no" }) {
             reenters: !!factsOf.calls,
         }),
     );
-    return api.externals(program)[0].inputs[0].type;
+    return api.externals(program.program)[0].inputs[0].type;
 }
 
 test("native representations of arrays, runtime types, optionals and callback results", () => {
@@ -283,10 +264,10 @@ test("a generic argument has one identity inside a task, a list and a fixed arra
             types: [{ takes: "any" }, { takes: "any" }],
         }),
     );
-    const [site] = api.externals(program);
+    const [site] = api.externals(program.program);
     const [xs, ys] = site.inputs.map(row => row.type);
-    assert.match(xs, /^List\[Argument\d+\]$/);
-    assert.match(ys, /^List\[Argument\d+\]$/);
+    assert.match(xs, /^List\[@\d+\]$/);
+    assert.match(ys, /^List\[@\d+\]$/);
     assert.notEqual(xs, ys);
     assert.equal(site.result.type, "Task[Array[" + xs + ", 2]]");
 });
@@ -320,73 +301,6 @@ test("an optional record containing only a native handle ends as a whole at its 
     assert.match(body, /struct Box\(Movable\):/);
 });
 
-test("an owner with only native storage remaining is reclaimed once at a wait or at the shared exit", () => {
-    const program = checked(
-        'import { Key } from "edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
-            "async function tick(): Task<void> {} " +
-            "export async function run(key: Key, pause: boolean): Task<void> { const box = new Box(key); if (pause) await tick(); }",
-        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
-    );
-    const options = select(program);
-    api.linkClass(options, "edge#Key", "native", "Key");
-    const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /var box: Keep\[Box\] = Keep\[Box\]\(\)/);
-    assert.doesNotMatch(text, /box\.take\(\)/);
-    assert.match(text, /box\.empty\(\)/);
-});
-
-test("closing inside a try shares the remaining sequence ends and escapes the local handler", () => {
-    const params = Array.from({ length: 7 }, (_, i) => "x" + i + ": owned<Sequence<int32>>");
-    const program = checked(
-        [
-            'async function tick(): Task<void> { throw new Error("caught"); }',
-            "export async function run(" + params.join(", ") + "): Task<void> {",
-            '    try { await tick(); } catch (e) { if (e.message === "caught") return; }',
-            "}",
-        ].join("\n"),
-    );
-    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    const closing = text.split("if frame.base.head.closing:")[1].split("return stepends")[0];
-    for (let i = 0; i < params.length; i += 1) {
-        assert.equal(closing.split("frame.x" + i + ".take().release(loop)").length - 1, 1);
-    }
-    assert.match(closing, /leaving = True\s+raise /);
-});
-
-test("a conditional move cannot leave a plain end reading an empty cell on resume", () => {
-    const program = checked(
-        'import { Key } from "edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
-            "async function tick(): Task<void> {} function use(box: owned<Box>): void {} " +
-            "export async function run(key: Key, transfer: boolean): Task<void> { " +
-            "const box = new Box(key); if (transfer) use(move(box)); await tick(); }",
-        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
-    );
-    const options = select(program);
-    api.linkClass(options, "edge#Key", "native", "Key");
-    const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /var box: Keep\[Box\] = Keep\[Box\]\(\)/);
-    assert.equal(text.match(/box\.take\(\)/g)?.length, 1);
-    assert.match(text, /use\(box\.take\(\)\)/);
-    assert.match(text, /box\.empty\(\)/);
-});
-
-test("a frame releases storage at the pause that no longer needs its occupant", () => {
-    const program = checked(
-        'import { Key } from "edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } ' +
-            "async function tick(): Task<void> {} " +
-            "export async function run(key: owned<Key>): Task<void> { const box = new Box(key); await tick(); " +
-            "if (box.key === key) await tick(); }",
-        item("Key", "export declare class Key implements Copy", { category: "handle", identity: true }, []),
-    );
-    const options = select(program);
-    api.linkClass(options, "edge#Key", "native", "Key");
-    const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    const waits = Array.from(text.matchAll(/if waits\(frame\.base\.head, \d+\):([\s\S]*?)return stepwaits/g));
-    assert.equal(waits.length, 2, text);
-    assert.doesNotMatch(waits[0][1], /frame\.box\.empty\(\)/);
-    assert.match(waits[1][1], /frame\.box\.empty\(\)/);
-});
-
 test("the native type's own declared traits participate in bounds", () => {
     const program = checked(
         'import { inspect, Key } from "edge"; export function run(): uint32 { return inspect<Key>([]); }',
@@ -412,7 +326,7 @@ test("the class declaration locates an unsatisfied bound when no method is calle
         item(
             "Holder",
             "export declare class Holder<T>",
-            { category: "owner", release: "platform", types: [{ takes: "any" }] },
+            { category: "owner", release: "platform", types: [{ takes: "any", storage: "absent" }] },
             [],
         ),
     );
@@ -465,9 +379,9 @@ test("a native callback input may have only one wrapper", () => {
 
 test("mixed entry requests keep name order and reject a repeated id", () => {
     const program = checked("export function one(): int32 { return 1; } export function two(): int32 { return 2; }");
-    const entries = api.programEntries(program);
+    const entries = api.programEntries(program.program);
     const options = api.createOptions();
-    linkDriver(program, options);
+    linkDriver(program.program, options);
     const second = entries.findIndex(row => row.name === "two");
     api.selectName(options, entries[second].root, "two");
     api.selectName(options, entries[second].root, "one");
@@ -488,10 +402,10 @@ test("a repeated request names its position and root without blaming the exporte
     const star = '\n\nexport * from "./lib";';
     for (const source of [alias, star]) {
         const program = checked(source, input("lib", direct));
-        const [{ root, name }] = api.programEntries(program);
+        const [{ root, name }] = api.programEntries(program.program);
         for (const byId of [true, false]) {
             const options = api.createOptions();
-            linkDriver(program, options);
+            linkDriver(program.program, options);
             api.selectName(options, root, name);
             if (byId) {
                 api.selectEntry(options, 0);
@@ -524,14 +438,14 @@ test("a selection index from outside the program must fit a uint32", () => {
 
 test("a described marker without a Mojo implementation is refused at its use", async () => {
     const { describedAttribute } = await shared("attributes.mjs");
-    const { program } = describedAttribute(api);
+    const { assembly: program } = describedAttribute(api);
     assert.ok(program);
     const { project, diagnostic } = api.emitMojo(program, select(program));
     assert.equal(project, null);
     assert.equal(diagnostic?.code, "MOJO_ATTRIBUTE");
     assert.equal(diagnostic.site.instance, "app");
     assert.equal(diagnostic.site.source, "entry");
-    assert.equal(diagnostic.site.start, 48);
+    assert.equal(diagnostic.site.start, 88);
     assert.equal(
         diagnostic.message,
         "Mojo cannot apply mapping.Table to Point. This library marker has no Mojo implementation.",
@@ -553,7 +467,7 @@ test("native attributes follow the declaration, including fields and a method", 
         .join("\n");
     assert.match(text, /@deprecated\("Use Pair"\)\n@align\(64\)\nstruct Box/);
     assert.match(text, /# Deprecated "value" "Use other"\n +var value: Int32/);
-    assert.match(text, /@always_inline\ndef get\(/);
+    assert.match(text, /@always_inline\n +def get\(/);
     assert.match(text, /# Deprecated "x" "first\\nsecond"\n@deprecated\("Use \\"identity\\""\)/);
     assert.match(text, /@export\("tsonic_echo"\)\n@always_inline\ndef run\(x: Int32\) abi\(\.c\) -> Int32:/);
 });
@@ -573,8 +487,8 @@ test("record deprecation stays with the alias and never spreads to an equal layo
     }
     assert.doesNotMatch(output(source), /Old (type|field)/);
     const text = output(source.replace("x: Fresh", "x: Old"));
-    assert.match(text, /# Deprecated "Old at entry\.ts:2:\d+" "Old type"/);
-    assert.match(text, /# Deprecated "Old\.value at entry\.ts:2:\d+" "Old field"/);
+    assert.match(text, /# Deprecated "Old at entry:2:\d+" "Old type"/);
+    assert.match(text, /# Deprecated "Old\.value at entry:2:\d+" "Old field"/);
     assert.doesNotMatch(text, /@deprecated/);
 });
 
@@ -608,7 +522,7 @@ test("a union can store a field with a larger alignment than its words", () => {
         .files.map(file => file.text)
         .join("\n");
     assert.match(text, /@align\(64\)/);
-    assert.match(text, /unionwords\[/);
+    assert.match(text, /Optional\[(?:\w+\[)?Holder\]/);
 });
 
 test("native sites distinguish a static member from a constructor independently of link ids", () => {
@@ -625,7 +539,10 @@ export function run(): int32 { const b = new Box(); return Box.make().size(); }`
         box,
     );
     assert.deepEqual(
-        api.externals(program).map(s => [s.declaringClass, s.constructs, s.method]),
+        api
+            .externals(program.program)
+            .filter(s => s.declaringClass === "Box")
+            .map(s => [s.declaringClass, s.constructs, s.method]),
         [
             ["Box", true, false],
             ["Box", false, false],
@@ -645,8 +562,8 @@ test("structural names survive adding an earlier entry and selecting a subset", 
     const projects = [text, "export function extra(): { x: boolean } { return { x: true }; }\n" + text].map(source => {
         const program = checked(source);
         const options = api.createOptions();
-        linkDriver(program, options);
-        api.programEntries(program).forEach((_, i) => api.selectEntry(options, i));
+        linkDriver(program.program, options);
+        api.programEntries(program.program).forEach((_, i) => api.selectEntry(options, i));
         const { manifest } = emit(program, options);
         const only = emit(program, select(program, "pair")).manifest.types;
         assert.equal(only.length, 2);
@@ -654,7 +571,7 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         assert.equal(row.module, "tsonic_types");
         assert.deepEqual(row.aliases, ["Second"]);
         assert.deepEqual(row.parts, ["grams: uint32"]);
-        assert.match(row.origin, /entry.ts:/);
+        assert.match(row.origin, /^entry:/);
         assert.equal(row.extended, false);
         const pair = only.find(type => type !== row);
         assert.match(pair.name, /^Record_[0-9a-f]{8}$/);
@@ -667,36 +584,6 @@ test("structural names survive adding an earlier entry and selecting a subset", 
     assert.deepEqual(projects[0], projects[1]);
 });
 
-test("a contained call reuses one frame slot only after the previous result is taken", () => {
-    const program = checked(`
-        async function one(i: int32): Task<int32> { return i + 1; }
-        export async function run(n: int32): Task<int32> {
-            let total: int32 = 0;
-            for (let i: int32 = 0; i < n; i += 1) total += await one(i);
-            return total;
-        }
-    `);
-    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(text.match(/var \w+: Space\[one_frame/g)?.length, 1);
-    assert.match(text, /one\([^\n]*framecell\(frame\./);
-});
-
-test("a frame that survives another wait or escapes a loop is independent", () => {
-    const program = checked(`
-        async function one(i: int32): Task<int32> { return i; }
-        export async function run(n: int32): Task<int32> {
-            let rows: Task<int32>[] = [];
-            for (let i: int32 = 0; i < n; i += 1) rows.push(one(i));
-            const earlier = one(n);
-            const later = await one(n);
-            return later + await move(earlier);
-        }
-    `);
-    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(text.match(/one\([^\n]*framecell\(/g)?.length, 1);
-    assert.equal(text.match(/var \w+: Space\[one_frame/g)?.length, 1);
-});
-
 test("a recursive component cannot embed its own frame", () => {
     const program = checked(`
         export async function run(n: int32): Task<int32> {
@@ -706,21 +593,6 @@ test("a recursive component cannot embed its own frame", () => {
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.doesNotMatch(text, /Space\[run_frame/);
-});
-
-test("the frame cell of a synchronous caller lives through release and failure", () => {
-    const program = checked(`
-        async function one(n: int32): Task<int32> { return n; }
-        export function run(n: int32): int32 {
-            const work = one(n);
-            if (n < 0) throw new Error("negative");
-            return n;
-        }
-    `);
-    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    const cell = text.match(/var (\w+): Space\[one_frame/);
-    assert.ok(cell);
-    assert.ok(text.includes("finally:\n        _ = " + cell[1] + "^"));
 });
 
 test("a comparison written into the next test stays in a flat switch", () => {

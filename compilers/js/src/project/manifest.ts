@@ -5,7 +5,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { Error, type ImplicitlyCopyable, move, type owned, type uint32 } from "@platform/core";
-import type { Selection } from "@program/targets/selection/selection";
+import type { Selection } from "@program/targets/control/select";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../layout/layout.js";
 import { Receivers, type TakeBack } from "../selection/entries.js";
@@ -77,8 +77,8 @@ export function exportRows(
 ): List<JavaScriptExport> | Refusal {
     const receivers = new Receivers(program, selection);
     let rows = createList<JavaScriptExport>();
-    for (let position: uint32 = 0; position < rowCount(selection.entries); position += 1) {
-        const entry = rowAt(selection.entries, position);
+    for (let position: uint32 = 0; position < rowCount(selection.facts.entries); position += 1) {
+        const entry = rowAt(selection.facts.entries, position);
         let row = describe(program, links, entry);
         const rejected = receivers.check(layout, entry, row.takeBack);
         if (rejected !== null) {

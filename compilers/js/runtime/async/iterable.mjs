@@ -49,6 +49,36 @@ export function guardInputs(inputs, open, end) {
     };
 }
 
+// A generator's own return before the first next skips its body, including
+// every finally. Until that first request the selected inputs still belong here.
+export function guardSequence(open, end) {
+    let iterator;
+    return {
+        next(value) {
+            if (open !== undefined) {
+                const start = open;
+                open = end = undefined;
+                iterator = start();
+            }
+            return iterator ? iterator.next(value) : done(undefined);
+        },
+        return(value) {
+            if (iterator) {
+                return iterator.return(value);
+            }
+            if (end !== undefined) {
+                const close = end;
+                open = end = undefined;
+                close();
+            }
+            return done(value);
+        },
+        [Symbol.iterator]() {
+            return this;
+        },
+    };
+}
+
 function done(value) {
     return { value, done: true };
 }
@@ -97,4 +127,20 @@ export function itemsOf(sequence, change) {
             return this;
         },
     };
+}
+
+// The iterator of a library's own iterable, for a loop that requests and closes by itself.
+export function openItems(source) {
+    return source[Symbol.iterator]();
+}
+
+// As `for await`, accept an iterable that offers only the synchronous protocol.
+// Delegation awaits each of its values and forwards the return.
+export function openAsyncItems(source) {
+    const open = source[Symbol.asyncIterator];
+    return open === undefined || open === null ? delegated(source) : open.call(source);
+}
+
+async function* delegated(source) {
+    yield* source;
 }

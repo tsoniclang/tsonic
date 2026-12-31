@@ -1,3 +1,5 @@
+import { BodyStamps } from "../../src/core/bodies/structure.js";
+import { ProofScope } from "../lowering/proof.tsonic.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Block } from "../../src/core/storage/block.js";
@@ -58,20 +60,23 @@ export function phases(): boolean {
 }
 
 export function order(): boolean {
-    let builder = new Builder();
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
     const type = new Id<TypeRow>(0);
     const origin = new Origin(new Id<Node>(0), roleWritten);
+    const proof = new ProofScope(builder, origin);
     const input = builder.input(type, ownedPassing, new SlotName("x", origin));
     const place = builder.place(input);
     let inside = new IdList<OperationRow>();
     const mark = builder.loop();
-    const jump = builder.append(inside, origin, new Leave(new BreakExit(mark)));
+    const jump = builder.append(inside, origin, new Leave(new BreakExit(mark)), proof.point);
     const child = builder.rows.block(inside);
     let outside = new IdList<OperationRow>();
     const empty = builder.rows.block(outside);
-    const loop = builder.append(outside, origin, new Loop(mark, child, empty));
-    const done = builder.append(outside, origin, new Leave(new ReturnExit(null)));
+    const loop = builder.append(outside, origin, new Loop(mark, child, empty), proof.point);
+    const done = builder.append(outside, origin, new Leave(new ReturnExit(null)), proof.point);
     const block = builder.rows.block(outside);
+    proof.close(builder);
     const body = move(builder).finish(block, null);
     const cursor = new Cursor(body.root, 0);
     const first = cursor.current(body);
@@ -99,16 +104,19 @@ export function order(): boolean {
 // The original return has one end. Its failure has already consumed that
 // owner, so even in the same scope the remaining interval is empty.
 export function releases(): boolean {
-    let builder = new Builder();
+    let stamps = new BodyStamps();
+    let builder = new Builder(stamps.next());
     const scope = builder.root;
     const origin = new Origin(new Id<Node>(0), roleWritten);
+    const proof = new ProofScope(builder, origin);
     const type = new Id<TypeRow>(0);
     const input = builder.input(type, ownedPassing, new SlotName("x", origin));
     const place = builder.place(input);
     const error = builder.result(type, ownedPassing);
     let operations = new IdList<OperationRow>();
-    const operation = builder.append(operations, origin, new Leave(new ReturnExit(null)));
+    const operation = builder.append(operations, origin, new Leave(new ReturnExit(null)), proof.point);
     const block = builder.rows.block(operations);
+    proof.close(builder);
     const body = move(builder).finish(block, null);
     let facts = new Facts(releaseFailureOnly);
     const failure = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));

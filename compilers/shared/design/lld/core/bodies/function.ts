@@ -10,6 +10,7 @@ import type { Origin } from "../storage/origin.js";
 import type { Verified } from "./verified.js";
 import { type ImplicitlyCopyable, type owned } from "../../platform/core.js";
 import type { ModuleId } from "../../source/project.js";
+import type { Kind } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Run, ProgramPool } from "../storage/run.js";
 import type { CallSignature, Definition } from "../storage/signature.js";
@@ -26,6 +27,14 @@ class BodyForm implements ImplicitlyCopyable {
         this.label = label;
         this.waits = waits;
         this.yields = yields;
+    }
+
+    /** [lld]
+     * A semantic release may wait only for an AsyncSequence, in a body
+     * that waits and outside active close. Independent of the protocol.
+     */
+    mayWaitAtEnd(kind: Kind, closing: boolean): boolean {
+        design();
     }
 
     same(other: BodyForm): boolean {

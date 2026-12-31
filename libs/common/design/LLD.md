@@ -10,7 +10,7 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 | js:text | Write whole characters into an existing slice. Decode incremental bytes under a normalized label, including Shift_JIS. Select the standard decoder first. A legacy label selects the stateful legacy decoder. Preserve the configured fatal behavior, BOM option and flush across chunk boundaries. |
 | js:timers | A callback receives one handle with cancel, refresh, ref, unref and status. Immediate callbacks run at the next scheduling opportunity. Use node:timers/promises for waits and asynchronous ticks. |
 | js:url | A URL owns its mutable query. A live parameter view sees later assignments. A detached list copies entries in order. Support deletion and presence by name or name and value. Keep forEach order, repeated entries, percent coding and serialization by href. Use node:url for file, domain, legacy and HTTP adapters. Each adapter takes the same public URL. |
-| js:console | Grouped standard output, labels, counters and timers share the program state. A node:console Console owns its configured sinks and awaits backpressure. |
+| js:console | Grouped standard output, labels, counters and timers share one state for each process. A node:console Console owns its configured sinks and awaits backpressure. |
 | js:performance | One timeline carries mark times, measurements, detail and buffered observation. Discover supported types at the observer. Only node:perf_hooks owns loop utilization and delay sampling. |
 | node:process | Read architecture and platform through the process. A lookup through `environment().get(name)` performs the same name validation as a presence check. |
 | node:crypto | Fill the selected byte interval or obtain a UUID. Use a digest entry for the corresponding input and output representation. |
@@ -129,7 +129,7 @@ Use the language characterCount and byteCount properties, at16 and offset16. Ret
 
 ### Integers
 
-In numbers/integer.ts use one ASCII decimal scan, with a single optional leading sign and at least one digit. Reject malformed text or out-of-range magnitudes with null. Check the cutoff before multiplication. Signed limits differ by one. Unsigned negative zero is zero. Produce a typed operation for each signed and unsigned width through 64. Formatting takes int64 or uint64 after widening and emits unpadded decimal digits with a minus only when needed. Handle the signed minimum by unsigned magnitude arithmetic. No integer parse, interpolation, floating conversion or host locale in the implementation.
+In numbers/integer.ts use one ASCII decimal scan, with a single optional leading sign and at least one digit. Reject malformed text or out-of-range magnitudes with null. Check the cutoff before multiplication. Signed limits differ by one. Unsigned negative zero is zero. Produce a typed operation for each signed and unsigned width through 128. The scan is one function over the unsigned type of the magnitude. Widths through 32 bits use uint32, 64 bits use uint64, and only 128 bits use uint128. A narrow parse never pays for wider arithmetic, which is an allocated number on JavaScript. Formatting takes int64 or uint64 after widening and emits unpadded decimal digits with a minus only when needed. Handle the signed minimum by unsigned magnitude arithmetic. No integer parse, interpolation, floating conversion or host locale in the implementation.
 
 ### Floating text
 
@@ -383,7 +383,7 @@ The selected platform stores one common:stream/native.Source with each NativeStr
 
 Use a positive chunk size and inclusive end. Limit the next read to the remaining range. Advance explicit offsets by completed bytes only. A null position leaves positioning to the host. A pause blocks speculative reads and delivery. An empty completion ends input. Surface a stored error before EOF. A zero descriptor write waits for readiness. Refuse a count beyond the supplied range and a zero write to a regular file. Preserve FIFO submission above the port in writable-core. Finish pending writes before end. Flush standard output or error before auto-close. Report drain only after a blocked write finishes. Close is idempotent. An owner closing during opening or reading records premature close unless a prior error exists.
 
-The loop supplies one pair of common:stream.Marks per program, initially 65536 bytes and 16 objects. A change affects future requests. A default console uses one common:console/state.ConsoleState per loop. A constructed console owns independent state. Only counts, start times and grouping depth live in the shared state. Setting a null start removes only that label. Keep the sinks and clock at their existing boundaries. No process-global mutable singleton.
+The loop supplies one pair of common:stream.Marks per program, initially 65536 bytes and 16 objects. A change affects future requests. The default console uses one common:console/state.ConsoleState per process. A constructed console owns independent state. Only counts, start times and grouping depth live in the shared state. Setting a null start removes only that label. Keep the sinks and clock at their existing boundaries. No other mutable state of the process.
 
 Use common:streams/input.CodecInput for the input cursor above a codec. The caller owns the byte storage. Never retain a borrowed view. Refuse a new input until the previous one drains. Admit an empty final flush. Reject bytes after end. Keep the first error. The codec and its output policy belong to the compression supplier.
 
@@ -562,7 +562,7 @@ For copyContents open the source, reject directories, then open the destination 
 
 ### Public console
 
-Use one default ConsoleState per executor via `slot(executor, make)`. Both public providers use it. Each constructed Console owns fresh state. Share an explicit copy of state across a call. Change a label or depth in one locked operation and release the guard before writing, awaiting, formatting or dispatching a warning. Group entry returns the old depth. Never decrement below zero. Reset only existing counters. Preserve the first start on a duplicate timer. Use the common monotonic clock in nanoseconds. Remove a start only at timeEnd. Share count lines, warning messages, integer duration formatting, quotes, trace headers and two-space indentation of every line. Node rounds to microseconds and prints three decimals. The global surface truncates to microseconds and omits a zero fraction.
+Use one default ConsoleState per process via `slot(process, make)`. All threads share its groups, counters and timers, as they share the terminal. It has no retirement, so a program that only prints needs no executor. Each constructed Console owns fresh state. The grouping depth is an `Atomic<uint32>` beside the Mutex of the labels. A line reads the depth without a lock. Group entry and end change it under the lock. Change a label in one locked operation and release the guard before writing, awaiting, formatting or dispatching a warning. Group entry returns the old depth. Never decrement below zero. Reset only existing counters. Preserve the first start on a duplicate timer. Use the common monotonic clock in nanoseconds. Remove a start only at timeEnd. Share count lines, warning messages, integer duration formatting, quotes, trace headers and two-space indentation of every line. Node rounds to microseconds and prints three decimals. The global surface truncates to microseconds and omits a zero fraction.
 
 The global surface joins arguments with one space. Use common:process/output.writeStandard for synchronous output on 1 or 2. Preserve a missing argument separately from an empty string. Write errors propagate. The Node provider keeps util formatting, truncation, colors, process warnings, custom Writable streams, ignoreErrors and terminal clear. Only trace captures the current thread through platform:diagnostics.stack. Keep its single native display string intact, including indentation and line breaks. Append it after the heading with one separating newline. An empty display leaves the heading alone. Check both an empty and a multiline display. No platform console, label, warning or quoting operations. Verify independent instances, default aliasing, group underflow, duplicate labels, missing labels, both time formats, controls, trace and failure on a custom sink.
 
@@ -687,13 +687,18 @@ unexpected exports.
 Use the operation field in common/contracts/gpu.json. Device count is
 requested on mojo and js. Only mojo has a device, so all other device
 operations are requested there. The JS package provides its zero count
-directly in platform-js/src/gpu.ts. It has the private platform: prefix,
+directly in libs/platform/js/src/gpu.ts. It has the private platform: prefix,
 only the js target, the common version and no dependencies. The JSON,
 memory and SIMD entries use ordinary language operations on JS. No
 dummy supplier or kernel execution path is required. Check included
 and excluded targets on the same fixture and preserve default coverage.
 
 ### Executor wait on borrowed descriptors
+
+An executor ticket owns its resume action without a loan. Enforce
+`origins<Resume, never>` on that field. A batch of removed tickets can
+leave the guard and its book without retaining either one. Check the
+origin where a resume action is installed.
 
 Only the broker imports `WaitSet` from `common:executor/wait` on Rust,
 C# and Mojo. Follow the wait operations in language the concurrency contract.
@@ -963,9 +968,19 @@ common:executor/loop to generated Future or coroutine adapters.
 ### Program listeners and final report
 
 * Enter run(): int32 once per owner. Use the existing eventOwner()
-  and notifyEnding in common. Registration, removal, warnings, signals
+  and notifyEnding in common. The driver looks the registry up with
+  currentOwner() and never creates it: without a registry there is no
+  listener to call, and the ending returns the chosen status. Registration, removal, warnings, signals
   and explicit exit share that registry and the same status slot.
   Install no second hook. Hold no guard over a call into the registry.
+  On a native program launch, drain once inside Executor.enter after
+  starting either kind of main. Preserve the final status returned by
+  run outside the executor slots. Close the executor on every path.
+  Only after successful close, pass a nonzero status to the existing
+  platform finishProgram once. Return normally for status zero. A failure
+  of main, drain or close reaches the ordinary failing entry and takes
+  precedence over a requested status. A job on a worker never applies
+  process status. Node already owns its host exit status.
 * Offer the original failure once, including one before the first turn.
   Main, task and end failures try task then ordinary listeners. Listener
   and microtask failures use only ordinary listeners. Mark before calling.
@@ -982,7 +997,12 @@ common:executor/loop to generated Future or coroutine adapters.
   once. No restart at exit. Respect the resulting status on success.
   Later escaping cleanup failures replace earlier ones under the failure model.
   Propagate the final owned failure from run after cleanup. Generated
-  main alone prints Error: <text> on standard error and returns 1.
+  main alone writes `Error: <message>` followed by a newline on standard
+  error and returns 1. When the final failure carries a place, write a
+  second line `    at <place>` with four leading spaces. Use the original
+  `<file>:<line>:<column>` with one-based coordinates for a source site.
+  Preserve a supplied native place. Without a place, emit only the first
+  line. Rethrowing preserves the place of the original failure.
   Retire slots last. Test acceptance, refusal, a failing listener,
   late failure, idle with and without new work and one exit.
 
@@ -1276,6 +1296,14 @@ the report from that path on the loop for the driver. Only if the
 executor itself cannot receive or store the report, terminate through
 failure.damaged with the reason. A second offer could repeat a listener.
 Check acceptance, refusal, a failing handler and executor unavailability.
+
+endMain gives a failure of main the same route as any other uncaught
+failure. This holds for both forms of main that run on the loop. It releases the claim of main and signals the
+change under the state guard, ends the guard, and then calls
+report(move(failure), false). The listener runs without the guard, so it
+can use the loop. An accepted failure leaves the loop running until its
+remaining work ends, and the program ends with zero. A refused failure
+stays on the loop, and the driver ends with it.
 
 ## Exact numbers from host operations
 
@@ -1786,6 +1814,18 @@ spelling and a privileged version of a public operation play no role.
   target files select the process seed from platform:hash. Each index
   keeps its initial seed. No platform
   owns the lifetime or order of a library payload.
+* wrapping.ts is the ordinary public module common:wrapping. Re-export
+  wrappingAdd, wrappingSubtract, wrappingMultiply, wrappingNegate and
+  wrappingPower from lang:arithmetic as add, subtract, multiply, negate
+  and power. Import the same identities for use in this module. Use
+  the union of the ten signed and unsigned integer types as Integer.
+  Wrapping<T extends Integer> is a Copy value with one readonly value
+  of type T initialized by its constructor. Each public static method
+  [operators.add], [operators.subtract] or [operators.multiply] binds
+  its own U extends Integer. It accepts two Wrapping<U> values, applies
+  the matching operation to their value fields and constructs one
+  Wrapping<U>. Use ordinary Add, Subtract and Multiply evidence.
+  Keep checked arithmetic in functions.
 * checked.ts exports one overload per integer input width for each
   operation and destination. numbers/checked.ts owns input limits and
   range proofs. Use subtraction and division before a possible overflow.
@@ -1802,13 +1842,21 @@ spelling and a privileged version of a public operation play no role.
   order is the read part of the success order. No run-time branch chooses
   an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
   sync/lock.ts keeps the native Lock and UnsafeCell inline. The guard
-  borrows that pair. Lock.enter returns false on owner reentry. Only the
-  guard calls leave and WaitSet.wait. A Lock has a zero identity word.
-  Its first wait installs a nonzero identity by compare and exchange
-  from a process-wide 64-bit sequence. Never recycle a number. On
-  exhaustion fail while holding the grant. A new Condvar in sync/wait.ts
-  owns an empty native WaitSet. It remembers the first lock number.
-  WaitSet.wait(lock) returns false on mismatch before enrollment or
+  borrows that pair and holds the Grant returned by Lock.enter for this
+  lock. Grant declares a private read loan of Lock. The result of enter
+  ties that loan to its receiver and the guard ties both loans to the state.
+  Reentry fails with "The lock is already held" before a second
+  grant exists. The grant has no public release operation. Its end is
+  the only release, including on failure or when a grant is used directly.
+  The guard owns it as a field and needs no release hook. WaitSet.wait
+  borrows the live grant exclusively and returns it to the same thread. Each threaded provider starts
+  a lock with a zero identity word. On first wait, while holding the grant,
+  assign it a nonzero identity from a process-wide 64-bit sequence advanced
+  by compare and exchange. Never recycle a number. On exhaustion fail
+  while holding the grant. JavaScript uses the stable identity of the lock
+  object on its single thread. A new Condvar in sync/wait.ts owns an
+  empty native WaitSet. It remembers the first lock identity.
+  WaitSet.wait(grant) returns false on mismatch before enrollment or
   release. The guard then throws "The condition belongs to another mutex".
   Otherwise enroll and unlock atomically and reacquire on every exit.
   Keep each channel condition inline. JS reaches the native wait only
@@ -1818,9 +1866,10 @@ spelling and a privileged version of a public operation play no role.
   in LLD-channels. A send owns T up to admission. Release only after
   unlocking. A wait never suspends with a guard. Process slots return
   Arc. Executor and thread slots return Rc. Keep common types out of
-  platform:loop. Reserve by scope and the constant uint32 token of the
-  closed type. Only the safe slot overload derives typeid<T>() for the
-  corresponding raw reservation. The provider uses the opaque Executor to identify
+  platform:loop. Reserve by scope and the closed allocation type. Only
+  the typed reserve overload derives typeid<Allocation<H, T>>() for the
+  private registration. Callers supply no numeric key. Publication consumes
+  the ticket for that exact pair. The provider uses the opaque Executor to identify
   its executor scope. Keep elapsed idle time in the common broker.
   Dropping an uncommitted reservation aborts initialization and wakes
   waiters. Publication consumes the reservation once without failure.
@@ -1829,7 +1878,13 @@ spelling and a privileged version of a public operation play no role.
   A detached reader can still be between lookup and clone when main ends.
   Keep this root for process lifetime. Thread and executor reservations
   publish an identity with one ets cleanup job. Run their jobs in reverse
-  publication order when the respective scope ends.
+  publication order when the respective scope ends. An executor hands
+  its living self to each job while it closes, after it refuses new
+  initializations and outside every lock. The slots of a thread outlive
+  its last executor. Their jobs can neither need an executor nor fail,
+  which the compiler checks at the call of slot. Both kinds of job have
+  the same native form, one input for the executor, and the job of a
+  thread leaves that input unread.
   threads/jobs.ts sends a one-shot job with no result to the provider.
   A failed start leaves cleanup with ets. The job publishes its outcome
   in an Arc over an exclusive cell. A join consumes the native handle
@@ -1851,7 +1906,13 @@ spelling and a privileged version of a public operation play no role.
   timers/wait.ts. The executor files broker.ts,
   deadlines.ts, loop.ts, posts.ts, timer.ts, turns.ts and wait.ts use local
   ownership for executor data and atomic ownership only across threads.
-  executor/driver.ts supplies synchronous and task launch overloads.
+  executor/driver.ts supplies synchronous and task launch overloads
+  and a separate worker export. Only the program launcher applies an exit
+  status. The worker consumes its job inside a private executor entry,
+  drains the loop and closes on both paths. It cannot finish the process.
+  Both use start in executor/drive. On native hosts a local shared cell
+  keeps the result across the owning callback. On Node the watch owns
+  completion. Keep the common enter and close in private executor/entry.
   The project entry calls launch with the selected main. Construct one
   platform:loop Executor. Its enter callback receives this executor as
   the implicit receiver-bound argument. Invoke main once and drain the
@@ -1901,7 +1962,7 @@ fields and closures for a family crossing a thread or living in process
 storage. Bind a guard with let. Keep its end before suspension or a call
 which needs the same lock. Commit the new size before running all ends.
 An ordinary finally preserves the last escaping failure, including in
-executor/driver.ts. Keep slot keys distinct by scope at the native boundary
+executor/entry.ts. Keep slot keys distinct by scope at the native boundary
 through reserveProcess, reserveThread and reserveExecutor. Allocation
 stores both inputs. A reservation holds both pending publication. Retire
 the old contract and the calls it described together. Use the new
@@ -2027,12 +2088,12 @@ character codes and numeric offsets as ordinary numeric comparisons.
 
 The external contract requires each lent input to state where its loan ends. Bucket
 operations, engine searches, diagnostics, handle cloning, entering and
-closing an executor, reading a reservation and lock operations retain
-no loan of the receiver after the call. A reservation lookup returns a
+closing an executor and reading a reservation retain no loan of the
+receiver after the call. Lock.enter lends the lock to the Grant result. A reservation lookup returns a
 copy of the allocation identity. The scope tag, descriptor lease and
 error used for inspection do not escape. A successful claim changes the
 error contents. It never replaces the error or writes it on failure.
-The wait operation borrows the lock separately from its wait set.
+The wait operation takes a mutable loan of the grant and returns with the original lock held.
 
 The raw allocation operations `header` and `value` lend through the
 receiver into the result. Their stated live-allocation conditions still

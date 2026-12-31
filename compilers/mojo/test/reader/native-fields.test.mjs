@@ -89,9 +89,16 @@ for (const kind of ["record", "dependency", "package"]) {
     });
 }
 
+// A field that is visible shows the storage of T, so the declaration does not state it.
+function visible(text) {
+    const hidden = ', types: [{ takes: "any", storage: "stored" }]';
+    assert.ok(text.includes(hidden));
+    return text.replace(hidden, "");
+}
+
 test("a public field uses the arguments of its generic native struct", () => {
     const at = placed("public items", "test/command/types", [], "src/box.ts", text =>
-        text.replace("private items:", "items:"),
+        visible(text).replace("    constructor();\n    push", "    items: T[];\n    constructor();\n    push"),
     );
     const { code, errors } = run(at, "build");
     assert.equal(code, 0, errors);
@@ -99,12 +106,56 @@ test("a public field uses the arguments of its generic native struct", () => {
 
 test("a field with the wrong generic argument fails at the declaration", () => {
     const at = placed("wrong items", "test/command/types", [], "src/box.ts", text =>
-        text.replace("private items: T[]", "items: T[][]"),
+        visible(text).replace("    constructor();\n    push", "    items: T[][];\n    constructor();\n    push"),
     );
     const { code, errors } = run(at, "build");
     assert.equal(code, 1, errors);
-    assert.match(errors, /src\/box\.ts:5:5 MOJO_LINK .*items needs List\[List\[/);
+    assert.match(errors, /src\/box\.ts:\d+:5 MOJO_LINK .*items needs List\[List\[/);
 });
+
+for (const [name, owner, source, problem] of [
+    ["stored", "ImmOrigin", "O", null],
+    ["wrong-mode", "MutOrigin", "O", /MOJO_LINK .*View.*ImmOrigin/],
+    ["wrong-provider", "ImmOrigin", "P", /MOJO_LINK .*view/],
+]) {
+    test("native origin " + name, () => {
+        const at = placed("native-origin-" + name, "test/command/hello", []);
+        writeFileSync(join(at, "src/__init__.mojo"), "");
+        writeFileSync(
+            join(at, "src/source.mojo"),
+            `struct View[O: ${owner}](Movable):
+    var n: Int32
+
+    def __init__(out self, n: Int32):
+        self.n = n
+
+def view[O: ${owner}, P: ImmOrigin](ref[O] x: Int32, ref[P] y: Int32) -> View[${source}]:
+    return View[${source}](x + y)
+`,
+        );
+        writeFileSync(
+            join(at, "src/main.ts"),
+            `import { View as NativeView, view as nativeView } from "./source.mojo";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: NativeView, category: "owner", release: "platform" }));
+declare class View { private readonly n: borrow<int32>; }
+attr(native({ binds: nativeView, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { x: native({ escapes: "result" }), y: native({ escapes: "no" }) });
+declare function view(x: int32, y: int32): origins<View, x>;
+export function main(): void {
+    const x: int32 = 11;
+    const y: int32 = 31;
+    const held = view(x, y);
+}
+`,
+        );
+        const { code, errors } = run(at, "build");
+        assert.equal(code, problem === null ? 0 : 1, errors);
+        if (problem !== null) {
+            assert.match(errors, problem);
+        }
+    });
+}
 
 test("a Mojo caller imports a library by its public function and record aliases", () => {
     const at = placed("public names", "test/command/hello", []);
@@ -221,7 +272,7 @@ for (const index of [0, 1]) {
             `import { attr, native } from "lang:attributes";
 import { pick as nativePick } from "./loans.mojo";
 attr(native({ binds: nativePick, fails: false, requires: "nothing", thread: "program" }),
-    { ${names[1 - index]}: native({ escapes: "no" }) });
+    { ${names[1 - index]}: native({ escapes: "no" }), ${names[index]}: native({ escapes: "result" }) });
 export declare function pick(first: string, second: string): borrow<string, ${names[index]}>;
 `,
         );
@@ -315,6 +366,8 @@ test("a copied native handle in a nullable union ends on each exit and replaceme
 test("a proven empty manual arm behind a mutable input can receive an owner", () => {
     const at = placed("empty manual arm", "test/command/hello", [], "src/main.ts", () =>
         [
+            'import { drop } from "lang:classes"; import { mut } from "lang:ownership";',
+            'import { Arc } from "common:arc"; import { Atomic } from "common:atomic";',
             "class Box {",
             "    flag: Arc<Atomic<boolean>>;",
             "    constructor(flag: Arc<Atomic<boolean>>) { this.flag = flag.clone(); }",
@@ -337,6 +390,7 @@ test("a proven empty manual arm behind a mutable input can receive an owner", ()
 test("a closed generic choice initializes its result on the only possible edge", () => {
     const at = placed("known choice", "test/command/hello", [], "src/main.ts", () =>
         [
+            'import { Plain } from "lang:capabilities"; import { comptime } from "lang:comptime";',
             "function kind<T extends Plain>(): uint8 {",
             "    const tag: uint8 = comptime(is<T>(uint8(0))) ? 1 : comptime(is<T>(float16(0))) ? 2 : 0;",
             "    return tag;",

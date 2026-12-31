@@ -13,7 +13,7 @@ test("every program of the corpus has a text for each instance and answers about
         if (content.accepted === undefined) {
             continue;
         }
-        const { program } = api.checkSource(build(api, projectOf(content)));
+        const program = api.checkSource(build(api, projectOf(content))).assembly?.program ?? null;
         assert.ok(program, name);
         programs += 1;
         try {
@@ -83,7 +83,8 @@ test("client uses distinguish direct declarations and calls made inside their li
     api.addModule(project, "app", "main.ts", Buffer.from(main.join("\n")));
     api.mapModule(project, "app", "lib", "lib", "values.ts");
     api.addRoot(project, "app", "main.ts");
-    const { program, diagnostics } = api.checkSource(project);
+    const { assembly, diagnostics } = api.checkSource(project);
+    const program = assembly?.program ?? null;
     assert.deepEqual(
         [...diagnostics].map(row => [row.code, row.site.start]),
         [],
@@ -122,7 +123,7 @@ test("a failing base borrows its argument and the skipped index does not", async
             "}",
         ],
     };
-    const { program } = api.checkSource(build(api, projectOf(content)));
+    const program = api.checkSource(build(api, projectOf(content))).assembly?.program ?? null;
     assert.ok(program);
     const flow = api.loanFlow(program);
     const body = range(api.bodyCount(program)).find(i => api.bodyText(program, i) === "run");

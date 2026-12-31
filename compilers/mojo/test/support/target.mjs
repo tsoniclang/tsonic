@@ -20,7 +20,8 @@ function source(row, text) {
 }
 
 function targetLibrary(row) {
-    const declaration = row.items.find(item => functions.has(item.id));
+    // Only a library described in the case has items. Another one keeps its own text.
+    const declaration = row.items?.find(item => functions.has(item.id));
     if (!declaration) {
         return null;
     }
@@ -50,6 +51,10 @@ function queue(resume: owned<(error: owned<Error | null>) => void>): void {
 export function later(): Task<void> {
     return suspend(queue, (): void => {});
 }`;
+
+// The runtime itself supplies the suspension of `later`.
+export const runtimeSite = site =>
+    site.runtime || (site.instance === "app" && site.source === "turn" && site.name === "suspend");
 
 export function targetFiles(project) {
     const maps = [...project.maps];

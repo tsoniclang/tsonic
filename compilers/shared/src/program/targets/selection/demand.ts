@@ -51,12 +51,13 @@ import {
     is,
     move,
     type mut,
+    type owned,
     type uint32,
 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { kindTask } from "../../../types/domains/domains.js";
-import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
 import { DriverBodies } from "../../rows/driver.js";
 import { Demand, DemandGraph, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
@@ -69,16 +70,145 @@ import type { Outside } from "../../types/outside.js";
 import type { Reached } from "./invocations.js";
 import { type Context, Requests } from "./cycles.js";
 
+export class DeviceCapture implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly mode: PassingMode;
+    readonly layout: uint32 | null;
+
+    constructor(type: TypeId, mode: PassingMode, layout: uint32 | null) {
+        this.type = type;
+        this.mode = mode;
+        this.layout = layout;
+    }
+}
+
+export class DeviceSupplier implements ImplicitlyCopyable {
+    readonly layout: uint32;
+    readonly invocation: uint32 | null;
+
+    constructor(layout: uint32, invocation: uint32 | null) {
+        this.layout = layout;
+        this.invocation = invocation;
+    }
+}
+
+export class DeviceEnvironment {
+    readonly closure: ClosureId | null;
+    readonly fields: List<DeviceCapture>;
+
+    constructor(closure: ClosureId | null, fields: owned<List<DeviceCapture>>) {
+        this.closure = closure;
+        this.fields = move(fields);
+    }
+}
+
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
+    private layouts: PairIndex;
+    environments: List<DeviceEnvironment>;
+    private numbers: PairIndex;
+    private hostNumbers: PairIndex;
+    private hostInstances: PairIndex;
+    private extra: uint32;
     launches: IdList<KernelLaunch>;
     hosts: IdList<KernelInstance>;
     devices: IdList<KernelInstance>;
 
     constructor() {
+        this.layouts = new PairIndex();
+        this.environments = createList<DeviceEnvironment>();
         this.launches = new IdList<KernelLaunch>();
         this.hosts = new IdList<KernelInstance>();
         this.devices = new IdList<KernelInstance>();
+        this.numbers = new PairIndex();
+        this.hostNumbers = new PairIndex();
+        this.hostInstances = new PairIndex();
+        this.extra = 0;
+    }
+
+    includeHost(this: mut<SelectedKernels>, index: uint32, body: uint32, bodyCount: uint32): void {
+        if (this.includesHost(index)) {
+            return;
+        }
+        let number = body;
+        if (this.hostInstance(body) !== null) {
+            number = bodyCount + this.extra;
+            this.extra += 1;
+        }
+        this.hostNumbers.insert(index, 0, number);
+        this.hostInstances.insert(number, 0, index);
+        this.hosts.append(new Id<KernelInstance>(index));
+    }
+
+    includesHost(index: uint32): boolean {
+        return this.hostNumbers.lookup(index, 0) !== null;
+    }
+
+    additionalHosts(): uint32 {
+        return this.extra;
+    }
+
+    hostNumber(index: uint32): uint32 {
+        const number = this.hostNumbers.lookup(index, 0);
+        if (number === null) {
+            throw new Error("Kernel host instance was not selected");
+        }
+        return number;
+    }
+
+    hostInstance(number: uint32): uint32 | null {
+        return this.hostInstances.lookup(number, 0);
+    }
+
+    includeDevice(this: mut<SelectedKernels>, index: uint32): void {
+        if (this.numbers.insert(index, 0, this.devices.count()) === null) {
+            this.devices.append(new Id<KernelInstance>(index));
+        }
+    }
+
+    layoutNumber(fixed: uint32): uint32 | null {
+        return this.layouts.lookup(fixed, 0);
+    }
+
+    // Fixed function numbers already intern the body and its binding list.
+    // Reservation order is also the queue of remaining layouts.
+    private reserve(this: mut<SelectedKernels>, fixed: uint32): uint32 {
+        const next = this.layouts.count();
+        return this.layouts.insert(fixed, 0, next) ?? next;
+    }
+
+    includeEnvironments(this: mut<SelectedKernels>, context: Context, index: uint32): void {
+        const instance = rowAt(context.program.kernels.devices, index);
+        const root: borrow<Body> = context.bodies.code(context.program, instance.body).body;
+        for (let i: uint32 = 0; i < root.captures.count; i += 1) {
+            const fixed = context.program.kernels.fixed(instance.bindings, root.at(root.captures, i));
+            if (fixed !== null) {
+                this.reserve(fixed);
+            }
+        }
+        for (let i = rowCount(this.environments); i < this.layouts.count(); i += 1) {
+            const fn = rowAt(context.program.kernels.functions, this.layouts.leftAt(i));
+            const body: borrow<Body> = context.bodies.code(context.program, fn.body).body;
+            let fields = createList<DeviceCapture>();
+            for (let j: uint32 = 0; j < body.captures.count; j += 1) {
+                const slot = body.at(body.captures, j);
+                const field = body.slot(slot);
+                const fixed = context.program.kernels.fixed(fn.bindings, slot);
+                const nested = fixed === null ? null : this.reserve(fixed);
+                appendRow(fields, new DeviceCapture(field.type, field.content, nested));
+            }
+            const instances = context.bodies.instances;
+            const closure = fn.body < instances ? null : new Id<ClosureKey>(fn.body - instances);
+            appendRow(this.environments, new DeviceEnvironment(closure, move(fields)));
+        }
+    }
+
+    deviceNumber(index: uint32): uint32 {
+        const number = this.numbers.lookup(index, 0);
+        if (number === null) {
+            throw new Error("Kernel instance was not selected");
+        }
+        return number;
     }
 }
 
@@ -146,15 +276,11 @@ class Index {
     private keys: PairIndex;
     private seen: PairIndex;
     private byBody: PairIndex;
-    private hosts: PairIndex;
-    private devices: PairIndex;
 
     constructor() {
         this.keys = new PairIndex();
         this.seen = new PairIndex();
         this.byBody = new PairIndex();
-        this.hosts = new PairIndex();
-        this.devices = new PairIndex();
     }
 
     position(this: mut<Index>, id: Subject, role: Role, at: UseSite): uint32 {
@@ -170,15 +296,6 @@ class Index {
     }
     selected(body: uint32): boolean {
         return this.byBody.lookup(body, 0) !== null;
-    }
-    host(this: mut<Index>, index: uint32): boolean {
-        return this.hosts.insert(index, 0, 0) === null;
-    }
-    included(index: uint32): boolean {
-        return this.hosts.lookup(index, 0) !== null;
-    }
-    device(this: mut<Index>, index: uint32): boolean {
-        return this.devices.insert(index, 0, 0) === null;
     }
 }
 
@@ -437,6 +554,11 @@ export class Discovery {
         for (let i: uint32 = 0; i < body.placeCount(); i += 1) {
             this.put(body.place(new Id<Place>(i)).type, layout, at);
         }
+        // A narrowed or converted view need not have storage of its own.
+        const tree = body.structure();
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            this.put(rowAt(tree.expressions, i).type, layout, at);
+        }
         // A device body needs its storage types. Only the checked launch plan
         // selects its calls, and it contributes no host execution or cleanup.
         if (onDevice) {
@@ -456,7 +578,7 @@ export class Discovery {
             this.subject(row.origin);
             const op = row.operation;
             if (retained !== null && retained.at(id.position) !== 0 && is<Call>(op)) {
-                const callee = frameBody(context.program, context.bodies, op);
+                const callee = frameBody(context.program, context.bodies, op.target);
                 if (callee !== null && this.ready === null) {
                     this.ready = new ReadyTasks(context.program, context.bodies);
                 }
@@ -679,12 +801,6 @@ export class Discovery {
         }
     }
 
-    private host(this: mut<Discovery>, selected: mut<SelectedKernels>, i: uint32): void {
-        if (this.index.host(i)) {
-            selected.hosts.append(new Id<KernelInstance>(i));
-        }
-    }
-
     private deviceBody(
         this: mut<Discovery>,
         context: Context,
@@ -740,7 +856,7 @@ export class Discovery {
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.hosts); i += 1) {
             const instance: borrow<KernelInstance> = rowAt(context.program.kernels.hosts, i);
             if (instance.bindings === 0 && this.index.selected(instance.body)) {
-                this.host(selected, i);
+                selected.includeHost(i, instance.body, context.bodies.count);
             }
         }
         for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
@@ -749,12 +865,14 @@ export class Discovery {
                 selected.hosts.at(i).position,
             );
             for (let j: uint32 = 0; j < instance.calls.count(); j += 1) {
-                this.host(selected, instance.calls.valueAt(j));
+                const callee = instance.calls.valueAt(j);
+                const body = rowAt(context.program.kernels.hosts, callee).body;
+                selected.includeHost(callee, body, context.bodies.count);
             }
         }
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.launches); i += 1) {
             const launch: borrow<KernelLaunch> = rowAt(context.program.kernels.launches, i);
-            if (!this.index.included(launch.host)) {
+            if (!selected.includesHost(launch.host)) {
                 continue;
             }
             const number = rowAt(context.program.kernels.hosts, launch.host).body;
@@ -764,8 +882,17 @@ export class Discovery {
             selected.launches.append(new Id<KernelLaunch>(i));
             for (let j: uint32 = 0; j < launch.devices.count(); j += 1) {
                 const index = launch.devices.at(j);
-                if (this.index.device(index)) {
-                    selected.devices.append(new Id<KernelInstance>(index));
+                const before = selected.devices.count();
+                selected.includeDevice(index);
+                if (selected.devices.count() !== before) {
+                    const start = rowCount(selected.environments);
+                    selected.includeEnvironments(context, index);
+                    for (let k = start; k < rowCount(selected.environments); k += 1) {
+                        const environment = rowAt(selected.environments, k);
+                        for (let field: uint32 = 0; field < rowCount(environment.fields); field += 1) {
+                            this.put(rowAt(environment.fields, field).type, layout, site);
+                        }
+                    }
                 }
                 this.deviceBody(context, launch, index, site);
             }

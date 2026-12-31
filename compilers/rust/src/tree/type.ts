@@ -24,7 +24,7 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly once: boolean;
     readonly job: boolean;
     exclusive: boolean;
-    readonly bound: boolean;
+    bound: boolean;
     readonly sent: boolean;
     readonly sync: boolean;
     readonly consumes: boolean;
@@ -48,10 +48,20 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
-    // Lifetime argument on a named record or variant, and the input/result
-    // relation of this occurrence. Cached value rows never acquire a binding.
-    lifetime: boolean;
+    // How many lifetimes the named type has.
+    lifetimes: uint32;
+    // This occurrence names lifetimes. Cached value rows never do.
     bound: boolean;
+    // Which part of a reference the relation ties: its address, its content or both.
+    address: boolean;
+    content: boolean;
+    // The name of the address and the one of the content, counted from 1.
+    letter: uint32;
+    inside: uint32;
+    // Where the content has several names: the first of them in Tree.lifetimes.
+    names: uint32 | null;
+    // For a result: how many names its function declares.
+    declared: uint32;
     readonly name: string;
 
     readonly inner: Id<Type> | null;
@@ -61,7 +71,13 @@ export class Type implements ImplicitlyCopyable {
     readonly second: Id<Type> | null;
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
-        this.lifetime = false;
+        this.lifetimes = 0;
+        this.address = true;
+        this.content = true;
+        this.letter = 1;
+        this.inside = 1;
+        this.names = null;
+        this.declared = 1;
         this.bound = false;
         this.second = second;
         this.extent = extent;

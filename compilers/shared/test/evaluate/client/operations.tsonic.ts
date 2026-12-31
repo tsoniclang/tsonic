@@ -1,3 +1,5 @@
+import { proofOperation } from "../../lowering/proof.tsonic.js";
+import { mutablePassing, readPassing } from "../../../src/types/rows/type-rows.js";
 import { Id } from "../../../src/base/identity/id.js";
 import {
     storageAllocate,
@@ -106,6 +108,7 @@ import {
     opShiftRightUnsigned,
     opSubtract,
 } from "../../../src/syntax/tokens/operators.js";
+import { WrappingOperator } from "../../../src/names/declarations/core.js";
 import { arithmeticFails, conversionFails } from "../../../src/types/builtins/faults.js";
 import {
     compareIdentity,
@@ -131,7 +134,7 @@ import type { Draft } from "./bodies.tsonic.js";
 // Operations. Each is added to the block that is written now.
 export function add(draft: mut<Draft>, operation: Operation): void {
     const node = new Id<Node>(draft.first + draft.code.operations.count());
-    draft.operations.append(draft.code.operations.add(new OperationRow(new Origin(node, roleWritten), operation)));
+    draft.operations.append(proofOperation(draft.code, new OperationRow(new Origin(node, roleWritten), operation)));
 }
 
 export function moves(draft: mut<Draft>, result: uint32, source: uint32): void {
@@ -301,17 +304,21 @@ function subject(name: string): CompareSubject {
     }
     return name === "identity" ? compareIdentity : domain(name);
 }
-export function computes(draft: mut<Draft>, result: uint32, name: string, type: string): void {
+function arithmetic(name: string, type: string, wrapping: boolean): NumericOperation {
+    const known = operator(name);
+    return wrapping
+        ? NumericOperation.wrapping(new WrappingOperator(name, known), domain(type))
+        : NumericOperation.select(known, domain(type));
+}
+export function computes(draft: mut<Draft>, result: uint32, name: string, type: string, wrapping: boolean): void {
     const right = popRow(draft.operands);
     const left = popRow(draft.operands);
-    const known = operator(name);
-    const operation = NumericOperation.select(known, domain(type));
+    const operation = arithmetic(name, type, wrapping);
     add(draft, new Arithmetic(slotAt(result), operation, left, right, arithmeticFails(operation, null)));
 }
-export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string): void {
+export function computesOne(draft: mut<Draft>, result: uint32, name: string, type: string, wrapping: boolean): void {
     const operand = popRow(draft.operands);
-    const known = operator(name);
-    const operation = NumericOperation.select(known, domain(type));
+    const operation = arithmetic(name, type, wrapping);
     add(draft, new Unary(slotAt(result), operation, operand));
 }
 export function converts(draft: mut<Draft>, result: uint32, from: string, to: string): void {
@@ -360,13 +367,13 @@ export function callsInstance(draft: mut<Draft>, result: uint32, target: uint32)
     calls(draft, result, new Id<InstanceKey>(target));
 }
 export function callsValue(draft: mut<Draft>, result: uint32, callee: uint32, exclusive: boolean): void {
-    calls(draft, result, new ValueTarget(slotAt(callee), null, exclusive));
+    calls(draft, result, new ValueTarget(slotAt(callee), null, exclusive ? mutablePassing : readPassing));
 }
 export function callsExternal(draft: mut<Draft>, result: uint32, target: uint32): void {
     calls(draft, result, new Id<ExternalKey>(target));
 }
 export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32): void {
-    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
+    calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, readPassing));
 }
 function builtIn(name: string): BuiltIn {
     if (name === "init") {

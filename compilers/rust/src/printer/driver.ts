@@ -50,8 +50,8 @@ function cancellation(out: mut<Writer>, stop: DriverAction): void {
 
 function retention(out: mut<Writer>, independent: boolean): void {
     out.text(independent ? "pub fn independent" : "pub(crate) fn retain");
-    out.text("<T: 'static>(task: Task<T>, executor: &Executor) -> Result<Task<T>, Failure> { ");
-    out.text(independent ? "task.retain(true, " : "task.retain(false, ");
+    out.text("<T: 'static>(task: Task<T>, executor: &Executor) -> ");
+    out.text(independent ? "Result<Task<T>, Failure> { task.independent(" : "Task<T> { task.retain(");
     out.text("|poll, end, independent| { let rights = admit(poll, end, independent, executor)?; ");
     out.text("Ok(rights.map_stop(|action| cancellation(action, executor))) }) }");
     out.line();
@@ -62,8 +62,9 @@ function frameCall(out: mut<Writer>, row: FrameCall, retain: boolean, independen
     out.text(row.stop.action.path);
     out.text(";");
     out.line();
-    out.text("fn admit(poll: PollRoot, end: EndRoot, independent: bool, executor: &Executor)");
-    out.text(" -> Result<Rights<Action>, Failure> { let rights = ");
+    out.text("fn admit(poll: PollRoot, end: EndRoot, independent: bool, ");
+    out.text(row.call.caller ? "executor" : "_");
+    out.text(": &Executor) -> Result<Rights<Action>, Failure> { let rights = ");
     out.text(row.call.path);
     out.text("(");
     callback(out, row.poll, "poll", false);

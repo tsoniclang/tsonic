@@ -1,0 +1,76 @@
+/** [lld]
+ * Owns: The type of Rust for a value, a loan, an input and a function value.
+ * Excludes: Reading verification instructions or deciding program behavior.
+ */
+
+import { design } from "../../../design.js";
+import { Id } from "@base/identity/id";
+import type { Layout } from "../../layout/layout.js";
+import type { Lending, LentNames } from "../../layout/origins.js";
+import type { borrow, mut, uint32 } from "@platform/core";
+import type { Tree } from "../../tree/tree.js";
+import type { Program } from "@program/rows/program";
+import { type PassingMode, type TypeId } from "@types/rows/type-rows";
+import { Type } from "../../tree/type.js";
+
+export class Forms {
+    readonly program: borrow<Program, program>;
+    readonly layout: borrow<Layout, layout>;
+
+    constructor(program: Program, layout: Layout) {
+        design();
+    }
+}
+
+export function armType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    design();
+}
+
+export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    design();
+}
+
+/** [lld] Build the object row from its Rust trait path and the layout lifetime. Use one representation for static and loan-carrying implementors throughout native type composition. */
+export function objectType(tree: mut<Tree>, forms: Forms, id: TypeId, ownedObject: boolean): Type {
+    design();
+}
+
+export function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | null {
+    design();
+}
+
+export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    design();
+}
+
+export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, bound: boolean): Type | null {
+    design();
+}
+
+/** [lld] Give an occurrence the names that a signature has for it. Called for the result and for each input by routine, types/arrow,
+ * types/interface, adapters/entry and adapters/foreign. */
+export function lentType(tree: mut<Tree>, type: Type, lending: Lending, names: LentNames): Type {
+    design();
+}
+
+/** [lld] Append the names of a content to Tree.lifetimes and return the first position. Used by lentType and for the implementation of a method. */
+export function namesOf(tree: mut<Tree>, lending: Lending, names: LentNames): uint32 {
+    design();
+}
+
+/** [lld] The type of a field with the names that its struct gives it. Called for the declaration of a struct. */
+export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position: uint32): Type | null {
+    design();
+}
+
+export function carriesAddress(forms: Forms, id: TypeId): boolean {
+    design();
+}
+
+export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    design();
+}
+
+export function rustPath(tree: mut<Tree>, path: string): string {
+    design();
+}

@@ -1,7 +1,20 @@
+import {
+    CaughtValue,
+    AwaitResult,
+    UnitChain,
+    PassEnd,
+    ReportEnd,
+    SaveEnd,
+    NextItem,
+    CloseResult,
+} from "../tree/statement.js";
+import { Fallible, IfValue, TailValue } from "../tree/expression.js";
+import { Remember } from "../tree/statement.js";
+import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
+import { ArmPrinter } from "./access.js";
 import { endCall, endTail } from "./release/header.js";
-import { opening, jump, stepLabel, openConsumer, closeConsumer } from "./loop.js";
-import { pinned } from "./frame.js";
+import { opening, jump, stepLabel } from "./loop.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
@@ -9,7 +22,6 @@ import type { Block } from "../tree/block.js";
 import {
     collecting,
     evaluate,
-    unreadStore,
     testedPattern,
     setFlag,
     grow,
@@ -20,12 +32,12 @@ import {
     hold,
 } from "./parts.js";
 import {
-    forwardRound,
-    walkRound,
-    Depart,
-    Visit,
-    PinnedFrame,
+    PushItem,
+    JoinBlock,
+    JoinExit,
+    IndexGuard,
     Grow,
+    ReserveList,
     Group,
     CatchError,
     Installed,
@@ -50,6 +62,7 @@ import {
     Handled,
     Initialize,
     Hold,
+    HoldArm,
     Assign,
     Branch,
     Match,
@@ -57,23 +70,42 @@ import {
     Declare,
     Evaluate,
     Jump,
-    ReadNext,
     Repeat,
     Return,
     type Statement,
     Store,
 } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { parameter } from "./types.js";
+import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding, bindingAttributes, keyPattern } from "./names.js";
-import type { Writer } from "./writer.js";
+import { binding, payloadVariant, bindingAttributes, origin, keyPattern, unreadName } from "./names.js";
+import type { BlockPrinter, Writer } from "./writer.js";
+// The blocks that an expression contains.
+export class Statements implements BlockPrinter {
+    constructor() {}
+
+    block(out: mut<Writer>, tree: Tree, body: Block): void {
+        block(out, tree, body);
+    }
+    sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+        sequence(out, tree, rows);
+    }
+}
+
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
+    routineBlock(out, tree, body, false);
+}
+
+export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: boolean): void {
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
+        const row = tree.statement(body, i);
+        if (unit && i + 1 === body.count && is<Return>(row) && row.value === null && !row.failure && !row.success) {
+            break;
+        }
         out.line();
-        statement(out, tree, tree.statement(body, i));
+        statement(out, tree, row);
     }
     out.depth -= 1;
     out.line();
@@ -81,29 +113,177 @@ export function block(out: mut<Writer>, tree: Tree, body: Block): void {
 }
 
 export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
+    if (is<CaughtValue>(row)) {
+        return caughtValue(out, tree, row);
+    }
+    if (is<AwaitResult>(row)) {
+        return awaitResult(out, tree, row);
+    }
+    if (is<UnitChain>(row)) {
+        return unitChain(out, tree, row);
+    }
+    if (is<ReportEnd>(row)) {
+        const failed = row.failed;
+        if (failed === null) {
+            out.text(concat(binding(tree, row.result), "?;"));
+        } else {
+            out.text(concat("if let Err(ts0_error) = ", binding(tree, row.result)));
+            out.text(" ");
+            block(out, tree, failed);
+        }
+        return;
+    }
+    if (is<NextItem>(row)) {
+        const held = tree.bindings.at(row.target).manual;
+        out.text("let Some(");
+        out.text(held ? "ts0_item" : binding(tree, row.target));
+        out.text(") = ");
+        const grouped = is<Fallible | IfValue | TailValue>(tree.expressionAt(row.advance));
+        if (grouped) {
+            out.text("(");
+        }
+        expression(out, tree, row.advance);
+        out.text(grouped ? ") else " : " else ");
+        block(out, tree, row.exhausted);
+        out.text(";");
+        if (held) {
+            out.line();
+            out.text("let mut ");
+            out.text(binding(tree, row.target));
+            out.text(" = Some(ts0_item);");
+        }
+        return;
+    }
+    if (is<CloseResult>(row)) {
+        out.text("return tsonic_runtime::task::Delivery::Closed(");
+        const value = row.value;
+        if (value === null) {
+            out.text("_closed");
+        } else {
+            out.text(endCall(true, row.executor));
+            expression(out, tree, value);
+            endTail(out, row.executor);
+        }
+        out.text(");");
+        return;
+    }
     if (is<Match>(row)) {
         return match(out, tree, row);
     }
-    if (is<Depart>(row)) {
-        return depart(out, tree, row);
+    if (is<JoinBlock>(row)) {
+        const target = row.target;
+        if (target !== null) {
+            out.text("let ");
+            out.text(binding(tree, target));
+            out.text(" = ");
+        }
+        out.text("'join");
+        out.text(decimal(row.label));
+        out.text(": ");
+        block(out, tree, row.body);
+        out.text(";");
+        return;
     }
-    if (is<Visit>(row)) {
-        return visit(out, tree, row);
+    if (is<JoinExit>(row)) {
+        out.text("break 'join");
+        out.text(decimal(row.label));
+        const value = row.value;
+        if (value !== null) {
+            out.text(" ");
+            expression(out, tree, value);
+        }
+        out.text(";");
+        return;
     }
-    if (is<PinnedFrame>(row)) {
-        return pinned(out, tree, row);
+    if (is<PushItem>(row)) {
+        expression(out, tree, row.target);
+        out.text(".push(");
+        expression(out, tree, row.value);
+        out.text(");");
+        return;
     }
+    if (is<IndexGuard>(row)) {
+        out.text("if let Err(ts0_error) = tsonic_runtime::slice::check(");
+        out.text(decimal(row.index));
+        out.text(", ");
+        expression(out, tree, row.limit);
+        out.text(", ");
+        quote(out, row.site);
+        out.text(") ");
+        block(out, tree, row.failed);
+        return;
+    }
+    continuation(out, tree, row);
+}
+
+function declare(out: mut<Writer>, tree: Tree, row: Declare): void {
+    if (tree.inlined(row.variable.name)) {
+        return;
+    }
+    bindingAttributes(out, tree, row.variable.name);
+    if (row.authored) {
+        origin(out, tree, row.variable.name, true, false);
+    }
+    if (tree.mixed(row.variable.name)) {
+        initialize(out, tree, new Storage(row.variable, false));
+    } else {
+        out.text("let ");
+        parameter(out, tree, row.variable);
+    }
+    out.text(";");
+}
+
+function assign(out: mut<Writer>, tree: Tree, row: Assign): void {
+    if (tree.liveFlag(row.target)) {
+        return setFlag(out, tree, row);
+    }
+    const mixed = row.assembly && tree.mixed(row.target);
+    if (mixed) {
+        out.text("if ");
+        out.text(binding(tree, row.target));
+        out.text(".is_none() { ");
+    }
+    const manual = row.assembly ? mixed : tree.bindings.at(row.target).manual;
+    if (row.authored) {
+        origin(out, tree, row.target, false, true);
+    }
+    out.text(binding(tree, row.target));
+    out.text(manual ? " = Some(" : " = ");
+    expression(out, tree, row.value);
+    if (manual) {
+        out.text(")");
+    }
+    if (mixed) {
+        out.text("; }");
+    }
+    out.text(";");
+}
+
+function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Grow>(row)) {
         return grow(out, tree, row);
     }
-    if (is<ReadNext>(row)) {
-        return readNext(out, tree, row);
+    if (is<ReserveList>(row)) {
+        out.text("let mut ");
+        out.text(binding(tree, row.target));
+        out.text(" = Vec::with_capacity((");
+        expression(out, tree, row.source);
+        out.text(").len()");
+        if (row.additional !== 0) {
+            out.text(" + ");
+            out.text(decimal(row.additional));
+        }
+        out.text(");");
+        return;
     }
     if (is<Group>(row)) {
+        if (row.scoped) {
+            return block(out, tree, row.body);
+        }
         return sequence(out, tree, row.body);
     }
     if (is<CatchError>(row)) {
-        return caught(out, row);
+        return caught(out, tree, row);
     }
     if (is<Offer | Request | Delivery>(row)) {
         return suspension(out, tree, row);
@@ -124,7 +304,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         return cases(out, tree, row);
     }
     if (is<Pause>(row)) {
-        return pause(out, row);
+        return pause(out, tree, row);
     }
     if (is<Handled>(row)) {
         return handled(out, tree, row);
@@ -149,12 +329,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Storage | Destroy | Initialize>(row)) {
         initialize(out, tree, row);
     } else if (is<Declare>(row)) {
-        if (tree.declared(row.variable.name)) {
-            return;
-        }
-        bindingAttributes(out, tree, row.variable.name);
-        out.text("let ");
-        parameter(out, tree, row.variable);
+        return declare(out, tree, row);
     } else if (is<Store>(row)) {
         store(out, tree, row);
     } else if (is<Pair>(row)) {
@@ -162,17 +337,10 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         expression(out, tree, row.value);
     } else if (is<Hold>(row)) {
         hold(out, tree, row);
+    } else if (is<HoldArm>(row)) {
+        new ArmPrinter(expression).held(out, tree, tree.holds.at(row.match).parts);
     } else if (is<Assign>(row)) {
-        if (tree.liveFlag(row.target)) {
-            return setFlag(out, tree, row);
-        }
-        const manual = tree.bindings.at(row.target).manual;
-        out.text(binding(tree, row.target));
-        out.text(manual ? " = Some(" : " = ");
-        expression(out, tree, row.value);
-        if (manual) {
-            out.text(")");
-        }
+        return assign(out, tree, row);
     } else if (is<Evaluate>(row)) {
         evaluate(out, tree, row);
     } else if (is<Return>(row)) {
@@ -180,7 +348,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Branch | Choice>(row)) {
         return branch(out, tree, row);
     } else if (is<Repeat>(row)) {
-        return repeat(out, tree, row, null);
+        return repeat(out, tree, row);
     } else if (is<Jump>(row)) {
         jump(out, row);
     }
@@ -227,41 +395,16 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     out.text(manual ? " });" : " };");
 }
 
-function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
-    out.text("let Some(");
-    if (row.item === "element") {
-        const current = tree.element(row.target);
-        if (current === null) {
-            throw new Error("Missing iterator element");
-        }
-        out.text("(ts0_at, ");
-        out.text(binding(tree, current));
-        out.text(")");
-    } else if (row.item === "entry") {
-        out.text("(ts0_at, _, _)");
-    } else if (row.item === "scalar") {
-        out.text("ts0_ch");
-    } else {
-        throw new Error("Unknown iterator item");
-    }
-    out.text(") = ts0_iter");
-    out.text(decimal(row.request));
-    out.text(".next() else ");
-    block(out, tree, row.exhausted);
-    out.text(";");
-    out.line();
-    out.text(binding(tree, row.target));
-    if (row.item === "element") {
-        out.text(" = ts0_at as u32;");
-    } else if (row.item === "entry") {
-        out.text(" = ts0_at;");
-    } else {
-        out.text(" = ts0_ch;");
-    }
-}
-
-function repeat(out: mut<Writer>, tree: Tree, row: Repeat, locals: Block | null): void {
+function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     opening(out, tree, row);
+    const scan = row.traversal;
+    if (scan !== null && (scan.changing || scan.index !== null)) {
+        sequence(out, tree, row.body);
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+        return;
+    }
     const test = row.head.test;
     if (test !== null) {
         if (row.head.prepare.count !== 0) {
@@ -278,14 +421,16 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat, locals: Block | null)
         }
         out.text(" ");
     }
-    if (!row.head.step && row.step.count === 0 && locals === null) {
+    const guarded = test === null && row.head.prepare.count !== 0;
+    if (!guarded && !row.head.step && row.step.count === 0) {
         return block(out, tree, row.body);
     }
     out.text("{");
     out.depth += 1;
     out.line();
-    if (locals !== null) {
-        sequence(out, tree, locals);
+    if (guarded) {
+        sequence(out, tree, row.head.prepare);
+        out.line();
     }
     if (row.head.step) {
         stepLabel(out, row);
@@ -312,9 +457,15 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.text("{");
     out.depth += 1;
     out.line();
-    const unused = unreadStore(out, tree, row.error, null);
-    out.text(binding(tree, row.error));
-    out.text(" = 'catch");
+    const local = tree.localName(row.error);
+    if (local !== null && local.authored) {
+        bindingAttributes(out, tree, row.error);
+        out.text(tree.mutable(row.error) ? "let mut " : "let ");
+        origin(out, tree, row.error, true, false);
+        out.text(binding(tree, row.error));
+        out.text(" = ");
+    }
+    out.text("'catch");
     out.text(label);
     out.text(": {");
     out.depth += 1;
@@ -327,15 +478,42 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     }
     out.depth -= 1;
     out.line();
-    out.text(unused ? "}; }" : "};");
+    out.text("};");
     out.line();
     sequence(out, tree, row.handler);
     out.depth -= 1;
     out.line();
     out.text("}");
 }
+function unitChain(out: mut<Writer>, tree: Tree, row: UnitChain): void {
+    const name = binding(tree, row.result);
+    out.text(concat("let ", concat(name, " = ")));
+    printExpression(out, tree, tree.expressions.item(row.calls, 0), false);
+    out.depth += 1;
+    for (let i: uint32 = 1; i < row.calls.count; i += 1) {
+        out.line();
+        out.text(".and_then(|()| ");
+        printExpression(out, tree, tree.expressions.item(row.calls, i), false);
+        out.text(")");
+    }
+    out.depth -= 1;
+    out.text(";");
+    out.line();
+    out.text(endCall(true, row.executor));
+    expression(out, tree, row.owner);
+    endTail(out, row.executor);
+    out.text("?;");
+    out.line();
+    out.text(name);
+}
+
 function returned(out: mut<Writer>, tree: Tree, row: Return): void {
     const value = row.value;
+    if (row.direct && value !== null) {
+        out.text("return ");
+        printExpression(out, tree, value, false);
+        return;
+    }
     out.text("return");
     if (row.failure) {
         out.text(" Err(");
@@ -357,25 +535,60 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
     }
 }
 
+function payloadType(out: mut<Writer>, label: string, count: uint32): void {
+    out.text(concat("enum Ts0Payload", label));
+    out.text("<");
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (i !== 0) {
+            out.text(", ");
+        }
+        out.text(concat("T", decimal(i)));
+    }
+    out.text("> { ");
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const index = decimal(i);
+        out.text(concat("P", index));
+        out.text(concat("(T", index));
+        out.text("), ");
+    }
+    out.text("}");
+    out.line();
+}
+
 function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const label = decimal(row.label);
-    out.text("let (_ts0_route");
+    if (row.payloads > 1) {
+        payloadType(out, label, row.payloads);
+    }
+    out.text("let _ts0_pending");
     out.text(label);
-    out.text(", _ts0_pending");
-    out.text(label);
-    out.text("): (u32, Option<tsonic_runtime::Failure>) = 'finish");
+    const previous = out.forwarding;
+    if (row.forward) {
+        out.forwarding = row.label;
+        out.text(": Result<(), tsonic_runtime::Failure> = 'finish");
+    } else {
+        out.text(": (u32, Result<Option<");
+        out.text(row.payloads === 0 ? "()" : "_");
+        out.text(">, tsonic_runtime::Failure>) = 'finish");
+    }
     out.text(label);
     out.text(": ");
     block(out, tree, row.body);
+    out.forwarding = previous;
     out.text(";");
-    out.line();
-    block(out, tree, row.finalizer);
+    for (let i: uint32 = 0; i < row.finalizer.count; i += 1) {
+        out.line();
+        statement(out, tree, tree.statement(row.finalizer, i));
+    }
+    if (row.forward) {
+        out.line();
+        out.text(concat("_ts0_pending", concat(label, "?;")));
+    }
 }
 
 function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
-    const label = decimal(row.label);
-    out.text("match _ts0_route");
-    out.text(label);
+    out.text("match _ts0_pending");
+    out.text(decimal(row.label));
     out.text(" {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
@@ -384,15 +597,24 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
             throw new Error("Expected a waiting arm");
         }
         out.line();
+        out.text("(");
         out.text(decimal(arm.number));
-        out.text(" => { ");
+        const payload = arm.payload;
         if (arm.error) {
-            out.text("let ts0_error = _ts0_pending");
-            out.text(label);
-            out.text('.expect("waiting error"); ');
+            out.text(", Err(ts0_error)");
+        } else if (payload === null) {
+            out.text(", Ok(None)");
+        } else {
+            out.text(", Ok(Some(");
+            const variant = payloadVariant(tree, row.label, payload);
+            if (variant !== null) {
+                out.text(concat(variant, "("));
+            }
+            out.text(binding(tree, payload));
+            out.text(variant === null ? "))" : ")))");
         }
-        sequence(out, tree, arm.body);
-        out.text("}");
+        out.text(") => ");
+        block(out, tree, arm.body);
     }
     out.line();
     out.text("_ => unreachable!(),");
@@ -402,11 +624,14 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
 }
 
 function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
-    out.text("return tsonic_runtime::task::Delivery::");
+    const prefix = out.inPrefix;
+    const ready = out.inReady;
+    out.text(prefix ? "break 'prefix core::ops::ControlFlow::Break(" : ready ? "break 'ready " : "return ");
+    out.text("tsonic_runtime::task::Delivery::");
     if (row.closed) {
-        out.text(row.failed ? "Closed(Err(ts0_error));" : "Closed(Ok(()));");
+        out.text(row.failed ? "Closed(Err(ts0_error))" : "Closed(Ok(()))");
     } else if (row.failed) {
-        out.text("Failed(ts0_error);");
+        out.text("Failed(ts0_error)");
     } else {
         out.text("Delivered(");
         const value = row.value;
@@ -415,8 +640,9 @@ function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
         } else {
             expression(out, tree, value);
         }
-        out.text(");");
+        out.text(")");
     }
+    out.text(prefix ? ");" : ";");
 }
 
 function endings(out: mut<Writer>, tree: Tree, row: Endings): void {
@@ -430,11 +656,18 @@ function endings(out: mut<Writer>, tree: Tree, row: Endings): void {
 function end(out: mut<Writer>, tree: Tree, row: End): void {
     const value = row.value;
     const failed = row.failed;
-    if (failed !== null) {
+    if (is<SaveEnd>(failed)) {
+        out.text(concat("let ", concat(binding(tree, failed.result), " = ")));
+    } else if (failed !== null && !is<PassEnd>(failed)) {
         out.text("if let Err(ts0_error) = ");
     }
     if (value === null) {
         out.text("_closed");
+    } else if (row.range) {
+        printExpression(out, tree, value, false);
+        if (failed === null) {
+            return out.text(";");
+        }
     } else {
         out.text(endCall(true, row.executor));
         expression(out, tree, value);
@@ -442,10 +675,12 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     }
     if (failed === null) {
         out.text('.expect("infallible end");');
-    } else if (row.remember) {
-        out.text(" { ");
-        sequence(out, tree, failed);
-        out.text("ts0_last_end = Some(ts0_error); }");
+    } else if (is<PassEnd>(failed)) {
+        out.text("?;");
+    } else if (is<SaveEnd>(failed)) {
+        out.text(";");
+    } else if (is<Remember>(failed)) {
+        out.text(" { ts0_last_end = Some(ts0_error); }");
     } else {
         out.text(" ");
         block(out, tree, failed);
@@ -463,24 +698,15 @@ function suspension(out: mut<Writer>, tree: Tree, row: Offer | Request | Deliver
 }
 
 function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
-    if (out.direct) {
-        return give(out, tree, row);
-    }
     const value = row.value;
     if (value === null) {
-        out.text("match items.start()");
+        out.text("match ts0_items.start()");
     } else {
-        out.text("match items.give(");
+        out.text("match ts0_items.give(");
         expression(out, tree, value);
-        if (row.release === 2) {
-            out.text(", tsonic_runtime::TryRelease::try_release)");
-        } else if (row.release === 1) {
-            out.text(", |item| { tsonic_runtime::Release::release(item); Ok(()) })");
-        } else {
-            out.text(", |_| Ok(()))");
-        }
+        heldResult(out, row.release);
     }
-    out.text(".await {");
+    out.text(value === null ? ".await {" : " {");
     out.depth += 1;
     out.line();
     out.text("tsonic_runtime::task::Delivery::Delivered(()) => (),");
@@ -495,12 +721,14 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
 }
 
 function request(out: mut<Writer>, tree: Tree, row: Request): void {
-    if (row.mode !== 0 && out.direct) {
-        return;
-    }
     const name = binding(tree, row.source);
     const target = binding(tree, row.target);
-    out.text("match ");
+    const held = tree.bindings.at(row.target).manual;
+    bindingAttributes(out, tree, row.target);
+    origin(out, tree, row.target, true, false);
+    out.text(held ? "let mut " : "let ");
+    out.text(target);
+    out.text(" = match ");
     out.text(name);
     out.text(".take().unwrap()");
     out.text(row.waits ? ".next().await {" : ".next() {");
@@ -512,9 +740,7 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(name);
     out.text(" = Some(rest);");
     out.line();
-    const held = tree.bindings.at(row.target).manual;
-    out.text(target);
-    out.text(held ? " = Some(ts0_item);" : " = ts0_item;");
+    out.text(held ? "Some(ts0_item)" : "ts0_item");
     out.depth -= 1;
     out.line();
     out.text("},");
@@ -535,40 +761,37 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     failureExit(out, tree, row.exits.closed);
     out.depth -= 1;
     out.line();
-    out.text("}");
+    out.text("};");
 }
 
 function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     const target = row.target;
     const manual = target !== null && tree.bindings.at(target).manual;
     if (target !== null) {
+        out.text("let ");
         out.text(binding(tree, target));
         out.text(manual ? " = Some(" : " = ");
     }
-    out.text("match ");
+    out.text("tsonic_runtime::receive!(");
     expression(out, tree, row.task);
-    out.text(row.immediate ? " {" : ".wait().await {");
-    out.depth += 1;
-    out.line();
-    out.text("tsonic_runtime::task::Delivery::Delivered(value) => value,");
-    out.line();
-    out.text(
-        row.failed === null
-            ? "tsonic_runtime::task::Delivery::Failed(_) => "
-            : "tsonic_runtime::task::Delivery::Failed(ts0_error) => ",
-    );
+    if (!row.direct) {
+        out.text(".wait()");
+    }
+    out.text(row.failed === null ? ", _error => " : ", ts0_error => ");
     failureExit(out, tree, row.failed);
-    out.text(",");
-    out.line();
-    out.text("tsonic_runtime::task::Delivery::Closed(_closed) => ");
+    out.text(", _closed => ");
     failureExit(out, tree, row.closed);
-    out.depth -= 1;
-    out.line();
-    out.text(manual ? "});" : "};");
+    out.text(manual ? "));" : ");");
 }
 
 function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
-    out.text("(");
+    if (unreadName(tree, row.first) || unreadName(tree, row.second)) {
+        out.text("#[allow(unused_variables)]");
+        out.line();
+    }
+    origin(out, tree, row.first, true, false);
+    origin(out, tree, row.second, true, false);
+    out.text("let (");
     out.text(binding(tree, row.first));
     out.text(", ");
     out.text(binding(tree, row.second));
@@ -585,7 +808,12 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         out.line();
         const arm = tree.arms.at(tree.arms.item(row.arms, i));
-        keyPattern(out, tree, arm.key);
+        for (let j: uint32 = 0; j < arm.keys.count; j += 1) {
+            if (j !== 0) {
+                out.text(" | ");
+            }
+            keyPattern(out, tree, tree.expressions.item(arm.keys, j));
+        }
         out.text(" => ");
         block(out, tree, arm.body);
     }
@@ -606,7 +834,7 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
         out.text(": ");
         return block(out, tree, row.body);
     }
-    const test = tree.expressions.at(row.test);
+    const test = tree.expressionAt(row.test);
     if (is<Literal>(test) && test.type.name === "bool") {
         return block(out, tree, test.bits.word3 === 0 ? row.no : row.yes);
     }
@@ -635,148 +863,95 @@ function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {
     }
 }
 
-function pause(out: mut<Writer>, row: Pause): void {
+function pause(out: mut<Writer>, tree: Tree, row: Pause): void {
     out.text("break 'finish");
     out.text(decimal(row.target));
+    const forwarding = out.forwarding;
+    if (forwarding !== null && forwarding === row.target) {
+        out.text(row.failure ? " Err(ts0_error);" : " Ok(());");
+        return;
+    }
     out.text(" (");
     out.text(decimal(row.number));
-    out.text(row.failure ? "u32, Some(ts0_error));" : "u32, None);");
+    const payload = row.payload;
+    if (row.failure) {
+        out.text("u32, Err(ts0_error));");
+    } else if (payload === null) {
+        out.text("u32, Ok(None));");
+    } else {
+        out.text("u32, Ok(Some(");
+        const variant = payloadVariant(tree, row.target, payload);
+        if (variant !== null) {
+            out.text(concat(variant, "("));
+        }
+        out.text(binding(tree, payload));
+        out.text(variant === null ? ")));" : "))));");
+    }
 }
 
-function caught(out: mut<Writer>, row: CatchError): void {
+function caught(out: mut<Writer>, tree: Tree, row: CatchError): void {
+    origin(out, tree, row.target, false, true);
     out.text("break 'catch");
     out.text(decimal(row.target.position));
     out.text(" ts0_error;");
 }
 
-function give(out: mut<Writer>, tree: Tree, row: Offer): void {
-    const value = row.value;
-    if (value === null) {
-        out.text("if !opened ");
-    } else {
-        out.text("if each(");
-        expression(out, tree, value);
-        out.text(").is_break() ");
-    }
-    out.text("{ let _closed = Ok::<(), tsonic_runtime::Failure>(()); ");
-    failureExit(out, tree, row.closed);
-    out.text(" }");
-}
-
-// The step and the round retain their labels. Exhaustion is outside the
-// callback, so the checked end block can transfer to its enclosing loop.
-function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
-    if (row.request.mode !== walkRound && !out.direct) {
-        return repeat(out, tree, row.loop, row.locals);
-    }
-    const forwarded = row.relay;
-    if (forwarded !== null) {
-        return relay(out, tree, row, forwarded);
-    }
-    const label = decimal(row.loop.label);
-    const request = row.request;
-    out.text(
-        row.routes.count === 0
-            ? "match tsonic_runtime::sequence::relay(&mut "
-            : "match tsonic_runtime::sequence::walk(&mut ",
-    );
-    out.text(binding(tree, request.source));
-    out.text(", &mut |ts0_item| {");
+function caughtValue(out: mut<Writer>, tree: Tree, row: CaughtValue): void {
+    out.text(concat("let ", concat(binding(tree, row.result), " = match ")));
+    printExpression(out, tree, row.call, false);
+    out.text(" {");
     out.depth += 1;
     out.line();
-    sequence(out, tree, row.locals);
-    const manual = tree.bindings.at(request.target).manual;
-    out.text(binding(tree, request.target));
-    out.text(manual ? " = Some(ts0_item);" : " = ts0_item;");
+    out.text("Ok(value) => value,");
     out.line();
-    const exit = tree.consumerExit(row);
-    if (exit) {
-        openConsumer(out, row.loop);
+    const error = row.error;
+    if (error !== null) {
+        origin(out, tree, error, true, false);
     }
-    if (row.loop.head.step) {
-        stepLabel(out, row.loop);
-    }
-    block(out, tree, row.loop.body);
-    if (row.loop.head.step) {
-        if (row.loop.step.count !== 0) {
-            block(out, tree, row.loop.step);
-        }
-        out.line();
-        out.text(exit ? "return core::ops::ControlFlow::Continue(());" : "core::ops::ControlFlow::Continue(())");
-    }
-    if (exit) {
-        closeConsumer(out, row.routes.count === 0);
-    }
-    out.depth -= 1;
-    out.line();
-    out.text("}) {");
-    out.depth += 1;
-    out.line();
-    out.text("Ok(core::ops::ControlFlow::Continue(())) => 'outer");
-    out.text(label);
-    out.text(": ");
-    block(out, tree, request.exits.exhausted);
+    out.text("Err(");
+    out.text(error === null ? "_" : binding(tree, error));
+    out.text(") => ");
+    expression(out, tree, row.fallback);
     out.text(",");
-    out.line();
-    if (row.routes.count === 0) {
-        out.text("Ok(core::ops::ControlFlow::Break(())) => (),");
-    } else {
-        exits(out, tree, row);
-    }
-    out.line();
-    out.text(request.exits.failed === null ? "Err(_) => " : "Err(ts0_error) => ");
-    failureExit(out, tree, request.exits.failed);
     out.depth -= 1;
     out.line();
-    out.text("}");
+    out.text("};");
 }
 
-function exits(out: mut<Writer>, tree: Tree, row: Visit): void {
-    if (tree.consumerExit(row)) {
-        out.text("Ok(core::ops::ControlFlow::Break((0, None))) => (),");
-    }
-    for (let i: uint32 = 0; i < row.routes.count; i += 1) {
-        const transfer = tree.transfers.at(tree.transfers.item(row.routes, i));
-        out.line();
-        out.text("Ok(core::ops::ControlFlow::Break((");
-        out.text(decimal(transfer.number));
-        out.text(transfer.error ? ", Some(ts0_error)))) => " : ", None))) => ");
-        block(out, tree, transfer.body);
-        out.text(",");
-    }
+function awaitResult(out: mut<Writer>, tree: Tree, row: AwaitResult): void {
+    out.text("use tsonic_runtime::task::Delivery as Ts0Delivery;");
     out.line();
-    out.text("Ok(core::ops::ControlFlow::Break(_)) => unreachable!(),");
-}
-
-function relay(out: mut<Writer>, tree: Tree, row: Visit, offer: Offer): void {
-    const request = row.request;
-    out.text("match tsonic_runtime::sequence::relay(&mut ");
-    out.text(binding(tree, request.source));
-    out.text(", each) {");
+    out.text("let ts0_result = match ");
+    expression(out, tree, row.child);
+    out.text(".await {");
     out.depth += 1;
     out.line();
-    out.text("Ok(core::ops::ControlFlow::Continue(())) => 'outer");
-    out.text(decimal(row.loop.label));
-    out.text(": ");
-    block(out, tree, request.exits.exhausted);
-    out.text(",");
+    out.text("Ts0Delivery::Delivered(");
+    out.text(binding(tree, row.name));
+    out.text(") => Ts0Delivery::Delivered(");
+    expression(out, tree, row.output);
+    out.text("),");
     out.line();
-    out.text("Ok(core::ops::ControlFlow::Break(())) => { let _closed = Ok::<(), tsonic_runtime::Failure>(()); ");
-    failureExit(out, tree, offer.closed);
-    out.text(" },");
+    out.text("Ts0Delivery::Failed(error) => Ts0Delivery::Failed(error),");
     out.line();
-    out.text(request.exits.failed === null ? "Err(_) => " : "Err(ts0_error) => ");
-    failureExit(out, tree, request.exits.failed);
+    out.text("Ts0Delivery::Closed(end) => Ts0Delivery::Closed(end),");
     out.depth -= 1;
     out.line();
-    out.text("}");
-}
-
-function depart(out: mut<Writer>, tree: Tree, row: Depart): void {
-    if (row.mode === forwardRound || (row.mode !== walkRound && !out.direct)) {
-        return block(out, tree, tree.transfers.row(row.number - 1).body);
-    }
-    out.text("return core::ops::ControlFlow::Break((");
-    out.text(decimal(row.number));
-    out.text(row.error ? "u32, Some(ts0_error)))" : "u32, None::<tsonic_runtime::Failure>))");
+    out.text("};");
+    out.line();
+    out.text("return match (ts0_result, ");
+    out.text(endCall(true, row.executor));
+    expression(out, tree, row.owner);
+    endTail(out, row.executor);
+    out.text(") {");
+    out.depth += 1;
+    out.line();
+    out.text("(result, Ok(())) => result,");
+    out.line();
+    out.text("(Ts0Delivery::Closed(_), Err(error)) => Ts0Delivery::Closed(Err(error)),");
+    out.line();
+    out.text("(_, Err(error)) => Ts0Delivery::Failed(error),");
+    out.depth -= 1;
+    out.line();
+    out.text("};");
 }

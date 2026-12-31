@@ -357,7 +357,7 @@ function executorType(bindings: Bindings, headers: Headers, owner: DeclarationId
         const rules = headers.rules(method.external);
         for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
             const executor = rules.parameter(slot).executor;
-            if (executor !== null && !executor.fresh) {
+            if (executor !== null && !executor.fresh && executor.owner === null) {
                 return header.type;
             }
         }
@@ -470,6 +470,10 @@ export class DriverBindings {
             return false;
         }
         const id = group.first;
+        if (input.slot === "worker") {
+            const job = launchInput(demand.bindings, headers, id);
+            return job !== null && headers.types().kind(headers.types().resultType(job)).same(kindVoid);
+        }
         if (input.slot === "install") {
             if (!headers.canInstall(demand.bindings, id)) {
                 return false;
@@ -554,7 +558,9 @@ export class DriverBindings {
         }
         rows.plainJob = wrapper(driver.key, "plain", headers, demand, reports);
         demand.plainJob = rows.plainJob;
-        rows.freshJob = wrapper(driver.key, "fresh", headers, demand, reports);
+        if (driver.worker !== null) {
+            rows.freshJob = wrapper(driver.key, "fresh", headers, demand, reports);
+        }
         if (driver.start) {
             this.start = wrapper(driver.key, "start", headers, demand, reports);
         }

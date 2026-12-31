@@ -1,536 +1,167 @@
-import { bodyExecutor, callerParameter } from "../layout/driver.js";
-import { localField } from "../layout/class.js";
-import { appendRow, createList, rowAt, type List } from "@platform/list";
-
-import { Prefixes } from "./operations/prefix.js";
-import { readPassing } from "@types/rows/type-rows";
-import { neverFails, type Verified } from "@core/bodies/verified";
-import { internal } from "../selection/diagnostic.js";
-import type { Instance } from "@core/bodies/function";
-import { project } from "@program/targets/control/releases";
-import { Element, Field, Instruction, Optional } from "../tree/expression.js";
-import { Outline } from "@program/rows/outline";
-import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Fillers } from "@core/bodies/fillers";
-
-import type { Origin } from "@core/storage/origin";
-import { pointer } from "../layout/loan.js";
-import { lendsInput } from "../layout/origins.js";
-import type { CallSignature } from "@core/storage/signature";
-import type { BodyId, InstanceKey } from "@core/storage/key";
-import { CaptureSlot, InputSlot, isLocal, isLoop, isResult, type Slot } from "@core/storage/slot";
-import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
-import type { Program } from "@program/rows/program";
-import { Refusal, siteOf } from "@program/targets/refusal";
-import { Forms, contentType, valueRow } from "./types/typing.js";
-import type { Layout } from "../layout/layout.js";
-import { keptStorage, manualSlots } from "./slots/space.js";
-import { Ending } from "./releases/ending.js";
-import { ConstructionPlan } from "../selection/constructors.js";
-import { closureName, RustNames } from "../selection/names.js";
-import { concat, decimal } from "../platform/format.js";
-import { Closures } from "./operations/closure.js";
+import type { BindingRef } from "@core/bodies/structure";
+import type { ClosureKey, InstanceKey } from "@core/storage/key";
+import { is } from "@platform/core";
+import type { borrow, mut, uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
+import { AsyncSequence, Executor, SequenceBody, Task } from "@program/targets/control/bodies";
+import type { SelectedBody, Signature } from "@program/targets/control/bodies";
+import { Refusal } from "@program/targets/refusal";
+import type { ResultBinding } from "@types/rows/origins";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { Frame } from "./frame/frame.js";
+import { callerLoan } from "./frame/source.js";
+import type { Source } from "./frame/source.js";
+import { Forms, contentType, lentType, namesOf } from "./types/typing.js";
+import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
-import { Binding, Member, LocalName } from "../tree/binding.js";
-import { Convention, Effects, Routine, RoutineName } from "../tree/routine.js";
-import {
-    Assign,
-    Declare,
-    directSequence,
-    immediateTask,
-    PinnedFrame,
-    Storage,
-    type Statement,
-} from "../tree/statement.js";
-import type { Tree } from "../tree/tree.js";
-import { Type, Parameter } from "../tree/type.js";
-import { attrCname, attrInline } from "@program/rows/attributes";
-import { marks, compatible } from "./attributes.js";
-import { Writer } from "./body.js";
-import { Uses } from "./frame/source.js";
-import { Frame } from "./frame/frame.js";
+import type { Layout } from "../layout/layout.js";
+import { Lending } from "../layout/origins.js";
+import { concat } from "../platform/format.js";
+import { internal } from "../selection/diagnostic.js";
+import { closureName } from "../selection/names.js";
+import type { Block } from "../tree/block.js";
+import { Routine } from "../tree/routine.js";
+import type { Effects, RoutineName } from "../tree/routine.js";
+import { Parameter, Type } from "../tree/type.js";
 
-class Source {
-    readonly name: string | RoutineName;
-    readonly signature: CallSignature;
-    readonly origin: Origin;
-    readonly code: borrow<Verified, code>;
-
-    readonly captures: string | null;
-    consumes: boolean;
-
-    constructor(
-        name: string | RoutineName,
-        signature: CallSignature,
-        origin: Origin,
-        code: Verified,
-        captures: string | null,
-    ) {
-        this.consumes = false;
-        this.captures = captures;
-        this.name = name;
-        this.signature = signature;
-        this.origin = origin;
-        this.code = code;
-    }
+export function needsFrame(body: SelectedBody): boolean {
+    return is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
 }
 
-export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: Layout): Refusal | null {
-    if (is<Id<InstanceKey>>(id)) {
-        const row: borrow<Instance> = program.instance(id);
-        const symbol = program.attributes.find(row.origin, attrCname);
-        if (
-            symbol !== null &&
-            (row.form.waits ||
-                row.form.yields ||
-                layout.selection.failures.body(layout.selection.bodies.instance(id)) ||
-                !compatible(program, row.signature))
-        ) {
-            return new Refusal(
-                "RUST_ATTRIBUTE",
-                "Rust cname requires a synchronous, infallible C-compatible signature",
-                siteOf(program, symbol.site),
-            );
-        }
-        const source = new Source(layout.routines.at(id), row.signature, row.origin, row.code, null);
-        return write(tree, program, source, layout, layout.selection.bodies.instance(id));
+export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
+    const body: borrow<SelectedBody> = page.body;
+    const id = body.id;
+    const signature: borrow<Signature> = body.signature;
+    const result = signature.result;
+    const forms = new Forms(page.program, page.layout);
+    const outputType = is<Task>(body.form) ? page.program.types.argument(result.type, 0) : result.type;
+    const origins = page.program.types.binding(result.origins);
+    const bound =
+        (result.mode.owned() && page.layout.lifetime(outputType)) ||
+        (origins.count() !== 0 &&
+            (page.layout.pointer(outputType, result.mode) ||
+                page.layout.lifetime(outputType) ||
+                (result.mode.read() && page.layout.viewAddress(outputType))));
+    const bare = contentType(frame.tree, forms, outputType, result.mode, false);
+    if (bare === null) {
+        return internal("selected result representation", body.definition.site);
     }
-    const row = program.closure(id);
-    const name = row.code.body.captures.count === 0 ? null : concat("crate::tsonic_types::", environmentName(id));
-    let source = new Source(closureName(id), row.signature, row.origin, row.code, name);
-    source.consumes = program.callableOnce(row.type);
-    return write(tree, program, source, layout, layout.selection.bodies.closure(id));
-}
-
-function physicalLocal(tree: mut<Tree>, program: Program, uses: Uses, slot: Slot, index: uint32): Type | null {
-    return uses.localFrame(index) === 0 ? null : new Type("_", null, null, null);
-}
-
-function spelling(slot: Slot): string | null {
-    const name = slot.name;
-    if (name === null || !(isLocal(slot) || is<InputSlot>(slot.role))) {
-        return null;
-    }
-    return name.text;
-}
-
-function words(body: Body, first: uint32, yields: boolean): RustNames {
-    let names = new RustNames();
-    names.reserve("", "result");
-    names.reserve("", "index");
-    names.reserve("", "item");
-    names.reserve("", "value");
-    names.occupy("", "ts0_executor");
-    if (yields) {
-        names.occupy("", "items");
-        names.occupy("", "opened");
-        names.occupy("", "each");
-    }
-    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
-        const slot = body.slot(new Id<Slot>(i));
-        const text = spelling(slot);
-        if (text === null) {
-            names.occupy("", concat("_v", decimal(first + i)));
-        } else {
-            names.reserve("", text);
-            if (text === "Some" || text === "None" || text === "Ok" || text === "Err" || text === "drop") {
-                names.occupy("", text);
-            }
-        }
-    }
-    return move(names);
-}
-
-class SlotWords {
-    private names: RustNames;
-    private authored: List<string | null>;
-
-    constructor(body: Body, first: uint32, yields: boolean) {
-        this.names = words(body, first, yields);
-        this.authored = createList<string | null>();
-        for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
-            const text = spelling(body.slot(new Id<Slot>(i)));
-            const word = text === null ? null : this.names.claim("", text);
-            appendRow<string | null>(this.authored, word);
-        }
-    }
-
-    local(this: mut<SlotWords>, program: Program, slot: Slot, position: uint32, storage: boolean): LocalName | null {
-        if (storage) {
-            return null;
-        }
-        const input = is<InputSlot>(slot.role);
-        const word = rowAt(this.authored, position);
-        if (word !== null) {
-            return new LocalName(word, input, true);
-        }
-        const role = isResult(slot) ? "result" : isLoop(slot) ? "item" : "value";
-        return new LocalName(this.names.claim("", role), input, false);
-    }
-}
-
-function wholeReference(tree: mut<Tree>, forms: Forms, slot: Slot): Type | null {
-    const storage = valueRow(tree, forms, slot.type);
-    return storage === null ? null : new Type("&", storage, null, null);
-}
-
-function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
-    const place = siteOf(program, instance.origin);
-    const forms = new Forms(program, layout);
-    const form = layout.selection.bodies.form(program, bodyId);
-    const result = contentType(
-        tree,
-        forms,
-        form.waits && !form.yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result,
-        instance.signature.content,
-        program.types.binding(instance.signature.origins).count() !== 0,
-    );
-    if (result === null) {
-        return internal("result representation", place);
-    }
-    const first = tree.expressions.count();
-    const body: borrow<Body> = instance.code.body;
-    let statements = new IdList<Statement>();
+    const lending = bodyLending(page, signature, outputType, origins);
+    const output = bound ? lentType(frame.tree, bare, lending, lending.result()) : bare;
     let inputs = new IdList<Parameter>();
-    const receiver = environmentInput(tree, inputs, instance, layout, bodyId);
-    const plan = new ConstructionPlan(instance.code, program, form.receiver);
-    if (!declareFields(tree, forms, plan, body, statements)) {
-        return internal("constructor field", place);
+    const scoped = is<Id<ClosureKey>>(id) && lendsToJobs(page, signature, id);
+    if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
+        const captures = concat("crate::tsonic_types::", environmentName(id));
+        const environment = new Type(scoped ? concat(captures, "<'env>") : captures, null, null, null);
+        const closure = page.program.closure(id);
+        const exclusive = page.layout.environments.mutates(id);
+        const mode = page.program.callableOnce(closure.type)
+            ? environment
+            : new Type(exclusive ? "&mut" : "&", frame.tree.types.add(environment), null, null);
+        const owner = frame.environment;
+        if (owner === null) {
+            return internal("closure receiver", body.definition.site);
+        }
+        inputs.append(frame.tree.parameters.add(new Parameter(owner, mode)));
     }
-    const fillers = new Fillers(body);
-    const uses = new Uses(fillers, instance.code, program, layout, bodyId);
-    const manual = manualSlots(instance.code, layout, uses);
-    const references =
-        form.waits || form.yields ? null : uses.references(program, instance.code, instance.signature, manual);
-    const locals = layout.rounds.locals(bodyId, instance.code, uses.stays.outline);
-    const frame = new Frame(tree.bindings.count(), plan, form, layout, uses);
-    let nextPart = frame.first + body.slotCount();
-    let names = new SlotWords(body, frame.first, form.yields);
-    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
-        const slot = body.slot(new Id<Slot>(i));
-        const mode = uses.original(i) ? readPassing : slot.content;
-        const physical = layout.environments.transferred(bodyId, i)
-            ? new Type("_", null, null, null)
-            : physicalLocal(tree, program, uses, slot, i);
-        const whole = uses.whole(i);
-        const reference =
-            whole ||
-            (physical === null &&
-                references !== null &&
-                references.at(i) !== 0 &&
-                pointer(program, slot.type, mode, layout));
-        const local = uses.localFrame(i);
-        const type = whole
-            ? wholeReference(tree, forms, slot)
-            : physical === null
-              ? contentType(tree, forms, slot.type, mode, false)
-              : physical;
-        if (type === null) {
-            return internal("slot representation", place);
+    const receiver = signature.receiver;
+    let ownerNames: uint32 | null = null;
+    const associated = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id).owner : null;
+    if (receiver !== null) {
+        if (associated !== null && !effects.yields) {
+            markSelf(frame, page, receiver, associated);
         }
-        const pending = frame.pending(instance.code, new Id<Slot>(i));
-        const special = !pending && manual.at(i) !== 0;
-        const role = slot.role;
-        if (is<CaptureSlot>(role) && !instance.consumes) {
-            if (receiver === null) {
-                return internal("the capture environment", place);
-            }
-            const capture = tree.bindings.add(new Binding(null, null, false, new Member(receiver, role.position)));
-            if (pointer(program, slot.type, slot.content, layout)) {
-                tree.markReference(capture);
-            }
-            continue;
+        const type = lentInput(frame, page, receiver, bound ? lending : null, 0);
+        const name = frame.name(receiver);
+        inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
+        const own = lending.input(0);
+        // With one name for its address too, the receiver would stay lent for as long as its content lives.
+        const apart = own.address === 0 || lending.count() > 1;
+        if (bound && apart && (own.content === null || own.content !== 0)) {
+            ownerNames = namesOf(frame.tree, lending, own);
         }
-        const building = frame.building(new Id<Slot>(i));
-        let parts: Id<Binding> | null = null;
-        if (building ? !frame.assembled : special && manual.at(i) === 2) {
-            const fields = program.fieldsOf(slot.type);
-            if (fields !== null && fields.count !== 0) {
-                parts = new Id<Binding>(nextPart);
-                nextPart += fields.count;
+    }
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+        const index = receiver === null ? i : i + 1;
+        const id = rowAt(signature.parameters, i);
+        let type = lentInput(frame, page, id, bound ? lending : null, index);
+        const group = type.inner;
+        if (scoped && i === 0 && group !== null) {
+            const region = concat(frame.tree.types.at(group).name, "<'scope, '_>");
+            type = new Type("&", frame.tree.types.add(new Type(region, null, null, null)), null, null);
+        }
+        const name = frame.name(id);
+        inputs.append(frame.tree.parameters.add(new Parameter(name, type)));
+    }
+    const held = effects.waits && !effects.yields;
+    let hasExecutor = false;
+    for (let i: uint32 = 0; i < rowCount(signature.implicit); i += 1) {
+        const input = rowAt(signature.implicit, i);
+        if (is<Executor>(input.purpose)) {
+            hasExecutor = true;
+            const key = callerParameter(frame.tree, page.layout, inputs, held);
+            if (key === null) {
+                return internal("selected executor parameter", body.definition.site);
             }
         }
-        const binding = tree.bindings.add(
-            new Binding(
-                parts,
-                names.local(program, slot, i, special || pending || building || local > 0),
-                special || parts !== null,
-                null,
-            ),
-        );
-        if (local > 1 && local !== immediateTask && local !== directSequence) {
-            statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
-        }
-        if (reference) {
-            tree.markReference(binding);
-        }
-        if ((building && frame.assembled) || uses.choices.temporary(i)) {
-            continue;
-        }
-        const round: uint32 = locals.count() === 0 ? 0 : locals.at(i);
-        if (round === 0) {
-            declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(role));
-        } else {
-            roundSlot(tree, frame.first + round - 1, new Parameter(binding, type), pending);
-        }
-        if (is<CaptureSlot>(role) && receiver !== null) {
-            captureField(tree, statements, receiver, role, binding);
-        }
     }
-    if (!declareParts(tree, forms, body, frame, statements)) {
-        return internal("partial object fields", place);
+    const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
+    let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
+    item.outlives = scoped;
+    item.prefix = frame.prefix;
+    item.prefixExits = frame.prefixExits;
+    const form = page.body.form;
+    item.ready = is<Task>(form) && !page.body.canSuspend && callerLoan(page.program, page.layout, page.body);
+    if (is<Id<InstanceKey>>(id) && associated !== null) {
+        frame.tree.usage.name(concat("crate::", associated));
+        const owner = page.program.instance(id).application.owner;
+        item.ownerLifetimes = owner === null ? 0 : page.layout.lifetimeCount(owner);
+        item.ownerNames = item.ownerLifetimes === 0 ? null : ownerNames;
     }
-    if (!parametersOf(tree, forms, frame, instance, inputs)) {
-        return internal("input representation", place);
-    }
-    const refused = writeBody(tree, program, frame, instance.code, statements);
-    if (refused !== null) {
-        return refused;
-    }
-    const effects = routineEffects(tree, program, instance, frame, first);
-    const block = tree.block(statements);
-    let routine = new Routine(instance.name, tree.parameters.run(inputs), result, block, effects);
-    routine.holdsExecutor = frame.waits && !frame.yields && bodyExecutor(layout.selection, bodyId);
-    routine.scoped = layout.environments.lifetime(bodyId, false) || layout.environments.lifetime(bodyId, true);
-    tree.items.add(routine);
-    return null;
+    item.hasExecutor = hasExecutor;
+    return item;
 }
 
-function captureField(
-    tree: mut<Tree>,
-    statements: mut<IdList<Statement>>,
-    receiver: Id<Binding>,
-    role: CaptureSlot,
-    binding: Id<Binding>,
-): void {
-    const owner = tree.read(receiver);
-    const field = tree.expressions.add(new Field(owner, localField(role.position)));
-    statements.append(tree.addStatement(new Assign(binding, field)));
-}
-
-function writeBody(
-    tree: mut<Tree>,
-    program: Program,
-    frame: Frame,
-    code: Verified,
-    statements: mut<IdList<Statement>>,
-): Refusal | null {
-    const keep = keptStorage(code, frame, tree);
-    const plan = project(program, frame.layout.selection, frame.uses.body, keep);
-    const ending = new Ending(tree, code, frame, program, move(plan));
-    const closures = new Closures(frame);
-    const prefixes = new Prefixes(code, tree, statements, program, frame.uses.stays.outline);
-    const writer = new Writer(frame, move(ending), move(closures), new Outline(code.body), move(prefixes));
-    return writer.root(tree, statements);
-}
-
-function usesAcknowledgement(tree: Tree, first: uint32): boolean {
-    for (let i: uint32 = first; i < tree.expressions.count(); i += 1) {
-        const row = tree.expressions.row(i);
-        if ((is<Element>(row) && row.premise !== null) || (is<Instruction>(row) && row.premise !== null)) {
-            return true;
-        }
+// The body of a scope can lend a captured place to a job, so its captured loans outlive the region of the group.
+function lendsToJobs(page: Source, signature: Signature, id: Id<ClosureKey>): boolean {
+    if (rowCount(signature.parameters) === 0) {
+        return false;
     }
-    return false;
-}
-
-function routineEffects(tree: mut<Tree>, program: Program, instance: Source, frame: Frame, first: uint32): Effects {
-    const attributes = marks(tree, program, frame.layout, instance.origin, null);
-    const allOperations = instance.code.body.operationCount();
-    const suspended = frame.waits || frame.yields;
-    const inline =
-        instance.signature.receiver &&
-        !suspended &&
-        allOperations <= 64 &&
-        program.attributes.find(instance.origin, attrInline) === null;
-    const fails = frame.waits
-        ? !instance.code.effect().same(neverFails)
-        : frame.layout.selection.failures.body(frame.uses.body);
-    return new Effects(
-        !frame.yields && fails,
-        new Convention(frame.waits, frame.yields, frame.uses.callsSelf(), usesAcknowledgement(tree, first)),
-        attributes,
-        inline,
-        frame.layout.rounds.producer(frame.uses.body),
+    const layout: borrow<Layout> = page.layout;
+    const first = page.body.binding(rowAt(signature.parameters, 0)).type;
+    return (
+        layout.environments.group(first) &&
+        layout.environments.lifetime(layout.selection.facts.bodies.closure(id), true)
     );
 }
 
-function roundSlot(tree: mut<Tree>, source: uint32, variable: Parameter, pending: boolean): void {
-    let rows = new IdList<Statement>();
-    declareSlot(tree, rows, variable, pending, false);
-    tree.local(source, rows);
-}
-
-function declareSlot(
-    tree: mut<Tree>,
-    statements: mut<IdList<Statement>>,
-    variable: Parameter,
-    pending: boolean,
-    input: boolean,
-): void {
-    if (pending) {
-        const held = new Type("Option", tree.types.add(variable.type), null, null);
-        statements.append(tree.addStatement(new Declare(new Parameter(variable.name, held))));
-        const empty = tree.expressions.add(new Optional(null));
-        statements.append(tree.addStatement(new Assign(variable.name, empty)));
-    } else if (tree.bindings.at(variable.name).manual) {
-        statements.append(tree.addStatement(new Storage(variable, input)));
-    } else if (!input) {
-        statements.append(tree.addStatement(new Declare(variable)));
-    }
-}
-
-function declareParts(
-    tree: mut<Tree>,
-    forms: Forms,
-    body: Body,
-    frame: Frame,
-    statements: mut<IdList<Statement>>,
-): boolean {
-    for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
-        const slot = new Id<Slot>(i);
-        const parts = tree.bindings.at(frame.name(slot)).parts;
-        if (parts === null) {
-            continue;
-        }
-        const fields = forms.program.fieldsOf(body.slot(slot).type);
-        if (fields === null || parts.position !== tree.bindings.count()) {
-            return false;
-        }
-        for (let j: uint32 = 0; j < fields.count; j += 1) {
-            const row = forms.program.field(forms.program.at(fields, j));
-            const type = contentType(tree, forms, row.type, row.content, false);
-            if (type === null) {
-                return false;
-            }
-            const binding = tree.bindings.add(new Binding(null, "part", true, null));
-            statements.append(tree.addStatement(new Storage(new Parameter(binding, type), false)));
-        }
-    }
-    return true;
-}
-
-function declareFields(
-    tree: mut<Tree>,
-    forms: Forms,
-    plan: ConstructionPlan,
-    body: Body,
-    out: mut<IdList<Statement>>,
-): boolean {
-    const object = plan.object;
-    if (object === null || plan.fields === 0) {
-        return true;
-    }
-    const fields = forms.program.fieldsOf(body.slot(object).type);
-    if (fields === null) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const row = forms.program.field(forms.program.at(fields, i));
-        const type = contentType(tree, forms, row.type, row.content, false);
-        if (type === null) {
-            return false;
-        }
-        const binding = tree.bindings.add(new Binding(null, "part", false, null));
-        out.append(tree.addStatement(new Declare(new Parameter(binding, type))));
-    }
-    return true;
-}
-
-function receiverOf(tree: Tree, instance: Source, type: Type): boolean {
-    const item = instance.name;
-    if (!instance.signature.receiver || !is<RoutineName>(item)) {
-        return false;
-    }
-    const owner = item.owner;
-    if (owner === null) {
-        return false;
-    }
+// Rust writes the first input of a method as `self` when it is the class itself or a reference to it.
+function markSelf(frame: mut<Frame>, page: Source, id: BindingRef, owner: string): void {
+    const type = frame.type(page, id);
     const inner = type.inner;
-    const target = concat("crate::", owner);
-    if (inner === null) {
-        return type.name === target;
+    const loan = type.name === "&" || type.name === "&mut";
+    const target = inner === null ? type : loan ? frame.tree.types.at(inner) : null;
+    if (target !== null && target.name === concat("crate::", owner)) {
+        const name = frame.name(id);
+        frame.tree.markReceiver(name);
     }
-    return (type.name === "&" || type.name === "&mut") && tree.types.at(inner).name === target;
 }
 
-function parametersOf(
-    tree: mut<Tree>,
-    forms: Forms,
-    frame: Frame,
-    instance: Source,
-    inputs: mut<IdList<Parameter>>,
-): boolean {
-    const body: borrow<Body> = instance.code.body;
-    for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
-        const slot = body.at(body.inputs, i);
-        const input = body.slot(slot);
-        const scoped = frame.layout.environments.lifetime(frame.uses.body, false);
-        let type: Type | null = null;
-        if (frame.layout.environments.job(frame.uses.body, slot.position)) {
-            const job = new Type("tsonic_runtime::scope::Job<'scope>", null, null, null);
-            type = input.content.owned()
-                ? job
-                : new Type(input.content.mutable() ? "&mut" : "&", tree.types.add(job), null, null);
-        } else if (scoped && frame.layout.environments.group(input.type)) {
-            const token = new Type(concat(frame.layout.structs.path(input.type), "<'scope, '_>"), null, null, null);
-            type = new Type("&", tree.types.add(token), null, null);
-        } else if (frame.uses.whole(slot.position)) {
-            type = wholeReference(tree, forms, input);
-        } else {
-            type = contentType(
-                tree,
-                forms,
-                input.type,
-                input.content,
-                lendsInput(forms.program, instance.signature, i),
-            );
-        }
-        if (type === null) {
-            return false;
-        }
-        if (type.name === "&" || type.name === "&mut") {
-            tree.markReference(frame.name(slot));
-        }
-        if (
-            i === 0 &&
-            !frame.yields &&
-            !tree.bindings.at(frame.name(slot)).manual &&
-            receiverOf(tree, instance, type)
-        ) {
-            tree.markReceiver(frame.name(slot));
-        }
-        inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
-    }
-    if (!bodyExecutor(frame.layout.selection, frame.uses.body)) {
-        return true;
-    }
-    return callerParameter(tree, frame.layout, inputs, frame.waits && !frame.yields) !== null;
+function lentInput(frame: mut<Frame>, page: Source, id: BindingRef, lending: Lending | null, index: uint32): Type {
+    const type = frame.type(page, id);
+    return lending === null ? type : lentType(frame.tree, type, lending, lending.input(index));
 }
 
-function environmentInput(
-    tree: mut<Tree>,
-    inputs: mut<IdList<Parameter>>,
-    instance: Source,
-    layout: Layout,
-    body: uint32,
-): Id<Binding> | null {
-    const name = instance.captures;
-    if (name === null) {
-        return null;
+function bodyLending(page: Source, signature: Signature, result: TypeId, origins: ResultBinding): Lending {
+    let inputs = new IdList<TypeRow>();
+    const receiver = signature.receiver;
+    if (receiver !== null) {
+        inputs.append(page.body.binding(receiver).type);
     }
-    const id = tree.bindings.add(new Binding(null, "environment", false, null));
-    const path = layout.environments.lifetime(body, true) ? concat(name, "<'scope>") : name;
-    const environment = new Type(path, null, null, null);
-    if (instance.consumes) {
-        inputs.append(tree.parameters.add(new Parameter(id, environment)));
-        return id;
+    for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+        inputs.append(page.body.binding(rowAt(signature.parameters, i)).type);
     }
-    const record = tree.types.add(environment);
-    tree.markReference(id);
-    const mode = layout.environments.exclusive(body) ? "&mut" : "&";
-    inputs.append(tree.parameters.add(new Parameter(id, new Type(mode, record, null, null))));
-    return id;
+    return new Lending(page.layout, result, origins, inputs, receiver !== null);
 }

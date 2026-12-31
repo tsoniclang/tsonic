@@ -23,7 +23,7 @@ import {
     type Step,
     stepType,
 } from "../core/storage/place.js";
-import { Slot, type SlotId } from "../core/storage/slot.js";
+import { isTemporary, Slot, type SlotId } from "../core/storage/slot.js";
 import { type Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/operations/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Facts } from "../flow/facts.js";
@@ -85,7 +85,7 @@ function indexOf<Q extends Question>(question: mut<Q>, constant: Constant, repor
         return null;
     }
     const value = question.term(constant.term, reports);
-    return value === null ? null : value.bits.word3;
+    return value === null || is<string>(value) ? null : value.bits.word3;
 }
 
 // The members that are left at each place that a test has asked about.
@@ -166,7 +166,10 @@ export class Members {
         const place: Place = this.rows.places.at(id);
         const root = place.root;
         // In the source there is only the place that a temporary has lent.
-        const loan = is<Id<Slot>>(root) && place.steps.count !== 0 ? this.fillers.loan(root) : null;
+        const loan =
+            is<Id<Slot>>(root) && place.steps.count !== 0 && isTemporary(this.rows.slots.at(root))
+                ? this.fillers.lent(root)
+                : null;
         const direct = loan === null;
         let region =
             loan !== null
@@ -182,6 +185,18 @@ export class Members {
             above = stepType(step);
         }
         return region;
+    }
+
+    supplied<Q extends Question>(
+        this: mut<Members>,
+        question: mut<Q>,
+        slot: SlotId,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        const loan = this.fillers.lent(slot);
+        const region =
+            loan === null ? this.regions.rootAt(slot.position * 2) : this.place(question, loan.place, reports);
+        return region === null ? null : this.facts.get(region);
     }
 
     // An element whose index is not known has no entry.

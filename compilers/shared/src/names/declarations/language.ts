@@ -91,7 +91,32 @@ export function catalogModule(core: CoreCatalog, specifier: string, position: ui
         }
         appendText(pieces, rowAt(names, word));
     }
-    appendText(pieces, " };");
+    appendText(pieces, " };\n");
+    if (specifier === "lang:capabilities") {
+        appendText(pieces, 'import { operators } from "lang:arithmetic";\n');
+        appendText(
+            pieces,
+            "export interface Add<R = this, out Out = this> {\n    [operators.add](left: this, right: R): Out;\n}\n",
+        );
+        appendText(
+            pieces,
+            "export interface Subtract<R = this, out Out = this> {\n    [operators.subtract](left: this, right: R): Out;\n}\n",
+        );
+        appendText(
+            pieces,
+            "export interface Multiply<R = this, out Out = this> {\n    [operators.multiply](left: this, right: R): Out;\n}\n",
+        );
+        appendText(
+            pieces,
+            "export interface Divide<R = this, out Out = this> {\n    [operators.divide](left: this, right: R): Out;\n}\n",
+        );
+        appendText(
+            pieces,
+            "export interface Remainder<R = this, out Out = this> {\n    [operators.remainder](left: this, right: R): Out;\n}\n",
+        );
+    } else if (specifier === "lang:all") {
+        appendText(pieces, 'export { Add, Subtract, Multiply, Divide, Remainder } from "lang:capabilities";\n');
+    }
     const text = finishText(pieces);
     return new UnitSource(
         new Id<ModuleKey>(position),

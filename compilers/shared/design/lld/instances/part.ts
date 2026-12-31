@@ -1,10 +1,18 @@
 /** [lld]
  * Owns: The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows
+ * Collect direct and external applications in encounter order. Both share the same projection and fit rules.
  * Excludes: Which blocks run
+ * Index the unresolved requirement once per call occurrence. Remove parallel operator slots. The
+ * closed part refers only to selected members, built-ins, constants and concrete types.
+ * Carry the direct operand positions and their closed live types from each retained call to its
+ * own DeclaredUse. Preserve separate occurrences of a shared open target until application projection.
+ * An ordinary use needs no additional entry.
+ * Identify an observed occurrence by its retained body and operation. A function value or an ordinary call needs no such identity.
  */
 
-import type { OperatorBound } from "../types/formation/bounds.js";
+import type { OperationId } from "../core/operations/operation.js";
 import { design } from "../design.js";
+import type { BodyStamps } from "../core/bodies/structure.js";
 import type { Arena } from "../base/identity/arena.js";
 import { IdList } from "../base/identity/list.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
@@ -19,24 +27,24 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type List } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/rows/type-rows.js";
-import type { Kept } from "./kept.js";
+import type { Kept } from "./retention/kept.js";
 import type { Question } from "./question.js";
-import { Uses } from "./uses.js";
+import { Uses } from "./retention/uses.js";
 
-export class BodyUse implements ImplicitlyCopyable {
-    readonly target: InstanceId;
-    readonly origin: Origin | null;
-
-    constructor(target: InstanceId, origin: Origin | null) {
+export class CallSite implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly operation: OperationId;
+    constructor(body: uint32, operation: OperationId) {
         design();
     }
 }
 
-export class ExternalUse implements ImplicitlyCopyable {
-    readonly target: ExternalId;
+export class DeclaredUse implements ImplicitlyCopyable {
+    readonly target: InstanceId | ExternalId;
     readonly origin: Origin | null;
 
-    constructor(target: ExternalId, origin: Origin | null) {
+    readonly observed: CallSite | null;
+    constructor(target: InstanceId | ExternalId, origin: Origin | null, observed: CallSite | null) {
         design();
     }
 }
@@ -46,15 +54,6 @@ export class RequirementUse implements ImplicitlyCopyable {
     readonly origin: Origin | null;
 
     constructor(target: RequirementTarget, origin: Origin | null) {
-        design();
-    }
-}
-
-export class OperatorUse implements ImplicitlyCopyable {
-    readonly bound: OperatorBound;
-    readonly origin: Origin;
-
-    constructor(bound: OperatorBound, origin: Origin) {
         design();
     }
 }
@@ -72,10 +71,8 @@ export class CopyUse implements ImplicitlyCopyable {
 export class References {
     types: IdList<TypeRow>;
     asked: IdList<TypeRow>;
-    calls: List<BodyUse>;
+    calls: List<DeclaredUse>;
     copies: List<CopyUse>;
-    operators: List<OperatorUse>;
-    externals: List<ExternalUse>;
     deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
     requirements: List<RequirementUse>;
@@ -85,7 +82,12 @@ export class References {
         design();
     }
 
-    collect(this: mut<References>, body: Body): void {
+    /**
+     * [lld] Include retained expression types, arm views, test types, deliveries and function values through the
+     * existing reference sets. Literal and arrow marks come from Uses. Keep question-only types separate from layout
+     * demands. A call and its linked operation are one demand with the original diagnostic site.
+     */
+    collect(this: mut<References>, body: Body, position: uint32): void {
         design();
     }
 
@@ -128,6 +130,10 @@ export class Part implements Codes {
     body(position: uint32): borrow<Body, this> {
         design();
     }
+    /** [lld] Lend one body and its corresponding paths together to substitute. Never pair two closure indices. */
+    code(position: uint32): borrow<Code, this> {
+        design();
+    }
     ways(position: uint32): borrow<Ways, this> {
         design();
     }
@@ -149,16 +155,26 @@ export class Selection {
         design();
     }
 
+    /**
+     * [lld] Trim each reached body with its own Retained and numbering before collecting references. Preserve the
+     * relative order of reached closures and the template constant range. A vanished use cannot demand a witness.
+     * For each boolean required by a retained decision, reuse the first matching literal in this
+     * range across all reached bodies. Mark it for relocation and never extend the arena here.
+     */
     part<C extends Codes>(
         codes: C,
         closures: IdList<ClosureKey>,
         constants: Arena<Constant>,
         range: Run<Constant, DirectRows>,
+        stamps: mut<BodyStamps>,
     ): Part {
         design();
     }
 }
 
+/** [lld] Find reached uses before restoring decided choices. An erased test operand cannot keep
+ * its producer alive. Restore only the decisions whose original Test survives selection.
+ */
 export function select<Q extends Question, C extends Codes>(
     question: mut<Q>,
     codes: C,

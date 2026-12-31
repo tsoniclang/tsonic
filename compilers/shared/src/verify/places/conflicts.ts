@@ -9,7 +9,7 @@ import { is, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { by, Entry, Reached, Touch } from "../state/entries.js";
 import type { Crossings } from "../effects/crossings.js";
-import { liveUses } from "./uses.js";
+import { type Endings, liveUses } from "./uses.js";
 import { cuts, dependents, follows, joint, viaFailedLoop } from "./overlap.js";
 import { type Lending } from "../state/supports.js";
 import type { Ledger } from "./access.js";
@@ -36,6 +36,8 @@ export function part(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId, ke
 
 // Breaks the loans that do not allow this access.
 export function strike(ledger: mut<Ledger>, held: mut<Lending>, at: Reached, touch: Touch): void {
+    // A write through a cell is only a read of the shared backing.
+    const actual = touch.changes && at.way.readBacking ? new Touch(false, touch.whole, touch.shallow) : touch;
     const root = ledger.storage.regions.at(at.region).root;
     let next = ledger.firsts.at(root);
     let before: uint32 = 0;
@@ -58,7 +60,7 @@ export function strike(ledger: mut<Ledger>, held: mut<Lending>, at: Reached, tou
         }
         before = pair + 1;
         if (!ledger.supports.cells.contains(at.way.through, cell)) {
-            strikeCell(ledger, held, cell, at, touch);
+            strikeCell(ledger, held, cell, at, actual);
         }
     }
 }
@@ -94,6 +96,9 @@ function strikeCell(ledger: mut<Ledger>, held: mut<Lending>, cell: RegionId, at:
             continue;
         }
         conflicts.append(ledger.supports.entryId(support, position));
+        if (ledger.observing !== null) {
+            ledger.brokenFields.insert(cell.position, by, 0);
+        }
         ledger.makers.broken(cell, by, entry);
     }
     if (conflicts.count() === 0) {
@@ -243,12 +248,21 @@ function crossing(
     inherit(ledger, held, cell, by);
 }
 
-export function suspend(ledger: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {
+export function suspend(
+    ledger: mut<Ledger>,
+    held: mut<Lending>,
+    crossings: mut<Crossings>,
+    endings: Endings | null,
+): void {
     for (let position: uint32 = 0; position < ledger.lenders.count(); position += 1) {
         const slot = ledger.lenders.at(position);
         const end = ledger.scopes.end(ledger.body.rows.slots.at(slot).scope);
         ledger.work += 1;
-        if (end !== null && end.position < ledger.operation().position) {
+        if (
+            endings !== null
+                ? endings.past(ledger.records, slot)
+                : end !== null && end.position < ledger.operation().position
+        ) {
             continue;
         }
         ledger.storage.ofSlot(slot);

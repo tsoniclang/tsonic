@@ -41,22 +41,25 @@ export function sdkProject(cwd) {
     );
 }
 
-// Source methods and common helpers are partial declarations of M0.
+// The statements alone. A mark of a source line may stand between any two of them.
 export function moduleSource(cwd, expectedSymbol) {
+    return markedSource(cwd, expectedSymbol).replace(/^#line .*\n/gm, "");
+}
+
+// Source methods and common helpers are partial declarations of M0.
+export function markedSource(cwd, expectedSymbol) {
     const out = join(cwd, "out/csharp");
     const { files } = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
-    if (!files.includes("generated/M0.cs")) {
-        throw new Error("Missing common module");
-    }
     for (const file of files) {
         if (file.startsWith("generated/") && file.endsWith(".cs")) {
             inspectOutput(file, readFileSync(join(out, file), "utf8"), expectedSymbol);
         }
     }
-    return files
-        .filter(path => /^generated\/(?:M0|M_[a-f0-9]+|Module\d+)(?:_\d+)?\.cs$/.test(path))
-        .map(path => readFileSync(join(out, path), "utf8"))
-        .join("\n");
+    const modules = files.filter(path => /^generated\/(?:M0|M_[a-f0-9]+|Module\d+)(?:_\d+)?\.cs$/.test(path));
+    if (modules.length === 0) {
+        throw new Error("Missing module source");
+    }
+    return modules.map(path => readFileSync(join(out, path), "utf8")).join("\n");
 }
 
 function stage(folder, name, common) {

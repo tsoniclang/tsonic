@@ -4,7 +4,7 @@ import type { ModuleKey } from "@source/project";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
 import { shown } from "@command/package/sources";
 import { Answer } from "@command/project/answer";
@@ -17,9 +17,9 @@ import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
 import { join as joinPath } from "node:path";
 import { createOptions, selectName } from "../src/index";
-import { Refusal } from "@program/targets/refusal";
+import { SelectionIssue } from "@program/targets/control/select";
 import { emitSelected, MojoProject } from "../src/project/emission";
-import { OutputOrder, selectExports } from "../src/selection/exports";
+import { OutputOrder, selectExports, exportIssue } from "../src/selection/exports";
 import { MojoOptions } from "../src/project/options";
 import { PackageIdentity, Reader } from "../reader/describe";
 import { input } from "../reader/bytes";
@@ -63,6 +63,7 @@ export class Mojo implements Target {
         }
         const wrapper = "@tsonic/mojo";
         plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+        plan.driver(wrapper, "worker", "common:executor/driver", "worker");
         plan.driver(wrapper, "install", "common:tasks/install", "install");
         plan.driver(wrapper, "frame", "common:tasks/frame", "frame");
         plan.driver(wrapper, "report", "common:executor/loop", "reportUncaught");
@@ -81,7 +82,7 @@ export class Mojo implements Target {
         describe(this.reader, question, answer);
     }
 
-    emit(this: mut<Mojo>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<Mojo>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         for (const path of this.reader.inputs) {
             output.uses(path);
         }
@@ -91,25 +92,26 @@ export class Mojo implements Target {
         let options = createOptions();
         options.test = plan.test;
         for (const entry of plan.entries) {
-            select(program, entry, options, output);
+            select(assembly.program, entry, options, output);
         }
         if (output.refusals.len() > 0) {
             return;
         }
-        const selection = selectExports(program, options.entries);
-        if (is<Refusal>(selection)) {
-            return output.refuse(selection.code, selection.message);
+        const selection = selectExports(assembly, options.entries);
+        if (is<SelectionIssue>(selection)) {
+            const issue = exportIssue(assembly.program, options.entries, selection);
+            return output.refuse(issue.code, issue.message);
         }
-        const order = new OutputOrder(program, selection);
-        supplied(program, order, options, this.reader, output);
+        const order = new OutputOrder(assembly.program, selection);
+        supplied(assembly.program, order, options, this.reader, output);
         if (output.refusals.len() > 0) {
             return;
         }
-        const archives = link(program, order, plan, options, output);
+        const archives = link(assembly.program, order, plan, options, output);
         if (output.refusals.len() > 0) {
             return;
         }
-        const emission = emitSelected(program, order, options);
+        const emission = emitSelected(assembly.program, order, options);
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;
@@ -131,7 +133,7 @@ pixi add "mojo==${pinned}"
 pixi run mojo --version
 npm init -y
 npm install --save-dev tsonic @tsonic/mojo
-npm install @tsonic/globals-mojo @tsonic/node-mojo
+npm install @tsonic/common @tsonic/globals-native @tsonic/node-native
 npx tsonic new mojo`;
     }
     handbook(): string {

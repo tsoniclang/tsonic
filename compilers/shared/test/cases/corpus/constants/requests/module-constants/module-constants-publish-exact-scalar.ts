@@ -1,13 +1,14 @@
+import { wrappingAdd } from "lang:arithmetic";
 export const limit:uint64 = 18446744073709551615;
 const negative: int32 = ((-2147483648))
 const tiny:float32 = 1.401298464324817e-45;
 const sign:float64 = -0.0;
 const title = "a\u0062";
 const absent = null;
-const count = limit + 1;
+const count = wrappingAdd(limit,1);
 const ok = count === 0 && title === "ab";
 const selected: int8 | string = int8(1);
-const bounded = int8(127) + 1;
+const bounded = wrappingAdd(int8(127),1);
 const maybe:int32|null = null;
 const chosen = maybe ?? negative;export function main(): void {}
 export function readLimit():uint64{return limit;}

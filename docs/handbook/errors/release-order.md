@@ -86,14 +86,14 @@ Releasing recursive data through fields and lists does not need a deeper native 
 
 The next examples use [immediate close](../mojo/limits.md#wait-for-work-and-handle-errors). With [deferred cleanup](../javascript/limits.md#work-with-promises-and-async-generators), an error path can release the result later, after the other owners in this block. To order that cleanup explicitly, await the task. A [call as a statement](../concurrency/tasks.md#run-work-in-the-background) transfers ownership to the background.
 
-A [task](../concurrency/async.md) can be waiting when its owner goes away. Closing it runs its `finally`. If that throws, the remaining releases still happen. The last error replaces any earlier error on the way to the handler. Here [`schedulerWait`](../libraries/globals.md#wait-between-attempts) keeps each task pending until a later turn.
+A [task](../concurrency/async.md) can be waiting when its owner goes away. Closing it runs its `finally`. If that throws, the remaining releases still happen. The last error replaces any earlier error on the way to the handler. Here [`setTimeout`](../libraries/globals.md#wait-between-attempts) keeps each task pending until a later turn.
 
 ```ts {file="cancel.ts" target="mojo" call="lastError()" gives='"first"'}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function upload(name: string): Task<void> {
     try {
-        await schedulerWait(1);
+        await wait(1);
     } finally {
         throw new Error(name);
     }
@@ -115,11 +115,11 @@ The second upload closes first, replacing `stop` with `second`. The first upload
 Replacement also finishes before an error from cleanup reaches the handler. The old task has gone and the handler finds `null`. After a failed release during a clear, the collection is empty.
 
 ```ts {file="replace.ts" target="mojo" call="cancel()" gives="true"}
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function send(): Task<void> {
     try {
-        await schedulerWait(1);
+        await wait(1);
     } finally {
         throw new Error("Incomplete");
     }
@@ -140,18 +140,18 @@ The same rule applies to a shorter list after `resize`. Here the last [shared ow
 
 ```ts {file="shrink.ts" target="mojo" call="left()" gives="1"}
 import { Rc } from "common:rc";
-import { schedulerWait } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 async function send(): Task<void> {
     try {
-        await schedulerWait(1);
+        await wait(1);
     } finally {
         throw new Error("Cancelled");
     }
 }
 
 export function left(): uint32 {
-    const first = new Rc<Task<void>>(schedulerWait(1));
+    const first = new Rc<Task<void>>(wait(1));
     let work: Rc<Task<void>>[] = [
         first.clone(), new Rc<Task<void>>(send())
     ];

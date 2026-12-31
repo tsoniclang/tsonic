@@ -2,91 +2,89 @@ import { resolve } from "node:path";
 import { Tools } from "./cargo";
 import { attribute, markers, Marker } from "./markers";
 import { Json } from "./json";
+import { Documents, Loaded } from "./loaded";
 import { spelling } from "./signatures";
-import { application, documentation } from "./tool";
+import { begin } from "./tool";
 import { Document } from "./document";
 import { Home, Homes } from "./homes";
 import { Crate, Library, Link, Reference, Item, Forward } from "./links";
 import { describeItem, wrappers } from "./shapes";
 
-function header(lib: mut<Library>, rows: string[]): uint32 {
-    if (rows.len() < 7 || !rows[0].isEmpty()) {
-        lib.code = "RUST_LINK";
-        lib.error = rows.len() === 0 ? "missing documentation" : rows[0];
-        return 0;
-    }
-    const count = parseUint32(rows[3]);
-    if (count === null || count > rows.len() - 7) {
-        lib.code = "RUST_LINK";
-        lib.error = "invalid input file count";
-        return 0;
-    }
-    lib.instance = rows[1];
-    lib.content = rows[2];
-    if (!rows[4].isEmpty()) {
-        lib.crate = new Crate(rows[4], rows[5], rows[6]);
-    }
-    return count + 7;
+function failed(module: string, issue: string): Library {
+    let lib = new Library(module);
+    lib.code = "RUST_LINK";
+    lib.error = issue;
+    return move(lib);
 }
 
 function selected(folder: string, module: string, requested: string[], reader: mut<Reader>, producer: string): Library {
     const root = module.split("::")[0];
-    const reason = reader.tools.missing(folder, root !== "std" && root !== "core" && root !== "alloc");
+    const reason = reader.tools.missing(folder, true);
     if (reason !== null) {
         let refused = new Library(module);
         refused.code = "RUST_VERSION";
         refused.error = reason;
         return move(refused);
     }
-    const modules: string[] = [module];
     reader.folder = folder;
-    let result = indexed(root, documentation(folder, root, producer), modules, requested, reader);
+    const issue = reader.load(folder, root, producer);
+    if (!issue.isEmpty()) {
+        return failed(module, issue);
+    }
+    let loaded = reader.take(folder, root, producer);
+    loaded.homes.nativeFile = false;
+    let result: Library[] = [loaded.library(module)];
+    inspect(loaded, requested, reader, result);
+    reader.keep(folder, root, producer, move(loaded));
     return result.remove(0);
 }
 
 export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
     reader.folder = folder;
-    let paths: string[] = [];
+    const found = reader.supplied.document(folder, "", folder, modules);
+    let result: Library[] = [];
+    if (is<string>(found)) {
+        for (let i: uint32 = 0; i < modules.len(); i += 2) {
+            result.push(failed("crate::" + modules[i], found));
+        }
+        return move(result);
+    }
+    let loaded = new Loaded(move(found), "crate");
+    reader.enter(loaded);
+    loaded.homes.nativeFile = true;
     for (let i: uint32 = 0; i < modules.len(); i += 2) {
-        paths.push("crate::" + modules[i]);
+        result.push(loaded.library("crate::" + modules[i]));
     }
     const all: string[] = [];
-    return indexed("crate", application(folder, modules), paths, all, reader);
+    inspect(loaded, all, reader, result);
+    return move(result);
 }
 
 // Only public module declarations in the crate can supply an installed file.
 export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
     reader.folder = folder;
-    const rows = documentation(folder, alias, folder);
-    let lib = new Library(alias);
-    const offset = header(lib, rows);
-    if (offset === 0) {
-        return move(lib);
+    const issue = reader.load(folder, alias, folder);
+    if (!issue.isEmpty()) {
+        return failed(alias, issue);
     }
-    for (let i: uint32 = 7; i < offset; i += 1) {
-        reader.files.insert(rows[i]);
-    }
-    const doc = new Document(new Json(move(rows), offset));
-    let homes = new Homes(doc, alias);
-    homes.nativeFile = true;
-    const path = sourceModule(doc, homes, alias, folder, file);
+    let loaded = reader.take(folder, alias, folder);
+    loaded.homes.nativeFile = true;
+    const path = sourceModule(loaded.doc, loaded.homes, alias, loaded.base, file);
+    let result: Library[] = [loaded.library(path ?? alias)];
     if (path === null) {
-        lib.code = "RUST_LINK";
-        lib.error = "Expected one public Rust module for " + file;
-        return move(lib);
+        result[0].code = "RUST_LINK";
+        result[0].error = "Expected one public Rust module for " + file;
+    } else {
+        const all: string[] = [];
+        inspect(loaded, all, reader, result);
     }
-    lib.module = path;
-    const requested: string[] = [];
-    let result: Library[] = [];
-    result.push(move(lib));
-    inspect(doc, homes, requested, reader, result);
+    reader.keep(folder, alias, folder, move(loaded));
     return result.remove(0);
 }
 
 function atSource(doc: Document, item: uint32, folder: string, file: string): boolean {
     const span = doc.json.get(item, "span");
     const name = doc.json.field(span, "filename");
-    // Cargo invokes rustdoc from the producer, including for path dependencies.
     return !name.isEmpty() && resolve(folder, name) === file;
 }
 
@@ -125,59 +123,23 @@ function collectSymbols(j: Json, symbols: mut<Set<string>>): void {
     }
 }
 
-// Each crate has one document per inspection. All its reached modules use the same index.
-function indexed(
-    root: string,
-    rows: owned<string[]>,
-    modules: string[],
-    requested: string[],
-    reader: mut<Reader>,
-): Library[] {
-    let result: Library[] = [];
-    let offset: uint32 = 0;
-    for (const path of modules) {
-        let lib = new Library(path);
-        offset = header(lib, rows);
-        result.push(move(lib));
-    }
-    if (offset === 0) {
-        return move(result);
-    }
-    for (let i: uint32 = 7; i < offset; i += 1) {
-        reader.files.insert(rows[i]);
-    }
-    const doc = new Document(new Json(move(rows), offset));
-    let homes = new Homes(doc, root);
-    homes.nativeFile = root === "crate";
-    inspect(doc, homes, requested, reader, result);
-    return move(result);
-}
-
-function inspect(
-    doc: Document,
-    homes: mut<Homes>,
-    requested: string[],
-    reader: mut<Reader>,
-    result: mut<Library[]>,
-): void {
+// All modules of one crate use the same document and the same public paths.
+function inspect(loaded: mut<Loaded>, requested: string[], reader: mut<Reader>, result: mut<Library[]>): void {
     const root = result[0].module.split("::")[0];
     for (let i: uint32 = 0; i < result.len(); i += 1) {
-        result[i].nativeFile = homes.nativeFile;
-    }
-    if (doc.version === "60") {
-        collectSymbols(doc.json, reader.symbols);
+        result[i].nativeFile = loaded.homes.nativeFile;
     }
     if (standard(root)) {
-        reader.standardHomes(doc, homes);
+        reader.standardHomes(loaded.doc, loaded.homes);
     } else {
-        reader.imports(doc, homes, result);
+        reader.imports(loaded.doc, loaded.homes, result);
     }
-    homes.partial = reader.partial;
+    loaded.homes.partial = reader.partial;
     for (const name of reader.members) {
-        homes.members.insert(name);
+        loaded.homes.members.insert(name);
     }
     for (const crate of ["core", "std"]) {
-        if (root === crate || root === "core" || reader.folder.isEmpty() || !doc.usesAliases(crate)) {
+        if (root === crate || root === "core" || reader.folder.isEmpty() || !loaded.doc.usesAliases(crate)) {
             continue;
         }
         const issue = reader.index(reader.folder, crate);
@@ -190,13 +152,13 @@ function inspect(
         }
     }
     if (standard(root)) {
-        reader.indexAliases(doc, root);
+        reader.indexAliases(loaded, root);
     }
     for (const entry of reader.aliases) {
-        homes.aliases.set(entry.key, entry.value);
+        loaded.homes.aliases.set(entry.key, entry.value);
     }
     for (let i: uint32 = 0; i < result.len(); i += 1) {
-        inModule(result[i], doc, homes, requested);
+        inModule(result[i], loaded.doc, loaded.homes, requested);
         if (result[i].error.isEmpty()) {
             wrappers(result[i], reader.wrapperHomes);
         }
@@ -244,6 +206,10 @@ export class Reader {
     symbols: Set<string>;
     crates: Crate[];
     private described: Set<string>;
+    /** Where the documents of the crates come from. */
+    supplied: Documents;
+    // Each crate that this command has inspected.
+    private documents: Map<string, Loaded>;
 
     remember(this: mut<Reader>, lib: Library): void {
         const row = lib.crate;
@@ -261,7 +227,9 @@ export class Reader {
     private standardIds: Map<string, string>;
     private exposed: Map<string, string>;
 
-    constructor() {
+    constructor(supplied: owned<Documents>) {
+        begin();
+        this.supplied = move(supplied);
         this.tools = new Tools();
         this.folder = "";
         this.aliases = new Map<string, string>();
@@ -272,6 +240,7 @@ export class Reader {
         this.symbols = new Set<string>();
         this.crates = [];
         this.described = new Set<string>();
+        this.documents = new Map<string, Loaded>();
         this.ids = new Map<string, uint32>();
         this.missingEdges = new Map<uint32, string>();
         this.links = [];
@@ -280,6 +249,52 @@ export class Reader {
         this.definitions = new Map<string, string>();
         this.standardIds = new Map<string, string>();
         this.exposed = new Map<string, string>();
+    }
+
+    private key(folder: string, root: string, producer: string): string {
+        return standard(root)
+            ? root + "\u0000" + this.tools.compiler(folder)
+            : root + "\u0000" + folder + "\u0000" + producer;
+    }
+
+    /** Inspects the crate unless this command already did. Empty if its document is there, else the reason. */
+    load(this: mut<Reader>, folder: string, root: string, producer: string): string {
+        const key = this.key(folder, root, producer);
+        if (this.documents.containsKey(key)) {
+            return "";
+        }
+        const none: string[] = [];
+        const found = this.supplied.document(folder, root, producer, none);
+        if (is<string>(found)) {
+            return found;
+        }
+        let loaded = new Loaded(move(found), root);
+        this.enter(loaded);
+        this.documents.set(key, move(loaded));
+        return "";
+    }
+
+    /** Registers the input files and the linker symbols of an inspected crate. */
+    enter(this: mut<Reader>, loaded: Loaded): void {
+        for (const file of loaded.files) {
+            this.files.insert(file);
+        }
+        if (loaded.doc.version === "60") {
+            collectSymbols(loaded.doc.json, this.symbols);
+        }
+    }
+
+    /** Takes a loaded document out while the reader works with it. `keep` puts it back. */
+    take(this: mut<Reader>, folder: string, root: string, producer: string): Loaded {
+        let found = this.documents.remove(this.key(folder, root, producer));
+        if (found === null) {
+            throw new Error("The document of " + root + " is not loaded");
+        }
+        return move(found);
+    }
+
+    keep(this: mut<Reader>, folder: string, root: string, producer: string, loaded: owned<Loaded>): void {
+        this.documents.set(this.key(folder, root, producer), move(loaded));
     }
 
     standardHomes(this: mut<Reader>, doc: Document, homes: Homes): void {
@@ -299,7 +314,7 @@ export class Reader {
                 continue;
             }
             const id = j.key(row);
-            if (j.field(row, "crate_id") === "0" || homes.imported.containsKey(id)) {
+            if (j.field(row, "crate_id") === "0" || (homes.imported.containsKey(id) && !homes.taken.contains(id))) {
                 continue;
             }
             const path = this.definitions.get(doc.canonical(id));
@@ -311,6 +326,7 @@ export class Reader {
                 continue;
             }
             homes.imported.set(id, path);
+            homes.taken.insert(id);
             for (let i: uint32 = 0; i < libraries.len(); i += 1) {
                 libraries[i].standards.set(path, identity);
             }
@@ -321,33 +337,37 @@ export class Reader {
         if (this.inspected.contains(root)) {
             return "";
         }
-        let rows = documentation(folder, root, folder);
-        let lib = new Library(root);
-        const offset = header(lib, rows);
-        if (offset === 0) {
-            return lib.error;
+        const issue = this.load(folder, root, folder);
+        if (!issue.isEmpty()) {
+            return issue;
         }
-        for (let i: uint32 = 7; i < offset; i += 1) {
-            this.files.insert(rows[i]);
-        }
-        const doc = new Document(new Json(move(rows), offset));
-        if (doc.version !== "60") {
+        let loaded = this.take(folder, root, folder);
+        const answer = this.indexLoaded(folder, root, loaded);
+        this.keep(folder, root, folder, move(loaded));
+        return answer;
+    }
+
+    private indexLoaded(this: mut<Reader>, folder: string, root: string, loaded: mut<Loaded>): string {
+        if (loaded.doc.version !== "60") {
             return "Invalid rustdoc version for " + root;
         }
-        const homes = new Homes(doc, root);
-        homes.definitions(doc, this.definitions);
-        if (root !== "core" && doc.usesAliases("core")) {
+        loaded.homes.definitions(loaded.doc, this.definitions);
+        if (root !== "core" && loaded.doc.usesAliases("core")) {
             const issue = this.index(folder, "core");
             if (!issue.isEmpty()) {
                 return issue;
             }
         }
-        this.indexAliases(doc, root);
+        this.indexAliases(loaded, root);
         return "";
     }
 
-    indexAliases(this: mut<Reader>, doc: Document, root: string): void {
-        doc.scalarAliases(this.aliases);
+    /** Enters the aliases of a crate once. */
+    indexAliases(this: mut<Reader>, loaded: mut<Loaded>, root: string): void {
+        if (!loaded.indexed) {
+            loaded.doc.scalarAliases(this.aliases);
+            loaded.indexed = true;
+        }
         this.inspected.insert(root);
     }
 
@@ -375,6 +395,7 @@ export class Reader {
     private linked(item: Item): Link {
         let link = item.link.copy();
         const parts = item.path.split("::");
+        link.home = parts[parts.len() - 1];
         let path = parts[0];
         for (let i: uint32 = 1; i < parts.len(); i += 1) {
             path += "::" + parts[i];
@@ -548,10 +569,10 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             if (lib.module === "core" && home.module === "core" && attribute(home.name)) {
                 continue;
             }
-            const name = homes.sourceName(doc, home);
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") {
                 continue;
             }
+            const name = homes.sourceName(doc, home);
             if (
                 requested.len() !== 0 &&
                 !wanted.contains(name) &&
@@ -632,10 +653,10 @@ function importedTypes(
         if (home.module === lib.module && home.item !== 0) {
             continue;
         }
-        const name = homes.sourceName(doc, home);
         if (!types.contains(home.path)) {
             continue;
         }
+        const name = homes.sourceName(doc, home);
         if (home.item === 0 && homes.redirects.containsKey(home.path) && written.insert(name)) {
             lib.forwards.push(new Forward(name, homes.redirects.get(home.path) ?? "", false, home.path));
         }

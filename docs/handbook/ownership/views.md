@@ -24,7 +24,26 @@ export function read(): int32 {
 }
 ```
 
-A direct borrow cannot be a record field or a type argument. A class can name the borrow and its [origin](origins.md) together. That class can then be stored inside other values.
+A record can hold borrows too. The function that makes it names the [origins](origins.md) of the whole record in its result type.
+
+```ts {file="pair.ts" call="longer()" gives='"three"'}
+type Pair = { left: borrow<string>, right: borrow<string> };
+
+function pair(a: string, b: string): origins<Pair, a | b> {
+    return { left: a, right: b };
+}
+
+export function longer(): string {
+    const first = "three";
+    const second = "one";
+    const words = pair(first, second);
+    const left = words.left.byteCount();
+    if (left > words.right.byteCount()) { return words.left; }
+    return words.right;
+}
+```
+
+A borrow alone cannot be a type argument, as in `Box<borrow<int32>>`. Put it in a class or a record and use that type as the argument.
 
 ## Keep the source available
 

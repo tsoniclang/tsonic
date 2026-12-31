@@ -1,3 +1,5 @@
+import type { Routine } from "../tree/routine.js";
+import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
 import { type Shapes, separate, fits } from "./size.js";
 import { kindNever, kindCallable, kindInterface } from "@types/domains/domains";
@@ -6,7 +8,6 @@ import { Id } from "@base/identity/id";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
-import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
@@ -30,23 +31,31 @@ import {
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
-    readonly frames: Frames;
     readonly releasing: Releasing;
-    readonly sourceRoot: string;
     readonly test: boolean;
     private done: Set<uint32>;
     private active: Set<uint32>;
-    boxes: Set<uint32>;
+    requests: Requirements;
+    cells: Set<uint32>;
+    locals: Map<uint32, string[]>;
+    executor: string;
+    locations: Map<string, Set<uint32>>;
+    detached: Set<uint32>;
+    members: Set<string>;
+    symbols: Set<string>;
+    named: Set<uint32>;
+    environments: Routine[];
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];
+    // The selected unions with null that have the struct of the union without null.
+    nullable: Set<uint32>;
     widths: Set<uint32>;
     rawAddress: boolean;
 
-    constructor(shapes: Shapes, test: boolean, sourceRoot: string) {
+    constructor(shapes: Shapes, test: boolean) {
         this.shapes = shapes;
         const program: borrow<Program> = shapes.program;
-        this.sourceRoot = sourceRoot;
         this.test = test;
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -60,14 +69,23 @@ export class Layout {
                 own.replace(i, 1);
             }
         }
-        this.frames = new Frames(program, shapes.selected.bodies);
-        this.releasing = new Releasing(program, shapes.selected, own);
+        this.releasing = new Releasing(program, shapes.selected.facts, own);
         this.done = new Set<uint32>();
         this.active = new Set<uint32>();
-        this.boxes = new Set<uint32>();
+        this.requests = new Requirements();
+        this.cells = new Set<uint32>();
+        this.locals = new Map<uint32, string[]>();
+        this.executor = "";
+        this.locations = new Map<string, Set<uint32>>();
+        this.detached = new Set<uint32>();
+        this.members = new Set<string>();
+        this.symbols = new Set<string>();
+        this.named = new Set<uint32>();
+        this.environments = [];
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
         this.structs = [];
+        this.nullable = new Set<uint32>();
         this.widths = new Set<uint32>();
         this.rawAddress = false;
     }
@@ -131,7 +149,7 @@ export class Layout {
             return carrierValue(this.shapes, carrier);
         }
         if (platformOwner(program, type)) {
-            return foreignType();
+            return foreignType(this.shapes, type);
         }
         const localHandle = handleValue(this.shapes, type);
         if (localHandle !== null) {
@@ -141,13 +159,20 @@ export class Layout {
         if (!union && !ownStruct(program, type)) {
             return null;
         }
-        if (this.active.contains(type.position)) {
-            return recursive ? aggregateType(this.shapes, type) : null;
+        const own = program.types.withoutAbsence(type);
+        if (!own.same(type)) {
+            this.nullable.insert(type.position);
         }
-        this.active.insert(type.position);
+        if (this.done.contains(own.position)) {
+            return aggregateType(this.shapes, own);
+        }
+        if (this.active.contains(own.position)) {
+            return recursive ? aggregateType(this.shapes, own) : null;
+        }
+        this.active.insert(own.position);
         if (union) {
-            for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-                const arm = program.types.member(type, i);
+            for (let i: uint32 = 0; i < program.types.memberCount(own); i += 1) {
+                const arm = program.types.member(own, i);
                 const part = this.select(program, arm);
                 if (part === null) {
                     return null;
@@ -156,10 +181,10 @@ export class Layout {
         } else if (!this.fields(program, type)) {
             return null;
         }
-        this.active.remove(type.position);
-        this.done.insert(type.position);
-        this.structs.push(type);
-        return aggregateType(this.shapes, type);
+        this.active.remove(own.position);
+        this.done.insert(own.position);
+        this.structs.push(own);
+        return aggregateType(this.shapes, own);
     }
 
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
@@ -188,7 +213,7 @@ export class Layout {
             if (plainType(program.types.kind(arg)) === null) {
                 return null;
             }
-            if (fits(this.shapes, arg, width)) {
+            if (this.shapes.table.addressed.inline.contains(type.position) || fits(this.shapes, arg, width)) {
                 this.widths.insert(width);
             }
         }

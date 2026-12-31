@@ -28,14 +28,14 @@ test("division, shifts and power use the selected width", () => {
     run(
         ["numbers/Number.cs", "Fault.cs"],
         `namespace Tsonic.Runtime;
-static class Messages { internal const string ZeroDivisor = "zero", ShiftRange = "shift"; }
+static class Messages { internal const string ZeroDivisor = "zero", ShiftRange = "shift", ConversionRange = "range"; }
 static class Probe {
     static int Main() {
         if (Number.Divide(int.MinValue, -1, false, 7) != int.MinValue) { return 1; }
         if (Number.Divide(int.MinValue, -1, true, 7) != 0) { return 2; }
         if (Number.Power((byte)2, 7) != 128) { return 3; }
         if (Number.Right((sbyte)-1, 4, true, 7) != 15) { return 4; }
-        if (Number.Left((sbyte)64, 1, 7) != sbyte.MinValue || Number.Power((byte)2, 8) != 0) { return 5; }
+        if (Number.Left((sbyte)64, 1, 7) != sbyte.MinValue || Number.WrappingPower((byte)2, 8) != 0) { return 5; }
         try { Number.Right(1, 32, true, 7); return 6; } catch (Fault e) when (e.Message == "shift") {}
         try { Number.Divide(1, 0, false, 7); return 7; } catch (Fault e) when (e.Message == "zero" && e.Origin?.Operation == 7) {}
         return 0;
@@ -425,6 +425,58 @@ static class Probe {
         var small = new Word<short>(short.MaxValue);
         if (Word.FetchAdd(ref small.Value, (short)1) != short.MaxValue || small.Value != short.MinValue) { return 4; }
         return 0;
+    }
+}`,
+    );
+});
+
+test("floating conversions check the truncated value at each integer boundary and preserve the site", () => {
+    run(
+        ["numbers/Number.cs", "Fault.cs"],
+        `using System;
+using System.Numerics;
+namespace Tsonic.Runtime;
+static class Messages { internal const string ZeroDivisor = "zero", ShiftRange = "shift", ConversionRange = "range"; }
+static class Probe {
+    static int calls;
+    static double Input(double x) { ++calls; return x; }
+
+    static void Outside<T>(double value) where T : struct, IBinaryInteger<T>, IMinMaxValue<T> {
+        int before = calls;
+        try { Number.Truncate<T>(Input(value), 7); }
+        catch (Fault failure) when (failure.Origin?.Operation == 7 && failure.Message == "range") {
+            if (calls == before + 1) return;
+        }
+        throw new Exception($"Expected a single conversion fault for {typeof(T)} from {value}");
+    }
+
+    static void Limits<T>(int bits, bool signed) where T : struct, IBinaryInteger<T>, IMinMaxValue<T> {
+        double upper = Math.ScaleB(1, signed ? bits - 1 : bits);
+        double lower = signed ? -upper : 0;
+        int before = calls;
+        if (Number.Truncate<T>(Input(lower), 7) != T.MinValue || calls != before + 1) throw new Exception("lower");
+        double last = double.BitDecrement(upper);
+        var expected = T.CreateChecked(new BigInteger(last));
+        if (Number.Truncate<T>(last, 7) != expected) throw new Exception("upper");
+        if (Number.Truncate<T>(-0.875, 7) != T.Zero || Number.Truncate<T>(1.875, 7) != T.One)
+            throw new Exception("fraction");
+        if (signed && Number.Truncate<T>(-1.875, 7) != -T.One) throw new Exception("negative fraction");
+        if (lower - 0.5 < lower && Number.Truncate<T>(lower - 0.5, 7) != T.MinValue)
+            throw new Exception("truncate before comparison");
+        Outside<T>(lower - 1 < lower ? lower - 1 : double.BitDecrement(lower));
+        Outside<T>(upper);
+        Outside<T>(double.BitIncrement(upper));
+        Outside<T>(double.NaN);
+        Outside<T>(double.NegativeInfinity);
+        Outside<T>(double.PositiveInfinity);
+    }
+
+    static void Main() {
+        Limits<sbyte>(8, true); Limits<byte>(8, false);
+        Limits<short>(16, true); Limits<ushort>(16, false);
+        Limits<int>(32, true); Limits<uint>(32, false);
+        Limits<long>(64, true); Limits<ulong>(64, false);
+        Limits<Int128>(128, true); Limits<UInt128>(128, false);
     }
 }`,
     );

@@ -52,6 +52,7 @@ import {
     kindAsyncSequence,
     produces,
 } from "../../types/domains/domains.js";
+import { declaredStep, namedStep } from "../../types/domains/steps.js";
 import type { Types } from "../../types/formation/formation.js";
 import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
@@ -277,6 +278,7 @@ export class Layouts {
         if (types.kind(type).same(kindRecord)) {
             return new Field(
                 null,
+                namedStep(types.recordNames(type), position),
                 types.fieldName(type, position),
                 types.argument(type, position),
                 types.fieldAccess(type, position),
@@ -295,7 +297,13 @@ export class Layouts {
         const name = this.bindings.nameNode(id);
         const origin = new Origin(name, roleWritten);
         const declaration = new FieldDeclaration(origin, info.frozen, info.restricted);
-        return new Field(declaration, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access));
+        return new Field(
+            declaration,
+            declaredStep(id),
+            spelling(this.bindings.syntax(), name),
+            item,
+            new PassingMode(info.access),
+        );
     }
 
     // The platform releases a value of the class.

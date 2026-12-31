@@ -1,4 +1,3 @@
-import { OperatorBound } from "../../types/formation/bounds.js";
 import {
     storageEnd,
     storageTransfer,
@@ -27,7 +26,7 @@ import {
     resizeElements,
     swapElements,
 } from "../../types/builtins/operations.js";
-import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
+import type { PassingMode, TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -51,11 +50,11 @@ export class SlotTarget implements ImplicitlyCopyable {
 export class ValueTarget implements ImplicitlyCopyable {
     readonly callee: Taken;
     readonly known: BodyId | ExternalId | EvaluationTarget | null;
-    // Invocation may change a capture even when the joined function position is read-only.
-    readonly exclusive: boolean;
+    // Invocation consumes a once function or borrows a repeatable one.
+    readonly mode: PassingMode;
 
-    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, exclusive: boolean) {
-        this.exclusive = exclusive;
+    constructor(callee: Taken, known: BodyId | ExternalId | EvaluationTarget | null, mode: PassingMode) {
+        this.mode = mode;
         this.callee = callee;
         this.known = known;
     }
@@ -75,10 +74,16 @@ export class RequirementTarget implements ImplicitlyCopyable {
     readonly owner: TypeId;
     readonly requirement: DeclarationId;
     readonly actuals: TypeRange;
-    readonly head: NodeId;
+    readonly head: TypeId | NodeId;
     readonly signature: TypeId;
 
-    constructor(owner: TypeId, requirement: DeclarationId, actuals: TypeRange, head: NodeId, signature: TypeId) {
+    constructor(
+        owner: TypeId,
+        requirement: DeclarationId,
+        actuals: TypeRange,
+        head: TypeId | NodeId,
+        signature: TypeId,
+    ) {
         this.head = head;
         this.signature = signature;
         this.owner = owner;
@@ -101,7 +106,7 @@ export class EvaluationTarget implements ImplicitlyCopyable {
 
 // Only templates contain an open target. `instances` replaces it. That of `code` also stands in a body that runs while the
 // compiler runs, because no function is made there.
-export type OpenTarget = OperatorBound | RequirementTarget | EvaluationTarget | CopyTarget;
+export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 // What an instance or an answer still has to decide about the call: its target, or the function that its value is known to be.

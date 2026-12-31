@@ -1,15 +1,14 @@
 import { IdList } from "@base/identity/list";
-import type { InterfaceBuild } from "@core/operations/build";
 import type { DeliveryId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { Error, type mut } from "@platform/core";
-import { valueName } from "../../layout/model/view.js";
+import type { mut } from "@platform/core";
+import { methodsName, valueName } from "../../layout/model/view.js";
 import { concat } from "../../platform/format.js";
-import type { Expression } from "../../tree/expression.js";
+import { FieldValue } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
-import { create, type ExpressionId, member, reference, text } from "../frame/expression.js";
+import { object, type ExpressionId, member, reference, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { slotValue, Stored } from "./place.js";
+import { Stored } from "../frame/address.js";
 import type { Source } from "../frame/source.js";
 
 export function viewed(tree: mut<Tree>, view: ExpressionId): ExpressionId {
@@ -28,18 +27,18 @@ export function viewName(program: Program, id: DeliveryId): string {
     return shown === null ? "view" : concat(shown.name, "_view");
 }
 
-export function buildView(frame: mut<Frame>, source: Source, operation: InterfaceBuild): ExpressionId {
-    const from = operation.value;
-    if (operation.access.mutable() || source.addressed(operation.result) || source.slot(from).content.mutable()) {
-        throw new Error("A loan of a class cannot be replaced through an interface");
+export function buildView(frame: mut<Frame>, source: Source, id: DeliveryId, value: Stored): ExpressionId {
+    if (source.layout.classes.direct(source.program.delivery(id).seen) !== null) {
+        return value.value;
     }
-    const value = slotValue(frame, source, from);
-    if (source.layout.classes.delivery(source.slot(operation.result).type) !== null) {
-        return value;
+    const target = frame.link.view(id, viewName(source.program, id));
+    const methods = reference(frame.link.tree, target);
+    let fields = new IdList<FieldValue>();
+    fields.append(frame.link.tree.fields.add(new FieldValue(valueName, value.value)));
+    fields.append(frame.link.tree.fields.add(new FieldValue(methodsName, methods)));
+    const key = value.key;
+    if (key !== null) {
+        fields.append(frame.link.tree.fields.add(new FieldValue("key", key)));
     }
-    const target = frame.link.view(operation.delivery, viewName(source.program, operation.delivery));
-    const callee = reference(frame.link.tree, target);
-    let inputs = new IdList<Expression>();
-    inputs.append(value);
-    return create(frame.link.tree, callee, inputs);
+    return object(frame.link.tree, fields);
 }

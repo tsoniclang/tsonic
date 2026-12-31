@@ -11,7 +11,7 @@ use std::task::{Context, Poll, Waker};
 
 #[path = "traversal.rs"]
 mod traversal;
-pub use traversal::{Cursor, cursor, Direct, Round, Sequence, Walk, prepare, relay, walk};
+pub use traversal::{Cursor, Sequence, cursor};
 
 pub enum Advance<S, T> {
     Item(S, T),
@@ -41,14 +41,14 @@ impl<T> Items<'_, T> {
     }
 
     #[inline]
-    pub fn give(&self, value: T, end: fn(T) -> Result<(), Failure>) -> impl Future<Output = Delivery<()>> + '_ {
+    pub fn give(&self, value: T, end: impl Fn(T) -> Result<(), Failure>) -> impl Future<Output = Delivery<()>> {
         let mut initial = Some(value);
         poll_fn(move |cx| {
             let item = initial.take();
             let first = item.is_some();
             if first { self.ready().set(item); }
             if closing(cx) {
-                return Poll::Ready(Closed(self.ready().take().map_or(Ok(()), end)));
+                return Poll::Ready(Closed(self.ready().take().map_or(Ok(()), &end)));
             }
             if first { Poll::Pending } else { Poll::Ready(Delivered(())) }
         })

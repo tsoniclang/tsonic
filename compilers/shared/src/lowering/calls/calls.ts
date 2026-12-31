@@ -1,3 +1,4 @@
+import type { TypedRows } from "../../typing/rows/body.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
 import { Origin, roleAcknowledged, roleWritten } from "../../core/storage/origin.js";
@@ -5,8 +6,7 @@ import { CallableConstant } from "../../core/storage/constant.js";
 import type { BodyId, ExternalId } from "../../core/storage/key.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Run, type BodyPool } from "../../core/storage/run.js";
-import type { SlotId } from "../../core/storage/slot.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import {
     type DirectCall,
@@ -17,6 +17,7 @@ import {
 } from "../../typing/rows/expressions.js";
 import { Selected } from "../../typing/rows/targets.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { invocation, Invoked } from "../frame/invocation.js";
 import type { Frame } from "../frame/frame.js";
 import { resultOfExpression } from "../values/values.js";
 
@@ -43,39 +44,62 @@ export function argumentsOf(
 }
 
 // Only the symbolic body reads a required value this way. A closed body has the answer.
-export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
+export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): Invoked {
     const result = resultOfExpression(frame, row.type, ownedPassing);
     // A pending read must still wait for its answer when there is no result to pass on.
     const read = result ?? frame.temporary(row.type);
-    frame.emit(new Origin(row.node, roleWritten), new Call(read, target, new Run<Taken, BodyPool>(0, 0)));
-    return result;
+    const site = invocation(
+        frame,
+        new Origin(row.node, roleWritten),
+        new Call(read, target, new Run<Taken, BodyPool>(0, 0)),
+        null,
+    );
+    return new Invoked(result, site.target, site.handoff, site.invoke, site.bounds);
 }
 
 // The last count values are this call's arguments, already evaluated in source order.
 // A call past an input that never returns has no operation.
 export function invoke(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     const run = argumentsOf(frame, call.count, values);
-    return run === null ? null : directed(frame, row, call, run);
+    if (run !== null) {
+        return directed(frame, rows, row, call, run);
+    }
+    const target = frame.targets.call(call.target, call.quotes);
+    return invocation(frame, new Origin(row.node, roleWritten), target, null);
 }
 
 export function directed(
     frame: mut<Frame>,
+    rows: TypedRows,
     row: TypedExpression,
     call: DirectCall,
     run: Run<Taken, BodyPool>,
-): SlotId | null {
+): Invoked {
     const selected = call.target;
     const quotes = call.quotes;
+    const observed = selected.observed;
+    if (observed !== null) {
+        for (let i: uint32 = 0; i < observed.count; i += 1) {
+            const input = rowAt(rows.directInputs, observed.first + i);
+            const taken = frame.builder.rows.pool.at(run, input.position);
+            frame.builder.rows.supply(taken, input.binder, null);
+        }
+    }
     const mode = frame.targets.resultAccess(selected);
     const result = resultOfExpression(frame, row.type, mode);
-    const target = frame.targets.call(selected, quotes === null ? null : quotes.place);
-    frame.emit(new Origin(row.node, call.acknowledged ? roleAcknowledged : roleWritten), new Call(result, target, run));
-    return result;
+    const target = frame.targets.call(selected, quotes);
+    return invocation(
+        frame,
+        new Origin(row.node, call.acknowledged ? roleAcknowledged : roleWritten),
+        new Call(result, target, run),
+        null,
+    );
 }
 
 function knownOf(frame: Frame, known: KnownBody | null): BodyId | ExternalId | EvaluationTarget | null {
@@ -102,15 +126,19 @@ export function invokeValue(
     type: TypeId,
     call: ValueCall,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Invoked {
     const run = argumentsOf(frame, call.count, values);
     const callee = popRow(values);
-    if (run === null || callee === null) {
-        return null;
+    if (callee === null) {
+        throw new Error("Missing callable value");
     }
     const mode = frame.targets.output(type);
-    const result = resultOfExpression(frame, row.type, mode);
-    const target = new ValueTarget(callee, knownOf(frame, call.known), call.exclusive);
-    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
-    return result;
+    const result = run === null ? null : resultOfExpression(frame, row.type, mode);
+    const target = new ValueTarget(callee, knownOf(frame, call.known), call.mode);
+    return invocation(
+        frame,
+        new Origin(row.node, roleWritten),
+        run === null ? target : new Call(result, target, run),
+        null,
+    );
 }

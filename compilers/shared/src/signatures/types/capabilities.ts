@@ -124,9 +124,6 @@ function capability(bindings: Bindings, claim: NodeId, reports: mut<Reports>): C
     const syntax = bindings.syntax();
     const name = headOf(syntax, claim);
     const role = bindings.coreType(name);
-    if (role !== null && role.operatorRequirement() !== null) {
-        return null;
-    }
     if (role !== null && role.isUnsafeClaim()) {
         const inner = writtenCount(syntax, claim) === 0 ? null : syntax.child(claim, 1);
         const target = inner === null || syntax.childCount(inner) !== 0 ? null : bindings.coreType(inner);
@@ -278,7 +275,7 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
                 continue;
             }
             if (requirement === null) {
-                types.bounds.declarePlain(owner, null);
+                types.bounds.declarePlain(owner);
                 appendRow(claims, new Claim(index, name, plainStorage));
             } else if (permission === null || !grantsTransfer(permission.grant, requirement)) {
                 permission = requirement.implicit() ? implicitCopy : explicitCopy;
@@ -286,7 +283,7 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
             }
         }
         if (copySite !== null && permission !== null) {
-            types.bounds.declareTransfer(owner, null, permission.grant);
+            types.bounds.declareTransfer(owner, permission.grant);
             appendRow(claims, new Claim(index, copySite, permission));
         }
     }

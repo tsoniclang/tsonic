@@ -7,6 +7,7 @@ import { Plan } from "@command/project/plan";
 import {
     externals,
     linkField,
+    libraryExport,
     linkFunction,
     linkNothing,
     linkNumber,
@@ -67,7 +68,8 @@ export function link(
 function step(reader: Reader, options: mut<JavaScriptOptions>): void {
     const word = reader.word();
     if (word === "function") {
-        linkFunction(options, reader.text(0), reader.text(1), reader.text(2), reader.text(3), reader.text(4));
+        const target = libraryExport(reader.text(2), reader.text(3), reader.text(4));
+        linkFunction(options, reader.text(0), reader.text(1), target);
     } else if (word === "static") {
         linkStatic(options, reader.text(0));
     } else if (word === "value") {

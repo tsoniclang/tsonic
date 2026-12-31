@@ -6,7 +6,7 @@ This page lists the checks and what each of them can show. The [design of the ca
 
 ## Checks of this repository
 
-`npm test` builds the compiler with the released version 0.2.0 and runs all of these:
+Run `npm test` at the repository root. It checks formatting, builds the shared compiler with release 0.2.0, runs the shared suite and checks the design. The folders below are relative to `compilers/shared`.
 
 | Folder | What it checks |
 | --- | --- |
@@ -18,9 +18,8 @@ This page lists the checks and what each of them can show. The [design of the ca
 | `test/escapes` | generated programs and their controls for loans, transfers, failures and cleanup |
 | `test/evaluate` | the interpreter: numbers, places, releases, failures |
 | `test/project`, `test/public` | input of a project, the interface for JavaScript, the package without this repository |
-| `test/comparisons` | checks and measurements of whole projects |
 
-Each case specifies whether the compiler must accept the program, refuse it at particular locations or stop at a limit. Run the corpus with the compiler in `dist`.
+Each case specifies whether the compiler must accept the program, refuse it at particular locations or stop at a limit. Run the corpus from `compilers/shared` with the compiler in `dist`.
 
 ```sh
 node test/cases/run.mjs current
@@ -28,9 +27,9 @@ node test/cases/run.mjs current
 
 ## Checks with a backend
 
-The tests of [`tsonic-js`](https://github.com/tsoniclang/tsonic/tree/main/compilers/js) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
+The tests of the [JavaScript compiler](../../compilers/js/README.md) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
 
-The project runner checks each case against its own expectations. For an executable project it also runs the clients and checks their answers.
+Run the [project runner](../../tests/programs/comparisons/run.mjs) from the repository root. It checks each case against its own expectations. For an executable project it also runs the clients and checks their answers.
 
 ```sh
 node tests/programs/comparisons/run.mjs check CURRENT

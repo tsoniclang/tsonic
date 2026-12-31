@@ -3,6 +3,7 @@
  * Excludes: Access rules
  */
 
+import type { Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import type { ClosureId } from "../../core/storage/key.js";
 import type { SlotId } from "../../core/storage/slot.js";
@@ -63,6 +64,30 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
     design();
 }
 
-export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): SlotId {
+/** [lld] The closure and the point at which it takes its captures. */
+export class Closed implements ImplicitlyCopyable {
+    /** [lld] Built function value. */
+    readonly result: SlotId;
+    /** [lld] One acceptance after the last successful capture. */
+    readonly handoff: Point;
+
+    constructor(result: SlotId, handoff: Point) {
+        design();
+    }
+}
+
+/** [lld]
+ * Create FunctionValue with captures in evaluation order and the numbered
+ * arrow body. Use distinct bindings in that body's own stamped frame.
+ * A captured path names the whole checked projection. A known selector
+ * uses the very same constant as its storage step. Record the bound
+ * proof before acquiring the captured element. The capture handoff
+ * shares the closure build point after the final successful capture.
+ * Finish the path after its borrow, copy or move so the occurrence
+ * names the acquisition of this capture before the closure handoff.
+ * When a capture selects a clone routine its input is the read of the
+ * captured path. The call, not the path, supplies the owned capture.
+ */
+export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): Closed {
     design();
 }

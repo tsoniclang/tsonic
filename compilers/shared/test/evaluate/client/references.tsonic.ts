@@ -1,3 +1,5 @@
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { ListAction, MachineTarget, listPush, ReplaceValue } from "../../../src/core/operations/machine.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
@@ -14,21 +16,15 @@ import { Run, type BodyPool } from "../../../src/core/storage/run.js";
 import { localSlot, Slot } from "../../../src/core/storage/slot.js";
 import { Borrow, Write } from "../../../src/core/operations/transfer.js";
 import { ScalarConstant } from "../../../src/core/storage/constant.js";
-import type { ExternalId } from "../../../src/core/storage/key.js";
-import type { Origin } from "../../../src/core/storage/origin.js";
 import { issueINDEX01 } from "../../../src/diagnostics/codes.js";
-import type { Finding } from "../../../src/diagnostics/finding.js";
-import type { Reports } from "../../../src/diagnostics/reports.js";
-import { checks, Dimensions, Locations, type Sites } from "../../../src/instances/checks.js";
-import { References } from "../../../src/instances/part.js";
+import { checks, Dimensions } from "../../../src/instances/checks.js";
+import { Code, References } from "../../../src/instances/part.js";
 import { Relocation } from "../../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../../src/instances/shared-fields.js";
 import { substitute } from "../../../src/instances/substitute.js";
 import { domainInt8, domainUInt32 } from "../../../src/names/declarations/standard.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { NumericBits } from "../../../src/platform/bits.js";
-import { ModuleKey } from "../../../src/source/project.js";
-import { Span } from "../../../src/source/span.js";
 import { Scalar } from "../../../src/types/domains/value.js";
 import { opAdd } from "../../../src/syntax/tokens/operators.js";
 import { Kind, kindUInt32 } from "../../../src/types/domains/domains.js";
@@ -37,7 +33,7 @@ import { OpenOperation } from "../../../src/types/builtins/open-numbers.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
 import { type Builder, createBuilder, origin, typeAt } from "./builder.tsonic.js";
 import { createReports } from "./checked.tsonic.js";
-import { openType } from "./instances.tsonic.js";
+import { BoundSites, openType } from "./instances.tsonic.js";
 
 // The types of the template are open: 1 to 4 for the operation in the order of its fields, and 5 for the place. The instance has
 // another one for each: 1 to 5 stand for them too. They are type parameters as well, because only their identity counts here.
@@ -128,18 +124,18 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     throw new Error("Unknown operation");
 }
 
-function template(sample: Sample, name: string): Body {
-    let rows = new BodyRows();
+function template(stamps: mut<BodyStamps>, sample: Sample, name: string): Body {
+    let rows = new BodyRows(stamps.next());
     const type = sample.type(count);
     rows.scopes.add(new ScopeMark());
     rows.slots.add(new Slot(localSlot, type, ownedPassing, null, new Id<ScopeMark>(0)));
     const place = rows.places.add(new Place(new Id<Slot>(0), new Run<Step, BodyPool>(0, 0), type));
     let operations = new IdList<OperationRow>();
     const row = operation(sample, name, rows, place);
-    operations.append(rows.operations.add(new OperationRow(origin(), row)));
+    operations.append(proofOperation(rows, new OperationRow(origin(), row)));
     const root: Block = rows.block(operations);
     const none = new Run<Slot, BodyPool>(0, 0);
-    return new Body(move(rows), none, none, null, root);
+    return proofBody(move(rows), none, none, null, root);
 }
 
 // The numbers of the types that an operation has, one digit for each.
@@ -197,9 +193,10 @@ function digits(sample: Sample, rows: BodyRows, row: Operation): uint32 {
 // a program, so a type that is not collected ends in an error, and one that is not translated gives 9.
 export function closedTypes(name: string): uint32 {
     const sample = new Sample();
-    const body = template(sample, name);
+    let stamps = new BodyStamps();
+    const body = template(stamps, sample, name);
     let references = new References();
-    references.collect(body);
+    references.collect(body, 0);
     let map = new Relocation();
     // The first entry of a type stays.
     if (name === "OpenCompute") {
@@ -212,7 +209,8 @@ export function closedTypes(name: string): uint32 {
         close(map, references.asked.at(i));
     }
     // What the answer to the test leaves. `program/applications/instantiate` asks for it with the closed types.
-    map.matches.insert(0, 0, sample.type(count + 1).position);
+    const matched = name === "Test with a shape" ? sample.type(2 * count) : sample.type(count + 1);
+    map.matches.insert(0, 0, matched.position);
     const types: borrow<Types> = sample.builder.types;
     const shapes = new Everything();
     let ways = new Ways();
@@ -220,7 +218,8 @@ export function closedTypes(name: string): uint32 {
         ways.add(false, true, 0);
     }
     let selected = new Ways();
-    const instance = substitute(new SharedFields(types, shapes), body, map, ways, selected);
+    const code = new Code(move(body), move(ways));
+    const instance = substitute(new SharedFields(types, shapes), code, map, selected, stamps);
     return digits(sample, instance.rows, instance.rows.operations.at(new Id<OperationRow>(0)).operation);
 }
 
@@ -231,9 +230,10 @@ function close(map: mut<Relocation>, type: TypeId): void {
 // Whether the first type of the operation is one that gets a layout.
 export function hasLayout(name: string): boolean {
     const sample = new Sample();
-    const body = template(sample, name);
+    let stamps = new BodyStamps();
+    const body = template(stamps, sample, name);
     let references = new References();
-    references.collect(body);
+    references.collect(body, 0);
     for (let i: uint32 = 0; i < references.types.count(); i += 1) {
         if (references.types.at(i).same(sample.type(1))) {
             return true;
@@ -242,49 +242,14 @@ export function hasLayout(name: string): boolean {
     return false;
 }
 
-class BoundSites implements Sites {
-    readonly site: Span;
-    constructor() {
-        this.site = new Span(new ModuleKey("app", "bounds", 0), 0, 1);
-    }
-
-    index(row: Bound, at: Origin): Locations {
-        return new Locations(this.site, this.site);
-    }
-    shift(at: Origin): Locations {
-        throw new Error("Unexpected shift");
-    }
-    part(at: Origin, input: uint32): Locations {
-        throw new Error("Unexpected slice");
-    }
-    typeArgument(at: Origin, input: uint32): Locations {
-        throw new Error("Unexpected type argument");
-    }
-    array(at: Origin): Span {
-        throw new Error("Unexpected array");
-    }
-    lacking(at: Origin): Finding {
-        throw new Error("Unexpected built-in");
-    }
-    refused(target: ExternalId, at: Origin, reports: mut<Reports>): boolean {
-        throw new Error("Unexpected refusal");
-    }
-    excludes(target: ExternalId, input: uint32): boolean {
-        throw new Error("Unexpected exclusion");
-    }
-    input(at: Origin, target: ExternalId, position: uint32): Locations {
-        throw new Error("Unexpected argument");
-    }
-}
-
 // The same pair of closed operands protects an insertion and an element access.
 export function boundAtLength(insertion: boolean): boolean {
     let builder = createBuilder();
     const type = builder.types.primitive(kindUInt32);
     const size = Scalar.number(domainUInt32, new NumericBits(0, 0, 0, 3));
     const n = builder.rows.constants.add(new ScalarConstant(type, size));
-    let rows = new BodyRows();
-    rows.operations.add(new OperationRow(origin(), new Bound(n, n, insertion ? through : below, true, false)));
+    let rows = proofRows();
+    proofOperation(rows, new OperationRow(origin(), new Bound(n, n, insertion ? through : below, true, false)));
     const sites = new BoundSites();
     const dimensions = new Dimensions(builder.rows.constants, sites, sites.site);
     let map = new Relocation();

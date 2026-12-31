@@ -34,8 +34,8 @@ test("Ticket exposes its failure channel without inventing a catch for its final
         contracts: targetInputs(".").contracts,
     });
     assert.equal(api.ticketTrace(), true);
-    assert.equal(api.effects(api.ticketProgram(), 2), true);
-    assert.equal(api.effects(api.failingTicketProgram(), 3), true);
+    assert.equal(api.effects(api.ticketAssembly(), 2), true);
+    assert.equal(api.effects(api.failingTicketAssembly(), 3), true);
 });
 
 test("checked Ticket runs the finalizer before ending its owner on every exit", async () => {

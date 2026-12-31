@@ -1,4 +1,5 @@
 import { IdList } from "../../../src/base/identity/list.js";
+import { BodyStamps } from "../../../src/core/bodies/structure.js";
 import { Application, MadeText } from "../../../src/diagnostics/made.js";
 import type { Reports } from "../../../src/diagnostics/reports.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
@@ -21,7 +22,7 @@ import type { Progress, SourceProject } from "../../../src/project/project.js";
 import { type HeaderTasks, resolveHeaders } from "../../../src/signatures/headers/headers.js";
 import { AliasHeader, ClassHeader } from "../../../src/signatures/types/publication.js";
 import { parseComputed } from "../../../src/syntax/declarations/computed.js";
-import { ClassType, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { checkConstructors } from "../../../src/typing/inputs/construction.js";
 import { preparePrimitives } from "../../../src/typing/context/context.js";
 
@@ -48,7 +49,7 @@ function numbered(name: string, number: string): string {
 }
 
 // The type of an alias. A class stands for its constructor.
-function closedType(bindings: Bindings, tasks: mut<HeaderTasks>, name: string): TypeId | null {
+function closedType(bindings: Bindings, tasks: mut<HeaderTasks>, name: string, reports: mut<Reports>): TypeId | null {
     const id = named(bindings, name);
     const header = id === null ? null : tasks.at(id);
     if (is<AliasHeader>(header)) {
@@ -57,19 +58,22 @@ function closedType(bindings: Bindings, tasks: mut<HeaderTasks>, name: string): 
     if (id === null || !is<ClassHeader>(header)) {
         return null;
     }
-    const shape = tasks.types().at(header.type).shape;
-    if (!is<ClassType>(shape)) {
-        throw new Error("Expected a class");
-    }
-    return tasks.editTypes().constructorType(id, shape.actuals.count, header.type);
+    let headers = tasks.view();
+    return headers.constructorOf(bindings, id, bindings.nameNode(id), reports);
 }
 
-function closedTypes(bindings: Bindings, tasks: mut<HeaderTasks>, name: string, types: mut<IdList<TypeRow>>): void {
+function closedTypes(
+    bindings: Bindings,
+    tasks: mut<HeaderTasks>,
+    name: string,
+    types: mut<IdList<TypeRow>>,
+    reports: mut<Reports>,
+): void {
     let numbers = createList<string>();
     appendRow(numbers, "1");
     appendRow(numbers, "2");
     for (let i: uint32 = 0; i < rowCount(numbers); i += 1) {
-        const type = closedType(bindings, tasks, numbered(name, rowAt(numbers, i)));
+        const type = closedType(bindings, tasks, numbered(name, rowAt(numbers, i)), reports);
         if (type !== null) {
             types.append(type);
         }
@@ -109,14 +113,14 @@ function add(
     reports: mut<Reports>,
 ): DeclarationId | null {
     const place = named(bindings, "place");
-    const form = closedType(bindings, tasks, "Form");
+    const form = closedType(bindings, tasks, "Form", reports);
     if (place === null || form === null) {
         throw new Error("Missing declarations of a text");
     }
     let closed = new IdList<TypeRow>();
-    closedTypes(bindings, tasks, "Own", closed);
+    closedTypes(bindings, tasks, "Own", closed, reports);
     const own = closed.count();
-    closedTypes(bindings, tasks, "Around", closed);
+    closedTypes(bindings, tasks, "Around", closed, reports);
     const surroundings = Surroundings.of(bindings, place);
     const unit = bindings.nextText(surroundings.home, new SourceText(text, unitLength(text)));
     const number = unit.key().text();
@@ -151,7 +155,8 @@ function run(bindings: mut<Bindings>, texts: List<string>, reports: mut<Reports>
     }
     let tasks: HeaderTasks = move(resolved);
     preparePrimitives(tasks.editTypes());
-    let bodies = new Bodies(null);
+    let stamps = new BodyStamps();
+    let bodies = new Bodies(null, stamps);
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!prepare(bindings, tasks, bodies, constants, reports)) {
         return null;

@@ -8,7 +8,7 @@ if (createHash("sha256").update(raw).digest("hex") !== digest) {
     throw new Error("Check the new Encoding Standard indexes");
 }
 const indexes = JSON.parse(raw);
-const labels = readFileSync(new URL("../../node-native/src/util/labels.ts", import.meta.url), "utf8");
+const labels = readFileSync(new URL("../src/text/legacy-label.ts", import.meta.url), "utf8");
 const names = new Set(Array.from(labels.matchAll(/return "([^"]+)"/gu), m => m[1]));
 const tables = ["big5", "euc-kr", "gb18030", "gb18030-ranges", "jis0208", "jis0212"];
 for (const [key, values] of Object.entries(indexes)) {

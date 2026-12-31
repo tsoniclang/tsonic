@@ -1,39 +1,55 @@
+import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
-import { callerArgument, bodyExecutor } from "../../layout/driver.js";
+import { bodyExecutor, callerArgument } from "../../layout/driver.js";
 import { packing } from "./packing.js";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
-import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
+import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Cleanup, NativeDrop, Descent, CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
+import { Cleanup, CopyForm, Descent, NativeAlias, NativeDrop, Struct, StructForm } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { siteOf, Refusal } from "@program/targets/refusal";
+import { Refusal, siteOf } from "@program/targets/refusal";
 import { fieldName, identity } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
-
 import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
-import { kindRecord, kindInterface, kindCallable, kindList } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, valueType, contentType, nativeArgument, rustPath } from "./typing.js";
+import { Forms, fieldType, nativeArgument, rustPath } from "./typing.js";
+import { threadPromises } from "./promise.js";
 
-export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
+export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputStructs): Tree | Refusal {
     let tree = new Tree();
     const reason = declarations(tree, program, forms, structs);
-    return reason === null ? move(tree) : reason;
+    if (reason !== null) {
+        return reason;
+    }
+    const failed = globals(tree, program, forms);
+    return failed === null ? move(tree) : failed;
+}
+
+export function emitArrows(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
+    const typesOf = new Forms(program, forms);
+    for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
+        const type = structs.types.at(i);
+        if (program.types.kind(type).same(kindCallable) && !arrow(tree, typesOf, type, i < structs.exposed)) {
+            return internal("function signature", null);
+        }
+    }
+    return null;
 }
 
 function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
@@ -48,9 +64,6 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             continue;
         }
         if (program.types.kind(type).same(kindCallable)) {
-            if (!arrow(tree, typesOf, type)) {
-                return internal("function signature", null);
-            }
             continue;
         }
         if (tagged(program, type)) {
@@ -82,7 +95,7 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             const spelling = rustPath(tree, path);
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
-            alias.lifetime = !alias.scoped && forms.carriesLoan(type);
+            alias.lifetime = !alias.scoped && forms.lifetime(type);
             tree.items.add(alias);
             continue;
         }
@@ -94,14 +107,14 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
     for (let i: uint32 = 0; i < program.closures(); i += 1) {
         const id = new Id<ClosureKey>(i);
         if (
-            forms.selection.index.body(forms.selection.bodies.closure(id)) &&
-            program.closure(id).code.body.captures.count !== 0 &&
+            forms.selection.facts.index.body(forms.selection.facts.bodies.closure(id)) &&
+            rowCount(forms.selection.environment(id)) !== 0 &&
             !environment(tree, typesOf, id)
         ) {
             return internal("capture representation or cleanup", siteOf(program, program.closure(id).origin));
         }
     }
-    return globals(tree, typesOf);
+    return null;
 }
 
 function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boolean): Refusal | null {
@@ -128,7 +141,7 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         if (access !== null) {
             tree.getters.add(publicWord(field.name));
         }
-        const form = contentType(tree, typesOf, field.type, field.content, false);
+        const form = fieldType(tree, typesOf, type, j);
         if (form === null) {
             return internal("field type", site);
         }
@@ -141,17 +154,17 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
         copies,
         identity(program, type),
         access,
-        forms.selection.contents.finish(type),
+        forms.selection.facts.contents.finish(type),
         tree.fields.count() - fields.count,
     );
-    form.lifetime = forms.carriesLoan(type);
+    form.lifetimes = forms.lifetimeCount(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     const problem = packing(tree, program, type, row);
     if (problem !== null) {
         return problem;
     }
     tree.items.add(row);
-    return null;
+    return threadPromises(tree, typesOf, type, row.form.lifetimes) ? null : internal("condition of a promise", site);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
@@ -177,7 +190,7 @@ function releaseMethod(
         let inputs = new IdList<Expression>();
         const native = layout.drops(program, type);
         inputs.append(native ? receiver : tree.expressions.add(new Address(receiver, true, true)));
-        const target = layout.selection.bodies.instance(hook);
+        const target = layout.selection.facts.bodies.instance(hook);
         if (bodyExecutor(layout.selection, target)) {
             if (executor === null) {
                 return internal("release executor", site);
@@ -188,7 +201,8 @@ function releaseMethod(
         const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false));
         body.append(
             tree.addStatement(
-                layout.selection.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),
+                layout.selection.facts.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),
+                0,
             ),
         );
         if (native) {
