@@ -5,6 +5,7 @@ import type { owned } from "@platform/core";
  * Resolve every path once for printing. Measure a group against the resulting pieces. Keep the expanded form at the marked delimiters only. Track added lines at each authored position.
  * Use distinct boundary variants for opening, separating, closing, tracking a source position and indenting a continuation.
  * Fall back to a free emitted item name before qualifying it with a parent. Never qualify a discarded local alias.
+ * Use the nearest enclosing module to distinguish a runtime function from a shadowing local, just as for a generated function.
  * Excludes: Resolving calls, reading completed output or renaming declarations.
  * Identify an item below the deepest selected file scope. Collect names from both streams before choosing spellings. Repetition of
  * one path is harmless. A visible binding prevents a short reference. Resolve the import from the consumer and declaration first.

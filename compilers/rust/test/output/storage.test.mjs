@@ -101,7 +101,7 @@ export function go(n: int32): int32 { return pass(new Item(n)); }`);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /enum (?:ItemOrInt32|Int32OrItem)Loan/);
     assert.match(text, /\bread\((?:ItemOrInt32|Int32OrItem)Loan::Item\(x\)\)/);
-    assert.doesNotMatch(text, /Clone::clone\(/);
+    assert.doesNotMatch(text, /(?:Clone::clone|\.clone)\(/);
 });
 
 test("loans from anonymous constants outlive the call expression", () => {
@@ -178,7 +178,7 @@ for (const [operation, body, call] of [
         `);
         assert.equal(diagnostic, null);
         const source = project.files.find(file => file.text.includes(call)).text;
-        assert.doesNotMatch(source, /Clone::clone\(/);
+        assert.doesNotMatch(source, /(?:Clone::clone|\.clone)\(/);
         checkClient(project, "");
     });
 }
@@ -313,7 +313,7 @@ class Value implements Clone {
 export function duplicate(value: Value): Value { return value.clone(); }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, scalar ? /= \w+\.field;/ : /= Clone::clone\(&\w+\.field\);/);
+        assert.match(text, scalar ? /= \w+\.field;/ : /= \w+\.field\.clone\(\);/);
         // rustc derives nothing here. The clone of the class is the only one, a derived one would be a second.
         assert.doesNotMatch(text, /#\[derive\([^)]*\)\]\s+pub struct Value/);
     });

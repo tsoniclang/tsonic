@@ -133,7 +133,7 @@ test("text predicates borrow their texts and count both widths", () => {
             return s.byteCount() + s.characterCount();
         }`);
     assert.match(body, /\bcontains\(s, word\)/);
-    assert.doesNotMatch(body.split("pub fn ")[1], /Clone::clone/);
+    assert.doesNotMatch(body.split("pub fn ")[1], /(?:Clone::clone|\.clone\(\))/);
     checkClient(
         project,
         `
@@ -539,7 +539,7 @@ test("ordered tests read borrowed text, booleans and closed tags", () => {
         }
         export function select(): int32 { return tags("hello") + tags(1) + tags(false); }`);
     assert.match(body, /match x \{\s*-2i32 =>/);
-    assert.doesNotMatch(body.split("pub fn select")[0], /Clone::clone/);
+    assert.doesNotMatch(body.split("pub fn select")[0], /(?:Clone::clone|\.clone\(\))/);
     checkClient(
         project,
         `

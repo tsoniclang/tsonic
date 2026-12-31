@@ -167,8 +167,10 @@ export class Builtin implements ImplicitlyCopyable {
     readonly inputs: Run<Expression>;
     readonly propagate: boolean;
     convertFailure: boolean;
+    typedIntegers: boolean;
     constructor(path: string, inputs: Run<Expression>, propagate: boolean) {
         this.convertFailure = false;
+        this.typedIntegers = false;
         this.path = path;
         this.inputs = inputs;
         this.propagate = propagate;
@@ -177,8 +179,10 @@ export class Builtin implements ImplicitlyCopyable {
 
 export class Cloned implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    constructor(value: Id<Expression>) {
+    readonly method: boolean;
+    constructor(value: Id<Expression>, method: boolean) {
         this.value = value;
+        this.method = method;
     }
 }
 

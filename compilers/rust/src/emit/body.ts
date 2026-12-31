@@ -22,7 +22,7 @@ import { sealRoutine, needsFrame } from "./routine.js";
 import { writeStatement } from "./statements/statement.js";
 import { closeUnopened } from "./suspension/close.js";
 import { Binding } from "../tree/binding.js";
-import { Cloned } from "../tree/expression.js";
+import { cloneValue } from "./types/generic.js";
 import { Effects, Convention, Routine } from "../tree/routine.js";
 import { Hold, Storage } from "../tree/statement.js";
 import { Parameter } from "../tree/type.js";
@@ -119,7 +119,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         if (destination.mode.owned() && frame.tree.isReference(value)) {
             value = frame.tree.dereference(value);
             if (!page.layout.bitwise(destination.type)) {
-                value = frame.expression(new Cloned(value));
+                value = frame.expression(cloneValue(page, destination.type, value));
             }
         }
         frame.statement(new Hold(owner, value));

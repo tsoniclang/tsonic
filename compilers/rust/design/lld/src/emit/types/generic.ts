@@ -1,3 +1,5 @@
+import type { Id } from "@base/identity/id";
+import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
@@ -63,5 +65,10 @@ export function callTypes(
     id: InstanceId,
     inputs: Run<Expression>,
 ): Run<Type> | null {
+    design();
+}
+
+/** [lld] Choose method lookup on concrete value representations with a reserved Clone name. Keep an explicit trait for generic bodies, native wrappers and indirect function storage. */
+export function cloneValue(page: Source, type: TypeId, value: Id<Expression>): Cloned {
     design();
 }

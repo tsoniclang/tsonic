@@ -1,3 +1,4 @@
+import { cloneValue } from "../types/generic.js";
 import { boundProven, presentHomes, enterDecision } from "./patterns.js";
 import type { CountedLoop } from "@program/targets/selection/counting";
 import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
@@ -26,7 +27,6 @@ import {
     Absurd,
     Address,
     Binary,
-    Cloned,
     Excluded,
     type Expression,
     IfValue,
@@ -925,7 +925,7 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
                 ? frame.expression(new Address(place, old.mode.mutable(), true))
                 : page.layout.bitwise(old.type)
                   ? place
-                  : frame.expression(new Cloned(place));
+                  : frame.expression(cloneValue(page, old.type, place));
             save(frame, page, previous.saved, observed);
         }
     }

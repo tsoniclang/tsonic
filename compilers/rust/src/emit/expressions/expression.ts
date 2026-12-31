@@ -1,3 +1,4 @@
+import { cloneValue } from "../types/generic.js";
 import { sharedInput } from "../values/held.js";
 import { enterDecision, projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
@@ -114,7 +115,6 @@ import {
     FunctionValue as Arrow,
     Binary,
     Captured,
-    Cloned,
     Excluded,
     type Expression,
     IfValue,
@@ -513,7 +513,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         page.program.implicit(source) &&
         !page.layout.bitwise(source)
     ) {
-        test = frame.expression(new Cloned(left));
+        test = frame.expression(cloneValue(page, source, left));
     }
     if (
         acquire !== null &&

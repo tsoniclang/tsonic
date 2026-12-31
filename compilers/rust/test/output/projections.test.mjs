@@ -104,7 +104,7 @@ test("a final copy of a different root stays in the call after a mutable argumen
             return names[0]===word;
         }
     `);
-    assert.match(body, /push\(&mut names, Clone::clone\(&word\)\)/);
+    assert.match(body, /push\(&mut names, word\.clone\(\)\)/);
     checkClient(project, "assert!(library::run()?);");
 });
 
@@ -260,4 +260,21 @@ test("a tested interface in a loan option keeps its existing reference", () => {
     `);
     assert.doesNotMatch(body, /&\*\*\w+\)\.value\(/);
     checkClient(project, "assert_eq!(library::run(),42);");
+});
+
+test("concrete lookups survive a local called at and direct raises return the error inline", () => {
+    const { body, project } = example(`
+        export function first(rows:int32[], at:boolean):int32 {
+            if (!at) {throw new Error("absent");}
+            return rows[0];
+        }
+    `);
+    assert.match(body, /\bat as slice_at\b/);
+    assert.match(body, /\bslice_at\(rows, 0\)\?/);
+    assert.doesNotMatch(body, /let ts0_error =/);
+    assert.match(body, /return Err\(literal_failure!\(Text::literal\("absent"\)\)\);/);
+    checkClient(
+        project,
+        "assert_eq!(library::first(&vec![4],true)?,4);assert!(library::first(&vec![4],false).is_err());assert!(library::first(&vec![],true).is_err());",
+    );
 });

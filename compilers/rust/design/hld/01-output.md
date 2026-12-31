@@ -628,6 +628,12 @@ Rules 40, 43 and 45. An implicit clone of a stable disjoint place can be evaluat
 
 Rules 31, 40 and 43. At a routine tail, a propagating invocation returning unit immediately followed by an empty success returns the call's result directly. This requires an unannotated evaluation, the same failure channel and no intervening action or comment. Preserve the explicit discard of non-unit results, catches, deferred releases and any operation after the call.
 
+### Calls, copies and raised values
+
+Rules 51, 53 and 57. Import runtime functions under their own names when free, or under a name formed with the closest enclosing module when a source binding shadows the function. At a runtime call with fixed integer inputs use the parameter type for a simple integer literal. Keep the type when inference could change bits or the chosen operation.
+
+Use method syntax for a copy of a concrete representation whose clone method belongs to Clone. Retain the selected trait on generic receivers and opaque storage. A raised value can go straight into Err when its next statement in the same block returns that very failure. Evaluate it before any intervening end or local handler.
+
 ## 7. Runtime
 
 The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The program, the installed libraries and their native files all name it in their `Cargo.toml`, and Cargo gives them one copy. Its version is that of the command. `command/describe` compares the two and refuses another one with RUST_VERSION.

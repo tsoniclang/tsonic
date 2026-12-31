@@ -1,6 +1,6 @@
 import { Host } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
-import { Address, Field, Invoke, Load, Truth, Variable as Local } from "../../tree/expression.js";
+import { Cloned, Address, Field, Invoke, Load, Truth, Variable as Local } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
 import type { Expression } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
@@ -11,7 +11,7 @@ import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
 import type { Use } from "@program/targets/control/events";
-import { kindList, kindNominal } from "@types/domains/domains";
+import { kindArray, kindList, kindNominal, kindString, kindUnion } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
@@ -314,4 +314,23 @@ export function callTypes(
         args.append(tree.types.add(type));
     }
     return tree.types.run(args);
+}
+
+export function cloneValue(page: Source, type: TypeId, value: Id<Expression>): Cloned {
+    const key = page.body.id;
+    if (is<Id<InstanceKey>>(key) && page.layout.families.generic(key)) {
+        return new Cloned(value, false);
+    }
+    const kind = page.program.types.storageKind(type);
+    if (kind.same(kindNominal)) {
+        const record = page.program.classLayout(type);
+        return new Cloned(
+            value,
+            page.program.types.carrier(type) === null && (record === null || record.form.external === null),
+        );
+    }
+    return new Cloned(
+        value,
+        kind.same(kindString) || kind.same(kindUnion) || kind.same(kindList) || kind.same(kindArray),
+    );
 }

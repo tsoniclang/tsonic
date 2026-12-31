@@ -41,7 +41,7 @@ test("read a union field directly and preserve an explicit copy", () => {
 function accept(a: A | B): boolean { return is<A>(a); }
 export function run(x: Row): boolean { return accept(${expression}); }`);
         assert.match(text, /Loan/);
-        assert.equal(text.includes("Clone::clone"), expression.endsWith(".clone()"));
+        assert.equal(text.includes(".clone()"), expression.endsWith(".clone()"));
     }
 });
 
@@ -55,7 +55,7 @@ export function run(a: A, x: A | B): boolean {
     // The tested payload is distinct from the first argument, even when
     // the Rust name suggested by the alternative is already in use.
     assert.match(text, /if let AOrBLoan::A\((a_\d+)\) = x \{\s*return equal\(a, \1\);/);
-    assert.doesNotMatch(text, /Clone::clone/);
+    assert.doesNotMatch(text, /(?:Clone::clone|\.clone\(\))/);
 });
 
 test("lend a nested record field to a scalar reader", () => {
@@ -68,12 +68,12 @@ export function run(x: Container): uint32 { return length(x.part); }`,
         ["common:text"],
     );
     assert.match(text, /\.part\b/);
-    assert.doesNotMatch(text, /Clone::clone/);
+    assert.doesNotMatch(text, /(?:Clone::clone|\.clone\(\))/);
 });
 
 test("a returned value still owns its copy", () => {
     const text = caller("export function run(x: Row): A | B { return x.value; }");
-    assert.match(text, /Clone::clone/);
+    assert.match(text, /(?:Clone::clone|\.clone\(\))/);
 });
 
 test("an independent mutable argument leaves the reading input spare", () => {
@@ -86,7 +86,7 @@ export function run(x: Row): boolean {
     let n: int32 = 0;
     return mark(n, x.value);
 }`);
-    assert.doesNotMatch(text, /Clone::clone/);
+    assert.doesNotMatch(text, /(?:Clone::clone|\.clone\(\))/);
 });
 
 test("one closed list type keeps distinct owned and borrowed representations", () => {
@@ -158,7 +158,7 @@ export function optional(x: mut<A | null>): void {
     assert.match(source, /::B \{ ref v, \.\. \}\) => v/);
     assert.match(source, /::A \{ ref mut a, \.\. \}\) => a, _ => unreachable!\(\)/);
     assert.match(source, /Some\([^\n]*\{ ref mut a, \.\. \}\) => a/);
-    assert.doesNotMatch(source, /Clone::clone\(/);
+    assert.doesNotMatch(source, /(?:Clone::clone|\.clone)\(/);
     checkClient(project, "");
 });
 
@@ -277,7 +277,7 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
-    assert.match(code, /match \*at\(xs, 0u32\)\? \{\}/);
+    assert.match(code, /match \*at\(xs, 0\)\? \{\}/);
     checkClient(
         project,
         `assert_eq!(library::read(&vec![]).unwrap_err().to_string(), "Error: The index is out of range");`,
@@ -316,7 +316,7 @@ export function run(s: string): uint32 {
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         assert.ok([...text.matchAll(/\.source\b/g)].length >= 4);
-        const claims = [...text.matchAll(/Clone::clone\([^;\n]*\.source\b/g)].length;
+        const claims = [...text.matchAll(/(?:Clone::clone\([^;\n]*\.source\b|\.source\)?\.clone\()/g)].length;
         assert.equal(claims, stable ? 0 : 1, text);
     }
 });
@@ -375,7 +375,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         const reads = text.slice(text.indexOf("fn read("));
         const body = reads.slice(0, reads.indexOf("\n}"));
         assert.match(body, /external_\d+\(/, expression);
-        assert.equal(/Clone::clone\([^;\n]*\.source\b/.test(body), !direct, body);
+        assert.equal(/(?:Clone::clone\([^;\n]*\.source\b|\.source\)?\.clone\()/.test(body), !direct, body);
     }
 });
 
@@ -404,7 +404,7 @@ test("eight reading calls use owned and borrowed fields without a claim", () => 
     rows.push("return " + calls.join(" + ") + "; }");
     const text = nativeReader("uint32", rows.join("\n"));
     assert.ok([...text.matchAll(/\.source\b/g)].length >= 8);
-    assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.source\b/);
+    assert.doesNotMatch(text, /(?:Clone::clone\([^;\n]*\.source\b|\.source\)?\.clone\()/);
 });
 
 test("a local text lends through widening only for an implicit stable copy", () => {
@@ -417,9 +417,9 @@ function measure(text: string | null): uint32 { return text === null ? 0 : text.
 export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         assert.equal(diagnostic, null);
         const text = project.files.find(file => file.path === "app/main.rs").text;
-        assert.equal(/Clone::clone/.test(text), kept, text);
+        assert.equal(/(?:Clone::clone|\.clone\(\))/.test(text), kept, text);
         if (kept) {
-            assert.match(text, /let (\w+) = Clone::clone\(&x\);\s*let (\w+) = Some\(&\1\);\s*measure\(\2\)\s*\}/);
+            assert.match(text, /let (\w+) = x\.clone\(\);\s*let (\w+) = Some\(&\1\);\s*measure\(\2\)\s*\}/);
         } else {
             assert.match(text, /\bmeasure\(Some\(&x\)\)/);
         }
@@ -434,7 +434,7 @@ export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /\.text\b/);
-    assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.text\b/);
+    assert.doesNotMatch(text, /(?:Clone::clone\([^;\n]*\.text\b|\.text\)?\.clone\()/);
 });
 
 test("both self appends read the old text twice", () => {
@@ -445,12 +445,12 @@ export function twice(s: string): string { let result = s; ${update}; return res
         const text = project.files.map(file => file.text).join("\n");
         if (update === "result += result") {
             assert.match(text, /use tsonic_runtime::(?:\{[^}]*\bjoin\b[^}]*\}|join);/);
-            const snapshot = text.match(/let (\w+) = Clone::clone\(&result\);/);
+            const snapshot = text.match(/let (\w+) = result\.clone\(\);/);
             assert.ok(snapshot, text);
             assert.ok(text.includes(`join(&[&${snapshot[1]}, &result])`), text);
         } else {
             assert.ok(text.includes("join(&[&result, &result])"), text);
-            assert.doesNotMatch(text, /Clone::clone\(&result\)/);
+            assert.doesNotMatch(text, /result\.clone\(\)/);
         }
         checkClient(project, 'assert_eq!(library::twice(&Text::from("aλ")).as_str(), "aλaλ");');
     }
@@ -707,7 +707,7 @@ export function many(xs: string[], name: string): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    assert.doesNotMatch(text, /Clone::clone/);
+    assert.doesNotMatch(text, /(?:Clone::clone|\.clone\(\))/);
     checkClient(
         project,
         `
@@ -895,7 +895,7 @@ export function run(): string {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(row => row.path === "app/main.rs").text;
-    assert.doesNotMatch(text, /Clone::clone\(&item\)/);
+    assert.doesNotMatch(text, /item\.clone\(\)/);
     assert.match(text, /let item = s;\s+out\.add\(item, item\)/);
     checkClient(project, 'assert_eq!(library::run()?.as_str(), "aaaazqqa-b");');
 });

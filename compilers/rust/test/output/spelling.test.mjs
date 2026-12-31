@@ -526,7 +526,7 @@ test("file imports group the two local aliases by module and preserve literal te
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("a parameter hides an imported generic function without hiding its qualified call", () => {
+test("a parameter hides a runtime generic function and the alias keeps its type arguments", () => {
     const { project, diagnostic } = emit(
         `
 function ratio(divide: int32): int32 { return 42 / divide; }
@@ -537,7 +537,8 @@ export function main(): void { if (ratio(7) !== 6) throw new Error("ratio"); }`,
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /fn ratio\(divide: i32\)/);
     assert.doesNotMatch(body, /^use .*::divide;/m);
-    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide\)/);
+    assert.match(body, /^use tsonic_runtime::number::i32::divide as i32_divide;$/m);
+    assert.match(body, /i32_divide::<false>\(42i32, divide\)/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
@@ -834,7 +835,7 @@ export function pick(row: Row, first: boolean, last: boolean): uint32 {
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /let owner(?:: Option<&Key>)? = if /);
     assert.match(code, /row\.no\.as_ref\(\)/);
-    assert.doesNotMatch(code, /Clone::clone/);
+    assert.doesNotMatch(code, /(?:Clone::clone|\.clone\(\))/);
     runClient(
         project,
         `use library::types::{Key, Row};

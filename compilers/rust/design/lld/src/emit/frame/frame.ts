@@ -6,6 +6,7 @@
  * Inspect the last synthetic hold in this block before claiming it for its immediate consumer. Substitute only an inlined declaration. A rewritten initializer still needs its binding name.
  * Hand the assembled statement to the tree by ownership once any native jump rewrite is complete.
  * Use fieldNames for the individual fields of the receiver, in the same scope as other locals.
+ * Combine adjacent error construction and a direct error return in the current block. Preserve the binding across all intervening work and other transfers.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 

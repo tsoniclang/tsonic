@@ -1,4 +1,4 @@
-import { requireCopy } from "../types/generic.js";
+import { cloneValue, requireCopy } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { readPassing } from "@types/rows/type-rows";
 import { Call, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
@@ -45,18 +45,7 @@ import { converts, readStored } from "../values/storage.js";
 import { storedView, convertUnion } from "../values/union.js";
 import { identity } from "../../layout/class.js";
 import { absence, nullable } from "../../layout/union.js";
-import {
-    Cloned,
-    Extract,
-    Field,
-    Global,
-    Load,
-    Method,
-    ObjectValue,
-    Optional,
-    Part,
-    Payload,
-} from "../../tree/expression.js";
+import { Extract, Field, Global, Load, Method, ObjectValue, Optional, Part, Payload } from "../../tree/expression.js";
 import { Hold, Evaluate } from "../../tree/statement.js";
 
 // Whether the use reads a field that holds a changing loan. Such a loan does not copy.
@@ -299,7 +288,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         !page.layout.bitwise(expression.type) &&
         (use.place !== null || borrowed)
     ) {
-        return frame.expression(new Cloned(observed));
+        return frame.expression(cloneValue(page, expression.type, observed));
     }
     return observed;
 }

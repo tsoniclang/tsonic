@@ -189,6 +189,10 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Variable>(row)) {
         variable(out, tree, row);
     } else if (is<Cloned>(row)) {
+        if (row.method) {
+            postfix(out, tree, row.value);
+            return out.text(".clone()");
+        }
         out.path("core::clone::Clone::clone");
         out.text("(&");
         expression(out, tree, row.value);
@@ -629,7 +633,13 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             groupedElement(out, tree, inputs, groups, i);
         } else {
             const id = tree.expressions.item(inputs, i);
-            expression(out, tree, id);
+            const input = tree.expressionAt(id);
+            const number = is<Builtin>(row) && row.typedIntegers && is<Literal>(input) ? inferredInteger(input) : null;
+            if (number === null) {
+                expression(out, tree, id);
+            } else {
+                out.text(number);
+            }
         }
     }
     const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;

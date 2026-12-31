@@ -641,7 +641,10 @@ test("local and field appends reuse the prefix across completion edges", () => {
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Text::extend\(&mut output, piece\);/);
     assert.match(code, /Text::extend\(&mut self\.output, piece\);/);
-    assert.doesNotMatch(code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")), /Clone::clone/);
+    assert.doesNotMatch(
+        code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")),
+        /(?:Clone::clone|\.clone\(\))/,
+    );
 });
 
 test("a later checked operand cannot run before an earlier effect or failure", () => {

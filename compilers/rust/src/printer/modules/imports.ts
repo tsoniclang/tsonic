@@ -210,7 +210,10 @@ class Imports {
 
     // The shortest usable alias is formed from the nearest enclosing module.
     private alias(choice: Choice, name: string): string | null {
-        if (!startsAt(choice.path, 0, "crate::")) {
+        const initial = scalarAt(name, 0);
+        const runtime =
+            startsAt(choice.path, 0, "tsonic_runtime::") && initial !== null && initial >= 97 && initial <= 122;
+        if (!runtime && !startsAt(choice.path, 0, "crate::")) {
             return null;
         }
         let prefix = sliceUnits(choice.path, 0, unitLength(choice.path) - unitLength(choice.source) - 2) ?? "";

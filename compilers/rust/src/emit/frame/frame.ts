@@ -27,6 +27,7 @@ import {
     Store,
     localJump,
     repeatLoop,
+    ErrorValue,
     Return,
 } from "../../tree/statement.js";
 import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
@@ -491,6 +492,20 @@ export class Frame {
         return this.pending.at(position).position;
     }
 
+    private takeError(this: mut<Frame>): ExpressionId | null {
+        const count = this.pending.count();
+        if (this.blocks.count() === 0 || count <= this.blocks.at(this.blocks.count() - 1)) {
+            return null;
+        }
+        const last = this.tree.statementAt(this.pending.at(count - 1));
+        if (!is<ErrorValue>(last)) {
+            return null;
+        }
+        const error = last.value;
+        this.pending.truncate(count - 1);
+        return error;
+    }
+
     statement(this: mut<Frame>, value: owned<Statement>): void {
         if (this.boundary !== null) {
             if (is<Finish>(value)) {
@@ -531,7 +546,12 @@ export class Frame {
         if (is<Storage>(value)) {
             this.separated.storage(value.variable.name);
         }
-        this.pending.append(this.tree.addStatement(move(value), depth));
+        const raised = is<Return>(value) && value.failure && value.value === null ? this.takeError() : null;
+        if (raised !== null) {
+            this.pending.append(this.tree.addStatement(new Return(raised, false, true), depth));
+        } else {
+            this.pending.append(this.tree.addStatement(move(value), depth));
+        }
         const last = this.settled.count() - 1;
         const written = this.tree.expressions.count();
         this.settled.replace(last, written);

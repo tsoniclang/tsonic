@@ -1,3 +1,4 @@
+import { cloneValue } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
@@ -188,7 +189,7 @@ export function widen(
         page.program.types.kind(type).same(kindUnion) &&
         page.program.implicit(type) &&
         !page.layout.bitwise(type);
-    const operand = copySource ? frame.expression(new Cloned(value)) : value;
+    const operand = copySource ? frame.expression(cloneValue(page, type, value)) : value;
     const source = new ArmSource(type, operand, loan, false);
     if (page.program.types.kind(target).same(kindUnion)) {
         return convertUnion(frame, page, source, target, consumer.mode.read());
@@ -361,7 +362,10 @@ export function convertUnion(
                 page.program.implicit(source.type) &&
                 !is<Cloned>(frame.tree.expressionAt(source.value));
             const place = borrowed ? frame.tree.dereference(source.value) : source.value;
-            const value = borrowed && !page.layout.bitwise(source.type) ? frame.expression(new Cloned(place)) : place;
+            const value =
+                borrowed && !page.layout.bitwise(source.type)
+                    ? frame.expression(cloneValue(page, source.type, place))
+                    : place;
             return pack(frame.tree, forms, target, source.type, value);
         }
         const lent = page.layout.pointer(source.type, readPassing) && !frame.tree.isReference(source.value);

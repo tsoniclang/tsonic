@@ -94,7 +94,8 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     let args = new IdList<Expression>();
     args.append(index);
     args.append(measured);
-    const call = new Builtin(path, frame.tree.expressions.run(args), true);
+    let call = new Builtin(path, frame.tree.expressions.run(args), true);
+    call.typedIntegers = true;
     const value = frame.expression(call);
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (
@@ -141,7 +142,8 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
     } else {
         written(frame, page, event, signalFailed, outcome);
     }
-    const call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
+    let call = new Builtin(name, frame.tree.expressions.run(args), is<Path>(outcome));
+    call.typedIntegers = true;
     const value = frame.expression(call);
     let result = value;
     if (!is<Path>(outcome)) {
@@ -200,6 +202,7 @@ export function element(
         args.append(lent ? base : sharedReference(frame, base));
         args.append(index);
         let call = new Builtin("tsonic_runtime::slice::at", frame.tree.expressions.run(args), true);
+        call.typedIntegers = true;
         call.convertFailure = true;
         const value = frame.expression(call);
         const checked = checkedValue(frame, page, part.bounds, value, false);

@@ -113,6 +113,8 @@ export class Builtin implements ImplicitlyCopyable {
     readonly propagate: boolean;
     /** [lld] The native error converts to Failure through From. Convert explicitly when a local route consumes the result. */
     convertFailure: boolean;
+    /** [lld] Every integer literal input is constrained by the runtime signature. */
+    typedIntegers: boolean;
     constructor(path: string, inputs: Run<Expression>, propagate: boolean) {
         design();
     }
@@ -120,7 +122,9 @@ export class Builtin implements ImplicitlyCopyable {
 
 export class Cloned implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    constructor(value: Id<Expression>) {
+    /** [lld] The concrete receiver has unambiguous Clone method lookup. */
+    readonly method: boolean;
+    constructor(value: Id<Expression>, method: boolean) {
         design();
     }
 }
