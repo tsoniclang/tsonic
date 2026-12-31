@@ -96,7 +96,7 @@ import { conversion, binaryNumber, unaryNumber, comparison } from "../values/num
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
-import { addressable, requireLocation, storedLocation, inputPlace } from "./places.js";
+import { addressable, requireLocation, storedLocation, directInput, inputPlace } from "./places.js";
 import {
     writeFill,
     needsReceiver,
@@ -786,7 +786,8 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         }
     }
     if (use.mode.owned()) {
-        return writeInto(frame, source, use, type);
+        const value = writeInto(frame, source, use, type);
+        return directInput(frame, source, use, value) ?? value;
     }
     const value = writeUse(frame, source, use);
     return inputPlace(frame, source, use, type, value);

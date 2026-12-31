@@ -323,6 +323,12 @@ fault handler. Outer close translation and all following actions stay in place.
 Print a direct counted loop with a C# for header when initialization,
 condition and advance each fit the header and no cleanup, suspension or
 transfer must intervene. Keep compound updates on ordinary scalar locals.
+At a call use a stable field ref or a constant directly when the
+compiler-created binding exists only for that operand. Retain selector
+evaluation, explicit copies, captures, escaping refs and every end.
+For generated locals prefer a legal unescaped suggestion to a reserved
+word. Preserve the source spelling of an authored keyword.
+
 Keep the native unsigned selector when its type is already `uint`.
 A signed index still needs conversion for the unsigned comparison.
 Never evaluate a destination twice or change overflow checks. Group by

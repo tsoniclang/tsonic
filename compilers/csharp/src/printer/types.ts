@@ -693,14 +693,18 @@ function claim(spaces: mut<LocalSpace[]>, id: uint32, name: string): boolean {
 
 function pickLocal(row: Routine, slot: uint32, spaces: mut<LocalSpace[]>, id: uint32): string {
     const stem = row.variables[slot].suggestion;
-    if (claim(spaces, id, stem)) {
-        return stem;
-    }
+    const authored = row.variables[slot].fromSource;
     const alternatives: borrow<string[] | null> = row.alternatives.get(slot);
-    if (alternatives !== null) {
-        for (const word of alternatives) {
-            if (claim(spaces, id, word)) {
-                return word;
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        const escaped = pass !== 0;
+        if ((!authored && stem.startsWith("@")) === escaped && claim(spaces, id, stem)) {
+            return stem;
+        }
+        if (alternatives !== null) {
+            for (const word of alternatives) {
+                if (word.startsWith("@") === escaped && claim(spaces, id, word)) {
+                    return word;
+                }
             }
         }
     }

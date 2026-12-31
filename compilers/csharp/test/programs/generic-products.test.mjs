@@ -410,3 +410,23 @@ export function main(): void {
     assert.match(code, /items\.At\(i\b/);
     assert.doesNotMatch(code, /\.At\(\(uint\)/);
 });
+
+test("synthetic aliases preserve writable fields and the visible value of a narrowed keyword arm", () => {
+    const code = run(`class Row {
+    amount: int32;
+    constructor() { this.amount = 1; }
+}
+function increment(value: mut<int32>): void { value += 2; }
+function compare(left: string, right: string): boolean { return left === right; }
+function apply(row: mut<Row>, path: string | null): boolean {
+    if (path === null) return false;
+    increment(row.amount);
+    return compare(path, "ok") && path !== "wrong";
+}
+export function main(): void {
+    let row = new Row();
+    if (!apply(row, "ok") || row.amount !== 3 || apply(row, null)) throw new Error("field");
+}`);
+    assert.match(code, /Increment\(ref row\._amount\)/);
+    assert.doesNotMatch(code, /ref readonly (?:\w+\.)?Text @string = ref /);
+});

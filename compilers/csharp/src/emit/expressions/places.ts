@@ -29,6 +29,7 @@ import { armType } from "../../layout/shape.js";
 import {
     Conditional as NativeConditional,
     Aggregate,
+    FieldAccess,
     Syntax,
     runtimeCall,
     readUnion,
@@ -89,11 +90,31 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
     }
 }
 
-function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
+function fieldPlace(frame: Frame, index: uint32): boolean {
+    let cursor = index;
+    while (true) {
+        const part: borrow<Expression> = frame.routine.expressions[cursor];
+        if (is<FieldAccess>(part)) {
+            cursor = part.receiver;
+        } else if (is<Syntax>(part) && part.projection && part.children.len() === 1 && part.typeArgument.isEmpty()) {
+            cursor = part.children[0];
+        } else {
+            return (
+                is<Reference>(part) &&
+                !part.take &&
+                !part.lend &&
+                !part.descriptor &&
+                part.arm === null &&
+                part.materialize === null
+            );
+        }
+    }
+}
+
+export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
     const saved = use.save;
     if (
         saved === null ||
-        !use.mode.read() ||
         use.convert !== null ||
         use.separated !== null ||
         use.activation !== null ||
@@ -105,7 +126,8 @@ function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         return null;
     }
     const expression = source.body.expression(use.expression);
-    if (!is<Read>(expression.kind)) {
+    const field = is<Projection<Use>>(expression.kind) && is<Field>(expression.kind.part) && is<Lend>(use.access);
+    if (!field && (!is<Read>(expression.kind) || (!use.mode.read() && is<BindingRef>(expression.kind.root)))) {
         return null;
     }
     const binding = source.body.binding(saved);
@@ -113,9 +135,9 @@ function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     if (
         binding.name !== null ||
         binding.declaration !== null ||
-        binding.mutable ||
+        (binding.mutable && !field) ||
         binding.type.position !== expression.type.position ||
-        storage.addressRequired ||
+        (storage.addressRequired && !field) ||
         storage.conditional ||
         storage.captured ||
         storage.partial ||
@@ -125,7 +147,7 @@ function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         storage.sharedCell ||
         retainedLoan(storage) ||
         rowCount(storage.support) !== 0 ||
-        source.layout.shapes.selected.facts.hasDuty(binding.type)
+        (!field && source.layout.shapes.selected.facts.hasDuty(binding.type))
     ) {
         return null;
     }
@@ -145,7 +167,7 @@ function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     const slot = result.slot;
     const local = frame.routine.variables[slot];
     if (
-        local.type.storage() ||
+        (local.type.storage() && !field) ||
         local.type.union ||
         local.type.view ||
         local.type.address ||
@@ -153,7 +175,7 @@ function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         local.captured ||
         local.conditional ||
         !local.backing.isEmpty() ||
-        local.mode === "ref "
+        (field ? local.mode.isEmpty() : local.mode === "ref ")
     ) {
         return null;
     }
@@ -174,6 +196,20 @@ function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         return null;
     }
     const initial: uint32 = declaration.initial;
+    if (field) {
+        if (
+            declaration.materialized ||
+            frame.routine.expressionTypes[initial].keyword !== local.type.keyword ||
+            !fieldPlace(frame, initial)
+        ) {
+            return null;
+        }
+        frame.routine.blocks[block].nodes.pop();
+        return initial;
+    }
+    if (!is<Read>(expression.kind)) {
+        return null;
+    }
     const original: borrow<Expression> = frame.routine.expressions[initial];
     if (
         !is<Reference>(original) ||
