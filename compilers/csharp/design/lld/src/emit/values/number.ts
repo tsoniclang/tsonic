@@ -5,8 +5,8 @@ import type { Scalar, Negate, Cast, Compare } from "@core/bodies/expressions";
 import type { NumericOperation } from "@types/domains/operators";
 import type { Use } from "@program/targets/control/events";
 
-/** [lld] Build the selected comparison from two already evaluated operands. Keep text, pointer identity and floating point distinctions. */
-export function comparison(frame: mut<Frame>, node: Compare<Use>, left: uint32, right: uint32): uint32 {
+/** [lld] Build the selected comparison from two already evaluated operands. Use Object.ReferenceEquals for directly stored CLR handles. The Owner and Managed wrappers compare the identities they contain. Keep text and floating point distinctions. */
+export function comparison(frame: mut<Frame>, source: Source, node: Compare<Use>, left: uint32, right: uint32): uint32 {
     design();
 }
 
