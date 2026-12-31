@@ -318,6 +318,8 @@ export declare class Point implements Copy {
 });
 
 function nativeDeque(main, head, options = {}, files = {}) {
+    // push retains its owned item. shift removes that item and lends nothing from the deque.
+    // Declare this on both sides, even while T is still open.
     const receiver = { escapes: "no", writes: ["contents", "none"] };
     return compile(
         {
@@ -328,17 +330,17 @@ function nativeDeque(main, head, options = {}, files = {}) {
             ${main}`,
             "deque.ts": `import { attr, native } from "lang:attributes";
             import { Deque as HostDeque } from "./provided.js";
-            export interface Source<T> { next(this: mut<this>): T | null; }
+            export interface Source<T> { next(this: mut<this>): origins<T | null, never>; }
             attr(native({ binds: HostDeque, category: "owner", release: "${options.release ?? "platform"}", types: [{ takes: "any", storage: "stored" }] }), {
                 constructor: ${marker(quiet)},
                 push: [${marker({ ...quiet, receiver })}, { item: native({ keeps: true }) }],
-                next: ${marker({ ...quiet, receiver: { ...receiver, escapes: "result" } })},
+                next: ${marker({ ...quiet, receiver })},
                 close: ${marker(quiet)}
             });
             export declare class Deque<${head.includes("Clone") ? "T extends Clone" : "T"}> implements ${head} {
                 constructor();
                 push(this: mut<Deque<T>>, item: owned<T>): void;
-                next(this: mut<Deque<T>>): T | null;
+                next(this: mut<Deque<T>>): origins<T | null, never>;
                 close(this: owned<Deque<T>>): uint32;
             }`,
             "provided.js":
