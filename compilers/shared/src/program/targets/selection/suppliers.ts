@@ -1,8 +1,8 @@
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Begin } from "../../../core/operations/build.js";
-import type { ClassLayout } from "../../../core/storage/layout.js";
-import { zeros } from "../../../base/identity/uint32-vector.js";
-import { Write } from "../../../core/operations/transfer.js";
+import type { ClassLayout, RecordLayout } from "../../../core/storage/layout.js";
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Borrow, Write } from "../../../core/operations/transfer.js";
 import { optionalPayload } from "../../types/type-contents.js";
 import { kindCallable } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
@@ -12,10 +12,10 @@ import { Call } from "../../../core/operations/call.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { argument, buildAt } from "../../rows/function-source.js";
-import type { Taken } from "../../../core/storage/place.js";
+import { ArmStep, SharedStep, type Taken } from "../../../core/storage/place.js";
 import { AggregateConstant, type Constant, storedType } from "../../../core/storage/constant.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import { is, move, type borrow, type ImplicitlyCopyable, type uint32 } from "../../../platform/core.js";
+import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier, SupplyGraph, SupplyScope } from "./jobs.js";
@@ -93,6 +93,52 @@ function independentSources(program: Program, selection: Facts, sources: List<Su
     return true;
 }
 
+// Combine every reachable installation by the identity of its closed field.
+// An enclosing loan retains that identity. A mutable loan of the field
+// itself lets its next supplier enter through a different place.
+class FieldSupplies {
+    built: Uint32Vector;
+    fields: Uint32Vector;
+    uncertain: Uint32Vector;
+
+    constructor(program: Program) {
+        this.built = zeros(program.types.count());
+        this.fields = zeros(program.rows.fields.count());
+        this.uncertain = zeros(program.types.count());
+    }
+
+    publish(program: Program, selection: Facts, type: TypeId, result: mut<PairIndex>): void {
+        const sources = this.built.at(type.position);
+        if (sources === 2 || program.types.open(type) || selection.outside.supplies(type)) {
+            return;
+        }
+        const fields = program.fieldsOf(type);
+        if (fields === null) {
+            return;
+        }
+        for (let j: uint32 = 0; j < fields.count; j += 1) {
+            const id = program.at(fields, j);
+            const state = this.fields.at(id.position);
+            if (state === 2 || (state === 0 && sources !== 0)) {
+                continue;
+            }
+            const field = program.field(id);
+            if (!field.content.owned() || !callable(program, field.type)) {
+                continue;
+            }
+            if (field.origin === null) {
+                const payload = optionalPayload(program, field.type) ?? field.type;
+                if (this.uncertain.at(payload.position) !== 0) {
+                    continue;
+                }
+            } else if (!field.frozen) {
+                continue;
+            }
+            result.insert(0, id.position, 1);
+        }
+    }
+}
+
 export class Suppliers {
     readonly kernels: KernelLinks;
     private readonly graph: SupplyGraph;
@@ -107,14 +153,11 @@ export class Suppliers {
 
     independent(program: Program, selection: Facts): PairIndex {
         let result = new PairIndex();
-        let fields = zeros(program.rows.fields.count());
-        // Ordinary class values originate at Begin, in a constant or outside.
-        // Copies can only preserve a previously installed frozen field.
-        let built = zeros(program.types.count());
+        let stores = new FieldSupplies(program);
         for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
             const value = program.value(new Id<Constant>(i));
             if (is<AggregateConstant>(value)) {
-                built.replace(value.type.position, 2);
+                stores.built.replace(value.type.position, 2);
             }
         }
         for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
@@ -133,47 +176,44 @@ export class Suppliers {
                 }
             }
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-                const write = owner.row(id).operation;
-                if (is<Begin>(write) && built.at(write.type.position) === 0) {
-                    built.replace(write.type.position, 1);
+                const op = owner.row(id).operation;
+                if (is<Begin>(op) && stores.built.at(op.type.position) === 0) {
+                    stores.built.replace(op.type.position, 1);
                 }
-                if (!is<Write>(write) || !callable(program, owner.place(write.place).type)) {
+                const location = is<Write>(op) ? op.place : is<Borrow>(op) && op.access.mutable() ? op.place : null;
+                if (location === null) {
                     continue;
                 }
-                const field = selection.loans.terminalField(program, body, owner.rows, write.place);
-                if (field === null || !program.field(field.field).frozen) {
+                const place = owner.place(location);
+                if (place.steps.count === 0 || !callable(program, place.type)) {
+                    continue;
+                }
+                const field = selection.loans.terminalField(program, body, owner.rows, location);
+                if (field === null) {
+                    const last = owner.step(owner.at(place.steps, place.steps.count - 1));
+                    if (is<SharedStep>(last) || is<ArmStep>(last)) {
+                        const payload = optionalPayload(program, place.type) ?? place.type;
+                        stores.uncertain.replace(payload.position, 1);
+                    }
                     continue;
                 }
                 const index = field.field.position;
-                if (fields.at(index) !== 2) {
-                    const sources = this.graph.stored(program, body, write.value, id);
-                    fields.replace(index, independentSources(program, selection, sources) ? 1 : 2);
+                if (!is<Write>(op)) {
+                    stores.fields.replace(index, 2);
+                } else if (stores.fields.at(index) !== 2) {
+                    const sources = this.graph.stored(program, body, op.value, id);
+                    stores.fields.replace(index, independentSources(program, selection, sources) ? 1 : 2);
                 }
             }
         }
         for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
             const layout = program.rows.classes.at(new Id<ClassLayout>(i));
-            const sources = built.at(layout.type.position);
-            if (
-                sources === 2 ||
-                layout.form.category !== null ||
-                layout.form.external !== null ||
-                program.types.open(layout.type) ||
-                selection.outside.supplies(layout.type)
-            ) {
-                continue;
+            if (layout.form.category === null && layout.form.external === null) {
+                stores.publish(program, selection, layout.type, result);
             }
-            for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
-                const id = program.at(layout.fields, j);
-                const state = fields.at(id.position);
-                if (state === 2 || (state === 0 && sources !== 0)) {
-                    continue;
-                }
-                const field = program.field(id);
-                if (field.frozen && field.content.owned() && callable(program, field.type)) {
-                    result.insert(0, id.position, 1);
-                }
-            }
+        }
+        for (let i: uint32 = 0; i < program.rows.records.count(); i += 1) {
+            stores.publish(program, selection, program.rows.records.at(new Id<RecordLayout>(i)).type, result);
         }
         return move(result);
     }
