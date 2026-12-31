@@ -60,6 +60,7 @@ import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import { assumes, explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
+import { Comments, type SourceComment } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
@@ -81,6 +82,7 @@ export class ProgramRows {
     // The 0.2 bootstrap requires a place in the receiver for a missing row.
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
+    comments: Comments;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;
@@ -125,6 +127,7 @@ export class ProgramRows {
         this.programThread = new Uint32Vector(0xffff_ffff);
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
+        this.comments = new Comments();
         this.instances = new Table<InstanceKey, Instance>();
         this.closures = new Table<ClosureKey, Closure>();
         this.deliveries = new Table<DeliveryKey, Delivery>();
@@ -600,6 +603,10 @@ export class Program {
         }
         const pattern = this.sites.at(source);
         return pattern.module.same(site.module) && pattern.start <= pattern.end;
+    }
+
+    comments(site: SourceSite): borrow<List<SourceComment>, this> {
+        return this.rows.comments.at(site.instance, site.source, site.start, site.end);
     }
 
     site(origin: Origin): Site {
