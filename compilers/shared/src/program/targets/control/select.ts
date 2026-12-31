@@ -265,29 +265,51 @@ class Origins {
         this.classes.replace(at, value);
     }
 
-    fields(this: mut<Origins>, program: Program, facts: Facts): void {
+    fields(this: mut<Origins>, program: Program, facts: Facts): PairIndex {
+        let fields = new PairIndex();
         for (let i: uint32 = 0; i < program.rows.fields.count(); i += 1) {
             const field = new Id<Field>(i);
             const row = program.field(field);
             if (!row.content.owned() && program.types.kind(row.type).same(kindUnion)) {
-                this.include(facts.loans.nodes.field(field), row.type);
+                const node = facts.loans.nodes.field(field);
+                this.include(node, row.type);
+                fields.insert(i, 0, this.index(node));
             }
+        }
+        return move(fields);
+    }
+
+    // Replace the transient slot numbers by indexes into the common answer rows.
+    bindings(this: mut<Origins>, program: Program, facts: Facts, bindings: mut<PairIndex>): void {
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            const number = bindings.leftAt(i);
+            const id = new Id<Slot>(bindings.valueAt(i));
+            const node = facts.loans.nodes.slot(number, id);
+            this.include(node, facts.bodies.code(program, number).body.slot(id).type);
+            bindings.replaceAt(i, this.index(node));
         }
     }
 
-    slots(this: mut<Origins>, program: Program, facts: Facts, selected: SelectedBody): void {
+    signature(
+        this: mut<Origins>,
+        program: Program,
+        facts: Facts,
+        selected: SelectedBody,
+        positions: mut<PairIndex>,
+    ): void {
         const number = selected.number;
-        const code = facts.bodies.code(program, number);
-        const body: borrow<Body> = code.body;
+        const body: borrow<Body> = facts.bodies.code(program, number).body;
         const result = selected.signature.result;
         if (program.types.kind(result.type).same(kindUnion)) {
-            this.include(facts.loans.nodes.slots.result(program, facts.bodies, number), result.type);
+            const node = facts.loans.nodes.slots.result(program, facts.bodies, number);
+            this.include(node, result.type);
+            positions.insert(number, 0, this.index(node));
         }
-        for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
-            const id = new Id<Slot>(i);
+        for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
+            const id = body.at(body.inputs, i);
             const slot = body.slot(id);
-            if (!slot.content.owned() && program.types.kind(slot.type).same(kindUnion)) {
-                this.include(facts.loans.nodes.slot(number, id), slot.type);
+            if (slot.content.read() && program.types.kind(slot.type).same(kindUnion)) {
+                positions.insert(number, i + 1, this.index(facts.loans.nodes.slot(number, id)));
             }
         }
     }
@@ -520,8 +542,20 @@ class Origins {
         }
     }
 
-    answer(facts: Facts, node: uint32): UnionSupply {
-        return new UnionSupply(this.classes.at(this.positions.at(node) - 1), facts.lifetimes.escapes(node));
+    index(node: uint32): uint32 {
+        const at = this.positions.at(node);
+        if (at === 0) {
+            throw new Error("Unregistered union supplier");
+        }
+        return at - 1;
+    }
+
+    answers(facts: Facts): List<UnionSupply> {
+        let results = createList<UnionSupply>();
+        for (let i: uint32 = 0; i < this.nodes.count(); i += 1) {
+            appendRow(results, new UnionSupply(this.classes.at(i), facts.lifetimes.escapes(this.nodes.at(i))));
+        }
+        return move(results);
     }
 }
 
@@ -529,17 +563,47 @@ function selected(facts: Facts, body: SelectedBody): boolean {
     return is<Host>(body.domain) && body.number < facts.bodies.count;
 }
 
+// Resolve the binding order while Homes still owns the mapping. Synthetic
+// saves follow the declared bindings and are not indexed by declaration.
+function unionBindings(view: Observations, bindings: mut<PairIndex>): void {
+    const slots: borrow<Uint32Vector> = view.homes.slots;
+    for (let i: uint32 = 0; i < slots.count(); i += 1) {
+        const id = new Id<Slot>(slots.at(i));
+        const slot = view.code.body.slot(id);
+        if (!slot.content.owned() && view.program.types.kind(slot.type).same(kindUnion)) {
+            bindings.insert(view.number, i, id.position);
+        }
+    }
+}
+
 export class UnionSuppliers {
     private readonly positions: PairIndex;
     private readonly answers: List<UnionSupply>;
+    private readonly bindings: PairIndex;
+    private readonly captures: PairIndex;
+    private readonly fields: PairIndex;
 
-    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>) {
+    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>, bindings: owned<PairIndex>) {
         let origins = new Origins(facts.loans.nodes.count());
-        origins.fields(program, facts);
+        const fields = origins.fields(program, facts);
+        origins.bindings(program, facts, bindings);
+        let positions = new PairIndex();
+        let captures = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
             const body = rowAt(bodies, i);
-            if (selected(facts, body)) {
-                origins.slots(program, facts, body);
+            if (!selected(facts, body)) {
+                continue;
+            }
+            origins.signature(program, facts, body, positions);
+            const id = body.id;
+            if (is<Id<ClosureKey>>(id)) {
+                for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
+                    const ref = rowAt(body.signature.captures, j);
+                    const index = bindings.lookup(body.number, ref.position);
+                    if (index !== null) {
+                        captures.insert(id.position, j, index);
+                    }
+                }
             }
         }
         for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
@@ -549,40 +613,35 @@ export class UnionSuppliers {
             }
         }
         origins.solve(program, facts);
-        let positions = new PairIndex();
-        let answers = createList<UnionSupply>();
-        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
-            const body = rowAt(bodies, i);
-            if (!selected(facts, body)) {
-                continue;
-            }
-            const code: borrow<Body> = facts.bodies.code(program, body.number).body;
-            if (program.types.kind(body.signature.result.type).same(kindUnion)) {
-                positions.insert(body.number, 0, rowCount(answers));
-                const result = facts.loans.nodes.slots.result(program, facts.bodies, body.number);
-                appendRow(answers, origins.answer(facts, result));
-            }
-            for (let j: uint32 = 0; j < code.inputs.count; j += 1) {
-                const slot = code.at(code.inputs, j);
-                const input = code.slot(slot);
-                if (input.content.read() && program.types.kind(input.type).same(kindUnion)) {
-                    positions.insert(body.number, j + 1, rowCount(answers));
-                    appendRow(answers, origins.answer(facts, facts.loans.nodes.slot(body.number, slot)));
-                }
-            }
-        }
         this.positions = move(positions);
-        this.answers = move(answers);
+        this.answers = origins.answers(facts);
+        this.bindings = move(bindings);
+        this.captures = move(captures);
+        this.fields = move(fields);
+    }
+
+    private answer(index: uint32 | null): UnionSupply | null {
+        return index === null ? null : rowAt(this.answers, index);
     }
 
     input(body: uint32, position: uint32): UnionSupply | null {
-        const index = this.positions.lookup(body, position + 1);
-        return index === null ? null : rowAt(this.answers, index);
+        return this.answer(this.positions.lookup(body, position + 1));
+    }
+
+    binding(body: uint32, position: uint32): UnionSupply | null {
+        return this.answer(this.bindings.lookup(body, position));
+    }
+
+    capture(closure: ClosureId, position: uint32): UnionSupply | null {
+        return this.answer(this.captures.lookup(closure.position, position));
+    }
+
+    field(id: Id<Field>): UnionSupply | null {
+        return this.answer(this.fields.lookup(id.position, 0));
     }
 
     result(body: uint32): UnionSupply | null {
-        const index = this.positions.lookup(body, 0);
-        return index === null ? null : rowAt(this.answers, index);
+        return this.answer(this.positions.lookup(body, 0));
     }
 }
 
@@ -598,11 +657,13 @@ export class FieldExtraction implements ImplicitlyCopyable {
     }
 }
 
-export class FieldExtractions {
+export class StorageObservations {
+    readonly independent: PairIndex;
     readonly taken: PairIndex;
     readonly ended: PairIndex;
 
-    constructor(taken: owned<PairIndex>, ended: owned<PairIndex>) {
+    constructor(independent: owned<PairIndex>, taken: owned<PairIndex>, ended: owned<PairIndex>) {
+        this.independent = move(independent);
         this.taken = move(taken);
         this.ended = move(ended);
     }
@@ -688,18 +749,16 @@ export class Selection {
     private readonly frames: Frames;
     private readonly environments: Environments;
 
-    private readonly independent: PairIndex;
-    private readonly extractions: FieldExtractions;
+    private readonly storage: StorageObservations;
 
     constructor(
         program: Program,
         facts: owned<Facts>,
         bodies: owned<List<SelectedBody>>,
-        independent: owned<PairIndex>,
-        extractions: owned<FieldExtractions>,
+        storage: owned<StorageObservations>,
+        unions: owned<UnionSuppliers>,
     ) {
-        this.independent = move(independent);
-        this.extractions = move(extractions);
+        this.storage = move(storage);
         let positions = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
             const row = rowAt(bodies, i);
@@ -716,23 +775,23 @@ export class Selection {
         this.positions = move(positions);
         this.frames = new Frames(program, facts.bodies);
         this.environments = new Environments(program, facts, bodies);
-        this.unions = new UnionSuppliers(program, facts, bodies);
+        this.unions = move(unions);
         this.facts = move(facts);
         this.rows = move(bodies);
     }
 
     independentInput(body: uint32, position: uint32): boolean {
-        return this.independent.lookup(body + 1, position) !== null;
+        return this.storage.independent.lookup(body + 1, position) !== null;
     }
 
     fieldExtraction(type: TypeId, position: uint32): FieldExtraction {
-        const taken = this.extractions.taken.lookup(type.position, position) !== null;
-        const ended = this.extractions.ended.lookup(type.position, position) !== null;
+        const taken = this.storage.taken.lookup(type.position, position) !== null;
+        const ended = this.storage.ended.lookup(type.position, position) !== null;
         return new FieldExtraction(taken, ended, this.facts.outside.crosses(type));
     }
 
     independentField(field: Id<Field>): boolean {
-        return this.independent.lookup(0, field.position) !== null;
+        return this.storage.independent.lookup(0, field.position) !== null;
     }
 
     frameCircle(body: uint32): uint32 | null {
@@ -783,6 +842,7 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
     let rows = createList<SelectedBody>();
     let taken = new PairIndex();
     let ended = new PairIndex();
+    let bindings = new PairIndex();
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         const domain: Domain = pass === 0 ? new Host() : new Device();
         const count = pass === 0 ? facts.bodies.count + facts.kernels.additionalHosts() : facts.kernels.devices.count();
@@ -793,6 +853,9 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
             }
             const view = new Observations(program, facts, i, domain, stamps.next());
             extractions(view, taken, ended);
+            if (pass === 0 && i < facts.bodies.count) {
+                unionBindings(view, bindings);
+            }
             const body = publishBody(view, ready, suppliers, fields, facts.storage);
             if (is<SelectionIssue>(body)) {
                 return body;
@@ -804,8 +867,9 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
         }
     }
     const independent = suppliers.independent(program, facts);
-    const observations = new FieldExtractions(move(taken), move(ended));
-    return new Selection(program, move(facts), move(rows), move(independent), move(observations));
+    const storage = new StorageObservations(move(independent), move(taken), move(ended));
+    const unions = new UnionSuppliers(program, facts, rows, move(bindings));
+    return new Selection(program, move(facts), move(rows), move(storage), move(unions));
 }
 
 function selectedWith(

@@ -334,7 +334,7 @@ const fields = new Map([
         ),
     ],
     ["FieldExtraction", words("taken ended unknown")],
-    ["UnionSuppliers", words("input result")],
+    ["UnionSuppliers", words("input result binding capture field")],
     ["UnionSupply", words("whole moved copied lent narrower unknown escapes")],
     ["Emission", words("handle labels check")],
     ["Signal", words("outcome replacing")],
