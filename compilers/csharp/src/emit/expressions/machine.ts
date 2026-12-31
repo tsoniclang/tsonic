@@ -93,7 +93,7 @@ export function emitMachine(
     const carrier = source.program.types.carrier(target.type);
     const owner = carrier === null ? null : carrierValue(source.layout.shapes, carrier);
     // A stored loan reaches the slot again at each use, with the index of now.
-    const reached = frame.storedResult && projection(target) !== null;
+    const reached = frame.storedResult !== null && projection(target) !== null;
     const place: borrow<Location | null> = rowAt(call.inputs, 0).place;
     const base = reached && place !== null ? outsideHolder(frame, source, place, values[0]) : values[0];
     if (method.owner === "Interior" && method.name === "Value") {

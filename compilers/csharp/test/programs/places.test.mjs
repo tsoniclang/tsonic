@@ -253,7 +253,12 @@ export function main(): void {
             cwd,
             timeout: 60000,
         });
-        return moduleSource(cwd).split("Messages.Bounds)").length - 1;
+        const body = moduleSource(cwd).match(/internal static bool Update\([^]*?\n    \}/)?.[0];
+        assert.ok(body, "missing update");
+        assert.match(body, /b\.At\(/);
+        assert.match(body, /c\.At\(/);
+        assert.match(body, flags.includes("--test") ? /a\.At\(/ : /a\.Element\(/);
+        return body.match(/\b[abc]\.At\(|Messages\.Bounds\)/g)?.length ?? 0;
     };
     const release = compile("", []);
     assert.equal(compile("", ["--test"]), release + 1);

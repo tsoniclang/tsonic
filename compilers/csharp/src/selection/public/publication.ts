@@ -147,7 +147,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     row.readResult = read;
     const body = shapes.selected.body(shapes.selected.facts.bodies.instance(entry.instance), new Host());
     if (read) {
-        const carrier = selectedResult(result.type, body.signature.result);
+        const carrier = selectedResult(result.type, body.signature.result, shapes.selected.unions.result(body.number));
         row.descriptorResult = carrier.address && carrier.refReturn.isEmpty();
     }
     row.fails = body.signature.fails;
@@ -176,7 +176,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
             row.inputs.push(field);
             continue;
         }
-        field.kept = storedInput(body, formal, field.type);
+        field.kept = storedInput(shapes, body, formal, field.type);
         if (input.content.mutable()) {
             if (waits) {
                 if (!is<Task>(body.form) || body.canSuspend) {

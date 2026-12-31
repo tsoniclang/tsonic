@@ -16,7 +16,7 @@ import {
 import { BindingRef } from "@core/bodies/structure";
 import type { Layout } from "../../layout/layout.js";
 import { Type } from "../../tree/type.js";
-import { retainedLoan, storedInput, copiedInput } from "../../layout/loan.js";
+import { retainedLoan, storedInput, copiedInput, wholeUnion } from "../../layout/loan.js";
 import type { Shapes } from "../../layout/size.js";
 import { kindList, kindNever } from "@types/domains/domains";
 import { type List, createList, rowCount, rowAt, appendRow } from "@platform/list";
@@ -159,7 +159,7 @@ export class Homes {
                 this.issue = internal("binding representation", row.site);
                 return;
             }
-            let local = bindingSlot(layout, row, type);
+            let local = bindingSlot(layout, body, id, type);
             const name = row.name;
             if (name !== null && !name.isEmpty()) {
                 local.name = distinct(localSpelling(name, routine.styleNames), routine.taken);
@@ -439,14 +439,19 @@ function memberKey(row: Routine, receiver: uint32): string {
     return `${row.variables[receiver].type.keyword}.${member}(${inputs.join(",")})`;
 }
 
-export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable {
+export function bindingSlot(layout: Layout, body: SelectedBody, id: BindingRef, type: Type): Variable {
+    const row = body.binding(id);
     const actual = listHome(layout, row, type);
-    let local = parameter(
-        actual,
-        row.mode,
-        row.scope.position,
-        actual.scalar && !row.storage.addressRequired && !row.storage.escapes,
-    );
+    const whole =
+        actual.union && row.mode.read() && wholeUnion(layout.shapes.selected.unions.binding(body.number, id.position));
+    let local = whole
+        ? new Variable(actual, "in ", row.scope.position)
+        : parameter(
+              actual,
+              row.mode,
+              row.scope.position,
+              actual.scalar && !row.storage.addressRequired && !row.storage.escapes,
+          );
     local.captured = row.storage.captured;
     local.localStorage = row.mode.owned();
     local.conditional = (row.name === null || row.declaration !== null) && row.mode.owned() && row.storage.conditional;
@@ -461,7 +466,7 @@ function installInput(
     slot: uint32,
 ): void {
     const current = routine.variables[slot];
-    if (storedInput(body, id, current.type)) {
+    if (storedInput(layout.shapes, body, id, current.type)) {
         let storage = current.type;
         storage.address = true;
         let formal = new Variable(storage, "", current.scope);

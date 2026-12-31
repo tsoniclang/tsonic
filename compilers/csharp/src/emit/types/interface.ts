@@ -53,7 +53,7 @@ export function delivery(
         row.targets.push(method);
         const body = choices.selected.body(method, new Host());
         const receiver = body.signature.receiver;
-        if (receiver !== null && storedInput(body, receiver, armType(layout.shapes, item.concrete))) {
+        if (receiver !== null && storedInput(layout.shapes, body, receiver, armType(layout.shapes, item.concrete))) {
             row.receiversKept.insert(method);
         }
     }

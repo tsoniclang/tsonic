@@ -409,7 +409,11 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         frame.routine.variables[index].type.view &&
         (!input.stackOnly || !retainedLoan(destination.storage));
     const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
-    if ((input.address || keepSlice || keepUnion) && !destination.mode.owned()) {
+    if (
+        (input.address || keepSlice || keepUnion) &&
+        !destination.mode.owned() &&
+        frame.routine.variables[index].type.keyword !== "global::Tsonic.Runtime.UnionLoan"
+    ) {
         const existing = frame.routine.variables[index];
         let descriptor = new Variable(input, "", existing.scope);
         descriptor.name = existing.name;
@@ -733,4 +737,16 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     const result = frame.add(runtimeCall("Loan", ["." + form, ")"], [selected]));
     frame.type = outer;
     return result;
+}
+
+export function readPlace(frame: mut<Frame>, source: Source, node: Read): uint32 {
+    const root = node.root;
+    if (is<BindingRef>(root)) {
+        const index = frame.homes.local(root);
+        frame.type = frame.routine.variables[index].type;
+        return frame.homes.singletons.get(index) ?? frame.add(new Reference(index));
+    }
+    let value = new Reference(source.program.constant(root).value.position);
+    value.constant = true;
+    return frame.add(move(value));
 }

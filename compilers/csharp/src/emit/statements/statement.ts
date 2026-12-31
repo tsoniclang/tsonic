@@ -291,7 +291,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         let value: uint32 | null = null;
         if (initial !== null) {
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
-                value = writeUnionLoan(frame, source, initial, node.binding);
+                value = writeUnionLoan(frame, source, initial);
             } else {
                 value = writeInto(frame, source, initial, binding.type);
             }
@@ -393,7 +393,7 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const value = native.address
         ? writeStoredLoan(frame, source, node.value)
         : native.keyword === "global::Tsonic.Runtime.UnionLoan"
-          ? writeUnionLoan(frame, source, node.value, null)
+          ? writeUnionLoan(frame, source, node.value)
           : writeInto(frame, source, node.value, source.body.expression(node.place.expression).type);
     frame.growing = outer;
     if (eventAt(source.body, node.replace).reachable) {
@@ -753,7 +753,7 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
                 evaluated = writeUse(frame, source, value);
             }
         } else if (frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan") {
-            evaluated = writeUnionLoan(frame, source, value, null);
+            evaluated = writeUnionLoan(frame, source, value);
         } else if (frame.routine.result.address && frame.routine.result.refReturn.isEmpty()) {
             evaluated = writeStoredLoan(frame, source, value);
         } else {

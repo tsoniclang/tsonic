@@ -49,7 +49,7 @@ export function writeBody(
     if (result === null) {
         return internal("selected return type", body.definition.site);
     }
-    let routine = new Routine(number, selectedResult(result, signature.result));
+    let routine = new Routine(number, selectedResult(result, signature.result, selected.unions.result(number)));
     routine.styleNames = options.styleNames;
     const name = body.definition.name;
     const identity = body.id;

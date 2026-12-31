@@ -166,7 +166,7 @@ values have separate data and dispatch identity, described in
 [part 4](04-functions.md). TypeEvidence, ClassForm and EndKind have
 separate uses. Never infer their answers from the absence of GC references.
 
-Keep CLR byrefs out of frames. A union loan has no whole cell. An owned Widen has its own storage.
+Keep CLR byrefs out of frames. Only a loan supplied exclusively by complete unions can name a whole union location. An owned Widen has its own storage.
 
 A union end selects the active payload by tag. Zero owns no payload.
 Clear the old payload when taking or ending the whole union, so that

@@ -99,7 +99,7 @@ function arm(layout: mut<Layout>, key: string, method: uint32): void {
     for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
         const id = rowAt(body.signature.parameters, i);
         const input = body.binding(id);
-        if (input.mode.owned() || !storedInput(body, id, armType(layout.shapes, input.type))) {
+        if (input.mode.owned() || !storedInput(layout.shapes, body, id, armType(layout.shapes, input.type))) {
             continue;
         }
         if (!layout.locations.containsKey(key)) {

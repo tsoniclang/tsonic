@@ -30,6 +30,14 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef, Point } from "@core/bodies/structure";
 
 // The store that is written now, and what already belongs to its place.
+export class StoredResult implements ImplicitlyCopyable {
+    readonly payload: boolean;
+
+    constructor(payload: boolean) {
+        this.payload = payload;
+    }
+}
+
 export class Growing implements ImplicitlyCopyable {
     readonly store: StatementRef;
     // The binding of a compound store that holds the old text, if the store may extend it.
@@ -92,7 +100,7 @@ export class Frame {
     protectedScopes: Map<uint32, uint32>;
     waiting: Map<uint32, uint32>;
     returnPlace: uint32 | null;
-    storedResult: boolean;
+    storedResult: StoredResult | null;
     resultHome: uint32 | null;
     protectedResult: uint32 | null;
 
@@ -177,7 +185,7 @@ export class Frame {
         this.readers = [];
         this.waiting = new Map<uint32, uint32>();
         this.returnPlace = null;
-        this.storedResult = false;
+        this.storedResult = null;
         this.resultHome = null;
         this.protectedResult = null;
     }

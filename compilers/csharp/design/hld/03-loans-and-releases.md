@@ -173,11 +173,26 @@ allow the loan to stay in this activation. Require the CLR to verify
 the lifetime. Fields and elements that supply a CLR reference follow
 the same rule. Bind the element after evaluating its index and checking
 the bound once. A by-value indexer supplies no location.
-Keep the typed descriptor when storage is retained,
-the loan escapes, crosses suspension or has no direct place. A test
-of a narrowed set of alternatives reads the existing tag directly.
+Select the representation from the shared union suppliers for that
+host position. Use the binding ordinal for a parameter, local or saved
+operand, the corresponding binding for a capture, the concrete field
+for stored data and the selected result for a return. The binding of
+an input and its signature position denote the same supplier node.
 
-Read union arguments and results carry a typed view. Its
+Use the union type itself only when every supplier gives the whole
+value of that layout. Require a whole supplier and exclude moved,
+copied or lent payloads, narrower alternatives and unknown suppliers.
+Decide lifetime separately. Pass a confined read as `in U`. Use
+`Loan<U>` for a retained whole location, including a field, an escaping
+formal and a suspended input. Keep the ordinary return convention
+for a whole borrowed result. A private copy at entry still belongs
+to its selected home. Never rebuild a whole location from an arm.
+At a conditional, pass the destination's choice of whole location or
+payload view to both branches. A direct ref return selects a ref, not
+a temporary containing the selected value.
+A test of a narrowed set of alternatives reads the existing tag directly.
+
+All other union reads use the typed view `UnionLoan`. Its
 tag uses the shared arm type number plus one, reserving zero for absence.
 Lend a held union's payload or a single arm's original storage. A read
 projection dereferences only the active type. For a common field use

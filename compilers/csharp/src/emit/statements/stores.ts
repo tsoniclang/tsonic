@@ -138,7 +138,7 @@ export function install(frame: mut<Frame>, source: Source, at: Point, location: 
 }
 
 export function storePlace(frame: mut<Frame>, source: Source, use: Use, repeated: boolean): uint32 {
-    const target = writeTarget(frame, source, use, use.mode.mutable(), false);
+    const target = writeTarget(frame, source, use, use.mode.mutable(), null);
     if (!repeated || use.save !== null) {
         return target;
     }

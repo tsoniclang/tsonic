@@ -1,3 +1,4 @@
+import type { UnionSupply } from "@program/targets/control/select";
 import type { Result } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody, Storage } from "@program/targets/control/bodies";
@@ -20,8 +21,13 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     design();
 }
 
-/** [lld] Read storedLoan and interfaceLoan from the selected Result. Apply this one convention to the declaring signature, direct calls, callable invocations, slot deliveries and a permitted public copy. Only a byref needs a new carrier. */
-export function selectedResult(type: Type, result: Result): Type {
+/** [lld] Accept only the shared supplier class consisting of complete unions of this layout. Escape affects the lifetime and never proves the layout. */
+export function wholeUnion(supply: UnionSupply | null): boolean {
+    design();
+}
+
+/** [lld] Use the selected result suppliers for direct bodies. Keep an exact whole read as a reference, using Loan<U> for storage, interface delivery or escape. Function and interface calls without an exact answer use the common descriptor. Preserve the existing convention for other types. */
+export function selectedResult(type: Type, result: Result, supply: UnionSupply | null): Type {
     design();
 }
 
@@ -35,8 +41,8 @@ export function retainedLoan(storage: Storage): boolean {
     design();
 }
 
-/** [lld] Use the same selected formal for its declaration, direct call and CLR export. A stored, captured or suspended loan requires a stable address. An owned result carries a loan only in a field or a closure environment, and Storage.storedLoan names the inputs behind it. Storage.escapes alone selects no descriptor: a returned native reference and an owned result without a loan keep in or ref, so the callers of Map.remove need no closure. A lazy iterator or a suspending task transports every by-reference input to its activation. Keep an existing view, read sum or callable representation. Scalars travel by value only without address or escape. Signature.homes identifies independent copies explicitly. Their original read inputs can enter an activation by value without introducing a loan for a synthetic binding. Use Signature.homes before Storage. A direct non-retained argument keeps in or ref. AddressRequired by itself requires no closure. Storage.interfaceLoan also requires a stable address for the input underlying a borrowed interface delivery, even when the interface does not escape. The getter cannot capture a CLR byref. */
-export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boolean {
+/** [lld] Use the same selected formal for its declaration, direct call and CLR export. A stored, captured or suspended loan requires a stable address. An owned result carries a loan only in a field or a closure environment, and Storage.storedLoan names the inputs behind it. Storage.escapes alone selects no descriptor: a returned native reference and an owned result without a loan keep in or ref, so the callers of Map.remove need no closure. A lazy iterator or a suspending task transports every by-reference input to its activation. For a read union use the binding supplier. A complete union needs a typed location on retention, escape or suspension. A mixed read already has its descriptor. Keep an existing view or callable representation. Scalars travel by value only without address or escape. Signature.homes identifies independent copies explicitly. Their original read inputs can enter an activation by value without introducing a loan for a synthetic binding. Use Signature.homes before Storage. A direct non-retained argument keeps in or ref. AddressRequired by itself requires no closure. Storage.interfaceLoan also requires a stable address for the input underlying a borrowed interface delivery, even when the interface does not escape. The getter cannot capture a CLR byref. */
+export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, type: Type): boolean {
     design();
 }
 

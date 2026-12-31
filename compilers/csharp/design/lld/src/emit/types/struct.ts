@@ -10,7 +10,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
     design();
 }
 
-/** [lld] Determine the physical field once for declaration, construction and projection, including managed locations and read descriptors. A borrowed scalar field also needs the descriptor for its original location. A record reconstruction can carry that same loan beyond replacement of the old record. */
+/** [lld] Determine the physical field once for declaration, construction and projection, including managed locations and read descriptors. A borrowed scalar field also needs the descriptor for its original location. A record reconstruction can carry that same loan beyond replacement of the old record. A read union field with exclusively whole suppliers stores its typed location. Other read union fields keep the arm descriptor. Cell selection is independent. */
 export function fieldStorage(layout: Layout, owner: TypeId, position: uint32): Type {
     design();
 }

@@ -6,6 +6,7 @@ import { fieldSpelling } from "../../layout/platform.js";
 import type { Field } from "@core/storage/layout";
 import { largePayload } from "../../layout/size.js";
 import { variant } from "./variant.js";
+import { wholeUnion } from "../../layout/loan.js";
 import { tagged } from "../../layout/union.js";
 import type { Program } from "@program/rows/program";
 import { identity, fieldAt, fieldRun } from "../../layout/class.js";
@@ -86,7 +87,10 @@ export function fieldStorage(layout: Layout, owner: TypeId, position: uint32): T
     const field = program.field(id);
     const type = field.type;
     let value = armType(layout.shapes, type);
-    const descriptor = field.content.read() && tagged(layout.shapes.program, type);
+    const descriptor =
+        field.content.read() &&
+        tagged(layout.shapes.program, type) &&
+        !wholeUnion(layout.shapes.selected.unions.field(id));
     if (descriptor) {
         value = new Type("global::Tsonic.Runtime.UnionLoan");
     }

@@ -211,17 +211,21 @@ function writeInvocation(
             receiver !== null &&
             storedArgument(source.program, source.program.external(target).application.owner, signature.result);
         if (field) {
-            code.modes[0] = frame.storedResult ? "project" : "";
+            code.modes[0] = frame.storedResult !== null ? "project" : "";
         }
-        direct = field && !frame.storedResult;
+        direct = field && frame.storedResult === null;
         if (!direct) {
             frame.type = output;
         }
     } else if (!is<Id<ExternalKey>>(target)) {
         const selected: borrow<Selection> = source.layout.shapes.selected;
         const output = is<Callable | DispatchSlot>(target)
-            ? selectedResult(frame.type, target.result)
-            : selectedResult(frame.type, selected.body(code.method, new Host()).signature.result);
+            ? selectedResult(frame.type, target.result, null)
+            : selectedResult(
+                  frame.type,
+                  selected.body(code.method, new Host()).signature.result,
+                  selected.unions.result(code.method),
+              );
         if (output.refReturn.isEmpty()) {
             frame.type = output;
         }
@@ -245,7 +249,7 @@ function writeInvocation(
     }
     const result = protectedValue(frame, source, event, value, reference);
     const ready = finishValue(frame, source, call.invoke, result, reference);
-    return frame.storedResult ? ready : loaded(frame, ready);
+    return frame.storedResult !== null ? ready : loaded(frame, ready);
 }
 
 export function protectedValue(
@@ -585,7 +589,7 @@ export function checkedElement(
         (!source.layout.test && is<TestOnly>(check.policy)) ||
         check.inclusive ||
         !event.reachable ||
-        frame.storedResult ||
+        frame.storedResult !== null ||
         frame.waiting.len() !== 0 ||
         (!type.block && !type.view) ||
         !type.inlineStorage.isEmpty() ||

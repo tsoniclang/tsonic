@@ -15,6 +15,15 @@ import type { Layout } from "../../layout/layout.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef, Point } from "@core/bodies/structure";
 
+/** [lld] A retained result carries a location, or a payload view when required by a union destination. No request means immediate use. */
+export class StoredResult implements ImplicitlyCopyable {
+    readonly payload: boolean;
+
+    constructor(payload: boolean) {
+        design();
+    }
+}
+
 // For the load of a concrete borrowed field use its cell payload. Clear the physical representation marker when projecting the value.
 /** [lld] The store that is written now, and what already belongs to its place. */
 export class Growing implements ImplicitlyCopyable {
@@ -90,7 +99,7 @@ export class Frame {
     /** [lld] The immediate use requires a storable loan. Restore the outer requirement after each recursive expression. */
     /** [lld] The outer expression of a by-reference return during its evaluation. A conditional with arm-local statements consumes it by returning from each selected arm. */
     returnPlace: uint32 | null;
-    storedResult: boolean;
+    storedResult: StoredResult | null;
     resultHome: uint32 | null;
     protectedResult: uint32 | null;
 

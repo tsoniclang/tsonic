@@ -1,3 +1,4 @@
+import type { UnionSupply } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import type { Field } from "@core/storage/layout";
 import { LentField } from "@program/loans/place";
@@ -53,8 +54,29 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     );
 }
 
-export function selectedResult(type: Type, result: Result): Type {
-    return resultType(type, result.mode.read(), result.mode.owned(), result.storedLoan || result.interfaceLoan);
+export function wholeUnion(supply: UnionSupply | null): boolean {
+    return (
+        supply !== null &&
+        supply.whole &&
+        !supply.moved &&
+        !supply.copied &&
+        !supply.lent &&
+        !supply.narrower &&
+        !supply.unknown
+    );
+}
+
+export function selectedResult(type: Type, result: Result, supply: UnionSupply | null): Type {
+    const stored = result.storedLoan || result.interfaceLoan;
+    if (type.union && result.mode.read() && supply !== null && wholeUnion(supply)) {
+        let value = type;
+        value.address = true;
+        if (!stored && !supply.escapes) {
+            value.refReturn = "ref readonly ";
+        }
+        return value;
+    }
+    return resultType(type, result.mode.read(), result.mode.owned(), stored);
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
@@ -84,13 +106,17 @@ export function retainedLoan(storage: Storage): boolean {
     return storage.storedLoan || storage.interfaceLoan || storage.captured || storage.suspended;
 }
 
-export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boolean {
+export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, type: Type): boolean {
     if (copiedInput(body, id.position)) {
         return false;
     }
     const input = body.binding(id);
     const activation = is<SequenceBody | AsyncSequence>(body.form) || (is<Task>(body.form) && body.canSuspend);
     const storage: borrow<Storage> = input.storage;
+    if (input.mode.read() && type.union) {
+        const supply = shapes.selected.unions.binding(body.number, id.position);
+        return supply !== null && wholeUnion(supply) && (retainedLoan(storage) || activation || supply.escapes);
+    }
     return (
         !input.mode.owned() &&
         (retainedLoan(storage) || activation) &&
@@ -98,7 +124,6 @@ export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boo
         !(
             input.mode.read() &&
             ((type.scalar && !storage.addressRequired && !storage.escapes) ||
-                type.union ||
                 type.borrowed ||
                 type.keyword === "global::Tsonic.Runtime.Binding" ||
                 type.keyword === "global::Tsonic.Runtime.UnionLoan")

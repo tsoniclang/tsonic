@@ -196,7 +196,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
             const formal = selected.signature.receiver;
             if (formal !== null) {
                 const receiver = armType(steps.shapes, type);
-                if (storedInput(selected, formal, receiver)) {
+                if (storedInput(steps.shapes, selected, formal, receiver)) {
                     invoke.storedReceiver = receiver;
                 }
             }

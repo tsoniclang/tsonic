@@ -206,7 +206,9 @@ and before subsequent effects. A missing site is a publication error.
 Never assign a caller's site to an error already carrying its origin.
 Preserve the host conversion site of [part 6](06-libraries.md).
 
-A lent union travels as `UnionLoan`. An input that shared gives a home of
+Choose the same read carrier at the declaration and the call using
+the selected body's [union suppliers](03-loans-and-releases.md).
+Keep the descriptor at open calls and across incompatible arm sets. An input that shared gives a home of
 its own reads the union once into that home at entry. The discarded
 fallback of a coalescing call without a result is a statement in the empty
 arm. The header of a constructor declares its receiver, so no hoisted

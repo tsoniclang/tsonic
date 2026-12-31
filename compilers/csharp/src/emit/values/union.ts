@@ -1,14 +1,12 @@
 import { type Frame, discard, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
-import { Lend, type Use } from "@program/targets/control/events";
+import type { Use } from "@program/targets/control/events";
 import { tagged, armTag, absence, sameStruct } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
     type Expression,
     Reference,
-    FieldAccess,
-    CheckedElement,
     Literal,
     TextLiteral,
     Syntax,
@@ -20,9 +18,6 @@ import {
     Aggregate,
     Widening,
 } from "../../tree/expression.js";
-import type { BindingRef } from "@core/bodies/structure";
-import { Variable } from "../../tree/routine.js";
-import { retainedLoan } from "../../layout/loan.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { armType } from "../../layout/shape.js";
 import { kindNever } from "@types/domains/domains";
@@ -124,41 +119,6 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     }
     frame.type = outer;
     return result;
-}
-
-export function confinedUnion(source: Source, use: Use, local: BindingRef): boolean {
-    const binding = source.body.binding(local);
-    return (
-        use.save === null &&
-        use.place !== null &&
-        is<Lend>(use.access) &&
-        binding.mode.read() &&
-        !binding.mutable &&
-        !retainedLoan(binding.storage) &&
-        !binding.storage.escapes &&
-        !binding.storage.requiresBacking
-    );
-}
-
-export function bindUnionLocal(frame: mut<Frame>, source: Source, value: uint32, local: BindingRef): boolean {
-    const binding = source.body.binding(local);
-    const type = frame.routine.expressionTypes[value];
-    const place: borrow<Expression> = frame.routine.expressions[value];
-    if (
-        !type.union ||
-        type.keyword !== armType(source.layout.shapes, binding.type).keyword ||
-        !(
-            is<Reference | FieldAccess | CheckedElement>(place) ||
-            (is<Syntax>(place) && place.projection && place.children.len() === 2)
-        )
-    ) {
-        return false;
-    }
-    const slot = frame.homes.local(local);
-    let reference = new Variable(type, "in ", binding.scope.position);
-    reference.name = frame.routine.variables[slot].name;
-    frame.routine.variables[slot] = reference;
-    return true;
 }
 
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {

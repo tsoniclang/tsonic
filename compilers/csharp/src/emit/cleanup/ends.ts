@@ -77,7 +77,10 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             if (!is<Id<ExternalKey>>(hook)) {
                 const body = source.layout.shapes.selected.body(method, new Host());
                 const formal = body.signature.receiver;
-                if (formal !== null && storedInput(body, formal, armType(source.layout.shapes, end.type))) {
+                if (
+                    formal !== null &&
+                    storedInput(source.layout.shapes, body, formal, armType(source.layout.shapes, end.type))
+                ) {
                     let cell = "";
                     if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
                         const home = frame.homes.local(root);

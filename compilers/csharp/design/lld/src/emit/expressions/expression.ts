@@ -1,4 +1,4 @@
-import type { Frame } from "../frame/frame.js";
+import type { Frame, StoredResult } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { ExpressionRef, Point, BindingRef } from "@core/bodies/structure";
 import { design } from "../../../design.js";
@@ -41,17 +41,18 @@ export function writeUse(frame: mut<Frame>, source: Source, use: Use): uint32 {
 }
 
 /** [lld] The place of a use without a demand for a CLR location. A store assigns the whole value, so a property serves it as well as a field (HLD 10 §2). `writable` and `stored` have the meaning of the other uses. */
-export function writeTarget(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
+export function writeTarget(
+    frame: mut<Frame>,
+    source: Source,
+    use: Use,
+    writable: boolean,
+    stored: StoredResult | null,
+): uint32 {
     design();
 }
 
 /** [lld] Preserve the closed type, source spelling where applicable, exact integer and floating bits and absence. For a literal absence emit the installation prefix directly without saving the inert payload. Finish Literal.install when a constant is materialized. A direct constant has no installation. */
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
-    design();
-}
-
-/** [lld] Select the declared home, including a singleton literal, or a module constant. Consume Read.acquire at the read if present. The parent still owns observation and handoff. */
-export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): uint32 {
     design();
 }
 
@@ -163,13 +164,19 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
     design();
 }
 
-/** [lld] Evaluate the argument at its source position and use the selected parameter representation. A lent sum supplied to a single member delivers that member. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. Resolve the selected formal before deciding whether an owned argument can go straight to the parameter. A constant or owned temporary for a retained read goes into fresh storage. An ordinary value argument still takes its destination conversion. */
+/** [lld] Evaluate the argument at its source position and use the selected parameter representation. A lent sum supplied to a single member delivers that member. For a known callable selected as a direct lexical function, read the actual selected formal just as for an instance. Pass a stored address if the closure body requires one. Indirect function values keep the ordinary delegate ABI. Resolve the selected formal before deciding whether an owned argument can go straight to the parameter. A constant or owned temporary for a retained read goes into fresh storage. An ordinary value argument still takes its destination conversion. Match the selected formal storage. Pass an exact whole union through its checked read, or as a typed location for retention. Keep the operand selected by shared and preserve its saves, order and accesses. */
 export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): uint32 {
     design();
 }
 
 /** [lld] Preserve the selected containing address through nested field and element projections. Handle observation and save once. Preserve the managed descriptor for a stored argument. For ordinary use project its referent at the selected dereference. For an Observe with its own failure signal, evaluate the operand through protectedValue before saving the result. A native division can fail after a sibling has already moved. When the selected observation cannot be reached, return the operation untouched to the enclosing edge. It produces no value to save, convert or move. Scope the request for a storable descriptor to this expression. A nested operand supplies its own requirement. Use the operand’s exact decision point when the consuming operation supplies the predicate. Never record adjacent phases. Finish Use.convert at the implicit conversion of this operand before the next child and independently of the later handoff. Keep an installation even if the conversion folded to a write. When samePoint identifies Use.observe with Call.invoke, the invocation owns the successful completion. Its result home is the supplied save. Reuse that initialized home, suppress the second completion and avoid a discarded read after its end. A failing invocation never installs a result. Keep the descriptor for a save that supplies a retained loan, independently of whether the enclosing operation needs a descriptor. Call finishObservation after restoring the outer result context. */
-function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: boolean, stored: boolean): uint32 {
+function writeReceiver(
+    frame: mut<Frame>,
+    source: Source,
+    use: Use,
+    writable: boolean,
+    stored: StoredResult | null,
+): uint32 {
     design();
 }
 
@@ -188,7 +195,7 @@ function lazy(frame: mut<Frame>, source: Source, left: uint32, node: ShortCircui
     design();
 }
 
-/** [lld] Write one reachable result in its required loan or value form. Finish its installation only once it is produced. A null target requests the stored address. Otherwise convert to the specified type before the installation, even for an arm without a result slot. */
+/** [lld] Write one reachable result in its required loan or value form. Finish its installation only once it is produced. A null target requests the enclosing stored form, either a whole location or the common arm view. Preserve the address. Otherwise convert to the specified type before the installation, even for an arm without a result slot. */
 function armResult(frame: mut<Frame>, source: Source, use: Use, point: Point | null, target: TypeId | null): uint32 {
     design();
 }
@@ -219,8 +226,8 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     design();
 }
 
-/** [lld] Choose a checked element ref only for an indexed source of a confined local. Keep a saved selector for retained loans. Evaluate the source use once. At a fixed local declaration of an immediate, addressable read loan in the same union layout, bind a CLR readonly reference. Respect shared storage, escape, capture and suspension facts. Use unionRead for every other destination and preserve any supplied descriptor. */
-export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, local: BindingRef | null): uint32 {
+/** [lld] Supply the descriptor for a union that can be lent as a payload. Read the original once with its stored place, preserving all selector and completion events. An exact whole union already uses ordinary reference handling. */
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }
 
