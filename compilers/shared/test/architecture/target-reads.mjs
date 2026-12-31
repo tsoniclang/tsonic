@@ -256,6 +256,7 @@ allow(
 );
 allow("program/targets/selection/loan-suppliers", "fieldSuppliers FieldSuppliers WholeSupplier LentSlot");
 allow("program/loans/place", "LentField");
+allow("program/targets/selection/counting", "CountedLoop");
 allow("program/targets/selection/facts", "Facts");
 allow("program/targets/selection/dispatch", "Dispatch CallableLink");
 allow("program/targets/supply", "Supply");

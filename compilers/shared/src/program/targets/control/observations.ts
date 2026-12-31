@@ -421,7 +421,9 @@ export class Observations {
             written = local.name;
         }
         const value: string | Suggestion =
-            written === null ? bindingName(this.program, this.code, this.makers, slot) : written;
+            written === null
+                ? bindingName(this.program, this.code, this.makers, slot, this.selected.bodies.identity(this.number))
+                : written;
         return new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
     }
 
@@ -473,13 +475,8 @@ export class Observations {
             const tree = this.code.body.structure();
             const root = rowAt(tree.statements, tree.root.position);
             const scope = new ScopeRef(this.owner, this.homes.scopes.at(this.code.body.rootScope.position) - 1);
-            const source = new DeclarationSite(
-                siteOf(this.program, root.site.origin),
-                null,
-                new Suggestion("executor", 1),
-                scope,
-                null,
-            );
+            const site = siteOf(this.program, root.site.origin);
+            const source = new DeclarationSite(site, null, new Suggestion("executor", 1), scope, null);
             const sharing = new Sharing(true, false, false, false, null);
             const lifetime = new Lifetime(
                 new Occupancy(false, false, false),
