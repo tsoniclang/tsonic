@@ -155,6 +155,12 @@ export class Layout {
         design();
     }
 
+    /** [lld] Ordinary field destruction follows the selected order through a variant or a sole owning field. Propagate the need for explicit calls along the shared ownership edges. */
+    nativeEnd(type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] The receiver itself implements Drop with a complete, nonthrowing hook. */
     drops(program: Program, type: TypeId): boolean {
         design();
     }

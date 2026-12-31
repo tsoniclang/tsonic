@@ -117,7 +117,7 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 
   Keep fields through local catches and pending returns. Constructor completes at delivery.
 - **Several constructors** have separate private instance names, such as `m0::f1` and `m0::f2`. Their callers supply the checked arguments in order.
-- **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
+- **Field moves must remain available.** A struct which allows a move out of a field keeps ordinary Rust fields. A complete owner can implement `Drop` only under the conditions of [part 3](03-loans-and-releases.md#10-what-the-platform-releases-by-itself).
 
 Use facts.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from the control structure.
 

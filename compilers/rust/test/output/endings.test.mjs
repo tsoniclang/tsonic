@@ -236,3 +236,118 @@ export function run(): void {
         runClient(project, "fn main() { library::run().unwrap(); }");
     }
 });
+
+test("synchronous exits drop live owners in reverse order after each acquisition and each transfer", () => {
+    const code = `import { drop } from "lang:classes";
+import { print } from "./console.js";
+class Ticket {
+    id: int32;
+    constructor(id:int32) { this.id = id; }
+    @drop close(this: mut<this>):void { print(\`\${this.id}\`); }
+}
+class Pair {
+    left:Ticket;
+    right:Ticket;
+    constructor() {this.left=new Ticket(4);this.right=new Ticket(5);}
+}
+function acquire(id:int32, fail:int32):Ticket {
+    if (id === fail) throw new Error("acquire");
+    return new Ticket(id);
+}
+function check(fail:int32):void { if (fail === 4) throw new Error("check"); }
+function take(item:owned<Ticket>):void {}
+function work(fail:int32):void {
+    const a = acquire(1,fail);
+    const b = acquire(2,fail);
+    const c = acquire(3,fail);
+    check(fail);
+}
+function transfer(pass:boolean,fail:int32):void {
+    const a = new Ticket(1);
+    const b = new Ticket(2);
+    const c = new Ticket(3);
+    take(move(b));
+    if(pass) take(move(a));
+    check(fail);
+}
+function parts(fail:int32):void {
+    const a = new Ticket(1);
+    let pair = new Pair();
+    take(move(pair.left));
+    pair.left = new Ticket(6);
+    check(fail);
+}
+function attempt(fail:int32):void {
+    try { work(fail); } catch(e) { print("caught"); }
+}
+export function main():void {
+    attempt(1);attempt(2);attempt(3);attempt(4);attempt(0);
+    transfer(false,0);
+    try {transfer(true,4);} catch(e) {print("caught");}
+    parts(0);
+    try {parts(4);} catch(e) {print("caught");}
+}`;
+    const result = runProgram(
+        {
+            "console.ts": "export declare function print(text:string):void;",
+            "main.ts": code,
+        },
+        [],
+    );
+    const order = [
+        "caught",
+        "1 caught",
+        "2 1 caught",
+        "3 2 1 caught",
+        "3 2 1",
+        "2 3 1",
+        "2 1 3 caught",
+        "4 5 6 1",
+        "4 5 6 1 caught",
+    ];
+    assert.deepEqual(result, { code: 0, output: order.join(" ").split(" ").join("\n") + "\n", errors: "" });
+});
+
+test("a failure with three complete native owners uses the Rust stack on both paths", () => {
+    const { project, diagnostic } = emit(`import {drop} from "lang:classes";
+class Ticket {
+    id:int32;
+    constructor(id:int32) {this.id=id;}
+    @drop close(this:mut<this>):void {this.id=0;}
+}
+function check(n:int32):void {if(n===0) throw new Error("failed");}
+export function run(n:int32):int32 {
+    const a=new Ticket(1);
+    const b=new Ticket(2);
+    const c=new Ticket(3);
+    check(n);
+    return a.id + b.id + c.id;
+}`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /check\(n\)\?;/);
+    assert.doesNotMatch(body, /Release::release|let _released|Err\(ts0_error\)/);
+});
+
+test("a single live child drops through its enclosing records and optional payload", () => {
+    const { project, diagnostic } = emit(`import {drop} from "lang:classes";
+class Ticket {
+    id:int32;
+    constructor(n:int32){this.id=n;}
+    @drop end(this:mut<this>):void {this.id=0;}
+}
+class Holder {
+    value:Ticket|null;
+    constructor(){this.value=new Ticket(7);}
+}
+function check(n:int32):void { if(n===0) throw new Error("stop"); }
+export function run(n:int32):void {const holder=new Holder(); check(n);}
+`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /impl Drop for Ticket/);
+    assert.doesNotMatch(body, /impl Drop for Holder/);
+    const call = body.match(/pub fn run\([^]*?\n\}/)[0];
+    assert.doesNotMatch(call, /Release::release|let _released|Err\(ts0_error\)/);
+    assert.match(call, /check\(n\)\s*\}$/);
+});

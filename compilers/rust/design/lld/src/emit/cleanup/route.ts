@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: The questions about the way of a departure, and the arrival at its target.
- * Excludes: The ends on the way.
+ * Compare the entire terminal chain with native destruction. Check a whole-owner interval for each ordinary slot and match its actual declaration in reverse sequence or parameter order.
+ * Accept ordinary field destruction and a direct Drop implementation alike when matching the selected stack order.
+ * Excludes: Emitting the ends on the way.
  */
 
 import { design } from "../../../design.js";
@@ -10,7 +12,7 @@ import type { EntryKey, Event, Departure, Pending, Arrival } from "@program/targ
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] A terminal departure is direct only when every projected entry through Arrive has no work, sample or change. */
+/** [lld] A terminal departure is direct through empty entries or a complete chain of ordered native ends without guard writes, installs, samples or failure edges. */
 export function directFinish(page: Source, exit: Departure): boolean {
     design();
 }

@@ -145,7 +145,9 @@ export function depart(
         discard(frame, saved);
         saved = null;
     }
-    enterCleanup(frame, page, exit, input);
+    if (!direct) {
+        enterCleanup(frame, page, exit, input);
+    }
     finishInterval(frame, page, exit, saved);
 }
 

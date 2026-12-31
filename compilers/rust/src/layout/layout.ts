@@ -29,6 +29,7 @@ import {
     kindAsyncSequence,
     kindCallable,
     kindInterface,
+    kindNominal,
     kindList,
     kindSlice,
     kindSequence,
@@ -261,6 +262,55 @@ export class Layout {
         );
     }
 
+    private orderedEnds: Uint32Vector;
+
+    nativeEnd(type: TypeId): boolean {
+        return this.ends(type) && this.orderedEnds.at(type.position) === 0;
+    }
+
+    // A variant contains just one payload. A plain struct preserves the
+    // reverse source order only if at most one field has an end to run.
+    private fieldDrop(program: Program, type: TypeId): boolean {
+        if (this.drops(program, type)) {
+            return true;
+        }
+        if (
+            this.releaseExecutor(type) !== null ||
+            this.releasing.throws(type) ||
+            this.releasing.group(type) !== null ||
+            this.selection.facts.contents.finish(type) ||
+            this.carriesLoan(type)
+        ) {
+            return false;
+        }
+        const kind = program.types.kind(type);
+        if (kind.same(kindUnion)) {
+            return true;
+        }
+        if (!kind.same(kindNominal) || nativeOwner(program, type)) {
+            return false;
+        }
+        const plan = program.cleanup(type);
+        if (is<Cleanup>(plan) && plan.hook !== null) {
+            return false;
+        }
+        const fields = program.fieldsOf(type);
+        if (fields === null) {
+            return false;
+        }
+        let found = false;
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = program.field(program.at(fields, i));
+            if (field.content.owned() && this.releasing.has(field.type)) {
+                if (found) {
+                    return false;
+                }
+                found = true;
+            }
+        }
+        return found;
+    }
+
     // Drop borrows the receiver. No part can require a move from it, and
     // no reference may depend on extending a checked loan until unwinding.
     drops(program: Program, type: TypeId): boolean {
@@ -442,7 +492,12 @@ export class Layout {
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
         this.walks = new PairIndex();
+        this.orderedEnds = zeros(program.types.count());
         this.storedAddresses(program, storage);
+        this.planEnds(program);
+    }
+
+    private planEnds(this: mut<Layout>, program: Program): void {
         // A shared cycle can contain distinct native Step signatures.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -451,7 +506,11 @@ export class Layout {
                 const context: uint32 = this.caller(type) ? 1 : 0;
                 this.walks.insert(group, context, i);
             }
+            if (this.releasing.has(type) && (!this.ends(type) || !this.fieldDrop(program, type))) {
+                this.orderedEnds.replace(i, 1);
+            }
         }
+        this.selection.facts.contents.owned().spread(this.orderedEnds);
     }
 
     // A read part is a source loan even when its representation is a

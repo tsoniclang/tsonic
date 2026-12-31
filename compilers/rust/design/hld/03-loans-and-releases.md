@@ -274,6 +274,17 @@ out of a Drop type. Put the hook in Drop alone. The selected Release
 entry consumes the owner by dropping it, including when called from
 a collection or a replacement.
 
+Separate the hook that needs an implementation of Drop from the owners
+Rust can already destroy by following their fields. A variant has only
+its active payload. A record with one field requiring an end and no
+hook preserves order under native field destruction. It needs no
+implementation of Drop and its fields can still move. Propagate any
+need for explicit destruction to containing owners using the shared
+ownership graph. Multiple independently observable fields, a list of
+such values, a recursive group, finish work or a release executor need
+the ordered release path until that representation itself supplies
+the same destruction.
+
 For each unconditional whole end use the attached whole-owner permission.
 An ordinary binding may end automatically after saving the result when
 all its exits match Rust scope exit, including the order relative to
@@ -282,6 +293,17 @@ guard, flag change, partial value, replacement, intervening effect or
 different lifetime can require an explicit end. Preserve such an end
 at its checked position. Never extend one permission to a different
 occurrence. A moved binding has no second duty.
+
+At a synchronous return or propagation, check the complete chain of
+regions being left. In each ordered region match the selected whole
+owners to a reverse subsequence of the declarations in its sequence,
+then the parameters in reverse signature order. The active interval
+must cover the exit. An initializer which has failed has no occupant.
+A native Drop receiver remains in an ordinary named Rust binding even
+when the destructor is its only use. A direct return evaluates the
+result first. Rust then performs that chain on success and on failure.
+Keep explicit entries across a handler or a finalizer and for guarded,
+split, suspended or reordered storage.
 
 ## 11. Tests
 
