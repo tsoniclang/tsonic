@@ -2,12 +2,14 @@ import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { Error, is } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
-import { Address, Builtin, type Expression, IfValue, Method, TailValue } from "../../tree/expression.js";
+import { Address, Builtin, type Expression, IfValue, TailValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, valueType } from "../types/typing.js";
 import { type TypeId, readPassing } from "@types/rows/type-rows";
-import { storedView } from "./union.js";
+import { readAddress } from "../expressions/places.js";
+import { ArmSource } from "./arm.js";
+import { convertUnion, storedView } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
@@ -41,7 +43,9 @@ function namedArm(frame: mut<Frame>, page: Source, type: TypeId, value: Expressi
     frame.statement(new Assign(name, value));
     const block = frame.end();
     const stored = frame.tree.read(name);
-    const loan = frame.expression(optional ? new Method(stored, "as_ref") : new Address(stored, false, true));
+    const loan = optional
+        ? convertUnion(frame, page, new ArmSource(type, stored, false, false), type, true)
+        : frame.expression(new Address(stored, false, true));
     return frame.expression(new TailValue(block, loan));
 }
 
@@ -57,7 +61,13 @@ export function lentFallback(
     node: Coalesce<Use>,
     value: ExpressionId,
 ): ExpressionId {
-    const type = optionalPayload(page.program, page.body.expression(node.left.expression).type);
+    const source = page.body.expression(node.left.expression).type;
+    const target = page.body.expression(consumer.expression).type;
+    if (source.same(target) && consumer.mode.read() && arrives(page, node.fallback)) {
+        // The arm has already widened its own operand to the result type.
+        return node.fallback.mode.read() ? value : namedArm(frame, page, target, value, true);
+    }
+    const type = optionalPayload(page.program, source);
     if (
         type === null ||
         !consumer.mode.read() ||
@@ -76,6 +86,15 @@ export function lentFallback(
     return storedView(page, node.fallback) ? value : namedArm(frame, page, fallback, value, true);
 }
 
+function armReference(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
+    return (
+        frame.tree.isReference(value) ||
+        (use.mode.read() &&
+            page.layout.pointer(page.body.expression(use.expression).type, use.mode) &&
+            readAddress(frame, page, use, value))
+    );
+}
+
 // Both arms have one form: a loan as soon as one of them is a loan.
 export function sameForm(
     frame: mut<Frame>,
@@ -88,8 +107,8 @@ export function sameForm(
     if (first === null) {
         throw new Error("Missing first arm of a choice");
     }
-    const lent = frame.tree.isReference(first);
-    if (lent === frame.tree.isReference(arms.no) || !arrives(page, node.yes) || !arrives(page, node.no)) {
+    const lent = armReference(frame, page, node.yes, first);
+    if (lent === armReference(frame, page, node.no, arms.no) || !arrives(page, node.yes) || !arrives(page, node.no)) {
         return frame.expression(arms);
     }
     const yes = lent ? first : lentArm(frame, page, type, first);

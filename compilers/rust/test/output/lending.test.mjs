@@ -675,3 +675,77 @@ export function many(xs: string[], name: string): int32 {
         assert_eq!(library::many(&vec![x.clone(), y.clone(), y], &x), 2);`,
     );
 });
+
+test("saved text observations widen once and a loop reuses the changing argument", () => {
+    const { project, diagnostic } = emit(`
+class Row {
+    name: string;
+    constructor(name: string) { this.name = name; }
+    update(this: mut<Row>): string {
+        this.name += "!";
+        return this.name;
+    }
+}
+function append(dest: mut<string>, first: string | null, second: string | int32, last: string): void {
+    if (first !== null && is<string>(second)) dest += first + second + last;
+}
+function repeat(dest: mut<string>, row: mut<Row>): void {
+    for (let i: int32 = 0; i < 2; i += 1) append(dest, row.name, row.name, row.update());
+}
+export function run(): string {
+    let row = new Row("x");
+    let text = "";
+    repeat(text, row);
+    return text + row.name;
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(project, 'assert_eq!(library::run().as_str(), "xxx!x!x!x!!x!!");');
+});
+
+test("nullable choices preserve their payloads and calls can lend into a choice", () => {
+    const { project, diagnostic } = emit(`
+class Row {
+    name: string | null;
+    tag: string | int32 | null;
+    constructor(name: string | null, tag: string | int32 | null) {
+        this.name = name;
+        this.tag = tag;
+    }
+}
+function take(name: string | null, tag: string | int32 | null): string {
+    return name !== null && is<string>(tag) ? name + tag : "-";
+}
+function choose(a: Row, b: Row): string {
+    return take(a.name ?? b.name, a.tag ?? b.tag);
+}
+function first(items: string[]): borrow<string, items> { return items[0]; }
+function word(items: string[], flag: boolean): borrow<string, items> {
+    return flag ? items[1] : first(items);
+}
+function maybe(items: string[]): string | null {
+    return first(items);
+}
+export function run(): string {
+    const a = new Row(null, "a");
+    const b = new Row("b", null);
+    const items = ["c", "d"];
+    return choose(a, b) + choose(b, a) + choose(b, b) + word(items, true) + word(items, false) + (maybe(items) ?? "-");
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(project, 'assert_eq!(library::run()?.as_str(), "baba-dcc");');
+});
+
+test("a scalar code can be the left operand of a comparison", () => {
+    const { project, diagnostic } = emit(`
+export function below(text: string, limit: uint32): boolean {
+    for (const scalar of text) if (scalar.code < limit) return true;
+    return false;
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        `
+        assert!(library::below(&Text::from("λ0"), 49));
+        assert!(!library::below(&Text::from("λ0"), 48));`,
+    );
+});

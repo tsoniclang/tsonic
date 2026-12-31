@@ -48,6 +48,11 @@ import { ArrowForm } from "../../tree/type.js";
 // A union has no pointer form, so its read input still names the place of the
 // owner here. Holding it takes the address. The view of its arm follows at the handoff.
 export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const source = frame.tree.expressionAt(value);
+    if (is<Variable>(source) && frame.lentChange(page, source.name) && !use.mode.owned()) {
+        const place = frame.tree.dereference(value);
+        return frame.expression(new Address(place, use.mode.mutable(), true));
+    }
     const lent = is<Lend>(use.access) ? use.mode.read() && use.place !== null : is<CopyValue>(use.access);
     const type = page.body.expression(use.expression).type;
     const union = is<Lend>(use.access) ? page.program.types.kind(type).same(kindUnion) : readsUnion(page, use);
@@ -112,11 +117,10 @@ export function handoff(
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
-        const held = is<CopyValue>(use.access) && use.mode.read() && use.save !== null;
-        if (deferred || held) {
+        if (deferred) {
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
-            if (page.layout.pointer(type, use.mode) && (held || !frame.tree.isReference(value))) {
+            if (page.layout.pointer(type, use.mode) && !frame.tree.isReference(value)) {
                 values.replace(i, borrowPlace(frame, page, use, value, false));
             }
         }
@@ -145,7 +149,9 @@ export function handoff(
             // The arm out of a lent union is a place, also when the union was lent.
             const selects =
                 delivered.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
-            const owned = !is<Lend>(use.access) && !held;
+            // A saved copy may already be the widened parameter. Its home, not
+            // the pre-conversion source, determines what needs an address.
+            const owned = !is<Lend>(use.access);
             if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
                 values.replace(i, borrowPlace(frame, page, use, delivered, true));
             } else {

@@ -315,11 +315,11 @@ export function bindValue(
         (source.elements.count === 0 ||
             ((kind.same(kindArray) || kind.same(kindList)) &&
                 coercedItem(page, page.program.types.argument(binding.type, 0))));
-    const changing = is<Variable>(source) && binding.mode.read() && frame.lentChange(page, source.name);
+    const changing = is<Variable>(source) && !binding.mode.owned() && frame.lentChange(page, source.name);
     let held = value;
     if (changing) {
         const lent = frame.tree.dereference(value);
-        held = frame.expression(new Address(lent, false, true));
+        held = frame.expression(new Address(lent, binding.mode.mutable(), true));
     }
     let initialized = new Hold(frame.name(id), held);
     initialized.authored = authored;

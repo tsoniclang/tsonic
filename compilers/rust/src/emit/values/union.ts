@@ -16,7 +16,7 @@ import {
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
-import type { Suspension, Use } from "@program/targets/control/events";
+import { Lend, type Suspension, type Use } from "@program/targets/control/events";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
 import type { Program } from "@program/rows/program";
@@ -162,7 +162,16 @@ export function widen(
     if (page.program.types.kind(target).same(kindCallable) && page.program.types.kind(type).same(kindCallable)) {
         return supplied(frame, type, target, value);
     }
-    const source = new ArmSource(type, value, storedView(page, row.value), false);
+    const loan = storedView(page, row.value);
+    const copySource =
+        !consumer.mode.read() &&
+        is<Lend>(row.value.access) &&
+        !loan &&
+        page.program.types.kind(type).same(kindUnion) &&
+        page.program.implicit(type) &&
+        !page.layout.bitwise(type);
+    const operand = copySource ? frame.expression(new Cloned(value)) : value;
+    const source = new ArmSource(type, operand, loan, false);
     if (page.program.types.kind(target).same(kindUnion)) {
         return convertUnion(frame, page, source, target, consumer.mode.read());
     }
@@ -297,7 +306,14 @@ export function convertUnion(
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {
         if (!read) {
-            return pack(frame.tree, forms, target, source.type, source.value);
+            const borrowed =
+                (source.loan || frame.tree.isReference(source.value)) &&
+                page.layout.pointer(source.type, readPassing) &&
+                page.program.implicit(source.type) &&
+                !is<Cloned>(frame.tree.expressionAt(source.value));
+            const place = borrowed ? frame.tree.dereference(source.value) : source.value;
+            const value = borrowed ? frame.expression(new Cloned(place)) : place;
+            return pack(frame.tree, forms, target, source.type, value);
         }
         const lent = page.layout.pointer(source.type, readPassing) && !source.loan;
         const value =

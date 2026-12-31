@@ -246,11 +246,12 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             return takeArm(frame, page, use, value);
         }
     }
+    const saveAt = use.save;
     if (
         is<CopyValue>(use.access) &&
         use.mode.read() &&
-        use.save === null &&
-        page.layout.pointer(page.body.expression(use.expression).type, use.mode)
+        (saveAt === null || page.body.binding(saveAt).mode.read()) &&
+        page.layout.pointer(expression.type, use.mode)
     ) {
         if (readAddress(frame, page, use, value)) {
             return value;
@@ -276,9 +277,11 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         // The read enum lends each arm out of this place.
         return observed;
     }
+    const root = used === null ? null : used.root;
+    const heldByLoan = is<BindingRef>(root) && !page.body.binding(root).mode.owned();
     if (
         is<CopyValue>(use.access) &&
-        (loan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
+        (loan || heldByLoan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
         !page.layout.bitwise(page.body.expression(use.expression).type) &&
         (use.place !== null || loan)
     ) {

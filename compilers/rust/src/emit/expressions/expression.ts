@@ -479,7 +479,10 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const source = page.body.expression(node.left.expression).type;
     const inner = optionalPayload(page.program, source);
     const left = operand(frame, page, node.left);
+    const target = page.body.expression(id).type;
+    const keep = source.same(target) && !absence(page.program, source) && nullable(page.program, source);
     const copy =
+        !keep &&
         inner !== null &&
         consumer.mode.owned() &&
         storedView(page, node.left) &&
@@ -488,15 +491,18 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     const acquire = node.acquire;
     const saved = node.left.save;
     let test = copy ? frame.expression(new Method(left, "cloned")) : left;
-    if (
+    if (keep && storedView(page, node.left) !== consumer.mode.read()) {
+        const input = new ArmSource(source, left, storedView(page, node.left), false);
+        test = convertUnion(frame, page, input, target, consumer.mode.read());
+    } else if (
         !copy &&
-        inner !== null &&
-        consumer.mode.owned() &&
+        nullable(page.program, source) &&
+        (consumer.mode.owned() || (!keep && inner !== null)) &&
         is<Lend>(node.left.access) &&
         saved === null &&
         !storedView(page, node.left) &&
-        page.program.implicit(inner) &&
-        !page.layout.bitwise(inner)
+        page.program.implicit(source) &&
+        !page.layout.bitwise(source)
     ) {
         test = frame.expression(new Cloned(left));
     }
@@ -522,7 +528,6 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         const result = afterValue(frame, page, acquired, node.installs.yes);
         return afterValue(frame, page, result, at);
     }
-    const target = page.body.expression(id).type;
     if (inner === null && !absence(page.program, source) && !source.same(target)) {
         // The result is another enumeration, so each present arm is delivered into it.
         const loan = storedView(page, node.left);
@@ -567,7 +572,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
     if (present.count !== 0) {
         choice.present = present;
     }
-    choice.keepOption = page.body.expression(node.left.expression).type.same(page.body.expression(id).type);
+    choice.keepOption = keep;
     const result = frame.expression(choice);
     return afterValue(frame, page, result, at);
 }
@@ -956,6 +961,9 @@ export function prepareCall(
         if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
             const name = frame.fresh();
             const input = heldInput(frame, page, use, value);
+            if (frame.tree.isReference(input)) {
+                frame.tree.markReference(name);
+            }
             frame.statement(new Hold(name, input));
             const observed = frame.tree.read(name);
             values.append(jobAt(frame, page, call, i, observed));

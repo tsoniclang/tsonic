@@ -44,7 +44,7 @@ export function readMember(
 export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
     design();
 }
-/** [lld] Remap only source members in the cast expression type. A strict narrowing has a diverging remainder. */
+/** [lld] Remap only source members in the cast expression type. A strict narrowing has a diverging remainder. Copy borrowed payloads into owned results at the conversion, without moving through the loan. */
 export function widen(
     frame: mut<Frame>,
     page: Source,

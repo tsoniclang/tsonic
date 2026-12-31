@@ -11,7 +11,7 @@ import type { Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] At observe choose a copy, move, loan or pure selection. Keep an owned save intact until delivery. For a direct mutable read without a place use wholeBacking to mark an owned root mutable. Respect the receiving mode of an unsaved copy and retain any saved observation before addressing it. */
+/** [lld] At observe choose a copy, move, loan or pure selection. Keep an owned save intact until delivery. For a direct mutable read without a place use wholeBacking to mark an owned root mutable. The last use of a reader does not consume its backing storage. Respect the receiving mode of an unsaved copy and retain any saved observation before addressing it. */
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }
