@@ -1,7 +1,7 @@
 /** [lld]
  * Owns: Preferred spelling of each selected value before native escaping
  * Excludes: Storage decisions, identifier uniqueness and proof of last use
- * Preserve the source binding through transparent operations. A stored call prefers the authored destination, then an operation noun, the result type and finally the operation plus result. Derive an element from the collection name. For an unnamed home use the existing slot producer and its expression. Never infer identity from a name.
+ * Preserve the source binding through transparent operations. A stored call prefers the authored destination, then an operation noun, the result type and finally the operation plus result. Derive an element from the collection name. For an unnamed home use the existing slot producer and its expression. An argument borrow linked at the call takes its name from the operand that consumes that slot. Only the result takes the name of the call. Never infer identity from a name.
  */
 import { design } from "../../../design.js";
 import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";

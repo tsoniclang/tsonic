@@ -144,7 +144,8 @@ export function beforeSavedOperand(code: Verified, points: PointUses, ref: Expre
  * crossing work by later siblings, require stableRead through the
  * consumer. Otherwise supply Use.save at the original observation.
  * Apply this rule to scalar and comparison inputs, interpolations and
- * calls as well as initializers. A computed value with no source place
+ * calls as well as initializers of a single ArrayBuild operation.
+ * Exclude separate installs and unpacking. A computed value with no source place
  * still follows ordinary strict evaluation.
  * Keep a snapshot when the order or the consumer is uncertain.
  * The caller keeps suspended homes unconditionally. Supply the point

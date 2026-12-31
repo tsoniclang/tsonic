@@ -2,7 +2,7 @@ import { boundReceiver, roleTaskBackground } from "../../../source/facts.js";
 import { cloneOf, MachineTarget } from "../../../core/operations/machine.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Id } from "../../../base/identity/id.js";
-import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
@@ -142,6 +142,45 @@ export class Invocations {
         }
         this.build(program, scope, selected, walks);
         this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
+    }
+
+    // Restrict the ordinary invocation graph to the concrete instance numbers.
+    // Each edge contributes once, even for two calls to the same function.
+    inputOrder(instances: uint32, order: mut<Uint32Vector>): uint32 {
+        let pending = zeros(instances);
+        for (let from: uint32 = 0; from < instances; from += 1) {
+            for (let edge = this.graph.first(from); edge !== 0; edge = this.graph.next(edge)) {
+                const caller = this.graph.target(edge);
+                if (caller < instances) {
+                    const prior = pending.at(caller);
+                    pending.replace(caller, prior + 1);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < instances; i += 1) {
+            if (pending.at(i) === 0) {
+                order.append(i);
+            }
+        }
+        for (let i: uint32 = 0; i < order.count(); i += 1) {
+            for (let edge = this.graph.first(order.at(i)); edge !== 0; edge = this.graph.next(edge)) {
+                const caller = this.graph.target(edge);
+                if (caller < instances) {
+                    const left = pending.at(caller) - 1;
+                    pending.replace(caller, left);
+                    if (left === 0) {
+                        order.append(caller);
+                    }
+                }
+            }
+        }
+        const ordered = order.count();
+        for (let i: uint32 = 0; i < instances; i += 1) {
+            if (pending.at(i) !== 0) {
+                order.append(i);
+            }
+        }
+        return ordered;
     }
 
     // Unknown foreign work is not by itself a request for an executor ABI.

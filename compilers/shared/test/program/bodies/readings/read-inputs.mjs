@@ -109,7 +109,52 @@ function lastRead(api) {
     }
 }
 
+function argumentNames(api) {
+    const source = `
+        function callable(name: string, code: string): boolean { return name !== code; }
+        export function run(row: { name: string, code: string }): boolean {
+            return callable(row.name, row.code);
+        }
+    `;
+    const result = selection(api, { library: true, source }, "run");
+    const body = api.textBody(result, "run", null);
+    const names = body.bindings.map(binding => binding.suggestion);
+    assert.equal(names.filter(name => name === "callableResult").length, 1);
+    for (const field of ["name", "code"]) {
+        assert.equal(names.filter(name => name === field).length, 2, JSON.stringify(names));
+    }
+}
+
+function arrayReads(api) {
+    const source = `
+        function same(line: string, part: string): boolean { return line === part; }
+        export function run(name: string, i: uint32): boolean {
+            const lines = ["{" + name + "}", "title: {" + name + " again}!", "{}", "empty"];
+            const line: borrow<string> = lines[i & 3];
+            return same(line, "{") || same(line, "}");
+        }
+    `;
+    const result = selection(api, { library: true, source }, "run");
+    const body = api.textBody(result, "run", null);
+    const expressions = kind => body.rows.expressions.filter(e => api.variantExpression(e.kind) === kind);
+    const parts = expressions("Construct")[0].kind.value.parts;
+    assert.equal(parts.length, 4);
+    for (const part of parts) {
+        assert.equal(part.value.value.save, null);
+        assert.deepEqual(part.value.value.handoff, parts[0].value.value.handoff);
+    }
+    const calls = expressions("Call");
+    assert.equal(calls.length, 2);
+    for (const call of calls) {
+        const line = call.kind.value.inputs[0];
+        assert.equal(line.save, null);
+        assert.equal(line.sourceUnchanged, true);
+    }
+}
+
 export function readInputs(api) {
+    argumentNames(api);
+    arrayReads(api);
     stableSources(api);
     lastRead(api);
     const choose = code => selection(api, { library: true, source: tag + code }, "run");
@@ -147,7 +192,12 @@ export function inputTransfers(api) {
         ["function run(x: Tag): borrow<int32, x> { return x.code; }", [false]],
         ["function run(x: Tag): boolean { const y: borrow<Tag> = x; return y.code === 1; }", [false]],
         ["function run(x: Tag): boolean { const f = (): boolean => x.code === 0; return f(); }", [false]],
-        ["function run(x: Tag): boolean { return other(x); }", [false]],
+        ["function run(x: Tag): boolean { return other(x); }", [true]],
+        ["function run(x: Tag): boolean { return twice(x); }", [true]],
+        ["function run(x: Tag): boolean { return x.matches(x); }", [true]],
+        ["function run(x: Tag): boolean { return x.forward(x).code === 0; }", [false]],
+        ["function run(x: Tag): boolean { return recurse(x); }", [false]],
+        ["function run(x: Tag, f: (y: Tag) => boolean): boolean { return f(x); }", [false, false]],
         ["function run(x: Box): Tag { return x.tag; }", [false]],
         ["function run(x: Box): int32 { return x.tag.code; }", [true]],
         ["function run(x: Ref, y: Ref): boolean { return x === y; }", [false, false]],
@@ -160,6 +210,8 @@ export function inputTransfers(api) {
             class Box { tag: Tag; constructor() { this.tag = new Tag(0); } }
             @reference class Ref {}
             function other(x: Tag): boolean { return x.code === 1; }
+            function twice(x: Tag): boolean { return other(x) && other(x); }
+            function recurse(x: Tag): boolean { return other(x) || recurse(x); }
             export ${code}
         `;
         const selected = selection(api, { library: true, source }, "run");
