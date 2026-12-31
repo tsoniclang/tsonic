@@ -68,10 +68,11 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
     ) {
         return;
     }
+    const explicitEnd = home.explicitEnd;
     const object = frame.local(id);
     const some = loosely(frame, id, null);
     const row = frame.link.tree.expressions.at(object);
-    if (home.explicitEnd && !(some && is<Receiver>(row))) {
+    if (explicitEnd && !(some && is<Receiver>(row))) {
         return;
     }
     if (!(is<Reference>(row) || (some && is<Receiver>(row))) || !movable(frame.link.tree, object)) {

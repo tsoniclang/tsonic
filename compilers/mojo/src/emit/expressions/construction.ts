@@ -155,7 +155,11 @@ function leaves(reading: Reading, id: ExpressionRef): boolean {
     if (is<Construct<Use>>(kind)) {
         for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
             const part = rowAt(kind.parts, i);
-            const source = is<Initializer<Use>>(part) ? part.value.expression : part.source.expression;
+            const source = is<Initializer<Use>>(part)
+                ? part.value.expression
+                : is<FieldGroup<Use>>(part)
+                  ? part.source.expression
+                  : part.source.expression;
             if (leaves(reading, source)) {
                 return true;
             }
