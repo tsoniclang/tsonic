@@ -711,6 +711,11 @@ test("a field read on only one arm still ends once at the common exit", () => {
                 this.ticket = move(ticket);
             }
             bump(this: mut<Holder>): void { this.source += 1; }
+            follow(this: mut<Holder>, mode: int32): boolean {
+                this.bump();
+                if (mode < 0) throw new Error("before branch");
+                return mode > 0;
+            }
         }
         export function run(read: boolean): int32 {
             let closes: int32 = 0;
@@ -725,6 +730,30 @@ test("a field read on only one arm still ends once at the common exit", () => {
                 }
             }
             return 100 * closes + 10 * source + seen;
+        }
+        export function checked(mode: int32): int32 {
+            let closes: int32 = 0;
+            let source: int32 = 0;
+            let seen: int32 = 0;
+            try {
+                let holder = new Holder(source, new Ticket(closes));
+                if (holder.follow(mode)) {
+                    source += 1;
+                    seen = holder.ticket.tag;
+                }
+            } catch (e) {
+                seen = closes * 3;
+            }
+            return 100 * closes + 10 * source + seen;
         }`);
-    checkClient(project, "assert_eq!(library::run(false), 110); assert_eq!(library::run(true), 127);");
+    checkClient(
+        project,
+        `
+        assert_eq!(library::run(false), 110);
+        assert_eq!(library::run(true), 127);
+        assert_eq!(library::checked(-1), 113);
+        assert_eq!(library::checked(0), 110);
+        assert_eq!(library::checked(1), 127);
+    `,
+    );
 });
