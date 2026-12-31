@@ -3,6 +3,7 @@
  * Excludes: Operation ids, a second call graph or target-specific control recovery
  */
 
+import type { Suggestion } from "./suggestions.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
@@ -419,6 +420,10 @@ export class ExpressionSite {
 
 /** [lld] One selected evaluation with its result and owned phases. */
 export class Expression {
+    /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
+    readonly suggestion: string;
+    /** [lld] Start numbering only when names actually conflict. */
+    readonly firstSuffix: uint32;
     /** [lld] Original location even after substitution. */
     readonly site: SourceSite;
     /** [lld] Closed result type. */
@@ -444,6 +449,7 @@ export class Expression {
 
     constructor(
         source: owned<ExpressionSite>,
+        preferred: Suggestion,
         kernel: owned<Forward | Submissions | null>,
         deviceLayout: uint32 | null,
         kind: owned<ExpressionKind<Use, Invocation, Suspension>>,
@@ -683,6 +689,10 @@ export class DeclarationSite implements ImplicitlyCopyable {
 
 /** [lld] A named or generated value shared by its uses. */
 export class Binding {
+    /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
+    readonly suggestion: string;
+    /** [lld] Start numbering only when names actually conflict. */
+    readonly firstSuffix: uint32;
     /** [lld] Declaration or requesting site. */
     readonly site: SourceSite;
     /** [lld] Declaring child when one exists. */
@@ -707,7 +717,14 @@ export class Binding {
      */
     readonly supplier: DeviceSupplier | null;
 
-    constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
+    constructor(
+        source: DeclarationSite,
+        preferred: Suggestion,
+        type: TypeId,
+        mode: PassingMode,
+        mutable: boolean,
+        storage: owned<Storage>,
+    ) {
         design();
     }
 }

@@ -59,6 +59,15 @@ import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
+/** [lld] An authored name for a closed structural type, with its declaration for file placement. */
+export class AliasName implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly declaration: DeclarationId;
+    constructor(type: TypeId, declaration: DeclarationId) {
+        design();
+    }
+}
+
 export class ProgramRows {
     plainJob: InstanceId | null;
     freshJob: InstanceId | null;
@@ -84,6 +93,8 @@ export class ProgramRows {
     inputs: Arena<Input>;
     entries: Arena<Entry>;
     aliases: Arena<ExportedAlias>;
+    /** [lld] Naming candidates only. These confer no public visibility. */
+    aliasNames: Arena<AliasName>;
     pool: Pool<ProgramPool>;
     descriptions: Descriptions;
 
