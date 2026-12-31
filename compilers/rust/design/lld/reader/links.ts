@@ -6,6 +6,11 @@
 import { design } from "../design.js";
 import type { Form } from "./signatures";
 
+/** [lld] Match a standard library by both its package name and reserved inspection identity, including the separator before the digest. */
+export function standardInstance(instance: string, name: string): boolean {
+    design();
+}
+
 export class Fact {
     readonly subject: string;
     readonly position: uint32;

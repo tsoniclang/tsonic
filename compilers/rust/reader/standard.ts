@@ -2,7 +2,7 @@ import { implementsTrait } from "./addresses";
 import { Document } from "./document";
 import { Home } from "./homes";
 import { Json } from "./json";
-import { Fact, Item, Library } from "./links";
+import { Fact, Item, Library, standardInstance } from "./links";
 import { scalar } from "./signatures";
 
 // Safe inherent functions returning Self. Checked against expanded std and
@@ -16,7 +16,7 @@ export function ioError(lib: Library, doc: Document, owner: Home): boolean {
     return (
         crate !== null &&
         crate.name === "core" &&
-        lib.instance.startsWith("core#") &&
+        standardInstance(lib.instance, "core") &&
         doc.canonical(doc.json.field(owner.item, "id")) === canonical
     );
 }

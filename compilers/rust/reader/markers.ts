@@ -1,4 +1,4 @@
-import { Item, Library } from "./links";
+import { Item, Library, standardInstance } from "./links";
 
 // Only rustdoc provides the kind of an imported procedural macro. The link
 // carries the public export path, including the dependency's local alias.
@@ -24,7 +24,7 @@ export class Marker {
         let sites: string[] = [];
         this.parameters = [];
         if (!derive) {
-            if (!instance.startsWith("core#") || !attribute(path)) {
+            if (!standardInstance(instance, "core") || !attribute(path)) {
                 throw new Error("Unknown compiler attribute");
             }
             sites.push("function");

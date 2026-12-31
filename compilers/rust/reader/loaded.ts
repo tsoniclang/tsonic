@@ -9,9 +9,9 @@ export class Origin {
         const source = this.identity + "#" + content;
         const crate = this.crate;
         if (crate === null) {
-            return "project@" + source;
+            return "native@" + source;
         }
-        return this.identity === crate.name ? source : crate.name + "@" + source;
+        return crate.name + "@" + source;
     }
 
     /** The identity of the package for Cargo. */

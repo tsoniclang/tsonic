@@ -1,5 +1,9 @@
 import type { Form } from "./signatures";
 
+export function standardInstance(instance: string, name: string): boolean {
+    return instance.startsWith(name + "@" + name + "#");
+}
+
 export class Fact {
     readonly subject: string;
     readonly position: uint32;
@@ -204,7 +208,7 @@ export class Item {
     // Only concrete std file operations over borrowed data. In particular
     // an unclosed AsRef implementation could call back into the program.
     private closedFileOperation(): boolean {
-        if (!this.id.startsWith("std#") || !this.path.startsWith("std::fs::")) {
+        if (!standardInstance(this.id, "std") || !this.path.startsWith("std::fs::")) {
             return false;
         }
         if (this.link.unsafe || this.link.waits || this.link.receiver || this.link.parameters.len() !== 0) {

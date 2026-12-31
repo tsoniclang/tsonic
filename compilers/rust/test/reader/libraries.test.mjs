@@ -308,7 +308,7 @@ function packageNames(): void {
     }
     const system = new Origin("core", new Crate("core", "1.98.1", "sum"), "");
     const native = new Origin("path+file:///one/app", null, "/one");
-    if (system.instance("doc") !== "core#doc" || native.instance("doc") !== "project@path+file:///one/app#doc") {
+    if (system.instance("doc") !== "core@core#doc" || native.instance("doc") !== "native@path+file:///one/app#doc") {
         throw new Error("wrong standard or application identity");
     }
 }

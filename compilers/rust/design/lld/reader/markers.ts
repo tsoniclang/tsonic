@@ -1,4 +1,5 @@
 /** [lld]
+ * Recognize the standard library by its complete reserved package and inspection prefix.
  * Owns: Inspection of selected native packages for markers.
  * Excludes: Visiting executable bodies.
  */
