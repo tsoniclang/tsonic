@@ -143,10 +143,12 @@ export function checkConstructorOrigins(check, accepted) {
             }
             export function take(items: mut<Pair[]>): origins<Read, never> {
                 let item = items.remove(0);
-                return move(item.fixed);
+                const answer = move(item.fixed);
+                item.fixed = () => "restored";
+                return move(answer);
             }`;
         source(text);
-        source(text.replace("move(item.fixed)", "move(item.other)"), "ORIGIN02");
+        source(text.replaceAll("item.fixed", "item.other"), "ORIGIN02");
     });
 
     test("empty origins also apply to a loan in a closed type argument", () => {
