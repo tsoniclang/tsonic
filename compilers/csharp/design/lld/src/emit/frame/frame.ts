@@ -14,6 +14,7 @@ import type { Layout } from "../../layout/layout.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 
+// For the load of a concrete borrowed field use its cell payload. Clear the physical representation marker when projecting the value.
 /** [lld] The store that is written now, and what already belongs to its place. */
 export class Growing implements ImplicitlyCopyable {
     readonly store: StatementRef;

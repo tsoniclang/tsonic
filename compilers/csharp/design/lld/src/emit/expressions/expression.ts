@@ -29,6 +29,7 @@ import type {
 import type { Forward, Invocation } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 
+// Select the representation of a field using its owner and position on both projection and initialization.
 /** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. For a conditional operation, keep its result before a nonempty normal join. The arm writer has already made the predicate decision. Preserve by reference when required. */
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     design();

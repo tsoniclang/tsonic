@@ -4,6 +4,7 @@ import type { Source } from "../frame/source.js";
 import type { Location, Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 
+// At a stored-loan boundary expose an existing whole field cell as a normal descriptor. Reborrow the cell directly, without a projection object.
 /** [lld] Choose the original local or backing, then call projection once per component of the saved path. SelectOnly never reads the occupant. Carry the root binding or module constant type along the selected path. Each component supplies the type for the following projection. */
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     design();

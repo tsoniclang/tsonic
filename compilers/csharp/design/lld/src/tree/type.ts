@@ -47,6 +47,8 @@ export class Type implements ImplicitlyCopyable {
     foreignValue: boolean;
     indirect: boolean;
     separate: boolean;
+    /** [lld] A field with a concrete cell. Its address flag distinguishes a retained loan from an owned payload. */
+    cell: boolean;
     address: boolean;
     refReturn: string;
     wideInteger(): boolean {

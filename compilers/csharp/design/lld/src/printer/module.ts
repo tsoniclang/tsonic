@@ -21,6 +21,7 @@ export class Part {
     }
 }
 
+// In a constructor allocate the cells of owned fields once before the first initializer. A borrowed field receives its source cell when installed.
 /** [lld] Emit a capture environment as an internal nested partial struct of M0 so methods on receiver structs can construct it. */
 export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean): Part[] {
     design();

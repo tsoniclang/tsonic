@@ -3,6 +3,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { SelectedBody, Storage } from "@program/targets/control/bodies";
 import { design } from "../../design.js";
 import type { ResultBinding } from "@types/rows/origins";
+import type { Shapes } from "./size.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
@@ -41,5 +42,10 @@ export function storedInput(body: SelectedBody, id: BindingRef, type: Type): boo
 
 /** [lld] Test whether Signature.homes names this original input. Its independent owned home is initialized once by the body. */
 export function copiedInput(body: SelectedBody, input: uint32): boolean {
+    design();
+}
+
+/** [lld] Choose cell fields from shared suppliers. Require at least one whole source, no unknown or projected sources, the same closed payload and a stable cell for each. Only then reserve the source fields. */
+export function loanCells(shapes: Shapes): Set<uint32> {
     design();
 }

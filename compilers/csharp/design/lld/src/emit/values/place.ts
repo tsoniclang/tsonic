@@ -5,7 +5,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { SharedField } from "@core/bodies/expressions";
 import type { Component } from "@program/targets/control/events";
 
-/** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. The caller owns path order and backing. Use fieldAt and fieldStorage from the actual containing type. A following dereference of a stored field must project .Value, including on a retained path. */
+/** [lld] Append one native member, selected arm, dereference or already checked index to the prepared receiver. The caller owns path order and backing. Use fieldAt and fieldStorage from the actual containing type. A following dereference of a stored field must follow the concrete cell payload or the ordinary loan Value, including on a retained path. */
 export function projection(
     frame: mut<Frame>,
     source: Source,
@@ -32,6 +32,7 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
 }
 
 /** [lld] The stored loan of a place without a captured variable (HLD 03, "The place of a loan"). Follow field accesses and marked projection steps to their owner using the receiver type and index operand. Do not parse text. Return the owner's own loan for its whole place, Loan.Field for a part of a loan, Loan.From for a part behind a handle and Loan.Index where one index is not a constant. Return null for a choice, a second index or an owner that is a plain value. */
+/** [lld] A whole cell field passes its existing cell to Loan.Of. Preserve ordinary static projections for all other parts. */
 export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     design();
 }
