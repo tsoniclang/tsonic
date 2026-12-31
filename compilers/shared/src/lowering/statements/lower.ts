@@ -163,7 +163,7 @@ function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Predic
     if (frame.stopped()) {
         return null;
     }
-    let test: Operand | null = null;
+    let test: Operand | null;
     let take: Point | null = null;
     if (value !== null && rows.known.test(rows.expressions, id) === null) {
         const result = frame.builder.temporary(row.type, scope);
@@ -583,7 +583,7 @@ function abandoned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Ret
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
     let staged: Point | null = null;
-    let result: SlotId | null = null;
+    let result: SlotId | null;
     frame.beginExpression();
     if (action.value === null) {
         result = frame.returning();

@@ -87,8 +87,8 @@ export class ChoiceSite implements ImplicitlyCopyable {
     private mismatch(context: Context, left: TypeId, right: TypeId, reports: mut<Reports>): null {
         const syntax = context.bindings.syntax();
         const data = syntax.production(this.node);
-        let first = this.node;
-        let second = this.node;
+        let first: NodeId;
+        let second: NodeId;
         if (is<Binary>(data)) {
             first = data.left.of(this.node);
             second = data.right.of(this.node);

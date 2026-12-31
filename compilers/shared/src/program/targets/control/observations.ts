@@ -933,7 +933,7 @@ export class Observations {
         }
         const take = child.take;
         const parent = take.node;
-        let retained = false;
+        let retained: boolean;
         let traversal = false;
         const tree = this.code.body.structure();
         if (is<StatementRef>(parent)) {

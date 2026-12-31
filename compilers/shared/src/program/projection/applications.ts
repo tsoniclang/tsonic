@@ -432,7 +432,7 @@ export class Methods implements Projection {
         const predicate = this.headers.editTypes().predicate(new Claim(contract));
         const member = this.bindings.definition(target.requirement);
         const question = new Question(receiver, predicate, noArguments, member);
-        let chosen = member;
+        let chosen: NodeId;
         let specialization = noArguments;
         if (this.headers.types().constructorArity(receiver) !== 0) {
             const parameter = this.headers.types().variable(target.owner);

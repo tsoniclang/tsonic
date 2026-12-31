@@ -381,7 +381,7 @@ class Spine {
         } else if (context.asked && context.bindings.checkInput(node) && !is<TypeApplication>(data)) {
             const source = context.bindings.sourceType(node);
             const constant = context.bindings.inputSource(node);
-            let term: TypeId | null = null;
+            let term: TypeId | null;
             if (is<TypeBinder>(source)) {
                 term = context.headers.typeAt(source.declaration.site);
             } else if (is<ConstantValue>(constant)) {

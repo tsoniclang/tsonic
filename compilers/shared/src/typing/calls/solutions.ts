@@ -197,7 +197,7 @@ export class Solution {
                 return false;
             }
             const node = this.invocation.argument(context.bindings, i);
-            let given: TypeId | NodeId = node;
+            let given: TypeId | NodeId;
             if (is<ArrowSite>(operand)) {
                 given = operand.arrow;
             } else {
@@ -520,7 +520,7 @@ export class Solution {
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const operand = this.operand(i);
             const input = this.invocation.place(context, target, i);
-            let id: ExpressionId | null = null;
+            let id: ExpressionId | null;
             if (is<ArrowSite>(operand)) {
                 id = operand.check(context, rows, input.type, reports);
             } else if (is<WrittenNumber>(operand)) {
