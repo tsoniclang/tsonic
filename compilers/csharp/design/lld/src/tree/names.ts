@@ -24,7 +24,7 @@ export class Imports {
     spelling(type: string): string {
         design();
     }
-    /** [lld] Place the runtime outside the namespace and sort program imports inside it. Qualify a hidden root at the directive. */
+    /** [lld] Place the runtime outside the namespace and sort program imports inside it. Qualify a root hidden by any enclosing program or runtime namespace at the directive. */
     header(space: string, runtime: boolean): string {
         design();
     }

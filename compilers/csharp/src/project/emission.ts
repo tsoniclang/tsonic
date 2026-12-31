@@ -582,6 +582,9 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
     let indices = new Map<string, uint32>();
     let hosts = new Map<string, Set<string>>();
     let scopes = new Map<string, Set<string>>();
+    declareIn(scopes, "Tsonic", "Runtime");
+    declareIn(scopes, "Tsonic", "Platform");
+    declareIn(scopes, "Tsonic", "Native");
     for (const item of types) {
         indices.set(item.type.keyword, item.id);
     }

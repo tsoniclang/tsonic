@@ -577,3 +577,8 @@ argument words on each closed product. Keep real source renames.
 A lexical routine follows the method that encloses it, recursively.
 When an instance member moves into its product file, follow its local
 function declarations and collect their imports in that file as well.
+
+Namespace lookup for program imports includes sibling namespaces of
+the emitted runtime and native libraries. Reserve their roots under
+Tsonic as well as those declared by the program. Qualify a directive
+from the global namespace when a nearer sibling would capture it.
