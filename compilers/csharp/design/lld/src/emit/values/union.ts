@@ -27,13 +27,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
 }
 
 /** [lld] Bind a fixed, confined read of an addressable union directly to the verified local of identical layout. Return false without changing storage when the local requires a descriptor. */
-export function bindUnionLocal(
-    frame: mut<Frame>,
-    source: Source,
-    use: Use,
-    value: uint32,
-    local: BindingRef,
-): boolean {
+export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, value: uint32, local: BindingRef): boolean {
     design();
 }
 
