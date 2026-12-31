@@ -7,11 +7,11 @@ import ts from "typescript";
 import { described, installedSources } from "../../build/first-command.mjs";
 import { accepted, collect } from "../../build/project.mjs";
 
-export function collectUses(root, clients) {
+export function collectUses(root, clients, ...dependencies) {
     const frontend = resolve(process.env.TSONIC_ROOT ?? resolve(import.meta.dirname, "../../../shared"));
     // The timeout covers all clients. Checking 300 complete node: programs took 499.8 s under load.
     return JSON.parse(
-        execFileSync(process.execPath, [fileURLToPath(import.meta.url), root, frontend], {
+        execFileSync(process.execPath, [fileURLToPath(import.meta.url), root, frontend, ...dependencies], {
             cwd: resolve(import.meta.dirname, "../.."),
             input: JSON.stringify(clients),
             encoding: "utf8",
@@ -103,7 +103,7 @@ function hiddenInputs(folder, internal = []) {
     return hidden;
 }
 
-async function uses(root, clients, frontend) {
+async function uses(root, clients, frontend, dependencies) {
     const { compileClient } = await import(pathToFileURL(resolve(frontend, "bootstrap/client.mjs")));
     const { target } = await import("../../build/target.mjs");
     const api = await compileClient("src/index.ts", {
@@ -113,7 +113,12 @@ async function uses(root, clients, frontend) {
     const slots = api.javaScriptSlots();
     const { name, internal } = JSON.parse(readFileSync(join(root, "tsonic.json"), "utf8"));
     const hidden = hiddenInputs(join(root, "src"), internal);
-    const { source, library, requests } = installedSources(new Map([[name, root]]));
+    const packages = new Map([[name, root]]);
+    for (const path of dependencies) {
+        const dependency = JSON.parse(readFileSync(join(path, "tsonic.json"), "utf8"));
+        packages.set(dependency.name, path);
+    }
+    const { source, library, requests } = installedSources(packages);
     const others = (project, rows) => described(api, project, requests(rows));
     const found = new Map();
     for (const text of clients) {
@@ -135,5 +140,5 @@ async function uses(root, clients, frontend) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const clients = JSON.parse(readFileSync(0, "utf8"));
-    process.stdout.write(JSON.stringify(await uses(process.argv[2], clients, process.argv[3])));
+    process.stdout.write(JSON.stringify(await uses(process.argv[2], clients, process.argv[3], process.argv.slice(4))));
 }

@@ -222,10 +222,11 @@ async function check(name, folder, endpoint) {
 }
 
 mkdirSync(join(provider, ".temp"), { recursive: true });
+const globals = resolve(root, "../../js/js");
 const work = mkdtempSync(join(provider, ".temp/run-")),
     failed = [];
 if (!driver) {
-    installJavaScript(work, root, resolve(root, "../../js/js"));
+    installJavaScript(work, root, globals);
 }
 let next = 0;
 async function worker() {
@@ -259,5 +260,5 @@ if (clients && process.exitCode === 0) {
     const reader = resolve(process.env.TSONIC_USES ?? join(root, "../../../../compilers/js/test/support/uses.mjs"));
     const { collectUses } = await import(pathToFileURL(reader));
     const { checkUses } = await import("../architecture/api/scope.mjs");
-    checkUses(collectUses(root, clients));
+    checkUses(collectUses(root, clients, globals));
 }

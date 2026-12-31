@@ -413,4 +413,7 @@ client. Supply `javaScriptSlots()` from this build to `collect` for each
 application. Resolve the selected frontend before changing the working
 directory to the JavaScript package. Keep a single set of declaration
 identities for both the reader and the application checker. Pass the checked
-assembly’s `program` to `clientUses`.
+assembly’s `program` to `clientUses`. Register the tested library and
+each additional root by the name in its `tsonic.json`. Use the same roots
+as the application runner, including the globals library for Node cases.
+Keep only the tested library’s own declarations in its comparison.

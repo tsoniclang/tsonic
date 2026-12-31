@@ -6,7 +6,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { application, markedSource, moduleSource, sdkTargets } from "../support/project.mjs";
 
-const source = `import { pooled, spawn } from "common:threads";
+const source = `import { pooled, spawn, scope, slot, executor } from "common:threads";
+import { Atomic } from "common:atomic";
 import { once } from "lang:ownership";
 import { ThreadBound, Send } from "lang:capabilities";
 
@@ -38,6 +39,16 @@ function inspect(shape: owned<Shape & Send>): int32 { return shape.area(); }
 function nothing(): void {}
 export async function main(): Task<void> {
     preparation();
+    const count = new Atomic<uint32>(0);
+    const local = slot<uint32>(executor, (): uint32 => 7);
+    scope(group => {
+        group.spawn((): void => { count.fetchAdd(1); });
+        group.spawn((): void => {
+            const other = slot<uint32>(executor, (): uint32 => 1);
+            count.fetchAdd(other.value);
+        });
+    });
+    if (count.load() !== 2 || local.value !== 7) throw new Error("scoped workers");
     const worker = spawn<int32>(() => 21);
     const answer = move(worker).join();
     if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");

@@ -1,3 +1,4 @@
+import { workerCaller } from "./runtime/executor.js";
 import { Type } from "../tree/type.js";
 import { returned, converted } from "./native.js";
 import { DelegateCall, Transport } from "../tree/binding.js";
@@ -136,7 +137,7 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
         }
         if (jobs.contains(row.id)) {
             const method = row.slot === null ? `D${row.id}` : `I${row.id}_0`;
-            const caller = row.executor.isEmpty() ? "" : "null!, ";
+            const caller = workerCaller(!row.executor.isEmpty());
             groups.push([
                 `    private sealed class Job${row.id}(global::Tsonic.Runtime.Binding value) {`,
                 `        internal void Invoke() => ${method}(${caller}value);`,

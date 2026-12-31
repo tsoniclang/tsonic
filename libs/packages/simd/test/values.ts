@@ -81,6 +81,15 @@ function edges(): void {
     if (high.multiplyAdd(high, high).get(0) !== -2147483648) {
         throw new Error("integer wrap");
     }
+    const bytes = new Vector<uint8, 2>([200, 100]);
+    const twice = new Vector<uint8, 2>(2);
+    if ((bytes * twice).get(0) !== 144 || bytes.sum() !== 44 || bytes.dot(twice) !== 88) {
+        throw new Error("narrow product and reduction");
+    }
+    const highByte = new Vector<int8, 1>(127);
+    if ((highByte + new Vector<int8, 1>(1)).get(0) !== -128) {
+        throw new Error("signed lane addition");
+    }
     const order = new Vector<float32, 4>([16777216, 1, -16777216, 1]);
     if (order.sum() !== 1 || order.dot(new Vector<float32, 4>(1)) !== 1) {
         throw new Error("order");
