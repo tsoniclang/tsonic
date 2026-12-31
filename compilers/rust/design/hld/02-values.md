@@ -131,21 +131,22 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
 
 **Absence.** Use the unique optional payload from the writer interface for `Option<T>`. Preserve each level of absence. Rust selects any niche.
 
-**Other unions.** Use an enum with one case per closed non-null alternative. Wrap it once in Option if absence remains. `A | B` and `A | B | null` have one enum and one loan enum, because `pop` of a list of `A | B` gives `Option` of the element itself. `Types.withoutAbsence` gives the type whose number names them. If the program has only the union with null, its own number does. The enum is written once, for the type that the program reaches first. Its release group, its executor and whether its release can fail are those of either type. Use one name allocation for the public type and all needed companion forms. The next loan enum illustrates private erasure. A public Rust borrower uses lifetimes and private fields as in part 3.
+**Other unions.** Use an enum with one case per closed non-null alternative. Wrap it once in Option if absence remains. `A | B` and `A | B | null` have one enum and one loan enum, because `pop` of a list of `A | B` gives `Option` of the element itself. `Types.withoutAbsence` gives the common key for one name allocation. Prefer an authored alias for that key, then one on the selected nullable form. An anonymous choice takes the names of its alternatives. The enum is written once, for the type that the program reaches first. Its release group, its executor and whether its release can fail are those of either type. Use one name allocation for the public type and all needed companion forms. The next loan enum illustrates private erasure. A public Rust borrower uses lifetimes and private fields as in part 3.
 
     type Item = Circle | string | int32;
 
-    pub enum Union_1 {
-        Nominal_c26b02cc(Circle), Int32_1adaaabc(i32), String_1027a409(Text)
+    pub enum Item {
+        Circle(Circle), Int32(i32), String(Text)
     }
     #[derive(Clone, Copy)]
-    pub enum Union_1_Loan<'a> {
-        Nominal_c26b02cc(&'a Circle), Int32_1adaaabc(i32), String_1027a409(&'a Text)
+    pub enum ItemLoan<'a> {
+        Circle(&'a Circle), Int32(i32), String(&'a Text)
     }
 
-- `A | B | null` uses `Option<Union_1>`. A niche is an optimization. ABI and correctness do not depend on its presence.
-- Name each arm by its part in the manifest. Use the type kind, an underscore and the writer interface’s closed code, including any extension. Use this spelling for the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
-- **A test** is `matches!(x, Union_1::Int32_1adaaabc(_))` or `is_some`. A test of several arms joins their patterns with `|`.
+- `A | B | null` uses `Option<Item>`. A niche is an optimization. ABI and correctness do not depend on its presence.
+- Apply Rust type style to the chosen class, interface, record, enum and case stems before comparing names. With `styleNames` off keep authored spellings. Native link names and source data stay unchanged. When spelling alone causes a collision, reserve the declaration already written in Rust style first and use a source path word for a competing local name.
+- Allocate each case once in its enum, from its type or primitive label. Distinguish repeated names by closed arguments and then the defining module. Use this spelling for the manifest, the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
+- **A test** is `matches!(x, Item::Int32(_))` or `is_some`. A test of several arms joins their patterns with `|`.
 - At a single branch use `if let` for the selected discriminant or variant when the writer interface grants the test at its use. A temporary predicate store may disappear only with its own placement grant and a single whole filler. Keep a raw access inside its existing boundary. An independent later projection still uses its checked place, including any intervening change. An ordered chain uses one `match` as before.
 - A place below an arm is reached by one pattern that ends at the requested field. The scrutinee is the place of the whole union, not a loan of it. So a loan of one field leaves its neighbours free, and a field that several members have is one pattern with alternatives:
 
@@ -171,7 +172,7 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
   Shared accepts it. Rust has no safe form of it with patterns: `x` needs a changing loan in the match, and `s` then keeps that loan alive at the read of the union.
 - The value that a constructor has completed on one way and not on another stands in an `Option` beside its parts. A use of one field takes a pattern into it, `match value { Some(Pair { a: ref mut part, .. }) => part, None => … }`, and lends the slot as little as a union.
 - Use a pattern at the place. Combine a proved conversion into a Rust match only if the order and access stay identical. Missing alternatives in the native match must be excluded by the checked proof. Use a safe invariant failure for an impossible arm. Do not introduce unsafe unreachable code to satisfy exhaustiveness.
-- `Widen` from a payload can be `Union_2::Int32_1adaaabc(x)`. A conversion between enums remaps each checked arm. From `A | B` to `A | B | null` it is `Some(x)`. Share one conversion only for identical source and target representation, access and admitted alternatives.
+- `Widen` from a payload can be `Item::Int32(x)`. A conversion between enums remaps each checked arm. From `A | B` to `A | B | null` it is `Some(x)`. Share one conversion only for identical source and target representation, access and admitted alternatives.
 - **An input that waits** for a later input of its call is held. The read of a union has no pointer form, so the held value is the address of its place, and the view of the arm follows at the handoff. A built-in operation converts the item it stores to the type of the storage, by the one rule `storedInput`. The result of a conditional has the form in which its arms were delivered.
 - **From a value that is only `null`** a union needs nothing. What gave it still runs: it is a statement of its own at its place, and the union is `None`.
 

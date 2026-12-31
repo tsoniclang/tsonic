@@ -10,7 +10,7 @@ import type { Program } from "@program/rows/program";
 import { type TypeId, readPassing } from "@types/rows/type-rows";
 import { kindCallable, kindInterface } from "@types/domains/domains";
 import { concat } from "../../platform/format.js";
-import { absence, loanPath, nullable, partName, tagged, unionPath } from "../../layout/union.js";
+import { absence, nullable, tagged } from "../../layout/union.js";
 import {
     Builtin,
     Common,
@@ -30,9 +30,9 @@ import type { PackedPlacement } from "@core/storage/packed";
 import { is } from "@platform/core";
 
 export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
-    const path = loan ? loanPath(forms.program, union) : unionPath(forms.program, union);
+    const path = forms.layout.structs.unions.path(forms.program, union, loan);
     tree.usage.name(path);
-    return concat(concat(path, "::"), partName(forms.program, forms.layout.selection.facts.names, arm));
+    return concat(concat(path, "::"), forms.layout.structs.unions.variant(forms.program, union, arm));
 }
 
 export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, value: Id<Expression>): Id<Expression> {

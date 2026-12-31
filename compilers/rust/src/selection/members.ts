@@ -8,12 +8,13 @@ import type { Selection } from "@program/targets/control/select";
 import { StructNames } from "../layout/class.js";
 import { environmentName } from "../layout/environment.js";
 import type { TypeNames } from "@program/types/public-names";
-import { loanName, unionName } from "../layout/union.js";
+import { absence, tagged, type UnionNames } from "../layout/union.js";
 import { AsyncSequence, ConstructorBody, type Form, Host, SequenceBody } from "@program/targets/control/bodies";
 import type { Selected } from "./exports.js";
-import { kindCallable, kindInterface, kindRecord, kindUnion } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindRecord, labelOf } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { findUnits } from "@platform/strings";
+import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
+import { appendScalar, appendText, createText, finishText } from "@platform/unicode";
 import { ConstantNames, ItemNames, RoutineNames } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
@@ -36,6 +37,121 @@ function moduleOf(output: Selected, modules: OutputModules, type: TypeId): strin
     return home === null ? "tsonic_types" : modules.name(home);
 }
 
+function payloadWord(program: Program, stems: TypeNames, arm: TypeId, closed: boolean): string {
+    const kind = program.types.kind(arm);
+    if (stems.home(arm) === null && !kind.same(kindRecord) && !program.types.applied(arm)) {
+        return labelOf(kind);
+    }
+    return closed ? stems.type(arm) : stems.plainType(arm);
+}
+
+// A module is needed only for homonyms in the same enum or in the shared types file.
+function fromFile(stems: TypeNames, id: TypeId, name: string): string {
+    const home = stems.home(id);
+    if (home === null) {
+        return name;
+    }
+    const path = stems.path(home);
+    let start: uint32 = 0;
+    for (;;) {
+        const slash = findUnits(path, "/", start);
+        if (slash === null) {
+            break;
+        }
+        start = slash + 1;
+    }
+    let text = createText();
+    const first = scalarAt(path, start);
+    if (first !== null && first >= 97 && first <= 122) {
+        appendScalar(text, first - 32);
+        start += 1;
+    }
+    appendText(text, sliceUnits(path, start, unitLength(path)) ?? "");
+    appendText(text, name);
+    return finishText(text);
+}
+
+function unionWord(program: Program, stems: TypeNames, type: TypeId): string {
+    const root = program.types.withoutAbsence(type);
+    if (stems.home(root) !== null) {
+        return stems.plainType(root);
+    }
+    if (stems.home(type) !== null) {
+        return stems.plainType(type);
+    }
+    let text = createText();
+    let first = true;
+    for (let i: uint32 = 0; i < program.types.memberCount(root); i += 1) {
+        const arm = program.types.member(root, i);
+        if (!absence(program, arm)) {
+            if (!first) {
+                appendText(text, "Or");
+            }
+            appendText(text, payloadWord(program, stems, arm, false));
+            first = false;
+        }
+    }
+    return finishText(text);
+}
+
+function caseNames(program: Program, stems: TypeNames, root: TypeId, output: mut<UnionNames>): void {
+    let words = new RustNames();
+    const count = program.types.memberCount(root);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const arm = program.types.member(root, i);
+        if (!absence(program, arm)) {
+            words.reserve("plain", payloadWord(program, stems, arm, false));
+            words.reserve("closed", payloadWord(program, stems, arm, true));
+        }
+    }
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const arm = program.types.member(root, i);
+            if (absence(program, arm)) {
+                continue;
+            }
+            const short = payloadWord(program, stems, arm, false);
+            const full = words.repeated("plain", short) ? payloadWord(program, stems, arm, true) : short;
+            const name = words.repeated("closed", full) ? fromFile(stems, arm, full) : full;
+            if (pass === 0) {
+                words.reserve("", name);
+            } else {
+                output.add(root, arm, words.claim("", name));
+            }
+        }
+    }
+}
+
+function nameUnions(program: Program, selected: Selected, words: mut<RustNames>, output: mut<UnionNames>): void {
+    const stems: borrow<TypeNames> = selected.selection.facts.names;
+    const scope = "tsonic_types";
+    for (let pass: uint32 = 0; pass < 3; pass += 1) {
+        for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
+            const type = selected.structs.types.at(i);
+            if (!tagged(program, type)) {
+                continue;
+            }
+            const root = program.types.withoutAbsence(type);
+            const short = unionWord(program, stems, type);
+            if (pass === 0) {
+                words.reserve("union", short);
+                continue;
+            }
+            const source = stems.home(root) === null ? type : root;
+            const name = words.repeated("union", short) ? fromFile(stems, source, short) : short;
+            const loan = concat(name, "Loan");
+            if (pass === 1) {
+                reserveType(words, scope, name);
+                reserveType(words, scope, loan);
+            } else {
+                const value = words.claim(scope, name);
+                output.define(root, value, words.claim(scope, loan));
+                caseNames(program, stems, root, output);
+            }
+        }
+    }
+}
+
 export function structNames(program: Program, selected: Selected | null, modules: OutputModules | null): StructNames {
     let words = new RustNames();
     const count = program.types.count();
@@ -52,9 +168,6 @@ export function structNames(program: Program, selected: Selected | null, modules
         const kind = program.types.kind(type);
         if (kind.same(kindCallable)) {
             words.occupy("tsonic_types", arrowName(type));
-        } else if (kind.same(kindUnion)) {
-            words.occupy("tsonic_types", unionName(program, type));
-            words.occupy("tsonic_types", loanName(program, type));
         }
     }
     if (selected === null || modules === null) {
@@ -100,6 +213,7 @@ export function structNames(program: Program, selected: Selected | null, modules
             }
         }
     }
+    nameUnions(program, selected, words, names.unions);
     return move(names);
 }
 

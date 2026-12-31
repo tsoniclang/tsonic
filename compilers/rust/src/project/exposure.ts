@@ -12,7 +12,7 @@ import { kindSequence, kindAsyncSequence, kindCallable } from "@types/domains/do
 import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
 import { concat } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
-import { tagged, unionName, loanPath, partName } from "../layout/union.js";
+import { absence, tagged } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
 import {
     RustNames,
@@ -67,31 +67,38 @@ function projection(program: Program, names: TypeNames, type: TypeId, layout: La
         return new Projection(type, home, source, concat("crate::tsonic_types::", arrowName(type)), "function");
     }
     if (tagged(program, type)) {
-        return new Projection(type, home, source, concat("crate::tsonic_types::", unionName(program, type)), "union");
+        return new Projection(
+            type,
+            home,
+            home === null ? layout.structs.unions.name(program, type, false) : source,
+            layout.structs.unions.path(program, type, false),
+            "union",
+        );
     }
     return new Projection(type, home, source, layout.structs.path(type), "record");
 }
 
-function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustPublicType>): void {
+function parts(program: Program, layout: Layout, names: TypeNames, type: TypeId, item: mut<RustPublicType>): void {
     const fields = program.fieldsOf(type);
     if (program.types.kind(type).same(kindSequence) || program.types.kind(type).same(kindAsyncSequence)) {
-        appendRow(item.parts, partName(program, names, program.types.argument(type, 0)));
+        appendRow(item.parts, names.type(program.types.argument(type, 0)));
     } else if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
             if (!field.restricted) {
-                appendRow(item.parts, concat(field.name, concat(": ", partName(program, names, field.type))));
+                appendRow(item.parts, concat(field.name, concat(": ", names.type(field.type))));
             }
         }
     } else if (tagged(program, type)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-            appendRow(item.parts, partName(program, names, program.types.member(type, i)));
+            const arm = program.types.member(type, i);
+            appendRow(item.parts, absence(program, arm) ? "Null" : layout.structs.unions.variant(program, type, arm));
         }
     } else if (program.types.kind(type).same(kindCallable)) {
         for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
-            appendRow(item.parts, partName(program, names, program.types.parameterType(type, i)));
+            appendRow(item.parts, names.type(program.types.parameterType(type, i)));
         }
-        appendRow(item.parts, concat("result: ", partName(program, names, program.types.resultType(type))));
+        appendRow(item.parts, concat("result: ", names.type(program.types.resultType(type))));
     } else {
         const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
         if (view === null) {
@@ -103,7 +110,7 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
                 item.parts,
                 concat(
                     requirementName(program.requirement(program.requirementAt(type, i)).name),
-                    concat(": ", partName(program, names, signature.result)),
+                    concat(": ", names.type(signature.result)),
                 ),
             );
         }
@@ -220,7 +227,7 @@ export function exposeTypes(
         let item = new RustPublicType(name, row.category, home === null ? "" : home.name);
         item.nativeOwner = nativeOwner(program, row.type);
         item.extended = names.collided(row.type);
-        parts(program, names, row.type, item);
+        parts(program, layout, names, row.type, item);
         for (let j: uint32 = 0; j < counts.at(row.type.position); j += 1) {
             const index = aliases.lookup(row.type.position, j);
             if (index === null) {
@@ -243,9 +250,13 @@ export function exposeTypes(
             );
         }
         if (tagged(program, row.type)) {
-            root.usage.name(loanPath(program, row.type));
+            root.usage.name(layout.structs.unions.path(program, row.type, true));
             root.publicNames.add(
-                new PublicName(loanPath(program, row.type), spellings.helper(row.source, row.home, "_Loan"), null),
+                new PublicName(
+                    layout.structs.unions.path(program, row.type, true),
+                    spellings.helper(row.source, row.home, "Loan"),
+                    null,
+                ),
             );
         }
         appendRow(result, move(item));

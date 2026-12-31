@@ -33,7 +33,7 @@ Start with the selected expression. Emit its children in their required order wi
 | --- | --- | --- |
 | read | `x: &T` | `&place`, `&*p`, `x` if it is such an input itself |
 | read, a number | `x: i32` | the value |
-| read, a union with an arm that is no number | the loan of the union: `x: &V`, `x: Union_1_Loan` ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | the loan, made from the place or passed on |
+| read, a union with an arm that is no number | the loan of the union: `x: &V`, `x: ItemLoan` ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | the loan, made from the place or passed on |
 | read, function or interface | `x: &Function_1`, `x: &dyn Shape` | borrow the owner, no end duty. For mixed deliveries see section 7 |
 | `mut<T>` | `x: &mut T` | `&mut place`, `&mut *p`, `&mut list[i]` after the ordered check |
 | `owned<T>` | `x: T` | `x`, or a new value |
