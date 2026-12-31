@@ -104,8 +104,11 @@ A published field slot identifies a possible location. A sibling may
 have installed a different whole owner. At the enabled end consume the
 intact owner when its slot is occupied, otherwise end the separated
 fields. Use the same failure continuation for either representation.
-On a path taking an enclosing holder with stored references, move out
-and explicitly assign the vacant option. At a split clear the whole
+When a call consumes an enclosing holder with stored references, take
+its value at input evaluation. Keep the call result, including failure,
+and explicitly assign the vacant option after the invocation before
+dispatching that result. An assignment while the old input remains live
+cannot end its loan. At a split clear the whole
 slot on both outcomes of its presence test. This ends the old Rust loan
 before an access to its backing, even if another arm later needs the
 whole slot. Rust cannot infer this from a call through a mutable

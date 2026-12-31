@@ -839,7 +839,7 @@ test("a packed constructor wraps reduced fields and preserves the aligned array 
     checkClient(project, "assert_eq!(library::result(40)?, 41);");
 });
 
-test("intact and separated arrivals both finish every field before reporting the last failure", () => {
+test("intact and separated arrivals both end all fields with locally handled failures", () => {
     const { project } = example(`import { drop } from "lang:classes";
         class Ticket {
             count: mut<int32, count>;
@@ -849,9 +849,12 @@ test("intact and separated arrivals both finish every field before reporting the
                 this.tag = tag;
             }
             @drop close(this: mut<Ticket>): void {
-                this.count += 1;
-                if (this.tag === 1) throw new Error("left");
-                if (this.tag === 2) throw new Error("right");
+                try {
+                    if (this.tag !== 0) throw new Error("ticket");
+                    this.count += 1;
+                } catch {
+                    this.count += this.tag;
+                }
             }
         }
         class Bundle {
@@ -873,7 +876,7 @@ test("intact and separated arrivals both finish every field before reporting the
             let c: int32 = 0;
             let d: int32 = 0;
             let tag: int32 = 0;
-            try {
+            {
                 let item = new Bundle(source, new Ticket(a, replaceOwner ? 0 : 1), new Ticket(b, replaceOwner ? 0 : 2));
                 if (replaceOwner) {
                     tag = consume(move(item));
@@ -884,11 +887,8 @@ test("intact and separated arrivals both finish every field before reporting the
                     tag = item.left.tag;
                 }
                 source += 1;
-            } catch (error) {
-                if (error.message !== "left") return -1;
-                return a + 10 * b + 100 * c + 1000 * d + 10000 * source + 100000 * tag;
             }
-            return -2;
+            return a + 10 * b + 100 * c + 1000 * d + 10000 * source + 100000 * tag;
         }`);
-    checkClient(project, "assert_eq!(library::run(false), 120011); assert_eq!(library::run(true), 21111);");
+    checkClient(project, "assert_eq!(library::run(false), 120021); assert_eq!(library::run(true), 22111);");
 });

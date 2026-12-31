@@ -19,7 +19,7 @@ import type { Program } from "@program/rows/program";
 export class Home {
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
-    /** [lld] A local option carrying stored references needs an explicit vacancy after a conditional move. */
+    /** [lld] A local option carrying stored references needs an explicit vacancy after a consuming call across blocks. */
     readonly guardedLoan: boolean;
 
     /** [lld] Record only native choices. The selected binding retains its own rights. */

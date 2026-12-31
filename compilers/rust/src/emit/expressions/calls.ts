@@ -11,7 +11,15 @@ import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
-import { CopyValue, Deferred, Immediate, Lend, Simultaneous, SavedIndex } from "@program/targets/control/events";
+import {
+    CopyValue,
+    Deferred,
+    Immediate,
+    Lend,
+    MoveValue,
+    Simultaneous,
+    SavedIndex,
+} from "@program/targets/control/events";
 import type { Activation, Suspension, Use, Location } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/control/select";
 import { kindUnion } from "@types/domains/domains";
@@ -44,6 +52,7 @@ import {
 } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
+import { Hold, Store } from "../../tree/statement.js";
 import { ArrowForm } from "../../tree/type.js";
 
 // A union has no pointer form, so its read input still names the place of the
@@ -260,6 +269,63 @@ function sharedCallee(frame: Frame, page: Source, id: ExpressionId): boolean {
 }
 
 export function invoke(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    target: ExpressionId,
+    values: IdList<Expression>,
+): ExpressionId | null {
+    const called = application(frame, page, call, target, values);
+    if (called === null) {
+        return null;
+    }
+    return consumedInputs(frame, page, call, called);
+}
+
+// At a control join Rust may still see the original loan through the
+// optional slot. Assign its vacancy after the input has left the call.
+// Keep the result untouched, so failure and success take the same path.
+function consumedInputs(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    result: ExpressionId,
+): ExpressionId {
+    const receiver = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    let saved: ExpressionId | null = null;
+    for (let i: uint32 = 0; i < rowCount(call.inputs) + offset; i += 1) {
+        const input: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        if (!is<MoveValue>(input.access)) {
+            continue;
+        }
+        const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(input.expression).kind;
+        const root = is<Read>(read) ? read.root : null;
+        if (
+            !is<BindingRef>(root) ||
+            !rowAt(frame.storage, root.position).guardedLoan ||
+            !frame.separated.enclosing(frame.name(root))
+        ) {
+            continue;
+        }
+        if (saved === null) {
+            const name = frame.fresh();
+            frame.begin();
+            frame.statement(new Hold(name, result));
+            saved = frame.tree.read(name);
+        }
+        const slot = frame.local(root);
+        const vacant = frame.expression(new Optional(null));
+        frame.statement(new Store(slot, vacant));
+    }
+    if (saved === null) {
+        return result;
+    }
+    const prefix = frame.end();
+    return frame.expression(new TailValue(prefix, saved));
+}
+
+function application(
     frame: mut<Frame>,
     page: Source,
     call: Call<Use, Invocation>,
