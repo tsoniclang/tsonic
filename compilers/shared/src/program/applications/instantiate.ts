@@ -13,7 +13,14 @@ import { Call as InvocationNode, type ExpressionKind } from "../../core/bodies/e
 import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
 import { Call, type Target, type EvaluationTarget, type RequirementTarget } from "../../core/operations/call.js";
 import type { Body, TemplateTypes } from "../../core/bodies/body.js";
-import { CallableConstant, type Constant, ScalarConstant } from "../../core/storage/constant.js";
+import {
+    AbsentConstant,
+    CallableConstant,
+    type Constant,
+    ScalarConstant,
+    storedType,
+    TextConstant,
+} from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import {
     type ClosureKey,
@@ -264,7 +271,13 @@ class Filling {
     }
 
     // The rows that all bodies of the group share.
-    private share(types: Types, demand: mut<Demand>, map: mut<Relocation>, output: mut<Arena<Constant>>): PairIndex {
+    private share(
+        types: Types,
+        demand: mut<Demand>,
+        map: mut<Relocation>,
+        output: mut<ApplicationOutput>,
+        source: uint32,
+    ): PairIndex {
         const constants: borrow<IdList<Constant>> = this.part.references.constants;
         let functions = new PairIndex();
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
@@ -273,8 +286,13 @@ class Filling {
             if (is<CallableConstant>(row)) {
                 functions.insert(functionOf(row.target), row.type.position, 0);
             }
-            const value = map.value(types, id, row);
-            map.constants.insert(id.position, 0, output.add(value).position);
+            // The original template owns the position even when this application discarded an arm.
+            const prior =
+                is<ScalarConstant | TextConstant | AbsentConstant>(row) && !types.open(storedType(row))
+                    ? output.literals.insert(source, id.position, output.constants.count())
+                    : null;
+            const position = prior === null ? output.constants.add(map.value(types, id, row)).position : prior;
+            map.constants.insert(id.position, 0, position);
         }
         const closures: borrow<IdList<ClosureKey>> = this.part.closures;
         for (let i: uint32 = 0; i < closures.count(); i += 1) {
@@ -510,11 +528,11 @@ class Filling {
         application: Application,
         demand: mut<Demand>,
         map: mut<Relocation>,
-        output: mut<Arena<Constant>>,
+        output: mut<ApplicationOutput>,
     ): void {
-        const functions = this.share(headers.types(), demand, map, output);
+        const functions = this.share(headers.types(), demand, map, output, application.source);
         this.convert(demand, map, application.conversions, functions);
-        this.answers(application.key, demand, map, output);
+        this.answers(application.key, demand, map, output.constants);
     }
 
     private origins(source: Body, closed: mut<Body>): void {
@@ -575,10 +593,24 @@ class Filling {
 class Application implements ImplicitlyCopyable {
     readonly key: InstanceKey;
     readonly conversions: Run<Conversion, DirectRows>;
+    readonly source: uint32;
 
-    constructor(key: InstanceKey, conversions: Run<Conversion, DirectRows>) {
+    constructor(key: InstanceKey, template: Template) {
         this.key = key;
-        this.conversions = conversions;
+        this.conversions = template.range.conversions;
+        this.source = template.whole.body(0).rows.owner.serial;
+    }
+}
+
+export class ApplicationOutput {
+    readonly index: uint32;
+    constants: mut<Arena<Constant>, constants>;
+    literals: mut<PairIndex, literals>;
+
+    constructor(index: uint32, constants: mut<Arena<Constant>>, literals: mut<PairIndex>) {
+        this.index = index;
+        this.constants = constants;
+        this.literals = literals;
     }
 }
 
@@ -637,11 +669,11 @@ export class Expansion {
     build(
         this: mut<Expansion>,
         headers: mut<Headers>,
-        key: InstanceKey,
         demand: mut<Demand>,
-        output: mut<Arena<Constant>>,
+        output: mut<ApplicationOutput>,
         reports: mut<Reports>,
     ): Projected | null {
+        const key = demand.key(output.index);
         const reached = this.reach(headers, key, demand, reports);
         if (reached === null) {
             return null;
@@ -664,7 +696,7 @@ export class Expansion {
         if (reports.stopped()) {
             return null;
         }
-        filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
+        filling.supply(headers, new Application(key, this.template), demand, map, output);
         let projected = filling.bodies(headers, demand, map, reports, this.stamps);
         if (reports.inspecting && projected !== null) {
             const empty = new PairIndex();
