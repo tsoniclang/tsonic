@@ -48,15 +48,7 @@ import {
     Place,
     type PlaceId,
 } from "../../../core/storage/place.js";
-import {
-    InputSlot,
-    isTemporary,
-    CaptureSlot,
-    Slot,
-    type SlotId,
-    constantSlot,
-    SlotUse,
-} from "../../../core/storage/slot.js";
+import { InputSlot, isTemporary, CaptureSlot, Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
     type borrow,
     type ImplicitlyCopyable,
@@ -73,7 +65,7 @@ import type { Program } from "../../rows/program.js";
 import { Conditional } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
 import { ExpressionRef } from "../../../core/bodies/structure.js";
-import { ChoiceSources, type DeclarationLoans, installedSlot, Readers } from "./sources.js";
+import { ChoiceSources, type DeclarationLoans, installedSlot, moduleField, Readers, readHolder } from "./sources.js";
 
 // Index incoming edges. The operation itself denotes acquisition, never
 // completion of a compound operation or successful replacement of a value.
@@ -824,31 +816,9 @@ function readGrant(code: Verified, right: Support, holder: SlotId): boolean {
     return loan.place.same(right.backing) || (parent !== null && loan.place.same(code.support(parent).at));
 }
 
-// A constant can carry a loan directly or inside a field. A temporary
-// must itself hold the read loan. A second dereference needs its own proof.
-function readHolder(code: Verified, root: SlotId, place: PlaceId): boolean {
-    const slot = code.body.slot(root);
-    const named = is<SlotUse>(slot.role) && slot.role.same(constantSlot);
-    if (!((named && slot.content.owned()) || ((named || isTemporary(slot)) && slot.content.read()))) {
-        return false;
-    }
-    const steps = code.body.place(place).steps;
-    let target = false;
-    for (let i: uint32 = 0; i < steps.count; i += 1) {
-        const step = code.body.step(code.body.at(steps, i));
-        if (is<TargetStep>(step)) {
-            if (target || (i === 0) !== slot.content.read()) {
-                return false;
-            }
-            target = true;
-        }
-    }
-    return target;
-}
-
 // Keep all the dependencies of one checked read, even when several
 // grants can supply it. A direct input instead protects its own place.
-function protectedRoot(code: Verified, from: OperationId, place: PlaceId): PlaceId | Id<Use> | null {
+function protectedRoot(code: Verified, from: OperationId, place: PlaceId, points: PointUses): PlaceId | Id<Use> | null {
     const view = code.body.place(place);
     const root = view.root;
     const inputs = code.uses(from);
@@ -905,6 +875,9 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
     if (slot.content.owned()) {
         return supported ? null : place;
     }
+    if (!supported && isTemporary(slot) && slot.content.read()) {
+        return moduleField(code, points, from, place) ? place : null;
+    }
     if (!is<InputSlot>(slot.role) || view.steps.count === 0 || (!slot.content.read() && !supported)) {
         return null;
     }
@@ -954,7 +927,7 @@ export function stableRead(
     if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy)) {
         return false;
     }
-    const backing = protectedRoot(code, source, copy.place);
+    const backing = protectedRoot(code, source, copy.place, points);
     if (backing === null) {
         return false;
     }

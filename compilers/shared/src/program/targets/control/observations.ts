@@ -708,7 +708,7 @@ export class Observations {
             if (source !== null) {
                 const handoffs: borrow<Uint32Vector | null> = this.homes.delayed.handoffs;
                 if (handoffs !== null && handoffs.at(source.position) === site.position + 1) {
-                    return this.homes.localInput(this.program, this.selected, this.code, source, site)
+                    return this.homes.stableInput(this.program, this.selected, this.number, source, use)
                         ? new StableInput()
                         : null;
                 }

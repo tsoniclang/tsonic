@@ -94,6 +94,9 @@ export class Transfers {
  * place. Each grant must be a reached read borrow of its backing or of
  * its parent's checked place, or a call yielding the read loan directly
  * or in a field. A mutable result cannot supply this permission.
+ * A direct read of a module constant can introduce a temporary
+ * loan without a support edge. Require moduleField to identify that
+ * exact grant and its plain fields. Preserve the holder through use.
  * Use the actual holder and PointUses.supporting at acquisition, including
  * all alternative sources, required parents and selectors. Keep the holder
  * and every live dependency in scope through the handoff. A forwarding

@@ -178,12 +178,17 @@ export class Homes {
     }
 
     /** [lld]
-     * For a stable borrowed copy, require an uncaptured slot and a
-     * direct synchronous body whose result cannot extend the loan.
+     * For a stable borrowed copy, require the same direct synchronous
+     * read parameter and exact operand as immediateRead. Exclude job
+     * dispatch and any result origin naming this input. If the result
+     * carries a loan, require known origins. A loan from a different
+     * input never excuses a conflicting access. Accept an uncaptured slot
+     * or a published module constant followed only by plain fields.
+     * Constant evaluation already excludes mutable storage at any depth.
      * Callers establish source stability through handoff and exclude
      * retention by the verified use.
      */
-    localInput(program: Program, selected: Facts, code: Verified, source: OperationId, site: OperationId): boolean {
+    stableInput(program: Program, selected: Facts, number: uint32, source: OperationId, use: Use): boolean {
         design();
     }
 
@@ -223,6 +228,11 @@ export class Homes {
      * For Store.value also admit the exact child of an unconditional
      * store with no previous operand. Its only consumer must be the
      * checked write. Prove the interval from the maker to that write.
+     * When both arms supply the very same temporary, use the completed
+     * choice for this interval. The test owns its decision and the choice
+     * owns the two writes. Compare phases only within one occurrence.
+     * Keep both arm writes and their cleanup points. A choice does not
+     * establish a unique slot filler.
      * Require every reached replacement route to start with its Install,
      * with no end, selection or other work before it. Preserve the named
      * source on all routes if any one needs it, including after a failed end.

@@ -59,7 +59,7 @@ import {
 } from "../../../core/bodies/verified.js";
 import { ClosureBuild, Join } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
-import type { Input } from "../../../core/storage/signature.js";
+import type { CallSignature, Input } from "../../../core/storage/signature.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { Arithmetic, Compare, Compute, Not, Test, Unary } from "../../../core/operations/compute.js";
 import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations/control.js";
@@ -92,8 +92,8 @@ import type { Program, SourceSite } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { Outline } from "../../rows/outline.js";
 import { Initializers } from "../selection/initializers.js";
-import { DeclarationLoans } from "../selection/sources.js";
-import { endedSlot, readHandoffs, requiresSave } from "./storage.js";
+import { choiceSource, DeclarationLoans } from "../selection/sources.js";
+import { endedSlot, plainFields, readHandoffs, requiresSave } from "./storage.js";
 
 export class DeclarationSite implements ImplicitlyCopyable {
     declared: TypeId | null;
@@ -198,37 +198,37 @@ function immediateStores(code: Verified): Uint32Vector {
     return move(stores);
 }
 
-function directStore(
-    code: Verified,
-    points: PointUses,
-    outline: Outline,
-    maker: OperationId | null,
-    write: OperationId,
-): boolean {
-    if (maker === null || !code.reached(maker) || !code.reached(write)) {
-        return false;
-    }
+function directStore(code: Verified, points: PointUses, outline: Outline, makers: Fillers, work: Install): boolean {
     const tree = code.body.structure();
-    const from = tree.link(maker).point;
-    const child = from.node;
-    const at = tree.link(write).point;
+    const at = tree.link(work.write).point;
     const parent = at.node;
-    if (!is<ExpressionRef>(child) || !is<StatementRef>(parent)) {
+    if (!is<StatementRef>(parent) || !is<Id<Slot>>(work.value) || !code.reached(work.write)) {
         return false;
     }
     const row = rowAt(tree.statements, parent.position);
+    if (!is<Store<Child>>(row.kind) || row.kind.condition !== null || row.kind.previous !== null) {
+        return false;
+    }
+    const child = row.kind.value.expression;
+    const single = makers.source(work.value);
+    const maker = single ?? choiceSource(code, points, child, work.value);
+    if (maker === null || !code.reached(maker)) {
+        return false;
+    }
+    // A choice completes at its test's decision, a different occurrence.
+    if (single !== null) {
+        const from = tree.link(single).point;
+        if (!sameNode(from.node, child) || from.phase > points.observed(child).phase) {
+            return false;
+        }
+    }
     const operand = points.edge(child);
     return (
-        is<Store<Child>>(row.kind) &&
-        row.kind.condition === null &&
-        row.kind.previous === null &&
-        sameNode(row.kind.value.expression, child) &&
         samePoint(row.kind.install, at) &&
         samePoint(operand.take, row.kind.replace) &&
         operand.decision === null &&
         operand.convert === null &&
-        from.phase <= points.observed(child).phase &&
-        !requiresSave(code, outline, maker, write, null)
+        !requiresSave(code, outline, maker, work.write, null)
     );
 }
 
@@ -402,12 +402,8 @@ function scalar(program: Program, slot: Slot): boolean {
     return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString);
 }
 
-function synchronousValue(program: Program, selected: Facts, target: Id<InstanceKey>): boolean {
-    const form = selected.bodies.form(program, selected.bodies.instance(target));
-    const signature = program.instance(target).signature;
-    return (
-        !form.waits && !form.yields && signature.content.owned() && !selected.contents.containsLoan(signature.result)
-    );
+function loanFreeResult(selected: Facts, signature: CallSignature): boolean {
+    return signature.content.owned() && !selected.contents.containsLoan(signature.result);
 }
 
 // The address only has to survive the call. A copy made by the callee
@@ -431,11 +427,13 @@ function immediateInput(program: Program, selected: Facts, code: Verified, call:
     }
     const form = selected.bodies.form(program, selected.bodies.instance(target));
     const signature = program.instance(target).signature;
+    const origins = program.types.binding(signature.origins);
     if (
         form.waits ||
         form.yields ||
         signature.inputs.count !== call.inputs.count ||
-        program.types.binding(signature.origins).namesInput(signature.receiver, use.order)
+        (origins.count() === 0 && !loanFreeResult(selected, signature)) ||
+        origins.namesInput(signature.receiver, use.order)
     ) {
         return null;
     }
@@ -461,7 +459,7 @@ function observation(program: Program, selected: Facts, number: uint32, makers: 
             formal !== null &&
             selected.index.job(number, site) === null &&
             is<Id<InstanceKey>>(target) &&
-            synchronousValue(program, selected, target) &&
+            loanFreeResult(selected, program.instance(target).signature) &&
             selected.readsInput(formal)
         );
     }
@@ -864,7 +862,7 @@ export class Homes {
                             (immediate.at(work.write.position) === 1 &&
                                 state.singleDemand() &&
                                 rowCount(state.rights) === 0 &&
-                                directStore(code, points, outline, makers.source(value), work.write)))
+                                directStore(code, points, outline, makers, work)))
                     ) {
                         computed.replace(work.write.position, 1);
                     } else {
@@ -963,21 +961,21 @@ export class Homes {
         );
     }
 
-    localInput(program: Program, selected: Facts, code: Verified, source: OperationId, site: OperationId): boolean {
+    stableInput(program: Program, selected: Facts, number: uint32, source: OperationId, use: Use): boolean {
+        const site = use.site;
+        if (!is<Id<OperationRow>>(site) || selected.index.job(number, site) !== null) {
+            return false;
+        }
+        const code = selected.bodies.code(program, number);
         const copy = code.body.row(source).operation;
         const call = code.body.row(site).operation;
-        if (!is<Copy>(copy) || !is<Call>(call)) {
+        if (!is<Copy>(copy) || !is<Call>(call) || immediateInput(program, selected, code, call, use) === null) {
             return false;
         }
         const root = code.body.place(copy.place).root;
-        const target = call.target;
-        if (!is<Id<Slot>>(root) || !is<Id<InstanceKey>>(target)) {
-            return false;
-        }
-        if (is<CaptureSlot>(code.body.slot(root).role) || this.state(root).captured) {
-            return false;
-        }
-        return synchronousValue(program, selected, target);
+        return is<Id<Slot>>(root)
+            ? !is<CaptureSlot>(code.body.slot(root).role) && !this.state(root).captured
+            : plainFields(code, copy.place, 0);
     }
 
     lastSupport(code: Verified, points: PointUses, key: Id<Use>): boolean {
