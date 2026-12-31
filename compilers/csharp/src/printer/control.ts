@@ -416,6 +416,10 @@ function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uin
         let item = new Piece(indent, "", nodes[i]);
         item.owner = row.method;
         stack.push(move(item));
+        const notes = row.statementNotes.get(nodes[i]);
+        if (i !== 0 && notes !== null && notes.blankBefore) {
+            stack.push(new Piece("", "", null));
+        }
     }
 }
 

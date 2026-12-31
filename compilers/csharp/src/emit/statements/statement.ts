@@ -164,7 +164,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
             tail.after = replace(notes.after, []);
             frame.routine.statementNotes.set(last, move(tail));
         }
-        if (notes.before.len() !== 0 || notes.after.len() !== 0) {
+        if ((start !== 0 && notes.blankBefore) || notes.before.len() !== 0 || notes.after.len() !== 0) {
             frame.routine.statementNotes.set(first, move(notes));
         }
     }
@@ -297,6 +297,11 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         }
         if (initial === null || initial.save === null || initial.save.position !== node.binding.position) {
             let declaration = new NativeDeclare(home, value, false);
+            declaration.lendInitial =
+                binding.lendInitial &&
+                initial !== null &&
+                initial.save === null &&
+                source.body.expression(initial.expression).type.position === binding.type.position;
             if (initial !== null && frame.routine.variables[home].mode === "in ") {
                 declaration.materialized = initial.save === null && !addressable(source, initial);
             }

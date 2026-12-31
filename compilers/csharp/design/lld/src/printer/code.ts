@@ -50,6 +50,11 @@ export function directCode(symbols: Symbols, row: Routine, index: uint32): strin
     design();
 }
 
+/** [lld] Return a direct CLR address for an authorized initializer. A conditional requires two native addresses. Reject properties, cells, saves and conversions without discarding the original value path. */
+export function initialAddress(symbols: Symbols, row: Routine, index: uint32): string | null {
+    design();
+}
+
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
     design();
 }

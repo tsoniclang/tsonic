@@ -874,3 +874,31 @@ export function main(): void {
     assert.match(code, /struct AOrBOrCOrMore_2\b/);
     assert.match(code, /struct Optional字{88}(?!字)/u);
 });
+
+test("stable initializers borrow fields and both arms of a choice, but changing places keep a copy", () => {
+    const code = run(`class Request {
+    value: string;
+    constructor(value: string) { this.value = value; }
+}
+function matches(left: Request, right: Request, first: boolean, expected: string): boolean {
+    const field = left.value;
+    const selected = first ? left.value : right.value;
+    return field === "one" && selected === expected;
+}
+function snapshot(s: string): boolean {
+    let owner = new Request(s);
+    const saved = owner.value;
+    owner.value = "later";
+    return saved === "one";
+}
+export function main(): void {
+    const one = new Request("one");
+    const two = new Request("two");
+    if (!matches(one, two, true, "one") || !matches(one, two, false, "two") || !snapshot("one")) {
+        throw new Error("initializer");
+    }
+}`);
+    assert.match(code, /ref readonly \S+ field = ref left\.\w+;/);
+    assert.match(code, /ref readonly \S+ selected = ref \(first \? ref left\.\w+ : ref right\.\w+\);/);
+    assert.doesNotMatch(code, /ref readonly \S+ saved = ref owner\./);
+});

@@ -293,6 +293,60 @@ export function directCode(symbols: Symbols, row: Routine, index: uint32): strin
     return childCode(symbols, row, index);
 }
 
+export function initialAddress(symbols: Symbols, row: Routine, index: uint32): string | null {
+    const item: borrow<Expression> = row.expressions[index];
+    if (is<Conditional>(item)) {
+        const yes = initialAddress(symbols, row, item.yes);
+        const no = initialAddress(symbols, row, item.no);
+        if (
+            yes === null ||
+            no === null ||
+            typeName(row.expressionTypes[item.yes]) !== typeName(row.expressionTypes[item.no])
+        ) {
+            return null;
+        }
+        const test = is<Conditional>(row.expressions[item.condition])
+            ? childCode(symbols, row, item.condition)
+            : directCode(symbols, row, item.condition);
+        return "(" + test + " ? ref " + yes + " : ref " + no + ")";
+    }
+    if (is<FieldAccess>(item)) {
+        const indirect: borrow<Set<uint32> | null> = symbols.indirectFields.get(item.owner);
+        if (item.physical || (indirect !== null && indirect.contains(item.field))) {
+            return null;
+        }
+        const place = initialAddress(symbols, row, item.receiver);
+        return place === null ? null : place + "." + symbols.field(item.owner, item.field);
+    }
+    if (
+        !is<Reference>(item) ||
+        item.constant ||
+        item.lend ||
+        item.take ||
+        item.retain ||
+        item.arm !== null ||
+        item.materialize !== null
+    ) {
+        return null;
+    }
+    const variable = row.variables[item.slot];
+    if (!variable.backing.isEmpty() || variable.captured || symbols.nullable.contains(item.slot)) {
+        return null;
+    }
+    for (const member of item.fields) {
+        const product = member.product;
+        const field = member.position;
+        if (member.name !== "f" || product === null || field === null || member.index !== null) {
+            return null;
+        }
+        const indirect: borrow<Set<uint32> | null> = symbols.indirectFields.get(symbols.product(product));
+        if (indirect !== null && indirect.contains(field)) {
+            return null;
+        }
+    }
+    return directCode(symbols, row, index);
+}
+
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
     const site = symbols.site(row, index);
     return expression(symbols, row, row.expressions[index], site);

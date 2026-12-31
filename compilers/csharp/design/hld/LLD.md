@@ -476,3 +476,16 @@ declaration when the source is an addressable CLR place. Keep the implicit
 copy for a property, conversion, temporary save, backed home or expression
 without a durable address. Preserve each selected initializer event, save,
 formal input, transfer and end. A final read is insufficient.
+
+A selected comment group carries its paragraph break independently of its
+remarks. Put that break before the first surviving statement and its
+leading remarks, only between statements in the same block. Keep the
+trailing remarks on the final statement of the expansion. Erased groups
+produce no output.
+
+Carry the shared permission on Declare through final field selection.
+Resolve it once against the native tree, after attributes and storage have
+chosen fields, properties and cells. A field chain rooted in an ordinary
+variable can supply its address. A conditional needs two such addresses
+of the same representation and one evaluation of its condition. Keep the
+original expression for any other case. Never infer a loan from syntax.

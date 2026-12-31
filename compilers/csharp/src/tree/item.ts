@@ -28,9 +28,11 @@ export class Remark {
 }
 
 export class Notes {
+    blankBefore: boolean;
     before: Remark[];
     after: Remark[];
     constructor() {
+        this.blankBefore = false;
         this.before = [];
         this.after = [];
     }

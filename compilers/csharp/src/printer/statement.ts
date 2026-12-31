@@ -4,7 +4,7 @@ import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
 import { Reference, Literal, FieldAccess, Binary, Child, type Operand } from "../tree/expression.js";
 import { typeName } from "./types.js";
-import { operand, childCode, directCode, declarationCode } from "./code.js";
+import { operand, childCode, directCode, declarationCode, initialAddress } from "./code.js";
 import {
     Declare,
     Evaluate,
@@ -186,6 +186,19 @@ function component(symbols: Symbols, row: Routine, value: Statement): string {
                 return `var ${variable.backing} = ${source}`;
             }
             return `var ${variable.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${source}))`;
+        }
+        if (
+            value.lendInitial &&
+            initial !== null &&
+            !variable.captured &&
+            variable.mode.isEmpty() &&
+            !variable.type.cell &&
+            typeName(row.expressionTypes[initial]) === typeName(variable.type)
+        ) {
+            const place = initialAddress(symbols, row, initial);
+            if (place !== null) {
+                return `ref readonly ${type} ${name} = ref ${place}`;
+            }
         }
         const byref = value.materialized ? "" : variable.mode === "in " ? "ref readonly " : variable.mode;
         const prefix = value.usingValue ? "using " : variable.scoped ? "scoped " + byref : byref;

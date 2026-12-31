@@ -919,7 +919,10 @@ function leave(early: boolean, log: Rc<Cell<int32>>): void {
 export function main(): void {
     const log = new Rc<Cell<int32>>(new Cell<int32>(0));
     leave(true, log);
+
     if (log.value.get() !== 1) throw new Error("early cleanup");
+
+    // before reset
     log.value.set(0);
     leave(false, log);
     if (log.value.get() !== 1) throw new Error("final cleanup");
@@ -931,6 +934,8 @@ export function main(): void {
     assert.doesNotMatch(code, /partial struct Guard\b/);
     assert.match(code, /\/\/ The cleanup must run on either exit\.\s+internal struct Guard\b/);
     assert.match(code, /\/\/\/ Run one case\.\s+internal static void Leave\b/);
+    assert.match(code, /Leave\(true, [^;]+;\n\n +if/);
+    assert.match(code, /\n\n +\/\/ before reset\n +\S/);
     assert.match(code, /return; \/\/ early exit/);
     assert.match(code, /\} \/\/ after branch\s+\/\/\s+#error ordinary comment/);
     assert.match(code, /return; \/\/ final exit/);

@@ -21,6 +21,7 @@ export class Symbols {
     scope: Set<string>;
     nullable: Set<uint32>;
     cellFields: Map<string, Set<uint32>>;
+    indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
     products: Map<uint32, string>;
     fields: Map<string, string[]>;
@@ -65,6 +66,7 @@ export class Symbols {
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
         this.cellFields = new Map<string, Set<uint32>>();
+        this.indirectFields = new Map<string, Set<uint32>>();
         this.products = new Map<uint32, string>();
         this.payloads = payloadFields(types);
         this.fields = new Map<string, string[]>();
@@ -171,10 +173,17 @@ export class Symbols {
     private installTypes(this: mut<Symbols>, types: Struct[]): void {
         for (const type of types) {
             let backed = new Set<uint32>();
+            let indirect = new Set<uint32>();
             for (let i: uint32 = 0; i < type.fields.len(); i += 1) {
+                if (type.fields[i].cell || type.fields[i].indirect || type.properties.contains(i)) {
+                    indirect.insert(i);
+                }
                 if (type.fields[i].cell && !type.fields[i].address) {
                     backed.insert(i);
                 }
+            }
+            if (indirect.len() !== 0) {
+                this.indirectFields.set(type.type.keyword, move(indirect));
             }
             if (backed.len() !== 0) {
                 this.cellFields.set(type.type.keyword, move(backed));

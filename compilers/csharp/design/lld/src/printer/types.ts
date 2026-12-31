@@ -21,6 +21,7 @@ export class Symbols {
     nullable: Set<uint32>;
     /** [lld] Physical cell fields by product and logical index. Preserve logical names for all paths and use the cell itself only for construction or a whole loan. */
     cellFields: Map<string, Set<uint32>>;
+    indirectFields: Map<string, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
     products: Map<uint32, string>;
     fields: Map<string, string[]>;

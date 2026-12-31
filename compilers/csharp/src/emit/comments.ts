@@ -4,10 +4,11 @@ import { rowCount, rowAt } from "@platform/list";
 import { Notes, Remark } from "../tree/item.js";
 
 export function comments(program: Program, site: SourceSite): Notes {
-    const selected = program.comments(site);
+    const group = program.comments(site);
     let result = new Notes();
-    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
-        const block = rowAt(selected, i);
+    result.blankBefore = group.blankBefore;
+    for (let i: uint32 = 0; i < rowCount(group.items); i += 1) {
+        const block = rowAt(group.items, i);
         for (let j: uint32 = 0; j < rowCount(block.lines); j += 1) {
             const text = rowAt(block.lines, j);
             if (block.trailing) {
