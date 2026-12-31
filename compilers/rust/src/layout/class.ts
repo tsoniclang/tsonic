@@ -11,13 +11,16 @@ import { concat, decimal } from "../platform/format.js";
 export class StructNames {
     private positions: Uint32Vector;
     private words: List<string>;
+    private modules: List<string>;
 
     constructor(count: uint32) {
         this.positions = zeros(count);
         this.words = createList<string>();
+        this.modules = createList<string>();
     }
 
-    add(this: mut<StructNames>, type: TypeId, word: string): void {
+    add(this: mut<StructNames>, type: TypeId, module: string, word: string): void {
+        appendRow(this.modules, module);
         this.positions.replace(type.position, rowCount(this.words) + 1);
         appendRow(this.words, word);
     }
@@ -25,8 +28,17 @@ export class StructNames {
     name(type: TypeId): string {
         return rowAt(this.words, this.positions.at(type.position) - 1);
     }
+    sibling(type: TypeId, name: string): string {
+        const module = rowAt(this.modules, this.positions.at(type.position) - 1);
+        return concat("crate::", concat(module, concat("::", name)));
+    }
+
+    member(type: TypeId): string {
+        const module = rowAt(this.modules, this.positions.at(type.position) - 1);
+        return concat(module, concat("::", this.name(type)));
+    }
     path(type: TypeId): string {
-        return concat("crate::tsonic_types::", this.name(type));
+        return concat("crate::", this.member(type));
     }
 }
 

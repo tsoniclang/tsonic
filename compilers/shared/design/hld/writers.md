@@ -809,3 +809,12 @@ Shared supplies the logical package and source path without the final TypeScript
 Keep authored names. For an anonymous shape prefer a selected alias, then a local alias, then its field names. Only applications that meet in one native scope need their closed arguments to distinguish them. The selected body names each saved value from its originating binding, member, call or element, otherwise from its purpose. An added input starts with its role, for example `executor`. A spelling never justifies an extra copy or alters when an expression runs.
 
 A writer knows which names meet after native spelling. Reserve authored names first. A lone name stays plain. Two generated counters become `counter_1` and `counter_2`. Beside an authored `count` the next is `count_2`. Skip reserved and occupied spellings, using declaration and closed argument order within that scope. Neither physical paths nor traversal order contribute to names.
+
+## Counted loops
+
+Selection may mark an ascending half-open integer loop on Statement.counted.
+The binding is private to the loop. Evaluate the initial value and the
+unchanged bound once in that order. Advance by one after each iteration
+and on continue. The strict test guarantees that even the last increment
+fits. A writer can spell this as a native range when that range has the
+same semantics. Otherwise preserve the original test, step and edges.

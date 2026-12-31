@@ -20,6 +20,6 @@ test("a thread promise permits only its implementation module to contain unsafe 
     const find = name => project.files.find(file => file.path === name || file.path.endsWith("/" + name)).text;
     assert.match(find("tsonic_threads.rs"), /unsafe impl/);
     assert.match(find("tsonic_types.rs"), /#!\[forbid\(unsafe_code\)\]/);
-    assert.match(find("m0.rs"), /#!\[forbid\(unsafe_code\)\]/);
+    assert.match(find("app/main.rs"), /#!\[forbid\(unsafe_code\)\]/);
     checkClient(project, "assert_eq!(library::transfer(), 7);");
 });

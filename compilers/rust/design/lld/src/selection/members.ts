@@ -11,7 +11,7 @@ import { ItemNames } from "../layout/layout.js";
 import { RoutineName } from "../tree/routine.js";
 import type { OutputModules } from "./modules.js";
 
-export function structNames(program: Program, selected: Selected | null): StructNames {
+export function structNames(program: Program, selected: Selected | null, modules: OutputModules | null): StructNames {
     design();
 }
 

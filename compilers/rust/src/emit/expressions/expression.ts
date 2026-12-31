@@ -157,7 +157,14 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     if (!page.body.expression(id).reachable) {
         return frame.expression(new Excluded());
     }
+    const outer = frame.suggestion;
+    const first = frame.firstSuffix;
+    const expression = page.body.expression(id);
+    frame.suggestion = expression.suggestion;
+    frame.firstSuffix = expression.firstSuffix;
     const value = dispatch(frame, page, use);
+    frame.suggestion = outer;
+    frame.firstSuffix = first;
     if (value === null || !page.program.types.kind(page.body.expression(id).type).same(kindNever)) {
         return value;
     }

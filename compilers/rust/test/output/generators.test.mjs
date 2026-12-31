@@ -280,7 +280,7 @@ export async function run(bad: boolean): Task<int32> {
     try { return await move(task); } catch (e) { return e.message === "early" ? 5 : 6; }
 }`);
     assert.equal(diagnostic, null);
-    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(code.match(/task::started\(/g)?.length, 1, code);
     assert.equal(code.match(/tsonic_runtime::receive!\(/g)?.length, 2, code);
     assert.doesNotMatch(code, /task::ready|task::begin/);
@@ -465,7 +465,7 @@ test("a nested immediate task delivers once at each await including failure", ()
             try { return await plus(bad); } catch (e) { return e.message === "early" ? 5 : 6; }
         }`);
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(body, /task::(?:local|ready|begin)|pin!|\.wait\(\)/);
     assert.equal(body.match(/tsonic_runtime::receive!\(/g)?.length, 2, body);
     runClient(

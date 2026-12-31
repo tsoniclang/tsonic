@@ -10,12 +10,11 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Forms, valueType } from "../emit/types/typing.js";
 import { kindSequence, kindAsyncSequence, kindCallable } from "@types/domains/domains";
 import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
-import { viewName } from "../layout/view.js";
-import { tagged, unionName, loanName, loanPath, partName } from "../layout/union.js";
+import { tagged, unionName, loanPath, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
-import { arrowName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
+import { arrowName, requirementName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { PublicName } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -40,47 +39,29 @@ function projection(program: Program, names: TypeNames, type: TypeId, layout: La
     const nominal: borrow<ClassLayout | null> = program.classLayout(type);
     const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
     if (nominal !== null || view !== null) {
-        const suffix = program.types.argumentCount(type) === 0 ? "" : concat("_", names.code(type));
+        const source = names.plainType(type);
         if (nominal !== null) {
             const home = program.module(program.site(nominal.origin).module);
-            return new Projection(type, home, concat(nominal.name, suffix), layout.structs.name(type), "class");
+            return new Projection(type, home, source, layout.structs.path(type), "class");
         }
         if (view !== null) {
             const home = program.module(program.site(view.origin).module);
-            return new Projection(type, home, concat(view.name, suffix), viewName(type), "interface");
+            return new Projection(type, home, source, layout.structs.path(type), "interface");
         }
     }
     const alias = names.alias(type);
     const home = alias === null ? null : program.module(program.site(alias.origin).module);
-    const code = names.code(type);
+    const source = names.plainType(type);
     if (program.types.kind(type).same(kindSequence) || program.types.kind(type).same(kindAsyncSequence)) {
-        return new Projection(type, home, alias === null ? concat("Sequence_", code) : alias.name, "", "sequence");
+        return new Projection(type, home, source, "", "sequence");
     }
     if (program.types.kind(type).same(kindCallable)) {
-        return new Projection(
-            type,
-            home,
-            alias === null ? concat("Function_", code) : alias.name,
-            arrowName(type),
-            "function",
-        );
+        return new Projection(type, home, source, concat("crate::tsonic_types::", arrowName(type)), "function");
     }
     if (tagged(program, type)) {
-        return new Projection(
-            type,
-            home,
-            alias === null ? concat("Union_", code) : alias.name,
-            unionName(program, type),
-            "union",
-        );
+        return new Projection(type, home, source, concat("crate::tsonic_types::", unionName(program, type)), "union");
     }
-    return new Projection(
-        type,
-        home,
-        alias === null ? concat("Record_", code) : alias.name,
-        layout.structs.name(type),
-        "record",
-    );
+    return new Projection(type, home, source, layout.structs.path(type), "record");
 }
 
 function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustPublicType>): void {
@@ -112,7 +93,10 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
             const signature = program.requirement(program.requirementAt(type, i)).signature;
             appendRow(
                 item.parts,
-                concat("call_", concat(decimal(i), concat(": ", partName(program, names, signature.result)))),
+                concat(
+                    requirementName(program.requirement(program.requirementAt(type, i)).name),
+                    concat(": ", partName(program, names, signature.result)),
+                ),
             );
         }
     }
@@ -210,7 +194,7 @@ export function exposeTypes(
         const name = spellings.get(row.source, row.home);
         const representation = row.target === "" ? valueType(root, new Forms(program, layout), row.type) : null;
         if (row.target !== "") {
-            root.usage.name(concat("crate::tsonic_types::", row.target));
+            root.usage.name(row.target);
         }
         root.publicNames.add(new PublicName(row.target, name, representation));
         const home = row.home;
@@ -242,7 +226,7 @@ export function exposeTypes(
         if (tagged(program, row.type)) {
             root.usage.name(loanPath(program, row.type));
             root.publicNames.add(
-                new PublicName(loanName(program, row.type), spellings.helper(row.source, row.home, "_Loan"), null),
+                new PublicName(loanPath(program, row.type), spellings.helper(row.source, row.home, "_Loan"), null),
             );
         }
         appendRow(result, move(item));

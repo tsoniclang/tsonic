@@ -163,7 +163,7 @@ test("zero-length fields preserve a reference class's address stride", () => {
     `);
     assert.equal(diagnostic, null);
     assert.match(
-        project.files.find(file => file.path === "tsonic_types.rs").text,
+        project.files.find(file => file.path === "app/main.rs").text,
         /ts0_stride: .*size_of::<\(tsonic_runtime::Empty<i32>,\)>/,
     );
 });
@@ -268,7 +268,7 @@ test("Rust callers retain the release obligation until transfer or drop", () => 
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /tsonic_runtime::Owned::new\(result,/);
     assert.match(root, /::consume\(a0\.transfer\(\)\)/);
-    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /pub\(crate\) id:/);
+    assert.match(project.files.find(file => file.path === "app/main.rs").text, /pub\(crate\) id:/);
 });
 
 test("a public nullable loan uses an optional reference", () => {
@@ -348,10 +348,7 @@ function apply(job: Work): Task<int32> { return job.read(); }
 export function run(): Task<int32> { return apply(new Job()); }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.match(
-        types,
-        /fn call_0\(&self\) -> tsonic_runtime::task::Task<i32> \{ crate::tsonic_types::Job::read\(self\) \}/,
-    );
+    assert.match(types, /fn call_0\(&self\) -> tsonic_runtime::task::Task<i32> \{ crate::main::Job::read\(self\) \}/);
 });
 
 test("a view can be inspected and consumed without returning the underlying loan", () => {
@@ -402,7 +399,7 @@ export function run(n: int32): int32 {
     const text = project.files.map(file => file.text).join("\n");
     assert.match(
         text,
-        /let (_v\d+) = match crate::main::part\(2i32\)[\s\S]*?\{ let _released = \1; \};\s*break 'catch\d+ ts0_error;/,
+        /let ([a-zA-Z_]\w*) = match crate::main::part\(2i32\)[\s\S]*?\{ let _released = \1; \};\s*break 'catch\d+ ts0_error;/,
     );
 });
 
@@ -536,7 +533,7 @@ fn main() {
     use tsonic_runtime::Text;
     let value = Text::from(format!("{{{}}}", "λ".repeat(4096)).as_str());
     let start = heap::ALLOCATIONS.load(Relaxed);
-    assert!(library::look(&value, &value).unwrap());
+    assert!(library::look(&value, &value));
     let search = heap::ALLOCATIONS.load(Relaxed) - start;
     let count = library::cut(&value, &value).unwrap();
     assert_eq!(heap::ALLOCATIONS.load(Relaxed) - start, 2 * search);
@@ -581,7 +578,7 @@ export async function run(): Task<int32> {
     return sum + await recur(4);
 }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(text, /task::ready/);
     assert.equal(text.match(/task::started\(crate::main::one\(\)/g)?.length, 2, text);
     runClient(

@@ -140,6 +140,7 @@ import {
 } from "./bodies.js";
 import { Departures } from "./departures.js";
 import type { ItemDelivery, Suspension, Use } from "./events.js";
+import { Counting, type CountedLoop } from "../selection/counting.js";
 import { expressionName } from "../selection/suggestions.js";
 import type { Observations } from "./observations.js";
 import { invocation } from "./invocations.js";
@@ -958,6 +959,7 @@ export function publishBody(
     if (plan === null) {
         return new SelectionIssue(null, "Unresolved cleanup continuation in selected body", name.site, null);
     }
+    let counting: Counting | null = null;
     let statements = createList<Statement>();
     let expressions = createList<Expression>();
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
@@ -978,7 +980,24 @@ export function publishBody(
         ) {
             return new SelectionIssue(null, "Traversal request has no matching source", site, null);
         }
-        appendRow(statements, new Statement(site, move(kind), exits.events(key), exits.entered(key)));
+        let counted: CountedLoop | null = null;
+        if (is<Loop<Child>>(row.kind) && row.kind.initial !== null && row.kind.step !== null) {
+            if (counting === null) {
+                counting = new Counting(view.code);
+            }
+            counted = counting.range(view.program, view.code, view.owner, row.kind);
+            if (counted !== null) {
+                const storageOfCounter = rowAt(locals, counted.counter.position);
+                if (
+                    storageOfCounter.storage.captured ||
+                    storageOfCounter.storage.escapes ||
+                    storageOfCounter.storage.suspended
+                ) {
+                    counted = null;
+                }
+            }
+        }
+        appendRow(statements, new Statement(site, move(kind), exits.events(key), exits.entered(key), counted));
     }
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const key = new ExpressionRef(tree.owner, i);

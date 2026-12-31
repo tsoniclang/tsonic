@@ -402,3 +402,5 @@ name: `pub use tsonic_runtime::Unknown as Handle` gives the path `Handle` and th
 
 The standard library is documented by the installed `rustdoc` too. A missing tool is therefore named by RUST_VERSION for
 every crate, the standard library included.
+
+A Rust associated function projected as a constructor has no result annotation in the declaration. Its inputs initialize the instance. Open parameters shared with Self do not by themselves establish result loans on that signature. A method or free function returning Self retains its explicit result and its providers.

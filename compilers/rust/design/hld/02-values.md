@@ -100,7 +100,7 @@ Read a provider's plain requirement at its parameter. Check the native ABI there
 The public alias is `types::Point`. A Rust caller gets it from an exported function. Only ordinary records have a public field constructor (part 1, Names).
 
 - **Fields** are named in the written order in a class. In a record they have the order of `RecordLayout`, which is sorted by name. Rust orders them in memory as it likes, which leaves the fewest gaps. A program cannot see it.
-- **A record** is a struct like a class. One closed record type has one struct in `tsonic_types.rs`, whatever modules use it.
+- **A record** is a struct like a class. One closed record has one struct in the home of its selected alias or, without a home, in the generated support module.
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
 - **No fields.** Emit a unit struct and its value by name. A record factory returns `Self`. Only a class with reference identity keeps `empty: u8` set to zero. Two simultaneous objects of that class need distinct addresses.
 - **A reference class with fields** needs distinct addresses even if all its fields have size zero. Rust computes the size of the tuple of field types at compile time. A private-to-the-backend marker array has one byte when that size is zero and zero bytes otherwise. Its element is `MaybeUninit<u8>` so a partial constructor never has to initialize a hidden user field. The marker carries no data or release obligation.

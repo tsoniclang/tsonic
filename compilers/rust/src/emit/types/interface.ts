@@ -1,3 +1,4 @@
+import type { OutputModules } from "../../selection/modules.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Requirement } from "@core/storage/layout";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
@@ -7,13 +8,13 @@ import type { Releasing } from "@program/targets/releasing";
 import type { CallSignature } from "@core/storage/signature";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
-import { concat, decimal } from "../../platform/format.js";
+import { requirementName } from "../../selection/names.js";
+import { concat } from "../../platform/format.js";
 import { IdList } from "@base/identity/list";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { viewName } from "../../layout/view.js";
 import { routinePath } from "../../selection/members.js";
 import { signatureLending } from "../../layout/origins.js";
 import { SliceView, Trait, TraitCall, TraitEnd, TraitMethod } from "../../tree/item.js";
@@ -68,6 +69,7 @@ function method(
     const run = tree.types.run(inputs);
     if (id === null) {
         let item = new TraitMethod(null, run, result, access, plain);
+        item.name = requirementName(forms.program.requirement(key).name);
         item.borrowsSelf = own.bound();
         return item;
     }
@@ -85,12 +87,19 @@ function method(
         count,
     );
     let item = new TraitMethod(call, run, result, access, plain);
+    item.name = requirementName(forms.program.requirement(key).name);
     item.borrowsSelf = own.bound();
     return item;
 }
 
 // Requirements declare the trait. Deliveries supply only concrete implementations.
-export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<DeliveryKey>): boolean {
+export function trait(
+    tree: mut<Tree>,
+    forms: Forms,
+    id: TypeId,
+    deliveries: IdList<DeliveryKey>,
+    modules: mut<OutputModules>,
+): boolean {
     const layout = forms.program.interfaceLayout(id);
     if (layout === null) {
         return false;
@@ -110,7 +119,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     const walk = forms.layout.stepGroup(id) !== null;
     let finish = new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id));
     finish.group = forms.layout.stepGroup(id);
-    let declaration = new Trait(viewName(id), null, declared, finish);
+    let declaration = new Trait(forms.layout.structs.name(id), null, declared, finish);
     declaration.lifetime = forms.layout.lifetime(id);
     declaration.send = forms.program.threadQualified(id, sendable);
     declaration.sync = forms.program.threadQualified(id, shareable);
@@ -120,41 +129,11 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
         if (views.rightAt(i) !== id.position || views.valueAt(i) === 0) {
             continue;
         }
-        parents.append(tree.parents.add(viewName(new Id<TypeRow>(views.leftAt(i)))));
+        parents.append(tree.parents.add(forms.layout.structs.path(new Id<TypeRow>(views.leftAt(i)))));
     }
     declaration.parents = tree.parents.run(parents);
-    tree.items.add(declaration);
-    return deliver(tree, forms, id, deliveries, declaration);
-}
-
-function inherited(forms: Forms, source: TypeId, slot: uint32, method: TraitMethod): TraitMethod | null {
-    const key = forms.program.requirementAt(source, slot);
-    const plain = forms.layout.plainMethod(forms.program, key);
-    const arity = forms.program.requirement(key).signature.inputs.count;
-    const count = forms.layout.requirementExecutor(key) ? arity : arity - 1;
-    if (count > method.inputs.count) {
-        return null;
-    }
-    if (method.plain && !plain) {
-        return null;
-    }
-    const path = concat(viewName(source), concat("::call_", decimal(slot)));
-    const call = new TraitCall(path, !plain, true, count);
-    let forwarded = new TraitMethod(call, method.inputs, method.result, method.receiver, method.plain);
-    forwarded.borrowsSelf = method.borrowsSelf;
-    return forwarded;
-}
-
-function deliver(
-    tree: mut<Tree>,
-    forms: Forms,
-    id: TypeId,
-    deliveries: IdList<DeliveryKey>,
-    declaration: Trait,
-): boolean {
+    place(tree, forms, modules, id, declaration);
     let implemented = new PairIndex();
-    const plan: borrow<Releasing> = forms.layout.releasing;
-    const walk = declaration.end.walk;
     for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
         const row = forms.program.delivery(deliveries.at(i));
         const direct = row.seen.same(id);
@@ -170,7 +149,7 @@ function deliver(
         }
         const slice = forms.program.types.kind(row.concrete).same(kindSlice);
         if (slice) {
-            tree.items.add(new SliceView(declaration, type));
+            place(tree, forms, modules, id, new SliceView(declaration, type));
         }
         let methods = new IdList<TraitMethod>();
         for (let j: uint32 = 0; j < row.functions.count; j += 1) {
@@ -205,7 +184,38 @@ function deliver(
         if (end.forwards && end.executor === null) {
             return false;
         }
-        tree.items.add(new Trait(viewName(id), type, run, end));
+        place(tree, forms, modules, id, new Trait(forms.layout.structs.name(id), type, run, end));
     }
     return true;
+}
+
+function place(tree: mut<Tree>, forms: Forms, modules: mut<OutputModules>, id: TypeId, row: Trait | SliceView): void {
+    const home = forms.layout.selection.facts.names.home(id);
+    if (home === null) {
+        tree.items.add(row);
+    } else {
+        modules.declare(home, row);
+    }
+}
+
+function inherited(forms: Forms, source: TypeId, slot: uint32, method: TraitMethod): TraitMethod | null {
+    const key = forms.program.requirementAt(source, slot);
+    const plain = forms.layout.plainMethod(forms.program, key);
+    const arity = forms.program.requirement(key).signature.inputs.count;
+    const count = forms.layout.requirementExecutor(key) ? arity : arity - 1;
+    if (count > method.inputs.count) {
+        return null;
+    }
+    if (method.plain && !plain) {
+        return null;
+    }
+    const path = concat(
+        forms.layout.structs.path(source),
+        concat("::", requirementName(forms.program.requirement(key).name)),
+    );
+    const call = new TraitCall(path, !plain, true, count);
+    let forwarded = new TraitMethod(call, method.inputs, method.result, method.receiver, method.plain);
+    forwarded.name = method.name;
+    forwarded.borrowsSelf = method.borrowsSelf;
+    return forwarded;
 }

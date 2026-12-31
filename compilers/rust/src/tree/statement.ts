@@ -164,12 +164,14 @@ export class Traversal implements ImplicitlyCopyable {
     }
 }
 export class LoopHead implements ImplicitlyCopyable {
+    counter: Id<Binding> | null;
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
     readonly outer: boolean;
     readonly step: boolean;
 
     constructor(prepare: Block, test: Id<Expression> | null, outer: boolean, step: boolean) {
+        this.counter = null;
         this.prepare = prepare;
         this.test = test;
         this.outer = outer;

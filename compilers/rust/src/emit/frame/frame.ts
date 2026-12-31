@@ -95,6 +95,9 @@ class FlagWrite implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    // Restore the enclosing suggestion after each nested expression.
+    suggestion: string;
+    firstSuffix: uint32;
     growing: Growing | null;
     emission: Emission;
     tree: mut<Tree, tree>;
@@ -233,6 +236,8 @@ export class Frame {
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.suggestion = "value";
+        this.firstSuffix = 1;
         this.first = tree.bindings.count() - rowCount(storage);
         this.tree = tree;
         this.owner = body.owner.serial;
@@ -634,7 +639,10 @@ export class Frame {
         return key;
     }
     fresh(this: mut<Frame>): Id<Binding> {
-        return this.tree.bindings.add(new Binding(null, null, false, null));
+        let row = new Binding(null, null, false, null);
+        row.suggestion = this.suggestion;
+        row.firstSuffix = this.firstSuffix;
+        return this.tree.bindings.add(row);
     }
     handler(this: mut<Frame>, index: uint32, error: BindingRef | null): Id<Binding> {
         const found = this.handlers.lookup(index, 0);

@@ -54,6 +54,9 @@ export class Growing implements ImplicitlyCopyable {
 
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
+    // Restore the enclosing suggestion after each nested expression.
+    suggestion: string;
+    firstSuffix: uint32;
     /** [lld] Set by the store while its value is written, for the exact match with Event.giveTo. Null everywhere else. */
     growing: Growing | null;
     /** [lld] Independent record required before this routine can be sealed. */

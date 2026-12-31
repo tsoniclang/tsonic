@@ -199,7 +199,7 @@ export function main(): void {
     const c = make(6);
     if (call(a) !== 1 || call(b) !== 4 || call(c) !== 6) throw new Error("mixed");
 }`);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /let a = [\w:]+::Plain\(crate::main::one\);\s*let b = [\w:]+::Plain\(closure_\d+\);/);
     assert.match(body, /-> [\w:]+ \{\s*return [\w:]+::Captures\d+\(/);
     assert.doesNotMatch(body, /Box::new\(|try_release|expect\(/);
@@ -233,7 +233,7 @@ export function main(): void {
     const holder = new Holder(one);
     if (holder.f() !== 1 || apply((): int32 => 4) !== 4) throw new Error("value");
 }`);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
     assert.doesNotMatch(types, /Stored\(|impl tsonic_runtime::(?:Try)?Release/);
     assert.doesNotMatch(body, /\.call\(|::Plain|try_release\(|\.environment\(/);
@@ -251,7 +251,7 @@ export function main(): void {
     try { call(fail); } catch (error) { return; }
     throw new Error("lost");
 }`);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
     assert.match(body, /\|\| Ok\(crate::/);
     assert.doesNotMatch(body, /::Plain|\.call\(|LazyLock|::Fixed/);

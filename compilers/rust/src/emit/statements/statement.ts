@@ -560,6 +560,17 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     writeStatement(frame, page, node.body);
     point(frame, page, node.onContinue);
     const body = frame.end();
+    let counter: Id<Binding> | null = null;
+    if (initial !== null && !node.testAfterBody) {
+        const start: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(initial).kind;
+        if (is<Declare<Use>>(start)) {
+            const name = frame.name(start.binding);
+            const local = page.body.binding(start.binding);
+            if (!local.storage.addressRequired && !local.storage.captured && !frame.tree.mutable(name)) {
+                counter = name;
+            }
+        }
+    }
     frame.begin();
     const step = node.step;
     if (step !== null && page.body.statement(step).reachable) {
@@ -569,7 +580,8 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
         loopTest(frame, page, node, label);
     }
     const next = frame.end();
-    const head = frame.closeLoop(label, prepare, test);
+    let head = frame.closeLoop(label, prepare, test);
+    head.counter = counter;
     frame.statement(new Repeat(label, body, next, null, head));
     point(frame, page, node.onBreak);
 }
@@ -591,7 +603,7 @@ function writeTraversal(
             // Each successful request replaces the continuation owned by this binding.
             const owner = frame.name(saved);
             const rest = frame.tree.read(cursor);
-            frame.tree.substitute(owner, rest);
+            frame.tree.redirect(owner, rest);
         }
     }
     separateRounds(frame, page, id);

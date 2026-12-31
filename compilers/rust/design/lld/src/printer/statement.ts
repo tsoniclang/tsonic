@@ -27,6 +27,7 @@ export class Statements implements BlockPrinter {
 }
 
 /** [lld] Print an outer routine block. An ordinary unit routine needs no trailing empty return. */
+/** [lld] Only a routine can consume a final return as a tail value. Nested scopes retain their original transfer. */
 export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: boolean): void {
     design();
 }
