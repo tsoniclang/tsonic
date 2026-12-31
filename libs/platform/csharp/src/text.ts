@@ -62,8 +62,8 @@ attr(
 export declare function compareScalars(left: string, right: string): int32;
 attr(
     native({
-        binds: Text.findUnit,
-        comptimeBody: findUnitHere,
+        binds: Text.findUnits,
+        comptimeBody: findUnitsHere,
         thread: "any",
         requires: "nothing",
         fails: false,
@@ -75,7 +75,7 @@ attr(
         from: native({ escapes: "no" }),
     },
 );
-export declare function findUnit(text: string, part: string, from: uint32): uint32 | null;
+export declare function findUnits(text: string, part: string, from: uint32): uint32 | null;
 attr(
     native({
         binds: Text.sliceUnits,
@@ -194,20 +194,43 @@ function compareScalarsHere(left: string, right: string): int32 {
     return -1;
 }
 
-function findUnitHere(text: string, part: string, from: uint32): uint32 | null {
-    if (unitLengthHere(part) !== 1) {
-        return null;
-    }
-    const wanted = scalarAtHere(part, 0);
-    if (wanted === null) {
-        return null;
-    }
-    let at: uint32 = 0;
-    for (const c of text) {
-        if (at >= from && c.code === wanted) {
-            return at;
+function findUnitsHere(text: string, part: string, from: uint32): uint32 | null {
+    let pattern: uint32[] = [];
+    let prefix: uint32[] = [];
+    let length: uint32 = 0;
+    for (const c of part) {
+        while (length !== 0 && pattern[length] !== c.code) {
+            length = prefix[length - 1];
         }
-        at += widthHere(c.code);
+        if (pattern.len() !== 0 && pattern[length] === c.code) {
+            length += 1;
+        }
+        pattern.push(c.code);
+        prefix.push(length);
     }
-    return null;
+    const size = unitLengthHere(part);
+    let at: uint32 = 0;
+    let matched: uint32 = 0;
+    for (const c of text) {
+        const next = at + widthHere(c.code);
+        if (at < from && from < next) {
+            return null;
+        }
+        if (at >= from) {
+            if (size === 0) {
+                return at;
+            }
+            while (matched !== 0 && pattern[matched] !== c.code) {
+                matched = prefix[matched - 1];
+            }
+            if (pattern[matched] === c.code) {
+                matched += 1;
+                if (matched === pattern.len()) {
+                    return next - size;
+                }
+            }
+        }
+        at = next;
+    }
+    return size === 0 && at === from ? at : null;
 }

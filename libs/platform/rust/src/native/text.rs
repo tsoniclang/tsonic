@@ -8,6 +8,19 @@ pub fn scalar_at(text: &str, offset: u32) -> Option<u32> {
     text.get(offset as usize..)?.chars().next().map(u32::from)
 }
 
+#[inline]
+pub fn find_units(text: &str, part: &str, from: u32) -> Option<u32> {
+    let start = from as usize;
+    let suffix = text.get(start..)?;
+    let at = suffix.find(part)?;
+    Some(tsonic_runtime::list::count(start + at))
+}
+
+#[inline]
+pub fn compare_scalars(left: &str, right: &str) -> i32 {
+    left.cmp(right) as i32
+}
+
 pub fn slice_units(text: &Text, first: u32, last: u32) -> Result<Text, Failure> {
     text.range(first as usize..last as usize)
         .ok_or_else(|| Failure::new(Text::literal("The index is out of range"), "slice_units"))

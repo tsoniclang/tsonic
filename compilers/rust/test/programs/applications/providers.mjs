@@ -6,6 +6,8 @@ const functions = {
     hash: { process_seed: [], unit_word: ["str", "direct"] },
     text: {
         unit_length: ["str"],
+        find_units: ["str", "str", "direct"],
+        compare_scalars: ["str", "str"],
         scalar_at: ["str", "direct"],
         slice_units: ["&", "direct", "direct"],
         scalar_text: ["direct"],
@@ -33,7 +35,8 @@ export function platformFunctions(project, options, request, source) {
             api.linkValue(options, input);
         }
         api.linkValue(options, "direct");
-        api.linkNeeds(options, "none", null, null, "safe");
+        const failure = name === "slice_units" || name === "scalar_text";
+        api.linkNeeds(options, failure ? "failure" : "none", null, null, "safe");
     }
 }
 
