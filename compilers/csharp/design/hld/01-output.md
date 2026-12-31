@@ -255,6 +255,14 @@ Preserve authored spelling, using @ for a C# keyword. Reserve authored names
 before generated ones in each C# scope. Use shared plain stems when unique,
 then the shared closed argument spelling for competing applications. Resolve
 remaining conflicts in stable declaration order, skipping reserved siblings.
+Select names from the ordered alternatives in the shared facts. Keep an
+authored candidate verbatim when C# permits it. Combine generated words
+as camelCase for parameters and locals and PascalCase for members and
+types. Prefer the destination, then a noun from the producing operation,
+then the type, then the result of the operation. Try the next candidate
+when a spelling conflicts. Reserve actual authored declarations before
+any generated names and number only after exhausting the alternatives.
+An implicit copy uses the shared name derived from its closed owner.
 For an additional save of count use count_2. Two generated counters become
 counter_1 and counter_2. One stays counter. Use shared value suggestions for
 bindings and stored expressions, and purpose for target-only storage such as

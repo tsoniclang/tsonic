@@ -62,6 +62,8 @@ export class Routine {
     /** [lld] Export symbol named by the selected cname attribute. */
     symbol: string | null;
     sourceModule: uint32;
+    /** [lld] Additional C# candidates from shared in order, indexed by the native slot that actually needs storage. */
+    alternatives: Map<uint32, string[]>;
     notes: Notes;
     /** [lld] Indexed by input slot. */
     inputNotes: Map<uint32, Notes>;

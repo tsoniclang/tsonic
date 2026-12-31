@@ -863,3 +863,44 @@ export function main(): void {
     ]);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
+
+test("C# keeps source comments at their declaration, closing brace and return without moving cleanup", () => {
+    const cwd = temporaryDirectory("csharp comments ");
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { drop } from "lang:classes";
+// The cleanup must run on either exit.
+class Guard {
+    @drop close(this: mut<Guard>): void {
+        throw new Error("released");
+    }
+}
+/** Run one case. */
+function leave(early: boolean): void {
+    const guard = new Guard();
+    if (early) {
+        return; // early exit
+    } /* after branch
+         #error ordinary comment */
+    return; // final exit
+}
+export function main(): void {
+    let seen = 0;
+    try { leave(true); } catch { seen += 1; }
+    try { leave(false); } catch { seen += 1; }
+    if (seen !== 2) throw new Error("released");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.match(code, /\/\/ The cleanup must run on either exit\.\s+internal partial struct Guard\b/);
+    assert.match(code, /\/\/\/ Run one case\.\s+internal static void leave\b/);
+    assert.match(code, /return; \/\/ early exit/);
+    assert.match(code, /\} \/\/ after branch\s+\/\/\s+#error ordinary comment/);
+    assert.match(code, /return; \/\/ final exit/);
+    assert.equal(code.match(/\bText\.Literal\("released"\)/g)?.length, 2);
+    assert.doesNotMatch(code, /^\s*#error|\bData\.S\d+/m);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});

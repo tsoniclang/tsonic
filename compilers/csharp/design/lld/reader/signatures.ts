@@ -42,7 +42,8 @@ export class Parameters {
         design();
     }
 
-    result(item: mut<Item>, type: Type, text: string): string {
+    /** [lld] A static factory of a parameterized owner can retain a noncopyable managed owner. Use the same provider positions for result origins and escape facts. Only an empty provider set warrants never. Keep ordinary variable results unchanged. */
+    result(item: mut<Item>, type: Type, text: string, providers: Set<uint32> | null): string {
         design();
     }
 }
@@ -51,7 +52,7 @@ export function requireStaticUse(source: Assembly, method: uint32, name: string)
     design();
 }
 
-/** [lld] State origins<Result, never> for a constructed generic native owner returned by a static operation on by-value CLR scalars alone. Neither the scalar slots nor their contents can be lent into the constructed owner. Preserve the underlying result and its metadata identity for overload selection. */
+/** [lld] State origins<Result, never> for a constructed generic native owner returned by a static operation on by-value CLR scalars or closed non-generic managed handles. An independent CLR handle copy has no Tsonic payload position. Collect managed owner inputs as possible providers. Exclude callbacks, pointers, generic and by-reference inputs from this factory rule. Preserve the underlying result and its metadata identity for overload selection. */
 export function methodItem(
     scope: Scope,
     owner: string,

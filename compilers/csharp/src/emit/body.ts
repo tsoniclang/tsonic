@@ -51,11 +51,16 @@ export function writeBody(
     }
     let routine = new Routine(number, selectedResult(result, signature.result));
     const name = body.definition.name;
+    const identity = body.id;
     if (name !== null && !name.isEmpty()) {
         routine.authored = className(name);
-        const identity = body.id;
         if (is<Id<InstanceKey>>(identity) && rowCount(body.definition.actuals) !== 0) {
             routine.application = className(selected.facts.names.instance(identity));
+        }
+    } else if (is<Id<InstanceKey>>(identity)) {
+        const suggested = selected.facts.names.instance(identity);
+        if (!suggested.isEmpty()) {
+            routine.authored = className(suggested);
         }
     }
     routine.constructs = is<ConstructorBody>(body.form);

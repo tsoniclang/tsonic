@@ -349,30 +349,44 @@ export class Symbols {
         for (const id of row.inputs) {
             inputs.insert(id);
         }
-        let once = new Set<string>();
-        let many = new Set<string>();
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
             if (slot.suggestion.isEmpty() || slot.captured || !slot.backing.isEmpty() || inputs.contains(i)) {
+                visible.remove(i);
+            } else {
+                taken.remove(slot.name);
+            }
+        }
+        let chosen = new Map<uint32, string>();
+        let seen = new Set<string>();
+        let repeated = new Set<string>();
+        for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
+            if (!visible.contains(i)) {
                 continue;
             }
-            taken.remove(slot.name);
-            if (visible.contains(i) && !once.insert(slot.suggestion)) {
-                many.insert(slot.suggestion);
+            let stem = row.variables[i].suggestion;
+            if (taken.contains(stem) || seen.contains(stem)) {
+                const alternatives: borrow<string[] | null> = row.alternatives.get(i);
+                if (alternatives !== null) {
+                    for (const candidate of alternatives) {
+                        if (!taken.contains(candidate) && !seen.contains(candidate)) {
+                            stem = candidate;
+                            break;
+                        }
+                    }
+                }
             }
+            if (!seen.insert(stem)) {
+                repeated.insert(stem);
+            }
+            chosen.set(i, stem);
         }
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
-            const generated =
-                visible.contains(i) &&
-                !slot.suggestion.isEmpty() &&
-                !slot.captured &&
-                slot.backing.isEmpty() &&
-                !inputs.contains(i);
             let name = slot.name;
-            if (generated) {
-                const stem = slot.suggestion;
-                const first: uint32 = taken.contains(stem) ? 2 : many.contains(stem) ? slot.firstSuffix : 0;
+            const stem = chosen.get(i);
+            if (stem !== null) {
+                const first: uint32 = taken.contains(stem) ? 2 : repeated.contains(stem) ? slot.firstSuffix : 0;
                 name = available(stem, first, taken);
             }
             this.slots[i] = !row.explicitReceiver && row.receiver !== null && row.receiver === i ? "this" : name;

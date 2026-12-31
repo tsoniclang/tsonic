@@ -244,7 +244,7 @@ export class Parameters {
 
     // The declaration and escapes facts describe exactly the same sources,
     // after out slots, omitted arguments and params expansion have been resolved.
-    result(item: mut<Item>, type: Type, text: string): string {
+    result(item: mut<Item>, type: Type, text: string, providers: Set<uint32> | null): string {
         const variable =
             this.outputs.len() === 0
                 ? type.parameter()
@@ -261,10 +261,14 @@ export class Parameters {
             if (this.labels[i].isEmpty()) {
                 continue;
             }
-            if (variable) {
+            const carries = variable || (providers !== null && providers.contains(i));
+            if (carries) {
                 names.push(this.labels[i]);
             }
-            item.facts.push(new Fact("input", i, "escapes", escape, ""));
+            item.facts.push(new Fact("input", i, "escapes", carries ? "result" : "no", ""));
+        }
+        if (providers !== null) {
+            return "origins<" + text + ", " + (names.len() === 0 ? "never" : names.join(" | ")) + ">";
         }
         return variable && names.len() > 1 ? "origins<" + text + ", " + names.join(" | ") + ">" : text;
     }
@@ -447,35 +451,40 @@ export function methodItem(
     }
     item.returns = text;
     item.arity = sig.generic;
-    text = params.result(item, sig.result, text);
-    // No by-value scalar carries a loan or provides a slot that a CLR
-    // owner can reference. State the same contract as the input facts.
+    let providers: Set<uint32> | null = null;
+    // A copied scalar or a closed CLR handle has no Tsonic loan position.
+    // The factory takes no reference to the caller's slot.
     if (
         result.conversion === "owner" &&
         sig.result.args.len() !== 0 &&
         !item.link.instance &&
         name !== ".ctor" &&
-        params.outputs.len() === 0
+        params.outputs.len() === 0 &&
+        params.spread === null &&
+        defaults === 0 &&
+        item.link.conversions.len() === sig.inputs.len()
     ) {
-        let independent = true;
-        for (const input of sig.inputs) {
+        let known = true;
+        let owners = new Set<uint32>();
+        for (let i: uint32 = 0; i < sig.inputs.len(); i += 1) {
+            const input: borrow<Type> = sig.inputs[i];
             const form = scalar(input.name);
-            if (
-                input.reference ||
-                input.parameter() ||
-                input.args.len() !== 0 ||
-                form.isEmpty() ||
-                form === "string" ||
-                form === "void"
-            ) {
-                independent = false;
+            const plain = !form.isEmpty() && form !== "string" && form !== "void";
+            const handle =
+                item.link.conversions[i] === "handle" && !input.value && !callback(input) && input.definition !== 0;
+            if (input.reference || input.parameter() || input.args.len() !== 0 || (!plain && !handle)) {
+                known = false;
                 break;
             }
+            if (handle && (input.definition & 3) === 0 && providerOwner(source.doc, input.definition >> 2)) {
+                owners.insert(i);
+            }
         }
-        if (independent) {
-            text = "origins<" + text + ", never>";
+        if (known) {
+            providers = move(owners);
         }
     }
+    text = params.result(item, sig.result, text, providers);
     const prefix = item.link.instance ? "" : "static ";
     propertyName(item, source, method, name);
     const receiver = receiverOf(item, scope, params.text.len() === 0);
@@ -621,7 +630,7 @@ export function fieldItem(scope: Scope, owner: string, row: uint32): Item {
     references(item.link, type, scope.names);
     item.key = (item.link.instance ? "" : "static ") + name + "()";
     const params = new Parameters(0, null);
-    const result = params.result(item, type, form.text);
+    const result = params.result(item, type, form.text, null);
     item.text = item.key + ": " + result + ";";
     operation(item, source, type, []);
     return move(item);

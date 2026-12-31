@@ -89,6 +89,7 @@ export class Symbols {
 
     /** [lld] Seed the printer names from the complete routine reservation set, including delayed handler storage. Allocate catch names from that set so no generated local can shadow the pending fault. */
     /** [lld] Name required saves by suggestion and actual multiplicity in this function. Use the implicit parameter spelling of this routine, including when re-entering after a lexical declaration. */
+    /** [lld] Keep a generated name only when unique in the declaration space. Try preferred C# alternatives before numbering equal names. Names for implicit copies come from the closed owner. */
     enter(this: mut<Symbols>, row: Routine): void {
         design();
     }

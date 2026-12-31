@@ -205,11 +205,20 @@ from this alone. The CLR still needs a supported representation and
 a valid contract for every retained owner.
 
 A static operation that constructs a generic CLR owner solely from
-by-value CLR scalars has no caller loan to carry into that owner. Record
-the empty origin set explicitly on the constructed result. The scalar
-inputs keep their no-escape guarantee. Do not infer this for receivers,
+by-value CLR scalars and closed, copyable, non-generic managed handles that are not owners has no caller
+loan to carry into that owner. A CLR reference passed by value gives the
+callee its own reference to the object. The closed handle has no payload
+position for a Tsonic loan. Record the empty origin set explicitly on the
+constructed result. The inputs keep their no-escape guarantee. Do not infer this for receivers,
 by-reference arguments, callback or type-variable inputs, or out results.
 A method that returns a type parameter directly retains the rules above.
+
+A managed owner differs from a copyable handle. A result can still use
+a resource of the caller even though it holds its own CLR reference.
+For a static generic owner factory whose other arguments are independent,
+keep an owner argument as a possible source and state the same escape on
+that slot. For example a reservation that uses its caller's registry can
+depend on that caller. Do not discard that dependency as a scalar copy.
 
 **Native arrays.** Use the declared retention of each input. Borrow stable, compatible live ranges only for synchronous nonretaining span calls. Part 2 covers stored slices.
 Keep identity for mutation, retention and alias observations regardless of spare capacity. Require permission to copy or consume. Follow checked failure actions for partial imports and held claims.
