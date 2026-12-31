@@ -155,7 +155,10 @@ branches, bind on each incoming edge before its use.
 For a fixed local read loan of an addressable union in its original
 layout, use a CLR readonly reference when the selected storage facts
 allow the loan to stay in this activation. Require the CLR to verify
-the lifetime. Keep the typed descriptor when storage is retained,
+the lifetime. Fields and elements that supply a CLR reference follow
+the same rule. Bind the element after evaluating its index and checking
+the bound once. A by-value indexer supplies no location.
+Keep the typed descriptor when storage is retained,
 the loan escapes, crosses suspension or has no direct place. A test
 of a narrowed set of alternatives reads the existing tag directly.
 
@@ -167,6 +170,13 @@ the supplied per-arm positions and select a reference to the field.
 Materialize an owner only on a checked copy. A move between retained
 unions consumes the source once before selecting the destination arm.
 Lent constants share the same stable cells as projected module constants.
+
+When a read already requires a snapshot of a union value, evaluate it
+once and keep only the active payload and its tag. Tag zero carries
+nothing. For inline storage snapshot the selected field. For an indirect
+payload keep the existing payload object and project its typed field.
+Neither operation copies an owner or acquires a cleanup duty. A loan
+that permits replacement still refers to the whole mutable home.
 
 For a scalar read use bits only if all uses can observe precisely that
 value. A loan is not a snapshot. For `const n=p.n; edit(p); use(n)` keep

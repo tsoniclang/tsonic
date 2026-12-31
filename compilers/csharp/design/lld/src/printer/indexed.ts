@@ -19,6 +19,7 @@ export class Indexed {
     }
 }
 
+/** [lld] Emit the selected storage operation. For a counted block Reserve takes the checked capacity. Resize and ResizeFrom share Extend's growth rule before copying new elements. With no capacity use the checked length, otherwise use Capacity.Grow if needed. Shrink and explicit reserve retain their own semantics. */
 export function listAction(row: IndexedMethod, layout: Indexed, args: string[], site: string): string {
     design();
 }

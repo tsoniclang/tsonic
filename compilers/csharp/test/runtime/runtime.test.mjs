@@ -68,6 +68,33 @@ class Probe
 {
     static void Main()
     {
+        var first = ListBlock<int, PlainItems<int>>.Create(0);
+        var second = ListBlock<int, PlainItems<int>>.Create(0);
+        if (!first.HasStorage || !first.Part().Range().Equals(Array.Empty<int>().AsMemory()))
+            throw new Exception("empty backing");
+        first.Add(11);
+        second.Add(19);
+        if (first.Element(0) != 11 || second.Element(0) != 19) throw new Exception("independent growth");
+        first.End();
+        second.End();
+        foreach (bool from in new[] { false, true })
+        {
+            var growing = ListBlock<int, PlainItems<int>>.Create(0);
+            Memory<int> previous = default;
+            int allocations = 0;
+            for (int n = 1; n <= 1024; ++n)
+            {
+                if (from) growing.ResizeFrom((uint)n, n, null);
+                else growing.Resize((uint)n, n);
+                Memory<int> prefix = growing.Part().Range()[..1];
+                if (!prefix.Equals(previous)) ++allocations;
+                previous = prefix;
+            }
+            if (allocations > 11) throw new Exception("non-geometric resize");
+            for (uint i = 0; i < 1024; ++i)
+                if (growing.Element(i) != i + 1) throw new Exception("lost prefix");
+            growing.End();
+        }
         ListBlock<int, PlainItems<int>> list = default;
         if (list.HasStorage) throw new Exception();
         list.End();
@@ -154,6 +181,10 @@ struct Failing : Items<int> {
 }
 class Program {
     static void Main() {
+        try { ListBlock<int,Failing>.Filled(0, 7); throw new Exception("missing seed release"); }
+        catch (Fault e) when (e.Message == "7") {}
+        if (Failing.order != 7) throw new Exception("seed released twice");
+        Failing.order = 0;
         ListBlock<int,Failing> list = default;
         list.Add(1); list.Add(2);
         list.Reserve(256);

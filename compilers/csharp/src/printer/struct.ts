@@ -291,25 +291,33 @@ export function unionLoans(declarations: Struct[]): string {
         if (lines.len() === 0) {
             lines.push("namespace Tsonic.Runtime;");
         }
-        lend(lines, item);
+        lines.push("internal readonly partial struct UnionLoan");
+        lines.push("{");
+        lend(lines, item, false);
+        lend(lines, item, true);
+        lines.push("}");
     }
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
-function lend(lines: mut<string[]>, item: Struct): void {
-    lines.push("internal readonly partial struct UnionLoan");
-    lines.push("{");
-    lines.push(
-        `    internal static UnionLoan From(Loan<global::Tsonic.Generated.${item.type.keyword}> source) => source.Value.Tag switch`,
-    );
+function lend(lines: mut<string[]>, item: Struct, snapshot: boolean): void {
+    const name = `global::Tsonic.Generated.${item.type.keyword}`;
+    const signature = snapshot
+        ? `Snapshot(in ${name} source) => source.Tag`
+        : `From(Loan<${name}> source) => source.Value.Tag`;
+    lines.push(`    internal static UnionLoan ${signature} switch`);
     lines.push("    {");
     lines.push("        0 => default,");
     for (const tag of item.tags) {
-        lines.push(`        ${tag}U => Of(${tag}U, Loan.Field(source, static p => ref p.Value.Data.a${tag})),`);
+        const place = !snapshot
+            ? `Loan.Field(source, static p => ref p.Value.Data.a${tag})`
+            : item.type.separate
+              ? `Loan.From(source.Data, static p => ref p.a${tag})`
+              : `Loan.Snapshot(source.Data.a${tag})`;
+        lines.push(`        ${tag}U => Of(${tag}U, ${place}),`);
     }
     lines.push("        _ => throw new global::System.InvalidOperationException()");
     lines.push("    };");
-    lines.push("}");
 }
 
 export function unionMembers(

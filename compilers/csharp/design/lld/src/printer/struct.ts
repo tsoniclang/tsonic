@@ -12,6 +12,11 @@ export function printTypes(
     design();
 }
 
+/** [lld] Generate the same tag switch for a loan of a stored union and for a read snapshot of an evaluated union.
+ * From keeps the supplied location with Loan.Field. Snapshot takes a readonly CLR input, selects one inline
+ * field for Loan.Snapshot or projects the existing indirect payload with Loan.From. Tag zero returns default.
+ * Keep the original tag even for an empty record. No reference to the input escapes.
+ */
 export function unionLoans(declarations: Struct[]): string {
     design();
 }

@@ -136,7 +136,8 @@ export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, valu
             !binding.storage.requiresBacking &&
             type.union &&
             type.keyword === armType(source.layout.shapes, binding.type).keyword &&
-            is<Reference | FieldAccess>(place)
+            (is<Reference | FieldAccess>(place) ||
+                (is<Syntax>(place) && place.projection && place.children.len() === 2))
         ) {
             const slot = frame.homes.local(local);
             let reference = new Variable(type, "in ", binding.scope.position);
@@ -186,9 +187,10 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
                 descriptor.arm = tag;
             }
             result = frame.add(move(descriptor));
+        } else if (whole) {
+            result = frame.add(new Syntax(["global::Tsonic.Runtime.UnionLoan.Snapshot(", ")"], [value]));
         } else {
-            const prefix = whole ? "From(" : `Of(${tag}U, `;
-            const text = "global::Tsonic.Runtime.UnionLoan." + prefix + "global::Tsonic.Runtime.Loan.Snapshot(";
+            const text = `global::Tsonic.Runtime.UnionLoan.Of(${tag}U, global::Tsonic.Runtime.Loan.Snapshot(`;
             result = frame.add(new Syntax([text, "))"], [value]));
         }
     }

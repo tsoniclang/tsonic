@@ -280,8 +280,15 @@ A view neither owns nor releases elements.
   allocation size in wider arithmetic before growth. Never truncate a
   count. Exceeding the representable count exhausts storage and ends the program.
 * The growable addressable form of `T[]` has a managed array and an unsigned count. Check arithmetic
-  before reserving capacity. Grow geometrically, moving the live prefix
-  without a hook or added claim. Initialize before publishing count.
+  before reserving capacity. A dense literal supplies a target-typed
+  collection expression to the block. Initialized zero-length storage
+  can share the CLR empty array. Its count is zero and the first write
+  requires independent capacity. Keep default and ended blocks unallocated.
+  For bulk append and resize allocate the exact first requirement.
+  On subsequent growth use the same geometric rule for both, accounting
+  for the complete requested extent. An explicit reserve still requests
+  only its checked capacity. Move the live prefix without a hook or added
+  claim. Initialize before publishing count.
   A verified resize cannot invalidate a live element loan. Keep unused
   slots clear of stale references. Clear retains capacity. Shrink from
   the end. For growth by resize copy the seed independently per slot.

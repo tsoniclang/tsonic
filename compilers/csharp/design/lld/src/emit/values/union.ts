@@ -26,12 +26,12 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     design();
 }
 
-/** [lld] Bind a fixed, confined read of an addressable union directly to the verified local of identical layout. Return false without changing storage when the local requires a descriptor. */
+/** [lld] Bind a fixed, confined read of an addressable union directly to the verified local of identical layout. Accept a reference, field or indexed location projection with the original evaluated selector. Return false without changing storage when the local requires a descriptor. */
 export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, value: uint32, local: BindingRef): boolean {
     design();
 }
 
-/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. Snapshot an unaddressed read value, including an unchanged foreach element, since the CLR forbids taking a writable reference to that iteration variable. */
+/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. For an unaddressed read of a sum pass the evaluated value to UnionLoan.Snapshot. For a single payload use Loan.Snapshot with its static tag. This includes an unchanged foreach element where the CLR forbids a writable reference. */
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
