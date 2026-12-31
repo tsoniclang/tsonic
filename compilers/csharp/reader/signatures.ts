@@ -88,7 +88,6 @@ function vector(type: Type, text: string): string | null {
 
 export class Parameters {
     lists: boolean;
-    objectInput: boolean;
     vectorInput: boolean;
     readonly omitted: uint32;
     readonly spread: uint32 | null;
@@ -99,7 +98,6 @@ export class Parameters {
     outputs: string[];
     constructor(omitted: uint32, spread: uint32 | null) {
         this.lists = false;
-        this.objectInput = false;
         this.vectorInput = false;
         this.omitted = omitted;
         this.spread = spread;
@@ -202,21 +200,19 @@ export class Parameters {
         if (part !== null) {
             this.vectorInput = true;
         }
-        const handle = this.objectInput && !type.reference && type.name === "System.Object";
         const transfer = !type.reference && (type.variable === "type" || (variableResult && type.parameter()));
-        const text = handle
-            ? scope.names.local(type.name)
-            : part !== null && this.lists
-              ? "owned<" + part + "[]>"
-              : write
-                ? "mut<" + form.text + ">"
-                : transfer || structOwned(source, type)
-                  ? "owned<" + form.text + ">"
-                  : form.text;
+        const text =
+            part !== null && this.lists
+                ? "owned<" + part + "[]>"
+                : write
+                  ? "mut<" + form.text + ">"
+                  : transfer || structOwned(source, type)
+                    ? "owned<" + form.text + ">"
+                    : form.text;
         const label = `arg${slot}`;
         this.text.push(label + ": " + text);
         this.forms.push(text);
-        item.link.conversions.push(handle ? "handle" : mode + form.conversion);
+        item.link.conversions.push(mode + form.conversion);
         // A transferred variable can still supply the contents of a result.
         this.labels.push(text.startsWith("owned<") && !(transfer && variableResult) ? "" : label);
         if (write || text.startsWith("mut<")) {
@@ -410,9 +406,6 @@ export function methodItem(
     }
     item.link.signature = sig.native();
     item.id += `:${item.link.signature}:${defaults}`;
-    if (params.objectInput) {
-        item.id += ":object-handle";
-    }
     if (params.vectorInput && params.spread === null) {
         if (params.lists) {
             item.id += ":owned-vectors";

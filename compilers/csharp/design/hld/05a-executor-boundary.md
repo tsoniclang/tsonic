@@ -18,7 +18,8 @@ binding, including calls with no source inputs.
 | Indirect or forwarded callable | `selection.facts.needsExecutorValue(type)` |
 | Interface slot | `selection.facts.needsExecutorRequirement(id)` |
 | Release, including a failed end | `selection.facts.needsExecutorRelease(type)` |
-| External operation | `program.external(id).rules.effects.needsExecutor` |
+| Generated external adapter and calls to it | `selection.facts.needsExecutorExternal(id)` |
+| CLR provider or runtime operation | `program.external(id).rules.effects.needsExecutor` |
 
 Preserve the executor through adapters, callbacks, returns, suspension and
 cleanup. An adapter for a body with less demand can ignore an unneeded
@@ -85,6 +86,10 @@ Keep the returned owner unchanged. Failure in a later input and submission
 rejection retire it once on their respective routes. On acceptance the
 receiver owns completion. A worker gets its own executor only through
 launch. A callback with no such work can run without one.
+If other suppliers widen the dispatch signature to take an executor,
+pass null in the unused position for both ordinary and bounded jobs.
+Launch has enclosed any job that reads an executor. The immediate
+scope body still runs on the caller and takes its selected inputs.
 
 ## 3. Slots
 

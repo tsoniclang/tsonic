@@ -121,7 +121,11 @@ function writeInvocation(
     if (is<Submissions>(kernel)) {
         throw new Error("Device submission survived C# selection");
     }
-    let code = new Invoke(0, invocation.requiresExecutor);
+    const executor =
+        is<Id<ExternalKey>>(target) && source.program.external(target).rules.effects.runtime === null
+            ? source.layout.shapes.selected.facts.needsExecutorExternal(target)
+            : invocation.requiresExecutor;
+    let code = new Invoke(0, executor);
     let first: uint32 = 0;
     if (is<Forward>(kernel)) {
         code.method = kernel.number;
