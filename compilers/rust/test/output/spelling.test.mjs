@@ -376,13 +376,13 @@ test("closed classes share the type namespace with keywords and reserved suffixe
     );
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub struct Cell_int32 \{/);
-    assert.match(types, /pub struct Cell_boolean \{/);
-    assert.match(types, /pub struct Cell_2;/);
-    assert.match(types, /pub struct r#match;/);
+    assert.match(types, /pub struct CellInt32 \{/);
+    assert.match(types, /pub struct CellBoolean \{/);
+    assert.match(types, /pub struct Cell2;/);
+    assert.match(types, /pub struct Match;/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /\bCell_2::new\(\)/);
-    assert.match(body, /\br#match::new\(\)/);
+    assert.match(body, /\bCell2::new\(\)/);
+    assert.match(body, /\bMatch::new\(\)/);
 });
 
 test("module basenames reserve authored suffixes, escape keywords and keep numeric filenames", () => {
@@ -618,7 +618,9 @@ test("authored underscore words reserve the exact name before a path keyword", (
     );
     assert.equal(diagnostic, null);
     const body = project.files.map(file => file.text).join("\n");
-    assert.match(body, /_self_3: i32/);
+    assert.match(body, /_self_field: i32/);
+    assert.match(body, /fn add\(_self_value: i32, _self: i32, _self_2: i32\)/);
+    assert.match(body, /read as _self_3;/);
     runClient(
         project,
         "fn main() { let n = library::types::Names::new(1, 2, 4); assert_eq!(library::_self_3(&n), 7); assert_eq!(library::_self(), 9); assert_eq!(library::_self_2(1, 2, 4), 7); }",

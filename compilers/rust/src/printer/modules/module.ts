@@ -120,14 +120,20 @@ export function definitions(
     tree: Tree,
     rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
     scopes: ImportNames,
+    children: List<Module>,
 ): RustFile {
-    if (rowCount(rows) === 0) {
+    if (rowCount(rows) === 0 && rowCount(children) === 0) {
         return move(draft).finish(null, scopes);
     }
     const prefix = draft.prefix;
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
+    if (rowCount(children) !== 0) {
+        out.line();
+        directories(out, children, false);
+        out.line();
+    }
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
         if (is<Struct>(row)) {
@@ -247,7 +253,14 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             if (modulesWritten) {
                 continue;
             }
-            directories(out, tree);
+            let modules = createList<Module>();
+            for (let j: uint32 = i; j < tree.items.count(); j += 1) {
+                const child = tree.items.row(j);
+                if (is<Module>(child)) {
+                    appendRow(modules, child);
+                }
+            }
+            directories(out, modules, true);
             modulesWritten = true;
         } else if (is<Start>(item)) {
             start(out, item);

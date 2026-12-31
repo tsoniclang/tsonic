@@ -3,7 +3,9 @@
  * Use the checked path for the physical file and the root instance for its
  * logical scope. Intern each original directory under its parent once. Reserve
  * authored components first. Prefer the directory in a file/directory collision.
- * A file uses the Module suffix if its stem is a directory or a reserved root.
+ * A selected file with that exact source stem owns the directory. Attach
+ * each child once to its nearest such file with the relative path and name.
+ * Use a distinguishing suffix for unrelated stems with a common spelling.
  * Apply Rust keyword escaping after the module prefix and punctuation rules.
  * Store the full scoped name on OutputModule so call sites use the same plan.
  * Excludes: Rediscovering selection, reachability or effects.
@@ -12,8 +14,15 @@
 import { design } from "../../design.js";
 import { IdList } from "@base/identity/list";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import type { NativeAlias, StaticValue, Struct, Trait, SliceView } from "../tree/item.js";
-import { type mut, type owned } from "@platform/core";
+import {
+    type Module,
+    type NativeAlias,
+    type StaticValue,
+    type Struct,
+    type Trait,
+    type SliceView,
+} from "../tree/item.js";
+import { type mut, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
@@ -28,6 +37,9 @@ export class OutputModule {
     declarations: List<Struct | NativeAlias | Trait | SliceView | StaticValue>;
     path: string;
     name: string;
+    parent: uint32 | null;
+    relative: Module | null;
+    children: List<Module>;
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
@@ -42,7 +54,7 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 
 export class OutputModules {
     readonly styleNames: boolean;
-    /** [lld] The Rust components after collision resolution determine relative physical paths, inline scopes and the manifest. Full paths of the file modules. Imports stop at the item immediately below one of these scopes. */
+    /** [lld] The Rust components after collision resolution determine relative physical paths, inline scopes and the manifest. Full paths of the file modules. Imports stop at the item immediately below the deepest of these scopes. */
     files: List<OutputModule>;
 
     constructor(

@@ -1,4 +1,4 @@
-import type { StaticValue } from "../../tree/item.js";
+import type { Module, StaticValue } from "../../tree/item.js";
 /** [lld]
  * Owns: The use lines and the order of the items.
  * One inline module per directory. Reference each physical file from its
@@ -33,12 +33,13 @@ export class Draft {
     }
 }
 
-/** [lld] Once usage is complete, print selected type definitions from the type tree in their source file. */
+/** [lld] Once usage and safety boundaries are complete, print the nested declarations and selected type definitions from the type tree in their source file. */
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
     rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
     scopes: ImportNames,
+    children: List<Module>,
 ): RustFile {
     design();
 }

@@ -5,7 +5,9 @@
  * Rust output policy, by row of HLD part 1. Each phase consumes selected rows.
  * 1–3, 26–28, 52. OutputModules reserves directories before files, in the
  * containing scope. Retain the package instance and physical path separately.
- * The root declares each module once. Parts groups paths by owner and wraps
+ * Declare each file in its nearest enclosing file, or at the root. Use the
+ * emitted boundary decision to keep approved operations outside safe trees.
+ * The root owns the approved file and the parent uses its private alias. Parts groups paths by owner and wraps
  * long use groups. A local, shadow or genuine conflict needs qualification or
  * the shortest distinguishing component. No import executes an initializer.
  * 4–8, 45, 49–50. Keep the struct and group inherent routines with the same

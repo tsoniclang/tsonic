@@ -1,7 +1,7 @@
 /** [lld]
  * Owns: Typed path positions and one import decision per spelling in a file.
  * Excludes: Resolving calls, reading completed output or renaming declarations.
- * Collect names from both streams before choosing spellings. Repetition of
+ * Identify an item below the deepest selected file scope. Collect names from both streams before choosing spellings. Repetition of
  * one path is harmless. A visible binding prevents a short reference. Resolve the import from the consumer and declaration first.
  * Reserve explicit aliases before derived spellings. For equal peers use the
  * nearest distinguishing parent. Leave an unresolvable conflict qualified. Omit local imports.

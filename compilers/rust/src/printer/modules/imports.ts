@@ -44,15 +44,16 @@ class Choice {
 function item(path: string, scopes: ImportNames): string {
     if (startsAt(path, 0, "crate::")) {
         let at: uint32 = 7;
+        let selected = path;
         for (;;) {
             const end = findUnits(path, "::", at);
             if (end === null) {
-                return path;
+                return selected;
             }
             const scope = sliceUnits(path, 0, end + 2) ?? path;
             if (scopes.scope(scope)) {
                 const member = findUnits(path, "::", end + 2);
-                return member === null ? path : (sliceUnits(path, 0, member) ?? path);
+                selected = member === null ? path : (sliceUnits(path, 0, member) ?? path);
             }
             at = end + 2;
         }

@@ -747,3 +747,37 @@ test("different public roots cannot silently share a normalized Rust module path
     assert.match(diagnostic.message, /pair-index/);
     assert.match(diagnostic.message, /pair_index/);
 });
+
+test("a selected file declares its own directory children with and without target style", () => {
+    const input = sourceProject(false);
+    for (const [path, source] of [
+        [
+            "root.ts",
+            'import { measure } from "./ast"; import { weight } from "./ast/treeNode/weight"; export function run(): int32 { return measure() + weight(); }',
+        ],
+        ["ast.ts", 'import { value } from "./ast/treeNode"; export function measure(): int32 { return value(); }'],
+        [
+            "ast/treeNode.ts",
+            'import { weight } from "./treeNode/weight"; export function value(): int32 { return weight(); }',
+        ],
+        ["ast/treeNode/weight.ts", "export function weight(): int32 { return 21; }"],
+    ]) {
+        api.addModule(input, "project", path, Buffer.from(source));
+    }
+    api.addRoot(input, "project", "root.ts");
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    for (const styled of [true, false]) {
+        const options = api.createOptions();
+        options.styleNames = styled;
+        api.selectEntry(options, 0);
+        const { project, diagnostic } = emitClient(assembly, options);
+        assert.equal(diagnostic, null);
+        const node = styled ? "tree_node" : "treeNode";
+        const source = path => project.files.find(file => file.path === path).text;
+        assert.ok(source("project/ast.rs").includes(`#[path = "ast/${node}.rs"] pub(crate) mod ${node};`));
+        assert.ok(source(`project/ast/${node}.rs`).includes(`#[path = "${node}/weight.rs"] pub(crate) mod weight;`));
+        assert.ok(project.manifest.files.includes(`project/ast/${node}/weight.rs`));
+        runClient(project, "fn main() { assert_eq!(library::run(), 42); }");
+    }
+});

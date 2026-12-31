@@ -14,6 +14,7 @@ import type { Mark } from "./attribute.js";
 import type { Routine } from "./routine.js";
 
 export class Module implements ImplicitlyCopyable {
+    sibling: string | null;
     readonly name: string;
     readonly path: string;
 

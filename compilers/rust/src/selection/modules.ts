@@ -14,7 +14,7 @@ import type { OutputStructs } from "./structs.js";
 import { RustNames, moduleWord } from "./names.js";
 import { concat } from "../platform/format.js";
 
-import type { NativeAlias, StaticValue, Struct, Trait, SliceView } from "../tree/item.js";
+import { Module, type NativeAlias, type StaticValue, type Struct, type Trait, type SliceView } from "../tree/item.js";
 import { TextIndex } from "@base/text/text-index";
 
 export class OutputModule {
@@ -22,11 +22,17 @@ export class OutputModule {
     declarations: List<Struct | NativeAlias | Trait | SliceView | StaticValue>;
     path: string;
     name: string;
+    parent: uint32 | null;
+    relative: Module | null;
+    children: List<Module>;
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
     constructor(id: ModuleId, name: string, path: string) {
         this.declarations = createList<Struct | NativeAlias | Trait | SliceView | StaticValue>();
+        this.parent = null;
+        this.relative = null;
+        this.children = createList<Module>();
         this.path = path;
         this.name = name;
         this.id = id;
@@ -73,6 +79,11 @@ class Folders {
         this.styleNames = styleNames;
         this.seen = new TextIndex(0xffff_fff0);
         this.scopes = createList<string>();
+    }
+
+    directory(path: string): string | null {
+        const index = this.seen.lookup(path);
+        return index === null ? null : rowAt(this.scopes, index);
     }
 
     // Directory identity is the logical path, not the escaped Rust identifier.
@@ -183,6 +194,46 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
     return move(words);
 }
 
+// A file can also be a parent module. Name each child only in the
+// nearest such file, using the directory containing that file as its base.
+function attachChildren(files: mut<List<OutputModule>>): void {
+    let scopes = new TextIndex(0xffff_fff0);
+    for (let i: uint32 = 0; i < rowCount(files); i += 1) {
+        const index = scopes.intern(rowAt(files, i).name);
+        if (index === null || index !== i) {
+            throw new Error("Duplicate Rust file module");
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(files); i += 1) {
+        const name = rowAt(files, i).name;
+        let parent: uint32 | null = null;
+        let offset: uint32 = 0;
+        let cursor: uint32 = 0;
+        for (;;) {
+            const end = findUnits(name, "::", cursor);
+            if (end === null) {
+                break;
+            }
+            const scope = scopes.lookup(sliceUnits(name, 0, end) ?? "");
+            cursor = end + 2;
+            if (scope !== null) {
+                parent = scope;
+                offset = cursor;
+            }
+        }
+        if (parent === null) {
+            continue;
+        }
+        const owner = rowAt(files, parent).path;
+        const file = rowAt(files, i).path;
+        const base = unitLength(owner) - unitLength(leaf(owner));
+        const relative = sliceUnits(file, base, unitLength(file)) ?? file;
+        const part = sliceUnits(name, offset, unitLength(name)) ?? name;
+        editRow(files, i).parent = parent;
+        editRow(files, i).relative = new Module(part, relative);
+    }
+}
+
 export class OutputModules {
     readonly styleNames: boolean;
     files: List<OutputModule>;
@@ -251,7 +302,9 @@ export class OutputModules {
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
             const scope = rowAt(this.files, i).name;
             const stem = rowAt(this.files, i).path;
-            const name = child(scope, words.moduleName(scope, leaf(stem), false, prefix, options.styleNames));
+            const directory = folders.directory(stem);
+            const name =
+                directory ?? child(scope, words.moduleName(scope, leaf(stem), false, prefix, options.styleNames));
             let path = physical(stem, starts.at(i), name, options);
             while (taken.lookup(path) !== null) {
                 path = concat(path, options.styleNames ? "_module" : "Module");
@@ -260,6 +313,7 @@ export class OutputModules {
             editRow(this.files, i).path = concat(path, ".rs");
             editRow(this.files, i).name = name;
         }
+        attachChildren(this.files);
     }
 
     private include(this: mut<OutputModules>, id: ModuleId, selection: Selection): void {

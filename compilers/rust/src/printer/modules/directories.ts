@@ -1,19 +1,20 @@
-import { type borrow, is, type mut, type uint32, Error } from "@platform/core";
+import { type borrow, type mut, type uint32, Error } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Module } from "../../tree/item.js";
-import type { Tree } from "../../tree/tree.js";
+import type { Module } from "../../tree/item.js";
 import { quote } from "../words.js";
 import type { Writer } from "../writer.js";
 
 class Branch {
+    sibling: string | null;
     readonly name: string;
     readonly path: string;
     children: Uint32Vector;
 
     constructor(name: string, path: string) {
+        this.sibling = null;
         this.name = name;
         this.path = path;
         this.children = new Uint32Vector(0xffff_fff0);
@@ -61,6 +62,7 @@ function add(rows: mut<List<Branch>>, seen: mut<TextIndex>, file: Module): void 
             editRow(rows, parent).children.append(index);
         }
         if (cut === null) {
+            editRow(rows, index).sibling = file.sibling;
             return;
         }
         parent = index;
@@ -70,13 +72,23 @@ function add(rows: mut<List<Branch>>, seen: mut<TextIndex>, file: Module): void 
     }
 }
 
-function declare(out: mut<Writer>, rows: List<Branch>, parent: uint32): void {
+function declare(out: mut<Writer>, rows: List<Branch>, parent: uint32, root: boolean): void {
     const children: borrow<Uint32Vector> = rowAt(rows, parent).children;
     for (let i: uint32 = 0; i < children.count(); i += 1) {
         const key = children.at(i);
         const branch = rowAt(rows, key);
         if (parent === 0) {
             out.bind(branch.name);
+        }
+        const sibling = branch.sibling;
+        if (sibling !== null) {
+            out.text("pub(crate) use crate::");
+            out.text(sibling);
+            out.text(" as ");
+            out.text(branch.name);
+            out.text(";");
+            out.line();
+            continue;
         }
         const leaf = branch.children.count() === 0;
         if (leaf) {
@@ -88,7 +100,7 @@ function declare(out: mut<Writer>, rows: List<Branch>, parent: uint32): void {
             quote(out, branch.path);
             out.text("] ");
         }
-        out.text(parent === 0 ? "mod " : "pub(crate) mod ");
+        out.text(root && parent === 0 ? "mod " : "pub(crate) mod ");
         out.text(branch.name);
         if (leaf) {
             out.text(";");
@@ -96,7 +108,7 @@ function declare(out: mut<Writer>, rows: List<Branch>, parent: uint32): void {
             out.text(" {");
             out.depth += 1;
             out.line();
-            declare(out, rows, key);
+            declare(out, rows, key, root);
             out.depth -= 1;
             out.line();
             out.text("}");
@@ -107,15 +119,12 @@ function declare(out: mut<Writer>, rows: List<Branch>, parent: uint32): void {
     }
 }
 
-export function directories(out: mut<Writer>, tree: Tree): void {
+export function directories(out: mut<Writer>, files: List<Module>, root: boolean): void {
     let rows = createList<Branch>();
     let seen = new TextIndex(0xffff_fff0);
     appendRow(rows, new Branch("", ""));
-    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
-        const item = tree.items.row(i);
-        if (is<Module>(item)) {
-            add(rows, seen, item);
-        }
+    for (let i: uint32 = 0; i < rowCount(files); i += 1) {
+        add(rows, seen, rowAt(files, i));
     }
-    declare(out, rows, 0);
+    declare(out, rows, 0, root);
 }

@@ -15,7 +15,7 @@ import { type FieldName, localField } from "../layout/class.js";
 import { callbacks } from "../selection/once.js";
 import { checkArguments } from "../selection/arguments.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { type List, appendRow, createList, popRow, rowAt, rowCount, swapRows } from "@platform/list";
+import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows } from "@platform/list";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
 import { descendingField } from "../emit/releases/step.js";
@@ -157,7 +157,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const file = rowAt(modules.files, i);
-        appendRow(files, definitions(popRow(drafts), types, file.declarations, references));
+        appendRow(files, definitions(popRow(drafts), types, file.declarations, references, file.children));
     }
     if (types.items.count() !== 0) {
         addTypes(root, types, manifest, files, references);
@@ -189,11 +189,12 @@ function addTypes(
 
 function addModules(
     forms: Forms,
-    selected: List<OutputModule>,
+    selected: mut<List<OutputModule>>,
     root: mut<Tree>,
     manifest: mut<RustManifest>,
     files: mut<List<Draft>>,
 ): Refusal | null {
+    let siblings = new RustNames();
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
         const tree = emitModule(forms.program, file, forms.layout);
@@ -201,16 +202,29 @@ function addModules(
             return tree;
         }
         root.usage.include(tree.usage);
-        if (requiresBoundary(tree)) {
+        const boundary = requiresBoundary(tree);
+        if (boundary) {
             root.moduleBoundary = true;
         }
         if (unicodeModule(tree)) {
             root.unicodeModule = true;
         }
         const path = file.path;
-        root.items.add(new Module(file.name, path));
+        const parent = file.parent;
+        const relative = file.relative;
         appendRow(manifest.files, path);
         appendRow(files, printModule(tree, null, path, concat(file.name, "::"), root));
+        if (parent === null || relative === null) {
+            root.items.add(new Module(file.name, path));
+        } else if (boundary) {
+            const alias = siblings.moduleName("", relative.name, false, "ts0_boundary_", true);
+            root.items.add(new Module(alias, path));
+            let linked = new Module(relative.name, relative.path);
+            linked.sibling = alias;
+            appendRow(editRow(selected, parent).children, linked);
+        } else {
+            appendRow(editRow(selected, parent).children, relative);
+        }
     }
     return null;
 }

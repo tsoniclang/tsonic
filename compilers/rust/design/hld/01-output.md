@@ -12,6 +12,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       emit/
         attributes.ts           Attach attributes to closed items and check C signatures.
         body.ts                 One visit to the closed body in its selected execution domain.
+        module.ts               One Rust module for the selected layout and body identities.
         routine.ts              Rust signatures, execution form and completion of one native item.
         adapters/
           callback.ts             Ordinary native callback, with the selected Fn bound.
@@ -109,7 +110,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         foreign.ts              Native calls, type arguments and native iterator steps.
         loop.ts                 Native loop syntax and labelled break or continue.
         machine.ts              Print the closed operations of part 10 with the expression printer.
-        module.ts               The use lines and the order of the items.
         names.ts                Names of bindings, lifetimes, global values and variant patterns.
         numbers.ts              Numeric literals.
         parts.ts                Binding patterns for records and sequences.
@@ -122,7 +122,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         modules/
           directories.ts          Inline module declarations and relative source paths.
           imports.ts              Rust item paths, scope conflicts and use declarations.
-          module.ts               One Rust module for the selected layout and body identities.
+          module.ts               The use lines and the order of the items.
           routines.ts             Methods by owner and lifetime signature, functions and their free adapters.
         release/
           header.ts               Shared release signatures, calls and executor arguments.
@@ -468,54 +468,6 @@ execution cost and order, lifetimes, identity, transfer, failure and cleanup.
 Record the reason and count for each departure on a complete compiler generation.
 An unmeasured row is open.
 
-### Permitted departures and their evidence
-
-- Rows 1–6, 26–28, 50 and 52. Qualify only to resolve shadowing, a real
-  ambiguity, an overload or a foreign receiver. Use the shortest distinguishing
-  component. Reserve the directory for the directory and a file word for the
-  file of the same name. Use the same planned file path in attributes and the manifest. Replace a
-  dash with an underscore in the Rust identifier. Preserve distinct package
-  instances. Wrap long groups. Imports do not execute initializers.
-- Rows 4, 6–8, 36, 45 and 49. Keep identity stable, isolate observable constant
-  initialization and retain the actual place of a replacing receiver. A failing
-  constructor must end just its initialized fields. Keep the backing of escaping
-  views. Never introduce a placeholder field write.
-- Rows 9–13 and 33–35. Prefer the selected public alias, then the defining module
-  and declaration order. Preserve different defining modules. Aliases change
-  spelling alone. Distinguish overlapping representations by exact cases. An
-  unrepresentable option needs an explicit tag. Observe the subject once per
-  stable extent and rebind after invalidation. Use source values for text cases.
-- Rows 14–18, 22–24, 36–38, 46 and 48. Bind a value only to avoid repeating
-  work, preserve effect or failure order, or supply an address, lifetime, join,
-  suspension or cleanup. Keep lazy work inside the arm. Check a destination
-  before its right side and retain that location. Respect acknowledged access
-  under each build mode.
-- Rows 15, 34 and 40. A range must preserve start, bound, test, step and
-  overflow. Otherwise retain the test and execute the step once on continue.
-  A transfer to an outer loop or a step with statements can require a label.
-- Rows 19–20, 37 and 40–42. Direct propagation requires equivalent cleanup.
-  End owners in reverse binding order, temporaries in reverse acquisition order
-  and fields in the specified reverse order. Preserve partial moves, explicit
-  finish, handler, pending transfer, abandoned result and last escaping failure.
-  Use explicit code for any end that fails or waits.
-- Rows 21 and 44. Share only with proof of equivalent representation, passing,
-  dispatch, failure and cleanup without a speed loss. Keep incompatible
-  instances distinct. Never interpret types at runtime.
-- Rows 22–23 and 36–38. Last read alone confers no transfer right. Copy for an
-  owned delivery from a borrowed source, for value semantics or when a loan is
-  unproved. Retain capture modes, escape constraints, call limits and backing.
-- Rows 24–25 and 40–43. Match conversion, effects and text exactly. Use a frame
-  when native execution changes start, first advance, suspension, cancellation,
-  delivery or close. Retain unstarted owners and close children first. Preserve
-  thread capabilities, join, guards, memory order and forbidden waits.
-- Rows 29–30, 39, 47, 51 and 53. Retain explicit bits, types, operations or
-  rounding where precision, overflow, overload or encoding requires it. Apply
-  the ABI and error conversion once. Keep host origins on rethrow and preserve
-  compiler diagnostics. Reject unsupported providers without emulation.
-- Rows 31–32. Source text must never introduce a directive, attribute, doc test
-  or syntax change. Preserve member spacing. Scope policy warnings to authored
-  code where possible. A generated defect remains a diagnostic.
-
 ## 6. Names
 
 Use Plan.styleNames for the command and RustOptions.styleNames for native
@@ -538,6 +490,13 @@ a leading digit. Strip the package scope marker. Never write decimal code points
 Keep fixed foreign symbols unchanged. Reserve actual source words before choosing
 a Module or Directory suffix. If different public roots of one library have the
 same Rust path after spelling, report both paths before producing files.
+When a selected file and a directory have the same source stem, the file
+declares the directory's children. For example, ast.rs declares tree in
+ast/tree.rs. Each declaration uses a path relative to its nearest containing
+source file. Under the safety boundary in part 8, an approved operation
+cannot be a descendant of a safe file. Declare such a module as a crate
+sibling and bind its original name in the parent. No lint is relaxed.
+Imports refer to the item below the longest matching module.
 Group imports by their defining module. Each owner with the same lifetime
 parameters and bounds gets one inherent impl, in the order of its methods.
 
