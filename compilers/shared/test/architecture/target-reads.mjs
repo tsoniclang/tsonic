@@ -30,7 +30,7 @@ allow("base/order/graph", `Graph`);
 allow("base/order/order", `nextMergeWidth OrderedPositions`);
 allow("base/order/range", `fits`);
 allow("base/order/stack", `editLast`);
-allow("base/text/digits", `digit base appendNumber numberEnd`);
+allow("base/text/digits", `digit base appendNumber numberEnd numberedName`);
 allow("base/text/scalar-rows", `numberAt rowOf has`);
 allow("base/text/text-index", `TextIndex`);
 allow("platform/bits", `NumericBits`);
