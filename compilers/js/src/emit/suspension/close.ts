@@ -74,7 +74,6 @@ export function preserveClose(frame: mut<Frame>, body: Block): Block {
     const caught = frame.leave();
     const handler = frame.link.tree.block(caught);
     frame.statement(new Protect(body, new Caught(error, handler, null)));
-    // Native return, break and continue skip the normal restoration below.
     frame.effect(restore);
     const wrapped = frame.leave();
     return frame.link.tree.block(wrapped);

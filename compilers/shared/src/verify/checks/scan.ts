@@ -42,7 +42,6 @@ import type { Rule } from "../effects/rule.js";
 import type { State } from "../state/state.js";
 import type { Subject } from "../state/subjects.js";
 import { Suppliers } from "../effects/suppliers.js";
-import { waits } from "../releases/suspension.js";
 import type { Departing } from "../effects/waiting.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { combinesGrants } from "./handoffs.js";
@@ -190,29 +189,25 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
         return null;
     }
     const suppliers = new Suppliers(course.body.rows, fillers);
-    // Escape tracing needs the predecessor chain only if a suspension can close.
-    const predecessors = waits(course.body);
     const changes = uncertain(course, changing(course.body, course.evidence));
     if (changes || uncertain(course, owning(course.body))) {
         let fallible = new Fallible(course, suppliers);
         if (changes || fallible.any) {
             let rule = new Ownership(course, fallible, conditions, fillers, null);
-            let walk = new Forward<Subject, State>(course.body, conditions, predecessors);
+            let walk = new Forward<Subject, State>(course.body, conditions, false);
             rule.begin(walk.facts);
             if (!walk.run(course, rule, reports)) {
                 return null;
             }
-            const points = move(walk).takePoints();
-            return rule.escapes.finish(points);
+            return rule.escapes.finish();
         }
     }
     let calls = new Calls(course);
-    let walk = new Forward<Slot, NoFact>(course.body, conditions, predecessors);
+    let walk = new Forward<Slot, NoFact>(course.body, conditions, false);
     if (!walk.run(course, calls, reports)) {
         return null;
     }
-    const points = move(walk).takePoints();
-    return calls.escapes.finish(points);
+    return calls.escapes.finish();
 }
 
 // Notes what a body names, and whether it releases a value of an open type.

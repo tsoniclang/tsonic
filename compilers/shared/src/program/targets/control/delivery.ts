@@ -6,11 +6,9 @@ import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import type { Child, Pause } from "../../../core/bodies/links.js";
 import {
     Always,
-    ByFlag,
     Caller,
     EndRemaining,
     Finalizer,
-    Lose,
     Possible,
     Replace,
     ResumeWaiting,
@@ -19,13 +17,12 @@ import {
     Shorten,
     type Start,
     type StartId,
-    type WaitingId,
     Whole,
 } from "../../../core/bodies/release.js";
 import { Offer } from "../../../core/bodies/statements.js";
 import { type Point, StatementRef } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
-import { ClosingBody, Raising, Returning, Value } from "../../../core/bodies/ways.js";
+import { ClosingBody, Raising, Value } from "../../../core/bodies/ways.js";
 import { Call, externalOfTarget } from "../../../core/operations/call.js";
 import { Await, Leave, ReturnExit, Yield } from "../../../core/operations/control.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
@@ -193,22 +190,6 @@ function creation(program: Program, code: Verified, slot: SlotId): SourceSite | 
     return null;
 }
 
-// A returning Leave keeps its own result occupied until delivery or displacement.
-// Another return in the same finalizer can have a different guarded slot.
-function pending(code: Verified, first: WaitingId | null, slot: SlotId): boolean {
-    for (let id = first; id !== null; id = code.waiting(id).parent) {
-        const reason = code.waiting(id).reason;
-        if (!is<Returning>(reason)) {
-            continue;
-        }
-        const result = reason.result;
-        if (is<Value>(result) && result.mode.owned() && result.slot.same(slot)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 export function taskLoss(view: Observations, fields: TaskFields): TaskLoss | null {
     const program: borrow<Program> = view.program;
     const code: borrow<Verified> = view.code;
@@ -241,10 +222,7 @@ export function taskLoss(view: Observations, fields: TaskFields): TaskLoss | nul
             if (is<RunEnd>(work)) {
                 const release = code.release(work.step);
                 slot = wholeSlot(code.body, release.place);
-                if (
-                    is<Always>(release.when) ||
-                    (is<ByFlag>(release.when) && slot !== null && pending(code, start.waiting, slot))
-                ) {
+                if (is<Always>(release.when)) {
                     type = release.type;
                 }
             } else if (is<EndRemaining>(work)) {
@@ -253,9 +231,6 @@ export function taskLoss(view: Observations, fields: TaskFields): TaskLoss | nul
                     slot = parts.source;
                     type = code.body.slot(parts.source).type;
                 }
-            } else if (is<Lose>(work) && is<Value>(work.result) && work.result.mode.owned()) {
-                type = work.result.type;
-                slot = work.result.slot;
             }
             if (type === null) {
                 continue;

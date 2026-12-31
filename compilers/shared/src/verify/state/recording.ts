@@ -34,8 +34,7 @@ export class Recording implements ImplicitlyCopyable {
 
 export const everything = new Recording(true, true, null, false, false);
 
-// A waiting continuation and a close have distinct extents. A local jump
-// can finish one while retaining the other. Zero is the body context.
+// A local handler can finish an inner wait while the enclosing close remains active. Zero is the body context.
 export class ControlFrame implements ImplicitlyCopyable {
     readonly protect: OperationId | null;
     readonly reason: Reason | null;
@@ -159,15 +158,6 @@ export class Points {
             at = row.outer;
         }
         return null;
-    }
-
-    hasClosing(): boolean {
-        for (let i: uint32 = 0; i < rowCount(this.contexts); i += 1) {
-            if (rowAt(this.contexts, i).closing !== null) {
-                return true;
-            }
-        }
-        return false;
     }
 
     count(): uint32 {

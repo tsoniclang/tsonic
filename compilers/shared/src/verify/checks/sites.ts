@@ -379,7 +379,6 @@ export class Statements {
                 }
             }
             return (
-                !kind.leavesFinalizer &&
                 !kind.offers.body &&
                 !kind.offers.handler &&
                 !kind.offers.finalizer &&

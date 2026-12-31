@@ -747,7 +747,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
         caught = frame.link.tree.block(items);
     }
     const reachesClose = node.offers.body || node.offers.handler;
-    if (finalizer !== null && reachesClose && (node.leavesFinalizer || node.offers.finalizer)) {
+    if (finalizer !== null && reachesClose && node.offers.finalizer) {
         finalizer = preserveClose(frame, finalizer);
     }
     if (caught !== null) {

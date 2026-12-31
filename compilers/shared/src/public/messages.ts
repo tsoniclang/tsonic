@@ -310,6 +310,9 @@ function groupL(code: string): string {
     if (code === "LINK11") {
         return "A target describes only the names that a program asks for, so export * cannot pass on all names of its module. Name them, as in export { File } from.";
     }
+    if (code === "FINALLY01") {
+        return "A return, break or continue cannot leave a finally block.";
+    }
     if (code === "LOOP01") {
         return "This jump has no enclosing loop in the current function.";
     }

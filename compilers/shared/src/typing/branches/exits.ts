@@ -34,7 +34,7 @@ export function closeScope(context: mut<Context>, site: Span, reports: mut<Repor
 export function jump(context: mut<Context>, exit: LoopExit, site: Span, reports: mut<Reports>): Break | Continue {
     const breaking = exit.breaking;
     const route = breaking ? routeBreak : routeContinue;
-    if (context.exits.looping()) {
+    if (context.exits.loopDepth() !== 0) {
         leave(context, route.past(exit.loops), site, reports);
     } else {
         reports.report(Finding.plain(issueLOOP01, site, null));

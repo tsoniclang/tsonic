@@ -654,8 +654,8 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const last = node.finalizer;
     const live = handler !== null && source.body.statement(handler.body).reachable;
     const finish = last !== null && source.body.statement(last).reachable;
-    if ((node.leavesFinalizer || node.offers.finalizer) && finish && last !== null) {
-        overriding(frame, source, node, last);
+    if (node.offers.finalizer && finish && last !== null) {
+        yieldingFinalizer(frame, source, node, last);
     } else if (!live && !finish) {
         writeStatement(frame, source, node.body);
     } else {
@@ -920,7 +920,7 @@ function writeProducer(
     frame.emit(new Try(scope, null, null, finalizer));
 }
 
-export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
+export function yieldingFinalizer(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
     const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(last).kind;
     if (!is<Sequence>(sequence)) {
         throw new Error("A projected finalizer requires a sequence");

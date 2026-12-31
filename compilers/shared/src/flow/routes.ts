@@ -252,8 +252,8 @@ export class Routes<K, V> {
         this.floor = 0;
     }
 
-    looping(): boolean {
-        return this.loops !== 0;
+    loopDepth(): uint32 {
+        return this.loops;
     }
 
     go<R extends Merge<K, V> & Passage<K, V>>(

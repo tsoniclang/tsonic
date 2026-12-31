@@ -7,7 +7,6 @@ import type { SlotId } from "../../core/storage/slot.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import {
     beforeOperation,
-    closedRoute,
     departing,
     failedEnd,
     failedRoute,
@@ -15,7 +14,6 @@ import {
     replacing,
     resuming,
     shortening,
-    suspended,
 } from "../state/recording.js";
 import type { Body } from "../../core/bodies/body.js";
 import {
@@ -211,41 +209,8 @@ export class Escapes {
         }
     }
 
-    // A jump can restore ordinary handlers while the caller is still
-    // closing the producer. Trace only failures that actually escaped.
-    finish(points: Points): Escaped {
-        let result = this.found;
-        if (result.closes() || this.exits.count() === 0 || !points.hasClosing()) {
-            return result;
-        }
-        let work = new PairIndex();
-        for (let i: uint32 = 0; i < this.exits.count(); i += 1) {
-            work.insert(this.exits.at(new Id<FailureStep>(i)).from, 0, 0);
-        }
-        for (let i: uint32 = 0; i < work.count(); i += 1) {
-            const point = work.leftAt(i);
-            const limit = work.rightAt(i);
-            for (let p: uint32 = 0; p < points.incoming(point); p += 1) {
-                const edge = points.predecessor(point, p);
-                const from = points.from(edge);
-                if (points.phase(from) === suspended && points.route(edge) === closedRoute) {
-                    result.onClose();
-                    return result;
-                }
-                const mate = points.mate(edge);
-                if (mate === null) {
-                    work.insert(from, limit, 0);
-                } else if (points.phase(point) === resuming) {
-                    // Look for a close inside the finalizer, but cross its
-                    // entry only through this return's matching caller.
-                    work.insert(mate, limit, 0);
-                    work.insert(from, points.frame(from), 0);
-                } else if (points.frame(point) !== limit) {
-                    work.insert(from, limit, 0);
-                }
-            }
-        }
-        return result;
+    finish(): Escaped {
+        return this.found;
     }
 
     // Project only the predecessors of actual escapes. No control frame,
