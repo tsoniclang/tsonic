@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
  * Excludes: Inferring address, lifetime or mutation from use counts.
+ * An operand saved before the next argument may be an absent union arm too. Represent it with the same guard as a named union with a planned end.
  */
 
 import type { Loose } from "../../selection/splits.js";

@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Native state for a source finalizer with more than one arrival.
  * Excludes: Selecting a continuation from the presence of an exception.
+ * Route multiple incoming return contexts through the planned continuation. A nested return can survive or be replaced before crossing the outer finalizer.
  */
 
 import { design } from "../../../design.js";

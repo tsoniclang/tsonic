@@ -3,6 +3,7 @@
  * Data and work: A protected step can catch failures of the running body. A failure on close passes handlers
  *   around the suspended body. Preserve handlers inside the finalizer.
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
+ * If the protected segment cannot raise in Mojo, omit an unreachable native handler and exclude its failures from enclosing protection.
  */
 
 import { design } from "../../../design.js";

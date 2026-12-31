@@ -3,6 +3,7 @@
  * Data and work: Use the known in-bounds element directly for a fixed array pattern. Dynamic positions can be
  *   absent and use the optional operation.
  * Excludes: Duplicating installation on an ordinary continuation.
+ * After a native move out of a field Mojo follows, use ordinary assignment to initialize it again. Only a vacancy hidden from Mojo needs an initializing pointer write.
  */
 
 import { design } from "../../../design.js";
