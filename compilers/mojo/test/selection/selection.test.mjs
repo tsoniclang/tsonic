@@ -632,3 +632,20 @@ test("a constant switch matches the subject directly and retains all labels in s
         [...Array.from({ length: 24 }, (_, i) => String(i)), "_"],
     );
 });
+
+test("an owned optional text materializes a named constant as String", () => {
+    const program = checked(
+        'const reason = "absent"; export function run(ok: boolean): string | null { return ok ? reason : null; }',
+    );
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /String\(reason\)/);
+    assert.doesNotMatch(code, /reason\.copy\(\)/);
+});
+
+test("an optional that stays live across a coalescing read gives the owned join a copy", () => {
+    const program = checked(
+        "export function run(local: string | null, other: string | null): string | null { const chosen = local ?? other; if (local === null) { return null; } return chosen; }",
+    );
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /if local is not None:\s+\w+ = copymaybe\(local\)/);
+});

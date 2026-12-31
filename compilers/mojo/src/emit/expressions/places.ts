@@ -32,7 +32,9 @@ import {
     MoveValue,
 } from "@program/targets/control/events";
 import type { Suspension, Location, Use } from "@program/targets/control/events";
-import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
+import { intrinsicString } from "../../tree/intrinsic.js";
+import { plainInvoke } from "../adapters/view.js";
+import { kindAbsence, kindUnion, kindArray, kindString, kindList } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { keptType } from "../frame/bindings.js";
@@ -194,6 +196,9 @@ export function copiedRead(
     }
     if (plainType(frame.link.program, type)) {
         return value;
+    }
+    if (frame.link.tree.form(value).staticText && reading.program.types.storageKind(type).same(kindString)) {
+        return plainInvoke(frame.link, intrinsicString, value);
     }
     return method0(frame.link.tree, value, "copy");
 }

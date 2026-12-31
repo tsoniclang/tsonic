@@ -13,6 +13,13 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
 
 Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar conditional with one assignment per arm and no intervening work can use the native conditional expression, which evaluates only the chosen arm.
 
+## Taking ownership from a read
+
+    var message: Optional[String] = String(reason)
+    var selected = local.copy() if local is not None else other^
+
+A named compile-time text becomes a native String at an owned read. Copying the compile-time descriptor alone leaves the wrong type. A coalescing expression whose result remains optional gives the selected container to its destination. Copy it when the source remains live and the result owns its value. A loan stays a loan, and a transfer remains a single transfer.
+
 ## 1. Files
 
 | File | Owns | Excludes |

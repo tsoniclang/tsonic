@@ -50,6 +50,7 @@ import {
     presentCompare,
     deliveredType,
     deliveredRead,
+    copiedRead,
     reserveBackings,
     readInput,
     observe,
@@ -458,6 +459,16 @@ function completePresent(reading: Reading, frame: mut<Frame>, node: Coalesce<Use
     }
 }
 
+function presentTest(frame: mut<Frame>, value: ExpressionId, tagTest: boolean): ExpressionId {
+    if (tagTest) {
+        const tag = member(frame.link.tree, value, "tag");
+        const zero = integer(frame.link.tree, 0);
+        return binary(frame.link.tree, operatorNotEqual, tag, zero);
+    }
+    const none = frame.link.tree.addExpression(absent);
+    return binary(frame.link.tree, operatorIsNot, value, none);
+}
+
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
@@ -513,18 +524,15 @@ function writeCoalesce(
         if (hasFallback && !transfer && node.fallback.mode.owned() && !lent.same(loanValue)) {
             inner = copiedArm(frame.link, target, lent, inner);
         }
+    } else if (hasFallback && !transfer && node.fallback.mode.owned()) {
+        const lent = deliveredRead(reading, frame, node.left);
+        inner = copiedRead(reading, frame, type, inner, lent);
     }
     if (!hasFallback) {
         completePresent(reading, frame, node);
         return inner;
     }
-    const none = frame.link.tree.addExpression(absent);
-    let present = binary(frame.link.tree, operatorIsNot, value, none);
-    if (tagged(reading.program, type)) {
-        const tag = member(frame.link.tree, value, "tag");
-        const zero = integer(frame.link.tree, 0);
-        present = binary(frame.link.tree, operatorNotEqual, tag, zero);
-    }
+    const present = presentTest(frame, value, tagged(reading.program, type));
     reserveBackings(reading, frame, use);
     const result = joinPlace(reading, frame, id, node.fallback.mode);
     const mode = heldAs(frame.link, target, node.fallback.mode);

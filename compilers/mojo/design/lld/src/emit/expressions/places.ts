@@ -28,7 +28,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     design();
 }
 
-/** [lld] Copy the selected payload from a lent union. Other inputs use their native value copy. */
+/** [lld] Copy the selected payload from a lent union. Materialize a native String from a compile-time text reference at an owned read. Other inputs use their native value copy. */
 export function copiedRead(
     reading: Reading,
     frame: mut<Frame>,
