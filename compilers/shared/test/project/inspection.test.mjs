@@ -1,6 +1,7 @@
 import * as c from "@tsonic/host";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 
 function project(text, imports = {}, inspect = true) {
     const p = inspect ? c.createInspectionProject(false) : c.createProject(false);
@@ -151,6 +152,40 @@ test("same-spelled parameters in two definitions retain separate identities", ()
         assert.equal(read(c.references(v, id)).length, 1);
     }
 });
+
+for (const [example, closed] of [
+    ["named", "uint8"],
+    ["scalar", "uint16"],
+    ["identity", null],
+]) {
+    test("the inspected subject of base has the definition's identity in " + example, () => {
+        const source = new URL("../cases/corpus/generics/where/bases/" + example + ".ts", import.meta.url);
+        const v = checked(readFileSync(source, "utf8"));
+        const all = nodes(v, modules(v)[0]);
+        const at = spelling =>
+            all.find(node => {
+                const info = read(c.nodeInfo(v, node));
+                return info.kind === "Call" && text(v, info.site) === spelling;
+            });
+        const call = at("base(k)");
+        const contexts = read(c.contexts(v, call));
+        assert.equal(contexts.length, closed === null ? 1 : 2);
+        const open = read(c.expressionType(v, call, contexts[0]));
+        const projection = read(c.typeInfo(v, open));
+        assert.equal(projection.kind, "base");
+        assert.equal(projection.parts.count(), 1);
+        const subject = read(projection.parts.at(0));
+        assert.equal(read(c.printType(v, subject)), "K");
+        const operand = read(c.children(v, call)).find(child => text(v, read(c.nodeInfo(v, child.node)).site) === "k");
+        assert.equal(read(c.expressionType(v, operand.node, contexts[0])), subject);
+        const target = closed === null ? at("base(n)") : call;
+        const context = closed === null ? read(c.contexts(v, target))[0] : contexts[1];
+        const type = read(c.expressionType(v, target, context));
+        assert.equal(read(c.printType(v, type)), closed ?? "uint8");
+        assert.equal(read(c.typeInfo(v, type)).kind, "primitive");
+        assert.equal(read(c.typeInfo(v, open)).parts[0], subject);
+    });
+}
 
 test("a scalar refinement keeps its base and fixed inputs through transparent aliases", () => {
     const v = checked(`

@@ -14,6 +14,7 @@ import type { Types } from "../types/formation/formation.js";
 import { TypeWriter, type TypeSource } from "../types/relations/type-text.js";
 import {
     Application,
+    BaseProjection,
     ClassType,
     ConstructorType,
     InterfaceType,
@@ -375,6 +376,9 @@ function typeKind(types: Types, id: TypeId): string {
     if (is<Application>(shape)) {
         return "application";
     }
+    if (is<BaseProjection>(shape)) {
+        return "base";
+    }
     if (is<Refinement>(shape)) {
         return "refinement";
     }
@@ -487,7 +491,9 @@ export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow 
         }
     }
     const shape = types.at(id).shape;
-    if (is<Refinement>(shape)) {
+    if (is<BaseProjection>(shape)) {
+        appendRow(row.parts, shape.subject.position);
+    } else if (is<Refinement>(shape)) {
         row.base = shape.base.position;
         let condition = new ConditionRow(display.nameOf(shape.call.target));
         for (let i: uint32 = 0; i < shape.inputs.count; i += 1) {

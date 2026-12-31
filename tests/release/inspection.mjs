@@ -35,6 +35,30 @@ function allNodes(c, view, file) {
 
 const answers = [];
 for (const name of ["@tsonic/javascript", "@tsonic/csharp", "@tsonic/rust", "@tsonic/mojo"]) {
+    test(name + " distinguishes a generic base from its selected scalar", async () => {
+        const c = await import(name);
+        const view = inspect(
+            c,
+            `
+            import { base } from "lang:comptime";
+            type Small = base<uint8 | uint16>;
+            function widen<K extends Small>(k: K): uint32 { return uint32(base(k)); }
+            export function run(): uint32 { return widen<uint16>(9); }
+        `,
+        );
+        assert.equal(c.outcome(view).kind, "Checked");
+        const call = allNodes(c, view, fileOf(c, view)).find(node => {
+            const info = read(c.nodeInfo(view, node));
+            const site = info.site;
+            return info.kind === "Call" && read(c.sourceText(view, site.file, site.start, site.end)) === "base(k)";
+        });
+        const [definition, selected] = read(c.contexts(view, call));
+        const projected = read(c.typeInfo(view, read(c.expressionType(view, call, definition))));
+        assert.equal(projected.kind, "base");
+        assert.equal(projected.parts.count(), 1);
+        assert.equal(read(c.printType(view, projected.parts[0])), "K");
+        assert.equal(read(c.printType(view, read(c.expressionType(view, call, selected)))), "uint16");
+    });
     test(name + " exposes the same inspection and isolates each check", async () => {
         const c = await import(name);
         assert.equal(c.inspectionType, undefined);
