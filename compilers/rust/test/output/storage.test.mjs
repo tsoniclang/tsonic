@@ -331,7 +331,7 @@ export function main(): Task<void> { return work(); }`,
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(text, /start::plain\(\|\| \{ ts0_95_::start\(\) \}\)/);
-    const [, language] = text.match(/#\[path = "([^"]+)"\] mod language;/);
+    const [, language] = text.match(/#\[path = "([^"]+)"\] mod ts0_95_;/);
     assert.match(project.files.find(file => file.path === language).text, /crate::main::main\(\)/);
 });
 

@@ -412,9 +412,9 @@ export function twice(s: string): string { let result = s; ${update}; return res
         if (update === "result += result") {
             const snapshot = text.match(/let (\w+) = core::clone::Clone::clone\(&result\);/);
             assert.ok(snapshot, text);
-            assert.ok(text.includes(`let ts0_parts = (${snapshot[1]},&result,);`), text);
+            assert.ok(text.includes(`tsonic_runtime::join(&[&${snapshot[1]}, &result])`), text);
         } else {
-            assert.ok(text.includes("let ts0_parts = (&result,&result,);"), text);
+            assert.ok(text.includes("tsonic_runtime::join(&[&result, &result])"), text);
             assert.doesNotMatch(text, /Clone::clone\(&result\)/);
         }
         checkClient(project, 'assert_eq!(library::twice(&Text::from("aλ")).as_str(), "aλaλ");');

@@ -73,12 +73,12 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
     design();
 }
 
-/** [lld] Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. */
+/** [lld] Select the place once. If condition exists, observe old and decide presence or truth. Only the when arm visits value, replace and install. Store owns its replacement point even when it coincides with the handoff of the right operand. */
 function writeStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Store<Use>): void {
     design();
 }
 
-/** [lld] Select and check the destination once, observe old before right and compute with operation. If Update.saved is present, store old there before entering right. Use the same replacement and installation path as Store. */
+/** [lld] Select and check the destination once, observe old before right and compute with operation. If Update.saved is present, store old there before entering right unless stableUpdate proves the local itself is that snapshot. Use the same replacement and installation path as Store. */
 function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Update<Use>): void {
     design();
 }

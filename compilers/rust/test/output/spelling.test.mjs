@@ -279,7 +279,7 @@ export function main(): void {
     const body = project.files.find(file => file.path === "app/main.rs").text;
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.doesNotMatch(root, /#!\[allow\(/);
-    assert.match(body, /let part_\d+: i32;\s*let part_\d+: i32;/);
+    assert.match(body, /let part(?:_\d+)?: i32;\s*let part(?:_\d+)?: i32;/);
     assert.match(body, /let mut ([a-zA-Z_]\w*): [\w:]+Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
@@ -343,7 +343,7 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
     assert.match(types, /pub\(crate\) stride: i32/);
     assert.match(types, /pub\(crate\) r#match: i32/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /stride: part_\d+, r#match: part_\d+/);
+    assert.match(body, /stride: part(?:_\d+)?, r#match: part(?:_\d+)?/);
     assert.match(body, /\.r#match/);
 });
 

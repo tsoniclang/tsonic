@@ -4,6 +4,7 @@
  * Excludes: Inferring address, lifetime or mutation from use counts.
  */
 
+import type { PairIndex } from "@base/identity/pair-index";
 import { design } from "../../../design.js";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import { type List } from "@platform/list";
@@ -17,8 +18,14 @@ import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
 
 /** [lld] The physical representation chosen once for this binding. */
-/** [lld] Reserve authored spellings in one native routine. Assign the remaining storage from shared origins or a Rust-only role after substitution. */
-export function spellings(tree: mut<Tree>, first: uint32): void {
+/** [lld] Reserve authored spellings in one native routine. Assign the remaining storage from shared origins or a Rust-only role after substitution. Preserve the exact authored choice and join generated words with underscores. Try each candidate before numbering a collision. */
+export function spellings(
+    tree: mut<Tree>,
+    first: uint32,
+    body: SelectedBody | null,
+    homes: uint32,
+    origins: PairIndex | null,
+): void {
     design();
 }
 

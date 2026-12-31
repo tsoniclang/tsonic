@@ -1,8 +1,11 @@
-import { concat } from "../platform/format.js";
-import { Error, type mut, type uint32 } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import type { Tree } from "../tree/tree.js";
+import type { Template, Expression } from "../tree/expression.js";
+import { concat, decimal } from "../platform/format.js";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
-import type { ByteStep, TextValue } from "../tree/expression.js";
+import { type ByteStep, TextValue, Address } from "../tree/expression.js";
 import type { Writer } from "./writer.js";
 function digit(value: uint32): string {
     const text = sliceUnits("0123456789abcdef", value, value + 1);
@@ -108,4 +111,67 @@ export function narrow(out: mut<Writer>, byte: boolean, site: string, propagate:
     out.text("_ => Err(tsonic_runtime::fault::conversion(");
     quote(out, site);
     out.text(propagate ? ")) }?" : ")) }");
+}
+
+type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
+
+function texts(tree: Tree, row: Template): boolean {
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        if (tree.templateParts.at(tree.templateParts.item(row.parts, i)).bound !== 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function template(out: mut<Writer>, tree: Tree, row: Template, render: Print): void {
+    if (texts(tree, row)) {
+        out.text("tsonic_runtime::join(&[");
+        for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
+            const value = tree.expressionAt(part.value);
+            if (is<TextValue>(value)) {
+                quote(out, value.text);
+            } else {
+                if (!is<Address>(value) && !tree.isReference(part.value)) {
+                    out.text("&");
+                }
+                render(out, tree, part.value);
+            }
+        }
+        return out.text("])");
+    }
+    // A tuple fixes evaluation order before either sizing or formatting.
+    out.text("{ let ts0_parts = (");
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
+        render(out, tree, part.value);
+        out.text(",");
+    }
+    out.text("); let mut ts0_text = String::with_capacity(0usize");
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
+        out.text(".checked_add(");
+        if (part.bound === 0) {
+            out.text("ts0_parts.");
+            out.text(decimal(i));
+            out.text(".as_str().len()");
+        } else {
+            out.text(decimal(part.bound));
+        }
+        out.text(").unwrap_or_else(|| std::process::abort())");
+    }
+    out.text('); core::fmt::Write::write_fmt(&mut ts0_text, format_args!("');
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        out.text("{}");
+    }
+    out.text('"');
+    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
+        out.text(", ts0_parts.");
+        out.text(decimal(i));
+    }
+    out.text(")).unwrap(); tsonic_runtime::Text::from(ts0_text) }");
 }

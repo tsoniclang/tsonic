@@ -631,7 +631,7 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(
         body,
-        /\{ let _released = (part_\d+); \};[^]*(\w+) = [\w:]+Pair \{ first: \1,[^]*Release::release\(\2\);/,
+        /\{ let _released = (part(?:_\d+)?); \};[^]*(\w+) = [\w:]+Pair \{ first: \1,[^]*Release::release\(\2\);/,
     );
 });
 
