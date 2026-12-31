@@ -323,6 +323,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         inspection.test.mjs     the exact questions to the tools, and nothing left behind
         shutdown.test.mjs       unclaimed tasks at the end of a program return every block
         native-requests.test.mjs  one native module selected through two packages
+        threads.test.mjs        jobs of a scope and a condition on real threads
       self/
         self.test.mjs           compiler parity, nesting and host independence
       cost/
@@ -416,7 +417,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - **A call that can fail** uses `?` only for direct propagation with equivalent automatic ends under [part 4](04-functions.md#5-calls-and-results). Otherwise the printer writes a match. Its error arm reaches the block for the checked failure route, including any required ends, finalizer or handler. No other row has a way out inside of an expression.
 - **A method** has a closed instance like a free function. Pass the receiver first. Keep the instance in its selected home so specializations and overloads cannot collide. Use inherent impls for local members under part 4.
 - **A struct** has its fields in the order of the layout and a list of what is derived ([part 2](02-values.md#10-copies)).
-- Cast is numeric only. Use the access rows of [part 3, G1](03-loans-and-releases.md#5-rules-for-loans) for loans. BinaryOperator and Jump have distinct literal spellings in tree/operator and tree/statement. Convention carries independent wait, yield and contract facts. Only emit/routine for checked bodies and emit/adapters/foreign for native calls supply them.
+- Cast is numeric only. Use the access rows of [part 3, G1](03-loans-and-releases.md#5-rules-for-loans) for loans. BinaryOperator and Jump have distinct literal spellings in tree/operator and tree/statement. Convention carries independent wait, yield and contract facts. Only emit/body for checked bodies and emit/adapters/foreign for native calls supply them.
 
 ## 5. Printer
 

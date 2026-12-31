@@ -33,6 +33,11 @@ export class Instruction implements ImplicitlyCopyable {
     ) {
         design();
     }
+
+    /** [lld] Whether Rust warns when a statement drops the result: the old value of a replacement. */
+    mustUse(): boolean {
+        design();
+    }
 }
 
 /** [lld] A null payload selects the route number. The native binding identifies the displaced return value to extract otherwise. */
