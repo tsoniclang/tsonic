@@ -598,7 +598,12 @@ export function presentCompare(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId | null {
-    const type = deliveredType(reading, node.left);
+    const shown: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+        node.left.expression,
+    ).kind;
+    // A label test reads the subject by its name, and the name keeps the type with `null`.
+    const named = node.left.save === null && is<Read>(shown) && is<BindingRef>(shown.root) ? shown.root : null;
+    const type = named === null ? deliveredType(reading, node.left) : reading.body.binding(named).type;
     const arm = onlyArm(reading.program, type);
     const operand = reading.body.expression(node.right.expression);
     const literal: borrow<ExpressionKind<Use, Invocation, Suspension>> = operand.kind;

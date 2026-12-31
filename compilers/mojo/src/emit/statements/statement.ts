@@ -13,18 +13,8 @@ import {
     waitsFor,
 } from "../values/guard.js";
 import { kindVoid, kindNever } from "@types/domains/domains";
-import { runtimeUnreached, runtimeFailure } from "../../runtime/catalog.js";
-import {
-    take,
-    invoke0,
-    reference,
-    type ExpressionId,
-    integer,
-    binary,
-    truth,
-    negated,
-    method0,
-} from "../frame/expression.js";
+import { runtimeFailure } from "../../runtime/catalog.js";
+import { take, reference, type ExpressionId, integer, binary, truth, negated, method0 } from "../frame/expression.js";
 import {
     Producer,
     type Handler as CatchSuite,
@@ -943,9 +933,6 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         !exit.reachable ||
         (!exit.resumesWaiting && is<Outcomes>(answers) && answers.left === null && answers.completed === null)
     ) {
-        const binding = frame.link.runtime(runtimeUnreached);
-        const callee = reference(frame.link.tree, binding);
-        const stop = invoke0(frame.link.tree, callee);
-        frame.statement(new Discard(stop, true));
+        frame.unreached();
     }
 }

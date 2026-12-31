@@ -29,7 +29,6 @@ import {
     runtimeTakeOption,
     runtimeAddress,
     runtimeKeep,
-    runtimeUnreached,
     runtimeCharacterat,
     runtimeCharacterwidth,
 } from "../../runtime/catalog.js";
@@ -364,10 +363,7 @@ function answer(reading: Reading, frame: mut<Frame>, point: Point, advance: Expr
             frame.statement(new Protect(call, handler, null));
         } else {
             frame.begin();
-            const binding = frame.link.runtime(runtimeUnreached);
-            const unreachable = reference(frame.link.tree, binding);
-            const fault = invoke0(frame.link.tree, unreachable);
-            frame.statement(new Evaluate(fault, true));
+            frame.unreached();
             const handler = frame.end();
             frame.statement(new Protect(call, new Handler(null, handler), null));
         }
