@@ -58,6 +58,7 @@ export class Rust implements Target {
         design();
     }
 
+    /** [lld] Use the shared plan styleNames once for all selected Rust declarations and their uses. */
     emit(this: mut<Rust>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         design();
     }

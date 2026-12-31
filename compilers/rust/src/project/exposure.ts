@@ -14,7 +14,7 @@ import { concat } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
 import { absence, tagged } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
-import { RustNames, arrowName, requirementName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
+import { RustNames, arrowName, requirementName, publicIdentifier, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { PublicName } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -144,7 +144,7 @@ export class Spellings {
         if (this.repeated.lookup(qualified(home.name, publicIdentifier(name))) === null) {
             return path;
         }
-        return concat("ts0_package_", concat(publicWord(home.packageInstance), concat("::", path)));
+        return qualified(home.packageInstance, path);
     }
     get(name: string, home: Module | null): string {
         return this.spelling(name, home, this.names.authored("", name));

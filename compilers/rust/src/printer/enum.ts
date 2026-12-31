@@ -1,6 +1,5 @@
 import { concat } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
-import { typeSpelling } from "./names.js";
 import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
@@ -19,7 +18,6 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
         out.text(row.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
-    typeSpelling(out, name);
     out.text("pub enum ");
     out.text(name);
     if (is<LoanEnum>(row) ? row.lifetime : row.lifetime) {
@@ -35,7 +33,6 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
             recursive = true;
         }
         out.line();
-        typeSpelling(out, arm.name);
         out.text(arm.name);
         out.text("(");
         renderType(out, tree, arm.type, true);

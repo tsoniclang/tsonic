@@ -303,7 +303,7 @@ test("remove and swap propagate errors without a site argument", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /use tsonic_runtime::list::remove;/);
+    assert.match(code, /use tsonic_runtime::list::(?:\{[^}]*\bremove\b[^}]*\}|remove);/);
     assert.match(code, /\bremove\([^,]+, \w+\)\??/);
     assert.doesNotMatch(code, /main\.ts:\d+:\d+/);
     checkClient(
@@ -323,7 +323,7 @@ test("one split supplies two slice variables", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/\bsplit\(/g)?.length, 1);
-    assert.match(code, /let \(first, last\) = split\(&pages, at, /);
+    assert.match(code, /let \(first, last\) = split\(&pages, at\)\?;/);
 });
 
 test("a found position is kept and slices the text", () => {
@@ -596,7 +596,7 @@ test("reference comparison uses live object identity", () => {
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /use core::ptr::eq;/);
+    assert.match(body, /use core::ptr::(?:\{[^}]*\beq\b[^}]*\}|eq);/);
     assert.match(body, /\beq\(left, right\)/);
 });
 

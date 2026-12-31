@@ -57,18 +57,6 @@ export function globalName(out: mut<Writer>, row: Global): void {
     design();
 }
 
-export function typeSpelling(out: mut<Writer>, name: string): void {
-    design();
-}
-
-export function mixedCase(name: string): boolean {
-    design();
-}
-
-export function functionSpelling(out: mut<Writer>, name: string): void {
-    design();
-}
-
 export function routinePath(out: mut<Writer>, item: RoutineName): void {
     design();
 }

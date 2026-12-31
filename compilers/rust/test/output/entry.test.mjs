@@ -308,7 +308,7 @@ export function q\u0301():int32 { return 4; }
 export function 𐐀():int32 { return 5; }`);
     assert.equal(diagnostic, null);
     const symbols = project.manifest.exports.map(row => row.symbol);
-    assert.deepEqual(symbols.slice(0, 2), ["é", "ts0_101_769_"]);
+    assert.deepEqual(symbols.slice(0, 2), ["é", "e_"]);
     assert.equal(new Set(symbols.map(s => s.normalize("NFC"))).size, 5);
     assert.equal(symbols[3], "q\u0301");
     assert.equal(symbols[4], "𐐀");
@@ -630,21 +630,21 @@ ${extra}`),
         const { project, diagnostic } = emitClient(assembly, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
+            "alpha::common::main",
+            "alpha::common::read",
+            "beta::common::main",
+            "beta::common::read",
             "other::main",
             "other::read",
-            "ts0_package_alpha::common::main",
-            "ts0_package_alpha::common::read",
-            "ts0_package_beta::common::main",
-            "ts0_package_beta::common::read",
             "unique",
         ]);
         runClient(
             project,
             `
-use library::{types, ts0_package_alpha::common as a, ts0_package_beta::common as b};
+use library::{types, alpha::common as a, beta::common as b};
 fn main() {
-    let _: fn(&types::ts0_package_alpha::common::Box) -> i32 = a::read;
-    let _: fn(&types::ts0_package_beta::common::Box) -> i32 = b::read;
+    let _: fn(&types::alpha::common::Box) -> i32 = a::read;
+    let _: fn(&types::beta::common::Box) -> i32 = b::read;
     let _: fn(&types::other::Box) -> i32 = library::other::read;
     assert_eq!((a::main(), b::main(), library::other::main(), library::unique()), (10, 20, 30, 1));
 }`,
@@ -698,4 +698,52 @@ export function g(): int32 { return f(); }`);
     const module = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(module.match(/allow\(unconditional_recursion\)/g)?.length, 1, module);
     runClient(project, "fn main() { assert!(library::fail().is_err()); }");
+});
+
+test("a native client can use two public roots with the same dashed leaf", () => {
+    const input = sourceProject(false);
+    for (const [path, value] of [
+        ["left/pair-index.ts", 10],
+        ["right/pair-index.ts", 20],
+    ]) {
+        api.addModule(input, "project", path, Buffer.from(`export function read(): int32 { return ${value}; }`));
+        api.addRoot(input, "project", path);
+    }
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(assembly.program).forEach((_, index) => api.selectEntry(options, index));
+    const { project, diagnostic } = emitClient(assembly, options);
+    assert.equal(diagnostic, null);
+    assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
+        "left::pair_index::read",
+        "right::pair_index::read",
+    ]);
+    for (const parent of ["left", "right"]) {
+        assert.ok(project.manifest.files.includes(`project/${parent}/pair_index.rs`));
+    }
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::left::pair_index::read(), 10);
+        assert_eq!(library::right::pair_index::read(), 20);
+    }`,
+    );
+});
+
+test("different public roots cannot silently share a normalized Rust module path", () => {
+    const input = sourceProject(false);
+    for (const path of ["pair-index.ts", "pair_index.ts"]) {
+        api.addModule(input, "project", path, Buffer.from("export function read(): int32 { return 1; }"));
+        api.addRoot(input, "project", path);
+    }
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(assembly.program).forEach((_, index) => api.selectEntry(options, index));
+    const { project, diagnostic } = emitClient(assembly, options);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "RUST_LINK");
+    assert.match(diagnostic.message, /pair-index/);
+    assert.match(diagnostic.message, /pair_index/);
 });

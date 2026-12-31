@@ -25,7 +25,7 @@ function external(name) {
         return "_" + name;
     }
     if (unusual.includes(name)) {
-        return "ts0_" + [...name].map(c => c.codePointAt(0) + "_").join("");
+        return name === "$x" ? "_x" : "source_" + name;
     }
     return "r#" + name;
 }
@@ -281,10 +281,12 @@ export function main(): void {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     const root = project.files.find(file => file.path === "main.rs").text;
-    assert.doesNotMatch(root, /#!\[allow\(/);
+    assert.equal(root.match(/#!\[allow\(non_snake_case, non_camel_case_types, non_upper_case_globals\)\]/g)?.length, 1);
+    assert.doesNotMatch(body, /allow\((non_snake_case|non_camel_case_types|non_upper_case_globals)\)/);
     assert.match(body, /let part(?:_\d+)?: i32;\s*let part(?:_\d+)?: i32;/);
     assert.match(body, /let mut ([a-zA-Z_]\w*): Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
-    assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
+    assert.match(body, /fn readValue\(/);
+    assert.equal(body.match(/\bimpl Pair \{/g)?.length, 1);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });
 
@@ -407,14 +409,25 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "main.rs").text;
     const files = [...root.matchAll(/path = "(project\/[^"]+\.rs)"\] mod ([^;]+);/g)];
-    assert.deepEqual(
-        files.map(row => row[1]).sort(),
-        Object.keys(modules)
-            .map(path => "project/" + path.replace(/\.ts$/, ".rs"))
-            .sort(),
-    );
-    const names = files.map(row => row[2]);
-    assert.deepEqual(names.sort(), ["main", "piece", "piece_2", "piece_3", "r#match", "std_2"]);
+    assert.deepEqual(files.map(row => row[1]).sort(), [
+        "project/main.rs",
+        "project/match.rs",
+        "project/piece_2.rs",
+        "project/stdModule.rs",
+    ]);
+    assert.deepEqual(files.map(row => row[2]).sort(), ["main", "piece_2", "r#match", "stdModule"]);
+    for (const folder of ["left", "right"]) {
+        assert.ok(root.includes(`#[path = "project/${folder}"] mod ${folder} {`), root);
+    }
+    assert.equal(root.match(/#\[path = "piece.rs"\] pub\(crate\) mod piece;/g)?.length, 2);
+    for (const path of Object.keys(modules)) {
+        assert.ok(
+            project.files.some(
+                file => file.path === "project/" + path.replace(/^std\.ts$/, "stdModule.ts").replace(/\.ts$/, ".rs"),
+            ),
+            path,
+        );
+    }
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);

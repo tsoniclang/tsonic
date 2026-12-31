@@ -90,7 +90,7 @@ export function run(): Task<int32> {
 }`,
         false,
     );
-    assert.match(task.code, /use tsonic_runtime::task::started;/);
+    assert.match(task.code, /use tsonic_runtime::task::(?:\{[^}]*\bstarted\b[^}]*\}|started);/);
     assert.match(task.code, /\bstarted\(/);
 });
 

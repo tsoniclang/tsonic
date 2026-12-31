@@ -1,6 +1,5 @@
 import { appendRow } from "@platform/list";
 import { Authored } from "./files.js";
-import { findUnits, scalarAt, unitLength } from "@platform/strings";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
@@ -123,7 +122,6 @@ export function unreadName(tree: Tree, id: Id<Binding>): boolean {
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
     const source = tree.localName(id);
     if (source === null) {
-        functionSpelling(out, binding(tree, id));
         return;
     }
     if (tree.receiver(id)) {
@@ -138,7 +136,6 @@ export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>)
         out.text("#[allow(unused_assignments)]");
         out.line();
     }
-    functionSpelling(out, source.word);
 }
 
 export function globalName(out: mut<Writer>, row: Global): void {
@@ -150,43 +147,6 @@ export function globalName(out: mut<Writer>, row: Global): void {
     if (row.lazy) {
         out.text(")");
     }
-}
-
-export function typeSpelling(out: mut<Writer>, name: string): void {
-    const first = scalarAt(name, 0);
-    if (findUnits(name, "_", 0) === null && (first === null || first < 97 || first > 122)) {
-        return;
-    }
-    out.text("#[allow(non_camel_case_types)]");
-    out.line();
-}
-
-// Rust's own lint names a word that is not in snake case: a capital letter, or two underscores between other characters.
-export function mixedCase(name: string): boolean {
-    const length = unitLength(name);
-    let underscores: uint32 = 0;
-    let started = false;
-    for (let i: uint32 = 0; i < length; i += 1) {
-        const ch = scalarAt(name, i);
-        if (ch !== null && ch === 95) {
-            underscores += 1;
-            continue;
-        }
-        if ((started && underscores > 1) || (ch !== null && (ch >= 128 || (ch >= 65 && ch <= 90)))) {
-            return true;
-        }
-        started = true;
-        underscores = 0;
-    }
-    return false;
-}
-
-export function functionSpelling(out: mut<Writer>, name: string): void {
-    if (!mixedCase(name)) {
-        return;
-    }
-    out.text("#[allow(non_snake_case)]");
-    out.line();
 }
 
 export function routinePath(out: mut<Writer>, item: RoutineName): void {
