@@ -76,8 +76,3 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
 export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
     design();
 }
-
-/** [lld] For native finally only, record FinalizeAt.context at each targeted entry along this checked transfer. Never borrow an index from another event or replace the pending reason. */
-export function selectNative(frame: mut<Frame>, departure: Departure): void {
-    design();
-}
