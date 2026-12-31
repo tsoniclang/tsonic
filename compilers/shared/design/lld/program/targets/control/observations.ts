@@ -329,7 +329,7 @@ export class Observations {
      * Bind list requirements and lasting backing by the original body
      * number and loan node. Apply backing even when list specialization
      * is unavailable. Never publish group or node numbers. Attach fixed
-     * suppliers by selected device instance and original capture position.
+     * suppliers by selected device instance and original slot identity.
      * Emit locals in reference order, then verification homes and required
      * implicit inputs. Use real slot types and scopes. Include the selected
      * driver executor only on demand and omit an erased environment. Storage

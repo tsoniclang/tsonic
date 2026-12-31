@@ -9,7 +9,7 @@ import type { Program } from "../../rows/program.js";
 import type { DeviceSupplier } from "./demand.js";
 import type { Facts, SelectionIssue } from "./facts.js";
 
-/** [lld] The exact edges and retained capture suppliers of this selection. */
+/** [lld] The exact edges, fixed suppliers and construction layouts of this selection. */
 export class KernelLinks {
     /** [lld] A conflicting or unresolved required link withholds the selection. */
     readonly issue: SelectionIssue | null;
@@ -20,7 +20,11 @@ export class KernelLinks {
      * A submission must use the recorded call input, never its receiver.
      * Reject conflicting destinations and duplicate launch positions.
      *
-     * Every fixed capture needs a selected layout. Match an invocation by
+     * Each fixed slot needs a selected layout. Check callable captures against
+     * the binding environment. For each reached closure build match its fixed
+     * result to the function at that operation and its owning FunctionValue
+     * completion point. Reject missing or conflicting layouts. Calls that
+     * use the same operation key space are not builds. Match an invocation by
      * body, exact environment and method site only if one was selected.
      * A capture passed on without a call keeps its layout without demanding
      * executable code. Missing or conflicting required calls are located
@@ -45,8 +49,13 @@ export class KernelLinks {
         design();
     }
 
-    /** [lld] Supply even an uncalled fixed capture. Only other bindings receive null. */
-    capture(device: uint32, slot: SlotId): DeviceSupplier | null {
+    /** [lld] The layout at a reached closure construction of this selected device only. */
+    layout(device: uint32, expression: uint32): uint32 | null {
+        design();
+    }
+
+    /** [lld] Supply each fixed device slot even if no call needs it. */
+    supplier(device: uint32, slot: SlotId): DeviceSupplier | null {
         design();
     }
 }
