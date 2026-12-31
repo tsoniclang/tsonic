@@ -208,6 +208,81 @@ function arrayReads(api) {
     }
 }
 
+function heldReads(api, header) {
+    const cases = [
+        ["temporary", "row: Row, s: string", "", "check(pick(row).text, s)", [true, true]],
+        ["temporary owner replaced", "row: mut<Row>", "", "check(pick(row).text, reset(row))", [false, false]],
+        ["mutable result", "row: mut<Row>, s: string", "", "check(edit(row).text, s)", [false, true]],
+        [
+            "two owners",
+            "a: Row, b: Row, yes: boolean, s: string",
+            "const item = either(a, b, yes);",
+            "check(item.text, s)",
+            [true, true],
+        ],
+        [
+            "second owner replaced",
+            "a: Row, b: mut<Row>, yes: boolean",
+            "",
+            "check(either(a, b, yes).text, reset(b))",
+            [false, false],
+        ],
+        [
+            "loan in record",
+            "row: Row, s: string",
+            "const pair: Pair = { item: row.item };",
+            "check(pair.item.text, s)",
+            [true, true],
+        ],
+        ["union field", "row: Item | Other, s: string", "", "check(row.text, s)", [true, true]],
+        [
+            "element",
+            "rows: Item[], i: uint32, s: string",
+            "const items: borrow<Item[]> = rows;",
+            "check(items[i].text, s)",
+            [true, true],
+        ],
+        ["mutable array", "rows: mut<Item[]>, i: uint32, s: string", "", "check(rows[i].text, s)", [true, true]],
+        [
+            "element changes",
+            "rows: mut<Item[]>, i: uint32",
+            "",
+            "check(rows[i].text, replace(rows[i]))",
+            [false, false],
+        ],
+        [
+            "index changes",
+            "rows: Item[]",
+            "let i: uint32 = 0; const items: borrow<Item[]> = rows;",
+            "check(items[i].text, advance(i))",
+            [false, false],
+        ],
+    ];
+    assertProjected(api, header, cases);
+
+    const source =
+        header +
+        `
+        export function run(rows: Item[], s: string): boolean {
+            for (const item of rows) {
+                if (check(item.text, s)) return true;
+            }
+            return false;
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const [read] = body.rows.expressions.filter(
+        e =>
+            api.variantExpression(e.kind) === "Call" &&
+            source.slice(e.site.start, e.site.end) === "check(item.text, s)",
+    );
+    const first = read.kind.value.inputs[0];
+    assert.equal(first.sourceUnchanged, true);
+    assert.equal(first.save, null);
+    assert.ok(first.support.length);
+}
+
 function projectedReads(api) {
     const header = `
         class Item implements Copy {
@@ -220,6 +295,10 @@ function projectedReads(api) {
         function replace(x: mut<Item>): string { x.text = "b"; return x.text; }
         function reset(r: mut<Row>): string { r.item = new Item("new"); return r.item.text; }
         function pick(r: Row): borrow<Item, r> { return r.item; }
+        function edit(r: mut<Row>): mut<Item, r> { return r.item; }
+        function advance(i: mut<uint32>): string { i += 1; return "b"; }
+        type Pair = { item: borrow<Item> };
+        type Other = { text: string; count: int32 };
         function either(a: Row, b: Row, yes: boolean): borrow<Item, a | b> {
             if (yes) return a.item;
             return b.item;
@@ -282,6 +361,11 @@ function projectedReads(api) {
             [false, false],
         ],
     ];
+    heldReads(api, header);
+    assertProjected(api, header, cases);
+}
+
+function assertProjected(api, header, cases) {
     for (const [name, parameters, declarations, result, expected] of cases) {
         const source = header + `export function run(${parameters}): boolean { ${declarations} return ${result}; }`;
         const selected = selection(api, { library: true, source }, "run");

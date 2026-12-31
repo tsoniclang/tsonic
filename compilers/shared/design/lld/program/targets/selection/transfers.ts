@@ -88,12 +88,19 @@ export class Transfers {
 /** [lld]
  * Permit the original input through handoff only for an implicit copy whose
  * checked backing, selectors and loans remain stable. Include changes made
- * by simultaneous arguments and their parent rights. For a constant local
- * with one verified read grant, accept a direct read borrow of its backing
- * or a call returning a read loan. Use the original holder and the checked
- * PointUses.supporting at acquisition. Do not replay the producer or use
- * a supporting owner as the address of a returned reference.
- * Protect the loan, its owners, selectors and required parent grants.
+ * by simultaneous arguments and their parent rights. For a dependent read,
+ * require a constant holder (possibly a field holding the loan) or a
+ * temporary read result for a call input. Require every support to certify the same read
+ * place. Each grant must be a reached read borrow of its backing or of
+ * its parent's checked place, or a call yielding the read loan directly
+ * or in a field. A mutable result cannot supply this permission.
+ * Use the actual holder and PointUses.supporting at acquisition, including
+ * all alternative sources, required parents and selectors. Keep the holder
+ * and every live dependency in scope through the handoff. A forwarding
+ * temporary already gone before acquisition contributes its source, not
+ * an address. Do not replay a producer or infer a returned
+ * address from an owner. Project fields, common union fields, arms and
+ * checked array elements only while their roots and selectors are stable.
  * Preserve every dependent slot through and including the call. Later reads of
  * that grant do not retain the new copy. The consumer must still be unique
  * and must not retain its input after the handoff. An explicit clone,
