@@ -411,6 +411,11 @@ test("consecutive short-circuit waits share each condition with its following br
     assert.equal(ran, 1);
 });
 
+test("strict operands keep source order through every failing prefix", async context => {
+    const { compareOperandOrder } = await load("generated/operand-order.mjs");
+    context.diagnostic(JSON.stringify(await compareOperandOrder(compiler(), { runAll })));
+});
+
 test("nested finalizer paths preserve releases and errors", async context => {
     const { compareFinalizers } = await load("generated/finalizers.mjs");
     context.diagnostic(JSON.stringify(await compareFinalizers(compiler(), { runAll }, true)));

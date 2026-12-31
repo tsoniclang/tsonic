@@ -1,3 +1,4 @@
+/** [lld] Use the same owner projection as a direct read when constructing the typed loan of a boxed arm. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import { type mut } from "@platform/core";

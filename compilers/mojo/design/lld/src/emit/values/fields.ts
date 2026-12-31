@@ -30,6 +30,10 @@ export function boxedType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type>
     design();
 }
 
+export function ownerPlace(link: mut<Link>, union: TypeId, arm: TypeId, place: ExpressionId): ExpressionId {
+    design();
+}
+
 export function fieldValue(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
     design();
 }

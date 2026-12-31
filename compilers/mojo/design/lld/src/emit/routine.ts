@@ -1,3 +1,4 @@
+/** [lld] Select the whole union input by shared body and receiver-inclusive position. Mark the binding as a direct reference for all projections. */
 /** [lld] Use the declared input and result for a generic host routine. Preserve the calling convention, including an origin for a returned pointer. */
 /** [lld]
  * Owns: Mojo signatures and assembly of native routines from completed blocks.

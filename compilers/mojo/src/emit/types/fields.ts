@@ -44,7 +44,6 @@ import {
     take,
     text,
     typeValue,
-    shown,
 } from "../frame/expression.js";
 import { concreteField, heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
@@ -57,7 +56,16 @@ import {
     takeChoice,
     testChoice,
 } from "../values/choice.js";
-import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, takeName } from "../values/fields.js";
+import {
+    boxedType,
+    ownerPlace,
+    fieldValue,
+    itemName,
+    makeFields,
+    readField,
+    scheduledBox,
+    takeName,
+} from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
 import { changesLoans, loanType, loopParameter, readsLoans, valueType } from "./typing.js";
 
@@ -180,10 +188,7 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
     const place =
         read && recordChoice(link, type) ? readChoice(link, type, self, arm) : fieldValue(link, type, self, arm);
     if (read) {
-        let child = place;
-        if (link.layout.boxes.has(arm)) {
-            child = scheduledBox(link, type) ? shown(link.tree, place, "at") : load(link.tree, place, null);
-        }
+        const child = ownerPlace(link, type, arm, place);
         const value = form.wide ? wideArm(link, arm, child) : readField(link, arm, child);
         if (form.wide && !loanForm(link.program, arm, false).whole) {
             const type = loanType(link, arm, false);

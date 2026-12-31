@@ -1,3 +1,4 @@
+/** [lld] A whole union and its lent conversion select the same boxed arm through the native pointer or scheduled box chosen for this union. */
 /** [lld]
  * Owns: Access to an arm or a field shared by selected alternatives.
  * Excludes: Finding fields by name or choosing the set of alternatives.

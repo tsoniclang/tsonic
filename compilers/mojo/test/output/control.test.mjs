@@ -237,8 +237,9 @@ export function main(): void {
     // One body of each function serves elements and locals, and no element is written back.
     assert.equal(code.match(/def (?:pair|fail)\w*\(/g).length, 2);
     // Mojo cannot tell two elements of one list apart. One of them is lent first, and nothing else needs a pointer.
+    assert.equal(code.match(/ref a = xs\[UInt32\(0\)\]/g).length, 3);
     const lent =
-        /var pointer(?:_\d+)?: Pointer\[Int32, MutUnsafeAnyOrigin\] = lendmut\((?:(?:xs|array)\[UInt32\(\d\)\]|item_\d+|x)\)/g;
+        /var pointer(?:_\d+)?: Pointer\[Int32, MutUnsafeAnyOrigin\] = lendmut\((?:(?:xs|array)\[UInt32\(\d\)\]|item_\d+|x|a)\)/g;
     assert.equal(code.match(lent).length, 5);
     assert.doesNotMatch(code.replace(lent, ""), /Pointer\[|UnsafeAnyOrigin|\bxs\[[^\]]+\] = /);
     assert.equal(runOutput(files, "elements"), "");
@@ -863,7 +864,10 @@ export function main(): void {
     const code = files.map(f => f.text).join("\n");
     assert.match(code, /Optional\[OwnedPointer\[Node\]\]/);
     assert.match(code, /List\[Optional\[Node\]\]/);
-    assert.match(code, /def root\(var x: \w+Read\[/);
+    assert.match(code, /def root\(x: NodeOrAbsenceOrString\) -> Int32:/);
+    assert.match(code, /x\.item_node\.value\(\)\[\]\.fields\.id/);
+    assert.match(code, /root\(tree\.at\(\)\)/);
+    assert.doesNotMatch(code, /root\([^\n]*\.lent\(\)/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:addressof|placeat|stepbox|unionarm|deferarm|Box|Releases)\b/);
     assert.equal(runOutput(files, "pending-owners"), "");
 });

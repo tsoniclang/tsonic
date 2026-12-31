@@ -13,7 +13,7 @@ import { binary, integer, load, member, type ExpressionId, shown } from "../fram
 import type { Link } from "../frame/link.js";
 import { followed } from "../slots/moved.js";
 import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
-import { fieldValue } from "./fields.js";
+import { fieldValue, ownerPlace } from "./fields.js";
 
 export class UnionBase implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -38,7 +38,7 @@ export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): Expres
     if (base.read && !loanForm(link.program, type, false).whole) {
         return load(link.tree, source, false);
     }
-    return link.layout.boxes.has(type) ? shown(link.tree, source, "at") : source;
+    return ownerPlace(link, base.type, type, source);
 }
 
 // The members that can be the value here. The checked test of a shape has excluded those without the field.

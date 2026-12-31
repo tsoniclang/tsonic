@@ -823,8 +823,10 @@ export function run(text: string): boolean {
     assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
     assert.match(code, /source\(items\)\.copied\(\)/);
     const check = code.slice(code.indexOf("def check("), code.indexOf("def field("));
-    assert.match(check, /TokenRead\[.*\]\(prior\.tag, prior\.item_a, prior\.item_b\)/);
-    assert.match(check, /return tap\(AOrBOrAbsenceRead\[.*\]\(loan\.tag, loan\.item_a, loan\.item_b\)\)/);
+    assert.match(check, /ref prior = box\.current/);
+    assert.match(check, /var loan: AOrBOrAbsenceRead\[.*\] = prior\.lent\(\)/);
+    assert.match(check, /TokenRead\[.*\]\(loan\.tag, loan\.item_a, loan\.item_b\)/);
+    assert.match(check, /return tap\(AOrBOrAbsenceRead\[.*\]\(loan_1\.tag, loan_1\.item_a, loan_1\.item_b\)\)/);
     assert.doesNotMatch(check, /\.copied\(\)|present\(|prior\^/);
 });
 

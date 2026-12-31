@@ -1,3 +1,4 @@
+/** [lld] A whole read uses the tag and fields of the original union. Preserve exact saved and declared references when shared and the selected storage allow. */
 /** [lld] Use the declaring accessor for a location rooted at a kept constant before selecting fields. */
 /** [lld] A cleanup or later store follows nested split field homes in order, beginning at the source binding. A refill writes its own field variable. */
 /** [lld] The source proof that a local may be lent does not extend the lifetime of a native field across an unpack. Retain the selected value for a local initialized from a record still due to split. A field already in its own home may be lent normally. */
@@ -140,6 +141,16 @@ export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean
 }
 
 /** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before typedInput. */
+export function wholeLocal(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    source: TypeId,
+    value: ExpressionId,
+): boolean {
+    design();
+}
+
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

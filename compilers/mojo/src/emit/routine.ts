@@ -15,11 +15,20 @@ import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { fixedCapture } from "./types/fixed.js";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { Binding } from "../tree/binding.js";
-import { conventionOwn, conventionRead, Outcome, Parameter } from "../tree/type.js";
+import { conventionOwn, conventionRead, SignatureInput, Outcome, Parameter } from "../tree/type.js";
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
-import { whichType, cellInput, declaredContent, declaredInput, loopParameter, resultType } from "./types/typing.js";
+import {
+    whichType,
+    cellInput,
+    declaredContent,
+    declaredInput,
+    declaredType,
+    wholeUnion,
+    loopParameter,
+    resultType,
+} from "./types/typing.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -88,7 +97,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
             const self = frame.link.tree.addExpression(receiver);
             frame.bind(object, self);
         } else {
-            parameter(reading, frame, object, inputs);
+            parameter(reading, frame, object, inputs, 0);
         }
     }
     const form = reading.body.form;
@@ -117,7 +126,7 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
         }
     }
     for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
-        parameter(reading, frame, rowAt(sig.parameters, i), inputs);
+        parameter(reading, frame, rowAt(sig.parameters, i), inputs, object === null ? i : i + 1);
     }
     return frame.link.tree.parameters.run(inputs);
 }
@@ -183,7 +192,13 @@ export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<P
     return new Routine(inputs, outcome, code, inline, labels);
 }
 
-function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: mut<IdList<Parameter>>): ExpressionId {
+function parameter(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    inputs: mut<IdList<Parameter>>,
+    position: uint32,
+): ExpressionId {
     const row = reading.body.binding(id);
     if (row.supplier !== null) {
         const type = rowAt(frame.storage, id.position).type;
@@ -197,7 +212,15 @@ function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: 
         frame.bind(id, value);
         return value;
     }
-    const form = declaredInput(frame.link, row.declared, row.type, row.mode);
+    const whole =
+        row.mode.read() &&
+        wholeUnion(frame.link, row.type, frame.link.layout.selected.unions.input(reading.body.number, position));
+    if (whole) {
+        frame.useView(id, false);
+    }
+    const form = whole
+        ? new SignatureInput(conventionRead, declaredType(frame.link, row.declared, row.type))
+        : declaredInput(frame.link, row.declared, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
     const name = kept ? frame.link.localName(row.name) : frame.name(id);

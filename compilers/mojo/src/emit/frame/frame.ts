@@ -150,7 +150,7 @@ export class Frame {
     // By binding: one if its name is a native reference and not a pointer.
     references: Uint32Vector;
     /** By binding: one for an operand that owns in the program and here is the loan of a constant. */
-    views: Uint32Vector;
+    private views: Uint32Vector;
     outer: Uint32Vector;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
@@ -235,6 +235,15 @@ export class Frame {
         this.outer.replace(position, kept ? 1 : 2);
         return true;
     }
+    useView(this: mut<Frame>, id: BindingRef, view: boolean): void {
+        this.views.replace(id.position, view ? 1 : 2);
+    }
+
+    hasView(id: BindingRef): boolean {
+        const mode = this.views.at(id.position);
+        return mode === 0 ? this.body.binding(id).mode.read() : mode === 1;
+    }
+
     kept(id: BindingRef): boolean {
         if (this.aliases.at(id.position) !== 0) {
             return this.captured.at(id.position) !== 0;

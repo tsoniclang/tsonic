@@ -137,10 +137,13 @@ same child a second time. Do not split a group between this traversal
 and an enclosing release that still depends on stable addresses.
 Check a chain, siblings, taking an arm, and a read before the end.
 
-### Pass a typed union read by value
+### Borrow a whole union or pass a typed view
 
-A read of a stored union is a small copyable view. Pass that view
-by value at a call. Its tag and the selected loan travel together.
+For each read input use shared's union suppliers at the selected body and position, counting the receiver first. If every supplier provides the same whole union or a moved or copied arm with an owned backing, pass the whole union by native read. A caller with an existing owner supplies it directly. A transferred arm enters the selected whole backing once. Preserve that reference through exact forwards and local read aliases. An escaping loan still needs its checked backing. The native reference neither grants ownership nor justifies a new copy.
+
+A lent alternative, a smaller union or an unknown supplier requires the general view even when other suppliers deliver the whole union. Keep the same contract at the declaration and the direct call. A saved view and a whole reference have different native types. Choose the representation of each binding from its suppliers and its storage, preserving saves, lifetime, origins and waits. A whole read uses the owner's tag and payload when selecting an arm. Construct a view only at a boundary that takes one.
+
+Pass a typed view by value at a call. Its tag and the selected loan travel together.
 The callee owns only the view and never the value it names. Retain
 the origin and read-only rights of the referenced arm. A stored
 view can be used again. Do not change a mutable or owning input.

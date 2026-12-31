@@ -138,7 +138,7 @@ A loan for reading that can be missing is a loan of a union with `null`. Mojo ne
 - A test compares the discriminator before projecting a field.
 - A field shared by several members belongs to the stored value in each member. The common compiler excludes fields that hold loans from shapes. The target selects the address by the tag and takes its access from the union.
 - A record, an array or a slice with a union inside is lent as a whole and never widened. The loan of the union is made when the field or the element is lent.
-- A read input of type `A | B` for two record types passes the typed view of [part 2A](02a-alternatives.md#pass-a-typed-union-read-by-value) by value. The payload still belongs to its original owner.
+- A read input of union type borrows the complete value when all suppliers permit it. Otherwise pass the [typed view](02a-alternatives.md#borrow-a-whole-union-or-pass-a-typed-view) by value. The payload still belongs to its original owner.
 
     function find(m: Map<string, Row>, k: string): borrow<Row | null, m> { return m.get(k); }
 

@@ -761,3 +761,52 @@ test("a pending read follows a record unpacked by a later call argument", () => 
     assert.doesNotMatch(entry, /RecordValue\(this\.span,/);
     assert.equal(runOutput(files, "sibling-pending-read"), "");
 });
+
+test("a whole union stays a native read through a forwarding call and a local loan", () => {
+    const source = `
+        class First { text: string; constructor(text: string) { this.text = text; } }
+        class Second { flag: boolean; constructor(flag: boolean) { this.flag = flag; } }
+        type Item = First | Second;
+        function matches(item: Item): boolean {
+            return is<First>(item) && item.text === "one";
+        }
+        function forward(item: Item): boolean {
+            const other: borrow<Item> = item;
+            return matches(other);
+        }
+        function choose(first: boolean): Item {
+            if (first) return new First("one");
+            return new Second(false);
+        }
+        export function main(): void {
+            const first = choose(true);
+            const second = choose(false);
+            if (!forward(first) || forward(second) || !matches(first)) throw new Error("whole");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(entry, /def forward\(item: Item\)/);
+    assert.match(entry, /def matches\(item: Item\)/);
+    assert.doesNotMatch(entry, /\.lent\(\)|\.copied\(\)/);
+    assert.equal(runOutput(files, "whole-union-forward"), "");
+});
+
+test("a mixed union input can borrow an individual arm and a complete union", () => {
+    const source = `
+        class First { text: string; constructor(text: string) { this.text = text; } }
+        class Second { flag: boolean; constructor(flag: boolean) { this.flag = flag; } }
+        type Item = First | Second;
+        function matches(item: Item): boolean {
+            return is<First>(item) && item.text === "one";
+        }
+        function probe(first: First, other: Item): boolean { return matches(first) && !matches(other); }
+        export function main(): void {
+            const first = new First("one");
+            const second: Item = new Second(false);
+            if (!probe(first, second) || first.text !== "one") throw new Error("mixed");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(entry, /def matches\(var item: \w+Read\[/);
+    assert.equal(runOutput(files, "mixed-union-forward"), "");
+});

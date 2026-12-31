@@ -1,3 +1,4 @@
+import { wholeUnion } from "../types/typing.js";
 import {
     Read,
     Scalar,
@@ -81,8 +82,7 @@ export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location
     let selected = value;
     let borrowed = false;
     if (is<BindingRef>(root)) {
-        const mode = reading.body.binding(root).mode;
-        borrowed = mode.read() || frame.views.at(root.position) !== 0;
+        borrowed = frame.hasView(root);
     }
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
         const step = rowAt(place.path, i);
@@ -396,7 +396,7 @@ export function lendInitial(
         return false;
     }
     if (reading.program.types.kind(local.type).same(kindUnion) && readCarrier(reading, frame, use)) {
-        frame.views.replace(id.position, 1);
+        frame.useView(id, true);
     }
 
     referenceLocal(frame, id, value);
@@ -488,8 +488,7 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
 export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
     if (is<Read>(kind) && is<BindingRef>(kind.root)) {
-        const mode = reading.body.binding(kind.root).mode;
-        return mode.read() || frame.views.at(kind.root.position) !== 0;
+        return frame.hasView(kind.root);
     }
     if (is<Cast<Use>>(kind)) {
         return !kind.value.mode.owned() && !kind.value.mode.mutable();
@@ -669,7 +668,7 @@ export function savedOperand(
         const given = reading.body.expression(use.expression).type;
         const loan = typedInput(frame, given, reading.body.binding(id).type, false, value);
         frame.bind(id, loan);
-        frame.views.replace(id.position, 1);
+        frame.useView(id, true);
         return loan;
     }
     if (fixedOperand(reading, frame, use, id)) {
@@ -719,6 +718,9 @@ export function savedOperand(
         const owner = backingOwner(reading, use);
         const source = owner === null ? reading.body.expression(use.expression).type : reading.body.binding(owner).type;
         if (reading.program.types.kind(source).same(kindUnion) && (fresh || !readCarrier(reading, frame, use))) {
+            if (wholeLocal(reading, frame, id, source, place)) {
+                return frame.local(id);
+            }
             const form = loanForm(reading.program, source, false);
             place = lentValue(frame.link, source, form, place);
         }
@@ -829,8 +831,7 @@ export function deliveredType(reading: Reading, use: Use): TypeId {
 export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean {
     const saved = use.save;
     if (saved !== null) {
-        const mode = reading.body.binding(saved).mode;
-        return (!mode.owned() && !mode.mutable()) || frame.views.at(saved.position) !== 0;
+        return frame.hasView(saved);
     }
     const original = use.sourceUnchanged && !use.mode.owned() && !use.mode.mutable();
     const owner = original ? backingOwner(reading, use) : null;
@@ -838,6 +839,33 @@ export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean
         return true;
     }
     return (original || (!is<CopyValue>(use.access) && !is<MoveValue>(use.access))) && readCarrier(reading, frame, use);
+}
+
+// Bind the original place for a read alias. Its owner and cleanup remain where shared placed them.
+export function wholeLocal(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    source: TypeId,
+    value: ExpressionId,
+): boolean {
+    const binding = reading.body.binding(id);
+    if (
+        !binding.mode.read() ||
+        !binding.type.same(source) ||
+        !reading.program.types.kind(source).same(kindUnion) ||
+        !wholeUnion(frame.link, source, frame.link.layout.selected.unions.binding(reading.body.number, id.position)) ||
+        frame.kept(id) ||
+        reading.body.canSuspend ||
+        rowAt(frame.storage, id.position).field !== null ||
+        frame.packed(value) !== null ||
+        !staysPlace(reading, frame, id, value)
+    ) {
+        return false;
+    }
+    frame.useView(id, false);
+    referenceLocal(frame, id, value);
+    return true;
 }
 
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {

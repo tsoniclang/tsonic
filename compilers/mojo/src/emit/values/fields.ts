@@ -16,6 +16,7 @@ import {
     integer,
     invoke,
     invoke1,
+    load,
     member,
     named,
     typeValue,
@@ -51,6 +52,13 @@ export function boxedType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type>
     const owner = link.library("std.memory", "OwnedPointer");
     const inner = valueType(link, arm);
     return link.typeOf1(owner, inner);
+}
+
+export function ownerPlace(link: mut<Link>, union: TypeId, arm: TypeId, place: ExpressionId): ExpressionId {
+    if (!link.layout.boxes.has(arm)) {
+        return place;
+    }
+    return scheduledBox(link, union) ? shown(link.tree, place, "at") : load(link.tree, place, null);
 }
 
 export function fieldValue(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {

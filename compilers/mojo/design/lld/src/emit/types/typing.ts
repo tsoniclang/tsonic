@@ -1,3 +1,4 @@
+import type { UnionSupply } from "@program/targets/control/select";
 /** [lld] Identify the owner declaration from its selected class shape. */
 /** [lld] Qualify owner parameters by Self only when physically inside the generic struct. A free method has a local type scope. */
 /** [lld] Walk the declared type and the closed type together. A variable is identified by declaration and position, never by its substituted value. Specialize a generic class at each use. Keep open types out of the closed cache. */
@@ -101,6 +102,11 @@ export function declaredInput(
     design();
 }
 export function contentType(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
+    design();
+}
+
+/** [lld] Use a whole typed host union only if every supplier has the exact owner or delivers a moved or copied payload. Retain the view for narrower, lent and unknown deliveries. */
+export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
     design();
 }
 

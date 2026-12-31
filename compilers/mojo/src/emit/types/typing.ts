@@ -1,3 +1,4 @@
+import type { UnionSupply } from "@program/targets/control/select";
 import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
@@ -13,6 +14,7 @@ import {
     kindList,
     kindSequence,
     kindTask,
+    kindUnion,
     kindVoid,
 } from "@types/domains/domains";
 import { Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
@@ -432,6 +434,23 @@ export function contentType(link: mut<Link>, type: TypeId, content: PassingMode)
 }
 
 // How an input is passed.
+// The same shared delivery set determines both the signature and its arguments.
+export function wholeUnion(link: Link, type: TypeId, supply: UnionSupply | null): boolean {
+    if (
+        supply === null ||
+        supply.unknown ||
+        supply.lent ||
+        supply.narrower ||
+        !(supply.whole || supply.moved || supply.copied) ||
+        link.inDevice() ||
+        !link.program.types.kind(type).same(kindUnion)
+    ) {
+        return false;
+    }
+    const form = loanForm(link.program, type, false);
+    return (form.same(loanUnion) || form.same(loanWide)) && link.names.structs.at(type).readName !== null;
+}
+
 export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {
     if (content.owned()) {
         return new SignatureInput(conventionOwn, valueType(link, type));
