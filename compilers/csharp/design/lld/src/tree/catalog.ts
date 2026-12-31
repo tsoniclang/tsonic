@@ -39,6 +39,8 @@ export class Runtime {
     numbers: boolean;
     faults: boolean;
     objects: boolean;
+    /** [lld] A scoped join of readonly locations in this program requires storage/Ref.cs. */
+    readJoin: boolean;
     addresses: boolean;
     small: boolean;
 

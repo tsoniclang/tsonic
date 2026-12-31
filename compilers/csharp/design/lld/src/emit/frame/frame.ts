@@ -65,6 +65,8 @@ export class Frame {
     waiting: Map<uint32, uint32>;
     pendingResults: Set<uint32>;
     /** [lld] The immediate use requires a storable loan. Restore the outer requirement after each recursive expression. */
+    /** [lld] The outer expression of a by-reference return during its evaluation. A conditional with arm-local statements consumes it by returning from each selected arm. */
+    returnPlace: uint32 | null;
     storedResult: boolean;
     resultHome: uint32 | null;
 
