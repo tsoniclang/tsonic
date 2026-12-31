@@ -124,6 +124,7 @@ function unseenVacancy(reading: Reading, frame: Frame, node: Store<Use> | Update
     const root: borrow<Location | null> = is<Store<Use>>(node) ? node.place.place : node.place.place;
     const installed = eventAt(reading.body, is<Store<Use>>(node) ? node.install : node.install);
     return (
+        !movable(frame.link.tree, place) &&
         !freshPlace(reading, root, installed.priorWrite) &&
         frame.packed(place) === null &&
         frame.link.layout.releasing.requiresPlan(type)
@@ -201,7 +202,7 @@ function replaceAt(
         frame.statement(new Evaluate(fill, true));
         return false;
     }
-    if (!movable(frame.link.tree, place) && unseenVacancy(reading, frame, node, place)) {
+    if (unseenVacancy(reading, frame, node, place)) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);
         frame.statement(new Evaluate(fill, true));
         return false;

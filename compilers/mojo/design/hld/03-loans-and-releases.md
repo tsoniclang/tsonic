@@ -516,6 +516,8 @@ An optional with a planned release must be consumed on every way, also when it i
 
 A value that a comparison, a test or a call only reads gets no name, no copy and no `^` of its own. A constant in static storage is bound and not copied into a local, if nobody owns the value.
 
+A native move out of a tracked field leaves it uninitialised in Mojo. Both immediate and planned stores restore that field by assignment. A destructive take hidden from Mojo still requires explicit installation into vacant storage.
+
 A store into a place that may hold an old owner takes the old value first and ends it after the store: `var old = exchangeplace(place, next)` and then the end of `old`. `fillplace` forgets the old bytes, so it stands only where the shared compiler says `FrameVacant` or where the place was vacated on every way.
 
 A `Never` value has no local, no copy and no `^`. A `try` stands only around statements that can raise or that leave the block; otherwise the finalizer follows them.
