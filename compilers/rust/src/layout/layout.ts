@@ -186,15 +186,25 @@ export class Layout {
         return this.releasing.has(type) && this.selection.facts.index.release(type);
     }
 
+    private caller(type: TypeId): boolean {
+        if (this.selection.facts.driver.executor === null || !this.selection.facts.needsExecutorRelease(type)) {
+            return false;
+        }
+        // Task and producer factories already installed their executor.
+        const kind = this.program.types.kind(type);
+        return !kind.same(kindTask) && !kind.same(kindSequence) && !kind.same(kindAsyncSequence);
+    }
+
     releaseExecutor(type: TypeId): string | null {
         const id = this.selection.facts.driver.executor;
-        if (id === null || !this.selection.facts.needsExecutorRelease(type)) {
-            return null;
-        }
-        // The call that makes a task or a producer moves the executor into it, so it can end by itself.
-        const kind = this.program.types.kind(type);
-        const own = kind.same(kindTask) || kind.same(kindSequence) || kind.same(kindAsyncSequence);
-        return own ? null : this.structs.path(id);
+        return id !== null && this.caller(type) ? this.structs.path(id) : null;
+    }
+
+    private walks: PairIndex;
+
+    stepGroup(type: TypeId): uint32 | null {
+        const group = this.releasing.group(type);
+        return group === null ? null : this.walks.lookup(group, this.caller(type) ? 1 : 0);
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {
@@ -274,7 +284,7 @@ export class Layout {
         row.borrowed = this.environments.borrows(type);
         row.executor = this.releaseExecutor(type);
         row.mixed = this.environments.mixed(type);
-        row.group = this.releasing.group(type);
+        row.group = this.stepGroup(type);
         row.recursive = row.group !== null;
         return row;
     }
@@ -333,9 +343,10 @@ export class Layout {
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
-            // Rustdoc publishes each lifetime and type parameter as a
-            // private loan or retained field. Include both through named edges.
-            if (contents.containsLoan(type) || kind.same(kindSlice)) {
+            // A foreign private loan can be hidden even by a scalar description.
+            // Source fields contribute their actual addresses in storedAddresses.
+            const row = program.classLayout(type);
+            if (kind.same(kindSlice) || (row !== null && row.form.external !== null && contents.containsLoan(type))) {
                 local.replace(i, 1);
             }
             // A copied platform handle has native destruction. It does not
@@ -363,7 +374,17 @@ export class Layout {
         this.program = program;
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
+        this.walks = new PairIndex();
         this.storedAddresses(program);
+        // A shared cycle can contain distinct native Step signatures.
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            const group = this.releasing.group(type);
+            if (group !== null) {
+                const context: uint32 = this.caller(type) ? 1 : 0;
+                this.walks.insert(group, context, i);
+            }
+        }
     }
 
     // A read part is a source loan even when its representation is a

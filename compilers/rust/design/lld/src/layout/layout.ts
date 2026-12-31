@@ -86,6 +86,7 @@ export class Layout {
     fixesLifetimes(type: TypeId): boolean {
         design();
     }
+    /** [lld] No stored Rust lifetime, slice or private foreign loan reaches this native argument. */
     independent(type: TypeId): boolean {
         design();
     }
@@ -105,6 +106,11 @@ export class Layout {
 
     /** [lld] Pass the selected executor at release unless the task, the sequence or the asynchronous sequence already owns it from the factory. */
     releaseExecutor(type: TypeId): string | null {
+        design();
+    }
+
+    /** [lld] First type in the shared recursive group with this release calling convention, or null outside a group. */
+    stepGroup(type: TypeId): uint32 | null {
         design();
     }
 

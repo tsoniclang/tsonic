@@ -275,3 +275,34 @@ export async function has(present: boolean): Task<boolean> {
         }`,
     );
 });
+
+test("a split task captures the assigned local and declares its empty destination after the cut", () => {
+    const { project, diagnostic } = emit(`
+async function result(n: int32): Task<int32[]> { return [n]; }
+async function consume(source: int32[]): Task<int32> {
+    let delivered: int32[];
+    let saved: int32;
+    if (source.len() > 0) saved = source[0];
+    else saved = 7;
+    {
+        const work = result(saved);
+        delivered = await move(work);
+    }
+    return saved + delivered.remove(0);
+}
+export async function run(): Task<int32> {
+    const given: int32[] = [11];
+    const blank: int32[] = [];
+    const a = consume(given);
+    const b = consume(blank);
+    const first = await move(a);
+    return first + await move(b);
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        `use tsonic_runtime::task::Delivery::Delivered;
+        let task = library::run(&library::case_driver::Executor)?;
+        assert!(matches!(task.wait().await, Delivered(36)));`,
+    );
+});

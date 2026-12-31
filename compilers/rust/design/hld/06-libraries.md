@@ -266,6 +266,12 @@ A Rust `Send` or `Sync` bound needs the corresponding positive
 A native class must also have Rustdoc evidence for its representation.
 Rust checks the actual instantiation of the emitted call.
 
+For a native `'static` bound include every stored Rust address,
+slice and private lifetime of a foreign type through its named fields.
+A source loan represented by a copied scalar or a function pointer
+does not itself introduce a Rust lifetime. The source loan still
+applies at every source use.
+
 A supported generic bound has a source requirement and a separate closed Rust proof. A native Clone is no promise of an independent source copy. Send, Sync, Sized, lifetime bounds and implemented traits refer to the actual Rust form. Reject an unrepresentable native signature with its reason. Do not synthesize a lifetime from a coincident type.
 
 At a Rust boundary the compiler translates a zero extent between `Empty<T>` and `[T; 0]` before input element conversion and after result conversion. A native loan uses a zero-length array reference for the duration of the call. No element is read or constructed. A Rust `const N: usize` used for an array extent accepts a closed Tsonic `comptime<uint32>` argument. Resolve owner parameters independently from method parameters. Both read and owned optional scalars use native `Option<T>` by value.

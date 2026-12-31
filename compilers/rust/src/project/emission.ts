@@ -204,7 +204,7 @@ function selectFields(program: Program, layout: mut<Layout>, structs: OutputStru
         if (fields === null || structs.path(i) !== "") {
             continue;
         }
-        const step = layout.releasing.group(type) !== null && descendingField(program, layout, type) === null;
+        const step = layout.stepGroup(type) !== null && descendingField(program, layout, type) === null;
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const name = program.field(program.at(fields, j)).name;
             const word = step ? localField(j) : publicIdentifier(name);

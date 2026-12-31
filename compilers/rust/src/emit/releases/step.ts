@@ -48,7 +48,7 @@ export function schedule(
     }
 
     // Direct calls consume in order. The work stack takes owners in reverse.
-    const group = layout.releasing.group(type);
+    const group = layout.stepGroup(type);
     const receiver = tree.expressions.add(new Receiver(false));
     for (let i: uint32 = 0; i < order.count(); i += 1) {
         const at = order.at(group === null ? i : order.count() - 1 - i);
@@ -60,7 +60,7 @@ export function schedule(
         const fails = layout.releasing.throws(field.type);
         const executor = layout.releaseExecutor(field.type) !== null;
         if (group !== null) {
-            const child = layout.releasing.group(field.type);
+            const child = layout.stepGroup(field.type);
             const visit = child !== null && child === group;
             const method = visit ? "visit" : fails ? "attempt" : "release";
             const fieldType = contentType(tree, new Forms(program, layout), field.type, field.content, false);
@@ -98,7 +98,7 @@ function erasedOwner(program: Program, layout: Layout, type: TypeId): boolean {
 
 export function descendingField(program: Program, layout: Layout, type: TypeId): uint32 | null {
     const fields = program.fieldsOf(type);
-    const group = layout.releasing.group(type);
+    const group = layout.stepGroup(type);
     if (fields === null || group === null || erasedOwner(program, layout, type)) {
         return null;
     }
@@ -111,7 +111,7 @@ export function descendingField(program: Program, layout: Layout, type: TypeId):
         if (layout.bitwise(field.type) && !layout.ends(field.type)) {
             continue;
         }
-        const child = layout.releasing.group(field.type);
+        const child = layout.stepGroup(field.type);
         if (child === null || child !== group || selected !== null) {
             return null;
         }

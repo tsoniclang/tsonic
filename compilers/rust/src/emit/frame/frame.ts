@@ -19,6 +19,7 @@ import {
     type Resume,
     type Statement,
     Storage,
+    Store,
     localJump,
     repeatLoop,
     Return,
@@ -117,6 +118,7 @@ export class Frame {
     private pending: IdList<Statement>;
     private choices: uint32;
     private branches: uint32;
+    private prefixStores: PairIndex;
     private starts: PairIndex;
     private reservations: IdList<Statement>;
     private guardedSaves: PairIndex;
@@ -253,6 +255,7 @@ export class Frame {
         this.pending = new IdList<Statement>();
         this.choices = 0;
         this.branches = 0;
+        this.prefixStores = new PairIndex();
         this.starts = new PairIndex();
         this.reservations = new IdList<Statement>();
         this.guardedSaves = new PairIndex();
@@ -329,9 +332,20 @@ export class Frame {
         // The supplied cut lies on the straight path. Enclosing lexical
         // scopes close in the continuation at their original departures.
         const rows = this.written(0);
-        const prefix = this.tree.block(rows);
-        this.prefix = prefix;
+        let prefix = new IdList<Statement>();
         this.pending.truncate(0);
+        for (let i: uint32 = 0; i < rows.count(); i += 1) {
+            const id = rows.at(i);
+            const row = this.tree.statementAt(id);
+            // A place for a later store is not a value the future can capture.
+            if (is<Declare>(row) && row.authored && this.prefixStores.lookup(row.variable.name.position, 0) === null) {
+                this.pending.append(id);
+            } else {
+                prefix.append(id);
+            }
+        }
+        const start = this.tree.block(prefix);
+        this.prefix = start;
         this.arms.clear();
         for (let i: uint32 = 0; i < this.blocks.count(); i += 1) {
             this.blocks.replace(i, 0);
@@ -356,8 +370,15 @@ export class Frame {
     }
 
     statement(this: mut<Frame>, value: owned<Statement>): void {
-        if (this.boundary !== null && is<Finish>(value)) {
-            this.prefixExits = true;
+        if (this.boundary !== null) {
+            if (is<Finish>(value)) {
+                this.prefixExits = true;
+            } else if (is<Store>(value)) {
+                const name = value.authored;
+                if (name !== null) {
+                    this.prefixStores.insert(name.position, 0, 1);
+                }
+            }
         }
         if (is<Return | Finish>(value)) {
             this.leaves = true;

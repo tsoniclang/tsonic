@@ -166,7 +166,8 @@ export class Frame {
     closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
         design();
     }
-    /** [lld] At a matching boundary hand over the preceding statements to the caller and continue in the future. */
+    /** [lld] At a matching boundary hand the preceding statements to the caller. Start the future with the
+     * still empty authored locals in declaration order. Record stores in nested prefix blocks too. */
     cross(this: mut<Frame>, at: StatementRef | Point): void {
         design();
     }

@@ -227,6 +227,15 @@ Invoke hooks with the complete value present before separating children. Follow 
 A step names its work stack and its executor only if its body uses them. The printer keeps the body until its end and then writes the
 names, so no step has an unused input and no list of cases decides this beforehand.
 
+A shared recursive group can include types joined only through type
+parameters. Its Rust work stack has one calling convention. Use the
+group and the selected release executor requirement together as its
+identity. A job in the same group with the other convention ends through
+its ordinary release entry. An executor-dependent end can call an
+independent end this way. The converse would contradict the checked
+executor requirement. Never add an executor to a plain entry to make
+its stack type agree.
+
 ## 10. What the platform releases by itself
 
 Rust releases a live local at scope exit. Struct fields drop in declaration order, locals in reverse declaration order. Neither rule establishes the required source order. Partial moves and native destruction are safe only for the initialized, unconsumed parts. Use native ends for automatic, unobserved pieces when the source interval and order allow them. For `let a=open(); let b=open(); a=open()` explicitly end old a at replacement, then b before new a on exit. An async frame may be destroyed only after the active route has consumed all observable duties.

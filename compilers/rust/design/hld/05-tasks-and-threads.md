@@ -221,6 +221,11 @@ Pin the future once and poll immediately through ready waits. The caller still h
 Use an ordinary no-op waker for this poll. A pending result always
 gets a queued turn under §13, even if a wake happened during the
 prefix. That turn polls the same pin with its permanent wake right.
+At a split, an uninitialized local has no value to capture. Keep its
+declaration in the continuation if the prefix never stores into it,
+including inside a conditional path. Otherwise leave the declaration
+with its first possible store. Keep declaration order and the selected
+departures. Do not introduce a default value.
 A future cannot take a local and a loan of it together. The loan of a complete list in a local is written where it is
 read, so a loan that the prefix would keep across the cut is made inside the future. It has no effect and no failure.
 A body that borrows an input and never waits has only this prefix. Emit it as an ordinary function that runs at the

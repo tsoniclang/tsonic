@@ -14,7 +14,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     let releases = false;
     // The enum also serves the same union with or without null, and only one of the two may be released or be in a cycle.
     const partner = layout.partner(union);
-    const group = layout.releasing.group(union) ?? layout.releasing.group(partner);
+    const group = layout.stepGroup(union) ?? layout.stepGroup(partner);
     const executor = layout.releaseExecutor(union) ?? layout.releaseExecutor(partner);
     let loans = new IdList<Variant>();
     let arms = new IdList<Variant>();
@@ -38,7 +38,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (release) {
             releases = true;
         }
-        const child = layout.releasing.group(arm);
+        const child = layout.stepGroup(arm);
         const recursive = release && group !== null && child !== null && child === group;
         let variant = new Variant(name, type, release, release && layout.releasing.throws(arm), recursive);
         variant.executor = release && layout.releaseExecutor(arm) !== null;
