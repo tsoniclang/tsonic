@@ -33,18 +33,25 @@ function optionalPredicate(
     present: Id<Expression>,
     absent: Id<Expression>,
 ): Id<Expression> | null {
-    if (payload.tag !== null || !tree.reference(payload.name)) return null;
+    if (payload.tag !== null || !tree.reference(payload.name)) {
+        return null;
+    }
     const fallback = tree.expressionAt(absent);
     if (
         !(is<Truth>(fallback) && !fallback.value) &&
         !(is<Literal>(fallback) && fallback.type.name === "bool" && fallback.bits.word3 === 0)
-    )
+    ) {
         return null;
+    }
     const field = tree.expressionAt(present);
-    if (!is<Field>(field) || field.storage !== "direct") return null;
+    if (!is<Field>(field) || field.storage !== "direct") {
+        return null;
+    }
     const base = tree.expressionAt(field.object);
     const name = is<Load>(base) && base.safe ? tree.expressionAt(base.pointer) : base;
-    if (!is<Variable>(name) || !name.name.same(payload.name)) return null;
+    if (!is<Variable>(name) || !name.name.same(payload.name)) {
+        return null;
+    }
     const subject = tree.expressionAt(payload.value);
     const place = is<Load>(subject) && subject.safe ? subject.pointer : payload.value;
     const receiver = tree.expressionAt(place);

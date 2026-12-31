@@ -304,8 +304,9 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
             is<BindingRef>(base.root) &&
             page.layout.valueBinding(page.body.number, base.root.position) &&
             !frame.tree.isReference(value)
-        )
+        ) {
             return value;
+        }
         return page.layout.pointer(type, node.base.mode) || frame.tree.isReference(value)
             ? frame.expression(new Load(value, true))
             : value;

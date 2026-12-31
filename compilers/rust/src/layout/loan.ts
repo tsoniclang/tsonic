@@ -79,28 +79,48 @@ function footprint(program: Program, type: TypeId): Footprint | null {
         const size: uint32 = widthOf(domain) >> 3;
         return new Footprint(size, size);
     }
-    if (kind.same(kindBoolean)) return new Footprint(1, 1);
-    if (kind.same(kindChar)) return new Footprint(4, 4);
+    if (kind.same(kindBoolean)) {
+        return new Footprint(1, 1);
+    }
+    if (kind.same(kindChar)) {
+        return new Footprint(4, 4);
+    }
     if (kind.same(kindArray)) {
         const length = program.types.size(program.types.extent(type));
-        if (length === null || length === 0 || length > 16) return null;
+        if (length === null || length === 0 || length > 16) {
+            return null;
+        }
         const item = footprint(program, program.types.argument(type, 0));
-        if (item === null || length * item.bytes > 16) return null;
+        if (item === null || length * item.bytes > 16) {
+            return null;
+        }
         return new Footprint(item.bytes * length, item.alignment);
     }
-    if ((!kind.same(kindNominal) && !kind.same(kindRecord)) || program.packed(type) !== null) return null;
+    if ((!kind.same(kindNominal) && !kind.same(kindRecord)) || program.packed(type) !== null) {
+        return null;
+    }
     const row = program.classLayout(type);
-    if (row !== null && (row.form.external !== null || row.form.reference)) return null;
+    if (row !== null && (row.form.external !== null || row.form.reference)) {
+        return null;
+    }
     const fields = program.fieldsOf(type);
-    if (fields === null || fields.count === 0 || fields.count > 16) return null;
+    if (fields === null || fields.count === 0 || fields.count > 16) {
+        return null;
+    }
     let total: uint32 = 0;
     let alignment: uint32 = 1;
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = program.field(program.at(fields, i));
-        if (!field.content.owned()) return null;
+        if (!field.content.owned()) {
+            return null;
+        }
         const part = footprint(program, field.type);
-        if (part === null) return null;
-        if (part.alignment > alignment) alignment = part.alignment;
+        if (part === null) {
+            return null;
+        }
+        if (part.alignment > alignment) {
+            alignment = part.alignment;
+        }
         total += part.bytes - part.alignment;
     }
     const bytes = total + alignment * fields.count;

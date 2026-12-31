@@ -144,10 +144,14 @@ export class Layout {
 
     valueInput(id: InstanceId, position: uint32): boolean {
         const number = this.selection.facts.bodies.instance(id);
-        if (!this.selection.facts.index.body(number)) return false;
+        if (!this.selection.facts.index.body(number)) {
+            return false;
+        }
         const signature: borrow<Signature> = this.selection.body(number, new Host()).signature;
         const offset: uint32 = signature.receiver === null ? 0 : 1;
-        if (position < offset || position - offset >= rowCount(signature.parameters)) return false;
+        if (position < offset || position - offset >= rowCount(signature.parameters)) {
+            return false;
+        }
         return this.valueBinding(number, rowAt(signature.parameters, position - offset).position);
     }
 
@@ -162,17 +166,22 @@ export class Layout {
                 facts.index.entry(id) ||
                 facts.indirectCaller(number) ||
                 this.families.generic(id)
-            )
+            ) {
                 continue;
+            }
             const body = this.selection.body(number, host);
-            if (body.canSuspend) continue;
+            if (body.canSuspend) {
+                continue;
+            }
             const origins = program.types.binding(body.signature.result.origins);
             const receiver = body.signature.receiver !== null;
             for (let j: uint32 = 0; j < rowCount(body.signature.parameters); j += 1) {
                 const ref = rowAt(body.signature.parameters, j);
                 const input = body.binding(ref);
                 const open = input.declared;
-                if (open !== null && is<Variable>(program.types.at(open).shape)) continue;
+                if (open !== null && is<Variable>(program.types.at(open).shape)) {
+                    continue;
+                }
                 const storage: borrow<Storage> = input.storage;
                 if (
                     !input.mode.read() ||
@@ -185,8 +194,9 @@ export class Layout {
                     storage.captured ||
                     storage.requiresBacking ||
                     storage.escapes
-                )
+                ) {
                     continue;
+                }
                 if (!origins.namesInput(receiver, receiver ? j + 1 : j) && smallValue(program, input.type)) {
                     this.values.insert(number, ref.position, 1);
                 }

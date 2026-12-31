@@ -189,7 +189,9 @@ export class Frame {
     private heldMode(page: Source, name: Id<Binding>): PassingMode | null {
         const index = name.position - this.first;
         const named = name.position >= this.first && index < rowCount(this.storage);
-        if (named && page.layout.valueBinding(page.body.number, index)) return ownedPassing;
+        if (named && page.layout.valueBinding(page.body.number, index)) {
+            return ownedPassing;
+        }
         return named ? localMode(page.layout, rowAt(page.body.bindings, index)) : null;
     }
     // Whether the checked program holds a shared loan at this name.
