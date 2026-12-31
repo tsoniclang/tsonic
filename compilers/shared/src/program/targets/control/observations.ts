@@ -39,7 +39,7 @@ import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
 import { ListAction, MachineTarget, listInsert, listLen } from "../../../core/operations/machine.js";
 import { Advance, Element, Scalar } from "../../../core/operations/control.js";
-import type { OperationRow } from "../../../core/operations/operation.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
@@ -96,6 +96,7 @@ import {
     observationEffect,
     borrowedCopy,
     requiresSave,
+    directRights,
     directSubjects,
     jointActivation,
     modeOf,
@@ -148,13 +149,14 @@ function insertion(target: Target): boolean {
     return is<MachineTarget>(target) && is<ListAction>(target.operation) && listInsert.same(target.operation.action);
 }
 
-function directOperand(homes: Homes, slot: SlotId, use: Use): boolean {
+function directOperand(homes: Homes, slot: SlotId, use: Use, code: Verified, maker: OperationId): boolean {
+    const state = homes.state(slot);
     return (
-        homes.state(slot).direct() &&
+        state.singleDemand() &&
         homes.consumers().at(slot.position) === 1 &&
         !homes.required(slot.position) &&
         use.until.count === 0 &&
-        use.support.count === 0
+        directRights(code, maker, use, state.rights)
     );
 }
 
@@ -184,7 +186,7 @@ function readObservations(code: Verified, points: PointUses, makers: Fillers, ho
         }
         const at = tree.link(maker).point;
         const node = at.node;
-        const direct = directOperand(homes, slot, use);
+        const direct = directOperand(homes, slot, use, code, maker);
         if (
             is<ExpressionRef>(node) &&
             at.phase <= points.observed(node).phase &&
@@ -716,7 +718,7 @@ export class Observations {
         if (home !== null) {
             return home;
         }
-        const direct = isTemporary(this.code.body.slot(slot)) && directOperand(this.homes, slot, use);
+        const direct = isTemporary(this.code.body.slot(slot)) && directOperand(this.homes, slot, use, this.code, maker);
         return this.homes.state(slot).suspended ||
             requiresSave(this.code, this.homes.outline, maker, site, direct ? this.points : null)
             ? this.binding(slot)

@@ -358,7 +358,7 @@ export class SlotState {
         this.backing = false;
     }
 
-    direct(): boolean {
+    singleDemand(): boolean {
         return (
             this.demands === 1 &&
             !this.conditional &&
@@ -366,8 +366,7 @@ export class SlotState {
             !this.backing &&
             !this.captured &&
             !this.escapes &&
-            !this.suspended &&
-            rowCount(this.rights) === 0
+            !this.suspended
         );
     }
 }
@@ -863,7 +862,8 @@ export class Homes {
                         isTemporary(code.body.slot(value)) &&
                         (internalValue(code, points, makers, work.write, value) ||
                             (immediate.at(work.write.position) === 1 &&
-                                state.direct() &&
+                                state.singleDemand() &&
+                                rowCount(state.rights) === 0 &&
                                 directStore(code, points, outline, makers.source(value), work.write)))
                     ) {
                         computed.replace(work.write.position, 1);

@@ -202,7 +202,9 @@ export class Observations {
      * For a single direct use in the same evaluation, publish a null
      * save if child order and evaluation count are unchanged and no
      * address, selector, supporting right, guard, end or suspension
-     * needs that home. Account for failure as well as success. A last
+     * needs that home. Use directRights to distinguish support for a
+     * single read loan from a competing right on its temporary. Keep
+     * the support on the operand. Account for failure as well as success. A last
      * use alone does not establish any of these conditions.
      * In left() + right() the left result may stay in its operand
      * position even when right calls a function. Keep the home if
