@@ -274,6 +274,21 @@ export function selectionTests(client) {
                 "invoiceLive",
             ],
         );
+        for (const [source, expected] of [
+            [
+                "export function run(choice: int32 | string):int32 {if(is<int32>(choice)) return choice; return 0;}",
+                ["int32", "string"],
+            ],
+            [
+                "type Invoice = { amount: int32 }; export function run(choice: Invoice | boolean):int32 {if(is<Invoice>(choice)) return choice.amount; return 0;}",
+                ["boolean", "invoice"],
+            ],
+        ]) {
+            const assembly = checked(api, { library: true, source });
+            const body = readBody(api, api.sample(assembly, "run"));
+            const value = body.named("read")[0].row;
+            assert.deepEqual([...api.armWords(assembly, body.sample, value)].sort(), expected);
+        }
         const arms = inspect(
             "class Meant {n: int32; constructor(){this.n=1;}} export function run(choice: Meant | boolean):int32 {if(is<Meant>(choice)) return choice.n; return 0;}",
         );

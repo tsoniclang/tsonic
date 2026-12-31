@@ -268,6 +268,16 @@ export function associatedNames(row: Expression): List<string> {
 
 // A writer synthesizing a local for a projection should obtain the same
 // candidates as the selected value without reaching through to the producer.
+export function armWords(assembly: Assembly, rows: Sample, value: Expression): List<string> {
+    const type = value.type;
+    let words = createList<string>();
+    for (let i: uint32 = 0; i < assembly.program.types.alternativeCount(type); i += 1) {
+        const arm = assembly.program.types.alternative(type, i);
+        appendRow(words, armNames(assembly.program, rows.selection.facts.names, type, arm, null).stem);
+    }
+    return move(words);
+}
+
 export function projectedNames(assembly: Assembly, rows: Sample, value: Expression): List<string> {
     const op: borrow<ExpressionKind<Use, Invocation, Suspension>> = value.kind;
     if (!is<Projection<Use>>(op)) {
@@ -282,7 +292,7 @@ export function projectedNames(assembly: Assembly, rows: Sample, value: Expressi
         return alternatives(elementNames(assembly.program, value.type, owner.names, null));
     }
     if (is<ArmValue>(part)) {
-        return alternatives(armNames(assembly.program, owner.type, part.type, owner.names));
+        return alternatives(armNames(assembly.program, rows.selection.facts.names, owner.type, part.type, owner.names));
     }
     throw new Error("Expected an element, field or arm");
 }
