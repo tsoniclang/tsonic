@@ -435,7 +435,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
   - Any other unused value or unread write of the author keeps Rust's warning. The test of a program accepts it only by its record in RustFile.authored, as a case does.
   - A name gets `#[allow(non_snake_case)]` by Rust's own rule: a capital letter, or two underscores between other characters. The rule reads the complete printed name, `get_` of a record getter included.
   - A module constant is written only when a selected body reads it by its name.
-  - A constructor ends at the first part that never arrives. The parts after it have no statement. A separate bitwise field has no storage if no path reads it or reaches assembly. Preserve every effect of its initializer in order, including failure.
+  - A constructor ends at the first part that never arrives. The parts after it have no statement. Never declare a field whose installation is unreachable. A separate bitwise field has no storage if no path reads it or reaches assembly. Preserve every effect of its initializer in order, including failure.
   - A route through a finalizer that never completes has no continuation, so it selects no label.
   - A binding is mutable when it is written twice in one round, or written in a deeper loop than its declaration. An arm moved out of an owned union does not change the union. Only an optional place that gives up its contents does.
   - The call method of a function type that holds closures is always written, because it is the only use of their bodies. It has `#[allow(dead_code)]`, since a body that nothing calls can hold the only call.

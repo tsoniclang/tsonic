@@ -1,5 +1,5 @@
 /** [lld]
- * A compound installation reads the previous separate field, including on the failure path.
+ * Keep storage for every installed non-bitwise field and every field with a compound installation.
  * Owns: The replacement cut and the single installation into a prepared place.
  * Excludes: Duplicating installation on an ordinary continuation.
  */

@@ -1,5 +1,5 @@
 /** [lld]
- * Keep a separate field whenever its storage can have a native end. A bitwise field needs space only on observation.
+ * Declare separate fields provisionally. Installation and observation determine which need space.
  * Owns: The receiver of a constructor whose fields arrive one by one.
  * Excludes: The installation of one value into a field.
  */
