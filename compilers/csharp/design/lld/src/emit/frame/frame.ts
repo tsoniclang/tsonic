@@ -130,7 +130,7 @@ export class Frame {
     }
 }
 
-/** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. Hide a site in the module of the program's start driver: it is generated and no file bears its label. */
+/** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. Use Program.driverModule to hide the synthetic source, including worker wrappers reached without the start entry. */
 export function mark(source: Source, site: SourceSite): Line {
     design();
 }
