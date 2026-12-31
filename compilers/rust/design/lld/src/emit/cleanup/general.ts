@@ -12,8 +12,8 @@ import type { mut } from "@platform/core";
 import type { Prepared } from "./input.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
-/** [lld] Whether the end takes the whole old value of a place that a reference reaches, so that an exchange with the new value has to give it. */
-export function displaced(frame: Frame, end: EndValue, input: Prepared): boolean {
+/** [lld] Whether the end takes the whole old value of a place that a reference reaches, so that an exchange with the new value has to give it. False when the type of the old value has no end of its own. */
+export function displaced(frame: Frame, page: Source, end: EndValue, input: Prepared): boolean {
     design();
 }
 
