@@ -121,27 +121,7 @@ export class Homes {
             }
         }
         const signature: borrow<Signature> = body.signature;
-        const lexical: borrow<string[] | null> = layout.locals.get(routine.method);
-        if (lexical !== null) {
-            routine.lexical = true;
-            routine.authored = lexical[0];
-            for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
-                const slot = this.local(rowAt(signature.captures, i));
-                routine.variables[slot].name = lexical[i + 1];
-                routine.taken.insert(lexical[i + 1]);
-            }
-        } else if (is<Ordinary>(body.form)) {
-            for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
-                const slot = this.local(rowAt(signature.captures, i));
-                const field = `context.Data<E${routine.method}>().f${i}`;
-                if (routine.variables[slot].mode.isEmpty()) {
-                    routine.variables[slot].name = field;
-                } else {
-                    routine.variables[slot].backing = field;
-                }
-                routine.variables[slot].localStorage = false;
-            }
-        }
+        this.nameCaptures(body, layout, routine);
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const id = new BindingRef(body.owner, i);
             const row = body.binding(id);
@@ -203,6 +183,31 @@ export class Homes {
             const slot = this.local(rowAt(signature.captures, i));
             routine.variables[slot].localStorage = false;
             routine.captures.push(slot);
+        }
+    }
+
+    private nameCaptures(body: SelectedBody, layout: Layout, routine: mut<Routine>): void {
+        const signature: borrow<Signature> = body.signature;
+        const lexical: borrow<string[] | null> = layout.locals.get(routine.method);
+        if (lexical !== null) {
+            routine.lexical = true;
+            routine.authored = lexical[0];
+            for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
+                const slot = this.local(rowAt(signature.captures, i));
+                routine.variables[slot].name = lexical[i + 1];
+                routine.taken.insert(lexical[i + 1]);
+            }
+        } else if (is<Ordinary>(body.form)) {
+            for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
+                const slot = this.local(rowAt(signature.captures, i));
+                const field = `context.Data<E${routine.method}>().f${i}`;
+                if (routine.variables[slot].mode.isEmpty()) {
+                    routine.variables[slot].name = field;
+                } else {
+                    routine.variables[slot].backing = field;
+                }
+                routine.variables[slot].localStorage = false;
+            }
         }
     }
 

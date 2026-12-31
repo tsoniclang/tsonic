@@ -246,26 +246,38 @@ export function main(): void {
 
 test("600 union arms and two simultaneous wide fields use separate typed storage", () => {
     const names = Array.from({ length: 600 }, (_, i) => "Alt" + i);
-    const classes = names.map(name => "class " + name + " { constructor() {} }").join("\n");
+    const classes = names
+        .map(name => "class " + name + " implements Copy { n: int32; constructor() { this.n = 7; } }")
+        .join("\n");
     const fields = Array.from({ length: 140 }, (_, i) => "n" + i);
     const values = fields.map((key, i) => key + ": " + i).join(", ");
-    const code = run(`${classes}
+    const code = run(`import { Copy } from "lang:capabilities";
+${classes}
 export type Choice = { value: ${names.join(" | ")} };
 export type Wide = { ${fields.map(n => n + ": int32").join("; ")} };
 export type Both = { first: Wide; second: Wide };
 export function main(): void {
     const a: Choice = { value: new Alt599() };
-    const next = move(a);
-    if (!is<Alt599>(next.value)) throw new Error("tag");
+    let next = move(a);
+    const saved = next.value.clone();
+    if (!is<Alt599>(next.value) || !is<Alt599>(saved)) throw new Error("tag");
+    next.value.n = 19;
+    if (saved.n !== 7 || next.value.n !== 19) throw new Error("shared arm");
     const w: Wide = { ${values} };
     const pair: Both = { first: w.clone(), second: w.clone() };
     let other = pair.clone();
     other.second.n139 = 4;
     if (pair.second.n139 !== 139 || other.first.n139 !== 139 || other.second.n139 !== 4) throw new Error("copy");
 }`);
-    const payload = code.match(/internal sealed class Payload\s*\{\s*internal Alt\d+ a\d+;[^]*?\n    \}/)?.[0];
+    const payload = code.match(
+        /internal abstract class Payload\s*\{\s*internal sealed class Case\d+ : Payload \{ internal Alt\d+ Item;[^]*?\n    \}/,
+    )?.[0];
     assert.ok(payload);
-    const arms = [...payload.matchAll(/internal (Alt\d+) a\d+;/g)].map(match => match[1]);
+    const arms = [
+        ...payload.matchAll(
+            /internal sealed class Case(\d+) : Payload \{ internal (Alt\d+) Item; \}\s+internal ref \2 a\1 => ref \(\(Case\1\)this\).Item;/g,
+        ),
+    ].map(match => match[2]);
     assert.equal(arms.length, 600);
     assert.deepEqual(new Set(arms), new Set(names));
     // An application exports no names, so the records carry the names of their shapes.

@@ -12,7 +12,7 @@ internal abstract class Location<T>
 
 internal class Cell<T> : Location<T>
 {
-    private T value;
+    internal T value;
     internal Cell(T initial) => value = initial;
     internal override ref T Value => ref value;
 }

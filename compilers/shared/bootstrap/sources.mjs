@@ -206,6 +206,7 @@ export const sources = [
     "program/rows/driver.ts",
     "program/targets/selection/facts.ts",
     "program/targets/selection/kernel-links.ts",
+    "program/targets/selection/loan-suppliers.ts",
     "program/targets/selection/task-fields.ts",
     "program/targets/selection/demand.ts",
     "program/targets/selection/failures.ts",

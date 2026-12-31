@@ -29,6 +29,7 @@ import type {
 import type { Forward, Invocation } from "@program/targets/control/bodies";
 import type { TypeId } from "@types/rows/type-rows";
 
+// Select the representation of a field using its owner and position on both projection and initialization.
 /** [lld] Read body.expression once at this position. Return the native expression index, retaining addressability. Dispatch using its kind, passing kernel to the relevant forms. For a conditional operation, keep its result before a nonempty normal join. The arm writer has already made the predicate decision. Preserve by reference when required. */
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     design();
@@ -233,7 +234,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     design();
 }
 
-/** [lld] Evaluate the source use once before passing its value to unionRead. Use at a borrowed union destination without a prepared operand. */
-export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+/** [lld] Evaluate the source use once. At a fixed local declaration of an immediate, addressable read loan in the same union layout, bind a CLR readonly reference. Respect shared storage, escape, capture and suspension facts. Use unionRead for every other destination and preserve any supplied descriptor. */
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, local: BindingRef | null): uint32 {
     design();
 }

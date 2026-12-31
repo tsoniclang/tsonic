@@ -1,5 +1,4 @@
 import { fieldStorage } from "../types/struct.js";
-import { fieldAt } from "../../layout/class.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { elementOf } from "./array.js";
@@ -8,7 +7,7 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/shape.js";
-import { discard, loaded } from "../frame/frame.js";
+import { discard, loaded, ordinaryLoan } from "../frame/frame.js";
 import { absence, armTag } from "../../layout/union.js";
 import {
     type Expression,
@@ -34,7 +33,7 @@ export function projection(
     const base = is<FieldPath | SharedField | ArmPath | SavedIndex>(part) ? loaded(frame, receiver) : receiver;
     if (is<FieldPath>(part)) {
         const field = part.index;
-        const target = fieldStorage(source.layout, fieldAt(source.program, owner, field));
+        const target = fieldStorage(source.layout, owner, field);
         frame.type = target;
         return fieldOf(frame, base, field);
     }
@@ -58,7 +57,7 @@ export function projection(
     }
     if (frame.routine.expressionTypes[base].address) {
         frame.type = armType(source.layout.shapes, part.type);
-        return frame.add(placeStep(["", ".Value"], [base]));
+        return frame.add(placeStep(["", frame.routine.expressionTypes[base].cell ? ".value" : ".Value"], [base]));
     }
     return base;
 }
@@ -95,9 +94,10 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
     let value: uint32 | null = null;
     let base = receiver;
     if (tagged && !is<Reference>(frame.routine.expressions[receiver])) {
-        base = is<FieldAccess>(frame.routine.expressions[receiver])
-            ? frame.hold(receiver, "ref ")
-            : frame.keep(receiver);
+        base =
+            native.union && is<FieldAccess>(frame.routine.expressions[receiver])
+                ? frame.hold(receiver, "ref ")
+                : frame.keep(receiver);
     }
     let i = rowCount(part.members);
     while (i !== 0) {
@@ -177,7 +177,7 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
         const type = frame.routine.expressionTypes[base];
         if (row.children.len() === 1) {
             if (type.address && type.refReturn.isEmpty()) {
-                return new Origin(base, true, at, index);
+                return new Origin(ordinaryLoan(frame, base), true, at, index);
             }
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
                 const arm = frame.routine.expressionTypes[at];
@@ -240,6 +240,23 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
 // A static lambda gets the owner of the place as its argument, so the loan costs one object and no environment.
 export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     const outer = frame.type;
+    const type = frame.routine.expressionTypes[value];
+    if (type.address && type.cell) {
+        return ordinaryLoan(frame, value);
+    }
+    const field: borrow<Expression> = frame.routine.expressions[value];
+    if (is<FieldAccess>(field) && type.cell) {
+        let direct = new FieldAccess(field.receiver, field.owner, field.field);
+        direct.physical = true;
+        frame.type = frame.routine.expressionTypes[value];
+        const cell = frame.add(move(direct));
+        frame.type.cell = false;
+        frame.type.address = true;
+        frame.requests.runtime.addresses = true;
+        const descriptor = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(", ")"], [cell]));
+        frame.type = outer;
+        return descriptor;
+    }
     const origin = originOf(frame, value);
     if (origin === null) {
         return null;

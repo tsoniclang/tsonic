@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import type { Runtime } from "../../tree/catalog.js";
 import { className } from "../../layout/platform.js";
 import type { Field } from "@core/storage/layout";
@@ -41,7 +42,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field: Field = fieldAt(program, id, i);
-            const value = fieldStorage(layout, field);
+            const value = fieldStorage(layout, id, i);
             declaration.names.push(distinct(field.name.isEmpty() ? `f${i}` : className(field.name), names));
             declaration.fields.push(value);
         }
@@ -51,7 +52,10 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
     return move(declarations);
 }
 
-export function fieldStorage(layout: Layout, field: Field): Type {
+export function fieldStorage(layout: Layout, owner: TypeId, position: uint32): Type {
+    const program: borrow<Program> = layout.shapes.program;
+    const id = program.at(fieldRun(program, owner), position);
+    const field = program.field(id);
     const type = field.type;
     let value = armType(layout.shapes, type);
     const descriptor = field.content.read() && tagged(layout.shapes.program, type);
@@ -60,5 +64,6 @@ export function fieldStorage(layout: Layout, field: Field): Type {
     }
     value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
     value.address = !value.borrowed && !descriptor && !value.view && !field.content.owned();
+    value.cell = layout.loanCells.contains(id.position);
     return value;
 }

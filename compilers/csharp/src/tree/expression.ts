@@ -228,7 +228,9 @@ export class FieldAccess {
     readonly receiver: uint32;
     readonly owner: string;
     readonly field: uint32;
+    physical: boolean;
     constructor(receiver: uint32, owner: string, field: uint32) {
+        this.physical = false;
         this.receiver = receiver;
         this.owner = owner;
         this.field = field;

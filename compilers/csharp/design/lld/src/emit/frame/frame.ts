@@ -14,6 +14,7 @@ import type { Layout } from "../../layout/layout.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 
+// For the load of a concrete borrowed field use its cell payload. Clear the physical representation marker when projecting the value.
 /** [lld] The store that is written now, and what already belongs to its place. */
 export class Growing implements ImplicitlyCopyable {
     readonly store: StatementRef;
@@ -129,7 +130,7 @@ export class Frame {
     }
 }
 
-/** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. Hide a site in the module of the program's start driver: it is generated and no file bears its label. */
+/** [lld] Map the supplied module and half-open range to its line and column. The path is the one of the module, so an uncaught error prints `src/main.ts:1:32`. Use Program.driverModule to hide the synthetic source, including worker wrappers reached without the start entry. */
 export function mark(source: Source, site: SourceSite): Line {
     design();
 }
@@ -191,5 +192,16 @@ export function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
 
 /** [lld] Bind a retained loan under the original name. Its ordinary place reads use the descriptor's Value. This is an alias, so never allocate a new cell for the referent. */
 export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
+    design();
+}
+
+/** [lld]
+ * Preserve a retained address when passing from physical field storage to an
+ * ordinary descriptor. For a stored cell use Loan.Of on the cell once, and
+ * record a Loan expression with the same referent. Leave every other value
+ * alone. Apply before holding a descriptor in an ordinary local. Direct
+ * loads of field payloads and stores into physical cells need no conversion.
+ */
+export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
     design();
 }

@@ -14,7 +14,8 @@ export class Symbols {
     readonly hidden: Set<string>;
     scope: Set<string>;
     nullable: Set<uint32>;
-    stackProducts: Set<uint32>;
+    /** [lld] Physical cell fields by product and logical index. Preserve logical names for all paths and use the cell itself only for construction or a whole loan. */
+    readonly cellFields: Map<string, Set<uint32>>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
@@ -51,6 +52,11 @@ export class Symbols {
     }
 
     product(id: uint32): string {
+        design();
+    }
+
+    /** [lld] The declared member without following a cell to its payload. */
+    physicalField(name: string, index: uint32): string {
         design();
     }
 

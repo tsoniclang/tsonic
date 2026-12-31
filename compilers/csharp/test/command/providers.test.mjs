@@ -184,9 +184,12 @@ test("borrowed text and bytes support span and copy signatures", () => {
     application(cwd);
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { view, copy } from "./units";
+        `import { view, copy, unit } from "./units";
 export function main(): void {
     const bytes: uint8[] = [7, 8];
+    let text = "x";
+    text += "😀";
+    if ((unit(text, 0) ?? 0) !== 120 || (unit(text, 1) ?? 0) !== 128512 || unit(text, 2) !== null || unit(text, 3) !== null) throw new Error("scalar");
     if (view("😀", bytes) !== 10 || copy("😀", bytes) !== 10 || bytes[1] !== 8) throw new Error("conversion");
 }`,
     );
@@ -197,6 +200,9 @@ attr(native({binds:Api.${operation},thread:"any",requires:"nothing",fails:false}
         join(cwd, "src/units.ts"),
         `import { attr, native } from "lang:attributes";
 import { units as Api } from "./units.cs";
+attr(native({binds:Api.unit,thread:"any",requires:"nothing",fails:false}),
+    {text:native({escapes:"no"}),offset:native({escapes:"no"})});
+export declare function unit(text: string, offset: uint32): uint32 | null;
 ${units("view")}
 export declare function view(text: string, bytes: uint8[]): int32;
 ${units("copy")}
@@ -206,6 +212,9 @@ export declare function copy(text: string, bytes: uint8[]): int32;`,
         join(cwd, "src/units.cs"),
         `using System;
 public static class units {
+    public static uint? unit(ReadOnlySpan<char> text, uint offset) =>
+        offset < text.Length && System.Text.Rune.DecodeFromUtf16(text[(int)offset..], out var rune, out _) == System.Buffers.OperationStatus.Done
+            ? (uint)rune.Value : null;
     public static int view(ReadOnlySpan<char> text, ReadOnlySpan<byte> bytes) => text.Length + bytes[1];
     public static int copy(string text, byte[] bytes) {
         int n = text.Length + bytes[1];
@@ -215,6 +224,7 @@ public static class units {
 }`,
     );
     invoke(cwd, "build", 0);
+    assert.match(moduleSource(cwd), /\.@?unit\(new global::Tsonic\.Runtime\.Text\.Input\(a0\), a1\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
 
@@ -495,6 +505,65 @@ export function main(): void {
         cwd,
         timeout: 90000,
     });
+});
+
+test("a guarded owner has storage before its first loop assignment and stored loan", () => {
+    const cwd = temporaryDirectory("guarded owner ");
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `class Pending {
+    readonly parts: int32[];
+    constructor(n: int32) { this.parts = [n]; }
+}
+class Reader {
+    private readonly target: borrow<Pending, source>;
+    constructor(source: Pending) { this.target = source; }
+    read(): int32 { return this.target.parts[0]; }
+}
+export function main(): void {
+    let current: Pending;
+    let n: int32 = 0;
+    while (true) {
+        n += 1;
+        current = new Pending(n);
+        const reader = new Reader(current);
+        if (reader.read() !== n) throw new Error("wrong owner");
+        if (n === 2) break;
+    }
+    if (current.parts[0] !== 2) throw new Error("wrong last owner");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
+test("testing the remaining arms of a borrowed union does not copy a move-only payload", () => {
+    const cwd = temporaryDirectory("borrowed union tags ");
+    invoke(cwd, "new", 0);
+    application(cwd);
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `class Pending {
+    readonly parts: int32[];
+    constructor() { this.parts = [7]; }
+}
+function classify(subject: string | boolean | Pending): int32 {
+    const value: borrow<string | boolean | Pending> = subject;
+    if (is<string>(value)) return 1;
+    if (is<boolean>(value)) return 2;
+    return value.parts[0];
+}
+export function main(): void {
+    const pending: string | boolean | Pending = new Pending();
+    if (classify(pending) !== 7 || classify(true) !== 2 || classify("a") !== 1) throw new Error("wrong tag");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.doesNotMatch(code, /\.Read\(value\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
 test("narrowed union loans read the receiver and the argument once each", () => {

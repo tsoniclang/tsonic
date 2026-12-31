@@ -50,7 +50,9 @@ export function request(
     if (is<Producer>(protocol) && waiting === null) {
         const home = frame.homes.local(loop.item);
         const name = frame.routine.variables[home].name;
-        frame.emit(new Declare(home, null, false));
+        if (!frame.routine.variables[home].conditional) {
+            frame.emit(new Declare(home, null, false));
+        }
         next = frame.add(new Syntax(["", `.MoveNext(out ${name})`], [producer]));
     } else {
         next = frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));

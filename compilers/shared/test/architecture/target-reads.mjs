@@ -254,6 +254,8 @@ allow(
     "program/targets/control/select",
     "select selectWithFrameStorage Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
 );
+allow("program/targets/selection/loan-suppliers", "fieldSuppliers FieldSuppliers WholeSupplier LentSlot");
+allow("program/loans/place", "LentField");
 allow("program/targets/selection/facts", "Facts");
 allow("program/targets/selection/dispatch", "Dispatch CallableLink");
 allow("program/targets/supply", "Supply");
