@@ -67,6 +67,11 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         if (frame.tree.bindings.at(name).manual) {
             const local = new Parameter(name, frame.type(page, input));
             frame.statement(new Storage(local, true));
+        } else if (frame.tree.bindings.at(name).rebound) {
+            // The caller lends into the initial value. A replacement can carry a different loan.
+            let local = new Hold(name, frame.tree.read(name));
+            local.annotation = frame.type(page, input);
+            frame.statement(local);
         }
     }
     for (let i: uint32 = 0; i < rowCount(page.cleanup.regions); i += 1) {

@@ -33,7 +33,8 @@ export function parameter(out: mut<Writer>, tree: Tree, row: Parameter): void {
         bindingAttributes(out, tree, row.name);
         origin(out, tree, row.name, true, true);
     }
-    if (!tree.bindings.at(row.name).manual && tree.mutable(row.name)) {
+    const bindingRow = tree.bindings.at(row.name);
+    if (!bindingRow.manual && !bindingRow.rebound && tree.mutable(row.name)) {
         out.text("mut ");
     }
     out.text(binding(tree, row.name));
