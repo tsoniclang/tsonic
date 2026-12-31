@@ -1,3 +1,4 @@
+import type { Body } from "../../../core/bodies/body.js";
 import { slotOf, type Verified } from "../../../core/bodies/verified.js";
 import type { Frame } from "../../../core/bodies/release.js";
 import type { LoanNodes } from "../../loans/nodes.js";
@@ -5,7 +6,7 @@ import type { Origin } from "../../../core/storage/origin.js";
 import type { Field, Requirement } from "../../../core/storage/layout.js";
 import { CallScope, Invocations, type Reached } from "./invocations.js";
 import type { Input } from "../../../core/storage/signature.js";
-import type { ExternalId } from "../../../core/storage/key.js";
+import type { ExternalId, InstanceKey } from "../../../core/storage/key.js";
 import { Driver } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -481,4 +482,33 @@ export function entriesOf(program: Program, choices: List<Choice>): List<Entry> 
         }
     }
     return move(entries);
+}
+
+// A node can have both callers in the program and callers that supply an unknown loan.
+export function loanBoundaries(program: Program, selected: Facts): Uint32Vector {
+    const nodes: borrow<LoanNodes> = selected.loans.nodes;
+    let result = zeros(nodes.count());
+    result.replace(nodes.outside, 1);
+    for (let i: uint32 = 0; i < selected.bodies.instances; i += 1) {
+        if (!selected.index.entry(new Id<InstanceKey>(i))) {
+            continue;
+        }
+        const body: borrow<Body> = selected.bodies.code(program, i).body;
+        for (let j: uint32 = 0; j < body.inputs.count; j += 1) {
+            result.replace(nodes.slot(i, body.at(body.inputs, j)), 1);
+        }
+    }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.open(type) || !selected.outside.gives(type)) {
+            continue;
+        }
+        const fields = program.fieldsOf(type);
+        if (fields !== null) {
+            for (let j: uint32 = 0; j < fields.count; j += 1) {
+                result.replace(nodes.field(program.at(fields, j)), 1);
+            }
+        }
+    }
+    return move(result);
 }
