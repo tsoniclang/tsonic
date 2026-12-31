@@ -3,7 +3,7 @@ import type { EntryKey } from "@program/targets/control/events";
 import { platformOwner } from "../../layout/class.js";
 import { type Frame, discard } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Store, type Update, Destructure } from "@core/bodies/statements";
+import { Store, type Update, Destructure } from "@core/bodies/statements";
 import { type Use, type Outcome, Path, MoveValue } from "@program/targets/control/events";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { rowCount, rowAt } from "@platform/list";
@@ -60,6 +60,38 @@ function exchangesOwner(source: Source, replacement: EntryKey, node: Store<Use> 
     );
 }
 
+function savedReplacement(frame: Frame, source: Source, node: Store<Use> | Update<Use>, value: uint32): boolean {
+    if (!is<Store<Use>>(node)) {
+        return false;
+    }
+    const saved = node.value.save;
+    const operand: borrow<Expression> = frame.routine.expressions[value];
+    if (
+        saved === null ||
+        !is<Reference>(operand) ||
+        !operand.plainLocal() ||
+        frame.homes.local(saved) !== operand.slot
+    ) {
+        return false;
+    }
+    const binding = source.body.binding(saved);
+    const local = frame.routine.variables[operand.slot];
+    return (
+        binding.mode.owned() &&
+        binding.declaration === null &&
+        !binding.storage.escapes &&
+        !binding.storage.sharedCell &&
+        !binding.storage.requiresBacking &&
+        !local.captured &&
+        !local.conditional &&
+        local.backing.isEmpty() &&
+        local.mode.isEmpty() &&
+        !local.type.address &&
+        !local.type.view &&
+        local.type.keyword === frame.routine.expressionTypes[value].keyword
+    );
+}
+
 export function replace(
     frame: mut<Frame>,
     source: Source,
@@ -73,7 +105,8 @@ export function replace(
     }
     const groups = source.cleanup.nativeGroups(at);
     const count = rowCount(groups);
-    const prepared = count > 1 ? frame.keep(value) : value;
+    const saved = savedReplacement(frame, source, node, value);
+    const prepared = count > 1 && !saved ? frame.keep(value) : value;
     for (let i: uint32 = 0; i < count; i += 1) {
         const group = rowAt(groups, i);
         const replacement = at.at(group.representative).replacement;
@@ -102,7 +135,7 @@ export function replace(
                 const close = frame.add(new Syntax(["", ".End()"], [old]));
                 frame.emit(new NativeEvaluate(close));
             } else {
-                const held = count > 1 ? prepared : frame.keep(prepared);
+                const held = count > 1 || saved ? prepared : frame.keep(prepared);
                 if (entry.install !== null) {
                     enterCleanup(frame, source, replacement, held);
                 } else {

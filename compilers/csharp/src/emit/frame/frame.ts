@@ -277,17 +277,7 @@ function receiveResult(row: mut<Routine>, value: uint32, home: uint32): boolean 
         return false;
     }
     const operand: borrow<Expression> = row.expressions[value];
-    if (
-        !is<Reference>(operand) ||
-        operand.constant ||
-        operand.slot === home ||
-        operand.fields.len() !== 0 ||
-        operand.take ||
-        operand.lend ||
-        operand.descriptor ||
-        operand.arm !== null ||
-        operand.materialize !== null
-    ) {
+    if (!is<Reference>(operand) || !operand.plainLocal() || operand.slot === home) {
         return false;
     }
     const slot = operand.slot;

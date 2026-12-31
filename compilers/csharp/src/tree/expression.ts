@@ -50,6 +50,21 @@ export class Reference {
         this.take = false;
         this.retain = false;
     }
+
+    plainLocal(): boolean {
+        return (
+            !this.constant &&
+            this.fields.len() === 0 &&
+            !this.take &&
+            !this.address &&
+            !this.retain &&
+            !this.lend &&
+            !this.borrowed &&
+            !this.descriptor &&
+            this.arm === null &&
+            this.materialize === null
+        );
+    }
 }
 
 export class Literal implements ImplicitlyCopyable {

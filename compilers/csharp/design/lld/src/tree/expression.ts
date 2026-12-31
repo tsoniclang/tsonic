@@ -35,6 +35,11 @@ export class Reference {
     constructor(slot: uint32) {
         design();
     }
+
+    /** [lld] A direct use of this local without a load through a projection, alias, transfer, payload extraction or representation change. */
+    plainLocal(): boolean {
+        design();
+    }
 }
 
 export class Literal implements ImplicitlyCopyable {

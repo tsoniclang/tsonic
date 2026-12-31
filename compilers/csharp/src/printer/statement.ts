@@ -248,7 +248,7 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
         if (type.cell && type.address && is<FieldAccess>(target)) {
             return `${left} = (${symbols.support("Cell")}<${symbols.spelling(type.keyword)}>)(${right}).Source`;
         }
-        if (value.operator === "=" && is<Reference>(target) && simple(target)) {
+        if (value.operator === "=" && is<Reference>(target) && target.plainLocal()) {
             const change = update(symbols, row, target.slot, left, value.value);
             if (!change.isEmpty()) {
                 return change;
@@ -257,20 +257,6 @@ function component(symbols: Symbols, row: Routine, value: Statement, indent: str
         return lead + right;
     }
     throw new Error("Invalid C# statement component");
-}
-
-function simple(value: Reference): boolean {
-    return (
-        !value.constant &&
-        value.fields.len() === 0 &&
-        !value.take &&
-        !value.address &&
-        !value.retain &&
-        !value.lend &&
-        !value.descriptor &&
-        value.arm === null &&
-        value.materialize === null
-    );
 }
 
 function update(symbols: Symbols, row: Routine, slot: uint32, name: string, index: uint32): string {
@@ -301,7 +287,7 @@ function update(symbols: Symbols, row: Routine, slot: uint32, name: string, inde
     const sign = binary.operator;
     if (
         !is<Reference>(source) ||
-        !simple(source) ||
+        !source.plainLocal() ||
         source.slot !== slot ||
         (sign !== "+" && sign !== "-" && sign !== "*" && sign !== "&" && sign !== "|" && sign !== "^")
     ) {

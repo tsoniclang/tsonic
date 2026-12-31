@@ -847,3 +847,34 @@ export async function main(): Task<void> {
     assert.match(code, /await [^.]+\.Wait\(flow\);\s*return \(first \+ last\);/);
     assert.doesNotMatch(code, /internal (?:global::System\.)?(?:ReadOnly)?Span<int> \w+;/);
 });
+
+test("a staged replacement survives a failing old end without another local copy", () => {
+    const code = run(`import { drop } from "lang:classes";
+class Prize {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+    @drop close(this: mut<Prize>): void {
+        if (this.value === 1) throw new Error("old");
+    }
+}
+function award(value: int32): Prize { return new Prize(value + 1); }
+function score(initial: int32): int32 {
+    let prize = new Prize(initial);
+    try {
+        prize = award(prize.value);
+    } catch (error) {
+        if (error.message !== "old") throw move(error);
+        return prize.value + 10;
+    }
+    return prize.value;
+}
+export function main(): void {
+    if (score(1) !== 12 || score(4) !== 5) throw new Error("missed installation");
+}`);
+    const score = code.match(/int Score\(int initial\)[^]*?\n    \}/)?.[0];
+    assert.ok(score, "missing score");
+    const result = score.match(/Prize (\w+) = Award\(/)?.[1];
+    assert.ok(result, score);
+    assert.doesNotMatch(score, new RegExp(`Prize \\w+ = ${result};`));
+    assert.match(score, new RegExp(`prize = ${result};`));
+});

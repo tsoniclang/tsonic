@@ -123,6 +123,14 @@ local dispatch outside the protected block for incompatible transfers.
 | `ReleaseStorage` | Release the requested physical storage at that binding, independently of a semantic hook. |
 | `Install` | Resolve the named entry's `install`. Write the saved source to its original destination and execute the `at` event once. |
 
+Evaluate a replacement before the old end. The selected private save
+of the entire owned right operand can already be that evaluated value.
+Use its local directly in all installation paths when the operand still
+denotes exactly that slot and no remaining projection, take, conversion,
+storage indirection or alias can affect what it supplies. Keep a separate
+snapshot for an expression that still has work to do. A compound update
+saves the previous value for computation, not its result for installation.
+
 When the supplied branches after an old end share that installation,
 use `try { old.close(); } finally { place = next; }`. This is a rendering
 of the named replacement plan. If a branch has additional work, follow
