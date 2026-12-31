@@ -188,6 +188,9 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     if (is<SelectOnly>(access) || is<Lend>(access)) {
         return value;
     }
+    if (frame.link.tree.form(value).textSpan) {
+        return copiedRead(reading, frame, type, value, false);
+    }
     const lent = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, frame, use);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
     const named = is<Read>(kind) && is<BindingRef>(kind.root);
@@ -441,6 +444,23 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     }
     const held = heldAs(frame.link, binding.type, binding.mode);
     const field = form.field;
+    if (
+        binding.mode.read() &&
+        frame.link.tree.form(value).textSpan &&
+        field === null &&
+        !frame.kept(id) &&
+        frame.outer.at(id.position) === 0
+    ) {
+        if (is<Reference>(frame.link.tree.expressions.at(value))) {
+            frame.bind(id, value);
+        } else {
+            const name = frame.name(id);
+            frame.link.tree.markText(name, true);
+            frame.references.replace(id.position, 1);
+            frame.statement(new Inferred(name, value, false));
+        }
+        return;
+    }
     if (
         field === null &&
         !frame.kept(id) &&

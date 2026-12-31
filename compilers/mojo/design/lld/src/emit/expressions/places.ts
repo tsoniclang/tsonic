@@ -1,3 +1,4 @@
+/** [lld] Only an owning observation of a span materializes the bytes. A local read save holds the descriptor, with no pointer to a temporary string and no repeated projection. */
 /** [lld] A widened text read passes on a span. A read of a text arm tests its presence and uses the span directly. */
 /** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
 /** [lld] Make an owned String from a text span where the program takes ownership. Copy a native String with its own copy method. */

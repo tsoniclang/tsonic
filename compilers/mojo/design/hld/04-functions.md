@@ -96,6 +96,12 @@ Each implementation receives the same form at that boundary. Apply the same
 rule to library routines and the executable. A call that needs a whole
 `String` converts a span at that argument, before any later preparation.
 
+A synchronous local choice of borrowed text joins the spans of the
+selected bytes. This includes the present and fallback branches of
+`??`. Use the origin of the read view and evaluate only the chosen arm.
+An owned choice still joins owned strings. A mutable or escaping address
+and a choice crossing suspension keep the address representation.
+
 Keep each native preparation at its operand. If a later operand needs a statement, first evaluate the pending earlier expressions in source order. A selected save already owns that evaluation. A prepared place, literal or final transfer out of its home needs no second evaluation. Apply the rule to the callee, receiver, arguments, text parts, indices and both sides of an eager operation. A conditional arm keeps its own preparations. Never move an end, activate a loan early or take a prepared owner before its handoff.
 
 For example, when the second interpolation needs a native check, the first call has to precede that check.

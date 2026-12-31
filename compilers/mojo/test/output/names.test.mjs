@@ -305,6 +305,12 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
             if (is<Message>(value)) return matches(value.text);
             return matches(value);
         }
+        function select(test: boolean, left: string, right: string): boolean {
+            return matches(test ? left : right);
+        }
+        function fallback(word: string | null, other: string): boolean {
+            return matches(word ?? other);
+        }
         function widen(word: string): boolean { return maybe(word) && alternative(word); }
         function retain(word: string): string { return word; }
         function link(word: string): borrow<string, word> { return word; }
@@ -313,6 +319,8 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
             const message = new Message("LParen");
             const local = "LParen";
             if (!relay("LParen") || !relay(local) || !relay(message.text)) throw new Error("read");
+            if (!select(true, local, "RParen") || select(false, local, "RParen")) throw new Error("select");
+            if (!fallback(local, "RParen") || !fallback(null, local) || fallback("RParen", local)) throw new Error("fallback");
             if (!widen(message.text) || widen("RParen") || !alternative(message)) throw new Error("widen");
             if (link(local) !== local || echo<string>(local) !== local) throw new Error("place");
             if (retain(message.text) !== "LParen" || matches("RParen")) throw new Error("owner");

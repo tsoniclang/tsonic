@@ -279,14 +279,15 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         const pointer = !loanForm(link.program, arm, false).whole;
         if (pointer) {
             if (!read) {
+                const span = spanArm(link, arm);
                 if (native) {
                     const child = choiceArm(link, type, arm);
-                    origins.append(link.plain(new InteriorOrigin("payload", false, false, child, spanArm(link, arm))));
+                    origins.append(link.plain(new InteriorOrigin("payload", false, false, child, span)));
                 } else {
                     const boxed = link.layout.boxes.has(arm);
                     const scheduled = boxed && scheduledBox(link, type);
                     const name = itemName(link, type, arm);
-                    origins.append(link.plain(new InteriorOrigin(name, boxed, scheduled, null, spanArm(link, arm))));
+                    origins.append(link.plain(new InteriorOrigin(name, boxed, scheduled, null, span)));
                 }
                 if (count === 0 && changes) {
                     origins.append(link.plain(originChange));

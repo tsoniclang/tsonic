@@ -1,3 +1,4 @@
+/** [lld] A synchronous read of text can select bytes instead of a pointer to an owner. Mark the binding as a span before either arm writes it. Preserve the representation at the result, including a coalescing fallback. Keep the original storage for an escaping loan or suspension. */
 import type { Variable } from "../../tree/statement.js";
 /** [lld] The selected order supplies the waits of a branch. */
 /** [lld]
@@ -26,6 +27,7 @@ export function joinPlace(
     frame: mut<Frame>,
     id: ExpressionRef,
     access: PassingMode,
+    use: Use | null,
 ): ExpressionId | null {
     design();
 }

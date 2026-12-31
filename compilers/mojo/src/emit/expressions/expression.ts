@@ -1,3 +1,4 @@
+import { UnionBase, armPlace } from "../values/unions.js";
 import type { BindingRef } from "@core/bodies/structure";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -110,21 +111,11 @@ import {
     functionValue,
 } from "./values.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import {
-    binary,
-    reference,
-    member,
-    method0,
-    load,
-    negated,
-    invoke as invokeNative,
-    shown,
-    list,
-} from "../frame/expression.js";
+import { binary, reference, member, method0, negated, invoke as invokeNative, list } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { Growing } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { exposed, heldAs, holding } from "../frame/held.js";
+import { exposed, heldAs, heldValue, holding } from "../frame/held.js";
 import { decide } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { PreparedCall, writeTarget } from "../operations/invoke.js";
@@ -420,8 +411,11 @@ function writeConditional(
     reserveBackings(reading, frame, use);
     const access = joinAccess(node.yes, node.no);
     const before = frame.written();
-    const result = joinPlace(reading, frame, id, access);
-    const mode = heldAs(frame.link, reading.body.expression(id).type, access);
+    const result = joinPlace(reading, frame, id, access, use);
+    const mode =
+        result !== null && frame.link.tree.form(result).textSpan
+            ? heldValue
+            : heldAs(frame.link, reading.body.expression(id).type, access);
     const waits = pauses(frame, id);
     const join = new Join(result, waits, id, access);
     const start = frame.mark();
@@ -548,13 +542,9 @@ function writeCoalesce(
     if (payload !== null && needsPayload && transfer) {
         inner = armOut(frame.link, type, payload, inner);
     } else if (payload !== null && needsPayload) {
-        inner = shown(frame.link.tree, value, "value");
-        const arm = loanForm(reading.program, payload, false);
-        if (readLeft && !arm.whole) {
-            inner = load(frame.link.tree, inner, false);
-        }
+        inner = armPlace(frame.link, new UnionBase(type, value, readLeft), payload);
         if (hasFallback && node.fallback.mode.owned() && !plainType(reading.program, payload)) {
-            inner = method0(frame.link.tree, inner, "copy");
+            inner = copiedRead(reading, frame, payload, inner, false);
         }
     } else if (!target.same(type)) {
         inner = widen(frame, type, target, transfer, inner);
@@ -571,8 +561,11 @@ function writeCoalesce(
     }
     const present = presentTest(frame.link, type, value, readLeft);
     reserveBackings(reading, frame, use);
-    const result = joinPlace(reading, frame, id, node.fallback.mode);
-    const mode = heldAs(frame.link, target, node.fallback.mode);
+    const result = joinPlace(reading, frame, id, node.fallback.mode, use);
+    const mode =
+        result !== null && frame.link.tree.form(result).textSpan
+            ? heldValue
+            : heldAs(frame.link, target, node.fallback.mode);
     const waits = pauses(frame, id);
     const join = new Join(result, waits, id, node.fallback.mode);
     if (is<AbsentLiteral>(frame.link.tree.expressions.at(first))) {
