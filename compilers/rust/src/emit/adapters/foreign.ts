@@ -324,8 +324,7 @@ function argumentsOf(
         if (links.conversion(link, i) === "boxed-once") {
             const form = forms.layout.arrow(program, input.type);
             tree.usage.invoke(arrowPath(input.type));
-            const conversion = form.mixed ? "retirement" : form.plain ? "boxed-plain" : "boxed-once";
-            argumentsList.append(tree.expressions.add(new Adapt(variable, conversion)));
+            argumentsList.append(tree.expressions.add(new Adapt(variable, form)));
             continue;
         }
         if (links.conversion(link, i) === "worker") {

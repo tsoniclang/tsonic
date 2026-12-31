@@ -169,6 +169,10 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             frame.statement(new EndCall(null, failed, false));
             return;
         }
+        // Building a place records a read. A selected end with no Rust work must not read the binding.
+        if (failed === null && !page.layout.ends(end.type) && !page.layout.releasing.throws(end.type)) {
+            return;
+        }
         const form = page.body.form;
         const assembled = frame.assembled;
         if (

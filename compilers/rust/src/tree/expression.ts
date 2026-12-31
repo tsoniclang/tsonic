@@ -444,8 +444,8 @@ export class JobValue implements ImplicitlyCopyable {
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly form: string;
-    constructor(value: Id<Expression>, form: string) {
+    readonly form: string | ArrowForm;
+    constructor(value: Id<Expression>, form: string | ArrowForm) {
         this.value = value;
         this.form = form;
     }

@@ -54,7 +54,7 @@ import {
     Variable,
     Vector,
 } from "../tree/expression.js";
-import type { ArrowForm } from "../tree/type.js";
+import { ArrowForm } from "../tree/type.js";
 import { MachinePrinter } from "./machine.js";
 import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
@@ -509,7 +509,7 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): v
     out.text("))); let worker = std::sync::Arc::clone(&slot); ");
     out.text("match tsonic_runtime::native(move || ");
     nativePath(out, tree, row);
-    out.text(form.mixed ? "(move || { let job = " : "(move || { let mut job = ");
+    out.text(!form.mixed && form.exclusive ? "(move || { let mut job = " : "(move || { let job = ");
     out.text("worker.lock().unwrap().take().unwrap(); ");
     if (form.mixed) {
         out.text("job(true)");
@@ -789,19 +789,20 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.executorName();
         return out.text(".clone()");
     }
-    if (name === "retirement") {
-        out.text("{ let job = ");
-        expression(out, tree, row.value);
-        out.text(".into_independent(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
-        out.text("|slot| match slot.into_inner() { Some(job) => job(false), None => Ok(()) }); ");
-        return out.text("Box::new(move || owner.get().take().unwrap()(true)) }");
-    }
-    if (name === "boxed-plain" || name === "boxed-once") {
+    if (is<ArrowForm>(name)) {
+        if (name.mixed) {
+            out.text("{ let job = ");
+            expression(out, tree, row.value);
+            out.text(".into_independent(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
+            out.text("|slot| match slot.into_inner() { Some(job) => job(false), None => Ok(()) }); ");
+            return out.text("Box::new(move || owner.get().take().unwrap()(true)) }");
+        }
         out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
         expression(out, tree, row.value);
         out.text(")), |slot| tsonic_runtime::TryRelease::try_release(slot.into_inner())); ");
-        out.text("Box::new(move || { let mut job = owner.get().take().unwrap(); ");
-        invokeJob(out, name === "boxed-plain");
+        out.text(name.exclusive ? "Box::new(move || { let mut " : "Box::new(move || { let ");
+        out.text("job = owner.get().take().unwrap(); ");
+        invokeJob(out, name.plain);
         return out.text("}) }");
     }
     addressStart(out, name);
