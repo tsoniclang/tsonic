@@ -86,6 +86,47 @@ result would lose both sites. Conversely, two applications that call the
 same predicate on the same inputs can have different chains of callers.
 Keep those chains on the requests, separate from the calculation key.
 
+## Named scalar types
+
+The [named form](../../../../docs/language/VALUES.md#named-scalar-types)
+uses call selection from the parameter form. The dependency goes one way.
+Checks on parameters never require a representation or a run-time check.
+
+**Identity.** Intern a value type from the base and the bound call pattern.
+The pattern still has positions for the input value. Substitution closes
+the other terms and the selection. The value is never part of the type.
+An alias supplies a spelling and a diagnostic location. The base supplies
+storage and ordinary copy behavior. Neither determines type equality.
+
+**Construction.** A new value of this identity requires one successful
+checked conversion from the base. All other producers must carry that
+identity from an existing value. Apply this rule to the type delivered by
+an operation before choosing storage. It excludes literal introduction,
+zero fill, unchecked external results and mutable views of the base for
+the same reason. It permits exact transport through generic code and
+typed containers. A constructor and a public field of a one-field class
+would introduce two more ways to make or change the value. Reuse the
+ordinary layout, transfer and cleanup paths for the scalar itself.
+
+**Execution.** The usual scalar knowledge determines which use requires
+a compile-time answer. Supply that exact scalar at every input position
+and schedule the same required call as for a parameter. Publish the scalar
+that passed. For a dynamic use demand one ordinary checked body for
+the closed refinement. The caller evaluates the argument once. The body
+lends its input to the selected call and branches on the result. Only
+the true edge can deliver the named result. Use ordinary error construction
+on false. The predicate's own failure already has an exceptional edge.
+The same body serves private evaluation. This keeps a statement that
+can throw inside a function even when the conversion is one argument
+in a larger expression. No writer needs to know how predicates work.
+
+**Representation.** A selected operation sees a storage type only after
+its semantic types are fixed. Use the base for the payload and for the
+already selected comparison or text operation. Keep the original type
+for instance keys, union tags, requirements, names and graph references.
+Extraction and the successful conversion need only the ordinary scalar
+transfer. They need no wrapper, user field, revalidation or target cast.
+
 ## Equality inside a declaration
 
 A written equality is one obligation on the parameter that declares it.

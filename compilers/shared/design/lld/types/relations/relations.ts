@@ -9,6 +9,10 @@
  * They never infer a new assumption.
  * Dispatch an unscoped TypeId to the direct structural operation before any proof or scope work.
  * Preserve the current constant cost for a primitive or a nominal grant.
+ * Compare a refinement by its interned identity. No inclusion edge
+ * connects it to its base. Reuse the base answer for Copy, implicit copy,
+ * Clone, Send and Sync. Answer no for Plain and zero construction.
+ * In a union select the logical arm before any storage projection.
  */
 
 import type { Subject } from "../formation/bounds.js";

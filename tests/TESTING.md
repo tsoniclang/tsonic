@@ -161,6 +161,41 @@ C#, Rust and Mojo. Inspect the shared requests as well as the output.
   with constructor iteration, recursive extraction, capability branches
   and a calculated extent on all four hosts.
 
+**C02/C08 — [named scalar types](../docs/language/VALUES.md#named-scalar-types).**
+On each of the four hosts pair accepted and refused cases. Observe the
+selected bodies in addition to their results.
+
+- Compare a duplicate declaration and a forwarded alias with a changed
+  function, fixed argument, input position or base. Exercise a generic
+  range with equivalent closed inputs. Keep distinct arms in a union
+  of the named type and its base. Reject a second predicate, a missing
+  value position, an object base and a required type description.
+- Check integer fit before the predicate, a signed floating zero, a
+  supplementary character, both booleans and immutable text. Compare
+  same-type equality and template output with explicit extraction.
+  Reject cross-type equality, implicit literals, widening, arithmetic,
+  mutable access to the base and implicit passage in either direction.
+- Require a known failure in a literal, immutable local, module constant,
+  explicit comptime request and closed generic use. Accept the matching
+  successes without a dynamic call. Use a field, mutable local, ordinary
+  parameter and ordinary call to require a dynamic check. Keep the
+  operand and predicate counters at one even with repeated `_`. In an
+  untaken dynamic branch both counters stay zero.
+- Force a false result and a thrown error between two argument effects.
+  Assert the exact message, the absence of the later effect, the catch
+  reached and the order of all ends. Fail the operand separately and
+  ensure the predicate never runs. Preserve the predicate's own error.
+  Check a dynamic conversion executed inside a required computation.
+- Copy, clone, return, store and transfer a checked value without
+  another check. Compare layout with its base. Refuse zero fill and
+  Plain even when zero passes. Test incoming native results, writable
+  inputs, callback arguments, nested fields, closed generic deliveries
+  and raw reads against the equivalent base deliveries. On Mojo check
+  device writes and host construction after receiving the base.
+- Follow `RefinedType.base` and compare references for an alias, its
+  base and a second refinement. Reject a graph missing the arm or
+  substituting an unrelated reference for the base field.
+
 ## D. Ownership and access
 
 | ID | Required observation | Opposite or edge | Cases |

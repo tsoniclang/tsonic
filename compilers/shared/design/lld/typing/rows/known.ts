@@ -3,6 +3,11 @@
  * Excludes: Executing a user function
  * Fold only a known scalar with its checked operation. Text may be a closed argument but has no
  * NumericBits. A pending term is not a zero or a reason to skip checking an operand.
+ * Classify the constructor operand by the ordinary scalar rule before
+ * optimization. A static parameter waiting for substitution is pending.
+ * An ordinary input, field or call remains dynamic even when inlined.
+ * A closed float operand retains its domain and exact bits, including
+ * signed zero. This does not extend the domains of static parameters.
  */
 
 import { design } from "../../design.js";

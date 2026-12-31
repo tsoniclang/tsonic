@@ -325,6 +325,22 @@ export class StaticValue implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A value of kindRefined. The ordered input range uses the base TypeId
+ * at every position of the one unnamed input. All other rows are static
+ * terms, even when their domain is the base. This is a call pattern. It
+ * requests no calculation of its own. Traverse base as the single child,
+ * inputs as the range and the selection as for any SelectedCall.
+ */
+export class Refinement implements ImplicitlyCopyable {
+    readonly base: TypeId;
+    readonly call: SelectedCall;
+    readonly inputs: TypeRange;
+
+    constructor(base: TypeId, call: SelectedCall, inputs: TypeRange) {
+        design();
+    }
+}
+
 export class ClassType implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly actuals: TypeRange;
@@ -380,6 +396,7 @@ export type Type =
     | ConstructorType
     | StaticValue
     | StaticCalculation
+    | Refinement
     | ClassType
     | InterfaceType
     | LibraryType

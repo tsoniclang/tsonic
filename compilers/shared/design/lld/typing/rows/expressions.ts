@@ -334,6 +334,20 @@ export class DirectCall implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Exactly one side of this explicit conversion is a Refinement.
+ * The typed result and the operand fix the direction. For known entry,
+ * required is the boolean calculation with the scalar supplied, linked
+ * to its required use. For dynamic entry and extraction it is null.
+ */
+export class ScalarView implements ImplicitlyCopyable {
+    readonly operand: ExpressionId;
+    readonly required: TypeId | null;
+
+    constructor(operand: ExpressionId, required: TypeId | null) {
+        design();
+    }
+}
+
 export class Conversion implements ImplicitlyCopyable {
     readonly operation: NumericConversion;
     readonly operand: ExpressionId;
@@ -493,6 +507,7 @@ export type Meaning =
     | FunctionReference
     | ValueCall
     | Conversion
+    | ScalarView
     | UnaryCalculation
     | Calculation
     | OpenCalculation

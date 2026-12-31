@@ -29,6 +29,7 @@ import { type FieldNames, type RecordFields } from "../rows/records.js";
 import { type RecordNames, type StepId } from "../domains/steps.js";
 import {
     ConstructorType,
+    type SelectedCall,
     StaticCalculation,
     TypeRow,
     Variable,
@@ -134,6 +135,22 @@ export class Types {
     }
 
     predicate(this: mut<Types>, condition: Predicate): TypeId {
+        design();
+    }
+
+    /** [lld] Intern by base, full selection and ordered typed inputs.
+     * Keep the selection's receiver and actuals in the openness and key.
+     * Never include a source alias, site or supplied run-time value.
+     */
+    refined(this: mut<Types>, base: TypeId, call: SelectedCall, inputs: TypeRange): TypeId {
+        design();
+    }
+
+    /** [lld] Return the direct base of a Refinement and every other id
+     * unchanged. Use only for storage of a selected value. Never recurse
+     * through a signature, aggregate, instance key or choice of arms.
+     */
+    representation(id: TypeId): TypeId {
         design();
     }
 

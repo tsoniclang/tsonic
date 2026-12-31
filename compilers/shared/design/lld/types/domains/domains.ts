@@ -125,6 +125,8 @@ export const kindVariable = new Kind(new Builtin(15));
 export const kindApplication = new Kind(new Builtin(16));
 export const kindCondition = new Kind(new Builtin(17));
 export const kindBoundEntry = new Kind(new Builtin(18));
+// [lld] A value kind in its own right. It does not select primitive operations.
+export const kindRefined = new Kind(new Builtin(19));
 
 export function numeric(kind: Kind): NumericDomain | null {
     design();

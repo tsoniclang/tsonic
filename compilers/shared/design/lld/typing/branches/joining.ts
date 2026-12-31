@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: The parts of a text that is joined, by `+`, `+=` or a template
  * Excludes: Opening one inside another
+ * A template part of refined type uses the display of its base. Append
+ * a char as its Unicode scalar. Do not expose this read to the rules
+ * selecting + or +=, or as a general conversion to string.
  */
 
 import { design } from "../../design.js";

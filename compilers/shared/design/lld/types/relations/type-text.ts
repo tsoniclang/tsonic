@@ -7,6 +7,9 @@
  * without an applied template. Render the normalized condition and selected application. Escape exact
  * text and char values reversibly before display truncation. A displayed type or truncated diagnostic
  * is never an identity key.
+ * Show a refinement with its base, declared function name, each value
+ * position as _ and its fixed inputs in order. Use the same argument
+ * spelling in a failed check with the actual value in every such position.
  */
 
 import { design } from "../../design.js";

@@ -10,6 +10,14 @@
  * applications share the existing canonical key. Different live arguments at two occurrences
  * of the same open target can require different bodies. Relocate each such occurrence separately.
  * No evidence identity belongs in an application key. Never demand an instance for a discarded arm.
+ * Build the made conversion body once for its owner. Read its single
+ * parameter at all unnamed positions. Supply closed values for the rest.
+ * Branch on one ordinary predicate call. On true return the kept scalar
+ * by the successful transfer. On false format the declaration name and
+ * the supplied inputs in order and throw the usual Error. A failure from
+ * the predicate bypasses that branch. Build both body and verification
+ * steps together, with normal failure, cleanup and private evaluation.
+ * No predicate result is cached between dynamic calls.
  */
 
 import { design } from "../../design.js";

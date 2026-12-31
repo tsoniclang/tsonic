@@ -6,6 +6,14 @@
  * Excludes: Implicit widening
  * Retain conversions on open scalar choices and check the conversion on every allowed alternative. A
  * choice containing a nonscalar cannot pass by dropping that alternative.
+ * Only the named conversion introduces a refinement. For a known argument
+ * substitute its typed term at every base position and submit one ordinary
+ * required call at the conversion site. Preserve the operation and inputs
+ * until a dependent term closes. A pending answer cannot become a dynamic
+ * check. For an unknown argument retain the selected pattern on the result
+ * type and mark the operation fallible even for a total predicate.
+ * Extraction produces an independent scalar read, never a place, mutable
+ * view or intermediate for a different conversion.
  */
 
 import { design } from "../../design.js";

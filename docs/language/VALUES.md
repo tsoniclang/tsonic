@@ -13,12 +13,90 @@ Ordinary integers, floating values, booleans and immutable strings can be
 copied implicitly. A string is an immutable sequence of Unicode scalar
 values. Reject isolated surrogates in literals or imported text, compare
 exact sequences without normalization, and do not assume a code-unit width.
-`+` joins two strings and a template joins strings, booleans and numbers.
+`+` joins two strings. A template joins strings, booleans, numbers and
+[named scalar values](#named-scalar-types).
 No other value becomes a string by itself, and a string never becomes
 another value by itself. There is no order by `<`, no length and no
 index: `compare` orders by characters, and a `Position` is a place in
 one text. [Text](../handbook/basics/strings.md) has the operations and their
 exact results.
+
+## Named scalar types
+
+```ts
+import { comptime, where } from "lang:comptime";
+
+function isMonth(n: uint8): boolean { return n >= 1 && n <= 12; }
+function inRange(n: int32, low: int32, high: int32): boolean {
+    return low <= n && n <= high;
+}
+
+type Month = uint8 & where<isMonth, _>;
+type Between<Low extends comptime<int32>, High extends comptime<int32>> =
+    int32 & where<inRange, _, Low, High>;
+
+const january = Month(1);
+const fifth = Between<1, 12>(5);
+function fromInput(n: uint8): Month { return Month(n); }
+```
+
+An alias can name a number type, `char`, `boolean` or `string` refined by
+one [where check](GENERICS.md#where-checks). The base is the scalar type
+itself after expanding aliases. A refinement is a distinct type. Its
+identity consists of the base and the selected call with its ordered
+inputs. Each `_` stands for the same base value. Write it at least once.
+All other inputs are static values. A type description cannot be an input
+here because the same call must work at run time. The rules for checking
+the call at the declaration apply even when every use is constant.
+
+Two names denote the same type if these identities agree after substitution.
+For example, `type CalendarMonth = Month` preserves both conversions.
+`Between<1, 12>` and `Between<0, 11>` differ even for the value 5.
+Two different predicates with identical bodies also give different types.
+
+### Construction and extraction
+
+Only the success of the written conversion from the base introduces a
+value. Every other use of the type must receive an existing value of it.
+Passing, returning, assigning or copying one preserves its type and does
+not run the check again. In particular `const m: Month = 5` is an error.
+
+- `Month(x)` takes one argument checked against `uint8` by the ordinary
+  argument rules. A literal must fit before the check. The argument of
+  `Between<1, 12>(x)` is checked against `int32`.
+- For a [known scalar](GENERICS.md#constant-expressions), require success
+  during compilation. Close static parameters before asking for the
+  answer. Keep exactly the value that passed the check. There is no
+  second check in the running program. `Month(13)` gives
+  `isMonth(13) returned false` at the call.
+- Otherwise evaluate the argument in place once and keep that value
+  for every `_` and for the result. Call the function once with the
+  written inputs. True returns the kept value as the named type.
+  False throws an ordinary `Error` with the same message as the constant
+  failure, using the actual inputs. An error thrown by the predicate
+  passes through unchanged. Ordinary effects, failure and cleanup rules
+  apply. In `fromInput(13)` the parameter is an ordinary input, so the
+  error occurs when the call runs.
+- `uint8(m)` reads the base of a Month. Only its exact base can be read
+  this way. There is no representation change, allocation or check.
+  In particular `string(c)` for a named string follows the usual
+  implicit copy rules for strings. The result gives no mutable access
+  to the original value.
+
+A named type has the size and representation of its base and follows its
+implicit copy, `Copy`, `Clone`, `Send` and `Sync` rules. It has no default
+or zero construction, even if its predicate accepts zero. It is never
+`Plain`. Two values of the same named type support `===` and `!==` with the
+base comparison. A template displays the base value, using the character
+itself for a named `char`. No other base operation follows. For example,
+`m === 1`, `m + m`, a loan as `mut<uint8>` and passing a Month to a
+parameter of type `uint8` all fail. Use `uint8(m)` for a numeric operation
+or an ordinary integer map key.
+
+The [external boundary](BOUNDARIES.md#named-values) cannot supply unchecked
+values. At compile time `ast<Month>()` gives a `RefinedType` whose `base`
+refers to `uint8`. The reference to Month remains distinct from the
+reference to its base.
 
 ## From token to number
 
@@ -93,7 +171,7 @@ overflow on constant operands, apply to every typed operation.
 | Bit operations | Matching integer types; `~` unary | Exactly W bits. Left shift discards high bits. Right shift extends sign only for signed input. `>>>` fills with zeros in the width W of its left side and has the type of it, so `int32(-1) >>> 28` is 15 and `int32(-1) >>> 0` is −1. Count is `uint32` in [0,W); known invalid constant counts are errors, dynamic invalid counts fault. No count masking. |
 | Float `+ - * / %` and unary signs | Matching float types | IEEE behavior including infinities and NaN; remainder uses truncated quotient semantics (finite nonzero divisor, sign of dividend), not nearest-even quotient. Infinite dividend or zero divisor gives NaN. Finite dividend modulo infinity is the dividend. |
 | Float `**` | Matching float types | The power function of the platform. The last digits, and the result for `1 ** NaN` and for ±1 with an infinite exponent, can differ between platforms, so a program must not rely on them. For the same reason the compiler does not work it out: in a value that has to be known at compile time it is refused like a call of an external function. |
-| `===` and `!==` | Same scalar type, compatible identity types or absence test | Numeric equality at the actual type. Both zeros compare equal; NaN never equals itself. Identity comparison observes the same live object, not address order. String/boolean as specified. No aggregate bitwise equality. |
+| `===` and `!==` | Same scalar type, same named scalar type, compatible identity types or absence test | Numeric equality at the actual type. Both zeros compare equal; NaN never equals itself. Identity comparison observes the same live object, not address order. String/boolean as specified. No aggregate bitwise equality. |
 | `< <= > >=` | Same numeric type | Boolean; all ordered comparisons with NaN false. No silent signed or float conversion. |
 | Boolean logic | `boolean` | `!` negates; logical AND and OR are conditional, not overloads. |
 

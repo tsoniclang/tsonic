@@ -217,6 +217,15 @@ Only SIMD or JSON packages without that prelude need to import the three
 together from the common graph module. These three declarations
 identify one graph for ast and code requests under the syntax tree interface.
 
+In `src/ast/types.ts` include `RefinedType` in `TypeAst` and expose it
+through `src/ast.ts`. Like the other alternatives it is a reference class
+with a private constructor. Its single field is `readonly base: TypeReference`.
+The reference denotes the underlying scalar in this graph. The reference
+to the named type itself retains its full identity. Aliases of one
+refinement compare equal with `same`. Its base and different refinements
+compare unequal, including when the printed names agree. No executable
+predicate, sample value or callable reference belongs in the description.
+
 ## Row cleanup, worker notification and Rust host contracts
 
 The failure, concurrency and public contracts require release failures to pass through a drop hook

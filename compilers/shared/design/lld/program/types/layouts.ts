@@ -7,6 +7,9 @@
  * Demand only closed value types. Static actuals participate in the enclosing type identity. Never
  * request layout of a condition, static argument or constructor. Resolve an extent before its element
  * layout is consumed.
+ * For a refinement keep its closed id. Select the representation of
+ * its base without adding a field, hook, wrapper or constructor. None
+ * of its predicate arguments contributes an owned part or a layout.
  */
 
 import { design } from "../../design.js";

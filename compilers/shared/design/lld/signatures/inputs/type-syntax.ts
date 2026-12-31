@@ -5,6 +5,12 @@
  * position form a stored union. Keep a constrained capture inside a stored pattern in its type
  * position. Flatten like connectives and remove duplicates in source order. Preserve every occurrence
  * for findings.
+ * At an alias right hand side distinguish a base and one resolved where
+ * application from a connective of conditions. Bind the base as an ordinary
+ * type. Require a number, boolean, char or string after alias expansion.
+ * In that check alone bind each standalone _ input as the same unnamed
+ * base parameter. Require at least one. A constructor hole in an ordinary
+ * type application keeps its established meaning.
  */
 
 import { design } from "../../design.js";

@@ -53,6 +53,10 @@ function fft<N extends comptime<uint32> & where<isPowerOfTwo, N>>(data: float32[
 }
 ```
 
+For a check on the value being constructed, see
+[named scalar types](VALUES.md#named-scalar-types). Only that form has
+a value without a name and uses `_` for it.
+
 A `where` on a generic parameter requires a call to return `true` for
 each concrete application. The arguments after the function name are
 the complete argument list. There is no implied first argument. In
@@ -886,8 +890,8 @@ storage or cleanup for the tree.
 ## Constant expressions
 
 Use **one** definition of optional scalar knowledge for integer overflow,
-shift counts, index validity and distinct fixed elements. After type and
-operation selection the closed set is:
+shift counts, index validity, distinct fixed elements and checked scalar
+construction. After type and operation selection the closed set is:
 
 - Scalar literals, static parameters, module constants and explicit
   `comptime` results in the required domain.
@@ -1043,7 +1047,8 @@ type Tile = float32[extent];
 ```
 
 `comptime(expr)` requests a value now. Module constants, fixed extents and
-static value arguments already ask for one. Follow the immutable inputs of
+static value arguments already ask for one. So do checks on closed
+applications and on known inputs to named conversions. Follow the immutable inputs of
 a request to their initializers. A run-time input cannot supply an answer.
 A call elsewhere in a function remains an ordinary call, even with constant
 arguments. Static requests on open

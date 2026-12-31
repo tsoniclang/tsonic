@@ -257,6 +257,14 @@ Call `check()` before accepting every emitted body, including suspended bodies a
 
 ## Types and instructions
 
+For a [named scalar](generics.md#named-scalar-types) use
+`program.types.representation(id)` when spelling the payload and choosing
+its native storage. Select the arm, binding, semantic signature and
+instance with the original id. The result and input of a successful
+conversion share their representation. An ordinary call, branch, return
+and throw in the selected body express the dynamic check. There is no
+target operation for a predicate and no wrapper allocation.
+
 The type row `Carrier(kind, element)` has one of three kinds. A Block owns
 the allocation of typed storage. Include the element in storage, exposure and
 thread analysis, with any live slots managed by the checked caller of the

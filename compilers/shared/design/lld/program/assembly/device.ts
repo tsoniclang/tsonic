@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: admissible forms, access and required features at a use
  * Leaves to others: the capabilities of the installed hardware
+ * A device cannot manufacture a checked host value. Apply the incoming
+ * value rule to device results and writes. A refinement supplies no
+ * Plain storage permission, including inside a transferred aggregate.
  */
 
 import { design } from "../../design.js";

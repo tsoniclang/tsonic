@@ -7,6 +7,9 @@
  * Supply scalarChoices with the scoped operand. Restrict to numeric domains for arithmetic and check
  * every remaining choice. A concrete scalar uses the same operation checks. A slot request uses the
  * ordinary member path.
+ * For equality or inequality of the same refinement select the comparison
+ * of its base. Establish that identity before choosing the comparison.
+ * No numeric context, arithmetic operation or ordering follows from it.
  */
 
 import { design } from "../../design.js";

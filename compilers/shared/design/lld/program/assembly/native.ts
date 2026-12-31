@@ -4,6 +4,11 @@
  * authored contract and undergo the same type and operation checks as on an
  * unbound declaration. Keep runtime roles and foreign links separate from binds.
  * Excludes: Reading a platform library
+ * Check incoming positions for each concrete external declaration even
+ * without a reached call. For dependent positions preserve the obligation
+ * until application. Consult the same direction and contents rules as for
+ * other external deliveries. An unsafe precondition cannot authorize
+ * construction of a refined value from its base or from raw bytes.
  */
 
 import { design } from "../../design.js";
