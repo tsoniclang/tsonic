@@ -2,47 +2,14 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
-import { carrierUnsafeCell } from "@types/rows/carrier";
-import { Error, move, type mut, type uint32 } from "@platform/core";
-import { closeFrames, closeInline } from "../types/frames.js";
+import { Error, move } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { kindArray, kindList, kindSequence, kindUnion, produces } from "@types/domains/domains";
+import { carrierUnsafeCell } from "@types/rows/carrier";
 import type { TypeId } from "@types/rows/type-rows";
-import { ownStruct } from "../../layout/class.js";
-import { insideOf } from "../../layout/step.js";
-import { dispatched } from "../../layout/union.js";
-import { concat, decimal } from "../../platform/format.js";
-import {
-    runtimeEndvalue,
-    runtimeFailure,
-    runtimeLeaving,
-    type RuntimeName,
-    runtimePlanned,
-    runtimeReleasearray,
-    runtimeReleaselist,
-    runtimeReleasemaybe,
-    runtimeValueas,
-} from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
-import { type Expression, receiver } from "../../tree/expression.js";
-import { intrinsicOptional } from "../../tree/intrinsic.js";
-import { type CopyForm, StructEnd, StructForm } from "../../tree/item.js";
-import { absent } from "../../tree/literal.js";
-import { operatorIsNot } from "../../tree/operator.js";
-import {
-    Assign,
-    Evaluate,
-    Handler,
-    If,
-    Inferred,
-    Protect,
-    Raise,
-    type Statement,
-    Variable,
-} from "../../tree/statement.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import {
     binary,
-    type ExpressionId,
     invoke,
     invoke1,
     invoke2,
@@ -53,9 +20,35 @@ import {
     reference,
     take,
 } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut, still } from "../slots/moved.js";
 import { changesLoans, frameArgument, readsLoans, valueType } from "../types/typing.js";
+import { ownStruct } from "../../layout/class.js";
+import { insideOf } from "../../layout/step.js";
+import { dispatched } from "../../layout/union.js";
+import { concat, decimal } from "../../platform/format.js";
+import {
+    runtimeEndvalue,
+    runtimeFailure,
+    runtimeLeaving,
+    runtimePlanned,
+    runtimeReleasearray,
+    runtimeReleaselist,
+    runtimeReleasemaybe,
+    runtimeValueas,
+} from "../../runtime/catalog.js";
+import type { RuntimeName } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import { receiver } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
+import { intrinsicOptional } from "../../tree/intrinsic.js";
+import { StructEnd, StructForm } from "../../tree/item.js";
+import type { CopyForm } from "../../tree/item.js";
+import { absent } from "../../tree/literal.js";
+import { operatorIsNot } from "../../tree/operator.js";
+import { Assign, Evaluate, Handler, If, Inferred, Protect, Raise, Variable } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
 
 // The name of the function that releases a value by steps.
 export function stepRelease(number: uint32): string {
@@ -356,3 +349,7 @@ export function structForm(link: mut<Link>, type: TypeId, copies: CopyForm): Str
     }
     return new StructForm(readsLoans(link, type), changesLoans(link, type), copies, end, null);
 }
+
+export const closeFrames = "closeframes";
+
+export const closeInline = "closeinline";

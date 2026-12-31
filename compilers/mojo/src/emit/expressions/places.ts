@@ -1,24 +1,4 @@
-import { Inferred, Assign, Evaluate, Variable } from "../../tree/statement.js";
 import {
-    CopyValue,
-    type Suspension,
-    FieldPath,
-    ArmPath,
-    SavedIndex,
-    Lend,
-    SelectOnly,
-    MoveValue,
-    type Location,
-    type Use,
-} from "@program/targets/control/events";
-import { heldValue, heldAs, holding, type Frame, exposed } from "../frame/frame.js";
-import { type borrow, is, type uint32, type mut } from "@platform/core";
-import { CallSignature } from "@core/storage/signature";
-import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
-import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
-import { typedInput } from "../values/union.js";
-import {
-    type ExpressionKind,
     Read,
     SharedField,
     Cast,
@@ -31,19 +11,30 @@ import {
     Literal,
     ThroughLoan,
 } from "@core/bodies/expressions";
-import { Callable, type Invocation, type Storage, type Target } from "@program/targets/control/bodies";
-import { loanForm, loanValue } from "../../layout/loan.js";
-import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
-import { copiedArm, lentValue } from "../values/arm.js";
-import type { Reading } from "../frame/source.js";
+import type { ExpressionKind } from "@core/bodies/expressions";
+import { BindingRef } from "@core/bodies/structure";
+import { AbsentConstant } from "@core/storage/constant";
+import type { ClosureId } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
+import { is } from "@platform/core";
+import type { borrow, uint32, mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
+import { Callable } from "@program/targets/control/bodies";
+import type { Invocation, Storage, Target } from "@program/targets/control/bodies";
+import {
+    CopyValue,
+    FieldPath,
+    ArmPath,
+    SavedIndex,
+    Lend,
+    SelectOnly,
+    MoveValue,
+} from "@program/targets/control/events";
+import type { Suspension, Location, Use } from "@program/targets/control/events";
+import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
+import { relationEqual } from "@types/domains/operators";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { fieldName, fieldAt } from "../../layout/class.js";
-import { plainType } from "../../layout/shape.js";
-import { scalar, dispatched, onlyArm } from "../../layout/union.js";
-import { Invoke, Load, Member, Receiver, Reference, Subscript } from "../../tree/expression.js";
-import { constantOperand } from "../values/constant.js";
-import { followed, movedOut, onward, still } from "../slots/moved.js";
+import { keptType } from "../frame/bindings.js";
 import {
     binary,
     reference,
@@ -54,17 +45,28 @@ import {
     method1,
     typeValue,
     invoke0,
-    type ExpressionId,
     take,
     shown,
 } from "../frame/expression.js";
-import { BindingRef } from "@core/bodies/structure";
-import { AbsentConstant } from "@core/storage/constant";
-import { relationEqual } from "@types/domains/operators";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import { heldValue, heldAs, holding, exposed } from "../frame/held.js";
+import type { Reading } from "../frame/source.js";
+import { followed, movedOut, onward, still } from "../slots/moved.js";
+import { copiedArm, lentValue } from "../values/arm.js";
+import { constantOperand } from "../values/constant.js";
+import { relation } from "../values/number.js";
+import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
+import { typedInput } from "../values/union.js";
+import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
+import { fieldName, fieldAt } from "../../layout/class.js";
+import { loanForm, loanValue } from "../../layout/loan.js";
+import { plainType } from "../../layout/shape.js";
+import { scalar, dispatched, onlyArm } from "../../layout/union.js";
+import { Invoke, Load, Member, Receiver, Reference, Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
-import { relation } from "../values/number.js";
-import { keptType } from "../frame/bindings.js";
+import { Inferred, Assign, Evaluate, Variable } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -672,4 +674,14 @@ export function presentCompare(
     const place = load(frame.link.tree, pointer, false);
     const same = binary(frame.link.tree, relation(node.relation), place, right);
     return binary(frame.link.tree, equal ? operatorAnd : operatorOr, there, same);
+}
+
+// The arrow behind a callee whose every use is a direct call.
+export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Invocation>): ClosureId | null {
+    const callee: borrow<Use | null> = call.callee;
+    if (!is<Callable>(call.target.target) || callee === null) {
+        return null;
+    }
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(callee.expression).kind;
+    return is<Read>(read) && is<BindingRef>(read.root) ? frame.arrow(read.root) : null;
 }

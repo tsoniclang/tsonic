@@ -1,6 +1,15 @@
-import type { TypeId } from "@types/rows/type-rows";
-import { is, type mut, type uint32, Error } from "@platform/core";
+import type { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { is, Error } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { Task, Host } from "@program/targets/control/bodies";
+import type { TypeId } from "@types/rows/type-rows";
+import { applied, applied2, runtimeCall } from "../adapters/apply.js";
+import { method0, binary, integer, invoke0, member, reference } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { ending, closeFrames, closeInline } from "../releases/ending.js";
+import { closeLoan, frameArgument, frameParameter, frameTypeAt, loopInput, valueType } from "./typing.js";
 import {
     runtimeFreeframe,
     runtimePlaceat,
@@ -13,26 +22,19 @@ import {
     runtimeRunframe,
     runtimeUnreached,
 } from "../../runtime/catalog.js";
-import { applied, applied2, runtimeCall } from "../adapters/apply.js";
-import { method0, type ExpressionId, binary, integer, invoke0, member, reference } from "../frame/expression.js";
-import { ending } from "../releases/ending.js";
-import { Protect, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
-import type { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
 import { Binding } from "../../tree/binding.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.js";
-import type { Link } from "../frame/link.js";
-import { closeLoan, frameArgument, frameParameter, frameTypeAt, loopInput, valueType } from "./typing.js";
+import { Protect, Evaluate, If, Return } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
+import { Parameter, conventionRead, Outcome } from "../../tree/type.js";
+import type { Type } from "../../tree/type.js";
 
 // Erased child addresses carry the number assigned by selection/frames.
 // Only this dispatch recovers the closed frame type and its entry origins.
 
 export const stepFrames = "stepframes";
-export const closeFrames = "closeframes";
-export const closeInline = "closeinline";
 
 function frameAt(link: mut<Link>, index: uint32): Id<Type> {
     const count = link.names.frames.count();

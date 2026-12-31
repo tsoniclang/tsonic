@@ -1,0 +1,88 @@
+import { ArmValue, Literal, Projection, Cast, Construct, FunctionValue, Call } from "@core/bodies/expressions";
+import type { ExpressionKind } from "@core/bodies/expressions";
+import { samePoint } from "@core/bodies/structure";
+import { is } from "@platform/core";
+import type { borrow, mut } from "@platform/core";
+import type { Invocation } from "@program/targets/control/bodies";
+import { MoveValue, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
+import type { Suspension, Use } from "@program/targets/control/events";
+import { kindArray, kindList } from "@types/domains/domains";
+import { complete } from "../cleanup/entries.js";
+import { loanBacking, originalRead, readsOriginal, savedOperand, observe, called, lentConstant } from "./places.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import { movedOut } from "../slots/moved.js";
+import { typedInput } from "../values/union.js";
+import { scalar } from "../../layout/union.js";
+
+export function received(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    value: ExpressionId,
+    inspect: boolean,
+): ExpressionId {
+    const node = reading.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    const consumes = !inspect && use.mode.owned() && !is<SelectOnly>(use.access) && !is<Lend>(use.access);
+    if (is<Construct<Use>>(kind) && use.save !== null && use.save.position === kind.receiver.position) {
+        const form = reading.program.types.kind(node.type);
+        if (form.same(kindList) || form.same(kindArray)) {
+            complete(reading, frame, use.observe);
+            if (use.convert !== null) {
+                complete(reading, frame, use.convert);
+            }
+            return consumes ? movedOut(frame.link, node.type, value) : value;
+        }
+    }
+    // Extraction is the transfer. The projected payload no longer names a place.
+    const extracted =
+        is<MoveValue>(use.access) &&
+        ((is<Projection<Use>>(kind) && is<ArmValue>(kind.part)) || (is<Cast<Use>>(kind) && selects(kind.value)));
+    const observed = extracted ? value : observe(reading, frame, use, value);
+    const saved = use.save;
+    let result = observed;
+    if (
+        saved === null &&
+        !use.mode.owned() &&
+        (is<CopyValue>(use.access) || is<MoveValue>(use.access)) &&
+        use.wholeBacking !== null
+    ) {
+        result = readsOriginal(reading, frame, use)
+            ? originalRead(reading, frame, use, observed)
+            : loanBacking(reading, frame, use, observed);
+    }
+    if (saved !== null) {
+        const storage = reading.body.binding(saved);
+        const widens = storage.mode.owned() && !lentConstant(reading, frame, use, saved);
+        const received = widens ? typedInput(frame, node.type, storage.type, true, observed) : observed;
+        result = savedOperand(reading, frame, use, saved, received);
+        if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
+            complete(reading, frame, kind.invoke);
+        }
+        if (consumes && storage.mode.owned()) {
+            result = movedOut(frame.link, storage.type, result);
+        }
+    }
+    const installation = is<Literal>(kind) ? kind.install : is<FunctionValue<Use>>(kind) ? kind.complete : null;
+    if (installation !== null && !samePoint(installation, use.observe)) {
+        complete(reading, frame, installation);
+    }
+    const start = frame.written();
+    complete(reading, frame, use.observe);
+    if (use.convert !== null) {
+        complete(reading, frame, use.convert);
+    }
+    if (scalar(reading.program.types.kind(node.type))) {
+        return frame.answered(start, result);
+    }
+    return is<Call<Use, Invocation>>(kind) && saved === null
+        ? called(frame, node.type, use.mode, start, result)
+        : result;
+}
+
+// The operand names a place, and nothing has left it yet.
+export function selects(use: Use): boolean {
+    return is<SelectOnly>(use.access) || is<Lend>(use.access);
+}

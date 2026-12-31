@@ -48,7 +48,7 @@ import {
 } from "@core/bodies/statements";
 import { BindingRef, type StatementRef, ExpressionRef } from "@core/bodies/structure";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
-import { type List, rowAt, rowCount } from "@platform/list";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { ConstructorBody, type Form, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
 import {
     FieldPath,
@@ -84,7 +84,7 @@ export class Order {
     // By binding: one if an operand is saved in it.
     saved: Uint32Vector;
     // The reachable finalizers.
-    finalizers: Uint32Vector;
+    finalizers: List<StatementRef>;
     // The object of a constructor, its first whole use, and the outermost statement with that use and its start.
     private readonly receiver: BindingRef | null;
     private first: uint32;
@@ -110,7 +110,7 @@ export class Order {
         this.waits = 0;
         this.paused = new Uint32Vector(0xffff_ffff);
         this.saved = zeros(rowCount(body.bindings));
-        this.finalizers = new Uint32Vector(0xffff_ffff);
+        this.finalizers = createList<StatementRef>();
     }
     pauses(id: ExpressionRef | StatementRef): boolean {
         const position = is<ExpressionRef>(id) ? id.position : id.position;
@@ -401,7 +401,7 @@ function visitChildren(body: SelectedBody, walk: mut<Order>, node: StatementKind
             walk.branched(handler.body.position, 0, before);
         }
         if (node.finalizer !== null) {
-            walk.finalizers.append(node.finalizer.position);
+            appendRow(walk.finalizers, node.finalizer);
             visit(body, walk, node.finalizer);
         }
     }

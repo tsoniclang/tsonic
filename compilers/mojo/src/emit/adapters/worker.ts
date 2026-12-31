@@ -1,35 +1,27 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
+import { invoke0, invoke1, invoke2, member, method0, named, reference, take, typeValue } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { ending, fieldEnding, takenField } from "../releases/ending.js";
+import { add } from "../releases/stepped.js";
+import { movedOut } from "../slots/moved.js";
+import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, Handler, Protect, Return, type Statement } from "../../tree/statement.js";
-import { conventionEnd, conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
-import {
-    type ExpressionId,
-    invoke0,
-    invoke1,
-    invoke2,
-    member,
-    method0,
-    named,
-    reference,
-    take,
-    typeValue,
-} from "../frame/expression.js";
-import type { Link } from "../frame/link.js";
-import { movedOut } from "../slots/moved.js";
-import { ending, fieldEnding, takenField } from "../releases/ending.js";
-import { add } from "../releases/stepped.js";
-import { launchName } from "../types/dispatch.js";
-import { changesLoans, readsLoans, valueType, workerResult } from "../types/typing.js";
+import { Evaluate, Handler, Protect, Return } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
+import { conventionEnd, conventionOwn, Outcome, Parameter } from "../../tree/type.js";
+import type { Type } from "../../tree/type.js";
 
 // Part 5 §13. The same consuming job feeds the pool and the dedicated start.
 
@@ -211,3 +203,6 @@ export function workType(link: mut<Link>, work: ExpressionId): Id<Type> {
     const binding = callee.binding;
     return link.plain(binding);
 }
+
+// The call on a thread of its own, without the executor of a caller.
+export const launchName = "launch";

@@ -1,73 +1,37 @@
-import { type ImplicitlyCopyable, type borrow, Error, is, type uint32, type mut } from "@platform/core";
-import type { SourceSite } from "@program/rows/program";
-import { whichConstructor } from "../adapters/apply.js";
-import { member, invoke as invokeNative, reference, typeValue, type ExpressionId } from "../frame/expression.js";
-import type { Reading } from "../frame/source.js";
-import {
-    type Target,
-    type Submissions,
-    Device,
-    Callable,
-    DispatchSlot,
-    Forward,
-    type Expression as SelectedExpression,
-    type Invocation,
-} from "@program/targets/control/bodies";
-import type { Call, ExpressionKind } from "@core/bodies/expressions";
-import {
-    type Activation,
-    Immediate,
-    MoveValue,
-    type Use,
-    type Suspension,
-    CopyValue,
-    type Location,
-    SavedIndex,
-} from "@program/targets/control/events";
-import { foreignCall } from "../adapters/foreign.js";
 import { Id } from "@base/identity/id";
-import type { ExternalKey, InstanceKey, ClosureKey, ClosureId } from "@core/storage/key";
-import { MachineTarget } from "@core/operations/machine";
-import { rowCount, rowAt } from "@platform/list";
-import { prepareLibrary } from "../adapters/library.js";
-import { deviceCall } from "../adapters/device.js";
-import { machineCall } from "../operations/machine.js";
-import { cellInput, valueType, contentType } from "../types/typing.js";
-import { callResult, complete } from "../statements/exits.js";
-import { viewCall } from "../values/view.js";
-import { adoptArrow } from "../frame/bindings.js";
-import { heldRead, holding, type Frame, heldChange, exposed, heldAs, heldValue } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
-import type { Expression } from "../../tree/expression.js";
-import { CallSignature } from "@core/storage/signature";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { BindingRef } from "@core/bodies/structure";
 import { Literal, Read } from "@core/bodies/expressions";
+import type { Call, ExpressionKind } from "@core/bodies/expressions";
+import { BindingRef } from "@core/bodies/structure";
+import { MachineTarget } from "@core/operations/machine";
 import { TextConstant } from "@core/storage/constant";
+import type { ExternalKey, InstanceKey, ClosureKey, ClosureId } from "@core/storage/key";
+import { CallSignature } from "@core/storage/signature";
+import { Error, is } from "@platform/core";
+import type { ImplicitlyCopyable, borrow, uint32, mut } from "@platform/core";
+import { rowCount, rowAt } from "@platform/list";
+import { Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
+import type {
+    Target,
+    Submissions,
+    Expression as SelectedExpression,
+    Invocation,
+} from "@program/targets/control/bodies";
+import { Immediate, MoveValue, CopyValue, SavedIndex } from "@program/targets/control/events";
+import type { Activation, Use, Suspension, Location } from "@program/targets/control/events";
+import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { prepareLibrary } from "../adapters/library.js";
+import { complete } from "../cleanup/entries.js";
+import { adoptArrow } from "../frame/bindings.js";
+import { member, reference, typeValue } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
+import type { Reading } from "../frame/source.js";
+import { cellInput, valueType, contentType } from "../types/typing.js";
 import { Binding } from "../../tree/binding.js";
+import type { Expression } from "../../tree/expression.js";
 import { Variable } from "../../tree/statement.js";
-
-export class PreparedCall implements ImplicitlyCopyable {
-    readonly target: ExpressionId | null;
-    // The value that is called, or the captures of an arrow that is called by its name.
-    readonly callee: ExpressionId | null;
-    readonly direct: boolean;
-    readonly site: SourceSite;
-    readonly diagnostic: string | null;
-    constructor(
-        target: ExpressionId | null,
-        callee: ExpressionId | null,
-        direct: boolean,
-        site: SourceSite,
-        diagnostic: string | null,
-    ) {
-        this.target = target;
-        this.callee = callee;
-        this.direct = direct;
-        this.site = site;
-        this.diagnostic = diagnostic;
-    }
-}
 
 // The type and the access that a call wants for one input.
 export class Formal implements ImplicitlyCopyable {
@@ -97,16 +61,6 @@ export function formalInput(reading: Reading, call: Call<Use, Invocation>, posit
     }
     const type = reading.program.types.parameterType(signature, position);
     return new Formal(type, reading.program.types.parameterAccess(signature, position));
-}
-
-// The arrow behind a callee whose every use is a direct call.
-export function directCallee(reading: Reading, frame: Frame, call: Call<Use, Invocation>): ClosureId | null {
-    const callee: borrow<Use | null> = call.callee;
-    if (!is<Callable>(call.target.target) || callee === null) {
-        return null;
-    }
-    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(callee.expression).kind;
-    return is<Read>(read) && is<BindingRef>(read.root) ? frame.arrow(read.root) : null;
 }
 
 // The captures of a direct arrow, which a call lends. A call of a `once` arrow takes them over as its own operand.
@@ -262,74 +216,6 @@ export function handoff(
         activate(reading, frame, rowAt(call.inputs, i));
     }
     complete(reading, frame, call.handoff);
-}
-
-export function invoke(
-    reading: Reading,
-    frame: mut<Frame>,
-    call: Call<Use, Invocation>,
-    prepared: PreparedCall,
-    values: IdList<Expression>,
-): ExpressionId | null {
-    const invocation: borrow<Invocation> = call.target;
-    const chosen: borrow<Target> = invocation.target;
-    let result: ExpressionId | null = null;
-    if (is<MachineTarget>(chosen)) {
-        result = machineCall(frame, call, values, chosen, prepared.site);
-    } else if (is<Device>(invocation.domain)) {
-        result = deviceCall(frame, invocation, values, prepared);
-    } else if (is<Id<ExternalKey>>(chosen)) {
-        result = foreignCall(frame.link, frame.loop, chosen, values);
-    } else {
-        let args = new IdList<Expression>();
-        const receiver: borrow<Use | null> = call.receiver;
-        const localMethod = is<Id<InstanceKey>>(chosen) && frame.link.names.methods.name(chosen) !== null;
-        const start: uint32 = receiver !== null || localMethod ? 1 : 0;
-        if (is<Id<InstanceKey>>(chosen) && frame.link.names.constructors.type(chosen) !== null) {
-            const number = frame.link.names.constructors.number(chosen);
-            if (number !== 0) {
-                args.append(whichConstructor(frame.link, number));
-            }
-        }
-        const captured = prepared.direct ? prepared.callee : null;
-        if (captured !== null) {
-            args.append(holding(frame.link, captured, heldChange));
-        }
-        const slot = is<DispatchSlot>(chosen);
-        if (slot && receiver !== null) {
-            args.append(values.at(0));
-        }
-        const arrow = prepared.direct ? directCallee(reading, frame, call) : null;
-        const looped =
-            arrow === null
-                ? invocation.requiresExecutor
-                : frame.link.layout.looped(frame.link.layout.bodies.closure(arrow));
-        if (looped) {
-            const loop = frame.loop;
-            if (loop === null) {
-                throw new Error("Missing selected executor");
-            }
-            args.append(loop);
-        }
-        if (receiver !== null && !localMethod && !slot) {
-            args.append(values.at(0));
-        }
-        for (let i = start; i < values.count(); i += 1) {
-            args.append(values.at(i));
-        }
-        if (is<DispatchSlot>(chosen)) {
-            result = viewCall(frame, invocation, args, chosen);
-        } else {
-            const target = prepared.target;
-            if (target === null) {
-                throw new Error("Direct call without a prepared callee");
-            }
-            const callable =
-                is<Callable>(chosen) && !prepared.direct ? member(frame.link.tree, target, "call") : target;
-            result = invokeNative(frame.link.tree, callable, args);
-        }
-    }
-    return callResult(reading, frame, call.invoke, result, invocation.fails);
 }
 
 function activate(reading: Reading, frame: mut<Frame>, input: Use): void {

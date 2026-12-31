@@ -1,7 +1,12 @@
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Error, is, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is } from "@platform/core";
+import type { mut, owned, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
+import { invoke, invoke0, invoke1, invoke2, invoke3, reference, typeValue, take } from "../frame/expression.js";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
+import { valueType, whichType } from "../types/typing.js";
 import {
     runtimeAcknowledgedindex,
     runtimeAddressof,
@@ -9,7 +14,6 @@ import {
     runtimeLendmaybe,
     runtimeLendmaybebox,
     runtimeLendmut,
-    type RuntimeName,
     runtimeObjectof,
     runtimePackedat,
     runtimePlaceas,
@@ -17,30 +21,15 @@ import {
     runtimeUnionarm,
     runtimeViewarray,
     runtimeViewlist,
+    runtimeFromnative,
 } from "../../runtime/catalog.js";
-import {
-    type Expression,
-    Invoke,
-    Load,
-    Member,
-    Subscript,
-    Receiver,
-    Reference,
-    Specialize,
-} from "../../tree/expression.js";
+import type { RuntimeName } from "../../runtime/catalog.js";
+import { Binding } from "../../tree/binding.js";
+import { Invoke, Load, Member, Subscript, Receiver, Reference, Specialize } from "../../tree/expression.js";
+import type { Expression } from "../../tree/expression.js";
+import { Handler, Protect, Raise } from "../../tree/statement.js";
+import type { Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
-import {
-    type ExpressionId,
-    invoke,
-    invoke0,
-    invoke1,
-    invoke2,
-    invoke3,
-    reference,
-    typeValue,
-} from "../frame/expression.js";
-import type { Link } from "../frame/link.js";
-import { valueType, whichType } from "../types/typing.js";
 
 // name[T](input)
 export function applied(link: mut<Link>, name: RuntimeName, type: Id<Type>, input: ExpressionId): ExpressionId {
@@ -197,4 +186,17 @@ export function newObject(link: mut<Link>, type: TypeId, fields: owned<IdList<Ex
         inputs.append(fields.at(position));
     }
     return invoke(link.tree, callee, inputs);
+}
+
+// try: body, except error: raise fromnative(error^, "src/main.ts:3:5")
+export function caught(link: mut<Link>, body: IdList<Statement>, place: ExpressionId): Statement {
+    const error = link.tree.bindings.add(new Binding("error"));
+    const given = reference(link.tree, error);
+    const moved = take(link.tree, given);
+    const failure = runtimeCall2(link, runtimeFromnative, moved, place);
+    let rest = new IdList<Statement>();
+    rest.append(link.tree.addStatement(new Raise(failure)));
+    const handled = link.tree.block(rest);
+    const block = link.tree.block(body);
+    return new Protect(block, new Handler(error, handled), null);
 }

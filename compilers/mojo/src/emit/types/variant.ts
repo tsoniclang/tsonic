@@ -68,7 +68,7 @@ import {
     text,
     shown,
 } from "../frame/expression.js";
-import { heldAs, holding } from "../frame/frame.js";
+import { heldAs, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, loopParameter, valueType } from "./typing.js";
 import { damaged } from "../adapters/runtime.js";

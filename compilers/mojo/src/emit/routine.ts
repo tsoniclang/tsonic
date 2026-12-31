@@ -1,6 +1,7 @@
 import { settle } from "./expressions/places.js";
 import { movedOut } from "./slots/moved.js";
-import { heldAs, exposed, type Frame } from "./frame/frame.js";
+import { type Frame } from "./frame/frame.js";
+import { heldAs, exposed } from "./frame/held.js";
 import type { Reading } from "./frame/source.js";
 import {
     type Signature,

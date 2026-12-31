@@ -46,7 +46,7 @@ import {
     typeValue,
     shown,
 } from "../frame/expression.js";
-import { concreteField, heldRead, holding } from "../frame/frame.js";
+import { concreteField, heldRead, holding } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import {
     choiceArm,
