@@ -553,7 +553,7 @@ test("only an async return reaching the caller can unwrap its result", () => {
     assert.match(stderr, /main.ts:4:\d+ JS_ASYNC02/);
 });
 
-test("a temporary receiver ends before the first request and a failed end prevents iteration", () => {
+test("a temporary receiver ends before the first request and on failed source evaluation", () => {
     traced(
         `
         import { drop } from "lang:classes";
@@ -561,11 +561,12 @@ test("a temporary receiver ends before the first request and a failed end preven
         class Source {
             readonly fail: boolean;
             constructor(fail: boolean) { this.fail = fail; }
-            values(): AsyncSequence<int32> { note(1); return rows(); }
-            @drop end(this: mut<Source>): void {
-                note(2);
+            values(): AsyncSequence<int32> {
+                note(1);
                 if (this.fail) throw new Error("source");
+                return rows();
             }
+            @drop end(this: mut<Source>): void { note(2); }
         }
         export async function run(fail: boolean): Task<void> {
             for await (const n of new Source(fail).values()) note(n);
