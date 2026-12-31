@@ -44,11 +44,11 @@ const shapes = [
         body: `try { kept.push(wait${given}(move(a), us)); } catch { kept.push(move(b)); }`,
     },
     {
-        name: "result that is replaced",
+        name: "result that fails in a finalizer",
         more: [
-            `function other${both}(a: owned<X>, b: owned<X>, us: mut<T[]>): ‹origins<›X‹, a | b>› { try { return move(a); } finally { try { us.clear(); } catch { return move(b); } } }`,
+            `function other${both}(a: owned<X>, us: mut<T[]>): ‹origins<›X‹, a>› { try { return move(a); } finally { try { us.clear(); } catch { throw new Error("end"); } } }`,
         ],
-        body: `kept.push(other${given}(move(a), move(b), us));`,
+        body: `kept.push(other${given}(move(a), us));`,
     },
     {
         name: "result that nobody wants",
@@ -231,7 +231,10 @@ const shapes = [
         name: "finalizers inside of each other",
         body: "let p = move(a); try { HOLD } finally { try { others.clear(); } finally { p = move(b); } }",
     },
-    { name: "return from a finalizer", body: "const p = move(a); try { HOLD } finally { if (n === 5) return 4; }" },
+    {
+        name: "error from a finalizer",
+        body: 'const p = move(a); try { HOLD } finally { if (n === 5) throw new Error("end"); }',
+    },
     {
         name: "error in the finalizer of a loop",
         body: "for (let i: int32 = 0; i < 3; i += 1) { try { if (i === 1) continue; n += 1; } finally { others.clear(); } }",

@@ -193,7 +193,7 @@ test("only a finalizer that resumes without work can end directly", () => {
         }
         export function override(n: int32): int32 {
             try { return parse(n); }
-            finally { return -1; }
+            finally { throw new Error("override"); }
         }
         export function empty(n: int32): int32 {
             try { return n; }
@@ -255,15 +255,18 @@ function explicitLeave(body, kind) {
     return path;
 }
 
-test("an overriding return keeps operand evaluation contextual until the leave", () => {
+test("an overriding throw keeps operand evaluation contextual until the leave", () => {
     const body = compile(`
         function compute(n: int32): int32 {
             if (n < 0) throw new Error("operand");
             return n + 1;
         }
+        function reject(value: int32): Error {
+            return new Error("override");
+        }
         export function run(n: int32): int32 {
             try { if (n === 1) return 1; throw new Error("first"); }
-            finally { return compute(n); }
+            finally { throw reject(compute(n)); }
         }
     `)();
     const call = body
@@ -275,8 +278,8 @@ test("an overriding return keeps operand evaluation contextual until the leave",
         assert.equal(row.context.waiting.length, 1);
         assert.ok(row.failed.value.transfer);
     }
-    const transfer = explicitLeave(body, "ReturnValue");
-    assert.equal(api.variantReason(transfer.pending.reason), "ReturnResult");
+    const transfer = explicitLeave(body, "ThrowValue");
+    assert.equal(api.variantReason(transfer.pending.reason), "Raise");
     assert.ok(transfer.pending.payload);
 });
 
@@ -392,7 +395,7 @@ test("a retained storage duty keeps its acquisition across occupied replacements
 test("an absent local successor creates no checked completion on a proof step or protected entry", () => {
     const body = compile(`
         export function run(n: int32): int32 {
-            try { return n; } finally { return 2; }
+            try { return n; } finally { throw new Error("end"); }
         }
     `)();
     for (const name of ["Enter", "ProofOnly"]) {
@@ -603,45 +606,30 @@ test("store and update share their installation while the finalizer keeps both n
     assert.equal(body.event(body.statements[finalizer.position].value.fallthrough).outcomes.value.length, 2);
 });
 
-test("an override inside a closing generator enters the outer finalizer and resumes the new exit", () => {
+test("an error override inside a closing generator enters the outer finalizer and resumes the new exit", () => {
     const body = compile(`
         function step(): never { throw new Error("step"); }
-        export function* run(mode: owned<int32>): Sequence<int32> {
+        export function* run(): Sequence<int32> {
             let n = 0;
             for (let i = 0; i < 1; i = step()) {
                 try {
                     try { yield 1; }
-                    finally {
-                        if (mode === 1) break;
-                        if (mode === 2) return;
-                        continue;
-                    }
+                    finally { throw new Error("override"); }
                 } finally { n += 1; }
             }
         }
     `)();
-    const loop = body.named("loop")[0].value;
     const outer = body.named("protected")[0].value.finalizer;
-    for (const [kind, reason, resume] of [
-        ["BreakLoop", "BreakTo", loop.onBreak],
-        ["ContinueLoop", "ContinueAt", loop.onContinue],
-        ["ReturnValue", "ReturnResult", null],
-    ]) {
-        const answer = leaveEvent(body, kind).outcomes.value;
-        assert.deepEqual(answer.context, { waiting: [], closing: [] });
-        const path = answer.left.value.transfer;
-        assert.equal(api.variantReason(path.pending.reason), reason);
-        assert.deepEqual(path.arrival.value.body, outer);
-        const active = enteredAt(body, path.arrival);
-        assert.deepEqual(active.waiting[0].pending, path.pending);
-        assert.deepEqual(active.waiting[0].resume, path.continuation);
-        assert.equal(path.continuation.length, 1);
-        if (resume === null) {
-            assert.equal(api.variantArrival(path.continuation[0]), "Finish");
-        } else {
-            assert.deepEqual(path.continuation[0].value, resume);
-        }
-    }
+    const answer = leaveEvent(body, "ThrowValue").outcomes.value;
+    assert.deepEqual(answer.context, { waiting: [], closing: [] });
+    const path = answer.left.value.transfer;
+    assert.equal(api.variantReason(path.pending.reason), "Raise");
+    assert.deepEqual(path.arrival.value.body, outer);
+    const active = enteredAt(body, path.arrival);
+    assert.deepEqual(active.waiting[0].pending, path.pending);
+    assert.deepEqual(active.waiting[0].resume, path.continuation);
+    assert.equal(path.continuation.length, 1);
+    assert.equal(api.variantArrival(path.continuation[0]), "Finish");
 });
 
 test("a break local to a finalizer preserves the pending return", () => {
@@ -937,7 +925,7 @@ test("a local read and a successful call in finally keep one completion across t
     const body = compile(`
         export function run(b: boolean, log: mut<int32[]>): void {
             try { if (b) { log.push(1); throw new Error("a"); } log.push(2); return; }
-            finally { log.push(3); return; }
+            finally { log.push(3); throw new Error("end"); }
         }
     `)();
     const call = body

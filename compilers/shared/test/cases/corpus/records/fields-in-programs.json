@@ -23,7 +23,7 @@
       }]
     },
     {
-      "rule": "a return that replaces one with values of another type gives only its own",
+      "rule": "an error in a finally replaces a return and the handler gives only its own value",
       "cases": [{
         "name": "finally-replaces-return", "library": true, "accepted": true,
         "calls": [{ "call": "log", "with": [true], "gives": [1, 3] }, { "call": "log", "with": [false], "gives": [2, 3] }, { "call": "shown", "with": [true], "gives": "a" }, { "call": "shown", "with": [false], "gives": "c" }]

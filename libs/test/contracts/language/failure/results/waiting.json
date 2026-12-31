@@ -4,67 +4,32 @@
   ],
   "rules": [
     {
-      "rule": "a finalizer that leaves abandons what waits for it, and not what waits for a finalizer around it",
+      "rule": "A return, break or continue cannot leave a finalizer and a result waiting through it keeps its outer owners",
       "cases": [
-        {
-          "name": "waiting-result-inner-leaves-1",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                1
-              ],
-              "gives": 1,
-              "evaluation": "CONST03"
-            },
-            {
-              "call": "run",
-              "with": [
-                0
-              ],
-              "gives": 9,
-              "evaluation": "CONST03"
-            }
-          ]
-        },
-        {
-          "name": "waiting-result-inner-leaves-2",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                1
-              ],
-              "gives": 21,
-              "evaluation": "CONST03"
-            }
-          ]
-        },
-        {
-          "name": "waiting-result-inner-leaves-5",
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                1
-              ],
-              "gives": 321,
-              "evaluation": "CONST03"
-            }
-          ]
-        },
+          {
+            "name": "waiting-result-inner-leaves-1",
+            "library": true,
+            "refused": [
+              { "code": "FINALLY01", "at": "break;", "start": 599, "end": 605, "related": [] }
+            ]
+          },
+          {
+            "name": "waiting-result-inner-leaves-2",
+            "library": true,
+            "refused": [
+              { "code": "FINALLY01", "at": "return new Mark(log, 2);", "start": 586, "end": 610, "related": [] },
+              { "code": "FINALLY01", "at": "break;", "start": 623, "end": 629, "related": [] }
+            ]
+          },
+          {
+            "name": "waiting-result-inner-leaves-5",
+            "library": true,
+            "refused": [
+              { "code": "FINALLY01", "at": "return new Mark(log, digit);", "start": 556, "end": 584, "related": [] },
+              { "code": "FINALLY01", "at": "return new Mark(log, 2);", "start": 620, "end": 644, "related": [] },
+              { "code": "FINALLY01", "at": "break;", "start": 657, "end": 663, "related": [] }
+            ]
+          },
         {
           "name": "waiting-result-inner-leaves-7",
           "library": true,

@@ -93,7 +93,7 @@ export function leaving(
             if (!is<Path>(outcome)) {
                 continue;
             }
-            const transfer = outcome.transfer;
+            const transfer: borrow<Departure> = outcome.transfer;
             const saved = transfer.pending.payload;
             if (
                 !installed &&

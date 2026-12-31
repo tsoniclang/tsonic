@@ -40,16 +40,18 @@ const besides = [
     ["owner on some paths", (d, i) => `const o${i} = new R(l, ${d()}); if (n > 0) { take(move(o${i})); } `],
 ];
 
+const fixedFinally = text => text.replaceAll(/return new R\(l, [^;]+\);/g, 'throw new Error("again");');
+
 // How the error of `inner` leads to `next`.
 const steps = [
     ["handler", (inner, next) => `try { ${inner} } catch { ${next} }`],
-    ["finalizer", (inner, next) => `try { ${inner} } finally { ${next} }`],
+    ["finalizer", (inner, next) => `try { ${inner} } finally { ${fixedFinally(next)} }`],
     ["behind", (inner, next) => `try { ${inner} } catch { } ${next}`],
     [
         "rounds",
         (inner, next) => `for (let i: int32 = 0; i < 2; i += 1) { try { ${inner} } catch { continue; } } ${next}`,
     ],
-    ["region in a finalizer", (inner, next) => `try { ${inner} } finally { try { ${next} } catch { } }`],
+    ["region in a finalizer", (inner, next) => `try { ${inner} } finally { try { ${fixedFinally(next)} } catch { } }`],
     [
         "region in a handler",
         (inner, next, d) => `try { ${inner} } catch { try { ${next} } catch { } } return new R(l, ${d()});`,

@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "a sequence closes the regions around each of its suspensions",
+      "rule": "a sequence closes the regions around each of its suspensions and a finalizer error can replace a close",
       "cases": [{
         "name": "sequence-regions-at-suspensions", "library": true, "accepted": true,
         "calls": [

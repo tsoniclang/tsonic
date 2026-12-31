@@ -6,7 +6,11 @@ class Item {
 }
 
 function choose(leave: boolean, x: owned<Item>): Item | null {
-    try { return move(x); } finally { if (leave) return null; }
+    try {
+        try { return move(x); } finally { if (leave) throw new Error("leave"); }
+    } catch {
+        return null;
+    }
 }
 export function run(leave: boolean): int32[] {
     {

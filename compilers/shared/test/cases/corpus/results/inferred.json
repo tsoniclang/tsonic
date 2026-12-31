@@ -70,11 +70,11 @@
       ]
     },
     {
-      "rule": "A finally that replaces a return",
+      "rule": "An error in a finally replaces a pending return and a return cannot leave a finally",
       "cases": [
         {
-          "name": "two-types-wait", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 1 }]
+          "name": "two-types-wait", "library": true,
+          "refused": [{ "code": "FINALLY01", "at": "return;", "start": 72, "end": 79, "related": [] }]
         },
         {
           "name": "two-owners-wait", "library": true, "accepted": ["run"],
@@ -96,7 +96,7 @@
         { "name": "a-value-that-came-later", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 10 }] },
         {
           "name": "an-error-in-another-function", "library": true,
-          "refused": [{ "code": "BODY02", "at": "true", "start": 120, "end": 124, "related": [{ "at": "int32", "start": 105, "end": 110 }] }]
+          "refused": [{ "code": "BODY02", "at": "true", "start": 129, "end": 133, "related": [{ "at": "int32", "start": 114, "end": 119 }] }]
         }
       ]
     }

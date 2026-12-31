@@ -400,23 +400,24 @@ test("closing a synchronous sequence before opening runs only its selected input
     assert.equal(count, 1);
 });
 
-test("after opening, synchronous return delegates through a yielding finally", () => {
+test("after opening, synchronous return runs the finalizer before ending", () => {
     let opened = 0;
+    let closed = 0;
     const sequence = guardSequence(
         function* body() {
             opened++;
             try {
                 yield 1;
             } finally {
-                yield 2;
+                closed++;
             }
         },
         () => assert.fail("closed before opening"),
     );
     assert.equal(opened, 0);
     assert.deepEqual(sequence.next(), { done: false, value: 1 });
-    assert.deepEqual(sequence.return(3), { done: false, value: 2 });
-    assert.deepEqual(sequence.next(), { done: true, value: 3 });
+    assert.deepEqual(sequence.return(3), { done: true, value: 3 });
     assert.deepEqual(sequence.next(), { done: true, value: undefined });
     assert.equal(opened, 1);
+    assert.equal(closed, 1);
 });

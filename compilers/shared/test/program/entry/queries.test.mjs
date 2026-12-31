@@ -992,7 +992,7 @@ test("a fault before a finalizer cannot propagate directly after storage project
         "entry.ts": `
 export function run(n: int32): int32 {
     try { return 4 / n; }
-    finally { if (n === 0) return 0; }
+    finally { if (n === 0) throw new Error("zero"); }
 }`,
     });
     assert.equal(api.protectedFailure(assembly), true);

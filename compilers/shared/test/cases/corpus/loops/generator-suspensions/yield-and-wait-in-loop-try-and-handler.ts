@@ -10,7 +10,7 @@ async function* digits(stop: owned<int32>): AsyncSequence<int32> {
             yield 8;
             continue;
         }
-        try { if (i === 2) continue; } finally { yield 7; }
+        try { if (i === 2) continue; } finally { const done = 1; }
     }
 }
 export async function run(stop: int32): Task<int32> {

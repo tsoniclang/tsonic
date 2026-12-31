@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { selection } from "../bodies/readings.mjs";
 import { addExecutor, addFrame } from "../entry/executor.mjs";
+import { build, outcomeOf } from "../../cases/current.mjs";
+import { projectOf } from "../../cases/read.mjs";
 
 const file = `
     class File {
@@ -136,7 +138,7 @@ export function waitClear(api, compile) {
 }
 
 export function protectedClear(api, compile) {
-    lostReturn(api, compile);
+    lostReturn(api);
     const selected = compile(
         file +
             `
@@ -168,12 +170,12 @@ export function protectedClear(api, compile) {
     }
 }
 
-// Failure while ending pending() loses the inner return. The next
-// finally replaces it again and samples whether its payload is still live.
-function lostReturn(api, compile) {
-    const body = compile(
+// A return from a finalizer used to lose the inner return and sample its
+// payload in the next finalizer. That form is now refused lexically.
+function lostReturn(api) {
+    const source =
         file +
-            `
+        `
         function* pending(): Sequence<int32> {
             try { yield 1; } finally { throw new Error("close"); }
         }
@@ -189,25 +191,11 @@ function lostReturn(api, compile) {
                 finally { if (flag) {} else {} }
             }
         }
-    `,
-    )();
-    for (const keep of [false, true]) {
-        const plan = api.cleanupOf(body.sample, keep);
-        const ends = plan.regions.flatMap(region => region?.form.value.ends ?? []);
-        const guarded = ends.filter(end => end.condition !== null);
-        const uses = guarded.filter(end =>
-            guarded.some(other => other !== end && same(end.condition, other.condition)),
-        );
-        assert.equal(uses.length, 2);
-        const cleared = uses.filter(end =>
-            end.before.some(change => same(change.guard, end.condition) && !change.value),
-        );
-        // The first loss clears before the failing release. The terminal
-        // loss has no later observer and its own clear stays omitted.
-        assert.equal(cleared.length, 1);
-        assert.ok(cleared[0].fails);
-        assert.deepEqual(uses[0].work.value.value.root, uses[1].work.value.value.root);
-    }
+    `;
+    const result = api.checkSource(build(api, projectOf({ library: true, source, ambient: { app: ["lang:all"] } })));
+    const outcome = outcomeOf(api, result);
+    assert.ok(outcome.refused?.length);
+    assert.ok(outcome.refused.every(row => row.code === "FINALLY01"));
 }
 
 export function initialGuards(api, compile) {

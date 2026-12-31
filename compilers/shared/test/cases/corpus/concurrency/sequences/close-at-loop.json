@@ -1,9 +1,13 @@
 {
   "rules": [{
-    "rule": "A jump out of the yielding loop body in a finalizer overrides close after unwinding the intervening finalizers",
+    "rule": "A return, break or continue cannot leave a finalizer",
     "cases": [{
-      "name": "close-through-nested-finalizers", "library": true, "accepted": ["run"],
-      "calls": [{ "call": "run", "with": [0], "gives": "caught:outer:step", "evaluation": "CONST03" }, { "call": "run", "with": [1], "gives": "caught:outer:after", "evaluation": "CONST03" }, { "call": "run", "with": [2], "gives": "returned", "evaluation": "CONST03" }]
+      "name": "close-through-nested-finalizers", "library": true,
+      "refused": [
+        { "code": "FINALLY01", "at": "break;", "start": 323, "end": 329, "related": [] },
+        { "code": "FINALLY01", "at": "return;", "start": 366, "end": 373, "related": [] },
+        { "code": "FINALLY01", "at": "continue;", "start": 394, "end": 403, "related": [] }
+      ]
     }]
   }]
 }

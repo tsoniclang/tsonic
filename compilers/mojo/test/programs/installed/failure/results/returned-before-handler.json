@@ -93,7 +93,7 @@
           ]
         },
         {
-          "name": "finalizer-that-returns",
+          "name": "finalizer-that-throws",
           "turn": true,
           "source": [
             "import { Arc } from \"common:arc\";",
@@ -103,7 +103,7 @@
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Arc<Log>; d: int32; constructor(l: Arc<Log>, d: int32) { this.l = l.clone(); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
-            "function f(l: Arc<Log>): R { try { const t = bad(); return new R(l, 1); } finally { const m = new R(l, 2); return new R(l, 3); } }",
+            "function f(l: Arc<Log>): R { try { const t = bad(); return new R(l, 1); } finally { const m = new R(l, 2); throw new Error(\"replaced\"); } }",
             "export function run(): int32 { const l = new Arc<Log>(new Log()); try { const r = f(l); } catch { } return l.value.n.load(); }"
           ],
           "library": true,
@@ -111,9 +111,9 @@
             "run"
           ],
           "calls": [
-            {"call": "run", "with": [], "gives": 123}
+            {"call": "run", "with": [], "gives": 12}
           ],
-          "immediate": {"call": "run", "gives": 213}
+          "immediate": {"call": "run", "gives": 21}
         },
         {
           "name": "after-the-other-values",
@@ -226,7 +226,7 @@
           ]
         },
         {
-          "name": "return-in-a-finalizer",
+          "name": "error-in-a-finalizer",
           "turn": true,
           "source": [
             "import { Arc } from \"common:arc\";",
@@ -236,7 +236,7 @@
             "async function bad(): Task<void> { try { await tick(); } finally { throw new Error(\"close\"); } }",
             "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
             "class R { l: Arc<Log>; d: int32; constructor(l: Arc<Log>, d: int32) { this.l = l.clone(); this.d = d; } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }",
-            "function f(l: Arc<Log>): R { try { try { const m = new R(l, 1); } finally { const t = bad(); return new R(l, 2); } } catch { const m = new R(l, 3); } return new R(l, 4); }",
+            "function f(l: Arc<Log>): R { try { try { const m = new R(l, 1); } finally { const t = bad(); const r = new R(l, 2); throw new Error(\"replaced\"); } } catch { const m = new R(l, 3); } return new R(l, 4); }",
             "export function run(): int32 { const l = new Arc<Log>(new Log()); try { const r = f(l); } catch { } return l.value.n.load(); }"
           ],
           "library": true,

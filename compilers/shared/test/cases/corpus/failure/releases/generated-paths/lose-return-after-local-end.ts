@@ -14,11 +14,13 @@ class Item {
 
 function answer(): Item {
     try {
-        try { throw new Error("first"); }
-        finally { const inner = new Item(6); }
+        try {
+            return new Item(8);
+        } finally {
+            const inner = new Item(6);
+        }
     } finally {
         const last = started(pending(7));
-        return new Item(8);
     }
 }
 export function run(): int32[] {

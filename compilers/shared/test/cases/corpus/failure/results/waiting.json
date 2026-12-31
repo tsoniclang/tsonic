@@ -1,11 +1,11 @@
 {
   "rules": [
     {
-      "rule": "a finalizer that leaves abandons what waits for it, and not what waits for a finalizer around it",
+      "rule": "A return, break or continue cannot leave a finalizer and a handler owns its own exit",
       "cases": [
-        { "name": "waiting-result-inner-leaves-3", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        { "name": "waiting-result-inner-leaves-4", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        { "name": "waiting-result-inner-leaves-6", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 13 }] },
+        { "name": "waiting-result-inner-leaves-3", "library": true, "refused": [{ "code": "FINALLY01", "at": "return 2;", "start": 80, "end": 89, "related": [] }, { "code": "FINALLY01", "at": "break;", "start": 102, "end": 108, "related": [] }] },
+        { "name": "waiting-result-inner-leaves-4", "library": true, "refused": [{ "code": "FINALLY01", "at": "return 1;", "start": 55, "end": 64, "related": [] }, { "code": "FINALLY01", "at": "return 2;", "start": 100, "end": 109, "related": [] }, { "code": "FINALLY01", "at": "break;", "start": 122, "end": 128, "related": [] }] },
+        { "name": "waiting-result-inner-leaves-6", "library": true, "refused": [{ "code": "FINALLY01", "at": "return 2;", "start": 110, "end": 119, "related": [] }, { "code": "FINALLY01", "at": "break;", "start": 132, "end": 138, "related": [] }, { "code": "FINALLY01", "at": "return inside();", "start": 213, "end": 229, "related": [] }, { "code": "FINALLY01", "at": "break;", "start": 242, "end": 248, "related": [] }] },
         {
           "name": "return-in-an-inner-handler", "library": true,
           "refused": [{ "code": "FINISH02", "at": "return;", "start": 258, "end": 265, "related": [{ "at": "const t = new Tx(1);", "start": 206, "end": 226 }] }]
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "rule": "A return replaced by a finalizer still evaluates its operand. An abrupt operand also enters the finalizer.",
+      "rule": "A return through a finalizer still evaluates its operand. An abrupt operand also enters the finalizer.",
       "cases": [
         { "name": "void-before-a-final-return", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 78 }] },
         { "name": "never-before-a-final-return", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }

@@ -63,7 +63,7 @@ export function main(): void {
     });
 });
 
-test("checked arithmetic follows the handler and the finalizer can replace a result", () => {
+test("checked arithmetic follows the handler and a finalizer error replaces a result", () => {
     const cwd = temporaryDirectory("csharp control ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -77,11 +77,15 @@ function result(x: int8, replace: boolean): int8 {
     } catch {
         return 42;
     } finally {
-        if (replace) return 17;
+        if (replace) throw new Error("17");
     }
 }
 export function main(): void {
-    while (result(127, false) !== 42 || result(127, true) !== 17 || result(5, false) !== 6) {}
+    if (result(127, false) !== 42 || result(5, false) !== 6) throw new Error("checked");
+    let replaced = false;
+    try { result(127, true); }
+    catch (error) { replaced = error.message === "17"; }
+    if (!replaced) throw new Error("replacement");
 }
 `,
     );
@@ -588,7 +592,7 @@ export function main(): void {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
 
-test("return storage survives a finalizer and a replacement return takes precedence", () => {
+test("return storage survives a finalizer and a replacement error takes precedence", () => {
     const cwd = temporaryDirectory("csharp pending ");
     mkdirSync(join(cwd, "src"));
     application(cwd);
@@ -597,10 +601,14 @@ test("return storage survives a finalizer and a replacement return takes precede
         join(cwd, "src/main.ts"),
         `function choose(override: boolean, value: string): string {
     try { return value + " one"; }
-    finally { if (override) return value + " two"; }
+    finally { if (override) throw new Error(value + " two"); }
 }
 export function main(): void {
-    while (choose(false, "a") !== "a one" || choose(true, "b") !== "b two") {}
+    if (choose(false, "a") !== "a one") throw new Error("pending");
+    let replacement = "";
+    try { choose(true, "b"); throw new Error("missed"); }
+    catch (error) { replacement = error.message; }
+    if (replacement !== "b two") throw new Error("replacement");
 }
 `,
     );

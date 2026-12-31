@@ -415,3 +415,8 @@ export function run(plain: boolean): int32 {
         { runAll },
     );
 });
+
+test("nested finalizer paths preserve releases and errors", async context => {
+    const { compareFinalizers } = await shared("generated/finalizers.mjs");
+    context.diagnostic(JSON.stringify(await compareFinalizers(engine(), { runAll }, true)));
+});

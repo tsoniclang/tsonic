@@ -490,6 +490,16 @@ test("a proof of an uncalled generic definition does not publish a concrete inst
     }
 });
 
+function refusedStatement(source, statement, code, message) {
+    const start = source.lastIndexOf(statement);
+    const view = c.inspectProject(project(source));
+    assert.deepEqual(
+        c.findings(view).map(f => [f.code, f.message, f.site.start, f.site.end]),
+        [[code, message, start, start + statement.length]],
+        source,
+    );
+}
+
 test("jumps out of finally are refused at the complete statement, including dead paths", () => {
     const loop = body => `export function run(): void { outer: while (true) { try {} finally { ${body} } } }`;
     for (const [source, jump] of [
@@ -512,12 +522,28 @@ test("jumps out of finally are refused at the complete statement, including dead
         ["export async function* f(): AsyncSequence<int32> { try {} finally { return; } }", "return;"],
         ["export function f<T>(x: T): T { try { return x; } finally { return x; } }", "return x;"],
     ]) {
-        const start = source.lastIndexOf(jump);
-        const view = c.inspectProject(project(source));
-        assert.deepEqual(
-            c.findings(view).map(({ code, message, site }) => [code, message, site.start, site.end]),
-            [["FINALLY01", "A return, break or continue cannot leave a finally block.", start, start + jump.length]],
-            source,
-        );
+        refusedStatement(source, jump, "FINALLY01", "A return, break or continue cannot leave a finally block.");
     }
+});
+
+test("finally cannot offer or delegate items, regardless of reachability or suspension in try", () => {
+    const message = "A finally block cannot yield a value.";
+    for (const body of [
+        "try {} finally { yield 7; }",
+        "try { yield 1; } finally { yield 7; }",
+        "try {} finally { { yield 7; } }",
+        "try {} finally { try {} finally { yield 7; } }",
+        "try {} finally { if (false) yield 7; }",
+        'try {} finally { throw new Error("dead"); yield 7; }',
+    ]) {
+        for (const signature of ["function* f(): Sequence<int32>", "async function* f(): AsyncSequence<int32>"]) {
+            refusedStatement(`export ${signature} { ${body} }`, "yield 7;", "FINALLY02", message);
+        }
+    }
+    refusedStatement(
+        "export function* f(): Sequence<int32> { try {} finally { yield* f(); } }",
+        "yield* f();",
+        "FINALLY02",
+        message,
+    );
 });

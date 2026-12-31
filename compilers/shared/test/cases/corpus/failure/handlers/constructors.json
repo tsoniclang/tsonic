@@ -47,7 +47,7 @@
         { "name": "new-object-complete-when-return-4", "accepted": true },
         {
           "name": "new-object-complete-when-return-5",
-          "refused": [{ "code": "FIELD01", "at": "return;", "start": 127, "end": 134, "related": [{ "at": "x", "start": 66, "end": 67 }] }]
+          "refused": [{ "code": "FIELD01", "at": "return;", "start": 129, "end": 136, "related": [{ "at": "x", "start": 66, "end": 67 }] }]
         },
         { "name": "new-object-complete-when-return-6", "accepted": true },
         {

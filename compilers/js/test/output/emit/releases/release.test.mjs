@@ -440,31 +440,23 @@ test("a task delivers an owned result and both counted and ordinary sequences pr
     assert.equal(await running, 2);
 });
 
-test("a value that waits to be returned is released if the finalizer leaves by itself", async () => {
-    for (const throws of [false, true]) {
-        const { api, seen } = await host(`
-            export function run(which: int32, a: owned<File>, b: owned<File>): File {
-                try { return move(a); }
-                finally { if (which === 1) ${throws ? 'throw new Error("left");' : "return move(b);"} }
-            }`);
-        let result;
-        const go = value =>
-            seen(() => {
-                result = api.run(value, file(1), file(2));
-            });
-        assert.deepEqual(go(0), [2]);
-        assert.deepEqual(
-            seen(() => api.discard(result)),
-            [1],
-        );
-        assert.deepEqual(go(1), throws ? [1, 2, "left"] : [1]);
-        if (!throws) {
-            assert.deepEqual(
-                seen(() => api.discard(result)),
-                [2],
-            );
-        }
-    }
+test("a value that waits to be returned survives a finalizer or is released when it throws", async () => {
+    const { api, seen } = await host(`
+        export function run(which: int32, a: owned<File>, b: owned<File>): File {
+            try { return move(a); }
+            finally { if (which === 1) throw new Error("left"); }
+        }`);
+    let result;
+    const go = value =>
+        seen(() => {
+            result = api.run(value, file(1), file(2));
+        });
+    assert.deepEqual(go(0), [2]);
+    assert.deepEqual(
+        seen(() => api.discard(result)),
+        [1],
+    );
+    assert.deepEqual(go(1), [1, 2, "left"]);
 });
 
 const failures = {
@@ -506,39 +498,38 @@ for (const [way, source] of Object.entries(failures)) {
     });
 }
 
-for (const way of ["break", "continue"]) {
-    test(`a finalizer that leaves with ${way} ends the closing at the loop, and not before`, async () => {
-        const { api, seen, job, text } = await host(`
-        function* empty(): Job { if (false) yield 0; }
-        export function* run(a: owned<Job>, b: owned<Job>, most: owned<int32>): Job {
-            let first = move(a); let second = move(b);
-            try {
-                do {
-                    try { const child = replace(first, empty()); yield 1; }
-                    finally { const other = replace(second, empty()); ${way}; }
-                } while (false);
-                if (most === 2147483647) throw new Error("overflow");
-            } catch (error) { record(9); }
-        }`);
-        const close = (a, b) => {
-            const rows = api.run(job(2, a), job(3, b), 0x7fffffff);
-            assert.equal(rows.next().value, 1);
-            return seen(() => rows.return());
-        };
-        assert.deepEqual(close(false, false), [2, 3, 9]);
-        assert.deepEqual(close(true, false), [2, 3, 9]);
-        assert.deepEqual(close(false, true), [2, 3, "closing 3"]);
-        assert.match(text, /if \(closing\)/);
-    });
-}
-
-test("leaving a loop inside a finalizer does not end the closing", async () => {
+test("a finalizer error during closing ends at the loop, and not before", async () => {
     const { api, seen, job } = await host(`
+    function* empty(): Job { if (false) yield 0; }
+    export function* run(a: owned<Job>, b: owned<Job>, most: owned<int32>): Job {
+        let first = move(a); let second = move(b);
+        try {
+            do {
+                try { const child = replace(first, empty()); yield 1; }
+                finally {
+                    const other = replace(second, empty());
+                    if (most === 2147483647) throw new Error("overflow");
+                }
+            } while (false);
+        } catch (error) { record(9); }
+    }`);
+    const close = (a, b) => {
+        const rows = api.run(job(2, a), job(3, b), 0x7fffffff);
+        assert.equal(rows.next().value, 1);
+        return seen(() => rows.return());
+    };
+    assert.deepEqual(close(false, false), [2, 3, "overflow"]);
+    assert.deepEqual(close(true, false), [2, 3, "overflow"]);
+    assert.deepEqual(close(false, true), [2, 3, "closing 3"]);
+});
+
+test("a local loop inside a finalizer keeps the closing until the finalizer ends", async () => {
+    const { api, seen, job, text } = await host(`
         export function* run(a: owned<Job>): Job {
             try {
                 try { yield 1; }
                 finally {
-                    for (;;) { try {} finally { break; } }
+                    for (;;) { break; }
                     const other = move(a);
                 }
             } catch (error) { record(9); }
@@ -550,20 +541,25 @@ test("leaving a loop inside a finalizer does not end the closing", async () => {
     };
     assert.deepEqual(close(false), [2]);
     assert.deepEqual(close(true), [2, "closing 2"]);
+    assert.doesNotMatch(text, /wasClosing|preserveClose/);
 });
 
-test("a result that a finalizer abandons is released once", async () => {
+test("a result that a finalizer abandons by throwing is released once", async () => {
     const { api, seen } = await host(`
         export function run(a: owned<File>, b: owned<File>): File {
-            for (;;) { try { return move(a); } finally { break; } }
-            return move(b);
+            try {
+                for (;;) { try { return move(a); } finally { throw new Error("abandoned"); } }
+            } catch (error) {
+                record(9);
+                return move(b);
+            }
         }`);
     let result;
     assert.deepEqual(
         seen(() => {
             result = api.run(file(1), file(2));
         }),
-        [1],
+        [1, 9],
     );
     assert.equal(result.number, 2);
     assert.deepEqual(
@@ -823,13 +819,13 @@ test("a saved narrowed argument has its receiving union tag before a later failu
     );
 });
 
-test("a pending result becomes live before entering finally and ends once on displacement", async () => {
+test("a pending result becomes live before entering finally and is consumed or displaced once", async () => {
     const { api, seen } = await host(`
         function choose(mode: int32): File {
             try { return new File(1); }
             finally {
                 record(3);
-                if (mode === 1) return new File(2);
+                if (mode === 1) discard(new File(2));
                 if (mode === 2) throw new Error("failed");
             }
         }
@@ -844,7 +840,7 @@ test("a pending result becomes live before entering finally and ends once on dis
     );
     assert.deepEqual(
         seen(() => api.close(1)),
-        [3, 1, 12, 2],
+        [3, 2, 11, 1],
     );
     assert.deepEqual(
         seen(() => api.close(2)),
@@ -866,16 +862,18 @@ test("a discarded pop ends its result before the next statement", async () => {
     );
 });
 
-test("the outer finalizer displaces the return resumed by the inner finalizer", async () => {
+test("the outer finalizer error displaces the return resumed by the inner finalizer", async () => {
     const { api, seen } = await host(`
         function choose(early: boolean) {
             try {
                 try { if (early) return new File(1); }
                 finally { record(5); }
                 return new File(2);
-            } finally { record(6); return; }
+            } finally { record(6); throw new Error("replaced"); }
         }
-        export function run(early: boolean): void { choose(early); }
+        export function run(early: boolean): void {
+            try { choose(early); } catch (error) { if (error.message !== "replaced") throw move(error); }
+        }
     `);
     assert.deepEqual(
         seen(() => api.run(true)),

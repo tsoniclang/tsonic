@@ -468,17 +468,25 @@ export function main(): void {
 }`);
 });
 
-test("an unconditional finalizer replaces pending results of unrelated types", () => {
-    run(`function replaced(flag: boolean) {
+test("an unconditional finalizer error replaces pending results of unrelated types", () => {
+    run(`function replaced(flag: boolean, fail: boolean) {
     try {
         if (flag) return "pending";
         return 2;
-    } finally { return; }
+    } finally { if (fail) throw new Error("replaced"); }
 }
-export function main(): void { replaced(true); replaced(false); }`);
+export function main(): void {
+    const text = replaced(true, false);
+    const number = replaced(false, false);
+    if (!is<string>(text) || text !== "pending" || !is<int32>(number) || number !== 2) throw new Error("pending");
+    try { replaced(true, true); throw new Error("missed"); }
+    catch (error) { if (error.message !== "replaced") throw move(error); }
+    try { replaced(false, true); throw new Error("missed"); }
+    catch (error) { if (error.message !== "replaced") throw move(error); }
+}`);
 });
 
-test("a read of a caught error survives a wait and a pending result survives cleanup", () => {
+test("a read of a caught error survives a wait and a pending result survives cleanup or error", () => {
     run(`async function tick(): Task<void> {}
 async function read(message: owned<string>): Task<string> {
     await tick();
@@ -491,12 +499,14 @@ async function result(change: boolean): Task<string> {
     try { return move(pending); }
     finally {
         await tick();
-        if (change) return "new";
+        if (change) throw new Error("new");
     }
 }
 export async function main(): Task<void> {
     const first = await result(false);
-    const second = await result(true);
+    let second = "";
+    try { await result(true); throw new Error("missed"); }
+    catch (error) { second = error.message; }
     if (first !== "old" || second !== "new") throw new Error("result");
 }`);
 });
@@ -635,7 +645,7 @@ export function main(): void {
 }`);
 });
 
-test("replacement after suspension releases the original result once", () => {
+test("replacement after suspension releases the original and replacement results once", () => {
     run(`import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
 import { drop } from "lang:classes";
@@ -647,15 +657,18 @@ class Item {
 }
 async function choose(log: owned<Arc<Atomic<int32>>>): Task<Item> {
     try { return new Item(log); }
-    finally { await tick(); return new Item(log); }
+    finally {
+        await tick();
+        const replacement = new Item(log);
+        throw new Error("replacement");
+    }
 }
 export async function main(): Task<void> {
     const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
-    {
-        const result = await choose(log.clone());
-        if (log.value.load() !== 1) throw new Error("replacement");
-    }
-    if (log.value.load() !== 2) throw new Error("returned");
+    let caught = false;
+    try { await choose(log.clone()); }
+    catch (error) { caught = error.message === "replacement"; }
+    if (!caught || log.value.load() !== 2) throw new Error("replacement");
 }`);
 });
 
@@ -663,7 +676,7 @@ for (const asynchronous of [false, true]) {
     const sequence = asynchronous ? "AsyncSequence" : "Sequence";
     const prefix = asynchronous ? "async " : "";
     const loop = asynchronous ? "for await" : "for";
-    test(sequence + " closes the inner finally before the overriding loop exit", () => {
+    test(sequence + " closes the inner finally before a finalizer error exits the loop", () => {
         const cwd = run(`import { Arc } from "common:arc";
 import { Atomic } from "common:atomic";
 import { ${sequence} } from "lang:sequences";
@@ -677,9 +690,9 @@ class Token {
     constructor(log: Arc<Log>) { this.log = log.clone(); }
     @drop end(this: mut<Token>): void { mark(this.log, 7); }
 }
-${prefix}function* untouched(Produce: owned<Token>, CloseCurrent: owned<int32>, Interrupted: owned<int32>, CloseUnopened: owned<int32>, __resumeClose: owned<int32>): ${sequence}<int32> {
+${prefix}function* untouched(Produce: owned<Token>, Interrupted: owned<int32>, CloseUnopened: owned<int32>): ${sequence}<int32> {
     mark(Produce.log, 1);
-    yield CloseCurrent + Interrupted + CloseUnopened + __resumeClose;
+    yield Interrupted + CloseUnopened;
 }
 ${prefix}function* steps(log: owned<Arc<Log>>, start: owned<int32>): ${sequence}<int32> {
     let n = start;
@@ -690,7 +703,10 @@ ${prefix}function* steps(log: owned<Arc<Log>>, start: owned<int32>): ${sequence}
             mark(log, 88);
         } finally {
             mark(log, 10 + n);
-            if (n === 2) break;
+            if (n === 2) {
+                mark(log, 99);
+                throw new Error("loop exit");
+            }
             if (n === 3) throw new Error("finalizer");
         }
         n += 1;
@@ -699,24 +715,26 @@ ${prefix}function* steps(log: owned<Arc<Log>>, start: owned<int32>): ${sequence}
 }
 export ${prefix}function main(): ${asynchronous ? "Task<void>" : "void"} {
     const log = new Arc<Log>(new Log());
-    { const lazy = untouched(new Token(log), 1, 2, 3, 4); }
+    { const lazy = untouched(new Token(log), 2, 3); }
     if (log.value.n.load() !== 7) throw new Error("unopened input");
     log.value.n.store(0);
     { const pending = steps(log.clone(), 2); }
     ${loop} (const item of steps(log.clone(), 2)) { break; }
     if (log.value.n.load() !== 0) throw new Error("unrequested item");
-    ${loop} (const item of steps(log.clone(), 2)) { if (item === 2) break; }
+    try {
+        ${loop} (const item of steps(log.clone(), 2)) { if (item === 2) break; }
+    } catch (error) { if (error.message !== "loop exit") throw move(error); }
     if (log.value.n.load() !== 221299) throw new Error("close order");
     log.value.n.store(0);
     let caught = false;
     try {
         ${loop} (const item of steps(log.clone(), 3)) { if (item === 3) break; }
-    } catch { caught = true; }
+    } catch (error) { caught = error.message === "finalizer"; }
     if (!caught || log.value.n.load() !== 2313) throw new Error("close fault");
 }
 `);
         const code = moduleSource(cwd);
-        assert.match(code, /override void CloseCurrent\(/);
-        assert.match(code, /yield return [^;]+;\s*if \(this\.Interrupted\)/);
+        assert.match(code, /finally\s*\{/);
+        assert.doesNotMatch(code, /__resumeClose|CloseCurrent\(|this\.Interrupted/);
     });
 }

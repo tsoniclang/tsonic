@@ -148,13 +148,11 @@ function end(f: F, waits: mut<Task<void>[]>): int32 {
     try { waits.clear(); return f(1); }
     catch { throw new Error("cleanup"); }
 }
-function replaced(f: F): int32 { try { return f(1); } finally { return 0; } }
 function saved(f: F): int32 { try { return f(1); } finally { read(1); } }
 export function caught(): int32 { return take(fail); }
 export function handler(): int32 { return again(read); }
 export function finish(): int32 { return always(read); }
 export function cleanup(waits: mut<Task<void>[]>): int32 { return end(read, waits); }
-export function replace(): int32 { return replaced(fail); }
 export function resume(): int32 { return saved(read); }`,
             true,
         );
@@ -163,7 +161,6 @@ export function resume(): int32 { return saved(read); }`,
         assert.deepEqual(inspect("again", "handler", "other"), open);
         assert.deepEqual(inspect("always", "finish"), [true, false, true]);
         assert.deepEqual(inspect("end", "cleanup"), [true, false, true]);
-        assert.deepEqual(inspect("replaced", "replace"), [false, true, false]);
         assert.deepEqual(inspect("saved", "resume"), closed);
         assert.deepEqual(inspect("saved", "resume", "other"), open);
     });

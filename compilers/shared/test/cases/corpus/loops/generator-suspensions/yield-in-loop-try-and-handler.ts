@@ -7,7 +7,7 @@ function* digits(stop: owned<int32>): Sequence<int32> {
             yield 8;
             continue;
         }
-        try { if (i === 2) continue; } finally { yield 7; }
+        try { if (i === 2) continue; } finally { const done = 1; }
     }
 }
 export function run(stop: int32): int32 {

@@ -135,3 +135,6 @@ export function run(): int32[] {
         });
     }
 });
+check("nested finalizer paths preserve releases and errors", async () =>
+    (await load("generated/finalizers")).compareFinalizers(tool, options, true),
+);

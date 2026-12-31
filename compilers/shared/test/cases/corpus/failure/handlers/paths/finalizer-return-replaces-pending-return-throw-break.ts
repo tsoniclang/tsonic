@@ -3,12 +3,16 @@ function fromReturn(n: int32): int32 {
         if (n > 0) return n + 10;
         throw new Error("a");
     } finally {
-        return n + 1;
+        throw new Error(n > 0 ? "return" : "error");
     }
 }
-function fromJump(): int32 {
+function fromBreak(): int32 {
     while (true) {
-        try { break; } finally { return 7; }
+        try { break; } finally { throw new Error("break"); }
     }
+    return 1;
 }
-export function run(n: int32): int32 { return fromReturn(n) + fromJump(); }
+export function run(n: int32): int32 {
+    if (n === 7) { return fromBreak(); }
+    return fromReturn(n);
+}

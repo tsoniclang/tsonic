@@ -26,7 +26,7 @@
       ]
     },
     {
-      "rule": "the result is evaluated before the finalizer, and a return of the finalizer replaces it",
+      "rule": "the result is evaluated before the finalizer, and an error of the finalizer replaces it",
       "cases": [
         {
           "name": "result-evaluated-before-finalizer-return-1", "library": true, "accepted": ["f"],

@@ -1,1 +1,1 @@
-export function f(a: int32, b: int32): int32 { try { return a / b; } finally { return 7; } }
+export function f(a: int32, b: int32): int32 { try { try { return a / b; } finally { throw new Error("final"); } } catch { return 7; } }
