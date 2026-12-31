@@ -26,8 +26,8 @@ const approved = [
     [
         "platform/csharp/src/native/Hash.cs",
         21,
-        "73bb8fb514db1142a8268e382dd51089e9fbd604379ae4ed71467bd542b21fc3",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt.",
+        "7c7dadcf5077738c11e0ec664664d928a83057e03bc504e38b8c9b14d63c2626",
+        "Ada and Juno, 31 December 2026, 16c1b668e5. Read the two hash units from the borrowed text range.",
     ],
     [
         "platform/csharp/src/native/Interop.cs",
@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        27,
-        "cd4c1ce53cec608ef782e56d0a71300a5d1dffbf6bd72a181b5061a0e1248068",
-        "Claude and Ada, 30 December 2026, B-2805 and B-2808, count UTF-8 bytes without an encoding buffer.",
+        28,
+        "af23d857ae5bed555a0eb979ce8690900c86526b21f4da657287859bf4d7ba03",
+        "Ada and Juno, 31 December 2026, 16c1b668e5. Borrow UTF-16 input for synchronous text operations.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
