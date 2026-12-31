@@ -96,7 +96,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     }
     if (is<TailValue>(row)) {
         out.text("{ ");
-        const blocks = out.blocks();
+        const blocks = out.blocks;
         blocks.sequence(out, tree, row.before);
         printExpression(out, tree, row.value, propagate);
         out.text(" }");
@@ -234,7 +234,7 @@ function ifValue(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean)
         const present = row.present;
         if (present !== null) {
             out.text("{ ");
-            const blocks = out.blocks();
+            const blocks = out.blocks;
             blocks.sequence(out, tree, present);
         }
         const applied = row.applied;
@@ -286,7 +286,7 @@ function attempt(out: mut<Writer>, tree: Tree, row: Fallible, label: string): vo
     printExpression(out, tree, row.value, false);
     out.text(concat(" { Ok(value) => break ", concat(label, " value, Err(ts0_error) => ts0_error };")));
     out.line();
-    const blocks = out.blocks();
+    const blocks = out.blocks;
     blocks.block(out, tree, row.failed);
     out.depth -= 1;
     out.line();
@@ -306,7 +306,7 @@ function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
     out.text(row.unit ? "Ok(()) => ()," : "Ok(value) => value,");
     out.line();
     out.text("Err(ts0_error) => ");
-    const blocks = out.blocks();
+    const blocks = out.blocks;
     blocks.block(out, tree, row.failed);
     out.depth -= 1;
     out.line();

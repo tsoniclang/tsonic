@@ -8,7 +8,7 @@ import { kindTask } from "@types/domains/domains";
 import type { Entry } from "@program/rows/boundary";
 import { type Export, Module, Notice } from "../tree/item.js";
 import { printType } from "../printer/types.js";
-import { Writer } from "../printer/writer.js";
+import { NestedBlocks, Writer } from "../printer/writer.js";
 import { type FieldName, localField } from "../layout/class.js";
 import { callbacks } from "../selection/once.js";
 import { checkArguments } from "../selection/arguments.js";
@@ -244,8 +244,9 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);
     const statements = new Statements();
+    const blocks = new NestedBlocks(statements);
     for (let i: uint32 = 0; i < item.inputs.count; i += 1) {
-        let writer = new Writer(statements);
+        let writer = new Writer(blocks);
         writer.surface = true;
         printType(writer, tree, tree.types.at(tree.types.item(item.inputs, i)));
         appendRow(row.types, writer.finish());

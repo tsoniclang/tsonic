@@ -1,7 +1,7 @@
 import { createList, type List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { appendText, createText, finishText, type TextPieces } from "@platform/unicode";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -11,9 +11,26 @@ export interface BlockPrinter {
     sequence(out: mut<Writer>, tree: Tree, rows: Block): void;
 }
 
+// The block printer as a value. A copy of it does not hold the writer, which the printer changes.
+export class NestedBlocks implements ImplicitlyCopyable {
+    private readonly printer: borrow<BlockPrinter, printer>;
+
+    constructor(printer: BlockPrinter) {
+        this.printer = printer;
+    }
+
+    block(out: mut<Writer>, tree: Tree, body: Block): void {
+        this.printer.block(out, tree, body);
+    }
+
+    sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+        this.printer.sequence(out, tree, rows);
+    }
+}
+
 // Text only grows. Nothing is read back or indented a second time.
 export class Writer {
-    private readonly printer: borrow<BlockPrinter, printer>;
+    readonly blocks: origins<NestedBlocks, blocks>;
     private pieces: TextPieces;
     private suffix: TextPieces | null;
     private usesExecutor: boolean;
@@ -28,8 +45,8 @@ export class Writer {
     inReady: boolean;
     forwarding: uint32 | null;
 
-    constructor(printer: BlockPrinter) {
-        this.printer = printer;
+    constructor(blocks: NestedBlocks) {
+        this.blocks = blocks;
         this.pieces = createText();
         this.suffix = null;
         this.usesExecutor = false;
@@ -42,11 +59,6 @@ export class Writer {
         this.inReady = false;
         this.forwarding = null;
         this.depth = 0;
-    }
-
-    // It outlives the writer, so the result does not hold the writer.
-    blocks(): borrow<BlockPrinter, printer> {
-        return this.printer;
     }
 
     executor(this: mut<Writer>): void {

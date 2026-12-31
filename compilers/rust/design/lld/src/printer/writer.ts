@@ -6,7 +6,7 @@
 import type { List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { design } from "../../design.js";
-import { type borrow, type mut, type uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -18,9 +18,27 @@ export interface BlockPrinter {
     sequence(out: mut<Writer>, tree: Tree, rows: Block): void;
 }
 
+/** [lld] The block printer as a value of one reference. A copy of it does not hold the writer in which it stands, so the
+ * writer can be passed to it for a change. */
+export class NestedBlocks implements ImplicitlyCopyable {
+    constructor(printer: BlockPrinter) {
+        design();
+    }
+
+    /** [lld] Write the block with its braces. */
+    block(out: mut<Writer>, tree: Tree, body: Block): void {
+        design();
+    }
+
+    /** [lld] Write the statements, each on a line of its own, without braces. */
+    sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+        design();
+    }
+}
+
 export class Writer {
-    /** [lld] The origin that `blocks` names. */
-    private readonly printer: borrow<BlockPrinter, printer>;
+    /** [lld] The printer of the blocks in the text of this writer. An expression copies it and passes the writer to it for a change. */
+    readonly blocks: origins<NestedBlocks, blocks>;
     authored: List<Authored>;
     lineNumber: uint32;
     /** [lld] The active native Result label while printing the corresponding protected block. */
@@ -33,12 +51,7 @@ export class Writer {
     /** [lld] A Finish here breaks out of a body that never waits, with the delivery itself. Set by module for a ready task. */
     inReady: boolean;
 
-    constructor(printer: BlockPrinter) {
-        design();
-    }
-
-    /** [lld] The printer of the blocks in the text of this writer. It outlives the writer, so the result does not hold the writer: a caller passes the writer to it for a change. */
-    blocks(): borrow<BlockPrinter, printer> {
+    constructor(blocks: NestedBlocks) {
         design();
     }
 
