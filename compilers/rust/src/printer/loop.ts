@@ -2,8 +2,7 @@ import { binding, origin } from "./names.js";
 import { is, type mut } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { type Hold, type Jump, type Repeat, Store } from "../tree/statement.js";
-import { Literal } from "../tree/literal.js";
-import { Binary, Variable } from "../tree/expression.js";
+import { Binary } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { expression } from "./code.js";
 import type { Writer } from "./writer.js";
@@ -28,48 +27,9 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
     if (!is<Binary>(test) || test.operator.text !== "<" || !is<Store>(step)) {
         return false;
     }
-    const left = tree.expressionAt(test.left);
-    const end = tree.expressionAt(test.right);
-    if (!is<Variable>(left) || !left.name.same(counter) || left.take || left.write) {
-        return false;
-    }
-    if (is<Variable>(end)) {
-        const bound = tree.bindings.at(end.name);
-        if (
-            end.take ||
-            end.write ||
-            bound.capture !== null ||
-            bound.manual ||
-            bound.local === null ||
-            tree.mutable(end.name) ||
-            tree.reference(end.name)
-        ) {
-            return false;
-        }
-    } else if (!is<Literal>(end)) {
-        return false;
-    }
-    const target = tree.expressionAt(step.place);
-    const addition = tree.expressionAt(step.value);
-    if (
-        !is<Variable>(target) ||
-        !target.name.same(counter) ||
-        !is<Binary>(addition) ||
-        addition.operator.text !== "+" ||
-        !addition.left.same(step.place)
-    ) {
-        return false;
-    }
-    const one = tree.expressionAt(addition.right);
-    if (
-        !is<Literal>(one) ||
-        (one.type.name !== "i32" && one.type.name !== "u32" && one.type.name !== "i64" && one.type.name !== "u64") ||
-        one.bits.word0 !== 0 ||
-        one.bits.word1 !== 0 ||
-        one.bits.word2 !== 0 ||
-        one.bits.word3 !== 1
-    ) {
-        return false;
+    if (!row.head.counterUsed) {
+        out.text("#[allow(unused_variables)]");
+        out.line();
     }
     if (row.head.outer) {
         out.text("'outer");

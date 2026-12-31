@@ -138,7 +138,7 @@ function boxed(link: mut<Link>, chain: mut<Chain>, value: ExpressionId): Express
     let items = new IdList<Expression>();
     items.append(value);
     const array = list(link.tree, items);
-    const binding = link.tree.bindings.add(new Binding("box"));
+    const binding = link.tree.bindings.add(new Binding("box", 1));
     chain.add(link.tree, new Constant(binding, array), false);
     return reference(link.tree, binding);
 }
@@ -434,7 +434,7 @@ export function endParameter(link: mut<Link>, inputs: mut<IdList<Binding>>, need
     if (!needed) {
         return null;
     }
-    const binding = link.tree.bindings.add(new Binding("executor"));
+    const binding = link.tree.bindings.add(new Binding("executor", 1));
     inputs.append(binding);
     return binding;
 }
@@ -442,7 +442,7 @@ export function endParameter(link: mut<Link>, inputs: mut<IdList<Binding>>, need
 // Writes the release function of a type.
 export function writeRelease(link: mut<Link>, types: Closed, type: TypeId): void {
     let inputs = new IdList<Binding>();
-    inputs.append(link.tree.bindings.add(new Binding("value")));
+    inputs.append(link.tree.bindings.add(new Binding("value", 1)));
     const value = reference(link.tree, inputs.at(0));
     const owner = endParameter(link, inputs, types.layout.selection.facts.needsExecutorRelease(type));
     const context = new Closed(types.program, types.layout, owner);
@@ -460,8 +460,8 @@ export function writeRelease(link: mut<Link>, types: Closed, type: TypeId): void
 // Writes the step of a type whose values can own each other.
 export function writeStep(link: mut<Link>, types: Closed, type: TypeId): void {
     let inputs = new IdList<Binding>();
-    inputs.append(link.tree.bindings.add(new Binding("value")));
-    inputs.append(link.tree.bindings.add(new Binding("work")));
+    inputs.append(link.tree.bindings.add(new Binding("value", 1)));
+    inputs.append(link.tree.bindings.add(new Binding("work", 1)));
     const value = reference(link.tree, inputs.at(0));
     const owner = endParameter(link, inputs, types.layout.selection.facts.needsExecutorRelease(type));
     const context = new Closed(types.program, types.layout, owner);

@@ -37,7 +37,8 @@ export class Classes {
         design();
     }
 
-    name(program: Program, id: InstanceId): string {
+    /** [lld] The one name chosen for this prototype, with a shared instance stem for competing closed methods and a free suffix only on collision. */
+    name(id: InstanceId): string {
         design();
     }
 }

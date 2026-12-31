@@ -86,6 +86,26 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         const owner = frame.name(home.home);
         let value = frame.local(home.input);
         const destination = page.body.binding(home.home);
+        const input = page.body.binding(home.input);
+        if (
+            input.name !== null &&
+            destination.name !== null &&
+            input.name === destination.name &&
+            input.type.same(destination.type) &&
+            page.program.types.kind(destination.type).numeric() &&
+            !destination.mutable &&
+            !input.mutable &&
+            !destination.mode.mutable() &&
+            !destination.storage.addressRequired &&
+            !destination.storage.captured &&
+            !destination.storage.sharedCell &&
+            !destination.storage.requiresBacking &&
+            !frame.tree.isReference(value) &&
+            !frame.tree.bindings.at(owner).manual
+        ) {
+            frame.tree.redirect(owner, value);
+            continue;
+        }
         if (destination.mode.owned() && frame.tree.isReference(value)) {
             value = frame.tree.dereference(value);
             if (!page.layout.bitwise(destination.type)) {
@@ -111,7 +131,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         inline,
     );
     const row = sealRoutine(frame, page, block, effects);
-    spellings(frame.tree, first);
+    spellings(frame.tree, first, body, frame.first, frame.origins);
     return row;
 }
 

@@ -128,7 +128,7 @@ test("one private delivery passes the receiver without an interface wrapper", as
     `);
     assert.equal(api.run(4), 4);
     assert.match(text, /return read\(s\);/);
-    assert.doesNotMatch(text, /_view|\$m0|\.methods/);
+    assert.doesNotMatch(text, /_view|\.methods/);
 });
 
 test("two private deliveries use their selected receiver method", async () => {
@@ -154,7 +154,7 @@ test("two private deliveries use their selected receiver method", async () => {
     `);
     assert.equal(api.measure(3), 15);
     assert.match(text, /return x\.area\(\)/);
-    assert.doesNotMatch(text, /_view|\$m0/);
+    assert.doesNotMatch(text, /_view|\.methods/);
 });
 
 test("a borrowed interface with an exposed receiver keeps the public slot", async () => {
@@ -172,7 +172,7 @@ test("a borrowed interface with an exposed receiver keeps the public slot", asyn
         }
     `);
     assert.equal(api.measure(4), 16);
-    assert.match(text, /\$m0/);
+    assert.match(text, /\.methods\.area\(/);
 });
 
 test("indexed loops keep the binding of a round and continue to the step", async () => {
@@ -603,4 +603,35 @@ test("UTF-8 positions in emitted code reject bytes inside a scalar and beyond th
     );
     `,
     );
+});
+
+test("only a strictly bounded local with a single increment drops the wrap", async () => {
+    const { text, api } = await run(`
+        export function add(count: int32, delta: float64): float64 {
+            let sum: float64 = 0.0;
+            for (let index = 0; index < count; index += 1) {
+                sum += delta;
+            }
+            return sum;
+        }
+        export function writes(count: int32): int32 {
+            for (let index = 0; index < count; index += 1) {
+                if (index !== 0) { return index; }
+                index = 2147483647;
+            }
+            return 0;
+        }
+        export function inclusive(count: int32): int32 {
+            for (let index = 2147483647; index <= count; index += 1) {
+                if (index < 0) { return index; }
+            }
+            return 0;
+        }
+    `);
+    assert.equal(api.add(4, 0.5), 2);
+    assert.equal(api.writes(1), -2147483648);
+    assert.equal(api.inclusive(2147483647), -2147483648);
+    assert.match(text, /for \(let index = 0; index < count; index\+\+\)/);
+    assert.match(text, /sum \+= delta;/);
+    assert.equal(text.match(/index\+\+/g)?.length, 1);
 });

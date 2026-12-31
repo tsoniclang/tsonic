@@ -167,6 +167,18 @@ needs only a typed view. Resolve it once before output. Keep the
 source owner live through every read. Never take the address of a copy
 of an object or of a temporary slice descriptor.
 
+    struct Reader[origin_r: ImmOrigin, origin_m: MutOrigin](Movable, TrivialRegisterPassable):
+        var subject: Pointer[Source[Self.origin_m], Self.origin_r]
+
+The origin parameters of a read-only interface wrapper come from the same layout as its uses. A read pointer to a receiver whose fields retain a mutable loan needs both the pointer origin and the mutable origin of the receiver.
+
+    var index = SourceIndex[ImmUnsafeAnyOrigin](lend(lines))
+    var facts = ConditionFacts[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin](
+        10, None, Optional[Pointer[Checking[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin], ImmUnsafeAnyOrigin]](lend(checking))
+    )
+
+When the concrete receiver itself holds loans, use the declared storage origins of the view and of its optional field in the constructor. The address of a local receiver can have a shorter origin than the loans inside it. Inferring all arguments from that address would require those origins to be identical. Keep the checked loan and its owner unchanged. A plain receiver can still infer the origin of its own address.
+
 One delivery needs just its receiver. Store a typed read pointer to
 the existing object with the receiver origin, or the read span itself
 for a slice. Use the ordinary checked pointer constructor. For several
@@ -478,3 +490,38 @@ for an immutable loan. Never add a copy operation to a ticket.
         return self.subject[].next(n)
 
 The requirement and the implementing method each keep their name in their own struct. A native callback field uses the selected requirement name. Keep a module function when the receiver has no native method form or the function itself is a value. Dispatch uses the same selected method as a direct call.
+
+## Short conditions and local updates
+
+    var start = find(line, "{")
+    var end = find(line, "}")
+    if start is not None and end is not None:
+        size += width(start.value(), end.value())
+
+Keep both declared calls in order. A short circuit with no suspension and no other statements on either edge uses the native lazy operator. Test each optional for presence explicitly. A conjunction of two optionals would require implicit copies of the operands in Mojo. A present zero must pass. Keep an explicit result and distinct branches for any extra work on either edge.
+
+A private scalar local can supply its own old value for a compound update when its storage cannot be reached or changed during evaluation of the right operand. Preserve the old value in separate storage for mutable aliases, captures, packed places, suspension and externally visible storage. A potentially failing right operand still completes before the update takes effect.
+
+## Reading an index inside a counted loop
+
+    for i in range(count):
+        ref line = lines[i & 3]
+        visit(line)
+
+A counter proved private by the shared counted-loop rule has a fixed value until the step. Within each iteration, a scalar read of that counter can supply a saved scalar just like a read of a constant local. Preserve the evaluation point of any failing operation, the bounds decision and the original home of every saved value with independent storage obligations. This does not authorize rewriting a loop whose counter can be changed by the body.
+
+## Naming a local and its suspended home
+
+    var result = first()
+    var result_2 = second()
+
+Use the authored spelling whenever one exists. Its unsuffixed form counts as the first occurrence. A generated base with no authored name starts its numbering at one. The same rule applies to locals and fields in a suspended function. The shared API supplies the ordered names and their provenance. Mojo owns local collision numbering.
+
+## Reading union elements in a traversal
+
+    var item = items[index].lent()
+    index += 1
+    if item.tag == number:
+        consume(item)
+
+A collection stores the owning representation of a union. When a traversal binds a read loan, construct the selected read representation at the current element before advancing the index. The collection remains the owner. A cursor delivering a loan has already made this conversion. A move transfers the selected owner once.

@@ -18,8 +18,6 @@ export class Binding implements ImplicitlyCopyable {
     rebound: boolean;
     spelling: string;
     redirected: boolean;
-    suggestion: string;
-    firstSuffix: uint32;
     readonly wanted: string | null;
     readonly local: LocalName | null;
 
@@ -32,8 +30,6 @@ export class Binding implements ImplicitlyCopyable {
         this.rebound = false;
         this.spelling = "";
         this.redirected = false;
-        this.firstSuffix = 1;
-        this.suggestion = is<string>(wanted) ? wanted : is<LocalName>(wanted) ? wanted.word : "value";
         this.parts = parts;
         this.capture = capture;
         this.local = is<LocalName>(wanted) ? wanted : null;

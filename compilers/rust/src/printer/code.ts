@@ -77,7 +77,7 @@ import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot }
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
-import { byteStep, character, textValue } from "./words.js";
+import { byteStep, character, textValue, template } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 import { rustTightest } from "../tree/operator.js";
@@ -161,7 +161,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Remap>(row)) {
         remap(out, tree, row);
     } else if (is<Extract>(row) || is<Matches>(row)) {
-        selection(out, tree, id, row);
+        new ArmPrinter(expression).selection(out, tree, id, row);
     } else if (is<Optional | Payload>(row)) {
         shape(out, tree, id, row);
     } else if (is<Filled>(row)) {
@@ -177,7 +177,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) {
         place(out, tree, row);
     } else if (is<Template>(row)) {
-        template(out, tree, row);
+        template(out, tree, row, expression);
     } else if (is<TextValue>(row)) {
         textValue(out, row);
     } else if (is<PendingPart>(row)) {
@@ -185,7 +185,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Variable>(row)) {
         variable(out, tree, row);
     } else if (is<Cloned>(row)) {
-        out.text("core::clone::Clone::clone(&");
+        out.path("core::clone::Clone::clone");
+        out.text("(&");
         expression(out, tree, row.value);
         out.text(")");
     } else if (is<Negated>(row)) {
@@ -377,6 +378,10 @@ function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
 }
 function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
     if (is<Address>(row)) {
+        const place = tree.expressionAt(row.place);
+        if (!row.mutable && is<Load>(place) && place.safe && is<Payload>(tree.expressions.at(row.place))) {
+            return expression(out, tree, place.pointer);
+        }
         if (new ArmPrinter(expression).reach(out, tree, row.place, row.mutable)) {
             return;
         }
@@ -392,7 +397,8 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         out.text(" as usize]");
     } else {
         if (row.fixed && row.elements.count === 0) {
-            return out.text("tsonic_runtime::Empty::new()");
+            out.path("tsonic_runtime::Empty::new");
+            return out.text("()");
         }
         out.text(row.fixed ? "[" : "vec![");
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
@@ -431,13 +437,15 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         out.text(row.name);
         return;
     }
-    out.text(row.name);
+    out.path(row.name);
     if (row.fields.count === 0) {
         return out.text(row.identity ? " { empty: 0 }" : "");
     }
     out.text(" { ");
     if (row.identity) {
-        out.text("ts0_stride: [core::mem::MaybeUninit::uninit(); _], ");
+        out.text("ts0_stride: [");
+        out.path("core::mem::MaybeUninit::uninit");
+        out.text("(); _], ");
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         if (i !== 0) {
@@ -474,7 +482,11 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
         const change = tree.initializers.at(tree.initializers.item(row.changes, i));
         // Each change displaces a zero exactly once. Rust cannot
         // evaluate even the drop of None::<Text> in a static.
-        out.text("; let _ = core::mem::ManuallyDrop::new(core::mem::replace(&mut array[");
+        out.text("; let _ = ");
+        out.path("core::mem::ManuallyDrop::new");
+        out.text("(");
+        out.path("core::mem::replace");
+        out.text("(&mut array[");
         out.text(change.name);
         out.text("], ");
         expression(out, tree, change.value);
@@ -490,7 +502,8 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
         out.text(row.target.path);
         return;
     }
-    out.text("tsonic_runtime::native(move || ");
+    out.path("tsonic_runtime::native");
+    out.text("(move || ");
     if (access === "borrow") {
         out.text("&");
     }
@@ -509,19 +522,30 @@ function invokeJob(out: mut<Writer>, form: ArrowForm): void {
         return out.text(form.plain ? "job.call(); Ok(())" : "job.call()");
     }
     out.text(form.plain ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
-    out.text("tsonic_runtime::remember(&mut outcome, tsonic_runtime::TryRelease::try_release(job)); outcome ");
+    out.path("tsonic_runtime::remember");
+    out.text("(&mut outcome, ");
+    out.path("tsonic_runtime::TryRelease::try_release");
+    out.text("(job)); outcome ");
 }
 
 // The native closure and the rejecting caller compete for one transfer.
 // Neither invocation nor release may run under the handoff lock.
 function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): void {
-    out.text("{ let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(");
+    out.text("{ let slot = ");
+    out.path("std::sync::Arc::new");
+    out.text("(");
+    out.path("std::sync::Mutex::new");
+    out.text("(Some(");
     expression(out, tree, tree.expressions.item(row.inputs, 0));
     if (form.mixed) {
         out.text(".into_independent()");
     }
-    out.text("))); let worker = std::sync::Arc::clone(&slot); ");
-    out.text("match tsonic_runtime::native(move || ");
+    out.text("))); let worker = ");
+    out.path("std::sync::Arc::clone");
+    out.text("(&slot); ");
+    out.text("match ");
+    out.path("tsonic_runtime::native");
+    out.text("(move || ");
     nativePath(out, tree, row);
     out.text(!form.mixed && !form.consumes && form.exclusive ? "(move || { let mut job = " : "(move || { let job = ");
     out.text("worker.lock().unwrap().take().unwrap(); ");
@@ -532,7 +556,12 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): v
     }
     out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
-    out.text(form.mixed ? "job(false)?;" : "tsonic_runtime::TryRelease::try_release(job)?;");
+    if (form.mixed) {
+        out.text("job(false)?;");
+    } else {
+        out.path("tsonic_runtime::TryRelease::try_release");
+        out.text("(job)?;");
+    }
     out.text(" Err(error) } } }");
 }
 
@@ -546,7 +575,8 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         if (row.target.access !== "call") {
             return nativeMember(out, tree, row);
         }
-        out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
+        out.path("tsonic_runtime::native");
+        out.text(row.inputs.count === 0 ? "(|| " : "(move || ");
         if (row.premise === null) {
             nativePath(out, tree, row);
         } else if (row.inputs.count === 0) {
@@ -556,7 +586,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             out.text("match ");
         }
     } else if (is<Builtin>(row)) {
-        out.text(row.path);
+        out.path(row.path);
     } else {
         routinePath(out, row.item);
     }
@@ -585,43 +615,6 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.text("?");
     }
 }
-function selection(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Matches | Extract): void {
-    if (is<Matches>(row)) {
-        const tags = row.tags;
-        if (is<boolean>(tags)) {
-            const operand = tree.expressionAt(row.value);
-            if (is<Optional>(operand) && operand.value === null) {
-                return out.text(tags ? "true" : "false");
-            }
-            out.text("{ let _ = &");
-            expression(out, tree, row.value);
-            out.text(tags ? "; true }" : "; false }");
-            return;
-        }
-        out.text("matches!(");
-        expression(out, tree, row.value);
-        out.text(", ");
-        for (let i: uint32 = 0; i < tags.count; i += 1) {
-            if (i !== 0) {
-                out.text(" | ");
-            }
-            pattern(out, tree.tags.at(tree.tags.item(tags, i)), false);
-        }
-        out.text(")");
-        return;
-    }
-    if (!row.consume) {
-        return new ArmPrinter(expression).place(out, tree, id);
-    }
-    out.text(row.boxed ? "(match " : "match ");
-    expression(out, tree, row.value);
-    out.text(" { ");
-    pattern(out, row.tag, true);
-    out.text(" => payload, _ => unreachable!() }");
-    if (row.boxed) {
-        out.text(").into_inner()");
-    }
-}
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     const input = tree.expressionAt(row.value);
     if (row.reference && is<Load>(input) && input.safe) {
@@ -643,7 +636,8 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
             if (action === "clone" || action === "read") {
                 out.text("(*payload).clone()");
             } else if (action === "rebox") {
-                out.text("tsonic_runtime::Block::new((*payload).clone())");
+                out.path("tsonic_runtime::Block::new");
+                out.text("((*payload).clone())");
             } else if (action === "object" || action === "block") {
                 out.text("&**payload");
             } else if (action === "address") {
@@ -651,13 +645,13 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
             } else if (action === "scalar") {
                 out.text("*payload");
             } else {
-                out.text(action);
+                out.path(action);
                 out.text("::Object(&**payload)");
             }
             out.text("; ");
         }
         if (mapping.source.path === "" && mapping.target.path !== "") {
-            out.text(mapping.target.path);
+            out.path(mapping.target.path);
         } else {
             pattern(out, mapping.target, true);
         }
@@ -673,7 +667,7 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
 }
 // The environment moves exactly once, into the invocation or into its checked end.
 function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
-    out.text(row.alias);
+    out.path(row.alias);
     out.text("::Independent({ ");
     if (capture !== null) {
         out.text("let environment = ");
@@ -682,7 +676,7 @@ function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: 
     }
     out.text("Box::new(move |invoke| if invoke { ");
     openCall(out, row.effect);
-    out.text(row.path);
+    out.path(row.path);
     out.text(capture === null ? "()" : "(environment)");
     closeCall(out, row.effect, null);
     out.text(
@@ -721,10 +715,10 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
             out.text("; ");
         }
         out.text("move || ");
-        out.text(row.path);
+        out.path(row.path);
         return out.text(capture === null ? "()" : "(&environment) }");
     }
-    out.text(row.alias);
+    out.path(row.alias);
     if (capture === null) {
         out.text("::Plain(");
         functionItem(out, row);
@@ -782,13 +776,23 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         if (name.mixed) {
             out.text("{ let job = ");
             expression(out, tree, row.value);
-            out.text(".into_independent(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
+            out.text(".into_independent(); let owner = ");
+            out.path("tsonic_runtime::Owned::new");
+            out.text("(");
+            out.path("core::cell::Cell::new");
+            out.text("(Some(job)), ");
             out.text("|slot| match slot.into_inner() { Some(job) => job(false), None => Ok(()) }); ");
             return out.text("Box::new(move || owner.get().take().unwrap()(true)) }");
         }
-        out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
+        out.text("{ let owner = ");
+        out.path("tsonic_runtime::Owned::new");
+        out.text("(");
+        out.path("core::cell::Cell::new");
+        out.text("(Some(");
         expression(out, tree, row.value);
-        out.text(")), |slot| tsonic_runtime::TryRelease::try_release(slot.into_inner())); ");
+        out.text(")), |slot| ");
+        out.path("tsonic_runtime::TryRelease::try_release");
+        out.text("(slot.into_inner())); ");
         out.text(!name.consumes && name.exclusive ? "Box::new(move || { let mut " : "Box::new(move || { let ");
         out.text("job = owner.get().take().unwrap(); ");
         invokeJob(out, name);
@@ -803,14 +807,15 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     }
     addressStart(out, name);
     if (name === "empty-array") {
-        out.text("tsonic_runtime::Empty::from");
+        out.path("tsonic_runtime::Empty::from");
     }
     if (name === "ref-string") {
         out.text("&");
     }
     const copy = name === "copy-str" || name === "copy-string" || name === "from-string" || name === "cow-str";
     if (copy) {
-        out.text("tsonic_runtime::Text::from(");
+        out.path("tsonic_runtime::Text::from");
+        out.text("(");
     }
     if (name === "copy") {
         out.text("*");
@@ -828,7 +833,9 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     } else if (name === "option-read") {
         out.text(".as_ref()");
     } else if (name === "option-block") {
-        out.text(".map(tsonic_runtime::Block::new)");
+        out.text(".map(");
+        out.path("tsonic_runtime::Block::new");
+        out.text(")");
     } else if (name === "option(copy)") {
         out.text(".copied()");
     } else if (name === "str") {
@@ -848,18 +855,22 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
     if (row.action === "retain") {
         if (!propagate && row.fallibleProducer) {
             printExpression(out, tree, row.value, false);
-            out.text(".map(|task| crate::tsonic_driver::retain(task, ");
+            out.text(".map(|task| ");
+            out.path("crate::tsonic_driver::retain");
+            out.text("(task, ");
             out.executor();
             return out.text("))");
         }
-        out.text("crate::tsonic_driver::retain(");
+        out.path("crate::tsonic_driver::retain");
+        out.text("(");
         expression(out, tree, row.value);
         out.text(", ");
         out.executor();
         return out.text(")");
     }
     if (row.action === "detach") {
-        out.text("crate::tsonic_driver::detach(");
+        out.path("crate::tsonic_driver::detach");
+        out.text("(");
         expression(out, tree, row.value);
         out.text(", ");
         out.executor();
@@ -879,7 +890,9 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
         }
         out.text("), |");
         out.text(name);
-        out.text("| tsonic_runtime::task::Delivery::from((|| Ok(");
+        out.text("| ");
+        out.path("tsonic_runtime::task::Delivery::from");
+        out.text("((|| Ok(");
     } else if (row.action === "start") {
         beginTask(out, false);
     }
@@ -910,38 +923,6 @@ function shape(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Optional |
     } else if (is<Payload>(row)) {
         new ArmPrinter(expression).place(out, tree, id);
     }
-}
-function template(out: mut<Writer>, tree: Tree, row: Template): void {
-    // A tuple fixes evaluation order before either sizing or formatting.
-    out.text("{ let ts0_parts = (");
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
-        expression(out, tree, part.value);
-        out.text(",");
-    }
-    out.text("); let mut ts0_text = String::with_capacity(0usize");
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
-        out.text(".checked_add(");
-        if (part.bound === 0) {
-            out.text("ts0_parts.");
-            out.text(decimal(i));
-            out.text(".as_str().len()");
-        } else {
-            out.text(decimal(part.bound));
-        }
-        out.text(").unwrap_or_else(|| std::process::abort())");
-    }
-    out.text('); core::fmt::Write::write_fmt(&mut ts0_text, format_args!("');
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        out.text("{}");
-    }
-    out.text('"');
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        out.text(", ts0_parts.");
-        out.text(decimal(i));
-    }
-    out.text(")).unwrap(); tsonic_runtime::Text::from(ts0_text) }");
 }
 function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
     if (is<Tuple>(row)) {
@@ -988,7 +969,8 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     out.text(binding(tree, row.local));
     out.text(" = ");
     if (row.held) {
-        out.text(row.endExecutor ? "tsonic_runtime::OwnedWith::new(" : "tsonic_runtime::function::Held::new(");
+        out.path(row.endExecutor ? "tsonic_runtime::OwnedWith::new" : "tsonic_runtime::function::Held::new");
+        out.text("(");
     }
     expression(out, tree, row.source);
     if (row.endExecutor) {
@@ -1015,7 +997,9 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     if (row.suppliedExecutor) {
         out.text(": &_");
     }
-    out.text("| -> Result<_, tsonic_runtime::Failure> { ");
+    out.text("| -> Result<_, ");
+    out.path("tsonic_runtime::Failure");
+    out.text("> { ");
     if (row.retainExecutor) {
         const name = out.callerName;
         out.text(concat("let ", concat(name, concat(" = &", concat(name, "; ")))));

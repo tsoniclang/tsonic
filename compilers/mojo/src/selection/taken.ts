@@ -29,11 +29,11 @@ export class TakenNames {
 
     // The wanted name, or the first one with a number that is free there.
     free(this: mut<TakenNames>, place: uint32, preferred: string): string {
-        const wanted = preferred === "" ? "generated" : preferred;
-        return this.suggested(place, wanted, 1, false);
+        return this.suggested(place, preferred, 1, false);
     }
 
-    suggested(this: mut<TakenNames>, place: uint32, wanted: string, firstSuffix: uint32, multiple: boolean): string {
+    suggested(this: mut<TakenNames>, place: uint32, preferred: string, firstSuffix: uint32, multiple: boolean): string {
+        const wanted = preferred === "" ? "generated" : preferred;
         if (!multiple && this.take(place, wanted)) {
             return wanted;
         }
@@ -63,8 +63,9 @@ export class Stems {
     }
 
     request(this: mut<Stems>, place: uint32, plain: string, expanded: string): void {
-        if (!this.short.take(place, plain)) {
-            this.shared.take(place, plain);
+        const preferred = plain === "" ? expanded : plain;
+        if (!this.short.take(place, preferred)) {
+            this.shared.take(place, preferred);
         }
         if (!this.long.take(place, expanded)) {
             this.repeated.take(place, expanded);
@@ -72,8 +73,9 @@ export class Stems {
     }
 
     choose(names: mut<TakenNames>, place: uint32, plain: string, expanded: string): string {
-        if (!this.shared.has(place, plain)) {
-            return names.suggested(place, plain, 2, false);
+        const preferred = plain === "" ? expanded : plain;
+        if (!this.shared.has(place, preferred)) {
+            return names.suggested(place, preferred, 2, false);
         }
         return names.suggested(place, expanded, 1, this.repeated.has(place, expanded));
     }

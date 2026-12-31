@@ -1,3 +1,4 @@
+import type { Suggestion } from "@program/targets/selection/suggestions";
 /** [lld] Use the checked binding name on a declaration and shared suggestion and first suffix on a save. An additional native save without a shared expression takes the name of its function in the native operation. Reuse a direct reference when neither storage nor separate evaluation is required. */
 /** [lld]
  * Owns: The native routine, current block and named joins under construction.
@@ -191,6 +192,10 @@ export class Frame {
         design();
     }
     /** [lld] Allocate a unique output name once per binding. */
+    /** [lld] Store shared suggestions as Mojo names. Their order is preserved for allocation in the final scope. */
+    proposed(this: mut<Frame>, names: Suggestion): Id<Binding> {
+        design();
+    }
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
         design();
     }
@@ -248,6 +253,10 @@ export class Frame {
         design();
     }
 
+    /** [lld] Native identity at this offset of the current open block, for source attachment. */
+    writtenId(position: uint32): Id<Statement> {
+        design();
+    }
     written(): uint32 {
         design();
     }

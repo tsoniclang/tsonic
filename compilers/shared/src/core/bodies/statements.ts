@@ -299,11 +299,13 @@ export class Choose<U> {
 }
 
 export class LoopControl implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly body: StatementRef;
     readonly onContinue: Point;
     readonly onBreak: Point;
 
-    constructor(body: StatementRef, onContinue: Point, onBreak: Point) {
+    constructor(body: StatementRef, onContinue: Point, onBreak: Point, label: string | null) {
+        this.label = label;
         this.body = body;
         this.onContinue = onContinue;
         this.onBreak = onBreak;
@@ -321,6 +323,7 @@ export class LoopTest implements ImplicitlyCopyable {
 }
 
 export class Loop<U> {
+    readonly label: string | null;
     readonly initial: StatementRef | null;
     readonly test: origins<U | null, test>;
     readonly exhausted: Point | null;
@@ -337,6 +340,7 @@ export class Loop<U> {
         control: LoopControl,
         step: StatementRef | null,
     ) {
+        this.label = control.label;
         this.initial = initial;
         this.test = move(test);
         this.exhausted = controlTest.exhausted;
@@ -393,6 +397,7 @@ export class TraversalBounds<D extends ImplicitlyCopyable> implements Implicitly
 }
 
 export class Traversal<U, W, D extends ImplicitlyCopyable> {
+    readonly label: string | null;
     readonly source: origins<U, source>;
     readonly protocol: origins<Protocol<U>, protocol>;
     readonly request: Point;
@@ -412,6 +417,7 @@ export class Traversal<U, W, D extends ImplicitlyCopyable> {
         bounds: TraversalBounds<D>,
         close: owned<U | null>,
     ) {
+        this.label = bounds.control.label;
         this.source = move(source);
         this.protocol = move(protocol);
         this.request = bounds.request;

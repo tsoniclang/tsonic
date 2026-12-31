@@ -1,3 +1,5 @@
+import type { Fault } from "@types/domains/operators";
+import { fromOrigin } from "../frame/bindings.js";
 import type { Selection } from "@program/targets/control/select";
 import { explicitWork, nativeStep } from "../cleanup/groups.js";
 import {
@@ -7,6 +9,7 @@ import {
     decision,
     delivery,
     knownDecision,
+    enclosed,
     load,
     consumed,
     protectedOperation,
@@ -30,6 +33,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
 import {
+    BoundCheck,
     CopyValue,
     Deref,
     Lend,
@@ -108,7 +112,8 @@ import { buildView } from "../values/view.js";
 import { handoff, holdInputs, invoke, passInputs } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, directObject, installField } from "./construction.js";
-import { checkReads } from "./bounds.js";
+import { replaceable } from "../../layout/model/shape.js";
+import { checkReads, omitted } from "./bounds.js";
 import { inputAt, original, passing } from "./inputs.js";
 import {
     establish,
@@ -264,7 +269,8 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     return new Stored(frame.link.constant(source.program, root), null);
 }
 
-export function writeProjection(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Projection<Use>): Stored {
+export function writeProjection(frame: mut<Frame>, source: Source, use: Use, node: Projection<Use>): Stored {
+    const id = use.expression;
     let value = writeValue(frame, source, node.base);
     const type = source.body.expression(node.base.expression).type;
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
@@ -290,12 +296,22 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<ArmValue>(part)) {
         if (source.layout.shapes.encloses(type, part.type)) {
             const nullable = source.layout.shapes.nullable(part.type);
-            const input = nullable ? frame.keep(value, null) : value;
+            const input = nullable ? frame.saved(value, source.body.expression(node.base.expression)) : value;
             value = untagged(frame.link.tree, input, nullable);
         }
     } else if (is<Element<Use>>(part)) {
-        value = frame.keep(value, null);
-        const given = writeUse(frame, source, part.selector);
+        value = frame.saved(value, source.body.expression(node.base.expression));
+        const event = eventAt(source.body, part.bounds);
+        const check: borrow<Fault | BoundCheck | null> = event.check;
+        const reading =
+            is<Lend>(use.access) &&
+            use.mode.read() &&
+            !replaceable(source.program.types, source.body.expression(id).type, use.mode.local());
+        const direct =
+            (is<CopyValue>(use.access) || reading || takes(frame, use, takesOriginal)) &&
+            (check === null || (is<BoundCheck>(check) && omitted(source, check))) &&
+            quiet(frame, source, part.bounds);
+        const given = direct ? writeWhole(frame, source, part.selector) : writeUse(frame, source, part.selector);
         let index = load(frame, given);
         bounds(frame, source, part.bounds, value);
         const shape = source.layout.shapes.at(type);
@@ -315,7 +331,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     const type = source.body.expression(node.value.expression).type;
     const raw = writeUse(frame, source, node.value);
     const input = testInput(frame, source, node.value, raw);
-    const value = frame.keep(input.value, null);
+    const value = frame.saved(input.value, source.body.expression(node.value.expression));
     const union = is<UnionShape>(source.layout.shapes.at(type));
     let result: ExpressionId | null = null;
     // A generic test can name a type excluded from the closed view. Only
@@ -360,7 +376,7 @@ export function writeCast(
             result = new Stored(convert(frame, numeric, input.value, null), null);
         } else {
             const outside = explicitWork(frame, source, check, failed);
-            const raw = outside ? frame.keep(input.value, null) : input.value;
+            const raw = outside ? frame.saved(input.value, source.body.expression(node.value.expression)) : input.value;
             frame.enter();
             const value = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
             result = protectedOperation(frame, source, check, new Stored(value, null), false);
@@ -405,14 +421,16 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         if (right === null) {
             value = single(frame, operation.operation, left.value);
         } else {
-            const args = pair(frame, source, left.value, right);
+            const args = pair(frame, source, left.value, operation.left, right);
             const check = eventAt(source.body, operation.compute);
             if (!check.reachable || check.check === null) {
                 value = arithmetic(frame, operation.operation, args.at(0), args.at(1), null);
             } else {
                 const outside = explicitWork(frame, source, check, failed);
-                const a = outside ? frame.keep(args.at(0), null) : args.at(0);
-                const b = outside ? frame.keep(args.at(1), null) : args.at(1);
+                const a = outside
+                    ? frame.saved(args.at(0), source.body.expression(operation.left.expression))
+                    : args.at(0);
+                const b = outside ? frame.saved(args.at(1), source.body.expression(right.expression)) : args.at(1);
                 frame.enter();
                 const site = new FaultSite(operation.operation.operator.label, check.site);
                 const raw = arithmetic(frame, operation.operation, a, b, site);
@@ -421,7 +439,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         }
         height += 1;
         if (height === 100) {
-            value = frame.keep(value, null);
+            value = frame.saved(value, row);
             height = 0;
         }
         left = completedValue(frame, source, operation.compute, new Stored(value, null));
@@ -445,7 +463,7 @@ export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef
 
 export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): Stored {
     const left = writeWhole(frame, source, node.left);
-    const args = pair(frame, source, left.value, node.right);
+    const args = pair(frame, source, left.value, node.left, node.right);
     return new Stored(binary(frame.link.tree, relation(node.relation), args.at(0), args.at(1)), null);
 }
 
@@ -490,7 +508,9 @@ export function writeConditional(
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
     }
-    const result = temporary(frame, yes.key !== null || no.key !== null);
+    const origin = source.body.expression(id);
+    const named = fromOrigin(frame.link, null, origin.names);
+    const result = temporary(frame, yes.key !== null || no.key !== null, named);
     assign(frame, first, result, yes);
     assign(frame, second, result, no);
     const a = frame.link.tree.block(first);
@@ -551,12 +571,13 @@ export function installGroup(
 export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node: Construct<Use>): Stored {
     const type = source.body.expression(use.expression).type;
     const shape = source.layout.shapes.at(type);
-    if (
-        is<ListShape>(shape) &&
-        !shape.packed &&
-        same(source.layout, shape.element) &&
-        directList(frame, source, node, shape.element)
-    ) {
+    let element: TypeId | null = null;
+    if (is<ListShape>(shape) && !shape.packed) {
+        element = shape.element;
+    } else if (is<ArrayShape>(shape) && !shape.packed && !shape.half && rowCount(node.parts) === shape.length) {
+        element = shape.element;
+    }
+    if (element !== null && same(source.layout, element) && directList(frame, source, node, element)) {
         return literalList(frame, source, node);
     }
     if (directObject(frame, source, node, type)) {
@@ -686,7 +707,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     }
     const type = source.program.types.argument(source.body.expression(node.task.expression).type, 0);
     let inputs = new IdList<Expression>();
-    inputs.append(frame.keep(task.value, "task"));
+    inputs.append(frame.saved(task.value, source.body.expression(node.task.expression)));
     inputs.append(releaser(frame.link, source.program, source.layout, type));
     inputs.append(frame.link.driverFunction(source.program, source.layout.selection.facts.driver.frame));
     inputs.append(frame.executorValue());
@@ -700,7 +721,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     frame.effect(admit);
     const body = frame.leave();
     const attempt = frame.link.tree.block(body);
-    const error = frame.link.tree.bindings.add(new Binding("error"));
+    const error = frame.link.tree.bindings.add(new Binding("error", 1));
     frame.enter();
     const reporter = reference(frame.link.tree, notify);
     const failure = reference(frame.link.tree, error);
@@ -714,6 +735,16 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 }
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
+    const waiting: borrow<Suspension> = node.waiting;
+    const at = eventAt(source.body, waiting.point);
+    const pending = at.reachable && !samePoint(waiting.pending, waiting.point);
+    if (
+        !enclosed(frame, source, at) &&
+        quiet(frame, source, node.task.handoff) &&
+        (!pending || quiet(frame, source, waiting.pending))
+    ) {
+        frame.direct.insert(node.task.expression.position, 0, takesValue);
+    }
     const operand = transferUse(frame, source, node.task);
     const task = completedValue(frame, source, node.task.handoff, operand);
     const driver = source.layout.selection.facts.driver;
@@ -734,9 +765,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         }
     }
     const promise = native ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
-    const waiting: borrow<Suspension> = node.waiting;
-    const at = eventAt(source.body, waiting.point);
-    if (at.reachable && !samePoint(waiting.pending, waiting.point)) {
+    if (pending) {
         complete(frame, source, waiting.pending);
     }
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
@@ -761,7 +790,7 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
         if (is<SelectOnly>(kind.base.access) && (is<CopyValue>(use.access) || takes(frame, use, takesOriginal))) {
             frame.direct.insert(kind.base.expression.position, 0, takesOriginal);
         }
-        return writeProjection(frame, source, id, kind);
+        return writeProjection(frame, source, use, kind);
     }
     if (is<TypeTest<Use>>(kind)) {
         return writeTypeTest(frame, source, id, kind);
@@ -814,12 +843,13 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
     throw new Error("Unknown selected expression");
 }
 
-function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use): IdList<Expression> {
+function pair(frame: mut<Frame>, source: Source, left: ExpressionId, input: Use, right: Use): IdList<Expression> {
     frame.enter();
     const value = writeWhole(frame, source, right);
     const statements = frame.leave();
     let pair = new IdList<Expression>();
-    pair.append(statements.count() === 0 ? left : frame.keep(left, null));
+    const inline = statements.count() === 0 || (frame.link.tree.inert(left) && frame.link.tree.checksOnly(statements));
+    pair.append(inline ? left : frame.saved(left, source.body.expression(input.expression)));
     for (let i: uint32 = 0; i < statements.count(); i += 1) {
         frame.include(statements.at(i));
     }
@@ -863,7 +893,9 @@ function shortcut(
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
         return new Stored(binary(frame.link.tree, op, initial.value, alternative.value), null);
     }
-    const result = temporary(frame, initial.key !== null);
+    const origin = source.body.expression(left.expression);
+    const named = fromOrigin(frame.link, null, origin.names);
+    const result = temporary(frame, initial.key !== null, named);
     let before = new IdList<Statement>();
     assign(frame, before, result, initial);
     for (let i: uint32 = 0; i < before.count(); i += 1) {
@@ -895,7 +927,7 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
             const value = writeUse(frame, source, part.source);
             items.append(frame.link.tree.addExpression(new Spread(value.value)));
         } else if (!is<FieldGroup<Use>>(part)) {
-            items.append(writeUse(frame, source, part.value).value);
+            items.append(writeWhole(frame, source, part.value).value);
         }
     }
     return new Stored(list(frame.link.tree, items), null);

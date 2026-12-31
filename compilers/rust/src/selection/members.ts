@@ -63,7 +63,7 @@ export function structNames(program: Program, selected: Selected | null, modules
             const type = new Id<TypeRow>(i);
             const nominal = program.classLayout(type);
             if (nominal !== null) {
-                names.add(type, "tsonic_types", words.claim("tsonic_types", nominal.name));
+                names.add(type, "tsonic_types", nominal.name, words.claim("tsonic_types", nominal.name));
             }
         }
         return move(names);
@@ -96,7 +96,7 @@ export function structNames(program: Program, selected: Selected | null, modules
             if (pass === 0) {
                 reserveType(words, scope, name);
             } else {
-                names.add(type, scope, words.claim(scope, name));
+                names.add(type, scope, name, words.claim(scope, name));
             }
         }
     }

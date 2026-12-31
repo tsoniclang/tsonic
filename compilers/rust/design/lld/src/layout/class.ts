@@ -14,7 +14,12 @@ export class StructNames {
         design();
     }
 
-    add(this: mut<StructNames>, type: TypeId, module: string, word: string): void {
+    add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
+        design();
+    }
+
+    /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */
+    source(type: TypeId): string {
         design();
     }
 

@@ -56,9 +56,12 @@ test("the step of a counting loop wraps like every other sum", () => {
     const code = text(output, output.manifest.exports[0].module);
     const heads = code.match(/for \([^\n]+/g);
     assert.equal(heads.length, 6);
-    // The engine removes the reduction where the limit makes it unnecessary.
-    assert.equal(heads.filter(head => head.includes("| 0)")).length, 1);
-    assert.equal(heads.filter(head => head.includes(">>> 0)")).length, 5);
+    // Only an exclusive, unit-step private counter cannot overflow at the step.
+    assert.match(heads[0], /i < n; i\+\+\)/);
+    assert.match(heads[1], /i < n; i\+\+\)/);
+    for (const head of heads.slice(2)) {
+        assert.match(head, />>> 0\)/);
+    }
     exercise(
         output,
         `

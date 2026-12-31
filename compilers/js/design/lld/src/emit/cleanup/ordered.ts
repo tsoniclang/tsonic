@@ -5,7 +5,7 @@ import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Ordered, OrderedStart } from "@program/targets/control/cleanup";
+import type { Cleanup, Ordered, OrderedStart } from "@program/targets/control/cleanup";
 
 /** [lld] Write the suffix from start.index up to the exclusive native limit. Honor sampled conditions and before changes. Use nested finalizers to run remaining ends on failure and follow onFailure only after the suffix. */
 export function writeOrdered(
@@ -23,7 +23,12 @@ export function nativeLimits(source: Source): Uint32Vector {
     design();
 }
 
-/** [lld] Whether the native loop over this source ends it. Its region has this one end, no explicit work follows it on any way out, and the end cannot fail. A flag of the end is the state that the native iterator has anyway. An end that can fail stays explicit, because a native loop keeps the failure of its body. */
+/** [lld] For a regionless source require every nonempty entry in this scope to name only this binding's infallible final end without guards or successor work. */
+function terminalEnd(cleanup: Cleanup, scope: ScopeRef, owner: BindingRef): boolean {
+    design();
+}
+
+/** [lld] Whether the native loop over this source ends it. Its ordered region has this one end or every nonempty entry of the regionless scope is a single unguarded terminal end of this binding, no explicit work follows it on any way out, and the end cannot fail. A flag of the end is the state that the native iterator has anyway. An end that can fail stays explicit, because a native loop keeps the failure of its body. */
 export function closedByLoop(frame: Frame, source: Source, owner: BindingRef): boolean {
     design();
 }

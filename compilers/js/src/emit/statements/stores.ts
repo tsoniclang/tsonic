@@ -1,10 +1,12 @@
-import { signalReplacement as replacement } from "@program/targets/control/bodies";
+import { type ExpressionKind, Interpolate, Read } from "@core/bodies/expressions";
+import { rowAt, rowCount } from "@platform/list";
+import { signalReplacement as replacement, type Invocation } from "@program/targets/control/bodies";
 import { explicitWork, nativeStep } from "../cleanup/groups.js";
-import { writeSignal, complete } from "../cleanup/entries.js";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { writeSignal, complete, quiet } from "../cleanup/entries.js";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { Store, type Update } from "@core/bodies/statements";
-import type { Point } from "@core/bodies/structure";
-import type { Use } from "@program/targets/control/events";
+import { BindingRef, type Point } from "@core/bodies/structure";
+import type { Suspension, Use } from "@program/targets/control/events";
 import type { Block } from "../../tree/block.js";
 import { ListShape } from "../../layout/model/shape.js";
 import { runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
@@ -20,6 +22,33 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Address, Stored } from "../frame/address.js";
 import { content, held } from "../values/place.js";
+
+// The join consumes the old text first. An intervening prefix in another
+// part will save that first argument by the ordinary argument rule.
+export function directPrevious(frame: Frame, source: Source, node: Store<Use>): boolean {
+    const previous = node.previous;
+    if (
+        previous === null ||
+        node.condition !== null ||
+        !frame.homes.unnamed(previous.saved) ||
+        !quiet(frame, source, previous.old)
+    ) {
+        return false;
+    }
+    const parts: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(
+        node.value.expression,
+    ).kind;
+    if (!is<Interpolate<Use>>(parts) || rowCount(parts.parts) === 0) {
+        return false;
+    }
+    const first = rowAt(parts.parts, 0);
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(first.expression).kind;
+    if (!is<Read>(read) || (read.acquire !== null && !quiet(frame, source, read.acquire))) {
+        return false;
+    }
+    const root = read.root;
+    return is<BindingRef>(root) && root.position === previous.saved.position;
+}
 
 export function replace(
     frame: mut<Frame>,

@@ -71,14 +71,17 @@ export function nativeError(out: mut<Writer>, row: NativeResult): void {
             ioConstructor(out);
             out.text("(");
         } else {
-            out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
+            out.text(".map_err(|error| ");
+            out.path("tsonic_runtime::fault::from_native");
+            out.text("(");
         }
         if (row.error === "display" || row.error === "io") {
             out.text("error");
         } else if (row.error === "debug") {
             out.text('format_args!("{:?}", error)');
         } else {
-            out.text("std::any::type_name_of_val(&error)");
+            out.path("std::any::type_name_of_val");
+            out.text("(&error)");
         }
         out.text(", ");
         quote(out, row.site);
@@ -91,7 +94,9 @@ export function nativeError(out: mut<Writer>, row: NativeResult): void {
 // iterator and protects its destruction even on exhaustion or failed next.
 function cursorStart(out: mut<Writer>): void {
     out.text("{ struct Steps<F>(Option<F>); ");
-    out.text("impl<F> Drop for Steps<F> { fn drop(&mut self) { tsonic_runtime::native(|| drop(self.0.take())) } } ");
+    out.text("impl<F> Drop for Steps<F> { fn drop(&mut self) { ");
+    out.path("tsonic_runtime::native");
+    out.text("(|| drop(self.0.take())) } } ");
     out.text(
         "impl<T, F: FnMut(bool) -> Result<Option<T>, tsonic_runtime::Failure>> tsonic_runtime::sequence::Cursor<T> for Steps<F> { ",
     );

@@ -6,12 +6,12 @@ import { loadCompiler as loadSeed } from "@tsonic/host/build";
 import { compilerIndex, loadCompiler } from "../../build/load-compiler.mjs";
 import { startText } from "../../build/first-command.mjs";
 
-const main = { module: "module0.mjs", name: "main", parameters: [], result: "Direct" };
+const main = { module: "project/main.mjs", name: "main", parameters: [], result: "Direct" };
 const helper = { ...main, name: "helper", parameters: ["Location", "Direct"] };
 
 test("all four launchers require one zero-input Direct main and checked siblings", () => {
     for (const folder of [".", "./compiler", "./second"]) {
-        assert.ok(startText([helper, main], folder).includes('await import("' + folder + '/module0.mjs")'));
+        assert.ok(startText([helper, main], folder).includes('await import("' + folder + '/project/main.mjs")'));
     }
     for (const entries of [
         [],
@@ -21,9 +21,9 @@ test("all four launchers require one zero-input Direct main and checked siblings
         [{ ...main, parameters: ["Direct"] }],
         [{ ...main, parameters: ["Location"] }],
         [{ ...main, result: "Location" }],
-        [{ ...main, module: 'module0.mjs");' }],
-        [{ ...main, module: "../module2.mjs" }],
-        [{ ...main, module: ["module0.mjs"] }],
+        [{ ...main, module: 'project/main.mjs");' }],
+        [{ ...main, module: "../other.mjs" }],
+        [{ ...main, module: ["project/main.mjs"] }],
         [main, { ...helper, name: "then" }],
         [main, { ...helper, name: "a.b" }],
         [main, { ...helper, parameters: ["Direct", "Location"] }],
@@ -47,6 +47,7 @@ test("the seed and new compiler validate every row before loading and check call
     }
     await manifest([main, helper]);
     await assert.rejects(loadSeed(dir), /convention/);
+    await mkdir(join(dir, "project"));
     await writeFile(join(dir, main.module), "export const main = 1;");
     for (const name of ["main", "absent"]) {
         await manifest([{ ...main, name }]);

@@ -46,12 +46,11 @@ async function compareInstalled(first) {
             .replace(/^\/\/# sourceMappingURL=.*\n/m, "")
             .replace(/^(import .* from) "(?:\.\.\/.*|\.\/platform\.mjs)";$/gm, '$1 "native";')
             .replace(/\btag(: | === )\d+/g, "tag$1n");
-    const modules = [...first.keys()].sort().filter(path => /^module\d+\.mjs$/.test(path)),
+    const source = path => path.includes("/") && path.endsWith(".mjs") && !/^(runtime|platform)\//.test(path);
+    const modules = [...first.keys()].sort().filter(source),
         installed = await treeOf("dist/compiler");
-    assert.deepEqual(
-        Object.keys(installed).filter(path => /^module\d+\.mjs$/.test(path)),
-        modules,
-    );
+    assert.ok(modules.length > 0);
+    assert.deepEqual(Object.keys(installed).filter(source).sort(), modules);
     assert.deepEqual(
         modules.filter(path => plain(installed[path]) !== plain(first.get(path).toString())),
         [],

@@ -12,7 +12,8 @@ import {
 } from "../tree/module.js";
 import type { Tree } from "../tree/tree.js";
 import { Code } from "./code.js";
-import { deprecation, memberName, quote } from "./words.js";
+import { classNote } from "../tree/mark.js";
+import { comments, deprecation, memberName, quote } from "./words.js";
 import type { Writer } from "./writer.js";
 
 // Module names that are no identifiers are written as strings.
@@ -52,7 +53,7 @@ export class PrintedModule {
     }
 }
 
-function printItem(code: mut<Code>, item: ModuleItem, first: boolean, last: boolean): void {
+function printItem(code: mut<Code>, tree: Tree, item: ModuleItem, first: boolean, last: boolean): void {
     code.out.mark(0, null);
     if (is<NamedDeprecation>(item)) {
         return deprecation(code.out, item.name, item.message);
@@ -61,6 +62,7 @@ function printItem(code: mut<Code>, item: ModuleItem, first: boolean, last: bool
         return code.classItem(item);
     }
     if (is<FunctionItem>(item)) {
+        comments(code.out, tree, classNote, item.binding.position, false);
         code.note(item.binding, true);
         if (item.form.waits) {
             code.out.text("async ");
@@ -70,6 +72,7 @@ function printItem(code: mut<Code>, item: ModuleItem, first: boolean, last: bool
         return code.routine(item.routine);
     }
     if (is<ConstantItem>(item)) {
+        code.note(item.binding, true);
         return code.constant(item.binding, item.value);
     }
     if (is<Import>(item)) {
@@ -115,6 +118,7 @@ export function printModule(tree: Tree): PrintedModule {
     for (let position: uint32 = 0; position < count; position += 1) {
         declareItem(code, tree.items.row(position));
     }
+    code.assign(0);
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
         if (position !== 0 && is<FunctionItem | ClassItem>(item)) {
@@ -122,7 +126,7 @@ export function printModule(tree: Tree): PrintedModule {
         }
         const first = !is<Import>(item) || position === 0 || !beside(tree, position - 1, item.specifier);
         const last = !is<Import>(item) || position + 1 === count || !beside(tree, position + 1, item.specifier);
-        printItem(code, item, first, last);
+        printItem(code, tree, item, first, last);
         if (last) {
             code.out.line();
         }

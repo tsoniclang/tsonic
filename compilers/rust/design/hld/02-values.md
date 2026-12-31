@@ -575,3 +575,13 @@ The write count belongs to the emitted place. Count each distinct store
 place once across the mutually exclusive resume arms. A shared store
 printed in two arms still has one place. Never subtract a preceding
 initializer when coalescing those copies.
+
+### Borrowed optional patterns
+
+A test for the presence of one or more immutable local options can bind
+their payloads by reference in the true arm. Combine only tests of the
+already stored local tags. Leave the producing statements and their names
+in evaluation order. A borrowed pattern may shadow the local spelling
+only when every use in that arm is a read of its payload. Keep the whole
+option when it is reassigned, consumed, captured or read as a whole.
+Never speculate a right-hand call, projection, index, failure or cleanup.

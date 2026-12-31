@@ -27,7 +27,7 @@ export function run(count: int32, fail: boolean): int32 {
     assert.match(types, /items\.next_back\(\)/);
     assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
     const module = project.files.find(file => file.path === "app/main.rs");
-    assert.match(module.text, /tsonic_runtime::Release::release\(/);
+    assert.match(module.text, /\bRelease::release\(/);
     runClient(
         project,
         `
@@ -231,7 +231,7 @@ export function run(): void {
             .join("\n");
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
-        assert.match(method[0], /Result<[^]*try_release\([^]*_v\d+\?;/);
+        assert.match(method[0], /Result<[^]*try_release\([^]*\w+\?;/);
         // The saved sequence was never started, so its finally block does not run.
         runClient(project, "fn main() { library::run().unwrap(); }");
     }

@@ -18,8 +18,8 @@ export class TakenNames {
         design();
     }
 
-    /** [lld] Number competing generated names from firstSuffix. Skip names reserved ahead of the allocation. */
-    suggested(this: mut<TakenNames>, place: uint32, wanted: string, firstSuffix: uint32, multiple: boolean): string {
+    /** [lld] An empty proposal uses the generated fallback before reservation. Number competing generated names from firstSuffix. Skip names reserved ahead of the allocation. */
+    suggested(this: mut<TakenNames>, place: uint32, preferred: string, firstSuffix: uint32, multiple: boolean): string {
         design();
     }
 }
@@ -31,6 +31,7 @@ export class Stems {
         design();
     }
 
+    /** [lld] When a declaration has no authored name, its shared expanded name is also its first choice. Count both choices in this scope. */
     request(this: mut<Stems>, place: uint32, plain: string, expanded: string): void {
         design();
     }

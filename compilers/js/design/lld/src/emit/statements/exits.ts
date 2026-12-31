@@ -9,7 +9,7 @@ import type { Stored } from "../frame/address.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Allocate a native label on demand for a loop exit or a loop step. */
+/** [lld] Reserve an identity when a jump first needs the loop exit or step. Complete its spelling at the enclosing header. */
 export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<Label> {
     design();
 }
@@ -35,7 +35,7 @@ export function arrive(
     design();
 }
 
-/** [lld] Read a label already referenced by a jump. A loop never requests one just for its header. */
-export function usedLabel(frame: Frame, id: StatementRef, step: boolean): Id<Label> | null {
+/** [lld] Complete each referenced label exactly once. Keep an unused authored loop label too. A step has no authored spelling. */
+export function usedLabel(frame: mut<Frame>, id: StatementRef, step: boolean, wanted: string | null): Id<Label> | null {
     design();
 }

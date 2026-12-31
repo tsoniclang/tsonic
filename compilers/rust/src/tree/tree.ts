@@ -356,7 +356,7 @@ export class Tree {
         if (name === null) {
             return writes !== 0;
         }
-        if (name === "environment") {
+        if (name === "environment" || name === "argument") {
             return false;
         }
         return (name !== "part" && name !== "field" && name !== "live" && name !== "arm") || writes > 1;

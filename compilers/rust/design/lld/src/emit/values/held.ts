@@ -22,3 +22,8 @@ export function reachPlace(frame: mut<Frame>, page: Source, use: Use, value: Exp
 export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
     design();
 }
+
+/** [lld] Only a direct private numeric local, with no alias or capture, can be read after the right operand instead of using a saved copy. */
+export function stableUpdate(page: Source, use: Use): boolean {
+    design();
+}

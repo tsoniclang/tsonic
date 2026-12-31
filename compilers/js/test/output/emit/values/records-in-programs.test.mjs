@@ -77,7 +77,7 @@ test("the names of objects of JavaScript are ordinary fields", () => {
 test("a part goes directly to its name, and a part without a name is not read", () => {
     const program = installed(contract("records/fields-in-programs/destructuring-parts"), ["sum", "values", "changed"]);
     const text = readFileSync(join(program.cwd, "out", program.manifest.exports[0].module), "utf8");
-    assert.match(text, /const x = \$\d+\.x;/);
+    assert.match(text, /const ([\w$]+) = points\[index\];\n\s+const x = \1\.x;\n\s+const y = \1\.y;/);
     assert.match(text, /const value = \S+\.value;/);
     assert.doesNotMatch(text, /\.label|\.key\b|\.value\.value/);
     exercise(

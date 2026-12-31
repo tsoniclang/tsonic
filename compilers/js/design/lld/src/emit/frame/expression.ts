@@ -53,6 +53,7 @@ export function binary(
     design();
 }
 
+/** [lld] Invert only strict equality and inequality. A relational test can include NaN. */
 export function unary(tree: mut<Tree>, operator: UnaryOperator, operand: ExpressionId): ExpressionId {
     design();
 }

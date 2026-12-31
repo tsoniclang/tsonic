@@ -5,6 +5,10 @@ Check parts 1–7 and 9 against P0 and P24. Whole programs exercise the current 
 [Handbook examples](../../../../tests/TESTING.md#handbook-examples) describes the check of the handbook. JavaScript also
 compares the printed diagnostics of the pages.
 
+Check the executable module of a built project for source comments on declarations
+and on both edges of a statement. Run the result and check its value, including
+comments with a block terminator and a return with a trailing comment.
+
 ## 1. Files
 
 Keep tests under their subject. Group generated code under `output/` and complete clients under `programs/`. Builders belong in `support/`. Test selected roots under `selection/` and installation under `command/`. The inventory includes command inputs, client files, fixtures and whole programs. Project names omit `.json` under `test/programs/corpus`. Check every example recursively. Resolve imports in generated cases and workers relative to their temporary project. Test imports use this tree.

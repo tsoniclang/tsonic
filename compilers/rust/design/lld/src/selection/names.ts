@@ -71,8 +71,8 @@ export class RustNames {
         design();
     }
 
-    /** [lld] Skip the plain spelling only for competing generated names. */
-    generated(this: mut<RustNames>, scope: string, source: string, firstSuffix: uint32): string {
+    /** [lld] Take the exact word if it is free. The caller tries alternatives before numbering. */
+    available(this: mut<RustNames>, source: string): string | null {
         design();
     }
 

@@ -574,7 +574,7 @@ test("structural names survive adding an earlier entry and selecting a subset", 
         assert.match(row.origin, /^entry:/);
         assert.equal(row.extended, false);
         const pair = only.find(type => type !== row);
-        assert.equal(pair.name, "Record_cost_item");
+        assert.equal(pair.name, "RecordCostItem");
         assert.equal(pair.module, "tsonic_types");
         assert.equal(pair.origin, null);
         const union = manifest.types.find(type => type.kind === "Union");
@@ -603,7 +603,7 @@ test("a unit step becomes a range only with an isolated counter and stable bound
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(text, /for i in range\(Int32\(0\), count\):/);
+    assert.match(text, /for i in range\(count\):/);
     assert.match(text, /while j < bound:/);
     assert.match(text, /while k < count:/);
     assert.doesNotMatch(text, /var i:|i \+=|[a-z]_[0-9a-f]{8}\b/);
@@ -631,4 +631,161 @@ test("a constant switch matches the subject directly and retains all labels in s
         [...text.matchAll(/^        case (\d+|_):$/gm)].map(match => match[1]),
         [...Array.from({ length: 24 }, (_, i) => String(i)), "_"],
     );
+});
+
+test("an owned optional text materializes a named constant as String", () => {
+    const program = checked(
+        'const reason = "absent"; export function run(ok: boolean): string | null { return ok ? reason : null; }',
+    );
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /String\(reason\)/);
+    assert.doesNotMatch(code, /reason\.copy\(\)/);
+});
+
+test("an optional that stays live across a coalescing read gives the owned join a copy", () => {
+    const program = checked(
+        "export function run(local: string | null, other: string | null): string | null { const chosen = local ?? other; if (local === null) { return null; } return chosen; }",
+    );
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /if local is not None:\s+\w+ = copymaybe\(local\)/);
+});
+
+test("leading and trailing author comments stay with the emitted declarations and control flow", () => {
+    const program = checked(`/** Offset of the first row. */
+const offset: int32 = 3;
+/** Read a row.
+ * Empty rows give zero.
+ */
+export function run(size: int32): int32 {
+    // Exclude empty rows.
+    if (size === 0) {
+        // Keep the guard.
+        return 0; // Empty.
+    }
+    return size + offset; // The next row.
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /# Offset of the first row\.\ncomptime offset/);
+    assert.match(code, /# Read a row\.\n# Empty rows give zero\.\ndef run\(/);
+    assert.match(
+        code,
+        /    # Exclude empty rows\.\n    if [^\n]+:\n        # Keep the guard\.\n        return [^\n]+  # Empty\./,
+    );
+    assert.match(code, /    return [^\n]+  # The next row\./);
+});
+
+test("class, field, constructor and method comments follow the selected members", () => {
+    const program = checked(`/** A box. */
+class Box {
+    // Current value.
+    value: int32;
+    /** Start here. */
+    constructor(value: int32) { this.value = value; }
+    // Read once.
+    get(): int32 { return this.value; }
+}
+export function run(value: int32): int32 { const box = new Box(value); return box.get(); }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /# A box\.\nstruct Box/);
+    assert.match(code, /    # Current value\.\n    var value:/);
+    assert.match(code, /    # Start here\.\n    def __init__\(/);
+    assert.match(code, /    # Read once\.\n    def get\(/);
+});
+
+test("a direct local and a field grow in place when the only replacement is installation", () => {
+    const program = checked(`class Writer {
+        output: string;
+        constructor() { this.output = ""; }
+        put(this: mut<Writer>, piece: string): void { this.output += piece; }
+    }
+    export function run(piece: string): string {
+        let writer = new Writer();
+        let output = "";
+        output += piece;
+        writer.put(output);
+        return writer.output;
+    }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /\n    output\.write\(piece\)/);
+    assert.match(code, /\n        self\.output\.write\(piece\)/);
+    assert.doesNotMatch(code, /exchangeplace\(/);
+});
+
+test("an interface read view declares the mutable origin of its receiver's content", () => {
+    const program = checked(`interface Reader { read(): int32; }
+class Cell { value: int32; constructor(value: int32) { this.value = value; } }
+class Source implements Reader {
+    private cell: mut<Cell, cell>;
+    constructor(cell: mut<Cell>) { this.cell = cell; }
+    read(): int32 { return this.cell.value; }
+}
+function fetch(reader: Reader): int32 { return reader.read(); }
+export function run(value: int32): int32 { let cell = new Cell(value); const source = new Source(cell); return fetch(source); }`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /struct Reader\[origin_r: ImmOrigin, origin_m: MutOrigin\]/);
+    assert.match(code, /reader: Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]/);
+    assert.match(code, /Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]\(lend\(/);
+});
+
+test("optionals from separate calls keep their calls before the native conjunction", () => {
+    const program = checked(`function find(value: int32): int32 | null { return value < 0 ? null : value; }
+export function run(a: int32, b: int32): int32 {
+    const start = find(a);
+    const end = find(b);
+    if (start !== null && end !== null) { return start + end; }
+    return -1;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(
+        code,
+        /var start: [^\n]+ = find\(a\)\n    var end: [^\n]+ = find\(b\)\n    if start is not None and end is not None:/,
+    );
+});
+
+test("a compound update can reuse a private local across a call but saves a borrowed place", () => {
+    const program = checked(`function measure(value: int32): int32 { return value; }
+export function run(initial: int32, other: mut<int32>): int32 {
+    let count = initial;
+    count += measure(initial);
+    other += measure(initial);
+    return count;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /count \+= measure\(initial\)/);
+    assert.doesNotMatch(code, /other \+= measure\(initial\)/);
+    assert.match(code, / = other\n[^]*measure\(initial\)/);
+});
+
+test("a proved counter stays stable for a masked subscript in its loop body", () => {
+    const program = checked(`
+        export function run(count: uint32): uint32 {
+            const lines = ["a", "b", "c", "d"];
+            let total: uint32 = 0;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const line: borrow<string> = lines[i & 3];
+                if (line === "a") { total += 1; }
+            }
+            return total;
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /for i in range\(count\):\s+ref line = lines\[i & 3\]/);
+    assert.doesNotMatch(text, /checkindex|checkedelement/);
+});
+
+test("a traversal borrows the selected union element before advancing", () => {
+    const program = checked(`
+        class First { text: string; constructor(text: string) { this.text = text; } }
+        class Second { flag: boolean; constructor(flag: boolean) { this.flag = flag; } }
+        type Item = First | Second;
+        export function run(items: Item[]): int32 {
+            let count: int32 = 0;
+            for (const item of items) {
+                if (is<First>(item)) { count += 1; }
+            }
+            return count;
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /var item: \w+Read\[ImmUnsafeAnyOrigin\] = \w+\[(\w+)\]\.lent\(\)\s+\1 \+= 1/);
 });

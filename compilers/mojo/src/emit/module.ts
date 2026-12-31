@@ -1,3 +1,4 @@
+import { attach } from "./frame/comments.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Facts } from "@program/targets/selection/facts";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -39,19 +40,20 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
     const number = layout.bodies.instance(id);
     const routine = writeBody(link, program, layout.selected, number, new Host());
     const name = link.instance(id);
+    attach(link.tree.declarations, program.comments(siteOf(program, program.instance(id).origin)), name, name);
     link.item(new FunctionItem(name, routine));
 }
 
 function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId): void {
     const row = program.constant(id);
     const value = constantValue(link, program, row.value);
+    const binding = link.constant(id);
+    attach(link.tree.declarations, program.comments(siteOf(program, row.origin)), binding, binding);
     if (link.layout.bits.home(program, row.value).same(homeKept)) {
-        const maker = link.constant(id);
-        return writeMaker(link, maker, row.type, value);
+        return writeMaker(link, binding, row.type, value);
     }
     const text = is<TextConstant>(program.value(row.value));
     const type = text ? link.plain(intrinsicStaticString) : valueType(link, row.type);
-    const binding = link.constant(id);
     link.item(new ConstantItem(binding, type, value));
 }
 

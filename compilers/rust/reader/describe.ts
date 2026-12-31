@@ -61,6 +61,7 @@ export function applicationModules(folder: string, modules: string[], reader: mu
 }
 
 // Only public module declarations in the crate can supply an installed file.
+/** Inspect the selected library target, including crate for the source library at the project root. */
 export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
     reader.folder = folder;
     const issue = reader.load(folder, alias, folder);

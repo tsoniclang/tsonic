@@ -349,7 +349,7 @@ test("random functions on loans do what an interpreter with addresses does", asy
         assert.ok(counts[name] > 50, name + " " + counts[name]);
     }
     const whole = texts.join("");
-    for (const form of [/key_out\[0\] = /, / = keys\[0\]/, /\bat_key;/, /\.at_key = /]) {
+    for (const form of [/keyOut\[0\] = /, / = keys\[0\]/, /\bat_key;/, /\.at_key = /]) {
         assert.ok(form.test(whole), String(form));
     }
     assert.doesNotMatch(whole, /this\.key = key;/);

@@ -8,13 +8,14 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { AggregateConstant, CallableConstant, type Constant } from "@core/storage/constant";
 import type { DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { directArgument, takesPlace, returnsPlace } from "./loans/forms.js";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
-import { concat, decimal } from "../platform/format.js";
+import { numberedName } from "@base/text/digits";
+import { TextIndex } from "@base/text/text-index";
 
 function reserved(name: string): boolean {
     return (
@@ -90,7 +91,8 @@ export class Classes {
     private constructors: Uint32Vector;
     private heads: Uint32Vector;
     private next: Uint32Vector;
-    private suffix: Uint32Vector;
+    private methodNames: Uint32Vector;
+    private words: TextIndex;
 
     constructor(program: Program, selection: Selection, shapes: Shapes, releasing: Releasing) {
         const selected: borrow<Facts> = selection.facts;
@@ -99,7 +101,8 @@ export class Classes {
         this.constructors = zeros(program.types.count());
         this.heads = zeros(program.types.count());
         this.next = zeros(count);
-        this.suffix = zeros(count);
+        this.methodNames = zeros(count);
+        this.words = new TextIndex(0xffff_ffff);
         let plain = zeros(program.types.count());
         let free = zeros(count);
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
@@ -170,6 +173,12 @@ export class Classes {
             }
             this.add(program, owner, id);
         }
+        for (let i: uint32 = 0; i < this.heads.count(); i += 1) {
+            const first = this.heads.at(i);
+            if (first !== 0) {
+                this.nameMethods(program, selected, first);
+            }
+        }
         this.chooseViews(program, selected, releasing);
     }
 
@@ -223,11 +232,7 @@ export class Classes {
         for (let i: uint32 = 0; i < a.count; i += 1) {
             const one = program.at(a, i);
             const two = program.at(b, i);
-            if (
-                !this.method(one.position) ||
-                !this.method(two.position) ||
-                this.name(program, one) !== this.name(program, two)
-            ) {
+            if (!this.method(one.position) || !this.method(two.position) || this.name(one) !== this.name(two)) {
                 return false;
             }
         }
@@ -273,7 +278,7 @@ export class Classes {
             this.views.replace(type.position, 0);
             const row = program.delivery(dispatch.deliveryId(i));
             for (let j: uint32 = 0; j < row.functions.count; j += 1) {
-                this.suffix.replace(program.at(row.functions, j).position, 0);
+                this.methodNames.replace(program.at(row.functions, j).position, 0);
             }
         }
         // Only bindings still represented by native methods belong to a class.
@@ -316,32 +321,53 @@ export class Classes {
         return this.next.at(cursor - 1);
     }
     method(body: uint32): boolean {
-        return body < this.suffix.count() && this.suffix.at(body) !== 0;
+        return body < this.methodNames.count() && this.methodNames.at(body) !== 0;
     }
 
-    name(program: Program, id: InstanceId): string {
-        const name = program.instance(id).name;
-        const number = this.suffix.at(id.position);
-        return number <= 1 ? name : concat(concat(name, "_"), decimal(number - 1));
+    name(id: InstanceId): string {
+        return this.words.key(this.methodNames.at(id.position) - 1);
     }
 
-    private taken(program: Program, owner: TypeId, name: string): boolean {
+    private nameMethods(this: mut<Classes>, program: Program, facts: Facts, first: uint32): void {
+        const owner = program.instance(new Id<InstanceKey>(first - 1)).application.owner;
+        if (owner === null) {
+            throw new Error("A method without an owner");
+        }
         const row = program.classLayout(owner);
         if (row === null) {
-            return true;
+            throw new Error("A method without a class");
         }
+        let used = new TextIndex(0xffff_ffff);
+        let repeated = new TextIndex(0xffff_ffff);
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-            const field = program.field(program.at(row.fields, i));
-            if (field.name === name) {
-                return true;
-            }
+            used.intern(program.field(program.at(row.fields, i)).name);
         }
-        for (let cursor = this.first(owner); cursor !== 0; cursor = this.after(cursor)) {
-            if (this.name(program, new Id<InstanceKey>(cursor - 1)) === name) {
-                return true;
+        for (let cursor = first; cursor !== 0; cursor = this.after(cursor)) {
+            const name = program.instance(new Id<InstanceKey>(cursor - 1)).name;
+            if (used.lookup(name) !== null) {
+                repeated.intern(name);
             }
+            used.intern(name);
         }
-        return false;
+        for (let cursor = first; cursor !== 0; cursor = this.after(cursor)) {
+            const id = new Id<InstanceKey>(cursor - 1);
+            let name = program.instance(id).name;
+            if (repeated.lookup(name) !== null) {
+                const stem = facts.names.instance(id);
+                name = stem;
+                let suffix: uint32 = 2;
+                while (reserved(name) || used.lookup(name) !== null) {
+                    name = numberedName(stem, suffix);
+                    suffix += 1;
+                }
+                used.intern(name);
+            }
+            const word = this.words.intern(name);
+            if (word === null) {
+                throw new Error("Too many method names");
+            }
+            this.methodNames.replace(id.position, word + 1);
+        }
     }
 
     private add(this: mut<Classes>, program: Program, owner: TypeId, id: InstanceId): void {
@@ -353,11 +379,6 @@ export class Classes {
             if (program.field(program.at(row.fields, i)).content.mutable()) {
                 return;
             }
-        }
-        this.suffix.replace(id.position, 1);
-        while (this.taken(program, owner, this.name(program, id))) {
-            const next = this.suffix.at(id.position) + 1;
-            this.suffix.replace(id.position, next);
         }
         this.next.replace(id.position, this.heads.at(owner.position));
         this.heads.replace(owner.position, id.position + 1);

@@ -124,7 +124,7 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
 }
 
 function parameter(link: mut<Link>, parameters: mut<IdList<Binding>>): ExpressionId {
-    const binding = link.tree.bindings.add(new Binding(null));
+    const binding = link.tree.bindings.add(new Binding("argument", 1));
     parameters.append(binding);
     return reference(link.tree, binding);
 }
@@ -194,7 +194,7 @@ function made(link: mut<Link>, types: Closed, id: ExternalId): Routine {
             fields.append(link.tree.fields.add(new FieldValue(name, empty)));
             continue;
         }
-        const binding = link.tree.bindings.add(new Binding(name));
+        const binding = link.tree.bindings.add(new Binding(name, null));
         parameters.append(binding);
         const value = reference(link.tree, binding);
         fields.append(link.tree.fields.add(new FieldValue(name, value)));
@@ -268,9 +268,9 @@ function whenPresent(
 export function writeObject(link: mut<Link>, types: Closed, type: TypeId): void {
     const shape = types.layout.shapes.object(type);
     const row = link.links.functions.object(shape.external());
-    const input = link.tree.bindings.add(new Binding("value"));
+    const input = link.tree.bindings.add(new Binding("value", 1));
     const value = reference(link.tree, input);
-    const name = link.tree.bindings.add(new Binding("made"));
+    const name = link.tree.bindings.add(new Binding("made", 1));
     const target = reference(link.tree, name);
     let fields = new IdList<FieldValue>();
     let later = new IdList<Statement>();
@@ -302,7 +302,7 @@ export function writeObject(link: mut<Link>, types: Closed, type: TypeId): void 
 // function give(value) { return { path: value.path, content: viewOf(value.content.data, 0, value.content.count) }; }
 export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking: boolean): void {
     const shape = types.layout.shapes.object(type);
-    const input = link.tree.bindings.add(new Binding("value"));
+    const input = link.tree.bindings.add(new Binding("value", 1));
     const value = reference(link.tree, input);
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
@@ -393,7 +393,7 @@ export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): vo
     } else {
         const row = link.links.functions.at(id);
         const executor = types.layout.selection.facts.needsExecutorExternal(id)
-            ? link.tree.bindings.add(new Binding("executor"))
+            ? link.tree.bindings.add(new Binding("executor", 1))
             : null;
         const context = new Closed(types.program, types.layout, executor);
         if (row.form.native) {

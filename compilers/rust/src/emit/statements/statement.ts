@@ -1,3 +1,5 @@
+import { boundProven, presentHomes } from "./patterns.js";
+import type { CountedLoop } from "@program/targets/selection/counting";
 import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
 import { separateRounds, tested } from "../expressions/separate.js";
 import {
@@ -65,16 +67,13 @@ import {
     Offer as YieldValue,
 } from "../../tree/statement.js";
 import {
-    BoundCheck,
     CatchAt,
     FinalizeAt,
     type ItemDelivery,
     type Outcome,
     Path,
-    Proven,
     Raise,
     type Suspension,
-    TestOnly,
     type Use,
 } from "@program/targets/control/events";
 import { Id } from "@base/identity/id";
@@ -103,7 +102,6 @@ import {
     Traversal,
     Update,
 } from "@core/bodies/statements";
-import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import {
@@ -133,6 +131,7 @@ import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
 import { endsPerWay, finalizerExit, residual, throughFinalizer } from "./finalizers.js";
+import { stableUpdate } from "../values/held.js";
 import { readStored } from "../values/storage.js";
 import { growsNot, growsOld } from "../expressions/growth.js";
 import { wholeValue } from "../../layout/class.js";
@@ -364,9 +363,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
 function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, node: PatternCheck<Use>): void {
     const limit = operand(frame, page, node.limit);
     const event = eventAt(page.body, node.check);
-    const check: borrow<Fault | BoundCheck | null> = event.check;
-    const proven =
-        is<BoundCheck>(check) && (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test));
+    const proven = boundProven(page, event.check);
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (!proven && is<Path>(outcome)) {
         frame.begin();
@@ -421,7 +418,7 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     point(frame, page, node.old);
     const saved = node.saved;
     const read = readStored(frame.tree, place);
-    const old = saved === null ? read : save(frame, page, saved, read);
+    const old = saved === null || stableUpdate(page, node.place) ? read : save(frame, page, saved, read);
     const right = operand(frame, page, node.right);
     const event = eventAt(page.body, node.compute);
     const op = arithmetic(node.operation);
@@ -456,7 +453,9 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     const formed = frame.crossValue(at, condition, false);
     const test = tested(frame, page, at, formed);
     const incoming = frame.assembled;
+    const first = frame.tree.expressions.count();
     const yes = block(frame, page, node.yes);
+    const present = presentHomes(frame, page, test, first);
     const afterYes = frame.assembled;
     frame.assembled = incoming;
     const no =
@@ -466,7 +465,9 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     if (node.no !== null && !completes(frame, page, node.no)) {
         frame.assembled = afterYes;
     }
-    frame.statement(new If(test, yes, no));
+    let branch = new If(test, yes, no);
+    branch.present = present;
+    frame.statement(branch);
     if (at !== null) {
         point(frame, page, at);
     }
@@ -556,21 +557,14 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     frame.begin();
     const test = node.testAfterBody ? null : loopTest(frame, page, node, label);
     const prepare = frame.end();
+    const counted: borrow<CountedLoop | null> = page.body.statement(id).counted;
+    const counter = counted === null ? null : frame.name(counted.counter);
+    const reads: uint32 = counter === null ? 0 : frame.tree.reads(counter);
     frame.begin();
     writeStatement(frame, page, node.body);
     point(frame, page, node.onContinue);
     const body = frame.end();
-    let counter: Id<Binding> | null = null;
-    if (initial !== null && !node.testAfterBody) {
-        const start: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(initial).kind;
-        if (is<Declare<Use>>(start)) {
-            const name = frame.name(start.binding);
-            const local = page.body.binding(start.binding);
-            if (!local.storage.addressRequired && !local.storage.captured && !frame.tree.mutable(name)) {
-                counter = name;
-            }
-        }
-    }
+    const used = counter !== null && frame.tree.reads(counter) !== reads;
     frame.begin();
     const step = node.step;
     if (step !== null && page.body.statement(step).reachable) {
@@ -582,6 +576,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     const next = frame.end();
     let head = frame.closeLoop(label, prepare, test);
     head.counter = counter;
+    head.counterUsed = used;
     frame.statement(new Repeat(label, body, next, null, head));
     point(frame, page, node.onBreak);
 }
@@ -939,8 +934,11 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
             save(frame, page, previous.saved, observed);
         }
     }
-    const value = operand(frame, page, node.value);
+    const value = writeUse(frame, page, node.value, node.replace);
     frame.growing = null;
+    if (value === null) {
+        throw new Error("Selected store has no Rust value");
+    }
     const grown = frame.tree.expressionAt(value);
     if (is<Grown>(grown)) {
         extendPlace(frame, page, node, place, grown);

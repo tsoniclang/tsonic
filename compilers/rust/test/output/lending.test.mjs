@@ -30,7 +30,7 @@ ${body}`,
     );
     assert.equal(diagnostic, null);
     return project.files
-        .find(f => f.path.endsWith("m0.rs"))
+        .find(f => f.path === "app/main.rs")
         .text.split(/\n(?=pub fn )/)
         .find(part => part.startsWith("pub fn run("));
 }
@@ -54,7 +54,7 @@ export function run(a: A, x: A | B): boolean {
 }`);
     // Only the last argument is adjacent to the call. The first remains
     // an independently evaluated input.
-    assert.match(text, /::equal\(a, [^\n]*payload/);
+    assert.match(text, /\bequal\(a, [^\n]*payload/);
     assert.doesNotMatch(text, /Clone::clone[^\n]*payload/);
 });
 
@@ -115,10 +115,10 @@ test("fixed projections and slices use the original indexed place and check each
         const text = project.files.map(file => file.text).join("\n");
         assert.doesNotMatch(text, /\.as_(mut_)?ptr\(\)/);
         if (type === "Slice<int32>") {
-            assert.deepEqual(text.match(/slice::check|\[1u32 as usize\]/g), [
-                "slice::check",
+            assert.deepEqual(text.match(/\bcheck(?=\()|\[1u32 as usize\]/g), [
+                "check",
                 "[1u32 as usize]",
-                "slice::check",
+                "check",
                 "[1u32 as usize]",
             ]);
             assert.doesNotMatch(text, /\.get(_mut)?\(/);
@@ -160,8 +160,8 @@ export function optional(x: mut<A | null>): void {
     assert.equal(diagnostic, null);
     const source = project.files.map(file => file.text).join("\n");
     // One pattern reaches the field, so the loan of v and the write of a are disjoint for rustc.
-    assert.match(source, /::Record_[0-9a-f]{8} \{ v: ref payload, \.\. \}\) => payload/);
-    assert.match(source, /::Record_[0-9a-f]{8} \{ a: ref mut payload, \.\. \}\) => payload, _ => unreachable!\(\)/);
+    assert.match(source, /::B \{ v: ref payload, \.\. \}\) => payload/);
+    assert.match(source, /::A \{ a: ref mut payload, \.\. \}\) => payload, _ => unreachable!\(\)/);
     assert.match(source, /Some\([^\n]*\{ a: ref mut payload, \.\. \}\) => payload/);
     assert.doesNotMatch(source, /Clone::clone\(/);
     checkClient(project, "");
@@ -176,8 +176,8 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /slice::from\(data, 0u32,/);
-    assert.match(code, /slice::from_mut\(&mut \*data, /);
+    assert.match(code, /\bfrom\(data, 0u32,/);
+    assert.match(code, /\bfrom_mut\(&mut \*data, /);
 });
 
 test("an immediate update stays on the parameter and an immediate call borrows the local", () => {
@@ -187,7 +187,7 @@ export function run(): int32 { let n = 2; increment(n); return n; }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /#!\[deny\(unsafe_op_in_unsafe_fn\)\]/);
-    assert.match(text, /::increment\(&mut n\)/);
+    assert.match(text, /\bincrement\(&mut n\)/);
     assert.doesNotMatch(text, /&raw mut|unsafe \{/);
 });
 
@@ -202,8 +202,8 @@ export function run(i: uint32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    const check = text.indexOf("slice::check(");
-    const call = text.indexOf("::rhs(", check);
+    const check = text.indexOf("check(");
+    const call = text.indexOf("rhs(", check);
     const store = text.indexOf(" as usize] = ", call);
     assert.ok(check >= 0 && check < call && call < store, text);
 });
@@ -216,7 +216,7 @@ function read(s: Source): int32 { return s.next(); }
 export function run(): int32 { const s: Source = new One(); return read(s); }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
-    assert.match(code, /::read\(&\*s\)/);
+    assert.match(code, /\bread\(&\*s\)/);
 });
 
 test("an indexed adapter discharges the retained receiver contract at its call", () => {
@@ -234,11 +234,8 @@ class Rows implements Input {
 function first(items: Input): borrow<string, items> { return items.at(0); }
 export function list(items: Rows): borrow<string, items> { return first(items); }`);
     assert.equal(diagnostic, null);
-    const types = project.files.find(f => f.path === "tsonic_types.rs").text;
-    assert.match(
-        types,
-        /fn call_1<'a>\(&'a self, a0: u32\) -> Result<&'a [^{]*\{ crate::main::Rows::at\(self, a0\) \}/,
-    );
+    const types = project.files.find(f => f.path === "app/main.rs").text;
+    assert.match(types, /fn at<'a>\(&'a self, a0: u32\) -> Result<&'a [^{]*\{ Rows::at\(self, a0\) \}/);
     assert.doesNotMatch(types, /unsafe \{/);
 });
 
@@ -246,7 +243,7 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
-    assert.match(code, /slice::check\([^;]*\)\?;\s*match xs\[0u32 as usize\] \{\}/);
+    assert.match(code, /\bcheck\([^;]*\)\?;\s*match xs\[0u32 as usize\] \{\}/);
     checkClient(project, `assert_eq!(library::read(&vec![]).unwrap_err().place(), "main.ts:1:51");`);
 });
 
@@ -254,7 +251,7 @@ test("a raw address of the original pointer accesses no storage", () => {
     const { project, diagnostic } = emit("export function pass(x: mut<int32>): mut<int32> { return x; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
-    assert.match(code, /return (?:x|&mut \*x);/);
+    assert.match(code, /\n    (?:x|&mut \*x)\n\}/);
 });
 
 test("text field claims agree with the spare copy decision", () => {
@@ -385,12 +382,9 @@ export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         const text = project.files.find(file => file.path === "app/main.rs").text;
         assert.equal(/Clone::clone/.test(text), kept, text);
         if (kept) {
-            assert.match(
-                text,
-                /let (\w+) = core::clone::Clone::clone\(&x\);\s*let (\w+) = Some\(&\1\);\s*return crate::main::measure\(\2\);/,
-            );
+            assert.match(text, /let (\w+) = Clone::clone\(&x\);\s*let (\w+) = Some\(&\1\);\s*measure\(\2\)\s*\}/);
         } else {
-            assert.match(text, /::measure\(Some\(&x\)\)/);
+            assert.match(text, /\bmeasure\(Some\(&x\)\)/);
         }
     }
 });
@@ -413,11 +407,12 @@ export function twice(s: string): string { let result = s; ${update}; return res
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
         if (update === "result += result") {
-            const snapshot = text.match(/let (_v\d+) = core::clone::Clone::clone\(&result\);/);
+            assert.match(text, /use tsonic_runtime::join;/);
+            const snapshot = text.match(/let (\w+) = Clone::clone\(&result\);/);
             assert.ok(snapshot, text);
-            assert.ok(text.includes(`let ts0_parts = (${snapshot[1]},&result,);`), text);
+            assert.ok(text.includes(`join(&[&${snapshot[1]}, &result])`), text);
         } else {
-            assert.ok(text.includes("let ts0_parts = (&result,&result,);"), text);
+            assert.ok(text.includes("join(&[&result, &result])"), text);
             assert.doesNotMatch(text, /Clone::clone\(&result\)/);
         }
         checkClient(project, 'assert_eq!(library::twice(&Text::from("aλ")).as_str(), "aλaλ");');
@@ -435,7 +430,7 @@ function load(n: int32): Vector { return new Vector(n); }
 export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    const loaded = [...text.matchAll(/(_v\d+) = crate::main::load\((\d+)i32\)/g)];
+    const loaded = [...text.matchAll(/(\w+) = load\((\d+)i32\)/g)];
     assert.deepEqual(
         loaded.map(match => match[2]),
         ["1", "2", "3"],
@@ -471,7 +466,7 @@ function add(a: mut<int32>, b: mut<int32>): void { a = a + b; }
 export function run(p: mut<Pair>): void { add(p.a, p.b); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(text, /::add\(&mut p\.a, (?:&mut p\.b|_v\d+)\)/);
+    assert.match(text, /\badd\(&mut p\.a, (?:&mut p\.b|\w+)\)/);
     assert.doesNotMatch(text, /&raw mut/);
 });
 
@@ -481,7 +476,7 @@ class Empty { constructor() {} }
 export function run(): Empty { return new Empty(); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(text, /return crate::tsonic_types::Empty;/);
+    assert.match(text, /\n        Empty\n    \}/);
     assert.match(project.files.map(file => file.text).join("\n"), /pub struct Empty;/);
     assert.doesNotMatch(text, /Space::|\.read\(\)/);
 });
@@ -493,7 +488,7 @@ function read(x: Row | null): int32 { return x === null ? 0 : x.n; }
 export function run(x: Row): int32 { return read(x); }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /::read\(Some\(x\)\)/);
+    assert.match(code, /\bread\(Some\(x\)\)/);
     assert.doesNotMatch(code, /new_unchecked|NonNull/);
 });
 
@@ -505,9 +500,9 @@ test("placement nests the last arithmetic operand without delaying a checked err
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const body = project.files.find(row => row.path === "app/main.rs").text;
     assert.match(body, / \+ [^;]* \* /);
-    assert.match(body, /= tsonic_runtime::number::i32::divide[^;]*\)\?;/);
+    assert.match(body, /= divide[^;]*\)\?;/);
     assert.ok(body.indexOf("div") < body.indexOf(" + "));
 });
 
@@ -526,8 +521,8 @@ test("a write consumes the old owner before the install, once per assignment", (
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.match(body, /\{ let _released = first; \};\s+first = _v\d+;/);
+    const body = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(body, /\{ let _released = first; \};\s+first = \w+;/);
 });
 
 test("a loop over a list uses the loop of Rust", () => {
@@ -542,7 +537,7 @@ test("a loop over a list uses the loop of Rust", () => {
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const body = project.files.find(row => row.path === "app/main.rs").text;
     assert.match(body, /for &item in xs \{\s*if item == 0i32 \{\s*continue;\s*\}\s*total \+= item;\s*\}/);
 });
 
@@ -559,12 +554,12 @@ test("a producer restores its owner only when the request delivers an item", () 
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const body = project.files.find(row => row.path === "app/main.rs").text;
     assert.match(body, /items\.start\(\)\.await/);
     assert.equal(body.match(/items\.give\(/g)?.length, 2);
     assert.match(
         body,
-        /match (_v\d+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, ts0_item\) => \{\s*\1 = Some\(rest\);/,
+        /match (\w+)\.take\(\)\.unwrap\(\)\.next\(\) \{[\s\S]*?Advance::Item\(rest, ts0_item\) => \{\s*\1 = Some\(rest\);/,
     );
     assert.match(body, /Advance::Exhausted =>/);
     checkClient(
@@ -582,8 +577,8 @@ test("insertion admits the end and element access still excludes it", () => {
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.match(body, /slice::split_check\([\s\S]*list::insert\([\s\S]*slice::check\(/);
+    const body = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(body, /\bsplit_check\([\s\S]*\binsert\([\s\S]*\bcheck\(/);
 });
 
 test("an impossible success diverges before a branch rejoins its sibling", () => {
@@ -592,8 +587,8 @@ test("an impossible success diverges before a branch rejoins its sibling", () =>
         export function run(p: boolean): int32 { return p ? stop() : 1; }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.match(body, /if p \{ match crate::main::stop\(\)\? \{\} \} else \{ 1i32 \}/);
+    const body = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(body, /if p \{ match stop\(\)\? \{\} \} else \{ 1i32 \}/);
 });
 
 test("a record created inside a choice lives through its call", () => {
@@ -615,9 +610,9 @@ test("a borrowed replacement saves the destination and input until Install", () 
         export function run(): void { let r = new R(); fill(r); }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const body = project.files.find(row => row.path === "app/main.rs").text;
     // The new value is complete before the old one leaves the place, and the old one is released once.
-    assert.match(body, /(_v\d+) = [^;]+;\s*\{ let _released = std::mem::replace\(&mut \*r, \1\); \};/);
+    assert.match(body, /(\w+) = [^;]+;\s*\{ let _released = replace\(&mut \*r, \1\); \};/);
 });
 
 test("a field behind a loan keeps the store when its old value needs no end", () => {
@@ -644,12 +639,9 @@ test("a proven impossible choice and a call without a return cannot fall through
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const body = project.files.find(row => row.path === "app/main.rs").text;
     assert.match(body, /else \{\s*unreachable!\(\);/);
-    assert.match(
-        body,
-        /Infallible \{\s*\{\s*#\[allow\(unreachable_code\)\]\s*match crate::main::stop\(\) \{\}\s*\};\s*\}/,
-    );
+    assert.match(body, /Infallible \{\s*\{\s*#\[allow\(unreachable_code\)\]\s*match stop\(\) \{\}\s*\};\s*\}/);
 });
 
 test("both arms enter a finalizer directly with the checked route", () => {
@@ -661,7 +653,7 @@ test("both arms enter a finalizer directly with the checked route", () => {
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
+    const body = project.files.find(row => row.path === "app/main.rs").text;
     assert.match(body, /break 'finish(\d+) \(0u32, Ok\(None\)\);[\s\S]*break 'finish\1 \(1u32, Ok\(None\)\);/);
     assert.doesNotMatch(body, /break 'done/);
 });

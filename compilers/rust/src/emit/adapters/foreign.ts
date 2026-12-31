@@ -78,7 +78,7 @@ export function foreign(
             inputs,
             nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime)),
         );
-        spellings(tree, first);
+        spellings(tree, first, null, 0, null);
         return failure;
     }
     const boundResult = program.types.binding(signature.origins).count() !== 0;
@@ -141,7 +141,7 @@ export function foreign(
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
     routine.scoped = scopedBridge(program, id);
     routine.hasExecutor = externalExecutor(program, forms.layout.selection, id);
-    spellings(tree, first);
+    spellings(tree, first, null, 0, null);
     tree.items.add(routine);
     return null;
 }
@@ -385,7 +385,8 @@ function argumentsOf(
             return internal("missing executor type", site);
         }
         if (external.rules.effects.needsExecutor) {
-            argumentsList.append(tree.read(executor));
+            const forwarded = tree.read(executor);
+            argumentsList.append(tree.expressions.add(new Adapt(forwarded, "executor-loan")));
         }
     }
     const inputs = tree.parameters.run(parameters);

@@ -1,5 +1,15 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Assign, Element, Member, Reference } from "./expression.js";
+import {
+    operatorAdd,
+    operatorBitAnd,
+    operatorBitOr,
+    operatorBitXor,
+    operatorShiftLeft,
+    operatorShiftRight,
+    operatorShiftUnsigned,
+    operatorSubtract,
+} from "./operator.js";
+import { Assign, Binary, Element, Member, Reference } from "./expression.js";
 import type { Keyword, IntegerLiteral, WideLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
@@ -9,7 +19,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
 import type { Anonymous, Arrow, Expression, FieldValue } from "./expression.js";
-import { type Mark, RowMarks } from "./mark.js";
+import { type Comment, type Mark, RowMarks } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
@@ -19,6 +29,8 @@ const referenceBit: uint32 = 1;
 const repeatBit: uint32 = 2;
 const inertBit: uint32 = 4;
 const readBit: uint32 = 8;
+const binaryBit: uint32 = 16;
+const scalarBit: uint32 = 32;
 
 const onceBit: uint32 = 1;
 const assignedBit: uint32 = 2;
@@ -27,6 +39,11 @@ const assignedBit: uint32 = 2;
 export class Tree {
     readonly home: string;
     bindings: Rows<Binding>;
+    spellings: Rows<string>;
+    comments: Rows<Comment>;
+    lines: Rows<string>;
+    private annotated: PairIndex;
+    private groups: Rows<Run<Comment>>;
     private deprecated: PairIndex;
     private messages: Rows<string>;
     labels: Rows<Label>;
@@ -46,12 +63,19 @@ export class Tree {
     private marks: Arena<Mark>;
     // The number for what is added now.
     current: uint32;
+    routine: uint32 | null;
+    captures: PairIndex;
     private ofExpressions: RowMarks;
     private ofStatements: RowMarks;
 
     constructor(home: string) {
         this.home = home;
         this.bindings = new Rows<Binding>();
+        this.spellings = new Rows<string>();
+        this.comments = new Rows<Comment>();
+        this.lines = new Rows<string>();
+        this.annotated = new PairIndex();
+        this.groups = new Rows<Run<Comment>>();
         this.deprecated = new PairIndex();
         this.messages = new Rows<string>();
         this.labels = new Rows<Label>();
@@ -68,6 +92,8 @@ export class Tree {
         this.items = new Rows<ModuleItem>();
         this.marks = new Arena<Mark>();
         this.current = 0;
+        this.routine = null;
+        this.captures = new PairIndex();
         this.ofExpressions = new RowMarks();
         this.ofStatements = new RowMarks();
     }
@@ -97,12 +123,37 @@ export class Tree {
         return binding.position < this.writes.count() && this.writes.at(binding.position) === onceBit;
     }
 
+    /** [lld] Magnitude of a nonnegative number literal. Deferred functions have no literal value. */
+    magnitude(value: Id<Expression>): uint32 | null {
+        if (!this.repeatable(value)) {
+            return null;
+        }
+        const row = this.expressions.at(value);
+        return is<IntegerLiteral>(row) && !row.negative ? row.magnitude : null;
+    }
+
+    binary(value: Id<Expression>): Binary | null {
+        if ((this.nativeValues.at(value.position) & binaryBit) === 0) {
+            return null;
+        }
+        const row = this.expressions.at(value);
+        return is<Binary>(row) ? row : null;
+    }
+
+    scalar(value: Id<Expression>): boolean {
+        return (this.nativeValues.at(value.position) & (scalarBit | inertBit)) !== 0;
+    }
+
     // The writer records native properties at allocation. Only the printer
     // reads a completed expression, including a deferred function body.
     addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {
         let flags: uint32 = 0;
         if (is<Reference>(expression)) {
             const index = expression.binding.position;
+            const routine = this.routine;
+            if (routine !== null && this.bindings.at(expression.binding).module) {
+                this.captures.insert(routine, index, 1);
+            }
             flags = referenceBit | inertBit | readBit;
             if (index < this.fixed.count() && this.fixed.at(index) !== 0) {
                 flags |= repeatBit;
@@ -116,6 +167,23 @@ export class Tree {
             is<TruthLiteral>(expression)
         ) {
             flags = repeatBit | inertBit | readBit;
+        } else if (is<Binary>(expression)) {
+            const op = expression.operator;
+            flags = binaryBit;
+            if (
+                this.scalar(expression.left) &&
+                this.scalar(expression.right) &&
+                (op.same(operatorAdd) ||
+                    op.same(operatorSubtract) ||
+                    op.same(operatorBitAnd) ||
+                    op.same(operatorBitOr) ||
+                    op.same(operatorBitXor) ||
+                    op.same(operatorShiftLeft) ||
+                    op.same(operatorShiftRight) ||
+                    op.same(operatorShiftUnsigned))
+            ) {
+                flags |= scalarBit | readBit;
+            }
         } else if (is<Member>(expression)) {
             flags = this.reads(expression.object) ? readBit : 0;
         } else if (is<Element>(expression)) {
@@ -172,6 +240,16 @@ export class Tree {
             }
         }
         return true;
+    }
+
+    annotate(this: mut<Tree>, place: uint32, position: uint32, group: IdList<Comment>): void {
+        const run = this.comments.run(group);
+        this.annotated.insert(place, position, this.groups.add(run).position);
+    }
+
+    annotations(place: uint32, position: uint32): Run<Comment> | null {
+        const index = this.annotated.lookup(place, position);
+        return index === null ? null : this.groups.row(index);
     }
 
     deprecate(this: mut<Tree>, binding: Id<Binding>, message: string): void {

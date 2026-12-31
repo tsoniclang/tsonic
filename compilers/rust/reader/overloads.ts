@@ -152,7 +152,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>, 
         item.link.conversions.push(sendOnce(input) ? "send-once" : input.conversion);
         const lent = (" | " + result.origin + " | ").contains(" | " + name + " | ");
         if (receiver && forms.copiedSelf && input.conversion === "&" && lent) {
-            item.reason = "a copied receiver needs an authored handle contract to lend storage";
+            item.bindingOnly = "a copied receiver needs an authored handle contract to lend storage";
         }
         const carried = !item.constructs && carries(result, input);
         if (carried) {

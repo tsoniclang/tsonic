@@ -126,6 +126,8 @@ export class Choice implements ImplicitlyCopyable {
 }
 
 export class Branch implements ImplicitlyCopyable {
+    /** [lld] The immutable option homes borrowed as Some patterns on entry to the true arm, in operand order. */
+    present: Run<Binding> | null;
     readonly test: Id<Expression>;
     readonly yes: Block;
     readonly no: Block;
@@ -153,8 +155,9 @@ export class Traversal implements ImplicitlyCopyable {
     }
 }
 export class LoopHead implements ImplicitlyCopyable {
-    /** [lld] A counter declared by this loop, with no address, capture or update in the body. */
+    /** [lld] The counter from Statement.counted and whether the body itself reads it. */
     counter: Id<Binding> | null;
+    counterUsed: boolean;
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
     readonly outer: boolean;

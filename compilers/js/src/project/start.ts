@@ -1,4 +1,5 @@
 import { concat } from "../platform/format.js";
+import { urlPath } from "../selection/modules.js";
 import { JavaScriptFile } from "./files.js";
 
 export const startPath = "start.mjs";
@@ -10,7 +11,7 @@ const maps = "setSourceMapsSupport(true, { nodeModules: true });\n";
 
 // The file that loads the module with `main` and calls it. If `main` gives a task, the file waits for its outcome as a promise.
 export function startModule(path: string, name: string, waits: boolean): JavaScriptFile {
-    const loads = concat(concat("const { ", name), concat(concat(' } = await import("./', path), '");\n'));
+    const loads = concat(concat("const { ", name), concat(concat(' } = await import("./', urlPath(path)), '");\n'));
     const call = concat(waits ? "await " : "", concat(name, "();\n"));
     return new JavaScriptFile(startPath, concat(concat(head, maps), concat(loads, call)), null, "");
 }

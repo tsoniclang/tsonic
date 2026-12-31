@@ -231,7 +231,7 @@ function converter(link: mut<Link>, types: Closed, way: Passage): ExpressionId {
     if (!changes(link, types, way)) {
         return nothing(link.tree);
     }
-    const binding = link.tree.bindings.add(new Binding(null));
+    const binding = link.tree.bindings.add(new Binding("value", 1));
     const value = reference(link.tree, binding);
     const body = answered(link, types, way, value);
     let parameters = new IdList<Binding>();
@@ -496,7 +496,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
     let inputs = new IdList<Expression>();
     let part = way.at + 1;
     for (let position: uint32 = 0; position < count; position += 1) {
-        const binding = link.tree.bindings.add(new Binding(null));
+        const binding = link.tree.bindings.add(new Binding("argument", 1));
         parameters.append(binding);
         const input = reference(link.tree, binding);
         const type = types.program.types.parameterType(way.type, position);
@@ -506,7 +506,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
             types.program.types.parameterAccess(way.type, position).local(),
         );
         if (place) {
-            const key = link.tree.bindings.add(new Binding(null));
+            const key = link.tree.bindings.add(new Binding("key", 1));
             parameters.append(key);
             inputs.append(input);
             inputs.append(reference(link.tree, key));
@@ -526,7 +526,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
     }
     const given = types.program.types.resultType(way.type);
     if (replaceable(types.program.types, given, types.program.types.resultBinding(way.type).access)) {
-        const keys = link.tree.bindings.add(new Binding(null));
+        const keys = link.tree.bindings.add(new Binding("keys", 1));
         parameters.append(keys);
         inputs.append(reference(link.tree, keys));
     }
@@ -537,7 +537,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         if (owner !== null) {
             inputs.append(reference(link.tree, owner));
         } else if (!rest) {
-            const executor = link.tree.bindings.add(new Binding("executor"));
+            const executor = link.tree.bindings.add(new Binding("executor", 1));
             parameters.append(executor);
             inputs.append(reference(link.tree, executor));
         }
@@ -633,7 +633,7 @@ export function answered(link: mut<Link>, types: Closed, way: Passage, call: Exp
     let statements = new IdList<Statement>();
     let value = call;
     if (!single(link, types, way)) {
-        const result = link.tree.bindings.add(new Binding("result"));
+        const result = link.tree.bindings.add(new Binding("result", 1));
         statements.append(link.tree.addStatement(new Constant(result, call)));
         value = reference(link.tree, result);
     }

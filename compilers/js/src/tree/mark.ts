@@ -1,5 +1,22 @@
+import type { Run } from "./run.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+
+export const declarationNote: uint32 = 0;
+export const classNote: uint32 = 1;
+export const fieldNote: uint32 = 2;
+export const beforeNote: uint32 = 3;
+export const afterNote: uint32 = 4;
+
+export class Comment implements ImplicitlyCopyable {
+    readonly doc: boolean;
+    readonly lines: Run<string>;
+
+    constructor(doc: boolean, lines: Run<string>) {
+        this.doc = doc;
+        this.lines = lines;
+    }
+}
 
 // A place in one of the source files. The line and the column begin with 0, and a column counts units of UTF-16.
 export class Mark implements ImplicitlyCopyable {

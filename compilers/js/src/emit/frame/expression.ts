@@ -17,7 +17,13 @@ import {
 } from "../../tree/expression.js";
 import type { Intrinsic } from "../../tree/intrinsic.js";
 import { IntegerLiteral, keywordNull, TextLiteral } from "../../tree/literal.js";
-import type { BinaryOperator, UnaryOperator } from "../../tree/operator.js";
+import {
+    type BinaryOperator,
+    type UnaryOperator,
+    operatorEqual,
+    operatorNotEqual,
+    operatorNot,
+} from "../../tree/operator.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -72,6 +78,13 @@ export function binary(
 }
 
 export function unary(tree: mut<Tree>, operator: UnaryOperator, operand: ExpressionId): ExpressionId {
+    if (operator.same(operatorNot)) {
+        const compare = tree.binary(operand);
+        if (compare !== null && (compare.operator.same(operatorEqual) || compare.operator.same(operatorNotEqual))) {
+            const opposite = compare.operator.same(operatorEqual) ? operatorNotEqual : operatorEqual;
+            return binary(tree, opposite, compare.left, compare.right);
+        }
+    }
     return tree.addExpression(new Unary(operator, operand));
 }
 

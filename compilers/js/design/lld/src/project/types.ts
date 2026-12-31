@@ -1,3 +1,4 @@
+import { TextIndex } from "@base/text/text-index";
 import { design } from "../../design.js";
 import { IdList } from "@base/identity/list";
 import type { Selection } from "@program/targets/control/select";
@@ -10,9 +11,26 @@ import { type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { Writer } from "../printer/writer.js";
 
+/** [lld] Keep generated names distinct from authored ones in this declaration scope. */
+export function claim(names: mut<TextIndex>, stem: string): uint32 {
+    design();
+}
+
+/** [lld] One independent type parameter for each mutable location. Number keys only when necessary and reserve existing type and argument names first. */
+export class Keys {
+    constructor(count: uint32, reserved: TextIndex) {
+        design();
+    }
+
+    type(index: uint32): string {
+        design();
+    }
+}
+
 export class Declaration {
     out: Writer;
-    readonly prefix: string;
+    locals: TextIndex;
+    handleNames: TextIndex;
     labels: Uint32Vector;
     pending: IdList<TypeRow>;
     expanding: boolean;
@@ -20,11 +38,11 @@ export class Declaration {
     brands: Writer;
     hasBrands: boolean;
 
-    constructor(count: uint32, prefix: string) {
+    constructor(count: uint32) {
         design();
     }
 
-    key(this: mut<Declaration>, i: uint32, first: boolean): void {
+    key(this: mut<Declaration>, name: string, first: boolean): void {
         design();
     }
 
@@ -32,7 +50,7 @@ export class Declaration {
         design();
     }
 
-    reference(this: mut<Declaration>, type: TypeId): void {
+    reference(this: mut<Declaration>, type: TypeId, name: string): void {
         design();
     }
 }
@@ -41,7 +59,7 @@ export function property(out: mut<Writer>, name: string): void {
     design();
 }
 
-/** [lld] Use Facts.names and the selected public signatures before escaping and qualifying native names. */
+/** [lld] Keep the selected alias and parameter names, qualify links from the current declaration file, and name private shapes and handles by their shared type. The quoted brand alone carries the identity code. */
 export class PublicTypes {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
@@ -50,7 +68,7 @@ export class PublicTypes {
         design();
     }
 
-    local(prefix: string, name: string): string {
+    local(name: string): string {
         design();
     }
 
@@ -66,7 +84,7 @@ export class PublicTypes {
         design();
     }
 
-    location(d: mut<Declaration>, type: TypeId, i: uint32): void {
+    location(d: mut<Declaration>, type: TypeId, key: string, name: string): void {
         design();
     }
 }

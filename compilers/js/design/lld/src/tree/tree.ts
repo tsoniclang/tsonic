@@ -1,18 +1,32 @@
+import { PairIndex } from "@base/identity/pair-index";
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type mut, type uint32 } from "@platform/core";
 import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
-import type { Anonymous, Arrow, Expression, FieldValue } from "./expression.js";
-import { type Mark } from "./mark.js";
+import type { Anonymous, Arrow, Binary, Expression, FieldValue } from "./expression.js";
+import { type Comment, type Mark } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
+import type { Run } from "./run.js";
 import { Rows } from "./rows.js";
 import type { Case, Statement } from "./statement.js";
 
 export class Tree {
     readonly home: string;
+    comments: Rows<Comment>;
+    lines: Rows<string>;
+
+    /** [lld] Attach the nonempty group to one native declaration, field or statement edge. */
+    annotate(this: mut<Tree>, place: uint32, position: uint32, group: IdList<Comment>): void {
+        design();
+    }
+
+    annotations(place: uint32, position: uint32): Run<Comment> | null {
+        design();
+    }
     bindings: Rows<Binding>;
+    spellings: Rows<string>;
     labels: Rows<Label>;
     expressions: Rows<Expression>;
     fields: Rows<FieldValue>;
@@ -21,6 +35,10 @@ export class Tree {
     methods: Rows<Method>;
     items: Rows<ModuleItem>;
     current: uint32;
+    /** [lld] Body number of the enclosing definition while emitting it and all nested closures. */
+    routine: uint32 | null;
+    /** [lld] Every module binding used by a source routine, indexed by routine number and binding position. */
+    captures: PairIndex;
 
     constructor(home: string) {
         design();
@@ -43,6 +61,21 @@ export class Tree {
 
     /** [lld] Whether the binding was marked by declareOnce and no Assign in the tree targets it. Only the printer asks, after the module is complete. */
     neverAssigned(binding: Id<Binding>): boolean {
+        design();
+    }
+
+    /** [lld] Magnitude of a nonnegative number literal. Deferred functions have no literal value. */
+    magnitude(value: Id<Expression>): uint32 | null {
+        design();
+    }
+
+    /** [lld] A completed binary operand, independent of unfinished deferred functions. */
+    binary(value: Id<Expression>): Binary | null {
+        design();
+    }
+
+    /** [lld] A local, literal, or pure scalar combination with no intervening effects. */
+    scalar(value: Id<Expression>): boolean {
         design();
     }
 

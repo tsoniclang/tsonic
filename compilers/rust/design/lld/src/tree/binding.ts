@@ -24,8 +24,6 @@ export class Binding implements ImplicitlyCopyable {
     spelling: string;
     /** [lld] An initial acquisition still appears before a redirected continuation. */
     redirected: boolean;
-    suggestion: string;
-    firstSuffix: uint32;
     readonly wanted: string | null;
     readonly local: LocalName | null;
 

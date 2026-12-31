@@ -337,23 +337,21 @@ function matchingSource(view: Observations, loop: Traversal<Child, Pause, Point>
     return view.progress(requested) === null || saved !== null;
 }
 
-function traversal(exits: Departures, value: Traversal<Child, Pause, Point>): Traversal<Use, Suspension, ItemDelivery> {
+function traversal(exits: Departures, op: Traversal<Child, Pause, Point>): Traversal<Use, Suspension, ItemDelivery> {
     const view: borrow<Observations> = exits.view;
-    const waiting = value.waiting;
-    const source = view.use(value.source);
-    const selected = protocol(view, value.protocol, value.request);
+    const waiting = op.waiting;
     return new Traversal<Use, Suspension, ItemDelivery>(
-        move(source),
-        move(selected),
+        view.use(op.source),
+        protocol(view, op.protocol, op.request),
         waiting === null ? null : exits.suspension(waiting),
         new TraversalBounds<ItemDelivery>(
-            view.point(value.request),
-            binding(view, value.item),
-            view.item(value.deliver),
-            view.point(value.exhausted),
-            new LoopControl(ref(view, value.body), view.point(value.onContinue), view.point(value.onBreak)),
+            view.point(op.request),
+            binding(view, op.item),
+            view.item(op.deliver),
+            view.point(op.exhausted),
+            new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak), op.label),
         ),
-        optional(view, value.close),
+        optional(view, op.close),
     );
 }
 
@@ -441,7 +439,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             optionalRef(view, op.initial),
             optional(view, op.test),
             new LoopTest(op.testAfterBody, exhausted === null ? null : view.point(exhausted)),
-            new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak)),
+            new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak), op.label),
             optionalRef(view, op.step),
         );
     }
