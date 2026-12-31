@@ -1,3 +1,4 @@
+import { concat } from "../platform/format.js";
 import { rowAt } from "@platform/list";
 import type { Tree } from "../tree/tree.js";
 import type { Id } from "@base/identity/id";
@@ -149,7 +150,7 @@ export class Names {
 
     // Count the bindings of one native scope before assigning any suffix.
     plan(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
-        const word = this.word(stemOf(bindings.at(id)));
+        const word = this.word(bindings.at(id).suggestion);
         const count = this.requests.at(word);
         this.requests.replace(word, count + 1);
         this.planned.append(id);
@@ -167,7 +168,7 @@ export class Names {
         }
         while (this.planned.count() !== 0) {
             const id = this.planned.pop();
-            const word = this.word(stemOf(tree.bindings.at(id)));
+            const word = this.word(tree.bindings.at(id).suggestion);
             this.requests.replace(word, 0);
         }
     }
@@ -176,6 +177,10 @@ export class Names {
         const binding = tree.bindings.at(id);
         let stem = stemOf(binding);
         let base = this.word(stem);
+        if (stem === "self" && this.taken.at(base) !== 0) {
+            stem = "_self";
+            base = this.word(stem);
+        }
         const alternatives = binding.alternatives;
         if (this.taken.at(base) !== 0) {
             for (let i: uint32 = 0; i < alternatives.count; i += 1) {
@@ -195,7 +200,8 @@ export class Names {
         }
         this.bases.append(base);
         this.numbers.append(this.next.at(base));
-        const word = this.taken.at(base) !== 0 ? this.free(stem, base, binding.firstSuffix) : base;
+        const reserved = stem !== binding.suggestion && this.requests.at(base) !== 0;
+        const word = this.taken.at(base) !== 0 || reserved ? this.free(stem, base, binding.firstSuffix) : base;
         this.taken.replace(word, 1);
         this.given.replace(id.position, word + 1);
         this.open.append(id);
@@ -216,5 +222,9 @@ export class Names {
 
 function stemOf(binding: Binding): string {
     const stem = binding.suggestion;
-    return binding.capture && !plain(stem) ? "capture" : stem;
+    if (!binding.capture || plain(stem)) {
+        return stem;
+    }
+    const prefixed = concat("_", stem);
+    return plain(prefixed) ? prefixed : "capture";
 }

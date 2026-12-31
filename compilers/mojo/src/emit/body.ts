@@ -13,7 +13,6 @@ import { guardFlagged, guardJumps, homes, nameFields, retained, guardFinalizers 
 import { Frame } from "./frame/frame.js";
 import { Reading, selectedBody } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
-import { orderOf } from "../selection/order.js";
 import { Loose, splitsOf } from "../selection/splits.js";
 import { joinParts, openParts } from "./slots/split.js";
 import { writeStatement } from "./statements/statement.js";
@@ -31,22 +30,21 @@ export function writeBody(
 ): Routine {
     const body = selectedBody(selection, number, domain);
     const suspended = needsFrame(body);
-    let order = orderOf(body);
-    let storage = homes(link, body, order);
+    let storage = homes(link, body);
     const kept = retained(body, storage);
     const cleanup = projectCleanup(body, kept, link.layout.releasing.needsPlan);
     let loose = new Loose();
     guardFlagged(link, body, cleanup, storage, loose);
-    guardJumps(link, body, order, storage);
-    guardFinalizers(link, body, cleanup, order, storage);
+    guardJumps(link, body, storage);
+    guardFinalizers(link, body, cleanup, storage);
     if (suspended) {
         nameFields(body, cleanup, storage);
     }
     const reading = new Reading(program, body, move(cleanup));
+    const splits = splitsOf(body, link.names.records.order(body), loose);
     let frame = new Frame(link, body, move(storage), reading.cleanup);
-    frame.splits = splitsOf(body, order, loose);
+    frame.splits = move(splits);
     frame.loose = move(loose);
-    frame.order = move(order);
     frame.begin();
     const inputs = bindInputs(reading, frame);
     initializeFlags(reading, frame, suspended);

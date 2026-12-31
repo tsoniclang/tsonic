@@ -1,3 +1,4 @@
+/** [lld] Use the order already selected for this body when recording saves, jumps and finalizers. */
 /** [lld]
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
  * Excludes: Inferring address, lifetime or mutation from use counts.
@@ -31,7 +32,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 }
 
 /** [lld] Use body.bindings in position order. A selected device supplier has a fixed layout by supplier.layout, including a parameter and a named local. It needs no host callable storage, direct arrow specialization or end. Give a Keep only to a field of a frame and to an owner with a planned release whose end depends on the way. Every other owner is a variable that Mojo follows. Choose scalar, origin-qualified reference, stable cell, separate initialized parts or frame field. Preserve backing for storage.requiresBacking, escape and address demand. Permit list specialization only from storage.list. Use facts.contents.hasRestrictedField and hasExplicitHook for owned contents. A suspended native routine enters step through its activation. Its unchanged register inputs and scalar captures travel by value from the wrapper even when consumed before the first pause. Do not carry a mutable loan, a box or an owner with an end as a register. Retained homes still follow Storage.suspended. Use frameField for both the maker boundary and a pause. Entry fields are requested by an actual step access, an explicit end or an installation, never by naming a parameter of the maker. A borrowed capture arrives in its final held representation. Give it a populated field in the maker without an empty container. A binding of `placeOnly` and a function value that nothing reads get no type and no field. */
-export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<Home> {
+export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
     design();
 }
 
@@ -57,18 +58,12 @@ export function guardFlagged(
 }
 
 /** [lld] Give each owner that a jump across loops leaves, and that Mojo cannot follow there, a Keep. */
-export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, storage: mut<List<Home>>): void {
+export function guardJumps(link: mut<Link>, body: SelectedBody, storage: mut<List<Home>>): void {
     design();
 }
 
 /** [lld] Give each owner that some of the ways through a native finalizer end behind it, and others do not, a Keep. Only for a body that cannot wait. */
-export function guardFinalizers(
-    link: mut<Link>,
-    body: SelectedBody,
-    cleanup: Cleanup,
-    order: Order,
-    storage: mut<List<Home>>,
-): void {
+export function guardFinalizers(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
     design();
 }
 

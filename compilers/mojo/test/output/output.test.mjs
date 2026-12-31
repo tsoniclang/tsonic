@@ -5,6 +5,7 @@ import { compileClient } from "@tsonic/host/build";
 import { target } from "../../build/target.mjs";
 import { binary, generate, random } from "./generate.mjs";
 import { print } from "./lower.mjs";
+import { keywordNames, keywordProgram } from "./keywords.mjs";
 import { expected, floatValue, integerValue, parsed } from "./shape.mjs";
 import { join, runMojo, scratch } from "../support/build.mjs";
 
@@ -219,85 +220,24 @@ test("Mojo computes what the tree says", () => {
 
 function literalNames() {
     return [
-        "False",
-        "None",
-        "Self",
-        "True",
-        "abi",
-        "alias",
-        "and",
-        "as",
-        "assert",
-        "async",
-        "await",
+        ...keywordNames,
         "borrowed",
-        "break",
         "capturing",
-        "case",
-        "class",
-        "comptime",
-        "continue",
-        "def",
-        "deinit",
-        "del",
-        "elif",
-        "else",
-        "enum",
         "escaping",
-        "except",
         "exec",
-        "extension",
         "extern",
-        "finally",
-        "fn",
-        "for",
-        "from",
-        "global",
-        "if",
-        "import",
-        "imm",
-        "in",
         "inferred",
         "inout",
-        "is",
-        "lambda",
-        "let",
-        "match",
-        "mut",
-        "nonlocal",
-        "not",
-        "or",
-        "out",
-        "owned",
-        "pass",
         "print",
-        "raise",
-        "raises",
-        "read",
-        "ref",
-        "return",
-        "self",
-        "struct",
         "super",
-        "thin",
-        "trait",
-        "try",
         "type",
-        "unified",
-        "union",
         "unsafe",
-        "var",
-        "where",
-        "while",
-        "with",
-        "yield",
         "λ",
         "𝒳",
         "ʼn",
         "$x",
         "Int32",
         "__init__",
-        "_",
         "__",
     ];
 }
@@ -422,6 +362,15 @@ test("struct field runs stay separate and may reference later structs", () => {
         "struct Second(Movable):",
         "    var value: Int64",
     ]);
+});
+
+test("Mojo compiles each keyword as a file, type, field, function and local in one program", () => {
+    const folder = scratch("keywords");
+    const expected = keywordProgram(api, (file, text) => writeFileSync(join(folder, file), text));
+    const result = runMojo(join(folder, "main.mojo"));
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, expected);
+    assert.equal(result.errors, "");
 });
 
 test("struct fields escape keywords", () => {

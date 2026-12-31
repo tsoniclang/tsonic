@@ -1,3 +1,4 @@
+import { fieldChoice } from "../values/fields.js";
 import { ArmValue, Literal, Projection, Cast, Construct, FunctionValue, Call } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { samePoint } from "@core/bodies/structure";
@@ -6,9 +7,20 @@ import type { borrow, mut } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import { MoveValue, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
-import { kindArray, kindList } from "@types/domains/domains";
+import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";
-import { loanBacking, originalRead, readsOriginal, savedOperand, observe, called, lentConstant } from "./places.js";
+import {
+    deliveredType,
+    readCarrier,
+    copiedRead,
+    loanBacking,
+    originalRead,
+    readsOriginal,
+    savedOperand,
+    observe,
+    called,
+    lentConstant,
+} from "./places.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
@@ -26,6 +38,13 @@ export function received(
     const node = reading.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
     const consumes = !inspect && use.mode.owned() && !is<SelectOnly>(use.access) && !is<Lend>(use.access);
+    if (frame.grown.count() !== 0) {
+        complete(reading, frame, use.observe);
+        if (use.convert !== null) {
+            complete(reading, frame, use.convert);
+        }
+        return value;
+    }
     if (is<Construct<Use>>(kind) && use.save !== null && use.save.position === kind.receiver.position) {
         const form = reading.program.types.kind(node.type);
         if (form.same(kindList) || form.same(kindArray)) {
@@ -57,7 +76,13 @@ export function received(
         const storage = reading.body.binding(saved);
         const widens = storage.mode.owned() && !lentConstant(reading, frame, use, saved);
         // A wider constructor takes the payload, even when the call only borrows its backing.
-        const payload = widens && selects(use) ? onward(frame.link, node.type, observed) : observed;
+        let payload = observed;
+        if (widens && selects(use)) {
+            payload =
+                reading.program.types.kind(node.type).same(kindUnion) && readCarrier(reading, use)
+                    ? copiedRead(reading, frame, node.type, observed, true)
+                    : onward(frame.link, node.type, observed);
+        }
         const received = widens ? typedInput(frame, node.type, storage.type, true, payload) : observed;
         result = savedOperand(reading, frame, use, saved, received);
         if (is<Call<Use, Invocation>>(kind) && !samePoint(kind.invoke, use.observe)) {
@@ -87,4 +112,17 @@ export function received(
 // The operand names a place, and nothing has left it yet.
 export function selects(use: Use): boolean {
     return is<SelectOnly>(use.access) || is<Lend>(use.access);
+}
+
+// A narrower read keeps the same arm numbers. A tag test never needs the other fields.
+export function sameTag(reading: Reading, frame: Frame, use: Use, cast: Cast<Use>): boolean {
+    return (
+        use.save === null &&
+        selects(use) &&
+        cast.delivery === null &&
+        cast.numeric === null &&
+        cast.value.mode.read() &&
+        fieldChoice(frame.link, reading.body.expression(use.expression).type) &&
+        fieldChoice(frame.link, deliveredType(reading, cast.value))
+    );
 }

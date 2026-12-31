@@ -49,6 +49,7 @@ export class Names {
         design();
     }
 
+    /** [lld] A receiver preclaims self. For a conflicting declaration try _self before numbering. A keyword in an unescaped capture position uses the same prefix. Respect preclaimed names in that scope and assign the resulting identity once. */
     give(this: mut<Names>, id: Id<Binding>, tree: Tree): void {
         design();
     }

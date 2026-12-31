@@ -234,6 +234,8 @@ The call of a consumed function value ends its environment on every way out of t
 
 Read the old value of a simple scalar destination directly in a calculation made only of reads, literals and scalar arithmetic. Snapshot before a possible change, a suspension or an aliased write. A computed owner in a local temporary already has a home. Reuse it at an identical save without an independent lifetime. When its new home is a wider type, transfer the original to the payload constructor before borrowing the wider value.
 
+For a formal already passed by read, a call may borrow a stable original when shared gives `sourceUnchanged` and the argument needs no save or end of its own. Turning a value formal into a read would additionally require `readOnlyInput`. A copy made inside the callee to retain the input is independent of passing the argument.
+
 Visit Branch.test once, with effects and any required boolean observation. Visit Choose.subject once. Use native match for compatible literal labels with no intervening effect or unrepresented fallthrough. Use sequential tests for effectful cases. A selected default keeps its actual position. Group labels without duplicating a shared arm. Use an arm index if control falls through to the next arm.
 
 Loop supplies initial, test, testAfterBody, body, step, onContinue and onBreak. Write a native while for a pretest with an expression condition: `while i < n:`. That holds when the test writes no statement of its own and its exit does nothing but leave. Otherwise the test stands at the head of `while True:` as `if not test: break`.
@@ -244,6 +246,14 @@ A posttest executes after the body and on its selected continue path. Run step o
 while i < n:
     use(i)
     i += 1
+```
+
+Mojo has no labelled loop syntax. Preserve the published source label immediately above the native loop. The jump still follows the selected loop identity through the intervening cleanup scopes. Auxiliary loops for handlers do not receive a source label.
+
+```mojo
+# outer:
+for i in range(count):
+    visit(i)
 ```
 
 With such a `continue`, or when the body waits, a flag tells the first round, and step and posttest stand at the head of the round behind `if not first:`. `selection/order` tells which loops have a `continue`. A jump over loops carries its selected destination through intervening scopes. Use a flag only for the intervening loops Mojo cannot label.
@@ -307,7 +317,7 @@ For `const [x]=move(xs)` with two strings, `takeelement` gives the first. Destro
 ### Whole unpack
 
 Mojo rejects field moves out of a local even when every field moves.
-For a checked complete unpack give the declaring struct one consuming
+For a type with a checked complete unpack or a field split give the declaring struct one consuming
 method if a field needs to move, also if the fields hold loans or have a
 planned release. A type with a hook is never taken apart. The method takes `deinit self` and returns the field
 or a tuple of the fields in layout order. Mojo permits only one

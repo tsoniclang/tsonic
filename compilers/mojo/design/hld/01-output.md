@@ -156,7 +156,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         attributes.ts          Attribute spelling for facts.attributes
         callables.ts           Native tags for reached closures, constants and interface deliveries
         closures.ts            Closure names and module assignment from the reached declarations
-        constructors.ts        Naming selected constructors by the declared receiver and instance
+        constructors.ts        Whole record uses and constructor names by closed type
         exports.ts             Entry selection and stable ordering of reached declarations
         order.ts              one walk over a routine: the order of uses, jumps across loops, loops with a continue
         spelling.ts            target spelling for generated type and value names
@@ -283,6 +283,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         typed-bodies.test.mjs  the fourteen readings, their size and their native execution
         client.ts
         generate.mjs
+        keywords.mjs          one native program covering keyword positions and imports
         lower.mjs
         shape.mjs
         shape.py
@@ -484,9 +485,16 @@ A single closed application of `Stack` is `Stack`. With both integer and text st
 
 Reserve definitions referenced from other modules before helpers and imports. A helper named `present` in the same module as the authored `present` takes a suffix. A read companion and secondary names use the home of the selected type.
 
+For direct growth the store itself finishes the expression. Use the old place once and install the queued writes there. No intermediate binding receives a copy of the growing text or list.
+
+```mojo
+for part in parts:
+    self.output.write(part)
+```
+
 Use the input or expression itself when its only use can stay in place. Keep storage for ordering, mutation, failure, lifetime, repeated observation or a native representation change. A typed numeric destination accepts its literal directly. An expression needing a particular numeric width without that context still supplies its type.
 
-- The spelling of the program stays. A reserved word is written in backticks. Use a plain local name for a read input in a visitor capture list. Mojo rejects backticks there. An input with the name of a convention (`read`, `imm`, `mut`, `out`, `deinit`) is written with its convention, because Mojo reads these words as the convention also in backticks: ``imm `read`: T``. In a constructor `self` is the object, also in backticks, so an input or a variable with this name gets a number there. `union`, `enum` and `guard` are reserved since 1.3.0.
+- The spelling of the program stays. A reserved word is written in backticks. Use a plain local name for a read input in a visitor capture list. Mojo rejects backticks there. Disambiguate an input whose name is a convention by writing the convention explicitly. Keep contextual words outside that position unchanged. In a method or constructor `self` names the object even in backticks. Prefer `_self` for a competing local or input, then a free numbered variant. A visitor capture that requires a lexical escape uses the same prefix rule for a keyword. `union`, `enum` and `guard` are reserved since 1.3.0.
 - Reserve launcher, fixed and public names before private allocation. Use one map for definitions, calls, imports and manifest. Refuse incompatible fixed names at their sites.
 - Preserve a shared stem for synthesized definitions. Only a definition without any stem falls back to `generated`. Try all supplied names before numbering private collisions. Number each generated pair of visitor functions by its Advance. Mojo shares their names across sibling blocks of one routine. Separate closed routines so Mojo never resolves an overload again.
 - `main` is taken in every module except the start file. Mojo sees the start of a program in it wherever it stands, and does not let it raise a `Failure`.
@@ -638,3 +646,12 @@ Shared selects comments for each source site and removes directives. The writer 
     var entry: RecordCostItem = makeEntry()
 
 Keep authored identifiers unchanged. Assign them before unnamed saves in the same lexical scope. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. A source type stem remains unchanged when adding generic arguments. An anonymous record gets its field words from the shared stem.
+
+### Keyword spelling and proof
+
+    from `if` import `if` as Item
+    var `while`: Int32 = Item(7).`if`
+
+The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name.
+
+One generated program exercises every reserved spelling across files, imports, types, fields, calls and local references. Construct it as output trees so that an input-language keyword can also serve as a target identifier. Compile and execute it with the pinned compiler in the writer's tests.
