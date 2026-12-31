@@ -4,7 +4,13 @@ import type { Struct } from "../tree/item.js";
 import type { Routine } from "../tree/routine.js";
 import type { Attribute } from "../tree/attribute.js";
 
-export function automatic(row: Routine, scalarChoice: boolean): string {
+/** [lld] Share the two-line MethodImpl attribute between explicit annotations, small union producers and the optional scalar factory. */
+export function inlineHint(): string {
+    design();
+}
+
+/** [lld] Print method notices above the declaration in source order. Retain the implicit inline hint only for unannotated direct small union producers with no storage, byref return, recursive, indirect or native calls. */
+export function methodAttributes(lines: mut<string[]>, row: Routine): void {
     design();
 }
 

@@ -2,7 +2,7 @@ import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/item.js";
 import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
-import { attributes } from "./attribute.js";
+import { attributes, inlineHint } from "./attribute.js";
 import { typeName, type Symbols } from "./types.js";
 import type { Placement, Struct } from "../tree/item.js";
 
@@ -166,9 +166,7 @@ function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         const name = item.type.keyword;
         const armIndex = item.tags[0];
         const field = symbols.spelling(typeName(item.fields[0]));
-        lines.push(
-            "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]",
-        );
+        lines.push("    " + inlineHint());
         lines.push(`    internal static ${name} From(${field}? value) => value is { } present`);
         lines.push(`        ? ${tagged(symbols, item.type, armIndex, "present")} : default;`);
     }

@@ -342,6 +342,11 @@ Separate methods with a blank line. Use the runtime import for unambiguous
 names and keep accurate source lines at calls and failing operations.
 Preserve declaration comments supplied by the shared program.
 
+Put method attributes on their own lines above the signature. Break the
+fully qualified inlining hint at its argument. An attribute on an input
+stays attached to that input. Measure the signature independently, so
+an optimization hint cannot force a short parameter list onto new lines.
+
 Keep a routine declaration on one line when the complete header fits
 in 120 columns. Otherwise break after the opening parenthesis and put
 each formal on its own continuation line. Keep modifiers, attributes

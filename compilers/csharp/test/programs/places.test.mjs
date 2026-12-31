@@ -296,7 +296,9 @@ export function main(): void {
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    const methods = moduleSource(cwd).match(/^[^\n]*internal static int @?\w+\([^)]*\)\n[^]*?^    \}/gm);
+    const methods = moduleSource(cwd).match(
+        /^(?:    \[global::System\.Runtime\.CompilerServices\.MethodImpl\(\n {8}global::System\.Runtime\.CompilerServices\.MethodImplOptions\.AggressiveInlining\)\]\n)?    internal static int @?\w+\([^)]*\)\n[^]*?^    \}/gm,
+    );
     assert.equal(methods.length, 4);
     const find = parameters => methods.find(method => method.includes("(" + parameters + ")"));
     const hint = /MethodImplOptions\.AggressiveInlining/g;

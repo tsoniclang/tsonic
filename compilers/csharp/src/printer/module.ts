@@ -8,7 +8,7 @@ import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
 import { quoted } from "./machine/words.js";
-import { attributes, automatic } from "./attribute.js";
+import { attributes, methodAttributes } from "./attribute.js";
 import { work, policy } from "./runtime/work.js";
 import { operand, parameterList } from "./code.js";
 import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
@@ -104,7 +104,8 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
               (row.constructorName.isEmpty() ? row.variables[receiver].type.keyword : row.constructorName)
             : `internal ${modifier}${type} ${symbols.method(row.method)}${row.parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
-    const head = `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}`;
+    methodAttributes(lines, row);
+    const head = "    " + signature;
     const tail = backing + row.constraints + trailing(row.notes, "    ");
     lines.push(methodHeader(head, args, tail));
     lines.push("    {");

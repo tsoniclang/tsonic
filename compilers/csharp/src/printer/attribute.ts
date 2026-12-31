@@ -6,27 +6,37 @@ import type { Attribute } from "../tree/attribute.js";
 import { numberText } from "./numbers.js";
 import { quoted } from "./machine/words.js";
 
-const hint =
-    "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
+export function inlineHint(): string {
+    return "[global::System.Runtime.CompilerServices.MethodImpl(\n        global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
+}
 
-export function automatic(row: Routine, scalarChoice: boolean): string {
-    if (row.attributes.len() !== 0 || !is<Direct>(row.execution) || row.result.storage() || row.result.address) {
-        return "";
+export function methodAttributes(lines: mut<string[]>, row: Routine): void {
+    for (const attribute of row.attributes) {
+        if (attribute.index === null) {
+            lines.push("    " + notation(attribute));
+        }
     }
-    if (!scalarChoice && !row.result.union) {
-        return "";
+    if (
+        row.attributes.len() !== 0 ||
+        !is<Direct>(row.execution) ||
+        !row.result.union ||
+        row.result.storage() ||
+        row.result.address ||
+        row.statements.len() > 8
+    ) {
+        return;
     }
     for (const value of row.expressions) {
         if (is<Invoke>(value) && (!value.direct || value.native || value.method === row.method)) {
-            return "";
+            return;
         }
     }
-    return row.statements.len() <= 8 ? hint + " " : "";
+    lines.push("    " + inlineHint());
 }
 
 function notation(row: Attribute): string {
     if (row.name === "inline") {
-        return hint;
+        return inlineHint();
     }
     let inputs: string[] = [];
     for (const argument of row.arguments) {
