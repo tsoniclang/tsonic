@@ -13,7 +13,7 @@ export interface BlockPrinter {
 
 // Text only grows. Nothing is read back or indented a second time.
 export class Writer {
-    readonly blocks: borrow<BlockPrinter, blocks>;
+    private readonly printer: borrow<BlockPrinter, printer>;
     private pieces: TextPieces;
     private suffix: TextPieces | null;
     private usesExecutor: boolean;
@@ -28,8 +28,8 @@ export class Writer {
     inReady: boolean;
     forwarding: uint32 | null;
 
-    constructor(blocks: BlockPrinter) {
-        this.blocks = blocks;
+    constructor(printer: BlockPrinter) {
+        this.printer = printer;
         this.pieces = createText();
         this.suffix = null;
         this.usesExecutor = false;
@@ -42,6 +42,11 @@ export class Writer {
         this.inReady = false;
         this.forwarding = null;
         this.depth = 0;
+    }
+
+    // It outlives the writer, so the result does not hold the writer.
+    blocks(): borrow<BlockPrinter, printer> {
+        return this.printer;
     }
 
     executor(this: mut<Writer>): void {

@@ -46,7 +46,7 @@ import {
 } from "@core/operations/machine";
 
 import { kindArray } from "@types/domains/domains";
-import { Error, is, move, type origins, type owned, type mut, type uint32, type borrow } from "@platform/core";
+import { Error, is, move, type origins, type owned, type mut, type uint32 } from "@platform/core";
 import { endCall, endTail } from "./release/header.js";
 import { MemoryOrder, relaxed, acquire, release, acquireRelease, sequential } from "@types/builtins/orders";
 function order(value: MemoryOrder): string {
@@ -74,7 +74,7 @@ import { atomicEnd } from "./runtime.js";
 import { ioConstructor } from "./foreign.js";
 import { narrow, quote } from "./words.js";
 import { routinePath } from "./names.js";
-import type { BlockPrinter, Writer } from "./writer.js";
+import type { Writer } from "./writer.js";
 import { AtomicMethod, TextValue, type Instruction, type Expression } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -284,7 +284,7 @@ export class MachinePrinter {
                     out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
                 } else {
                     out.text(" { Ok(v) => v, Err(ts0_error) => ");
-                    const blocks: borrow<BlockPrinter> = out.blocks;
+                    const blocks = out.blocks();
                     blocks.block(out, tree, failure);
                     out.text(" }");
                 }

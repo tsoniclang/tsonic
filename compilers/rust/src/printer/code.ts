@@ -61,7 +61,7 @@ import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskRe
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
-import { Error, is, type mut, type uint32, type borrow } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
@@ -69,7 +69,7 @@ import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
 import { byteStep, character, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
-import type { BlockPrinter, Writer } from "./writer.js";
+import type { Writer } from "./writer.js";
 import { rustTightest } from "../tree/operator.js";
 
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
@@ -96,7 +96,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     }
     if (is<TailValue>(row)) {
         out.text("{ ");
-        const blocks: borrow<BlockPrinter> = out.blocks;
+        const blocks = out.blocks();
         blocks.sequence(out, tree, row.before);
         printExpression(out, tree, row.value, propagate);
         out.text(" }");
@@ -234,7 +234,7 @@ function ifValue(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean)
         const present = row.present;
         if (present !== null) {
             out.text("{ ");
-            const blocks: borrow<BlockPrinter> = out.blocks;
+            const blocks = out.blocks();
             blocks.sequence(out, tree, present);
         }
         const applied = row.applied;
@@ -286,7 +286,7 @@ function attempt(out: mut<Writer>, tree: Tree, row: Fallible, label: string): vo
     printExpression(out, tree, row.value, false);
     out.text(concat(" { Ok(value) => break ", concat(label, " value, Err(ts0_error) => ts0_error };")));
     out.line();
-    const blocks: borrow<BlockPrinter> = out.blocks;
+    const blocks = out.blocks();
     blocks.block(out, tree, row.failed);
     out.depth -= 1;
     out.line();
@@ -306,7 +306,7 @@ function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
     out.text(row.unit ? "Ok(()) => ()," : "Ok(value) => value,");
     out.line();
     out.text("Err(ts0_error) => ");
-    const blocks: borrow<BlockPrinter> = out.blocks;
+    const blocks = out.blocks();
     blocks.block(out, tree, row.failed);
     out.depth -= 1;
     out.line();
