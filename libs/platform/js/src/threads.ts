@@ -1,4 +1,4 @@
-import { Grant as HostGrant, Lock as HostLock, WaitSet as HostWaitSet } from "./native/threads.js";
+import { Lock as HostLock, WaitSet as HostWaitSet } from "./native/threads.js";
 import { drop } from "lang:classes";
 import { attr, native } from "lang:attributes";
 import { Send, Sync, ThreadBound, MustNotSuspend } from "lang:capabilities";
@@ -45,30 +45,24 @@ export declare function scope(body: (s: Group) => void): void;
 attr(native({ binds: HostLock, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     enter: native({
-        receiver: { escapes: "result" },
+        receiver: { escapes: "no" },
         thread: "any",
         requires: "nothing",
         fails: true,
         reenters: false,
     }),
-});
-declare class NativeLock implements Unsafe<Send>, Unsafe<Sync> {
-    constructor();
-    enter(): origins<NativeGrant, this>;
-}
-
-attr(native({ binds: HostGrant, category: "owner", release: "platform" }), {
     release: native({
-        receiver: { escapes: "no", writes: ["contents", "none"] },
+        receiver: { escapes: "no" },
         thread: "any",
         fails: false,
         reenters: false,
         requires: "nothing",
     }),
 });
-declare class NativeGrant implements ThreadBound, MustNotSuspend {
-    private readonly lock: borrow<NativeLock>;
-    release(this: mut<NativeGrant>): void;
+declare class NativeLock implements Unsafe<Send>, Unsafe<Sync> {
+    constructor();
+    enter(): void;
+    release(): void;
 }
 
 // The first wait records the lock identity. Return false for another
@@ -84,7 +78,7 @@ attr(native({ binds: HostWaitSet, category: "owner", release: "platform" }), {
             reenters: false,
             requires: "nothing",
         }),
-        { grant: native({ escapes: "no", writes: ["contents", "contents"] }) },
+        { lock: native({ escapes: "no" }) },
     ],
     notifyOne: native({
         receiver: { escapes: "no" },
@@ -103,7 +97,7 @@ attr(native({ binds: HostWaitSet, category: "owner", release: "platform" }), {
 });
 declare class NativeWaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    wait(grant: mut<NativeGrant>): boolean;
+    wait(lock: NativeLock): boolean;
     notifyOne(): void;
     notifyAll(): void;
 }
@@ -120,13 +114,13 @@ export class Lock implements Unsafe<Send>, Unsafe<Sync> {
     }
 }
 
-// Only the compiler can call the hook. The reusable native grant never
-// crosses the provider boundary by itself.
+// Only a successful entry owns a loan and the right to release it.
 export class Grant implements ThreadBound, MustNotSuspend {
-    private held: origins<NativeGrant, lock>;
+    private readonly held: borrow<NativeLock, lock>;
 
     constructor(lock: NativeLock) {
-        this.held = lock.enter();
+        lock.enter();
+        this.held = lock;
     }
 
     park(this: mut<Grant>, set: NativeWaitSet): boolean {
