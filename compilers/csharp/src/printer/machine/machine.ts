@@ -63,7 +63,7 @@ export function machineCall(symbols: Symbols, row: MachineUnit, args: string[], 
         return storage(symbols, row, args, kept);
     }
     if (owner === "Interior") {
-        return interior(symbols, args[0]);
+        return interior(symbols, row, args[0]);
     }
     if (owner === "Word") {
         return wordCall(row, args);
