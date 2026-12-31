@@ -19,7 +19,7 @@ A name outside those settings needs an import.
 | `lang:classes` | `reference`, `drop` and `finish` |
 | `lang:sequences` | `Sequence` and `AsyncSequence` |
 | `lang:arithmetic` | `operators`, `wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower` |
-| `lang:comptime` | `typefn`, `condition`, `comptime`, `code` and `has` |
+| `lang:comptime` | `typefn`, `condition`, `comptime`, `code`, `has`, `where` and `base` |
 | `lang:ast` and `common:ast` | Import `ast` and `typeid` from the former and the description types from the latter |
 | `lang:attributes` | [`attr`, `inline`, `align`, `packed`, `cname`, `deprecated` and `native`](../compile-time/attributes.md) |
 | `lang:storage`, `lang:cell` and `lang:atomic` | Operations on [blocks, cells and words](../collections/blocks.md) for a collection of your own |
@@ -188,6 +188,8 @@ export function ticket(line: string): string {
 | --- | --- |
 | `typefn` | A [type constructor bound](../generics/type-constructors.md) such as `typefn<1>` |
 | `condition` | A parameter that [stands for a condition](../generics/conditions.md#take-a-condition-as-an-argument) |
+| `where` | [Check explicit inputs](../generics/where.md) using a function |
+| `base` | [Constrain or read a scalar base](../generics/where.md#share-an-operation-across-base-types) |
 | `comptime` | [Evaluate an expression](../compile-time/comptime.md) or require a [static argument](../generics/values.md) |
 | `ast` | [Describe a type](../compile-time/ast.md) with `ast<T>()` or receive an expression through `ast<F>` |
 | `code` | [Generate a function](../compile-time/code.md) from one arrow in text |
