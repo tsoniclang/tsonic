@@ -104,13 +104,19 @@ export class Jobs {
         design();
     }
 
+    /** [lld] Record the original external receiver submission for the same supplier decision. */
+    bounded(this: mut<Jobs>, site: UseSite): void {
+        design();
+    }
+
     count(): uint32 {
         design();
     }
     site(at: uint32): UseSite {
         design();
     }
-    choice(at: uint32): InstanceId {
+    /** [lld] Direct bounded dispatch has no extra entry. Close all other choices before the next round. */
+    choice(at: uint32): InstanceId | null {
         design();
     }
 

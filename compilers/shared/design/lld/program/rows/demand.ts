@@ -89,6 +89,12 @@ export class DemandIndex {
         design();
     }
 
+    /** [lld] Selected private entry at a submission, absent for a direct bounded job. */
+    job(body: uint32, operation: OperationId): InstanceId | null {
+        design();
+    }
+
+    /** [lld] Substitute a private call only. The scoped external submission keeps its own target. */
     target(body: uint32, operation: OperationId, call: Call): Target {
         design();
     }
