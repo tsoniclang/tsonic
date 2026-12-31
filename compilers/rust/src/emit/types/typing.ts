@@ -135,6 +135,30 @@ function machineType(tree: mut<Tree>, forms: Forms, row: Carrier): Type | null {
     return representation(tree, row, program.types.kind(row.element), element, address);
 }
 
+function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, spelling: Type): Type | null {
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.argumentCount(id); i += 1) {
+        const child = valueRow(tree, forms, forms.program.types.argument(id, i));
+        if (child === null) {
+            return null;
+        }
+        args.append(child);
+    }
+    let applied = spelling;
+    applied.actuals = tree.types.run(args);
+    return applied;
+}
+
+function choiceType(tree: mut<Tree>, forms: Forms, id: TypeId, loan: boolean): Type | null {
+    const path = forms.layout.structs.unions.path(forms.program, id, loan);
+    tree.usage.name(path);
+    let choice = new Type(path, null, null, null);
+    const lifetime = loan ? carriesAddress(forms, id) : forms.layout.lifetime(id);
+    choice.lifetimes = lifetime ? 1 : 0;
+    const anchor = forms.layout.families.anchor(forms.program, id);
+    return anchor === null ? choice : appliedType(tree, forms, anchor, choice);
+}
+
 function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     const carrier = program.types.carrier(id);
@@ -153,11 +177,8 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return arrow;
     }
     if (tagged(program, id)) {
-        const path = forms.layout.structs.unions.path(program, id, false);
-        tree.usage.name(path);
-        let choice = new Type(path, null, null, null);
-        choice.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
-        if (!nullable(program, id)) {
+        const choice = choiceType(tree, forms, id, false);
+        if (choice === null || !nullable(program, id)) {
             return choice;
         }
         return new Type("Option", tree.types.add(choice), null, null);
@@ -182,18 +203,9 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         const path = forms.layout.structs.path(id);
         tree.usage.name(path);
         if (forms.layout.families.applied(id)) {
-            let args = new IdList<Type>();
-            for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
-                const child = valueRow(tree, forms, program.types.argument(id, i));
-                if (child === null) {
-                    return null;
-                }
-                args.append(child);
-            }
             let applied = new Type(path, null, null, null);
             applied.lifetimes = forms.layout.lifetimeCount(id);
-            applied.actuals = tree.types.run(args);
-            return applied;
+            return appliedType(tree, forms, id, applied);
         }
         let item = new Type(path, null, null, null);
         item.lifetimes = forms.layout.lifetimeCount(id);
@@ -230,16 +242,7 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
 function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode): Type | null {
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
         const only = optionalPayload(forms.program, id);
-        if (only === null) {
-            tree.usage.name(forms.layout.structs.unions.path(forms.program, id, true));
-        }
-        let payload =
-            only === null
-                ? new Type(forms.layout.structs.unions.path(forms.program, id, true), null, null, null)
-                : lentArm(tree, forms, only);
-        if (payload !== null && only === null) {
-            payload.lifetimes = carriesAddress(forms, id) ? 1 : 0;
-        }
+        const payload = only === null ? choiceType(tree, forms, id, true) : lentArm(tree, forms, only);
         if (payload === null || !nullable(forms.program, id)) {
             return payload;
         }

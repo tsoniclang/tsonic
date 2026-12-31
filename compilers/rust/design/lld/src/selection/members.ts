@@ -1,5 +1,6 @@
 import type { Families } from "../layout/definitions.js";
 /** [lld]
+ * Claim the enum names and variant spellings once for the selected tagged family. Transfer those spellings to each closed application by the retained arm mapping, including nullable partners.
  * Owns: Selected class, union and routine names, including loan companions and per-enum case collisions.
  * Reserve and claim names only for final representatives. Reuse their exact positions for later applications.
  * Use the declaration stem for a generic group when concrete specializations coexist.

@@ -1,4 +1,5 @@
 /** [lld]
+ * Supply the concrete family arguments in both the owning and borrowed forms of a tagged type.
  * Retain the lifetime count of an applied struct independently of its type arguments.
  * Owns: The type of Rust for a value, a loan, an input and a function value.
  * Use the actual arguments on a closed nominal and the declared arguments when writing a shared field.

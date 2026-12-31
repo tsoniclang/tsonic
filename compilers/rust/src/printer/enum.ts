@@ -4,25 +4,78 @@ import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./re
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
-import { renderType } from "./types.js";
+import { typeParameters, renderType } from "./types.js";
 import type { Writer } from "./writer.js";
+
+// Rust derive infers a Copy bound on the domain of a borrowed application.
+// Only the actual payload storage has to satisfy this operation.
+function enumCopies(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum, copy: boolean): void {
+    const args = is<LoanEnum>(row) ? row.parameters : row.parameters;
+    const arms = is<LoanEnum>(row) ? row.arms : row.arms;
+    const name = is<LoanEnum>(row) ? row.name : row.name;
+    const prefix = (is<LoanEnum>(row) ? row.lifetime : row.lifetime) ? "<'a" : "";
+    const bits = is<LoanEnum>(row) || row.copies.bits;
+    out.line();
+    out.text("impl");
+    out.text(typeParameters(tree, args, prefix, true));
+    out.text(copy ? " Copy for " : " Clone for ");
+    out.text(name);
+    out.text(typeParameters(tree, args, prefix, false));
+    let first = true;
+    for (let i: uint32 = 0; i < arms.count; i += 1) {
+        const arm = tree.variants.at(tree.variants.item(arms, i));
+        if (arm.type.name !== "&" && arm.type.actuals !== null) {
+            out.text(first ? " where " : ", ");
+            renderType(out, tree, arm.type, true);
+            out.text(bits ? ": Copy" : ": Clone");
+            first = false;
+        }
+    }
+    if (copy) {
+        out.text(" {}");
+    } else if (bits) {
+        out.text(" { fn clone(&self) -> Self { *self } }");
+    } else {
+        out.text(" {");
+        out.depth += 1;
+        out.line();
+        out.text("fn clone(&self) -> Self {");
+        out.depth += 1;
+        out.line();
+        out.text("match self {");
+        out.depth += 1;
+        for (let i: uint32 = 0; i < arms.count; i += 1) {
+            const arm = tree.variants.at(tree.variants.item(arms, i));
+            const caseName = concat("Self::", arm.name);
+            out.line();
+            out.text(caseName);
+            out.text("(value) => ");
+            out.text(caseName);
+            out.text("(Clone::clone(value)),");
+        }
+        for (let i: uint32 = 0; i < 3; i += 1) {
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        }
+    }
+}
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     const name = is<LoanEnum>(row) ? row.name : row.name;
     out.text("#[allow(dead_code)]");
     out.line();
-    if (is<LoanEnum>(row)) {
-        out.text("#[derive(Clone, Copy)]");
-        out.line();
-    } else if (row.copies.allowed) {
-        out.text(row.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
+    const parameters = is<LoanEnum>(row) ? row.parameters : row.parameters;
+    const copies = is<LoanEnum>(row) || row.copies.allowed;
+    const bits = is<LoanEnum>(row) || row.copies.bits;
+    if (parameters === null && copies) {
+        out.text(bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
     out.text("pub enum ");
     out.text(name);
-    if (is<LoanEnum>(row) ? row.lifetime : row.lifetime) {
-        out.text("<'a>");
-    }
+    const lifetime = is<LoanEnum>(row) ? row.lifetime : row.lifetime;
+    out.text(typeParameters(tree, parameters, lifetime ? "<'a" : "", true));
     out.text(" {");
     out.depth += 1;
     const arms = is<LoanEnum>(row) ? row.arms : row.arms;
@@ -41,6 +94,12 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     out.depth -= 1;
     out.line();
     out.text("}");
+    if (parameters !== null && copies) {
+        if (bits) {
+            enumCopies(out, tree, row, true);
+        }
+        enumCopies(out, tree, row, false);
+    }
     if (is<LoanEnum>(row)) {
         return;
     }

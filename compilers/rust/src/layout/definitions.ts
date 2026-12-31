@@ -1,5 +1,6 @@
 import { type FieldNames, fieldName } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
+import { tagged } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
@@ -56,6 +57,13 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
     if (payload !== null) {
         return mentions(program, payload, owner, position);
     }
+    if (kind.same(kindUnion)) {
+        for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+            if (mentions(program, program.types.member(type, i), owner, position)) {
+                return true;
+            }
+        }
+    }
     if (kind.same(kindList) || kind.same(kindNominal)) {
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             if (mentions(program, program.types.argument(type, i), owner, position)) {
@@ -66,8 +74,62 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
     return false;
 }
 
+// This arm supplies the type arguments of the enum. Every open slot must
+// refer to the same declaration across arms, even at equal actual types.
+function anchorOf(program: Program, open: TypeId): TypeId | null {
+    let anchor: TypeId | null = null;
+    for (let i: uint32 = 0; i < program.types.memberCount(open); i += 1) {
+        const arm = program.types.member(open, i);
+        if (!program.types.open(arm)) {
+            continue;
+        }
+        if (!program.types.kind(arm).same(kindNominal)) {
+            return null;
+        }
+        const size = program.types.argumentCount(arm);
+        const first = anchor;
+        if (size === 0 || (first !== null && program.types.argumentCount(first) !== size)) {
+            return null;
+        }
+        for (let j: uint32 = 0; j < size; j += 1) {
+            const arg = program.types.argument(arm, j);
+            const shape = program.types.at(arg).shape;
+            if (
+                !is<Variable>(shape) ||
+                shape.asked ||
+                shape.position !== j ||
+                (first !== null && !arg.same(program.types.argument(first, j)))
+            ) {
+                return null;
+            }
+        }
+        anchor = arm;
+    }
+    return anchor;
+}
+
+function supportedChoice(
+    program: Program,
+    selection: Selection,
+    source: Definitions,
+    type: TypeId,
+    boxes: Boxes,
+): boolean {
+    const open = source.union(type);
+    if (open === null || anchorOf(program, open) === null || selection.facts.index.release(type)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const child = program.types.member(type, i);
+        if (boxes.has(child) || selection.facts.index.release(child)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Pair the single payload by its role, independently of the order of the arms.
-function supportedOpen(program: Program, open: TypeId, closed: TypeId): boolean {
+function supportedOpen(program: Program, source: Definitions, open: TypeId, closed: TypeId): boolean {
     if (!program.types.at(open).open) {
         return true;
     }
@@ -78,8 +140,11 @@ function supportedOpen(program: Program, open: TypeId, closed: TypeId): boolean 
     const kind = program.types.kind(open);
     if (kind.same(kindUnion)) {
         const payload = optionalPayload(program, open);
+        if (payload === null) {
+            return source.union(closed) !== null && anchorOf(program, open) !== null;
+        }
         const value = optionalPayload(program, closed);
-        return payload !== null && value !== null && supportedOpen(program, payload, value);
+        return value !== null && supportedOpen(program, source, payload, value);
     }
     if ((!kind.same(kindList) && !kind.same(kindNominal)) || !kind.same(program.types.kind(closed))) {
         return false;
@@ -89,14 +154,14 @@ function supportedOpen(program: Program, open: TypeId, closed: TypeId): boolean 
         return false;
     }
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (!supportedOpen(program, program.types.argument(open, i), program.types.argument(closed, i))) {
+        if (!supportedOpen(program, source, program.types.argument(open, i), program.types.argument(closed, i))) {
             return false;
         }
     }
     return true;
 }
 
-function supported(program: Program, selection: Selection, type: TypeId): boolean {
+function supported(program: Program, selection: Selection, source: Definitions, type: TypeId): boolean {
     const layout = program.classLayout(type);
     if (layout === null || layout.form.reference || layout.form.external !== null || program.packed(type) !== null) {
         return false;
@@ -109,7 +174,7 @@ function supported(program: Program, selection: Selection, type: TypeId): boolea
             program.types.at(open).open &&
             (!field.content.owned() ||
                 selection.facts.contents.containsLoan(field.type) ||
-                !supportedOpen(program, open, field.type))
+                !supportedOpen(program, source, open, field.type))
         ) {
             return false;
         }
@@ -149,9 +214,24 @@ function convention(
 ): uint32 {
     const body = selection.body(id.position, new Host());
     let key: uint32 = 0;
+    // Select only representable operations before dependent groups are solved.
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const ref = body.expressionRef(i);
+        if (source.requirement(id, ref) !== null) {
+            return id.position;
+        }
+        const shape = source.expression(id, ref);
+        if (
+            shape !== null &&
+            program.types.open(shape) &&
+            !supportedOpen(program, source, shape, body.expression(ref).type)
+        ) {
+            return id.position;
+        }
+    }
     const output = source.result(id);
     const result = body.signature.result;
-    if (output !== null && !supportedOpen(program, output, result.type)) {
+    if (output !== null && !supportedOpen(program, source, output, result.type)) {
         return id.position;
     }
     if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
@@ -163,7 +243,7 @@ function convention(
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
         const open = row.declared;
-        if (open !== null && !supportedOpen(program, open, row.type)) {
+        if (open !== null && !supportedOpen(program, source, open, row.type)) {
             return id.position;
         }
         if (open === null || !is<Variable>(program.types.at(open).shape)) {
@@ -283,7 +363,9 @@ export class Families {
                 boxes.has(type) ||
                 program.implicit(type) !== program.implicit(first) ||
                 clones.at(type.position) !== clones.at(first.position) ||
-                !supported(program, selection, type)
+                !(tagged(program, type)
+                    ? supportedChoice(program, selection, source, type, boxes)
+                    : supported(program, selection, source, type))
             ) {
                 layouts.replace(type.position, type.position + 1);
             }
@@ -296,6 +378,18 @@ export class Families {
         this.clones = move(clones);
         this.boxes = move(boxes);
         this.groups = move(groups);
+    }
+
+    anchor(program: Program, type: TypeId): TypeId | null {
+        if (program.types.open(type)) {
+            return anchorOf(program, type);
+        }
+        if (!this.applied(type)) {
+            return null;
+        }
+        const open = this.source.union(type);
+        const found = open === null ? null : anchorOf(program, open);
+        return found === null ? null : this.source.arm(type, found);
     }
 
     stored(program: Program, type: TypeId, position: uint32): boolean {

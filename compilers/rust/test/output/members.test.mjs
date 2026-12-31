@@ -129,7 +129,7 @@ test("generic reads use one reference convention through a forwarding call", () 
     assert.match(body, /fn call<T>\(x: &T,/);
     assert.match(body, /score\(x, n\)/);
     assert.doesNotMatch(body, /fn score_string/);
-    assert.match(body, /fn call_string\(x: &Text,/);
+    assert.doesNotMatch(body, /fn call_string/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
@@ -293,4 +293,44 @@ test("a fixed slot stays concrete at the impl, the method and explicit calls", (
     assert.match(code, /count::<i32>\(6i32\)/);
     assert.match(code, /count::<bool>\(7i32\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("selected tagged families retain their binders through nested storage and reverse arm orders", () => {
+    const { project, diagnostic } = emit(`
+        class Begin<A,B> {
+            readonly position:int32;
+            constructor(position:int32) { this.position=position; }
+        }
+        class Finish<A,B> {
+            readonly end:int32;
+            constructor(end:int32) { this.end=end; }
+        }
+        class Empty {}
+        type Step<A,B> = Begin<A,B> | Finish<A,B> | Empty;
+        class Route<A,B> {
+            readonly steps: Step<A,B>[];
+            constructor() {this.steps=[];}
+            count():uint32 {return this.steps.len();}
+        }
+        export function run():uint32 {
+            const a = new Begin<int32,int32>(1);
+            const b = new Finish<boolean,int32>(2);
+            const c = new Finish<int32,int32>(3);
+            const d = new Begin<boolean,int32>(4);
+            const x = new Route<int32,int32>();
+            const y = new Route<boolean,int32>();
+            if(a.position + b.end + c.end + d.position !== 10){return 1;}
+            return x.count() + y.count();
+        }`);
+    assert.equal(diagnostic, null);
+    const main = project.files.find(file => file.path === "app/main.rs").text;
+    const types = project.files.map(f => f.text).join("\n");
+    assert.equal(main.match(/struct Route<T, U>/g)?.length, 1);
+    const field = main.match(/steps: Vec<(?:[\w:]+::)?(\w+)<T, U>>/);
+    assert.ok(field, main);
+    const name = field[1];
+    assert.equal(types.split("pub enum " + name + "<T, U>").length, 2);
+    assert.match(types, /Begin\((?:[\w:]+::)?Begin<T, U>\)/);
+    assert.match(types, /Finish\((?:[\w:]+::)?Finish<T, U>\)/);
+    runClient(project, "fn main(){assert_eq!(library::run(),0);}");
 });

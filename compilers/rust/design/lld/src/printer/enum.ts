@@ -1,4 +1,5 @@
 /** [lld]
+ * Emit the lifetime before the parameter list. Copy and clone for generic loan views depend only on the stored fields. A borrowed field can be copied without a bound on its domain.
  * Owns: Enums, their loans and the functions for their arms.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

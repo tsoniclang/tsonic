@@ -3,6 +3,7 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * Reconstruct open enum arguments from a corresponding nominal arm that supplies the full binder sequence. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
  * Filter the routine parameters by variation after refinement. Use the original slot for its name and bounds. In a partially specialized impl retain the entire application with its fixed arguments. Use the same slots for inference and explicit call arguments.
  * Substitute the declared open application through lists and a unique optional payload. Preserve the loan and lifetime of the occurrence. Match binders by declaration and position. Only retained shapes determine implicit call arguments.
  * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies.
@@ -28,6 +29,11 @@ import type { Forms } from "./typing.js";
 export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
     design();
 }
+/** [lld] Keep the actual field wrapper and apply the open arm from the selected enum family. */
+export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, storage: Type): Type {
+    design();
+}
+
 /** [lld] Replace variables only where a declared field type identifies one. */
 export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32, storage: Type): Type {
     design();

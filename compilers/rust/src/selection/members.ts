@@ -2,14 +2,14 @@ import type { Families } from "../layout/definitions.js";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
-import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import { StructNames } from "../layout/class.js";
 import { environmentName } from "../layout/environment.js";
 import type { TypeNames } from "@program/types/public-names";
-import { absence, tagged, type UnionNames } from "../layout/union.js";
+import { absence, tagged, UnionNames } from "../layout/union.js";
 import { AsyncSequence, ConstructorBody, type Form, Host, SequenceBody } from "@program/targets/control/bodies";
 import type { Selected } from "./exports.js";
 import { kindCallable, kindInterface, kindRecord, labelOf } from "@types/domains/domains";
@@ -140,19 +140,44 @@ function caseNames(program: Program, stems: TypeNames, root: TypeId, style: bool
     }
 }
 
+function aliasUnion(program: Program, families: Families, output: mut<UnionNames>, type: TypeId): void {
+    const first = families.groups.layout(type);
+    if (first.same(type)) {
+        return;
+    }
+    const root = program.types.withoutAbsence(type);
+    const name = output.name(program, first, false);
+    const loan = output.name(program, first, true);
+    output.define(root, name, loan);
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        const item = program.types.member(type, i);
+        if (!absence(program, item)) {
+            const open = families.source.union(type);
+            const member = open === null ? null : families.source.arm(open, item);
+            const corresponding = member === null ? null : families.source.arm(first, member);
+            if (corresponding === null) {
+                throw new Error("Missing selected Rust variant");
+            }
+            const word = output.variant(program, first, corresponding);
+            output.add(root, item, word);
+        }
+    }
+}
+
 function nameUnions(
     program: Program,
     selected: Selected,
     style: boolean,
     words: mut<RustNames>,
-    output: mut<UnionNames>,
-): void {
+    families: Families,
+): UnionNames {
+    let output = new UnionNames();
     const stems: borrow<TypeNames> = selected.selection.facts.names;
     const scope = "tsonic_types";
     for (let pass: uint32 = 0; pass < 3; pass += 1) {
         for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
             const type = selected.structs.types.at(i);
-            if (!tagged(program, type)) {
+            if (!tagged(program, type) || !families.groups.layout(type).same(type)) {
                 continue;
             }
             const root = program.types.withoutAbsence(type);
@@ -174,6 +199,7 @@ function nameUnions(
             }
         }
     }
+    return move(output);
 }
 
 export function structNames(
@@ -262,11 +288,17 @@ export function structNames(
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
         const type = selected.structs.types.at(i);
         const first = families.groups.layout(type);
-        if (!first.same(type)) {
+        if (!first.same(type) && !tagged(program, type)) {
             names.alias(type, first);
         }
     }
-    nameUnions(program, selected, style, words, names.unions);
+    names.unions = nameUnions(program, selected, style, words, families);
+    for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
+        const type = selected.structs.types.at(i);
+        if (tagged(program, type) && families.applied(type)) {
+            aliasUnion(program, families, names.unions, type);
+        }
+    }
     return move(names);
 }
 

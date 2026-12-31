@@ -941,3 +941,28 @@ concrete throughout the body and its calls. An implementation still
 supplies all the arguments of a shared struct, including fixed ones.
 Separate the owner's and member's binders by their declarations, even
 when the two actual types coincide.
+
+### Tagged families and static interface requirements
+
+Use the selected representative of a tagged choice and the correspondence
+of its arms. The nullable partner wraps the same enum. A shared enum and
+its loan view use the same type parameters. Select the parameters from
+the open arm types and substitute at each use, keeping fixed alternatives
+concrete. Qualify each variant through the common enum and retain the
+representative's case name. The order of closed type IDs establishes
+neither the binder nor the arm. Separate a family before emission if its
+views, copy bounds, release plan or lifetimes cannot be expressed by the
+same Rust types.
+
+A call on a retained parameter constrained by an interface uses a static
+Rust trait bound. Shared identifies the open member and the selected
+concrete method. Use that method with its actual receiver mode, inputs,
+result, failure convention and executor. Use one trait for a compatible
+set of members and one implementation for each selected witness. Generic
+callers must carry the bounds required by the routines they call under
+the selected substitution. Emit a call on the receiver through its bound.
+No dynamic interface value, heap allocation or new cleanup route is
+involved. Keep the original direct call when the receiver is fixed.
+Refine the group if the selected methods require different conventions,
+if a witness is missing or if the bound cannot express the exact
+operation. A selected dynamic call retains its dynamic interface.

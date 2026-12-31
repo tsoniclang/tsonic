@@ -316,11 +316,13 @@ export class Variant implements ImplicitlyCopyable {
 }
 
 export class LoanEnum implements ImplicitlyCopyable {
+    parameters: Run<Type> | null;
     lifetime: boolean;
     readonly name: string;
     readonly arms: Run<Variant>;
 
     constructor(name: string, arms: Run<Variant>) {
+        this.parameters = null;
         this.lifetime = false;
         this.name = name;
         this.arms = arms;
@@ -328,6 +330,7 @@ export class LoanEnum implements ImplicitlyCopyable {
 }
 
 export class Enumeration implements ImplicitlyCopyable {
+    parameters: Run<Type> | null;
     group: uint32 | null;
     lifetime: boolean;
     readonly name: string;
@@ -340,6 +343,7 @@ export class Enumeration implements ImplicitlyCopyable {
 
     executor: string | null;
     constructor(name: string, arms: Run<Variant>, copies: CopyForm, releases: boolean, fails: boolean) {
+        this.parameters = null;
         this.group = null;
         this.lifetime = false;
         this.executor = null;

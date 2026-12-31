@@ -1,3 +1,4 @@
+import { structParameters, variantStorage } from "./generic.js";
 import { job } from "../releases/work.js";
 import { IdList } from "@base/identity/list";
 import type { mut, uint32 } from "@platform/core";
@@ -23,14 +24,16 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (absence(program, arm)) {
             continue;
         }
-        const type = armType(tree, forms, arm);
-        if (type === null) {
+        const stored = armType(tree, forms, arm);
+        if (stored === null) {
             return false;
         }
-        const lent = lentArm(tree, forms, arm);
-        if (lent === null) {
+        const borrowedArm = lentArm(tree, forms, arm);
+        if (borrowedArm === null) {
             return false;
         }
+        const type = variantStorage(tree, forms, union, arm, stored);
+        const lent = variantStorage(tree, forms, union, arm, borrowedArm);
         const name = layout.structs.unions.variant(program, union, arm);
         loans.append(tree.variants.add(new Variant(name, lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
@@ -53,6 +56,9 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
     let loan = new LoanEnum(layout.structs.unions.name(program, union, true), borrowed);
+    const anchor = layout.families.anchor(program, union);
+    const parameters = anchor === null ? null : structParameters(tree, program.types.argumentCount(anchor));
+    loan.parameters = parameters;
     loan.lifetime = carriesAddress(forms, union);
     tree.items.add(loan);
     let enumeration = new Enumeration(
@@ -62,6 +68,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         releases,
         layout.releasing.throws(union) || layout.releasing.throws(partner),
     );
+    enumeration.parameters = parameters;
     enumeration.group = group;
     enumeration.lifetime = layout.lifetime(union);
     enumeration.executor = executor;

@@ -1,4 +1,5 @@
 /** [lld]
+ * The owned and loan enums share their binder list. A missing list preserves a concrete enum.
  * Owns: Items of a module: use, struct, enum, trait, impl, function, constant, static.
  * Keep declared type parameters on the generic struct.
  * A generic struct records the missing storage parameters as one zero-sized marker and its field name.
@@ -263,6 +264,7 @@ export class Variant implements ImplicitlyCopyable {
 }
 
 export class LoanEnum implements ImplicitlyCopyable {
+    parameters: Run<Type> | null;
     lifetime: boolean;
     readonly name: string;
     readonly arms: Run<Variant>;
@@ -273,6 +275,7 @@ export class LoanEnum implements ImplicitlyCopyable {
 }
 
 export class Enumeration implements ImplicitlyCopyable {
+    parameters: Run<Type> | null;
     group: uint32 | null;
     lifetime: boolean;
     readonly name: string;

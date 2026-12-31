@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the selected union family for a tagged layout only when its arm types have one complete type argument list. Separate unrepresentable lifetime, owner, release and cleanup forms. Resolve the anchor by the selected arm correspondence.
  * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. Refine for a borrowed parameter field, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications.
  * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
  * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
@@ -22,6 +23,10 @@ export class Families {
     readonly boxes: Boxes;
     /** [lld] Compute the representation once. Keep the exposed prefix concrete. Request propagation of target splits from shared. */
     constructor(program: Program, selection: Selection, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
+        design();
+    }
+    /** [lld] Select an open nominal arm carrying all the enum’s variables in binder order, or its corresponding closed arm. */
+    anchor(program: Program, type: TypeId): TypeId | null {
         design();
     }
     /** [lld] Whether this binder occurs in an emitted field. */

@@ -1,3 +1,4 @@
+import { nullable } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Host } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
@@ -98,6 +99,19 @@ function argument(tree: mut<Tree>, forms: Forms, scope: InstanceId | null, open:
             );
             return new Type("Vec", tree.types.add(child), null, null);
         }
+        if (kind.same(kindUnion) && forms.layout.families.applied(id)) {
+            const origin = forms.layout.families.anchor(forms.program, open);
+            const anchor = forms.layout.families.anchor(forms.program, id);
+            if (origin === null || anchor === null) {
+                throw new Error("Missing Rust enum arguments");
+            }
+            const path = forms.layout.structs.unions.path(forms.program, id, false);
+            tree.usage.name(path);
+            let choice = new Type(path, null, null, null);
+            choice.actuals = typeArguments(tree, forms, scope, origin, anchor);
+            choice.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
+            return nullable(forms.program, id) ? new Type("Option", tree.types.add(choice), null, null) : choice;
+        }
         if (kind.same(kindNominal) && forms.layout.families.applied(id)) {
             const path = forms.layout.structs.path(id);
             tree.usage.name(path);
@@ -153,6 +167,10 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
         return storage;
     }
     const value = argument(tree, new Forms(page.program, page.layout), key, open, id);
+    return wrapped(tree, storage, value);
+}
+
+function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     const source = storage.inner;
     const child = value.inner;
     if (storage.name === "Option" && value.name === "Option" && source !== null && child !== null) {
@@ -161,10 +179,33 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
             const address = new Type(inner.name, child, null, null);
             return new Type("Option", tree.types.add(address), null, null);
         }
+        const present = tree.types.at(child);
+        if (inner.actuals !== null && present.actuals !== null) {
+            const applied = wrapped(tree, inner, present);
+            return new Type("Option", tree.types.add(applied), null, null);
+        }
+    }
+    if (storage.actuals !== null && value.actuals !== null) {
+        let applied = storage;
+        applied.actuals = value.actuals;
+        return applied;
     }
     return storage.name === "&" || storage.name === "&mut"
         ? new Type(storage.name, tree.types.add(value), null, null)
         : value;
+}
+
+export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, storage: Type): Type {
+    if (!forms.layout.families.applied(union)) {
+        return storage;
+    }
+    const open = forms.layout.families.source.union(union);
+    const member = open === null ? null : forms.layout.families.source.arm(open, arm);
+    if (member === null || !forms.program.types.open(member)) {
+        return storage;
+    }
+    const value = argument(tree, forms, null, member, arm);
+    return wrapped(tree, storage, value);
 }
 
 export function requireCopy(requirements: mut<PairIndex>, page: Source, use: Use): void {
@@ -267,6 +308,11 @@ function constrains(forms: Forms, id: InstanceId, open: TypeId, closed: TypeId, 
     if (payload !== null) {
         const value = optionalPayload(forms.program, closed);
         return value !== null && constrains(forms, id, payload, value, slot);
+    }
+    if (kind.same(kindUnion) && forms.layout.families.applied(closed)) {
+        const origin = forms.layout.families.anchor(forms.program, open);
+        const anchor = forms.layout.families.anchor(forms.program, closed);
+        return origin !== null && anchor !== null && constrains(forms, id, origin, anchor, slot);
     }
     if (!kind.same(kindList) && !(kind.same(kindNominal) && forms.layout.families.applied(closed))) {
         return false;

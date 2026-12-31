@@ -80,7 +80,7 @@ function declarations(
             continue;
         }
         if (tagged(program, type)) {
-            if (!variant(tree, program, type, forms)) {
+            if (forms.families.groups.layout(type).same(type) && !variant(tree, program, type, forms)) {
                 return internal("union payload", null);
             }
             continue;
