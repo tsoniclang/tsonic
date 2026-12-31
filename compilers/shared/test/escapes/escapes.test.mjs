@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boundary } from "../cases/boundary.mjs";
+import { closing } from "../cases/generated/releases.mjs";
 import { least, programs as bodies } from "./unions/bodies.mjs";
 import { programs as conditions, small } from "./unions/conditions.mjs";
 import { programs as described } from "./described.mjs";
@@ -286,6 +287,16 @@ test("a place behind a condition can be written over exactly where its type has 
     }
     assert.deepEqual(wrong, []);
     assert.ok(free > 150 && count - free > 500, `${free} of ${count}`);
+});
+
+test("a conditional replacement alone identifies the moved union owner at seed 1 position 354", () => {
+    const sample = Array.from(bodies(355, 1, undefined, closing("start")))[354];
+    assert.equal(sample.name, "generic");
+    assert.match(sample.source, /b = given[.]pop[(][)]/);
+    assert.equal(
+        outcome({ source: sample.source, library: true, boundary: true, ambient: { app: ["lang:all"] } }),
+        "accepted",
+    );
 });
 
 // COUNT and SEED choose other bodies. A finding is shown with the smallest body that has it.
