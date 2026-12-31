@@ -74,7 +74,7 @@ export function closure(
     if (!source.layout.selection.facts.index.external(target)) {
         return nothing(frame.link.tree);
     }
-    const native = frame.link.external(source.program, target);
+    const native = frame.link.external(source.program, target, false);
     return reference(frame.link.tree, native);
 }
 

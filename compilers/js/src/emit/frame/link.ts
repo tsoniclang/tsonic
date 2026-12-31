@@ -36,7 +36,7 @@ import { concat, decimal } from "../../platform/format.js";
 import { runtimeErrorFrom, type RuntimeFile, type RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
-import { accessNamed, needsAdapter, provided, type LibraryExport } from "../../selection/library.js";
+import { accessNamed, needsAdapter, places, provided, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild, Reference } from "../../tree/expression.js";
@@ -165,6 +165,7 @@ export class Link {
     private instances: Known;
     private constants: Known;
     private externals: Known;
+    private guards: Known;
     // By class of plain data.
     private objects: Known;
     // By type: what a native file gets for a record, and what the program gets for one of a native file.
@@ -206,6 +207,7 @@ export class Link {
         this.instances = new Known();
         this.constants = new Known();
         this.externals = new Known();
+        this.guards = new Known();
         this.objects = new Known();
         this.given = new Known();
         this.received = new Known();
@@ -461,7 +463,7 @@ export class Link {
     }
 
     // The binding of a function without a body: the export of a native file, or the function that `emit/library` writes.
-    external(this: mut<Link>, program: Program, id: ExternalId): Id<Binding> {
+    external(this: mut<Link>, program: Program, id: ExternalId, callOnly: boolean): Id<Binding> {
         const known = this.externals.at(id.position);
         if (known !== null) {
             return known;
@@ -480,13 +482,27 @@ export class Link {
             return this.runtime(operation);
         }
         const link = this.links.functions.at(id);
-        const name = link.constructs() ? link.target.name : program.external(id).name;
-        if (this.links.functions.direct(program, id)) {
+        const external = program.external(id);
+        const name = link.constructs() ? link.target.name : external.name;
+        const unchanged = this.links.functions.forwarding(program, id);
+        if (unchanged && !external.rules.effects.mayFail) {
             const imported = this.library(link.target, name);
             this.externals.add(id.position, imported);
             return imported;
         }
+        // A direct call cannot observe the function's identity. A value still
+        // requests the adapter of its own application, even after this call.
+        const share = callOnly && unchanged && places(program, external) === 0;
+        if (share) {
+            const guard = this.guards.at(link.owner);
+            if (guard !== null) {
+                return guard;
+            }
+        }
         const binding = this.declare(name, null);
+        if (share) {
+            this.guards.add(link.owner, binding);
+        }
         this.externals.request(id.position, binding, this.current);
         return binding;
     }

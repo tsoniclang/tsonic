@@ -9,7 +9,6 @@ import { AggregateConstant, CallableConstant, type Constant } from "@core/storag
 import type { DeliveryId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { directArgument, takesPlace, returnsPlace } from "./loans/forms.js";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
@@ -105,13 +104,6 @@ export class Classes {
         this.words = new TextIndex(0xffff_ffff);
         let plain = zeros(program.types.count());
         let free = zeros(count);
-        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-            const demand = rowAt(selected.demand, i);
-            const subject = demand.subject;
-            if (demand.reason === "Link" && is<Id<InstanceKey>>(subject)) {
-                free.replace(subject.position, 1);
-            }
-        }
         for (let i: uint32 = 0; i < program.values(); i += 1) {
             const id = new Id<Constant>(i);
             if (!selected.index.constant(id)) {

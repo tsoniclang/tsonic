@@ -108,6 +108,31 @@ test("a module imports functions and constants of another one", async () => {
     );
 });
 
+test("a call through a private prototype needs no method export across modules", () => {
+    const output = compile(
+        {
+            "counter.ts": `export class Counter {
+                count: int32;
+                constructor(n: int32) { this.count = n; }
+                add(this: mut<Counter>, n: int32): void { this.count += n; }
+                twice(this: mut<Counter>, n: int32): int32 { this.add(n); this.add(n); return this.count; }
+            }`,
+            "main.ts": `import { Counter } from "./counter.ts";
+            export function run(n: int32): int32 {
+                let counter = new Counter(n);
+                counter.add(2);
+                return counter.twice(3);
+            }`,
+        },
+        { names: ["run"] },
+    );
+    const code = output.modules.map(file => text(output, file)).join("\n");
+    assert.match(code, /this\.add\(n\)/);
+    assert.match(code, /counter\.twice\(3\)/);
+    assert.doesNotMatch(code, /function (?:twice|add)\(|export \{ (?:twice|add) \}/);
+    exercise(output, "assert.equal(api.run(4), 12);");
+});
+
 test("only used module names constrain authored locals and imports yield to them", () => {
     const output = compile(
         {

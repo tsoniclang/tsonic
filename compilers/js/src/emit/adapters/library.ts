@@ -80,7 +80,12 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
         const input = types.program.input(types.program.at(signature.inputs, position));
         const place = replaceable(types.program.types, input.type, input.content.local());
-        const value = parameter(link, parameters);
+        const value = parameter(
+            link,
+            parameters,
+            external.parameterName(position),
+            signature.receiver && position === 0 ? "receiver" : "argument",
+        );
         if (position === 0) {
             placed = method && place;
         }
@@ -90,12 +95,12 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
         const context: borrow<Closed> = external.rules.input(position).executor === null ? types : provided;
         inputs.append(own ? value : converted(link, context, way, value));
         if (place) {
-            inputs.append(parameter(link, parameters));
+            inputs.append(parameter(link, parameters, null, "key"));
         }
     }
     const located = replaceable(types.program.types, signature.result, signature.content.local());
     if (located) {
-        inputs.append(parameter(link, parameters));
+        inputs.append(parameter(link, parameters, null, "result"));
     }
     const executor = types.executor;
     if (executor !== null) {
@@ -123,21 +128,27 @@ function passed(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLin
     return new Routine(run, external.rules.effects.mayFail ? protect(link, body) : body);
 }
 
-function parameter(link: mut<Link>, parameters: mut<IdList<Binding>>): ExpressionId {
-    const binding = link.tree.bindings.add(new Binding("argument", 1));
+function parameter(link: mut<Link>, parameters: mut<IdList<Binding>>, name: string | null, role: string): ExpressionId {
+    const binding = link.tree.bindings.add(new Binding(name ?? role, name === null ? 1 : null));
     parameters.append(binding);
     return reference(link.tree, binding);
 }
 
 // A function or a value of a library. All values are converted on their way.
 function carried(link: mut<Link>, types: Closed, id: ExternalId, row: FunctionLink): Routine {
-    const signature = types.program.external(id).signature;
+    const external = types.program.external(id);
+    const signature = external.signature;
     let parameters = new IdList<Binding>();
     let inputs = new IdList<Expression>();
     let self: ExpressionId | null = null;
     let part = link.links.functions.first(row.owner);
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-        const input = parameter(link, parameters);
+        const input = parameter(
+            link,
+            parameters,
+            external.parameterName(position),
+            signature.receiver && position === 0 ? "receiver" : "argument",
+        );
         if (position === 0 && row.target.access.same(accessObject)) {
             self = input;
             continue;
@@ -322,13 +333,13 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
 }
 
 // The callable form hands its stop right to the caller, including indirect calls.
-function startBackground(link: mut<Link>, types: Closed): Routine {
+function startBackground(link: mut<Link>, types: Closed, id: ExternalId): Routine {
     let parameters = new IdList<Binding>();
     let inputs = new IdList<Expression>();
-    inputs.append(parameter(link, parameters));
+    inputs.append(parameter(link, parameters, types.program.external(id).parameterName(0), "task"));
     inputs.append(nothing(link.tree));
     inputs.append(link.driverFunction(types.program, types.layout.selection.facts.driver.frame));
-    inputs.append(parameter(link, parameters));
+    inputs.append(parameter(link, parameters, null, "executor"));
     inputs.append(link.tree.addExpression(new TruthLiteral(true)));
     const result = link.invoke(runtimeBackground, inputs);
     const body = returning(link.tree, result);
@@ -338,17 +349,20 @@ function startBackground(link: mut<Link>, types: Closed): Routine {
 
 // The package owns registration. Both overloads take the caller executor last.
 function subscription(link: mut<Link>, types: Closed, id: ExternalId): Routine {
-    const count = types.program.external(id).signature.inputs.count;
+    const external = types.program.external(id);
+    const count = external.signature.inputs.count;
     if (count !== 2 && count !== 3) {
         throw new Error("Invalid task.suspend signature");
     }
     let parameters = new IdList<Binding>();
     let inputs = new IdList<Expression>();
-    inputs.append(parameter(link, parameters));
-    inputs.append(parameter(link, parameters));
-    inputs.append(count === 3 ? parameter(link, parameters) : nothing(link.tree));
+    inputs.append(parameter(link, parameters, external.parameterName(0), "start"));
+    inputs.append(parameter(link, parameters, external.parameterName(1), "cancel"));
+    inputs.append(
+        count === 3 ? parameter(link, parameters, external.parameterName(2), "question") : nothing(link.tree),
+    );
     inputs.append(link.driverFunction(types.program, types.layout.selection.facts.driver.install));
-    inputs.append(parameter(link, parameters));
+    inputs.append(parameter(link, parameters, null, "executor"));
     const result = link.invoke(runtimeSuspend, inputs);
     const body = returning(link.tree, result);
     return new Routine(link.tree.bindings.run(parameters), body);
@@ -362,7 +376,7 @@ function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: RuntimeRo
     let parameters = new IdList<Binding>();
     let value: ExpressionId;
     if (is<ListShape>(shape)) {
-        const count = parameter(link, parameters);
+        const count = parameter(link, parameters, external.parameterName(0), "count");
         value = emptyList(link, shape, count);
     } else {
         if (!is<ArrayShape>(shape)) {
@@ -372,8 +386,8 @@ function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: RuntimeRo
         if (roleSimdLoad.same(key) || roleSimdGather.same(key)) {
             let inputs = new IdList<Expression>();
             inputs.append(value);
-            inputs.append(parameter(link, parameters));
-            inputs.append(parameter(link, parameters));
+            inputs.append(parameter(link, parameters, external.parameterName(0), "source"));
+            inputs.append(parameter(link, parameters, external.parameterName(1), "index"));
             value = link.invoke(roleSimdLoad.same(key) ? runtimeLoadLanes : runtimeGatherLanes, inputs);
         }
     }
@@ -389,7 +403,7 @@ export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): vo
     if (key !== null && roleTaskSuspend.same(key)) {
         routine = subscription(link, types, id);
     } else if (key !== null) {
-        routine = roleTaskBackground.same(key) ? startBackground(link, types) : allocate(link, types, id, key);
+        routine = roleTaskBackground.same(key) ? startBackground(link, types, id) : allocate(link, types, id, key);
     } else {
         const row = link.links.functions.at(id);
         const executor = types.layout.selection.facts.needsExecutorExternal(id)
@@ -404,6 +418,6 @@ export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): vo
             routine = carried(link, context, id, row);
         }
     }
-    const binding = link.external(types.program, id);
+    const binding = link.external(types.program, id, false);
     link.item(new FunctionItem(binding, plainRoutine, routine));
 }

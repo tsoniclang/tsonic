@@ -320,6 +320,15 @@ Report JS_PROVIDER at a native class when its provider cannot support the specif
 
 **Example:** `Deque<T>` with `private items: T[]` can hold a `Camera` of the program without a release, and `move(deque)` can be an interface value if the class implements the interface.
 
+A named native function with unchanged arguments and result uses its import
+directly when the call has no failure translation. Keep the failure boundary
+when the provider can throw. Within one module, calls of the same declaration
+may share that boundary across type applications when all arguments and the
+result pass unchanged, with no location or executor arguments. Function values
+retain their own identity for each closed application. Name adapter parameters
+from the checked declaration, with generated names for receivers, keys, output
+locations and the executor, through the ordinary binding plan.
+
 ### Values of a native file
 
 A native file is ordinary JavaScript. It knows nothing of the runtime of the output, imports nothing from it, and its authors work by this table. It is not the table for a caller in JavaScript that uses an exported function of the program. Such a caller gets the values as the program has them ([embedding](../../../../docs/handbook/javascript/embedding.md)).

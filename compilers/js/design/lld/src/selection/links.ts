@@ -40,6 +40,7 @@ export class Links {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
 
+    /** [lld] Skip prototype methods when binding cross-module links. Calls use the property allocated by Classes for the closed receiver type. */
     constructor(
         program: Program,
         request: JavaScriptRequest,

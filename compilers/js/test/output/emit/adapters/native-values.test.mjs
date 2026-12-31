@@ -427,6 +427,56 @@ test("a task releases its stop handle after the last piece of the answer", () =>
     );
 });
 
+test("unchanged generic native calls share a guard and function values keep their own identities", () => {
+    const native = `export function measure(sample, offset) {
+        if (sample === "fail") throw new Error("bad sample");
+        return Number(sample) + offset;
+    }`;
+    const declarations = [
+        {
+            declaration: "measure<T>(sample: T, offset: int32): int32",
+            rules: fails,
+            parameters: { sample: lent, offset: lent },
+        },
+    ];
+    const source = `
+        import { measure } from "./foreign.js";
+        export function both(x: int32, s: string): int32 {
+            return measure<int32>(x, 2) + measure<string>(s, 3);
+        }
+    `;
+    const guards = output =>
+        text(output, output.manifest.exports[0].module).match(/function measure(?:_\d+)?\(sample, offset\) \{/g) ?? [];
+    const calls = foreign(source, ["both"], declarations, { native });
+    assert.equal(guards(calls).length, 1);
+    exercise(
+        calls,
+        `
+        assert.equal(api.both(4, "5"), 14);
+        assert.throws(() => api.both(4, "fail"), /bad sample/);
+    `,
+    );
+    const values = foreign(
+        source +
+            `
+        export function numbers(): (sample: int32, offset: int32) => int32 { return measure<int32>; }
+        export function texts(): (sample: string, offset: int32) => int32 { return measure<string>; }
+    `,
+        ["both", "numbers", "texts"],
+        declarations,
+        { native },
+    );
+    assert.equal(guards(values).length, 2);
+    exercise(
+        values,
+        `
+        assert.notEqual(api.numbers(), api.texts());
+        assert.equal(api.numbers()(4, 2), 6);
+        assert.equal(api.texts()("5", 3), 8);
+    `,
+    );
+});
+
 test("a function without such a type is used directly, and one that owns something can still be released", () => {
     const output = foreign(
         `

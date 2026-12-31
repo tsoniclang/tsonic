@@ -364,6 +364,49 @@ test("lists and a fixed array that a loop fills keep their element bounds", asyn
     assert.match(text, /bounds\(/);
 });
 
+test("a later index check keeps calls and distinct failures in source order", async () => {
+    const { api } = await run(`
+        function mark(log: mut<int32>, digit: int32, fail: int32): int32 {
+            log = log * 10 + digit;
+            if (digit === fail) {
+                if (digit === 1) throw new Error("first");
+                throw new Error("second");
+            }
+            return digit;
+        }
+        function pair(a: int32, b: int32): int32 { return 10 * a + b; }
+        export function check(kind: int32, fail: int32, index: uint32): int32 {
+            let log: int32 = 0;
+            const digits: int32[] = [2];
+            try {
+                if (kind === 0) {
+                    const result = \`\${mark(log, 1, fail)}:\${mark(log, digits[index], fail)}\`;
+                    if (result !== "1:2") return -1;
+                } else if (kind === 1) {
+                    if (pair(mark(log, 1, fail), mark(log, digits[index], fail)) !== 12) return -2;
+                } else if (kind === 2) {
+                    const result: int32[] = [mark(log, 1, fail), mark(log, digits[index], fail)];
+                    if (result[0] !== 1 || result[1] !== 2) return -3;
+                } else {
+                    if (mark(log, 1, fail) + mark(log, digits[index], fail) !== 3) return -4;
+                }
+            } catch (error) {
+                if (error.message === "first") return 100 + log;
+                if (error.message === "second") return 200 + log;
+                return 300 + log;
+            }
+            return log;
+        }
+    `);
+    for (let kind = 0; kind < 4; kind++) {
+        assert.equal(api.check(kind, 0, 0), 12);
+        assert.equal(api.check(kind, 1, 0), 101);
+        assert.equal(api.check(kind, 2, 0), 212);
+        assert.equal(api.check(kind, 1, 1), 101);
+        assert.equal(api.check(kind, 0, 1), 301);
+    }
+});
+
 test("a checked local index and a push keep their operands and fault order", async () => {
     const { text, api } = await run(`
         function next(position: mut<uint32>): uint32 { position += 1; return position; }

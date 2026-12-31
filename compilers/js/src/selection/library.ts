@@ -330,17 +330,13 @@ export class FunctionLinks {
         return rowAt(this.rows, position - 1);
     }
 
-    // Whether the output uses the export itself, without a function of its own.
-    direct(program: Program, id: ExternalId): boolean {
+    // Failure translation is independent of the native value representation.
+    forwarding(program: Program, id: ExternalId): boolean {
         const link = this.at(id);
         if (!link.form.same(formNative) || !link.target.access.same(accessNamed) || link.member !== null) {
             return false;
         }
-        const external = program.external(id);
-        if (external.rules.effects.mayFail) {
-            return false;
-        }
-        const signature = external.signature;
+        const signature = program.external(id).signature;
         if (
             this.native.changes(signature.result) &&
             !replaceable(program.types, signature.result, signature.content.local())

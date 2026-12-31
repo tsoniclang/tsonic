@@ -8,7 +8,7 @@ import type { Selection } from "@program/targets/control/select";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class Classes {
-    /** [lld] Use selected constructors, receiver conventions, fields, deliveries and exposure. Require affirmative evidence for a private class and method ABI. Otherwise use ordinary data and a free function. */
+    /** [lld] Use selected constructors, receiver conventions, fields, deliveries and exposure. A cross-module call alone does not require a free binding. Keep every independent callable binding. Require affirmative evidence for a private class and method ABI. Otherwise use ordinary data and a free function. */
     /** [lld] Select unique constructors before placing methods. For a mutable receiver, including an end hook, use the same direct argument decision as the caller. A receiver needing an address or replacement, or a separate callable binding, keeps a free function. */
     constructor(program: Program, selection: Selection, shapes: Shapes, releasing: Releasing) {
         design();

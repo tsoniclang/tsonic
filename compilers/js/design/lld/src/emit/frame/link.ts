@@ -161,7 +161,8 @@ export class Link {
         design();
     }
 
-    external(this: mut<Link>, program: Program, id: ExternalId): Id<Binding> {
+    /** [lld] Use the import for unchanged native calls without failure translation. In this module share a guard by supplied declaration only for direct calls with unchanged representation and no places or executor. Never register another application's guard in the table of function values. */
+    external(this: mut<Link>, program: Program, id: ExternalId, callOnly: boolean): Id<Binding> {
         design();
     }
 

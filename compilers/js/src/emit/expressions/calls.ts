@@ -96,7 +96,10 @@ function nativeTarget(
         return rowAt(inputs, 0).value;
     }
     if (is<Id<ExternalKey>>(target)) {
-        const name = frame.link.external(source.program, target);
+        const plain =
+            source.program.external(target).rules.effects.runtime === null &&
+            !source.layout.selection.facts.needsExecutorExternal(target);
+        const name = frame.link.external(source.program, target, plain);
         return reference(frame.link.tree, name);
     }
     if (is<Id<InstanceKey>>(target)) {

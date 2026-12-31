@@ -162,7 +162,8 @@ export class FunctionLinks {
         design();
     }
 
-    direct(program: Program, id: ExternalId): boolean {
+    /** [lld] Check for a named native function that takes every argument and gives its result unchanged. The caller separately accounts for failure translation. */
+    forwarding(program: Program, id: ExternalId): boolean {
         design();
     }
 

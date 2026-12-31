@@ -149,7 +149,7 @@ export class Links {
         for (let position: uint32 = 0; position < rowCount(publications); position += 1) {
             this.publish(rowAt(publications, position));
         }
-        this.linkInstances(program, request);
+        this.linkInstances(program, request, layout);
         const kernels: borrow<SelectedKernels> = request.selection.facts.kernels;
         for (let i: uint32 = 0; i < kernels.hosts.count(); i += 1) {
             const number = kernels.hostNumber(kernels.hosts.at(i).position);
@@ -178,7 +178,7 @@ export class Links {
         replaceRow(this.instances, row.instance.position, new Home(module, name, true, local));
     }
 
-    private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
+    private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest, layout: Layout): void {
         const driver = request.selection.facts.driver;
         const start = driver.start;
         const install = driver.install;
@@ -192,7 +192,11 @@ export class Links {
                 (install !== null && install.position === position) ||
                 (frame !== null && frame.position === position) ||
                 (report !== null && report.position === position);
-            if ((!selected && request.linkedInstances.at(position) === 0) || home.name !== null) {
+            if (
+                layout.classes.method(position) ||
+                (!selected && request.linkedInstances.at(position) === 0) ||
+                home.name !== null
+            ) {
                 continue;
             }
             const module = home.module;
