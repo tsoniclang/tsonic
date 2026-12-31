@@ -1,4 +1,5 @@
 /** [lld]
+ * Enumerate resolved import groups by their first written link. Return the bound name site, explicit rename status and the already resolved type and value.
  * Data and work: Collect requests and resolve forwarding groups by component
  * Excludes: per-use lexical shadowing
  */
@@ -31,6 +32,16 @@ export function unavailableNative(syntax: Syntax, group: NativeValue, site: Span
 export class MissingMember implements ImplicitlyCopyable {
     readonly hidden: NodeId | null;
     constructor(hidden: NodeId | null) {
+        design();
+    }
+}
+
+export class ImportedName implements ImplicitlyCopyable {
+    readonly local: NodeId;
+    readonly renamed: boolean;
+    readonly targets: Targets;
+
+    constructor(local: NodeId, renamed: boolean, targets: Targets) {
         design();
     }
 }
@@ -75,6 +86,13 @@ export class Links {
     }
 
     type(heads: Heads, name: NameId): TypeTarget | null {
+        design();
+    }
+
+    importCount(): uint32 {
+        design();
+    }
+    importAt(position: uint32): ImportedName {
         design();
     }
 
