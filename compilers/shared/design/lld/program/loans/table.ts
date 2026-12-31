@@ -4,6 +4,7 @@
 
 import { design } from "../../design.js";
 import { type Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
@@ -36,8 +37,24 @@ export class LoanEdge implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Keep each reached write at its operation in the selected body. The two
+ * existing node indexes head separate chains for replacement and change
+ * of a part. Zero ends a chain, otherwise subtract one for the write row.
+ */
+export class LoanWrite implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly operation: OperationId;
+    readonly previous: uint32;
+
+    constructor(body: uint32, operation: OperationId, previous: uint32) {
+        design();
+    }
+}
+
 export class LoanTable {
     edges: List<LoanEdge>;
+    writes: List<LoanWrite>;
     replaced: Uint32Vector;
     changed: Uint32Vector;
     compared: Uint32Vector;
@@ -63,7 +80,11 @@ export class LoanTable {
         design();
     }
 
-    write(this: mut<LoanTable>, start: PlaceStart): void {
+    change(this: mut<LoanTable>, node: uint32, whole: boolean, body: uint32, operation: OperationId): void {
+        design();
+    }
+
+    write(this: mut<LoanTable>, start: PlaceStart, body: uint32, operation: OperationId): void {
         design();
     }
 }

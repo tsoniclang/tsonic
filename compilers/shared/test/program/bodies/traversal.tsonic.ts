@@ -1,6 +1,6 @@
-import { Cursor, Elements, Producer, Scalars, Sequence, Traversal } from "../../../src/core/bodies/statements.js";
+import { Cursor, Elements, Loop, Producer, Scalars, Sequence, Traversal } from "../../../src/core/bodies/statements.js";
 import { BindingRef, Deliver, StatementRef } from "../../../src/core/bodies/structure.js";
-import { Error, is, type uint32 } from "../../../src/platform/core.js";
+import { Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { rowAt, rowCount } from "../../../src/platform/list.js";
 import type { SelectedBody } from "../../../src/program/targets/control/bodies.js";
 import {
@@ -40,16 +40,29 @@ export class Delivery {
     }
 }
 
-// These fixtures each have one loop in the root block. Follow the actual
-// statement children, without asking the verified body for a position.
+// Follow the selected statement children, including an enclosing loop.
 export function delivery(body: SelectedBody): Delivery {
-    const root = body.statement(body.root);
+    const found = inBlock(body, body.root);
+    if (found === null) {
+        throw new Error("Expected a traversal");
+    }
+    return move(found);
+}
+
+function inBlock(body: SelectedBody, block: StatementRef): Delivery | null {
+    const root = body.statement(block);
     if (!is<Sequence>(root.kind)) {
-        throw new Error("Expected a block");
+        return null;
     }
     for (let i: uint32 = 0; i < rowCount(root.kind.children); i += 1) {
         const ref = rowAt(root.kind.children, i);
         const statement = body.statement(ref);
+        if (is<Loop<Use>>(statement.kind)) {
+            const inner = inBlock(body, statement.kind.body);
+            if (inner !== null) {
+                return move(inner);
+            }
+        }
         if (!is<Walk>(statement.kind)) {
             continue;
         }
@@ -90,5 +103,5 @@ export function delivery(body: SelectedBody): Delivery {
         }
         return new Delivery(statement.kind, backingEscapes, item.storage.addressRequired);
     }
-    throw new Error("Expected a root traversal");
+    return null;
 }
