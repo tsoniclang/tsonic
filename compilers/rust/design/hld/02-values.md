@@ -239,7 +239,7 @@ Use `&str` for a temporary observation, `String` for owned data and static text 
 
 Build a join or template in a local `String` and move the buffer once. Keep complete UTF-8 scalars, checked size arithmetic and the exact selected count width.
 
-A retained native range owns its backing and validated byte endpoints. An empty range can use the empty literal. Compare the contents of the selected ranges. Equal endpoints on the same storage permit a constant-time equality check.
+A retained native range owns its backing and validated byte endpoints. `Text::range` checks both byte offsets with `str::get` and returns `Option<Text>`. Construct a part only for a valid range. The caller translates absence to the specified catchable fault. An empty range can use the empty literal. Compare the contents of the selected ranges. Equal endpoints on the same storage permit a constant-time equality check.
 
 On extension use `Arc::get_mut` only for the whole dynamic string. A shared value, literal or part copies exactly its selected prefix into a fresh string before extension. Short-lived builders never test uniqueness per character. Use native formatting of prepared arguments and decimal integers.
 

@@ -128,9 +128,9 @@ export class DeviceOperation implements ImplicitlyCopyable {
     readonly role: string | null;
     readonly feature: string | null;
     readonly place: boolean;
-    readonly body: string | null;
+    readonly implemented: boolean;
 
-    constructor(role: string | null, feature: string | null, place: boolean, body: string | null) {
+    constructor(role: string | null, feature: string | null, place: boolean, implemented: boolean) {
         design();
     }
 }

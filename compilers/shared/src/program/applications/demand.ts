@@ -37,6 +37,7 @@ import {
     type uint32,
 } from "../../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
+import { checkPairedBody } from "../../signatures/relations/form.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Asked, TypeSearch } from "../../signatures/descriptions/described.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
@@ -448,8 +449,8 @@ export class Demand {
     }
 
     // An external operation has an id here, and a contract instead of a body.
-    private implementation(headers: Headers, key: InstanceKey): InstanceKey | null {
-        const body = headers.deviceBody(key.declaration());
+    private implementation(key: InstanceKey, device: boolean): InstanceKey | null {
+        const body = this.bindings.pairedBody(key.declaration(), device);
         return body === null ? null : new InstanceKey(body, null, key.actuals, null);
     }
 
@@ -474,9 +475,19 @@ export class Demand {
         if (selected === null || !this.promises.external(this.bindings, headers, selected, reports)) {
             return null;
         }
-        const body = this.implementation(headers, key);
+        const body = this.implementation(key, true);
         if (body !== null && this.request(body, asked.site, reports) === null) {
             return null;
+        }
+        if (this.early) {
+            const computation = this.implementation(key, false);
+            if (
+                computation !== null &&
+                (!checkPairedBody(this.bindings, headers, key.declaration(), computation.declaration(), reports) ||
+                    this.request(computation, asked.site, reports) === null)
+            ) {
+                return null;
+            }
         }
         const id = this.externals.intern(key, selected.header, headers.rules(header.external));
         if (!this.searches && this.bindings.ofLanguage(target.declaration)) {
@@ -821,7 +832,7 @@ export class Demand {
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);
             const key = this.externals.at(id);
-            const body = this.implementation(headers, key);
+            const body = this.implementation(key, true);
             const target = new Selected(key.declaration(), key.owner, key.actuals, this.externals.header(id), null);
             publishExternal(this.bindings, headers, target, body === null ? null : this.required(body), rows);
         }
@@ -831,6 +842,11 @@ export class Demand {
             const functions = this.delivered(headers, id);
             rows.deliveries.append(new Delivery(key.concrete, key.seen, rows.pool.run(functions)));
         }
+    }
+
+    comptimeBody(id: ExternalId): InstanceId | null {
+        const body = this.implementation(this.externals.at(id), false);
+        return body === null ? null : this.required(body);
     }
 
     instance(key: InstanceKey): InstanceId | null {

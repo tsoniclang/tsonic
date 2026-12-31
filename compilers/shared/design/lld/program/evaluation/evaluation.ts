@@ -1,4 +1,5 @@
 /** [lld]
+ * Read paired instances from this private group only. Keep the external identity until invocation.
  * Responsibility: Read the verified rows on behalf of the machine
  */
 
@@ -9,7 +10,7 @@ import type { PairIndex } from "../../base/identity/pair-index.js";
 import type { ChangedElement, Constant, ConstantId } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
-import type { ClosureId, DeliveryId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Cleanup, CleanupPart, Field } from "../../core/storage/layout.js";
 import type { Run, ProgramPool } from "../../core/storage/run.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -19,10 +20,12 @@ import type { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Quotations } from "../../types/formation/quotations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+import type { Demand } from "../applications/demand.js";
 import type { ProgramRows } from "../rows/program.js";
+import type { EvaluationRoot } from "./private.js";
 
 export class Evaluation implements Source {
-    constructor(rows: ProgramRows, types: Types, root: InstanceId, inside: boolean, ready: PairIndex) {
+    constructor(rows: ProgramRows, types: Types, root: EvaluationRoot, ready: PairIndex, calls: Demand) {
         design();
     }
 
@@ -32,6 +35,10 @@ export class Evaluation implements Source {
     operand(): boolean {
         design();
     }
+    comptimeBody(id: ExternalId): InstanceId | null {
+        design();
+    }
+
     ready(id: InstanceId): boolean {
         design();
     }

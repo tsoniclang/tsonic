@@ -1,4 +1,6 @@
 /** [lld]
+ * Use the selected actuals to reserve the checked computation body only for a private group.
+ * Preserve the external id of a function value. Publish only device bodies to the writer.
  * Owns: Stable instance identities, queue and reachability, for bodies that run, for a proof or for a search
  * A symbolic delivery retains its use site if there is no concrete claim yet.
  * A closed delivery requires the actual implementation claim.
@@ -252,6 +254,10 @@ export class Demand {
     }
 
     publish(this: mut<Demand>, headers: Headers, rows: mut<ProgramRows>): void {
+        design();
+    }
+
+    comptimeBody(id: ExternalId): InstanceId | null {
         design();
     }
 

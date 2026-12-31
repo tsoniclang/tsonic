@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep the resolved declaration for each authored body beside its native reference.
  * Data and work: `bindProject`, immutable queries over the finished tables, pairing resolved types by export then
  *   local name for form comparison and AST order. For binds, follow aliases to the definition. Look up the
  *   native export under the public name of its placed description, or the declaration spelling without one.
@@ -110,6 +111,14 @@ export class Bindings {
     importedValue(site: NodeId): ValueBinding | null {
         design();
     }
+    bindBody(this: mut<Bindings>, id: DeclarationId, site: NodeId, device: boolean): boolean {
+        design();
+    }
+
+    pairedBody(id: DeclarationId, device: boolean): DeclarationId | null {
+        design();
+    }
+
     nativeReference(id: DeclarationId): NodeId | null {
         design();
     }

@@ -853,7 +853,7 @@ export function factNamed(name: string, value: string): Fact | null {
         }
         return null;
     }
-    if (name === "deviceFeature" || name === "deviceBody") {
+    if (name === "deviceFeature") {
         return validLabel(value) ? new DeviceFact(name, value) : null;
     }
     if (name === "accepts") {

@@ -149,7 +149,7 @@ class Whole {
     role: string | null;
     feature: string | null;
     place: boolean;
-    body: string | null;
+    readonly implemented: boolean;
     fails: boolean;
     execution: boolean | null;
     close: boolean | null;
@@ -160,7 +160,7 @@ class Whole {
     // The input on whose thread it has to be called.
     thread: uint32 | null;
 
-    constructor(item: Item) {
+    constructor(item: Item, implemented: boolean) {
         this.link = new Link();
         this.fixed = false;
         this.runtime = null;
@@ -171,7 +171,7 @@ class Whole {
         this.role = null;
         this.feature = null;
         this.place = false;
-        this.body = null;
+        this.implemented = implemented;
         this.fails = true;
         this.execution = null;
         this.close = null;
@@ -196,8 +196,6 @@ class Whole {
                     this.device = fact.value === "yes";
                 } else if (fact.name === "deviceRole") {
                     this.role = fact.value;
-                } else if (fact.name === "deviceBody") {
-                    this.body = fact.value;
                 } else if (fact.name === "deviceFeature") {
                     this.feature = fact.value;
                 } else if (fact.name === "devicePlace") {
@@ -644,7 +642,7 @@ function placeRules(item: Item, none: boolean, reports: mut<Reports>, site: Span
 function deviceRule(whole: Whole, head: ExternalHead, types: Types, arity: uint32): boolean {
     const role = whole.role;
     if (
-        whole.body !== null &&
+        whole.implemented &&
         (!whole.device ||
             head.receiver === null ||
             (role !== null && role !== "barrier") ||
@@ -833,7 +831,7 @@ function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink 
     // Project a premise for the call only. The reader's evidence stays
     // unknown for provider comparison and cannot validate a platform role.
     const condition = (whole.requires ?? new Requires(new Required())).premise();
-    const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
+    const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.implemented) : null;
     const support = new OperationSupport(
         whole.statedRequires,
         is<Residual>(condition) ? condition.text : null,
@@ -918,7 +916,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (resultWithoutSource(bindings, node) && !allIndependent(item, count, head.receiver !== null)) {
         return invalidContract(reports, site);
     }
-    const whole = new Whole(item);
+    const whole = new Whole(item, bindings.pairedBody(head.declaration, true) !== null);
     const link = whole.link.checked();
     const requires = whole.requires;
     if (

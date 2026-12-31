@@ -195,6 +195,8 @@ A language fault has a fixed text, the same on every target:
 | Fault | Text |
 | --- | --- |
 | an index is outside | `The index is out of range` |
+| a text range has reversed endpoints, an endpoint outside the text or one inside a scalar | `The index is out of range` |
+| `platform:text` constructs text from a number outside the Unicode scalar values | `The value is not a Unicode scalar` |
 | `m[k]` finds no entry | `The key is not in the map` |
 | division by zero, or its remainder | `Division by zero` |
 | a float that does not fit the destination integer type, including NaN | `The value does not fit the type` |

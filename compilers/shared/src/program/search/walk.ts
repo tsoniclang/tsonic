@@ -250,7 +250,7 @@ export class Walk {
         names.add(site, types.resultType(type));
     }
 
-    // A requirement has no body of its own, and an external operation has none here.
+    // A private request follows the selected evaluation implementation, including through a function value.
     private selected(
         this: mut<Walk>,
         names: mut<Names>,
@@ -269,17 +269,19 @@ export class Walk {
         if (target.header.external !== null) {
             this.signature(names, site, target.header.signature);
         }
-        if (target.bound !== null || target.header.external !== null) {
+        const body =
+            target.header.external === null ? target.declaration : this.bindings.pairedBody(target.declaration, false);
+        if (target.bound !== null || body === null) {
             return true;
         }
         const syntax = this.bindings.syntax();
-        if (bodyOf(syntax, this.bindings.definition(target.declaration)) === null) {
+        if (bodyOf(syntax, this.bindings.definition(body)) === null) {
             return true;
         }
         if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) {
             return false;
         }
-        appendRow<Step>(work, new Helper(site, target.declaration));
+        appendRow<Step>(work, new Helper(site, body));
         return true;
     }
 
