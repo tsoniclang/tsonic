@@ -11,6 +11,7 @@ export function requiresBoundary(tree: Tree): boolean {
     design();
 }
 
+/** [lld] Print the named synchronous producer, constructor, step and close from the typed routine. Print Option<Item> on an infallible step. Only a waiting producer has a future and offer gate. Do not derive the states, occupancy or borrowed storage from Rust syntax. */
 /** [lld] Emit declarations and collect variant and static information at the declaration that owns it. */
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
     design();

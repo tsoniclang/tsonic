@@ -95,23 +95,47 @@ Concurrent wake tokens contain no reference to the consumed frame. Retire queue 
 
 ## 7. Sequences
 
-Create a synchronous sequence by storing the admitted owner and request future without executing the first source statement. The start gate permits an unopened close. A request advances to the next offer or completion. A claimed item passes to the consumer. An unclaimed one remains covered by the active close. A resumed offer continues after the yielding statement. Preserve delegated requests and close the outstanding delegate when the selected departure requires it.
+### Native form
+
+A person writing a returned range iterator keeps the next index and its limit.
+
+```rust
+struct Numbers { i: i32, count: i32 }
+impl Numbers {
+    fn next(&mut self) -> Option<i32> {
+        while self.i < self.count {
+            let n = self.i;
+            self.i += 1;
+            if n % 3 != 0 { return Some(n) }
+        }
+        None
+    }
+}
+```
+
+That example advances a private index early. In general the update belongs to the resume path. Preserve the distinction wherever the update can fail or be observed by close. The [sequence contract](../../../../docs/handbook/functions/for-of.md#take-the-items-of-a-sequence) transfers one item per request. There is no wait between delivery and acceptance by a synchronous requester. A future, a wake token and a shared offer cell would add a polling protocol to every item without implementing any further observation.
+
+Give every SequenceBody one named Rust type with its source name and live values. Construction saves the inputs without running the body. Its initial state has its own close. The same mutable next advances every caller, including a caller that itself awaits. Use Option of the item for an infallible step and Result of that option for a fallible one. A null item is distinct from exhaustion. Close consumes the current owner and has its own selected failure contract. No synchronous producer enters the asynchronous gate.
+
+### Resumption and close
+
+Use the selected suspension, resume point and context within the enclosing typed statements. Keep temporaries local to the step. Carry only live places, active transfers, saved selectors and outstanding owners required at the next entry or close. Retain the actual lifetime of an external loan. Recreate a projection only with the supplied reborrow right. A frame-local backing without that right must retain its original loan in stable storage. A heap allocation alone gives no such right. Never introduce a raw reference into the containing object.
+
+Evaluate the item and its transfers once. A failure preparing it takes its existing departure. Commit the continuation only for successful delivery. On return the caller owns the item. No held offer remains between synchronous requests. The next request resumes after the yield. A close at the same point follows the closed outcome instead. Preserve the selected handlers, finalizers and residual ends. Retire a terminal state before reporting completion or failure. An escaping close failure can replace a step failure. Never use Drop to report it. Keep one live delegate until it yields again, completes, fails or closes. An item from the delegate leaves the parent suspended.
 
 ### Choosing a traversal
 
-Use the selected Traversal.protocol. A native element or scalar iteration must preserve all observations, delivery rights, exhaustion and close effects. Otherwise use the four helpers in [iteration](../lld/src/emit/statements/iteration.ts). Do not inspect consumers to generate an alternate producer body. The producer and its close remain valid for a public or stored sequence even when the first caller consumes it immediately.
+Use the selected Traversal.protocol. A native element or scalar iteration must preserve all observations, delivery rights, exhaustion and close effects. Otherwise use [iteration](../lld/src/emit/statements/iteration.ts). Keep a concrete iterator at direct calls and in locals. A private parameter used only through the request contract can take a type parameter bounded by the item, step and close contracts. A stored field needs shared proof of a unique producer across all reachable installations, moves and forwarding, including external writes. The proof selects storage only. It cannot specialize a call or stand in for a lifetime proof.
+
+Use finite indirection at a recursive edge. Erase the type at an open producer boundary or where the public calling convention requires it. Never produce a second body for a particular consumer. A private request borrows the iterator mutably in place. Only a conditionally occupied home needs vacancy tracking. Do not remove and reinstall an iterator per item.
 
 ### Stored requests
 
-A native stored cursor retains one iterator with the declared step and close. Advance only on request. Convert the result while its guard and backing are valid. A failed conversion follows the selected departure before the consumer takes an item. An exhausted request produces no item. Keep a plain item plain. The cursor step alone needs the optional item result. A suspended request keeps its source and active support until the selected delivery or close. No extra iterator helper or second entry is required.
-
-Use `runtime/async/sequence.rs` for the single request gate and offer. `runtime/async/traversal.rs` owns the synchronous Sequence handle. Its two cases are a producer owner or a native cursor. An owner carries the original pinned future, including the unopened state at the initial gate. A cursor carries the one native iterator. A next request consumes the handle and returns a successor only on item delivery. A close consumes the current handle. A failed step or exhaustion completes the selected close before reporting its terminal outcome. Preserve a close error when the close supersedes a step failure. Never use Drop to report a failed end.
-
-Keep `sequence`, `Sequence`, `Cursor`, `cursor`, `next`, `close`, `Advance` and the selected end contracts. Remove the other generated calling convention and its private support together. That includes externalWalk in selection/names, the native-walk type in printer/types, the walk and walk-result conversions in printer/foreign and the extra routine in emit/adapters/foreign. Remove the Direct, Walk, Round, prepare, walk and relay paths and their re-exports from the runtime. Keep the initial gate as the only unopened state. Use no consumer-specific duplicate of the producer. Do not choose stack containment by chasing holders. The absence of that evidence requires the ordinary request representation. A new shared answer could enable a private storage choice under the same request interface.
+Keep the consuming Sequence, Advance, next and close contracts for existing clients in runtime/async/traversal.rs. Only this boundary returns a successor with a delivered item. A native cursor retains its declared iterator and conversion. Convert the result while its guard and backing are valid. A conversion failure follows its selected departure before the consumer acquires an item. A terminal step completes the required close exactly once. Keep the cursor and producer under the same request contract.
 
 ## 8. Async sequences
 
-Use the same gate and one outstanding request. AsyncSequence permits a waiting request. Preserve the eager start of the request, the delivery point, pending child and resume context. A request failure and a failed close have different recipients. End an outstanding owner or offer exactly once before reclaiming storage. A synchronous cursor cannot silently acquire an async turn.
+Use the asynchronous request gate in runtime/async/sequence.rs and one outstanding request. AsyncSequence permits a waiting request. Preserve the eager start of the request, the delivery point, pending child and resume context. A request failure and a failed close have different recipients. End an outstanding owner or offer exactly once before reclaiming storage. A synchronous cursor cannot silently acquire an async turn.
 
 ## 9. Results from outside
 

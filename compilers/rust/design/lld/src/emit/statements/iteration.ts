@@ -25,6 +25,7 @@ export class TraversalInput implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Borrow a concrete synchronous iterator mutably for each request. Keep a delegate across offers. Use the consuming successor only at an erased boundary. Preserve close on exhaustion, consumer exit and failed conversion, including a replacing failure. */
 /** [lld] Request once per round. Use the prepared iterator or selected ordinary cursor call and honor any pending delivery. */
 export function request(
     frame: mut<Frame>,

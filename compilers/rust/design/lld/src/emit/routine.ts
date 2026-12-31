@@ -17,6 +17,7 @@ export function needsFrame(body: SelectedBody): boolean {
     design();
 }
 
+/** [lld] A SequenceBody seals one named producer. Use the initial closed entry for its unopened state. At each yield retain the selected resume point and context, active ends and places from Resumption.live and support. Its mutable step and consuming close use their own selected failure contracts. AsyncSequence keeps the waiting request gate. */
 /** [lld] Bind the selected implicit and authored parameters, result and failure type and put the completed block in its lexical, ready or pinned Rust form. */
 /** [lld] Apply independentInput only to owned or writable parameter contents, counting the receiver. Keep the lifetime of its address. */
 export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {

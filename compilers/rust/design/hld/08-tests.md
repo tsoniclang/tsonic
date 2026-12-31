@@ -277,6 +277,10 @@ one generator function. A second traversal of the same moved value is a
 shared refusal. The Rust control passes an iterator by value and uses a
 recursive walk in the same order over the same binary tree.
 
+Compare the recursive case also with a returned iterator that keeps the pending right branches on an explicit stack. Keep the callback measurement separate and use the same inputs, branch split, order and result. The callback cannot itself escape as a sequence.
+
+For synchronous generators require one named producer and mutable next. Check that direct requests have no future, shared gate, per-item owner replacement or unnecessary allocation. Check unopened and suspended close, delegated failure, exhaustion, two producers at one consumer, a stored producer, a held loan and the directory producer in node/native. The synchronous return transfers the offer atomically. Test unclaimed asynchronous offers separately.
+
 Keep the source and result assertions in test/output/generators.test.mjs and test/output/output.test.mjs. Replace counts of relay, walk and prepare strings with checks for a single producer body, one item acquisition per successful request, one close per abandoned owner and no alternate traversal routine. Retain the recursive, delegated, early return, outer continue, failed step and close traces. Include both exported and local producers. Verify the absence of duplicate code even when one producer is consumed locally and also stored. In runtime/async/traversal.rs preserve the cold and partially consumed cases, item counts, stop and close failure cases at the request boundary. Keep the native inventory and timing requirements. A change of spelling cannot justify relaxing any cost limit.
 
 For asynchronous iteration, measure ready delivery, a producer waiting
