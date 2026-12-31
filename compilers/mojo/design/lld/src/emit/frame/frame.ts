@@ -1,3 +1,4 @@
+/** [lld] Use the checked binding name on a declaration and shared suggestion and first suffix on a save. An additional native save without a shared expression takes the name of its function in the native operation. Reuse a direct reference when neither storage nor separate evaluation is required. */
 /** [lld]
  * Owns: The native routine, current block and named joins under construction.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
