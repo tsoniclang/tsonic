@@ -825,7 +825,7 @@ Use the name given at a named import in its own file. The binder resolves the de
 
 A retained external adapter uses the written parameter names of its selected overload. Read `External.parameterName` in signature input order. A receiver or an input without a single identifier has no parameter spelling. Choose its native name by role. An internal alias for an omitted input in a described module has no name in the module and cannot supply a type spelling. Identify it from the declaration, never from a prefix.
 
-A writer knows which names meet after native spelling. Reserve authored names first. Try each choice before adding a number. A lone name stays plain. Two generated counters become `counter_1` and `counter_2`. Beside an authored `count` the next is `count_2`. Skip reserved and occupied spellings, using declaration and closed argument order within that scope. Neither physical paths nor traversal order contribute to names.
+Follow the [generated code rules](output.md#names-and-files). A writer knows which names meet after native spelling. Reserve authored names already in native form first. For generated names try each distinguishing word before adding a number. A lone name stays plain. Two generated counters become `counter_1` and `counter_2`. Beside an authored `count` the next is `count_2`. Skip reserved and occupied spellings, using declaration and closed argument order within that scope. Neither physical paths nor traversal order contribute to names.
 
 ## Loop labels
 
