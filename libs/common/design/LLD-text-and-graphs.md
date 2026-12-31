@@ -16,7 +16,9 @@ and index. Read error.message directly. Import exchange separately from common:o
   the owner check. Count the prefix once in a separate conversion
   routine only for the other width.
   Each selected unit module declares the encoding as a constant.
-  Evaluation, C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
+  C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
+  Mandatory evaluation follows the selected provider's unit. Only the
+  target-independent source form defaults to UTF-16.
   The platform provides unit access, unit scans and construction. Count bytes,
   validate UTF-8 and handle case in the package. For compare, text/scan
   walks the two scalar streams until they differ or one ends. C# selects

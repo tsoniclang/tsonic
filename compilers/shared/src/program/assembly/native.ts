@@ -113,10 +113,15 @@ function install(
     }
     if (computation !== null || device !== null) {
         const operation = bindings.syntax().production(site);
-        if (!is<Routine>(operation) || !externalOperation(operation) ||
+        if (
+            !is<Routine>(operation) ||
+            !externalOperation(operation) ||
             (computation !== null && (bindings.parent(id) !== null || !bindings.bindBody(id, computation, false))) ||
-            (device !== null && (bindings.parent(id) === null || !bindings.bindBody(id, device, true)))) {
-            reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(request.node), bindings.syntax().span(site)));
+            (device !== null && (bindings.parent(id) === null || !bindings.bindBody(id, device, true)))
+        ) {
+            reports.report(
+                Finding.plain(issueEXTERNAL02, bindings.syntax().span(request.node), bindings.syntax().span(site)),
+            );
             return false;
         }
     }

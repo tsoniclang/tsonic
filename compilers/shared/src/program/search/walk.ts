@@ -269,7 +269,8 @@ export class Walk {
         if (target.header.external !== null) {
             this.signature(names, site, target.header.signature);
         }
-        const body = target.header.external === null ? target.declaration : this.bindings.pairedBody(target.declaration, false);
+        const body =
+            target.header.external === null ? target.declaration : this.bindings.pairedBody(target.declaration, false);
         if (target.bound !== null || body === null) {
             return true;
         }
