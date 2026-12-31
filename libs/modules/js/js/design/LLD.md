@@ -248,6 +248,8 @@ handle. A close, abort or removal applies to that handle across all aliases.
 The program thread invokes stored, owned callbacks. Host-only values never
 become platform types in a public signature.
 
+Normalize spacing and any trailing comma before the closing parenthesis
+of a parameter list before comparing signatures.
 `test/architecture/api/scope.mjs` compares names and complete public signatures in both
 directions, including class members and each subject module.
 Cases check ordinary use, limits and errors, including cleanup on early exit.

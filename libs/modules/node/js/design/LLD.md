@@ -542,6 +542,12 @@ Before publication reject any remaining file in the package payload.
 
 ### Files of api
 
+Read each exported type alias through its terminating semicolon. Normalize
+whitespace and the single optional leading union bar on both sides of the
+comparison. Ignore a trailing comma before a closing parenthesis on
+either side. Keep the spelling and order of all alternatives and
+parameters. Report all unmatched signatures together.
+
 - `test/architecture/api/scope.mjs`
 
 ### Files of support

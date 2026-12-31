@@ -33,7 +33,9 @@ const plain = text =>
         .replace(/\s+/g, " ")
         .replace(/\( /g, "(")
         .replace(/ \)/g, ")")
+        .replace(/,\)/g, ")")
         .replace(/^(?:public )?(?:async )?/, "");
+const aliasText = text => plain(text).replace(/^(type \w+ = )\| /, "$1");
 const modules = new Map();
 const key = (file, start, slot) => `${file}:${start}:${slot}`;
 
@@ -85,9 +87,9 @@ function exportsOf(folder, path, parents = []) {
             forward(reexport[1], path, origin, add);
             continue;
         }
-        const alias = source.match(/^type (\w+) = [^;]+;/);
+        const alias = source.match(/^type (\w+) =\s+[^;]+;/);
         if (alias) {
-            declaration(alias[1], plain(alias[0].slice(0, -1)));
+            declaration(alias[1], aliasText(alias[0].slice(0, -1)));
             continue;
         }
         const constant = source.match(/^const (\w+): [^;]+;/);
@@ -127,7 +129,7 @@ function signatures(line) {
     const [, text] = line.match(/^export (.*?);?\s*(?:\/\/ (.*))?$/) ?? assert.fail("docs/scope.md: " + line);
     const type = text.match(/^(class|interface) (\w+)((?:<[^{}]+>)?(?: implements [\w, ]+)?) \{ (.*) \}$/);
     return type === null
-        ? [text]
+        ? [text.startsWith("type ") ? aliasText(text) : plain(text)]
         : [type[1] + " " + type[2] + type[3], ...type[4].split(";").map(member => `${type[2]}: ${plain(member)}`)];
 }
 
@@ -179,6 +181,7 @@ const exported = new Map(
         .map(file => [file.slice(0, -3), publicRows(provider, file.slice(0, -3)).map(row => row.text)]),
 );
 
+const differences = [];
 for (const name of [...listed.keys()].sort()) {
     const own = exported.get(name) ?? [],
         wanted = listed.get(name);
@@ -186,15 +189,20 @@ for (const name of [...listed.keys()].sort()) {
     assert.equal(new Set(own).size, own.length, name + " duplicate public signature");
     assert.equal(new Set(wanted).size, wanted.length, name + " duplicate documented signature");
     for (const row of own) {
-        assert(wanted.includes(row), "node:" + name + " only in src: " + row);
+        if (!wanted.includes(row)) {
+            differences.push("node:" + name + " only in src: " + row);
+        }
     }
     for (const row of wanted) {
-        assert(own.includes(row), "node:" + name + " missing signature: " + row);
+        if (!own.includes(row)) {
+            differences.push("node:" + name + " missing signature: " + row);
+        }
     }
 }
 for (const name of exported.keys()) {
     assert(listed.has(name), "Unexpected module node:" + name);
 }
+assert.equal(differences.length, 0, differences.join("\n"));
 console.log(`${[...listed.values()].flat().length} exports and members, 0 differences`);
 
 // Multiple names for one declaration share a use.

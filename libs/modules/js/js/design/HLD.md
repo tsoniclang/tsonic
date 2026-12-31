@@ -5,7 +5,8 @@ formatters on every target. Date retains local time zones, ordinary date
 and time text, UTC and ISO forms. The compiler has no cases for these names.
 The [checked scope](../docs/scope.md) defines the form for all targets.
 The [module designs](../docs/web/overview.md) define behavior and boundaries.
-Each provider implements every declaration in that scope. The exclusions
+Each provider implements every declaration in that scope. Wrapping a
+parameter list and writing a trailing comma leaves its signature unchanged. The exclusions
 below apply to all providers. Importing an absent name gives the ordinary
 missing-export finding. Difficulty of implementation does not justify
 an omission.
