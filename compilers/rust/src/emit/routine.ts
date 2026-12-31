@@ -15,7 +15,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Frame } from "./frame/frame.js";
 import { callerLoan } from "./frame/source.js";
 import type { Source } from "./frame/source.js";
-import { Forms, contentType, lentType, namesOf } from "./types/typing.js";
+import { Forms, contentType, lentType, namesOf, wholeType } from "./types/typing.js";
 import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import type { Layout } from "../layout/layout.js";
@@ -47,7 +47,9 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
             (page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
-    const bare = contentType(frame.tree, forms, outputType, result.mode, false);
+    const bare = page.wholeResult()
+        ? wholeType(frame.tree, forms, outputType)
+        : contentType(frame.tree, forms, outputType, result.mode, false);
     if (bare === null) {
         return internal("selected result representation", body.definition.site);
     }

@@ -1,6 +1,6 @@
 import type { Families } from "./definitions.js";
 import { Cleanup, type Requirement } from "@core/storage/layout";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection, UnionSupply } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
 import { pointer } from "./loan.js";
@@ -264,17 +264,33 @@ export class Layout {
     }
 
     wholeInput(id: InstanceId, position: uint32, type: TypeId): boolean {
-        if (
-            !this.program.types.kind(type).same(kindUnion) ||
-            optionalPayload(this.program, type) !== null ||
-            this.families.generic(id)
-        ) {
+        if (!this.program.types.kind(type).same(kindUnion) || this.families.generic(id)) {
             return false;
         }
         const number = this.selection.facts.bodies.instance(id);
-        const supply = this.selection.unions.input(number, position);
-        if (supply === null || supply.unknown || supply.lent || supply.narrower || supply.escapes) {
+        return this.wholeUnion(type, this.selection.unions.input(number, position), true);
+    }
+
+    wholeResult(id: InstanceId, type: TypeId): boolean {
+        if (!this.program.types.kind(type).same(kindUnion) || this.families.generic(id)) {
             return false;
+        }
+        const number = this.selection.facts.bodies.instance(id);
+        return this.wholeUnion(type, this.selection.unions.result(number), false);
+    }
+
+    wholeUnion(type: TypeId, supply: UnionSupply | null, temporary: boolean): boolean {
+        if (
+            supply === null ||
+            supply.unknown ||
+            supply.lent ||
+            supply.narrower ||
+            optionalPayload(this.program, type) !== null
+        ) {
+            return false;
+        }
+        if (!temporary || supply.escapes) {
+            return supply.whole && !supply.copied && !supply.moved;
         }
         // An implicit source copy, for example of text, can still cost a
         // clone in Rust. Only a plain representation needs no second claim.

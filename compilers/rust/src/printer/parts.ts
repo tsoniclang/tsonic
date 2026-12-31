@@ -472,6 +472,11 @@ export function payloadPair(
     first: CheckedPayload,
     second: CheckedPayload,
 ): void {
+    if (row.guard) {
+        out.text("let ");
+        out.text(binding(tree, second.name));
+        out.text(" = ");
+    }
     out.text("match ");
     const subject = patternInput(out, tree, first.value, first.byReference);
     scrutinee(out, tree, subject);
@@ -485,10 +490,15 @@ export function payloadPair(
     out.line();
     payloadBinding(out, tree, second);
     out.text(" => ");
-    blocks.block(out, tree, second.taken ? row.yes : row.no);
+    if (row.guard) {
+        out.text(binding(tree, second.name));
+        out.text(",");
+    } else {
+        blocks.block(out, tree, second.taken ? row.yes : row.no);
+    }
     out.depth -= 1;
     out.line();
-    out.text("}");
+    out.text(row.guard ? "};" : "}");
 }
 
 export function payloadPattern(out: mut<Writer>, tree: Tree, row: CheckedPayload, guard: boolean): void {

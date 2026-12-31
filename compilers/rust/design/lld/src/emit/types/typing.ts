@@ -77,3 +77,8 @@ export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
 export function rustPath(tree: mut<Tree>, path: string): string {
     design();
 }
+
+/** [lld] Borrow the cached Rust storage type of a whole enumeration. The caller supplies the lifetime through the usual origin selection. */
+export function wholeType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    design();
+}

@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The storage and initializer of an authored local.
+ * Assign an existing complete address to an exact borrowed declaration. Keep its selected observation, conversion and installation points.
  * Excludes: Deciding when a source can be lent, which belongs to selection.
  */
 import { design } from "../../../design.js";

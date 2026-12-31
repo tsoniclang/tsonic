@@ -110,6 +110,11 @@ export function valueRow(tree: mut<Tree>, forms: Forms, id: TypeId): Id<Type> | 
     return row;
 }
 
+export function wholeType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
+    const item = valueRow(tree, forms, id);
+    return item === null ? null : new Type("&", item, null, null);
+}
+
 export function valueType(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const row = valueRow(tree, forms, id);
     if (row === null) {

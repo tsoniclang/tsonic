@@ -39,7 +39,7 @@ import {
 import { split } from "../operations/list.js";
 import { writeDeclare } from "./declaration.js";
 import { sourceNotes } from "../routine.js";
-import { deliverUnion } from "../values/union.js";
+import { deliverUnion, wholeArgument } from "../values/union.js";
 import { rawCall } from "../expressions/expression.js";
 import {
     BindingPattern,
@@ -470,7 +470,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
         present === null &&
         ((no.count === 0 && guardExit(frame, page, node.yes)) ||
             (yes.count === 0 && node.no !== null && guardExit(frame, page, node.no)));
-    if (!branch.guard || frame.tree.checkedPayload(test) !== null || frame.tree.chain(test) !== null) {
+    if (!branch.guard || frame.tree.chain(test) !== null) {
         frame.closedPatterns.insert(test.position, 0, 1);
     }
     frame.statement(branch);
@@ -792,6 +792,10 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
 function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, node: ReturnValue<Use>): void {
     const input: borrow<Use | null> = node.value;
     const form = page.body.form;
+    const whole = page.wholeResult();
+    if (whole && input !== null) {
+        frame.wholeInputs.insert(input.expression.position, 0, 1);
+    }
     const value =
         input !== null
             ? operand(frame, page, input)
@@ -812,7 +816,9 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
         }
         const output = page.body.signature.result.type;
         const target = is<Task>(form) ? page.program.types.argument(output, 0) : output;
-        const delivered = deliverUnion(frame, page, input, value, target);
+        const delivered = whole
+            ? wholeArgument(frame, page, input, value, target)
+            : deliverUnion(frame, page, input, value, target);
         leave(frame, page, id, delivered);
         return;
     }

@@ -11,6 +11,7 @@ import type { Branch, CheckedPayload } from "../tree/statement.js";
  * Only a propagating call returning unit may replace an adjacent empty success. Preserve non-unit discards and comment boundaries.
  * Read a mutable projection through the bound name of its own arm.
  * Use the same reference spelling for borrowed payload patterns in statements as in choices.
+ * On a guard with two payloads, export the continuing binding from a single exhaustive match. The first payload belongs to the departing block.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

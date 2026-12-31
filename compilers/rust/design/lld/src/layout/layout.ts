@@ -13,7 +13,7 @@ import type { Families } from "./definitions.js";
 
 import { design } from "../../design.js";
 import { type Requirement } from "@core/storage/layout";
-import type { Selection } from "@program/targets/control/select";
+import type { Selection, UnionSupply } from "@program/targets/control/select";
 import type { ClosureId, InstanceId } from "@core/storage/key";
 import { pointer, viewAddress } from "./loan.js";
 import { Boxes } from "./box.js";
@@ -172,6 +172,16 @@ export class Layout {
 
     /** [lld] Choose an address of the complete stored enum at a selected formal position. Check every delivery class, the payload copy representation and the lifetime before allowing a temporary. */
     wholeInput(id: InstanceId, position: uint32, type: TypeId): boolean {
+        design();
+    }
+
+    /** [lld] Require exact whole storage when a reference must survive. Only call inputs may borrow a nonescaping temporary. */
+    wholeUnion(type: TypeId, supply: UnionSupply | null, temporary: boolean): boolean {
+        design();
+    }
+
+    /** [lld] An exact borrowing result has the lifetime of its declared origins. */
+    wholeResult(id: InstanceId, type: TypeId): boolean {
         design();
     }
 

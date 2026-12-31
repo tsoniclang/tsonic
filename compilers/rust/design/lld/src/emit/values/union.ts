@@ -8,6 +8,7 @@
  * Choose the loan mode at the save when present and from the stored view otherwise.
  * Give remapping and narrowing the same pattern word for each source arm.
  * An input supplied by address reads the stored enum place and selects its owned variant spelling. All other union loans retain the view representation.
+ * A direct call returning a complete address provides the place of its owned enumeration, with the same tags as a stored owner. Read the actual result before widening or narrowing.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 

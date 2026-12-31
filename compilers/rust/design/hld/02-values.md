@@ -594,3 +594,20 @@ that same address on presence. Evaluate the fallback only on absence.
 A saved owner still owns the value. Only the call borrows that home.
 A match borrowing an already dereferenced shared input uses its original
 reference, preserving the same place and payload bindings.
+
+For a binary enum tested by a guard, the departing branch may itself
+need a payload. Keep the complementary proof available to reads after
+that departure. When both alternatives are read, one exhaustive match
+executes the departing block in one arm and supplies the other payload
+to a binding in the continuing scope. Require the same stable subject,
+complementary native tags and compatible reference forms. A chain or a
+branch with two continuing paths supplies no such binding.
+
+A loan of an existing whole enumeration can escape a call along the
+declared result origins. Read the separate shared supplier answers for
+the input, returned loan and declared local. Preserve a complete shared
+reference through exact forwarding. Only a nonescaping input may rely
+on a temporary. Never promote a temporary into a borrowed result. Any
+unknown source, narrower union or borrowed payload retains the view
+representation for its destination. A generic signature continues to
+use the common representation of its family.

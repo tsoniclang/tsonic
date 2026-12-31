@@ -338,3 +338,60 @@ export function run(flag:boolean):boolean {
     assert.doesNotMatch(body, /inspect\(&[^)]*clone/);
     checkClient(project, "assert!(library::run(true));assert!(library::run(false));");
 });
+
+test("a binary guard exports its other payload once after a returning arm", () => {
+    const { body, project } = example(`
+type A = {a:int32};
+type B = {b:int32};
+function same(x:A|B,y:A|B):boolean {
+    if(is<A>(x)) return is<A>(y) && x.a===y.a && x.a>0;
+    return is<B>(y) && x.b===y.b && x.b>0;
+}
+function inverted(x:A|B):int32 {
+    if(!is<A>(x)) return x.b+x.b;
+    return x.a+x.a;
+}
+export function run(left:boolean,right:boolean):int32 {
+    const a:A={a:5};
+    const b:B={b:7};
+    const x:A|B=left?a:b;
+    const y:A|B=right?a:b;
+    return same(x,y) ? inverted(x) : 0;
+}`);
+    assert.equal(body.match(/let \w+ = match x \{/g)?.length, 2);
+    assert.equal(body.match(/\bmatch x\b/g)?.length, 2);
+    assert.equal(body.match(/::[AB]\((\w+)\) => \1,/g)?.length, 2);
+    assert.doesNotMatch(body, /unreachable!\(\)|matches!\(/);
+    checkClient(
+        project,
+        "assert_eq!(library::run(true,true),10);assert_eq!(library::run(false,false),14);assert_eq!(library::run(false,true),0);assert_eq!(library::run(true,false),0);",
+    );
+});
+
+test("a borrowed result and a declared loan preserve the whole enum across calls", () => {
+    const { body, project } = example(`
+function retain(x:int32|string):borrow<int32|string,x>{return x;}
+function read(x:int32|string):int32{return is<int32>(x)?x:0;}
+function go(x:owned<int32|string>):int32 {
+    const saved:borrow<int32|string> = retain(x);
+    return read(saved)+read(retain(x));
+}
+export function run():int32{return go(4)+go("s");}`);
+    assert.match(body, /fn retain[^\n]*\(x: &[^\n]*\) -> &/);
+    assert.doesNotMatch(body, /\w+Loan|\.clone\(\)|Clone::clone/);
+    checkClient(project, "assert_eq!(library::run(),8);");
+});
+
+test("a returned loan with a borrowed payload keeps its view even beside a whole source", () => {
+    const { body, project } = example(`
+function retain(x:int32|string):borrow<int32|string,x>{return x;}
+function flag(x:int32|string):boolean{return is<string>(x);}
+function go(x:owned<int32|string>,y:string):boolean {
+    return flag(retain(x)) || flag(retain(y));
+}
+export function run(y:string):boolean {return go(1,y);
+}`);
+    assert.match(body, /fn retain[^\n]*Loan[^\n]*-> [^\n]*Loan/);
+    assert.doesNotMatch(body, /\.clone\(\)|Clone::clone/);
+    checkClient(project, 'assert!(library::run(&Text::from("s")));');
+});

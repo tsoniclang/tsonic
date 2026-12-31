@@ -1,3 +1,4 @@
+import type { InstanceKey } from "@core/storage/key";
 import { cloneValue } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
@@ -100,7 +101,7 @@ export function readMember(
     value: ExpressionId,
 ): ExpressionId {
     const home = page.body.binding(root);
-    const whole = page.wholeInput(root);
+    const whole = page.wholeBinding(root);
     const place = whole ? frame.tree.loanPlace(value) : value;
     if (
         page.program.types.kind(type).same(kindUnion) &&
@@ -217,7 +218,9 @@ export function storedView(page: Source, use: Use): boolean {
     }
     if (is<Read>(kind)) {
         const root = kind.root;
-        return is<BindingRef>(root) && localMode(page.layout, page.body.binding(root)).read() && !page.wholeInput(root);
+        return (
+            is<BindingRef>(root) && localMode(page.layout, page.body.binding(root)).read() && !page.wholeBinding(root)
+        );
     }
     if (is<Literal | Wait<Use, Suspension>>(kind)) {
         return false;
@@ -250,7 +253,15 @@ export function storedView(page: Source, use: Use): boolean {
             // A built-in operation refers to the stored union itself. It has made no loan of the arms.
             return false;
         }
-        return signature.content.read();
+        const direct: borrow<Target> = kind.target.target;
+        return (
+            signature.content.read() &&
+            !(
+                is<Id<InstanceKey>>(direct) &&
+                signature.result.same(expression.type) &&
+                page.layout.wholeResult(direct, signature.result)
+            )
+        );
     }
     if (is<Projection<Use>>(kind)) {
         const base = page.body.expression(kind.base.expression).type;
@@ -507,10 +518,13 @@ export function resultUnion(
     }
     const from = page.program.types.kind(given).same(kindUnion);
     const to = page.program.types.kind(type).same(kindUnion);
+    const target: borrow<Target> = call.target.target;
+    const whole = read && is<Id<InstanceKey>>(target) && page.layout.wholeResult(target, given);
+    const place = whole ? frame.tree.loanPlace(value) : value;
     if (given.same(type) || (!from && !to) || absence(page.program, type)) {
-        return value;
+        return place;
     }
-    const source = new ArmSource(given, value, read, false);
+    const source = new ArmSource(given, place, read && !whole, false);
     if (to) {
         return convertUnion(frame, page, source, type, read);
     }

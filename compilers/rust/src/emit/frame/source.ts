@@ -49,14 +49,24 @@ export class Source {
     readonly layout: borrow<Layout, layout>;
     readonly body: borrow<SelectedBody, body>;
     readonly cleanup: Cleanup;
-    wholeInput(id: BindingRef): boolean {
+    wholeResult(): boolean {
+        const routine = this.body.id;
+        const result = this.body.signature.result;
+        return is<Id<InstanceKey>>(routine) && result.mode.read() && this.layout.wholeResult(routine, result.type);
+    }
+
+    wholeBinding(id: BindingRef): boolean {
         const routine = this.body.id;
         if (!is<Id<InstanceKey>>(routine)) {
             return false;
         }
         const binding = this.body.binding(id);
-        if (!binding.mode.read() || binding.declaration !== null) {
+        if (!binding.mode.read()) {
             return false;
+        }
+        if (binding.declaration !== null) {
+            const supply = this.layout.selection.unions.binding(this.body.number, id.position);
+            return !this.layout.families.generic(routine) && this.layout.wholeUnion(binding.type, supply, false);
         }
         const signature: borrow<Signature> = this.body.signature;
         const receiver = signature.receiver;

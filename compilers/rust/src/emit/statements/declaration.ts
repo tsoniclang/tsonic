@@ -12,7 +12,7 @@ import { Declare as Local, Storage } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { localMode } from "../frame/bindings.js";
 import { ArmSource } from "../values/arm.js";
-import { convertUnion, storedView, deliverUnion } from "../values/union.js";
+import { convertUnion, storedView, deliverUnion, wholeArgument } from "../values/union.js";
 import { writeUse } from "../expressions/expression.js";
 import { bindValue, discard } from "../expressions/places.js";
 export function writeDeclare(frame: mut<Frame>, page: Source, node: Declare<Use>): boolean {
@@ -32,6 +32,10 @@ export function writeDeclare(frame: mut<Frame>, page: Source, node: Declare<Use>
     }
     const destination = page.body.binding(node.binding);
     const lent = destination.mode.owned() && localMode(page.layout, destination).read();
+    const whole = page.wholeBinding(node.binding);
+    if (whole && initial !== null) {
+        frame.wholeInputs.insert(initial.expression.position, 0, 1);
+    }
     const outer = frame.initialRead;
     frame.initialRead = lent && initial !== null ? initial.expression : null;
     const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
@@ -42,7 +46,9 @@ export function writeDeclare(frame: mut<Frame>, page: Source, node: Declare<Use>
     }
     let value = given;
     if (given !== null && initial !== null) {
-        if (!lent) {
+        if (whole) {
+            value = wholeArgument(frame, page, initial, given, destination.type);
+        } else if (!lent) {
             value = deliverUnion(frame, page, initial, given, destination.type);
         } else if (page.layout.viewAddress(destination.type) && !storedView(page, initial)) {
             const input = new ArmSource(page.body.expression(initial.expression).type, given, false, false);
