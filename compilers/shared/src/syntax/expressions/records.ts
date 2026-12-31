@@ -3,7 +3,7 @@ import { issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { mut } from "../../platform/core.js";
+import { move, type mut } from "../../platform/core.js";
 import { Children, type Completions } from "../events/events.js";
 import { fieldValue } from "../tree/expression-data.js";
 import { failure, reserved, word } from "../grammar/grammar.js";
@@ -64,6 +64,6 @@ export function fieldName(
     }
     events.text(valueNameRole, name, text);
     const data = fieldValue(new Children(events, first));
-    events.close(data, name, first);
+    events.close(move(data), name, first);
     return true;
 }

@@ -265,7 +265,7 @@ export class Frame {
      * Create a fresh phase and append its single operation. The emitting
      * producer chooses the phase while the corresponding occurrence is open.
      */
-    emit(this: mut<Frame>, origin: Origin, operation: Operation, phase: Phase): OperationId {
+    emit(this: mut<Frame>, origin: Origin, operation: owned<Operation>, phase: owned<Phase>): OperationId {
         design();
     }
 
@@ -274,7 +274,7 @@ export class Frame {
      * Each append consumes the next ordinal of that same phase. When a
      * choice follows both blocks, pass the testing child's reserved point.
      */
-    emitAt(this: mut<Frame>, origin: Origin, operation: Operation, point: Point): OperationId {
+    emitAt(this: mut<Frame>, origin: Origin, operation: owned<Operation>, point: Point): OperationId {
         design();
     }
 

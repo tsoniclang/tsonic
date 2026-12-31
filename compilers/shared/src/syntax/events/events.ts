@@ -1,4 +1,4 @@
-import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { Child, Siblings } from "../nodes/children.js";
@@ -23,8 +23,8 @@ export class Completion implements ImplicitlyCopyable {
     readonly span: Span;
     readonly width: uint32;
 
-    constructor(data: Content, span: Span, width: uint32) {
-        this.data = data;
+    constructor(data: owned<Content>, span: Span, width: uint32) {
+        this.data = move(data);
         this.span = span;
         this.width = width;
     }
@@ -102,18 +102,18 @@ export class Completions {
     }
 
     // Another form for a root with the same children.
-    replace(this: mut<Completions>, slot: uint32, data: Production): void {
+    replace(this: mut<Completions>, slot: uint32, data: owned<Production>): void {
         const index = this.root(slot);
         const event = this.at(index);
-        const changed = new Completion(data, event.span, event.width);
-        exchangeRow(this.events, index, changed);
+        const changed = new Completion(move(data), event.span, event.width);
+        exchangeRow(this.events, index, move(changed));
     }
 
-    close(this: mut<Completions>, data: Production, span: Span, first: uint32): void {
+    close(this: mut<Completions>, data: owned<Production>, span: Span, first: uint32): void {
         this.forget(first);
         const index = this.count();
         appendRow(this.roots, index);
-        appendRow(this.events, new Completion(data, span, index - first + 1));
+        appendRow(this.events, new Completion(move(data), span, index - first + 1));
     }
 }
 

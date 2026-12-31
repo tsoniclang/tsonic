@@ -316,7 +316,7 @@ export class Apply implements ImplicitlyCopyable {
             }
         }
         const selected = rows.call(target.target, target.receiver, inputs, quotes, invocation.acknowledged());
-        const id = rows.expression(node, target.result, selected);
+        const id = rows.expression(node, target.result, move(selected));
         return noteFunction(context, rows, id);
     }
 
@@ -399,7 +399,7 @@ export class Apply implements ImplicitlyCopyable {
         }
         const result = context.headers.types().resultType(target.type);
         const call = rows.valueCall(callee, inputs, mode);
-        const id = rows.expression(node, result, call);
+        const id = rows.expression(node, result, move(call));
         return noteFunction(context, rows, id);
     }
 

@@ -98,7 +98,7 @@ export class Builder {
      * Distinct observations and checks get distinct points, even when no
      * proof operation is needed or a later phase has the same kind.
      */
-    point(this: mut<Builder>, phase: Phase): Point {
+    point(this: mut<Builder>, phase: owned<Phase>): Point {
         design();
     }
 
@@ -222,7 +222,7 @@ export class Builder {
         this: mut<Builder>,
         block: mut<IdList<OperationRow>>,
         origin: Origin,
-        operation: Operation,
+        operation: owned<Operation>,
         point: Point,
     ): OperationId {
         design();

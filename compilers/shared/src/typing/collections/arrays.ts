@@ -317,7 +317,7 @@ export class Subscript implements ImplicitlyCopyable {
         const bound = safe ? null : growing ? left.type : extent;
         const element = new Element(base, index, known, bound, access);
         const type = types.argument(left.type, 0);
-        const id = rows.expression(this.node, type, element);
+        const id = rows.expression(this.node, type, move(element));
         if (this.trusted) {
             rows.acknowledge(id);
         }

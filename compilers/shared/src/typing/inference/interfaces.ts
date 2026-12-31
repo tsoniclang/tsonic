@@ -6,7 +6,7 @@ import { sendable, shareable } from "../../names/declarations/standard.js";
 import { ThreadClaim } from "../../signatures/types/threads.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { move, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -226,7 +226,7 @@ export function shown(
         context.headers.types().baseType(grant.type).same(value.type) &&
         !grant.type.same(value.type)
     ) {
-        return rows.expression(value.node, grant.type, reference);
+        return rows.expression(value.node, grant.type, move(reference));
     }
     const observed = context.observed(rows, id);
     const fit = interfaceOf(context, grant.type, observed, value.node, reports);

@@ -295,6 +295,7 @@ const fieldTypes = new Map([
     ["program/rows/program.Refusal", words("code message site related")],
     ["program/rows/comments.CommentGroup", words("blankBefore items")],
     ["program/rows/comments.SourceComment", words("doc trailing lines")],
+    ["program/rows/program.LocalSpelling", words("text renamed")],
     ["program/rows/program.SourceSite", words("source instance start end")],
     ["program/rows/demand.Demand", words("subject reason origin home source body")],
     ["program/rows/demand.Source", words("origin position")],

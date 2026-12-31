@@ -17,7 +17,7 @@ import type { Child, Structure } from "../../../core/bodies/links.js";
 import { Branch, BreakLoop, ContinueLoop, ReturnValue, Sequence, ThrowValue } from "../../../core/bodies/statements.js";
 import { BindingRef, ExpressionRef, type StatementRef } from "../../../core/bodies/structure.js";
 import { type ImplicitlyCopyable, is, move, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import { kindAbsence, kindUnion } from "../../../types/domains/domains.js";
 import { relationEqual, relationNotEqual } from "../../../types/domains/operators.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
@@ -75,12 +75,24 @@ function sameSubject(view: Observations, base: ExpressionRef, other: ExpressionR
 }
 
 class Required implements ImplicitlyCopyable {
-    readonly expression: ExpressionRef;
+    readonly test: Child;
     readonly taken: boolean;
 
-    constructor(expression: ExpressionRef, taken: boolean) {
-        this.expression = expression;
+    constructor(test: Child, taken: boolean) {
+        this.test = test;
         this.taken = taken;
+    }
+}
+
+class Remainder implements ImplicitlyCopyable {
+    readonly right: ExpressionRef;
+    readonly taken: boolean;
+    readonly both: boolean;
+
+    constructor(right: ExpressionRef, taken: boolean, both: boolean) {
+        this.right = right;
+        this.taken = taken;
+        this.both = both;
     }
 }
 
@@ -90,76 +102,108 @@ function absence(view: Observations, id: ExpressionRef): boolean {
     return is<Literal>(row.kind) && view.program.types.kind(row.type).same(kindAbsence);
 }
 
-// Exclude an alternative only by a test that necessarily ran with this
-// outcome. A false conjunction or a true disjunction has two possible paths.
+function excludesAt(view: Observations, base: ExpressionRef, at: ExpressionRef, taken: boolean, type: TypeId): boolean {
+    const row = rowAt(view.code.body.structure().expressions, at.position);
+    if (is<TypeTest<Child>>(row.kind)) {
+        if (!sameSubject(view, base, row.kind.value.expression)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(row.kind.types); i += 1) {
+            if (type.same(rowAt(row.kind.types, i))) {
+                return !taken;
+            }
+        }
+        return taken;
+    }
+    if (!is<Compare<Child>>(row.kind)) {
+        return false;
+    }
+    const equal = row.kind.relation.same(relationEqual);
+    if (!equal && !row.kind.relation.same(relationNotEqual)) {
+        return false;
+    }
+    const left = row.kind.left.expression;
+    const right = row.kind.right.expression;
+    const tested =
+        (absence(view, right) && sameSubject(view, base, left)) ||
+        (absence(view, left) && sameSubject(view, base, right));
+    return tested && view.program.types.kind(type).same(kindAbsence) !== (equal === taken);
+}
+
+// On a decisive outcome either side can be responsible. On the other
+// outcome both tests ran. Walk without recursion and skip a right side
+// when the left already determines the exclusion.
 function excludes(view: Observations, base: ExpressionRef, required: Required, type: TypeId): boolean {
     const tree = view.code.body.structure();
-    let work = createList<Required>();
-    appendRow(work, required);
-    while (rowCount(work) !== 0) {
-        const step = popRow(work);
-        const row = rowAt(tree.expressions, step.expression.position);
+    let pending = createList<Remainder>();
+    let current = required.test.expression;
+    let taken = required.taken;
+    while (true) {
+        const row = rowAt(tree.expressions, current.position);
         if (is<Negate<Child>>(row.kind)) {
-            appendRow(work, new Required(row.kind.value.expression, !step.taken));
-        } else if (is<ShortCircuit<Child>>(row.kind)) {
-            if (step.taken !== row.kind.decisive) {
-                appendRow(work, new Required(row.kind.right.expression, step.taken));
-                appendRow(work, new Required(row.kind.left.expression, step.taken));
+            current = row.kind.value.expression;
+            taken = !taken;
+            continue;
+        }
+        if (is<ShortCircuit<Child>>(row.kind)) {
+            appendRow(pending, new Remainder(row.kind.right.expression, taken, taken === row.kind.decisive));
+            current = row.kind.left.expression;
+            continue;
+        }
+        const excluded = excludesAt(view, base, current, taken, type);
+        while (true) {
+            if (rowCount(pending) === 0) {
+                return excluded;
             }
-        } else if (is<TypeTest<Child>>(row.kind)) {
-            if (!sameSubject(view, base, row.kind.value.expression)) {
-                continue;
-            }
-            let member = false;
-            for (let i: uint32 = 0; i < rowCount(row.kind.types); i += 1) {
-                if (type.same(rowAt(row.kind.types, i))) {
-                    member = true;
-                    break;
-                }
-            }
-            if (member !== step.taken) {
-                return true;
-            }
-        } else if (is<Compare<Child>>(row.kind)) {
-            const equal = row.kind.relation.same(relationEqual);
-            if (!equal && !row.kind.relation.same(relationNotEqual)) {
-                continue;
-            }
-            const left = row.kind.left.expression;
-            const right = row.kind.right.expression;
-            if (
-                (absence(view, right) && sameSubject(view, base, left)) ||
-                (absence(view, left) && sameSubject(view, base, right))
-            ) {
-                if (view.program.types.kind(type).same(kindAbsence) !== (equal === step.taken)) {
-                    return true;
-                }
+            const next = popRow(pending);
+            if (excluded === next.both) {
+                current = next.right;
+                taken = next.taken;
+                break;
             }
         }
     }
-    return false;
 }
 
-function proven(view: Observations, base: ExpressionRef, type: TypeId, test: Child, taken: boolean): Narrowing | null {
-    const decision = test.decision;
-    const source = rowAt(
-        view.code.body.structure().expressions,
-        subject(view.code.body.structure(), base).position,
-    ).type;
-    if (decision === null || !view.program.types.kind(source).same(kindUnion)) {
+function proven(view: Observations, base: ExpressionRef, type: TypeId, path: List<Required>): Narrowing | null {
+    if (rowCount(path) === 0) {
         return null;
     }
-    const required = new Required(test.expression, taken);
+    const tree = view.code.body.structure();
+    const source = rowAt(tree.expressions, subject(tree, base).position).type;
+    if (!view.program.types.kind(source).same(kindUnion)) {
+        return null;
+    }
+    let nearest = rowCount(path);
     let present = false;
     for (let i: uint32 = 0; i < view.program.types.partCount(source); i += 1) {
         const arm = view.program.types.part(source, i);
+        let excluded = false;
+        for (let j: uint32 = 0; j < rowCount(path); j += 1) {
+            const step = rowAt(path, j);
+            if (step.test.decision !== null && excludes(view, base, step, arm)) {
+                excluded = true;
+                if (j < nearest) {
+                    nearest = j;
+                }
+                break;
+            }
+        }
         if (arm.same(type)) {
+            if (excluded) {
+                return null;
+            }
             present = true;
-        } else if (!excludes(view, base, required, arm)) {
+        } else if (!excluded) {
             return null;
         }
     }
-    return present && !excludes(view, base, required, type) ? new Narrowing(view.point(decision), taken) : null;
+    if (!present || nearest === rowCount(path)) {
+        return null;
+    }
+    const step = rowAt(path, nearest);
+    const decision = step.test.decision;
+    return decision === null ? null : new Narrowing(view.point(decision), step.taken);
 }
 
 // Only a direct exit proves that the sibling's outcome is required in the
@@ -227,24 +271,19 @@ export class Narrowings {
         }
         const base = row.kind.base.expression;
         const type = row.kind.part.type;
+        let path = createList<Required>();
         let current = id;
         let parent = view.points.parent(id);
         while (is<ExpressionRef>(parent)) {
             const owner = rowAt(tree.expressions, parent.position);
             if (is<Conditional<Child>>(owner.kind) && current.position !== owner.kind.test.expression.position) {
                 const taken = current.position === owner.kind.yes.expression.position;
-                const link = proven(view, base, type, owner.kind.test, taken);
-                if (link !== null) {
-                    return link;
-                }
+                appendRow(path, new Required(owner.kind.test, taken));
             } else if (
                 is<ShortCircuit<Child>>(owner.kind) &&
                 current.position === owner.kind.right.expression.position
             ) {
-                const link = proven(view, base, type, owner.kind.left, !owner.kind.decisive);
-                if (link !== null) {
-                    return link;
-                }
+                appendRow(path, new Required(owner.kind.left, !owner.kind.decisive));
             }
             current = parent;
             parent = view.points.parent(current);
@@ -255,12 +294,9 @@ export class Narrowings {
             statement = this.prior.at(statement) - 1;
             const choice = rowAt(tree.statements, statement);
             if (way !== 0 && is<Branch<Child>>(choice.kind)) {
-                const link = proven(view, base, type, choice.kind.test, way === 1);
-                if (link !== null) {
-                    return link;
-                }
+                appendRow(path, new Required(choice.kind.test, way === 1));
             }
         }
-        return null;
+        return proven(view, base, type, path);
     }
 }

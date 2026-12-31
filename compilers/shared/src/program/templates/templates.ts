@@ -24,7 +24,7 @@ import { Callers } from "../../verify/effects/callers.js";
 import { Runner, Threads, type ThreadTie } from "../../verify/obligations/threads.js";
 import { Demand, demandProof } from "../applications/demand.js";
 import { contained, Groups } from "./groups.js";
-import { Expansion, Shared } from "../applications/instantiate.js";
+import { ApplicationOutput, Expansion, Shared } from "../applications/instantiate.js";
 import { direct, Facts, Pending, type Projected } from "../applications/pending.js";
 import { BodyOutput, generic } from "../applications/translation.js";
 
@@ -421,28 +421,32 @@ export class Templates {
         const proof = this.at(key.declaration());
         let expansion = new Expansion(proof.template(key.declaration()), proof.shared, demand.requested(index), stamps);
         let output = new Arena<Constant>();
-        expansion.build(headers, key, demand, output, reports);
+        let literals = new PairIndex();
+        let destination = new ApplicationOutput(index, output, literals);
+        expansion.build(headers, demand, destination, reports);
     }
 
     body(
         this: mut<Templates>,
         headers: mut<Headers>,
         demand: mut<Demand>,
-        index: uint32,
-        output: mut<BodyOutput>,
+        output: mut<ApplicationOutput>,
+        stamps: mut<BodyStamps>,
         reports: mut<Reports>,
     ): Projected | RefusedSource | null {
+        const index = output.index;
         const key = demand.key(index);
         const id = key.declaration();
         if (!generic(demand.bindings, headers, id)) {
-            const translated = this.sources.translate(headers, demand, id, output, reports);
+            let ordinary = new BodyOutput(output.constants, stamps);
+            const translated = this.sources.translate(headers, demand, id, ordinary, reports);
             return is<RefusedSource>(translated) ? translated : direct(move(translated));
         }
-        if (!this.require(demand.bindings, headers, id, reports, output.stamps)) {
+        if (!this.require(demand.bindings, headers, id, reports, stamps)) {
             return null;
         }
         const proof = this.at(id);
-        let expansion = new Expansion(proof.template(id), proof.shared, demand.requested(index), output.stamps);
-        return expansion.build(headers, key, demand, output.constants, reports);
+        let expansion = new Expansion(proof.template(id), proof.shared, demand.requested(index), stamps);
+        return expansion.build(headers, demand, output, reports);
     }
 }

@@ -10,6 +10,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import { BodyOutput, generated, generic, type Source, symbolic } from "../applications/translation.js";
 import { type Roots, type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../../base/identity/arena.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { ClosureKey, InstanceKey } from "../../core/storage/key.js";
@@ -28,7 +29,7 @@ import { Demand } from "../applications/demand.js";
 import { contained, Groups } from "../templates/groups.js";
 import { ProgramRows } from "../rows/program.js";
 import { direct, Facts, type Group, Pending } from "../applications/pending.js";
-import { Expansion } from "../applications/instantiate.js";
+import { ApplicationOutput, Expansion } from "../applications/instantiate.js";
 import { checkRefused } from "../templates/remaining.js";
 import { Sources, ObservedBody, RefusedSource } from "../templates/sources.js";
 import { Templates } from "../templates/templates.js";
@@ -110,6 +111,7 @@ export class Bodies {
         headers: mut<Headers>,
         demand: mut<Demand>,
         constants: mut<Arena<Constant>>,
+        literals: mut<PairIndex>,
         reports: mut<Reports>,
     ): boolean {
         let sound = true;
@@ -148,8 +150,8 @@ export class Bodies {
                 continue;
             }
             const before = reports.findingCount();
-            let output = new BodyOutput(constants, this.stamps);
-            const bodies = this.templates.body(headers, demand, this.pending.count(), output, reports);
+            let output = new ApplicationOutput(this.pending.count(), constants, literals);
+            const bodies = this.templates.body(headers, demand, output, this.stamps, reports);
             if (reports.stopped()) {
                 return false;
             }
@@ -334,8 +336,9 @@ export class Bodies {
             group.requested(input.root.position),
             this.stamps,
         );
-        const key = group.key(input.root.position);
-        const body = closed.build(headers, key, group, rows.constants, reports);
+        let literals = new PairIndex();
+        let output = new ApplicationOutput(input.root.position, rows.constants, literals);
+        const body = closed.build(headers, group, output, reports);
         if (body === null) {
             return false;
         }
@@ -436,7 +439,8 @@ export class Bodies {
         reports: mut<Reports>,
     ): boolean {
         demand.includeError(headers);
-        if (!this.drain(headers, demand, rows.constants, reports)) {
+        let literals = new PairIndex();
+        if (!this.drain(headers, demand, rows.constants, literals, reports)) {
             return false;
         }
         this.pending.published = demand.close();
@@ -485,11 +489,15 @@ export class Bodies {
         reports: mut<Reports>,
     ): boolean {
         let constants = new Arena<Constant>();
+        let literals = new PairIndex();
         if (published !== null) {
             demand.answers.relocate(published, constants);
         }
         while (true) {
-            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)) {
+            if (
+                !this.drain(headers, demand, constants, literals, reports) ||
+                !headers.contained(demand.bindings, reports)
+            ) {
                 return false;
             }
             if (published !== null && !this.bonds.collect(headers, demand, reports)) {

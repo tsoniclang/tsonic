@@ -3,7 +3,7 @@ import { issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { mut, uint32 } from "../../platform/core.js";
+import { move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Child } from "../nodes/children.js";
 import { Children, type Completions } from "../events/events.js";
 import { binding, failure, reserved, word } from "../grammar/grammar.js";
@@ -76,7 +76,7 @@ class PartsReader {
             }
         }
         const data = new Parts(named, new Children(this.events, first).from(0));
-        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
+        this.events.close(move(data), this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
 
@@ -104,7 +104,7 @@ class PartsReader {
         }
         const parts = new Children(this.events, first);
         const data = new Part(parts.at(0), parts.at(1), other ? parts.at(2) : null);
-        this.close(data, name.start(), first);
+        this.close(move(data), name.start(), first);
         return true;
     }
 
@@ -127,7 +127,7 @@ class PartsReader {
         }
         const parts = new Children(this.events, first);
         const data = new Part(null, parts.at(0), other ? parts.at(1) : null);
-        this.close(data, start, first);
+        this.close(move(data), start, first);
         return true;
     }
 
@@ -187,9 +187,9 @@ class PartsReader {
         return this.next();
     }
 
-    private close(this: mut<PartsReader>, data: Part | RestPart, start: uint32, first: uint32): void {
+    private close(this: mut<PartsReader>, data: owned<Part | RestPart>, start: uint32, first: uint32): void {
         const end = this.events.lastEnd();
-        this.events.close(data, this.scanner.range(start, end), first);
+        this.events.close(move(data), this.scanner.range(start, end), first);
     }
 }
 

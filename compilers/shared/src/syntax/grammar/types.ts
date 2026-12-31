@@ -72,7 +72,7 @@ import {
 } from "../tokens/terminals.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { Children, type Completions } from "../events/events.js";
 import {
     binding,
@@ -210,7 +210,7 @@ class TypeParser {
             }
             const end = this.events.lastEnd();
             const data = sequence(new Children(this.events, field), sequenceRecordField);
-            this.events.close(data, this.scanner.range(name.start(), end), field);
+            this.events.close(move(data), this.scanner.range(name.start(), end), field);
             if (this.scanner.kind().same(tokenComma) || this.scanner.kind().same(tokenSemicolon)) {
                 if (!this.next()) {
                     return false;
@@ -223,7 +223,7 @@ class TypeParser {
             }
         }
         const data = sequence(new Children(this.events, first), sequenceRecord);
-        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
+        this.events.close(move(data), this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
 
@@ -245,7 +245,7 @@ class TypeParser {
             }
             const end = this.events.lastEnd();
             const data = signatureInput(new Children(this.events, input), signatureParameter);
-            this.events.close(data, this.scanner.range(name.start(), end), input);
+            this.events.close(move(data), this.scanner.range(name.start(), end), input);
             if (!this.scanner.kind().same(tokenComma)) {
                 break;
             }
@@ -267,7 +267,7 @@ class TypeParser {
         }
         const end = this.events.lastEnd();
         const data = signature(new Children(this.events, first));
-        this.events.close(data, this.scanner.range(start, end), first);
+        this.events.close(move(data), this.scanner.range(start, end), first);
         return true;
     }
 
@@ -294,7 +294,7 @@ class TypeParser {
         }
         const inside = this.events.at(first).data;
         const data = groupedType(new Children(this.events, first));
-        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
+        this.events.close(move(data), this.scanner.range(start, this.scanner.end()), first);
         if (!this.next()) {
             return false;
         }
@@ -330,7 +330,7 @@ class TypeParser {
             }
             const data = entry(new Children(this.events, item), named);
             const end = this.events.lastEnd();
-            this.events.close(data, this.scanner.range(place.start(), end), item);
+            this.events.close(move(data), this.scanner.range(place.start(), end), item);
             if (!this.scanner.kind().same(tokenComma)) {
                 break;
             }
@@ -342,7 +342,7 @@ class TypeParser {
             return this.missing("RBracket");
         }
         const data = sequence(new Children(this.events, first), sequenceEntries);
-        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
+        this.events.close(move(data), this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
 
@@ -372,7 +372,7 @@ class TypeParser {
             return this.missing("Greater");
         }
         const data = application(new Children(this.events, first));
-        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
+        this.events.close(move(data), this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
 
@@ -421,7 +421,7 @@ class TypeParser {
         }
         const data = inferred(new Children(this.events, first), restricted);
         const end = this.events.lastEnd();
-        this.events.close(data, this.scanner.range(start.start(), end), first);
+        this.events.close(move(data), this.scanner.range(start.start(), end), first);
         return true;
     }
 
@@ -466,7 +466,7 @@ class TypeParser {
         }
         this.events.leaf(staticMagnitude, this.scanner.span());
         const data = negativeArgument(new Children(this.events, first));
-        this.events.close(data, this.scanner.range(span.start(), this.scanner.end()), first);
+        this.events.close(move(data), this.scanner.range(span.start(), this.scanner.end()), first);
         return this.next();
     }
 
@@ -508,7 +508,7 @@ class TypeParser {
             }
         }
         const data = arrayType(new Children(this.events, first), read !== null);
-        this.events.close(data, this.scanner.range(start, end), first);
+        this.events.close(move(data), this.scanner.range(start, end), first);
         return true;
     }
 
@@ -636,7 +636,7 @@ class TypeParser {
         }
         const data = conditional(new Children(this.events, first));
         const end = this.events.lastEnd();
-        this.events.close(data, this.scanner.range(start, end), first);
+        this.events.close(move(data), this.scanner.range(start, end), first);
         return true;
     }
 
@@ -678,7 +678,7 @@ class TypeParser {
         if (joined) {
             const data = intersection(new Children(this.events, first));
             const end = this.events.lastEnd();
-            this.events.close(data, this.scanner.range(start, end), first);
+            this.events.close(move(data), this.scanner.range(start, end), first);
         }
         return true;
     }
@@ -707,7 +707,7 @@ class TypeParser {
         if (union) {
             const end = this.events.lastEnd();
             const data = unionType(new Children(this.events, beginning.first));
-            this.events.close(data, this.scanner.range(beginning.start, end), beginning.first);
+            this.events.close(move(data), this.scanner.range(beginning.start, end), beginning.first);
         }
         return true;
     }
@@ -822,7 +822,7 @@ export function typeParameters(
         }
         const end = events.lastEnd();
         const data = typeParameter(new Children(events, parameter), defaulted, output);
-        events.close(data, scanner.range(begin, end), parameter);
+        events.close(move(data), scanner.range(begin, end), parameter);
         if (!scanner.kind().same(tokenComma)) {
             break;
         }
@@ -837,6 +837,6 @@ export function typeParameters(
         return failure(scanner, reports, "Greater", "Parameters");
     }
     const data = sequence(new Children(events, first), sequenceTypeParameters);
-    events.close(data, scanner.range(start, scanner.end()), first);
+    events.close(move(data), scanner.range(start, scanner.end()), first);
     return scanner.scan(reports);
 }

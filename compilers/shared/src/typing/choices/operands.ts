@@ -137,7 +137,7 @@ export class NumericResult implements ImplicitlyCopyable {
         const result = context.headers.types().existingPrimitive(new Kind(operation.domain));
         const meaning: UnaryCalculation | Calculation =
             right === null ? new UnaryCalculation(operation, left) : new Calculation(operation, left, right, fails);
-        const computed = rows.expression(node, result, meaning);
+        const computed = rows.expression(node, result, move(meaning));
         const overflow = rows.known.overflow(computed);
         if (overflow !== null) {
             const advice = new Advice(
@@ -267,7 +267,7 @@ export class Request implements ImplicitlyCopyable {
         args.append(rows.expression(this.node, type, data.flags));
         const target = new Selected(binding.declaration, null, noArguments, header, null);
         const call = rows.call(target, null, args, null, false);
-        const operand = rows.expression(this.node, header.bodyResult, call);
+        const operand = rows.expression(this.node, header.bodyResult, move(call));
         return rows.expression(this.node, payload, new Required(first, operand, false));
     }
 
@@ -392,7 +392,7 @@ export class Request implements ImplicitlyCopyable {
             rows.awaiting = true;
         }
         const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);
-        return rows.expression(this.node, header.type, read);
+        return rows.expression(this.node, header.type, move(read));
     }
 
     // A declared function as a value.

@@ -2,7 +2,7 @@ import { Id } from "../../base/identity/id.js";
 import { requiredHeader } from "../inference/interfaces.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { move, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { OpenOperation } from "../../types/builtins/open-numbers.js";
@@ -133,7 +133,7 @@ function path(
             args.append(key);
         }
         const call = rows.call(method ?? part.target, base, args, null, part.acknowledged);
-        next = rows.expression(row.node, row.type, call);
+        next = rows.expression(row.node, row.type, move(call));
     } else if (is<Projection>(part)) {
         const at = new FieldAt(part.field, part.position, part.name);
         next = rows.expression(row.node, row.type, new Projection(base, at, part.shared, part.rights));
@@ -188,7 +188,7 @@ function replacement(
         args.append(rows.argument(call.first, i));
     }
     const selected = rows.call(call.target, null, args, call.quotes, call.acknowledged);
-    return rows.expression(row.node, row.type, selected);
+    return rows.expression(row.node, row.type, move(selected));
 }
 
 // Collect from the leaf so a built-in destination stays on its normal path.
