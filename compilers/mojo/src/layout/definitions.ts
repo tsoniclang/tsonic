@@ -1,18 +1,16 @@
-import type { TemplateTypes } from "@core/bodies/body";
-import { ExpressionRef } from "@core/bodies/structure";
 import { onlyArm } from "./union.js";
 import { plainType } from "./shape.js";
-import { kindStaticValue, kindVariable, kindNominal, kindList } from "@types/domains/domains";
+import { kindStaticValue, kindNominal, kindList } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { is, move, type borrow, type mut, type origins, type uint32 } from "@platform/core";
+import { is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, ConstructorBody } from "@program/targets/control/bodies";
 import { Definitions, type Representatives } from "@program/targets/definitions";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "./class.js";
 import type { Layout } from "./layout.js";
 import { loanForm, loanPointer, loanValue, loanMaybe } from "./loan.js";
@@ -61,7 +59,8 @@ function nativePath(program: Program, layout: Layout, declared: TypeId | null, t
         return true;
     }
     const kind = program.types.kind(declared);
-    if (kind.same(kindVariable)) {
+    const shape = program.types.at(declared).shape;
+    if (is<Variable>(shape)) {
         return true;
     }
     const arm = onlyArm(program, declared);
@@ -72,8 +71,11 @@ function nativePath(program: Program, layout: Layout, declared: TypeId | null, t
     if (!kind.same(program.types.kind(type)) || !(kind.same(kindList) || kind.same(kindNominal))) {
         return false;
     }
-    if (kind.same(kindNominal) && !program.types.nominalOwner(declared).same(program.types.nominalOwner(type))) {
-        return false;
+    if (kind.same(kindNominal)) {
+        const actual = program.types.at(type).shape;
+        if (!is<ClassType>(shape) || !is<ClassType>(actual) || !shape.declaration.same(actual.declaration)) {
+            return false;
+        }
     }
     const count = program.types.argumentCount(declared);
     if (count !== program.types.argumentCount(type)) {
@@ -140,18 +142,14 @@ function routineKey(
     if (!nativePath(program, layout, source.result(id), body.signature.result.type)) {
         return 0;
     }
-    const template: borrow<TemplateTypes | null> = program.instance(id).code.body.rows.template;
-    if (template !== null) {
-        for (let i: uint32 = 0; i < template.expressions.count(); i += 1) {
-            const ref = new ExpressionRef(body.owner, i);
-            const row = body.expression(ref);
-            if (
-                row.reachable &&
-                (source.requirement(id, ref) !== null ||
-                    !nativePath(program, layout, template.expressions.at(i), row.type))
-            ) {
-                return 0;
-            }
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        const ref = body.expressionRef(i);
+        const row = body.expression(ref);
+        if (
+            row.reachable &&
+            (source.requirement(id, ref) !== null || !nativePath(program, layout, source.expression(id, ref), row.type))
+        ) {
+            return 0;
         }
     }
     let key = step(index, 0, count);

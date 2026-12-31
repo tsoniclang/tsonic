@@ -1,3 +1,4 @@
+/** [lld] Read each selected expression through the body and its declared type through Definitions. Consult the exposed variable and class shapes to match declarations. A writer never reads verified storage rows or template arrays. */
 /** [lld] A reached static requirement needs a corresponding native trait and method, otherwise keep the affected routine separate during refinement. */
 /** [lld] A native class with fixed loan fields can share its type arguments when the members agree on the read and change origins. Match these two requirements separately from the argument capabilities. */
 /** [lld] For a method family compare owner arguments and method arguments independently. Use one ordered list with owner positions first, including fixed positions before ranking. A constructor and a method requiring a partial receiver must remain with their struct. */
