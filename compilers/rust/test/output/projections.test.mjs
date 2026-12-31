@@ -812,3 +812,33 @@ test("a guarded list supplies its existing reference to immediate read parameter
     assert.doesNotMatch(fn, /&\*\w+/);
     checkClient(project, "assert_eq!(library::run()?,42);");
 });
+
+test("a mutable field below an optional borrows that field and uses the local type name", () => {
+    const { body, project } = example(`
+        type AccumulatedPaymentInformation = {
+            amountAlreadyIncludedInAccountBalance: int32,
+            outstandingInvoices: int32
+        };
+        function clear(payment: mut<AccumulatedPaymentInformation|null>): void {
+            if (payment !== null) {
+                payment.amountAlreadyIncludedInAccountBalance = 0;
+            }
+        }
+        export function run(): int32 {
+            let payment: AccumulatedPaymentInformation|null = {
+                amountAlreadyIncludedInAccountBalance: 37, outstandingInvoices: 5
+            };
+            clear(payment);
+            if (payment === null) return -1;
+            return payment.amountAlreadyIncludedInAccountBalance + payment.outstandingInvoices;
+        }`);
+    const clear = body.match(/fn clear\([^]*?\n\}/)[0];
+    assert.match(clear, /Some\(AccumulatedPaymentInformation \{\s+ref mut amount_already_included_in_account_balance,/);
+    assert.match(clear, /None => unreachable!\(\)/);
+    assert.doesNotMatch(clear, /Some\(crate::|\.clone\(/);
+    assert.deepEqual(
+        clear.split("\n").filter(line => line.length > 120),
+        [],
+    );
+    checkClient(project, "assert_eq!(library::run(), 5);");
+});

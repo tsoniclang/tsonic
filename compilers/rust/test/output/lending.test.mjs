@@ -160,8 +160,8 @@ export function optional(x: mut<A | null>): void {
     assert.equal(diagnostic, null);
     const source = project.files.map(file => file.text).join("\n");
     // One pattern reaches the field, so the loan of v and the write of a are disjoint for rustc.
-    assert.match(source, /::B \{ ref v, \.\. \}\) => v/);
-    assert.match(source, /::A \{ ref mut a, \.\. \}\) => a, _ => unreachable!\(\)/);
+    assert.match(source, /::B\(B \{ ref v, \.\. \}\) => v/);
+    assert.match(source, /::A\(A \{ ref mut a, \.\. \}\) => a, _ => unreachable!\(\)/);
     assert.match(source, /Some\([^\n]*\{ ref mut a, \.\. \}\) => a/);
     assert.doesNotMatch(source, /(?:Clone::clone|\.clone)\(/);
     checkClient(project, "");
