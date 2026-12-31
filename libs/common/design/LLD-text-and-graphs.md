@@ -18,7 +18,15 @@ and index. Read error.message directly. Import exchange separately from common:o
   The platform provides unit access and construction only. Count bytes,
   validate UTF-8, compare scalars and handle case in the package.
   Retain the existing Unicode 17 tables and the context for final sigma.
-* Search keeps prefix links for the needle and two advancing positions.
+* Forward find validates the starting position even for an empty needle
+  or a start at the end. An empty needle returns the supplied position.
+  For one native unit, text/scan finds its first occurrence from the
+  inclusive offset. The portable scan compares scalarAt at each native
+  offset with the single scalar. Interior units have no scalar. C# uses
+  the corresponding platform unit scan. An absent match returns null.
+  Rebuild a hit with Position.fromUnit on the searched text.
+* For wider needles and for last, split and replace, keep prefix links
+  for the needle and two advancing positions.
   A hit is a half-open span. Split reuses the needle, accepts adjacent
   hits and keeps the empty ends. Join consumes the parts in order.
   Pattern and text overloads share the same declaration module.

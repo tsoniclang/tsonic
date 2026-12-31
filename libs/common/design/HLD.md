@@ -21,6 +21,14 @@ Each package is its source tree. Keep one set of declarations, validation, publi
 
 Use the target's own supported operation when it has all required behavior. Otherwise compile the necessary shared ets into the program's own target. Choose once during compilation. Propagate a failure under the chosen contract. Expose no platform type through public signatures. A new primitive, unsafe operation, foreign binary or handwritten native file needs a separate core decision.
 
+### Text positions
+
+Common code validates positions and chooses the search algorithm. A single
+native unit has no nonempty proper prefix. Forward search can locate that
+unit directly in the borrowed text and return its absolute offset. The
+selected platform can provide this unit operation when it preserves the
+native coordinate system. Only common code constructs a position.
+
 ### Incremental hashes
 
 Keep one bounded state per stream. A copy can receive different bytes.
