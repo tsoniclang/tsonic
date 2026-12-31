@@ -95,7 +95,7 @@ Case names refer to `test/cases` unless marked as refusals.
 | Object generation | Empty and populated classes and records, recursive and owned fields, constructor order, rest and nullable inputs, constructor failure, cleanup and exact field order. | classes.ts, construct.ts, objects.ts, paths.ts |
 | Class refusal | Hidden fields, finish obligation, nonpublic constructor and constructor missing a public field. | refused/hidden.ts, refused/finish.ts, refused/private.ts, refused/incomplete.ts |
 | Union dispatch | Single nullable member, several alternatives, exact and partial matches, ambiguous and missing alternatives. No construction of unselected members. Check each writer arm. | unions.ts, nested-unions.ts, optional.ts, objects.ts, construct.ts |
-| Type descriptions | Set has no description and the compiler rejects it before generation. | refused/set.ts |
+| Type descriptions | The Set class has hidden storage. Reject it during generation before exposing any data. | refused/set.ts |
 
 LLD 22 enumerates every basic name and reserves `LaterType` without a
 constructible value. The two errors for an unknown scalar or description
@@ -166,7 +166,7 @@ the first exceptional character. It owns escape handling and scalar widths
 in both passes. Accumulate integer digits with a check before each
 multiply and add. Reject fractions and exponents for integer types.
 All eight widths accept `-0` as zero. Pass the original spelling to the
-floating conversion.
+width-specific `parseFloat32` or `parseFloat64` function from `common:text` for both matching and reading.
 
 ### Text access
 
@@ -297,7 +297,7 @@ together. The defaults are `compilers/js/test/support/uses.mjs` and
 | `test/cases/unions.ts` | First, middle and final alternatives on both input and output, malformed map pairs and nested kind mismatches |
 | `test/cases/paths.ts` | Empty and quoted names, nested indices, the first nonfinite value, UTF-16 offsets after a supplementary character, and a failed constructor at its own path |
 | `test/cases/objects.ts` | Empty class and map output, indentation of a map with key and value pairs, a borrowed input after both writer calls, selection by a nullable nested field, lookup and duplicate detection on either side of the ninth member |
-| `test/refused/set.ts`, `test/refused/set.txt` | A set has no type description, so the compiler reports AST02 |
+| `test/refused/set.ts`, `test/refused/set.txt` | Require the JSON hidden-field refusal for the private storage of Set |
 
 ## Paired measurements
 
