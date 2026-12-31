@@ -693,13 +693,17 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             symbols.imports[id].visible.insert(identifierKey(local));
         }
         if (symbols.runtime) {
-            for (const name of symbols.imports[id].runtimeNames) {
+            let hidden = false;
+            for (const name of symbols.imports[id].referencedSupport) {
                 if (taken.contains(name)) {
-                    const alias = distinct("Runtime", taken);
-                    symbols.imports[id].runtimeAlias = alias;
-                    symbols.imports[id].visible.insert(alias);
+                    hidden = true;
                     break;
                 }
+            }
+            if (hidden) {
+                const alias = distinct("Runtime", taken);
+                symbols.imports[id].runtimeAlias = alias;
+                symbols.imports[id].visible.insert(alias);
             }
         }
     }

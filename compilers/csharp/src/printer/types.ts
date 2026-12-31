@@ -910,7 +910,7 @@ function importType(file: mut<Imports>, modules: SourceFiles, type: string): voi
     if (type.contains(prefix)) {
         const parts = type.split(prefix);
         for (let i: uint32 = 1; i < parts.len(); i += 1) {
-            file.runtimeNames.insert(runtimeHead(parts[i]));
+            file.referencedSupport.insert(runtimeHead(parts[i]));
         }
     }
     const exact = modules.products.get(type);

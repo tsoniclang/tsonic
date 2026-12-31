@@ -87,6 +87,7 @@ export class Frame {
     nextLabel: uint32;
     displacedExit: uint32 | null;
     switches: uint32[];
+    predeclared: Set<uint32>;
     protectedScopes: Map<uint32, uint32>;
     waiting: Map<uint32, uint32>;
     returnPlace: uint32 | null;
@@ -97,6 +98,19 @@ export class Frame {
     emit(this: mut<Frame>, item: owned<Statement>): void {
         const pending = this.protectedResult;
         this.protectedResult = null;
+        if (is<Declare>(item) && this.predeclared.contains(item.variable)) {
+            const initial = item.initial;
+            if (initial === null || item.usingValue || item.materialized || item.lendInitial) {
+                throw new Error("Expected initialization of a direct storage home");
+            }
+            this.predeclared.remove(item.variable);
+            const outer = this.type;
+            this.type = this.routine.variables[item.variable].type;
+            const target = this.add(new Reference(item.variable));
+            this.type = outer;
+            this.routine.add(new Assign(target, initial, "="), this.line);
+            return;
+        }
         if (
             pending !== null &&
             is<Declare>(item) &&
@@ -159,6 +173,7 @@ export class Frame {
         this.nextLabel = 0;
         this.displacedExit = null;
         this.switches = [];
+        this.predeclared = new Set<uint32>();
         this.protectedScopes = new Map<uint32, uint32>();
         this.readers = [];
         this.waiting = new Map<uint32, uint32>();

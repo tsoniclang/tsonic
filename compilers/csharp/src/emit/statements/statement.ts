@@ -64,7 +64,7 @@ import {
     Reader,
 } from "../../tree/statement.js";
 import { Ordered } from "@program/targets/control/cleanup";
-import { intervals, suffix, closePhysical } from "../cleanup/ordered.js";
+import { intervals, openInterval, suffix, closePhysical } from "../cleanup/ordered.js";
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { writeFallthrough, leaving, loopExit, openReader, closeReader } from "./exits.js";
 import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
@@ -202,6 +202,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
             remaining -= 1;
         }
         if (remaining !== stop) {
+            openInterval(frame, plan, remaining, stop);
             const block = frame.routine.child();
             blocks.push(block);
             limits.push(stop);
@@ -229,7 +230,9 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
             if (is<Ordered>(region.form)) {
                 suffix(frame, source, region.form, remaining, limits[depth]);
             } else {
-                closePhysical(frame, source, region, plan.actions[remaining]);
+                for (let j: uint32 = remaining; j < limits[depth]; j += 1) {
+                    closePhysical(frame, source, region, plan.actions[j]);
+                }
             }
             frame.routine.leave();
             frame.emit(new Try(blocks[depth], null, null, finalizer));

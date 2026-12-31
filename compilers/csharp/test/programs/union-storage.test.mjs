@@ -992,7 +992,9 @@ export function main(): void {
 }`);
     const body = code.match(/internal static [^\n]+ CollectRows\(int mode\)[\s\S]*?\n    \}/)?.[0];
     assert.ok(body, "missing row factory");
-    assert.match(body, /finally/);
+    assert.equal(body.match(/\bfinally\b/g)?.length, 1);
+    assert.match(body, /Rows extra = default;[\s\S]*?try[\s\S]*?extra = new Rows\(18\)/);
+    assert.match(body, /finally[\s\S]*?extra\.End\(\);[\s\S]*?chosen\.End\(\);/);
     assert.doesNotMatch(body, /catch \([^)]*Fault/);
 });
 

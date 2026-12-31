@@ -82,6 +82,8 @@ export class Frame {
     displacedExit: uint32 | null;
     switches: uint32[];
     /** [lld] First deferred end per active lexical scope. Earlier ends remain explicit. */
+    /** [lld] The declaration of each direct physical owner after the first in a common interval writes to the previously declared zero home. */
+    predeclared: Set<uint32>;
     protectedScopes: Map<uint32, uint32>;
     /** [lld] Active Sequence.enter selectors by finalizer body. A native finalizer requests one only for differing emitted work. */
     waiting: Map<uint32, uint32>;

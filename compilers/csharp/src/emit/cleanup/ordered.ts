@@ -13,7 +13,7 @@ import {
 import { type Departure, EntryKey, FinalizeAt } from "@program/targets/control/events";
 import { rowAt, rowCount } from "@platform/list";
 import { Reference, Syntax } from "../../tree/expression.js";
-import { Try, If, Assign } from "../../tree/statement.js";
+import { Try, If, Assign, Declare as NativeDeclare } from "../../tree/statement.js";
 import { flag, applyChanges, writeEnd } from "./ends.js";
 import { Direct } from "../../tree/routine.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -164,10 +164,12 @@ export function protectedStarts(source: Source, region: Ordered): (Enter | State
 
 export class Intervals {
     starts: (Enter | StatementRef | null)[];
+    before: Map<uint32, uint32>;
     actions: uint32[];
     constructor() {
         this.starts = [];
         this.actions = [];
+        this.before = new Map<uint32, uint32>();
     }
 }
 
@@ -215,6 +217,18 @@ function declared(frame: Frame, source: Source, node: Sequence): Map<uint32, uin
         const statement = source.body.statement(ref);
         const item: borrow<StatementKind<Use, Suspension, ItemDelivery>> = statement.kind;
         if (!is<Declare<Use>>(item) || item.initial === null) {
+            continue;
+        }
+        const binding = source.body.binding(item.binding);
+        if (
+            !binding.mode.owned() ||
+            binding.lendInitial ||
+            binding.storage.partial ||
+            binding.storage.sharedCell ||
+            binding.storage.requiresBacking ||
+            binding.storage.captured ||
+            binding.storage.escapes
+        ) {
             continue;
         }
         const slot = frame.homes.local(item.binding);
@@ -307,6 +321,65 @@ function physical(frame: Frame, source: Source, node: Sequence, ref: GeneralRef)
     return move(result);
 }
 
+// The first owner remains a normal initialized declaration. Later owners
+// need an inert zero home, since an earlier expression may skip acquisition.
+function groupPhysical(frame: Frame, source: Source, node: Sequence, region: Region, plan: mut<Intervals>): void {
+    if (plan.starts.len() < 2) {
+        return;
+    }
+    const positions = declared(frame, source, node);
+    let earlier: uint32 | null = null;
+    let index = plan.starts.len();
+    while (index !== 0) {
+        index -= 1;
+        const start = plan.starts[index];
+        const previous = earlier;
+        earlier = null;
+        if (!is<StatementRef>(start)) {
+            continue;
+        }
+        const declaration = source.body.statement(start);
+        const item: borrow<StatementKind<Use, Suspension, ItemDelivery>> = declaration.kind;
+        if (!is<Declare<Use>>(item)) {
+            continue;
+        }
+        const at = positions.get(item.binding.position);
+        if (at === null || !inert(source, source.body.binding(item.binding).type)) {
+            continue;
+        }
+        if (is<Ordered>(region.form)) {
+            const end = rowAt(region.form.ends, index);
+            if (
+                !is<ReleaseStorage>(end.work) ||
+                end.work.binding.position !== item.binding.position ||
+                end.fails ||
+                end.condition !== null ||
+                rowCount(end.before) !== 0
+            ) {
+                continue;
+            }
+        }
+        earlier = at;
+        if (previous !== null && previous < at) {
+            plan.before.set(index, frame.homes.local(item.binding));
+            plan.starts[index] = plan.starts[index + 1];
+        }
+    }
+}
+
+export function openInterval(frame: mut<Frame>, plan: Intervals, first: uint32, stop: uint32): void {
+    let i = stop;
+    while (i > first) {
+        i -= 1;
+        const home = plan.before.get(i);
+        if (home !== null) {
+            const blank = frame.add(new Syntax(["default"], []));
+            frame.emit(new NativeDeclare(home, blank, false));
+            frame.predeclared.insert(home);
+        }
+    }
+}
+
 export function intervals(frame: mut<Frame>, source: Source, node: Sequence, region: Region | null): Intervals {
     let result = new Intervals();
     if (region === null || explicitEnds(frame, source, node.scope)) {
@@ -334,13 +407,16 @@ export function intervals(frame: mut<Frame>, source: Source, node: Sequence, reg
                     result.starts[i] = rowAt(node.children, at);
                 }
             }
+            groupPhysical(frame, source, node, region, result);
         }
         return move(result);
     }
     if (!is<Direct>(frame.routine.execution) || rowCount(region.initial) !== 0) {
         return move(result);
     }
-    return physical(frame, source, node, region.form);
+    let plan = physical(frame, source, node, region.form);
+    groupPhysical(frame, source, node, region, plan);
+    return move(plan);
 }
 
 export function closePhysical(frame: mut<Frame>, source: Source, region: Region, index: uint32): void {

@@ -35,6 +35,8 @@ export function protectedStarts(source: Source, region: Ordered): (Enter | State
 /** [lld] An empty list gives the ordinary explicit path. The parallel action indices identify original general steps only for a fully covered physical region. */
 export class Intervals {
     starts: (Enter | StatementRef | null)[];
+    /** [lld] Map a later end in a common interval to the direct home that must exist before entering its try. */
+    before: Map<uint32, uint32>;
     actions: uint32[];
     constructor() {
         design();
@@ -48,6 +50,11 @@ function inert(source: Source, root: TypeId): boolean {
 
 /** [lld] Select direct initialized physical homes of this sequence. Verify all native routes are infallible reverse subsequences, with no samples, changes, replacement, branching or pending explicit successor. Preserve the ordered suffix solution for the other ordered scopes. */
 export function intervals(frame: mut<Frame>, source: Source, node: Sequence, region: Region | null): Intervals {
+    design();
+}
+
+/** [lld] Declare only later acquisitions of an inert run. Keep the original acquisition and every expression in its own order inside the new block. */
+export function openInterval(frame: mut<Frame>, plan: Intervals, first: uint32, stop: uint32): void {
     design();
 }
 

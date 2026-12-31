@@ -5,7 +5,7 @@ export class Imports {
     products: Map<string, string>;
     aliases: Map<string, string>;
     visible: Set<string>;
-    runtimeNames: Set<string>;
+    referencedSupport: Set<string>;
     runtimeAlias: string;
     roots: Set<string>;
     constructor() {
@@ -16,7 +16,7 @@ export class Imports {
         this.aliases = new Map<string, string>();
         this.visible = new Set<string>();
         this.runtimeAlias = "";
-        this.runtimeNames = new Set<string>();
+        this.referencedSupport = new Set<string>();
         this.roots = new Set<string>();
     }
 

@@ -758,3 +758,16 @@ namespace a short alias. Reserve it in that module's import scope, after
 resolving authored names. Keep the full path if a lexical declaration
 also hides the alias. Resolve each type independently inside a generic
 argument list, before writing C#.
+
+### One protected interval for consecutive inert releases
+
+Group an uninterrupted run of infallible, unguarded physical releases
+of direct homes in a single source scope. Start the interval after
+the first successful initialization. Declare each later home with
+default immediately before that try and assign to it at the original
+initialization point. A failure or early exit before its acquisition
+can then visit only its proved inert default state. Never move an
+initializer, mark a home live in shared, or change the saved value of
+a return. End the group in the selected reverse order in one finally.
+Do not group across a residual entry, an observed or failing end, a
+borrowed place, a capture, an address, or another lexical scope.
