@@ -94,20 +94,31 @@ export function publicWord(text: string): string {
     if (text === "_" || text === "self" || text === "Self" || text === "super" || text === "crate") {
         return concat("_", text);
     }
-    if (findUnits(text, ":", 0) === null && !startsAt(text, 0, "ts0_") && validPath(text) && stable(text)) {
-        return text;
+    if (findUnits(text, ":", 0) === null && validPath(text) && stable(text)) {
+        return startsAt(text, 0, "ts0_") ? concat("source_", text) : text;
     }
-    let result = "ts0_";
+    let result = "";
     let offset: uint32 = 0;
     while (offset < unitLength(text)) {
         const c = scalarAt(text, offset);
         if (c === null) {
             break;
         }
-        result = concat(result, concat(decimal(c), "_"));
-        offset += unitWidth(c);
+        const end = offset + unitWidth(c);
+        const token = sliceUnits(text, offset, end) ?? "_";
+        if (offset === 0 && !validPath(token) && validPath(concat("_", token))) {
+            result = "_";
+        }
+        const next = concat(result, token);
+        result = c !== 58 && validPath(concat("_", token)) && stable(next) ? next : concat(result, "_");
+        offset = end;
     }
-    return result;
+    return result === "" || result === "_" ? "__" : result;
+}
+
+export function moduleWord(source: string): string {
+    const part = startsAt(source, 0, "@") ? (sliceUnits(source, 1, unitLength(source)) ?? source) : source;
+    return publicWord(part);
 }
 
 export function validModulePrefix(text: string): boolean {
@@ -142,7 +153,7 @@ export function qualified(path: string, identifier: string): string {
         const suffix = end === null && limit >= start + 3 && startsAt(path, limit - 3, ".ts");
         const part = sliceUnits(path, start, suffix ? limit - 3 : limit);
         if (part !== null) {
-            result = concat(result, concat(publicIdentifier(part), "::"));
+            result = concat(result, concat(identifier(moduleWord(part)), "::"));
         }
         if (end === null) {
             return concat(result, identifier);
@@ -182,6 +193,22 @@ export class RustNames {
         return index !== null && this.counts.at(index) > 1;
     }
 
+    moduleName(this: mut<RustNames>, scope: string, source: string, directory: boolean, stem: string): string {
+        const prefix = concat(scope, "::");
+        let name = moduleWord(source);
+        if (this.used.lookup(concat(prefix, name)) !== null) {
+            const suffix = directory ? "Directory" : "Module";
+            do {
+                name = concat(name, suffix);
+            } while (
+                this.reserved.lookup(concat(prefix, name)) !== null ||
+                this.used.lookup(concat(prefix, name)) !== null
+            );
+        }
+        this.occupy(scope, name);
+        return stem === "" ? identifier(name) : concat(stem, name);
+    }
+
     available(this: mut<RustNames>, source: string): string | null {
         const key = publicWord(source);
         if (this.used.lookup(concat("::", key)) !== null) {
@@ -193,7 +220,7 @@ export class RustNames {
 
     authored(scope: string, source: string): string {
         const word = publicWord(source);
-        if (word === source || !startsAt(word, 0, "_")) {
+        if (word === source) {
             return identifier(word);
         }
         const prefix = concat(scope, "::");
@@ -226,8 +253,7 @@ export class RustNames {
         for (;;) {
             const name = suffix === 0 ? word : numberedName(word, suffix);
             const key = concat(prefix, name);
-            const available =
-                (suffix === 0 && (source === word || !startsAt(word, 0, "_"))) || this.reserved.lookup(key) === null;
+            const available = (suffix === 0 && source === word) || this.reserved.lookup(key) === null;
             suffix = suffix === 0 ? 2 : suffix + 1;
             if (!available || this.used.lookup(key) !== null) {
                 continue;

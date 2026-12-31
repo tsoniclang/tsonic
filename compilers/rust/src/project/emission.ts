@@ -1,3 +1,4 @@
+import { TextIndex } from "@base/text/text-index";
 import { Statements } from "../printer/statement.js";
 import type { Assembly, Program } from "@program/rows/program";
 import { driverCalls } from "../emit/adapters/driver.js";
@@ -42,7 +43,7 @@ import { Tree } from "../tree/tree.js";
 import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
-import { RustNames, validModulePrefix } from "../selection/names.js";
+import { RustNames, qualified, validModulePrefix } from "../selection/names.js";
 import { itemNames } from "../selection/members.js";
 
 export class RustProject {
@@ -95,6 +96,9 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(attributes);
     }
     const aliases = entryNames(program, selection.facts.entries);
+    if (is<Refusal>(aliases)) {
+        return refused(aliases);
+    }
     if (!validModulePrefix(options.modulePrefix)) {
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
@@ -157,22 +161,28 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const file = rowAt(modules.files, i);
-        appendRow(files, definitions(popRow(drafts), types, file.declarations));
+        appendRow(files, definitions(popRow(drafts), types, file.declarations, modules.scopes));
     }
     if (types.items.count() !== 0) {
-        addTypes(root, types, manifest, files);
+        addTypes(root, types, manifest, files, modules.scopes);
     }
     const start = program.main === null ? "lib.rs" : "main.rs";
     appendRow(manifest.files, start);
-    appendRow(files, printModule(root, types, start, "", root).finish(null));
+    appendRow(files, printModule(root, types, start, "", root).finish(null, modules.scopes));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }
 
-function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, files: mut<List<RustFile>>): void {
+function addTypes(
+    root: mut<Tree>,
+    types: Tree,
+    manifest: mut<RustManifest>,
+    files: mut<List<RustFile>>,
+    scopes: TextIndex,
+): void {
     root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
     appendRow(manifest.files, "tsonic_types.rs");
-    appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root).finish(null));
-    const threads = printThreads(types, "tsonic_threads.rs");
+    appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root).finish(null, scopes));
+    const threads = printThreads(types, "tsonic_threads.rs", scopes);
     if (threads !== null) {
         root.moduleBoundary = true;
         root.items.add(new Module("tsonic_threads", "tsonic_threads.rs"));
@@ -284,15 +294,30 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     return move(row);
 }
 
-function entryNames(program: Program, entries: List<Entry>): List<string> {
+function entryNames(program: Program, entries: List<Entry>): List<string> | Refusal {
     let aliases = createList<string>();
     if (program.main !== null) {
         return move(aliases);
     }
     let functions = new Spellings();
+    let paths = new TextIndex(0xffff_fff0);
+    let roots = createList<string>();
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);
-        functions.add(entry.name, program.module(entry.root));
+        const home = program.module(entry.root);
+        const path = qualified(home.packageInstance, qualified(home.name, ""));
+        const key = paths.intern(path);
+        const source = concat(home.packageInstance, concat("/", home.name));
+        if (key === null) {
+            return new Refusal("RUST_LINK", "Rust public module limit", null);
+        }
+        if (key === rowCount(roots)) {
+            appendRow(roots, source);
+        } else if (rowAt(roots, key) !== source) {
+            const pair = concat(rowAt(roots, key), concat(" and ", source));
+            return new Refusal("RUST_LINK", concat("Conflicting Rust public module paths for ", pair), null);
+        }
+        functions.add(entry.name, home);
     }
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
         const entry = rowAt(entries, i);

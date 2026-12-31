@@ -20,6 +20,7 @@ import type { Selection } from "@program/targets/control/select";
 import type { ModuleId } from "@source/project";
 import type { Link } from "./links.js";
 import type { OutputStructs } from "./structs.js";
+import type { TextIndex } from "@base/text/text-index";
 import { RustNames } from "./names.js";
 
 export class OutputModule {
@@ -40,6 +41,8 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 }
 
 export class OutputModules {
+    /** [lld] Full paths of the file modules. Imports stop at the item immediately below one of these scopes. */
+    readonly scopes: TextIndex;
     files: List<OutputModule>;
 
     constructor(

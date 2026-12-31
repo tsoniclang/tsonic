@@ -10,6 +10,7 @@
  * output line before locating declarations.
  */
 
+import type { TextIndex } from "@base/text/text-index";
 import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 
@@ -50,7 +51,7 @@ export class Parts {
     }
 
     /** [lld] Put use lines after the header. Render both streams with the same choices. */
-    render(prefix: string, header: string, definitions: Parts | null): Rendered {
+    render(prefix: string, header: string, definitions: Parts | null, scopes: TextIndex): Rendered {
         design();
     }
 }

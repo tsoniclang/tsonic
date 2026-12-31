@@ -103,6 +103,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.ts               Scope of a borrowed place and the patterns that reach below an arm of a union.
         attributes.ts           Print validated Rust attributes and escaped text.
         condition.ts            Native choices and coalescing expressions.
+        directories.ts          Inline module declarations and relative source paths.
         code.ts                 Expressions and functions.
         driver.ts               Entry and driver calls with explicit executor arguments.
         enum.ts                 Enums, their loans and the functions for their arms.
@@ -458,66 +459,11 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 ## Rust output policy
 
-Each row specifies the preferred native form. The selected program determines the
-result, order, lifetime, identity, transfer, failure and cleanup. Preserve these
-properties and execution cost. An exception below requires a recorded reason and
-count in the review of a complete compiler generation. An unmeasured row is open.
-
-| Row | Source | Rust |
-|---|---|---|
-| 1 | Directory | A module at that level of the tree |
-| 2 | File | A module under its directory |
-| 3 | Library package | A top module with distinct paths for distinct instances |
-| 4 | Class | A struct with one inherent impl per compatible header and separate trait impls |
-| 5 | Free function | fn |
-| 6 | Method | Method using self for its receiver |
-| 7 | Constructor | new returning Self with its field initializers in source order |
-| 8 | File constant | const or static |
-| 9 | Interface bound | Trait bound |
-| 10 | Alias | Authored alias where Rust can name the type |
-| 11 | Union | Enum with named variants and match |
-| 12 | Optional value | Option<T> |
-| 13 | Test and use | let-else, if let or match binding the payload once |
-| 14 | Lazy choice | Native conjunction, disjunction, negation, if expression or match on Option |
-| 15 | Loop and transfer | for over an equivalent range, otherwise while or loop with break and continue |
-| 16 | Local | The authored binding |
-| 17 | Argument | An expression inside the call |
-| 18 | List element | Checked access with ? for direct propagation |
-| 19 | Throw and catch | Err, ? for propagation and match for handling |
-| 20 | Ordinary end | Drop at the selected end |
-| 21 | Generic | One generic definition where shared selection proves equivalence |
-| 22 | Read | Shared reference or small Copy value |
-| 23 | Selected owned transfer | Move |
-| 24 | Text with parts | One format or join expression |
-| 25 | Async function and await | Eager prefix followed by a future |
-| 26 | Import | One grouped use per module |
-| 27 | Authored name | Preserve it with the fixed Rust spelling rules |
-| 28 | Synthesized name | A noun for its contents, numbered only after distinguishing words run out |
-| 29 | Number | Exact literal without an inferred suffix or cast |
-| 30 | Source location of a failure | Absent from generated code by default |
-| 31 | Comments and spacing | Retain on surviving members |
-| 32 | Warning policy | One scoped policy for authored code, with no suppression of generated defects |
-| 33 | Interface value | Trait object when valid, otherwise closed dispatch |
-| 34 | Switch and pattern | match |
-| 35 | Text and number cases | match on the actual case values |
-| 36 | Mutable place, escaping loan or reborrow | Reference with the selected mutability and lifetime |
-| 37 | Owned input, move or explicit copy | Take by value, copy or clone as selected |
-| 38 | Function value and captures | fn or closure with the selected call trait |
-| 39 | Native operation | Bound item with its required conversion |
-| 40 | Generator, yield and delegation | Iterator and for |
-| 41 | Async iteration, cancellation and close | Poll and close the owned state |
-| 42 | Finally, failing or awaited end | Explicit cleanup with a pending outcome |
-| 43 | Threads and synchronization | Scoped thread, guard and ordered atomic |
-| 44 | Compile-time constructs | Evaluate at compile time and emit the selected constant or residual operation |
-| 45 | Record, fixed array, list and slice | Struct, array, Vec and slice |
-| 46 | Destructuring, spread and rest | Pattern or ordered bindings |
-| 47 | Scalar, arithmetic, conversion and operator | Typed operation |
-| 48 | Assignment, compound update and increment | Assignment or selected operation |
-| 49 | Identity and shared ownership | Selected shared handle |
-| 50 | Overloads, static requirements and operator methods | Selected function, method or trait |
-| 51 | Character, text and slash literal | Scalar, string and selected regex provider |
-| 52 | Entry, export and re-export | pub and pub use with no execution for type-only imports |
-| 53 | Kernel | Selected provider where supported |
+The common output policy in compilers/shared/design/hld/output.md governs
+Rust, including the naming, expression and formatting rules. Preserve results,
+execution cost and order, lifetimes, identity, transfer, failure and cleanup.
+Record the reason and count for each departure on a complete compiler generation.
+An unmeasured row is open.
 
 ### Permitted departures and their evidence
 
@@ -568,6 +514,16 @@ count in the review of a complete compiler generation. An unmeasured row is open
   code where possible. A generated defect remains a diagnostic.
 
 ## 6. Names
+
+A single component spelling serves inline modules, exports, the manifest and
+client references. Replace prohibited characters with underscores and protect
+a leading digit. Strip the package scope marker. Never write decimal code points.
+Keep fixed foreign symbols unchanged. Reserve actual source words before choosing
+a Module or Directory suffix. If different public roots of one library have the
+same Rust path after spelling, report both paths before producing files.
+Group imports by their defining module. Each owner with the same lifetime
+parameters and bounds gets one inherent impl, in the order of its methods.
+
 
 In printer/statement.ts keep the active failure, the last failed end and the finalizer route and pending value under the reserved ts0_ prefix. A handler, a task or sequence delivery, a failed call and an end action all pass the active failure by the same internal spelling. A source binding named error remains visible during cleanup. Test an owner named error whose end runs before propagation of a different error.
 
@@ -676,7 +632,7 @@ Finish native binding and layout before printing. Diagnose missing, duplicate or
       <package>/<path>.rs            the bodies and declarations of one logical source module
       tsonic_types.rs                 generated support without a source home, only as needed
 
-Use the relative, extensionless path from shared. Quote its Rust file attribute. Resolve real file collisions before writing. Build Rust module paths from the directory components and the file stem. Omit the application package prefix in Rust names. Library modules retain their package path. Reserve crate modules needed by exports, generated support and links. Use relative file attributes inside each inline directory. A file beside a directory with the same stem takes the Module suffix. RustOptions.modulePrefix is empty in a standalone crate. An embedding can supply a reserved ts0_ identifier prefix for private module words before Rust keyword escaping. Qualify colliding exports by module. If two homes still have the same qualified spelling, prefix both paths with a reserved `ts0_package_` segment containing the escaped checked package instance. Thus two packages a and b exporting `common/main` give `ts0_package_a::common::main` and `ts0_package_b::common::main`. Use this rule for entries, public types and their helpers. Source order and private ids cannot choose a winner. Expose selected signature types transitively under `types` with the names of section 6. Keep `tsonic_types` private. Record the public mapping in part 7's manifest. In memory give test clients the printed inputs. Alias the runtime sequences. Expose interface traits and opaque classes. Ordinary records have a field constructor and read accessors. Preserve adapters for loans and releases. No safe method constructs raw loan storage.
+Use the relative, extensionless path from shared. Quote its Rust file attribute. Resolve real file collisions before writing. Build Rust module paths from the directory components and the file stem. Omit the application package prefix in Rust names. Retain the package for roots from different packages. Reserve crate modules needed by exports, generated support and links. Use relative file attributes inside each inline directory. A file beside a directory with the same stem takes the Module suffix. RustOptions.modulePrefix is empty in a standalone crate. An embedding can supply a reserved ts0_ identifier prefix for private module words before Rust keyword escaping. Qualify colliding exports by module. If two homes still have the same qualified spelling, prefix both paths with the readable checked package instance. Thus two packages a and b exporting `common/main` give `a::common::main` and `b::common::main`. Use this rule for entries, public types and their helpers. Source order and private ids cannot choose a winner. Expose selected signature types transitively under `types` with the names of section 6. Keep `tsonic_types` private. Record the public mapping in part 7's manifest. In memory give test clients the printed inputs. Alias the runtime sequences. Expose interface traits and opaque classes. Ordinary records have a field constructor and read accessors. Preserve adapters for loans and releases. No safe method constructs raw loan storage.
 
 The user owns `Cargo.toml`. Its binary target points to the generated program.
 

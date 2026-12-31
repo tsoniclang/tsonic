@@ -29,8 +29,13 @@ export function closureName(id: ClosureId): string {
     design();
 }
 
-/** [lld] Rust 1.98.1, edition 2024. Prefix the five forms which cannot be raw identifiers. Encode unrepresentable input without confusing it with a Rust keyword. */
+/** [lld] Rust 1.98.1, edition 2024. Prefix the five forms which cannot be raw identifiers. Use underscores for unsupported characters and protect generated names. */
 export function publicWord(text: string): string {
+    design();
+}
+
+/** [lld] Give a module component one Rust spelling shared by file emission and public paths. */
+export function moduleWord(source: string): string {
     design();
 }
 
@@ -76,6 +81,11 @@ export class RustNames {
 
     /** [lld] Count competing stems in this Rust scope before requesting a longer spelling. */
     repeated(scope: string, source: string): boolean {
+        design();
+    }
+
+    /** [lld] Claim a module component within its parent. Prefer the authored component, then a distinguishing file or directory word, numbering only after both are unavailable. Preserve reservations and apply a private embedding prefix before keyword escaping. */
+    moduleName(this: mut<RustNames>, scope: string, source: string, directory: boolean, stem: string): string {
         design();
     }
 

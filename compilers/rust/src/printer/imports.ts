@@ -1,5 +1,5 @@
 import { TextIndex } from "@base/text/text-index";
-import { type mut, type uint32, Error } from "@platform/core";
+import { type borrow, type mut, type uint32, Error } from "@platform/core";
 import { type List, appendRow, createList, editRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { type TextPieces, appendText, createText, finishText } from "@platform/unicode";
@@ -33,14 +33,20 @@ class Choice {
 
 // Keep the original spelling for unsupported paths such as a provider
 // expression. A generated item has one owning source module.
-function item(path: string): string {
+function item(path: string, scopes: TextIndex): string {
     if (startsAt(path, 0, "crate::")) {
-        const module = findUnits(path, "::", 7);
-        if (module !== null) {
-            const member = findUnits(path, "::", module + 2);
-            if (member !== null) {
-                return sliceUnits(path, 0, member) ?? path;
+        let at: uint32 = 7;
+        for (;;) {
+            const end = findUnits(path, "::", at);
+            if (end === null) {
+                return path;
             }
+            const scope = sliceUnits(path, 0, end) ?? path;
+            if (scopes.lookup(scope) !== null) {
+                const member = findUnits(path, "::", end + 2);
+                return member === null ? path : (sliceUnits(path, 0, member) ?? path);
+            }
+            at = end + 2;
         }
     } else {
         let start: uint32 = 0;
@@ -74,7 +80,52 @@ function simple(path: string): string | null {
     return sliceUnits(path, start, unitLength(path));
 }
 
+class Group {
+    readonly parent: string;
+    names: List<string>;
+    width: uint32;
+
+    constructor(parent: string) {
+        this.parent = parent;
+        this.names = createList<string>();
+        this.width = unitLength(parent) + 7;
+    }
+
+    add(this: mut<Group>, name: string): void {
+        this.width += unitLength(name) + 2;
+        appendRow(this.names, name);
+    }
+
+    write(out: mut<TextPieces>): uint32 {
+        const count = rowCount(this.names);
+        appendText(out, "use ");
+        appendText(out, this.parent);
+        if (count === 1) {
+            appendText(out, "::");
+            appendText(out, rowAt(this.names, 0));
+            appendText(out, ";\n");
+            return 1;
+        }
+        const wrap = this.width > 100;
+        appendText(out, "::{");
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (wrap) {
+                appendText(out, "\n    ");
+            } else if (i !== 0) {
+                appendText(out, ", ");
+            }
+            appendText(out, rowAt(this.names, i));
+            if (wrap) {
+                appendText(out, ",");
+            }
+        }
+        appendText(out, wrap ? "\n};\n" : "};\n");
+        return wrap ? count + 2 : 1;
+    }
+}
+
 class Imports {
+    private readonly scopes: borrow<TextIndex, scopes>;
     private readonly prefix: string;
     private names: TextIndex;
     private choices: List<Choice>;
@@ -82,7 +133,8 @@ class Imports {
     private locals: TextIndex;
     lines: uint32;
 
-    constructor(prefix: string) {
+    constructor(prefix: string, scopes: TextIndex) {
+        this.scopes = scopes;
         this.prefix = prefix;
         this.names = new TextIndex(0xffff_fff0);
         this.choices = createList<Choice>();
@@ -105,7 +157,7 @@ class Imports {
     }
 
     refer(this: mut<Imports>, reference: string): void {
-        const path = item(reference);
+        const path = item(reference, this.scopes);
         const name = simple(path);
         if (name === null) {
             return;
@@ -133,20 +185,31 @@ class Imports {
     }
 
     write(this: mut<Imports>, out: mut<TextPieces>): void {
+        let parents = new TextIndex(0xffff_fff0);
+        let groups = createList<Group>();
         for (let i: uint32 = 0; i < rowCount(this.choices); i += 1) {
             const choice = rowAt(this.choices, i);
             if (choice.conflict || this.reserved.lookup(choice.name) !== null) {
                 continue;
             }
-            appendText(out, "use ");
-            appendText(out, choice.path);
-            appendText(out, ";\n");
-            this.lines += 1;
+            const end = unitLength(choice.path) - unitLength(choice.name) - 2;
+            const parent = sliceUnits(choice.path, 0, end) ?? "";
+            const key = parents.intern(parent);
+            if (key === null) {
+                throw new Error("Rust import group limit");
+            }
+            if (key === rowCount(groups)) {
+                appendRow(groups, new Group(parent));
+            }
+            editRow(groups, key).add(choice.name);
+        }
+        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+            this.lines += rowAt(groups, i).write(out);
         }
     }
 
     spelling(reference: string): string {
-        const path = item(reference);
+        const path = item(reference, this.scopes);
         const name = simple(path);
         if (name === null) {
             return reference;
@@ -274,8 +337,8 @@ export class Parts {
         return finishText(out);
     }
 
-    render(prefix: string, header: string, definitions: Parts | null): Rendered {
-        let imports = new Imports(prefix);
+    render(prefix: string, header: string, definitions: Parts | null, scopes: TextIndex): Rendered {
+        let imports = new Imports(prefix, scopes);
         this.collect(imports);
         if (definitions !== null) {
             definitions.collect(imports);

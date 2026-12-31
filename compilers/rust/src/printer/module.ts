@@ -1,3 +1,4 @@
+import { directories } from "./directories.js";
 import { Id } from "@base/identity/id";
 import type { Binding } from "../tree/binding.js";
 import { Parts } from "./imports.js";
@@ -430,8 +431,8 @@ export class Draft {
         this.authored = createList<Authored>();
     }
 
-    finish(this: owned<Draft>, tail: Parts | null): RustFile {
-        const output = this.body.render(this.prefix, this.header, tail);
+    finish(this: owned<Draft>, tail: Parts | null, scopes: TextIndex): RustFile {
+        const output = this.body.render(this.prefix, this.header, tail, scopes);
         if (output.lines !== 0) {
             for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
                 const row = rowAt(this.authored, i);
@@ -456,9 +457,10 @@ export function definitions(
     draft: owned<Draft>,
     tree: Tree,
     rows: List<Struct | NativeAlias | Trait | SliceView>,
+    scopes: TextIndex,
 ): RustFile {
     if (rowCount(rows) === 0) {
-        return move(draft).finish(null);
+        return move(draft).finish(null, scopes);
     }
     const prefix = draft.prefix;
     const statements = new Statements();
@@ -484,7 +486,7 @@ export function definitions(
         }
         out.line();
     }
-    return move(draft).finish(out.parts);
+    return move(draft).finish(out.parts, scopes);
 }
 
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
@@ -513,6 +515,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
         driverModule(out, tree, calls);
         out.qualified = false;
     }
+    let modulesWritten = false;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<ThreadImplementation>(item)) {
@@ -569,8 +572,11 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             out.bind(item.name);
             structure(out, tree, item);
         } else if (is<Module>(item)) {
-            out.bind(item.name);
-            childModule(out, item);
+            if (modulesWritten) {
+                continue;
+            }
+            directories(out, tree);
+            modulesWritten = true;
         } else if (is<Start>(item)) {
             start(out, item);
         } else if (is<Export>(item)) {
@@ -600,7 +606,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
 
 // The implementations that classes promise stand apart from their structs,
 // so every other file keeps the lint against unsafe code.
-export function printThreads(tree: Tree, path: string): RustFile | null {
+export function printThreads(tree: Tree, path: string, scopes: TextIndex): RustFile | null {
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
@@ -616,7 +622,7 @@ export function printThreads(tree: Tree, path: string): RustFile | null {
         return null;
     }
     const authored = createList<Authored>();
-    const output = out.parts.render("crate::tsonic_threads::", "", null);
+    const output = out.parts.render("crate::tsonic_threads::", "", null, scopes);
     return new RustFile(path, output.text, createList<RustVariant>(), createList<string>(), move(authored));
 }
 
@@ -879,19 +885,6 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     }
     expression(out, tree, row.value);
     out.text(row.lazy ? ");" : ";");
-}
-
-function childModule(out: mut<Writer>, item: Module): void {
-    functionSpelling(out, item.name);
-    // Deprecation is for users of the public API. Internal helpers
-    // must be able to construct and use the deprecated item.
-    out.text("#[allow(deprecated)]");
-    out.line();
-    out.text("#[path = ");
-    quote(out, item.path);
-    out.text("] mod ");
-    out.text(item.name);
-    out.text(";");
 }
 
 // An author may export the same name from different source modules.

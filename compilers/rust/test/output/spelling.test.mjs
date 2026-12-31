@@ -25,7 +25,7 @@ function external(name) {
         return "_" + name;
     }
     if (unusual.includes(name)) {
-        return "ts0_" + [...name].map(c => c.codePointAt(0) + "_").join("");
+        return name === "$x" ? "_x" : "source_" + name;
     }
     return "r#" + name;
 }
@@ -407,14 +407,23 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "main.rs").text;
     const files = [...root.matchAll(/path = "(project\/[^"]+\.rs)"\] mod ([^;]+);/g)];
-    assert.deepEqual(
-        files.map(row => row[1]).sort(),
-        Object.keys(modules)
-            .map(path => "project/" + path.replace(/\.ts$/, ".rs"))
-            .sort(),
-    );
-    const names = files.map(row => row[2]);
-    assert.deepEqual(names.sort(), ["main", "piece", "piece_2", "piece_3", "r#match", "std_2"]);
+    assert.deepEqual(files.map(row => row[1]).sort(), [
+        "project/main.rs",
+        "project/match.rs",
+        "project/piece_2.rs",
+        "project/std.rs",
+    ]);
+    assert.deepEqual(files.map(row => row[2]).sort(), ["main", "piece_2", "r#match", "stdModule"]);
+    for (const folder of ["left", "right"]) {
+        assert.ok(root.includes(`#[path = "project/${folder}"] mod ${folder} {`), root);
+    }
+    assert.equal(root.match(/#\[path = "piece.rs"\] pub\(crate\) mod piece;/g)?.length, 2);
+    for (const path of Object.keys(modules)) {
+        assert.ok(
+            project.files.some(file => file.path === "project/" + path.replace(/\.ts$/, ".rs")),
+            path,
+        );
+    }
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);

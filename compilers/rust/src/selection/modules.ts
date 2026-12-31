@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
-import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
@@ -10,7 +10,7 @@ import type { ModuleId } from "@source/project";
 import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import type { Link } from "./links.js";
 import type { OutputStructs } from "./structs.js";
-import { RustNames } from "./names.js";
+import { RustNames, moduleWord } from "./names.js";
 import { concat } from "../platform/format.js";
 
 import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
@@ -35,21 +35,82 @@ export class OutputModule {
     }
 }
 
-// The logical name may contain package directories. The diagnostic path never participates.
-function basename(path: string): string {
+// Only a unique entry package can omit its package directory. With several
+// roots the package component is necessary even for their public modules.
+function entryPackage(program: Program, selection: Selection): string | null {
+    const main = program.main;
+    if (main !== null) {
+        for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+            const row = rowAt(selection.facts.demand, i);
+            const id = row.subject;
+            if (row.reason === "Code" && is<Id<InstanceKey>>(id) && id.same(main)) {
+                return program.module(row.home).packageInstance;
+            }
+        }
+        return null;
+    }
+    let found: string | null = null;
+    for (let i: uint32 = 0; i < rowCount(selection.facts.entries); i += 1) {
+        const current = program.module(rowAt(selection.facts.entries, i).root).packageInstance;
+        if (found !== null && current !== found) {
+            return null;
+        }
+        found = current;
+    }
+    return found;
+}
+
+function child(scope: string, word: string): string {
+    return scope === "" ? word : concat(scope, concat("::", word));
+}
+
+class Folders {
+    private seen: TextIndex;
+    private scopes: List<string>;
+
+    constructor() {
+        this.seen = new TextIndex(0xffff_fff0);
+        this.scopes = createList<string>();
+    }
+
+    // Directory identity is the logical path, not the escaped Rust identifier.
+    reserve(this: mut<Folders>, file: mut<OutputModule>, start: uint32, words: mut<RustNames>, prefix: string): void {
+        let at = start;
+        let scope = "";
+        const path = file.path;
+        for (;;) {
+            const slash = findUnits(path, "/", at);
+            if (slash === null) {
+                const leaf = moduleWord(sliceUnits(path, at, unitLength(path)) ?? path);
+                words.reserve(scope, leaf);
+                file.name = scope;
+                return;
+            }
+            const key = sliceUnits(path, 0, slash) ?? path;
+            const index = this.seen.intern(key);
+            if (index === null) {
+                throw new Error("Rust module path limit");
+            }
+            if (index === rowCount(this.scopes)) {
+                const part = sliceUnits(path, at, slash) ?? path;
+                const word = words.moduleName(scope, part, true, prefix);
+                appendRow(this.scopes, child(scope, word));
+            }
+            scope = rowAt(this.scopes, index);
+            at = slash + 1;
+        }
+    }
+}
+
+function leaf(path: string): string {
     let start: uint32 = 0;
     for (;;) {
-        const slash = findUnits(path, "/", start);
-        if (slash === null) {
-            break;
+        const end = findUnits(path, "/", start);
+        if (end === null) {
+            return sliceUnits(path, start, unitLength(path)) ?? path;
         }
-        start = slash + 1;
+        start = end + 1;
     }
-    const end = unitLength(path);
-    if (end === start) {
-        return "language";
-    }
-    return sliceUnits(path, start, end) ?? path;
 }
 
 // Only a path with a child occupies a module. A free function lives in the value namespace.
@@ -95,6 +156,8 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 }
 
 export class OutputModules {
+    /** [lld] Full paths of the file modules. Imports stop at the item immediately below one of these scopes. */
+    readonly scopes: TextIndex;
     files: List<OutputModule>;
     private positions: Uint32Vector;
 
@@ -106,6 +169,9 @@ export class OutputModules {
         prefix: string,
     ) {
         this.files = createList<OutputModule>();
+        this.scopes = new TextIndex(0xffff_fff0);
+        this.scopes.intern("crate::tsonic_types");
+        this.scopes.intern("crate::tsonic_threads");
         this.positions = zeros(program.modules());
         let words = move(roots);
         for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
@@ -115,7 +181,7 @@ export class OutputModules {
             }
             const id = row.subject;
             const home = row.home;
-            this.include(home, selection, words);
+            this.include(home, selection);
             const index = this.positions.at(home.position) - 1;
             if (is<Id<InstanceKey>>(id)) {
                 editRow(this.files, index).functions.append(id);
@@ -127,17 +193,32 @@ export class OutputModules {
             const type = structs.types.at(i);
             const home = selection.facts.names.home(type);
             if (home !== null) {
-                this.include(home, selection, words);
+                this.include(home, selection);
             }
         }
+        let folders = new Folders();
+        const root = entryPackage(program, selection);
         let paths = new TextIndex(0xffff_fff0);
         let taken = new TextIndex(0xffff_fff0);
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
-            paths.intern(rowAt(this.files, i).path);
+            const file = rowAt(this.files, i);
+            paths.intern(file.path);
+            let start: uint32 = 0;
+            if (program.module(file.id).packageInstance === root && !program.module(file.id).language()) {
+                const length = unitLength(program.module(file.id).name);
+                const suffix: uint32 = length >= 3 && startsAt(program.module(file.id).name, length - 3, ".ts") ? 3 : 0;
+                const relative = length - suffix;
+                if (relative < unitLength(file.path)) {
+                    start = unitLength(file.path) - relative;
+                }
+            }
+            folders.reserve(editRow(this.files, i), start, words, prefix);
         }
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
-            const name = words.prefixed("", rowAt(this.files, i).name, prefix);
+            const scope = rowAt(this.files, i).name;
             const stem = rowAt(this.files, i).path;
+            const name = child(scope, words.moduleName(scope, leaf(stem), false, prefix));
+            this.scopes.intern(concat("crate::", name));
             let path = stem;
             let suffix: uint32 = 2;
             while (taken.lookup(path) !== null || (suffix > 2 && paths.lookup(path) !== null)) {
@@ -150,14 +231,12 @@ export class OutputModules {
         }
     }
 
-    private include(this: mut<OutputModules>, id: ModuleId, selection: Selection, words: mut<RustNames>): void {
+    private include(this: mut<OutputModules>, id: ModuleId, selection: Selection): void {
         if (this.positions.at(id.position) !== 0) {
             return;
         }
         const path = selection.facts.names.path(id);
-        const part = basename(path);
-        words.reserve("", part);
-        appendRow(this.files, new OutputModule(id, part, path));
+        appendRow(this.files, new OutputModule(id, "", path));
         this.positions.replace(id.position, rowCount(this.files));
     }
 
