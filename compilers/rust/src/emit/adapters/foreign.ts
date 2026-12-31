@@ -140,6 +140,7 @@ export function foreign(
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
     routine.scoped = scopedBridge(program, id);
+    routine.hasExecutor = externalExecutor(program, forms.layout.selection, id);
     spellings(tree, first);
     tree.items.add(routine);
     return null;

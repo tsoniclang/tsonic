@@ -122,6 +122,10 @@ export function validModulePrefix(text: string): boolean {
     );
 }
 
+export function requirementName(name: string): string {
+    return name === "end" ? "ts0_end" : publicIdentifier(name);
+}
+
 export function publicIdentifier(text: string): string {
     return identifier(publicWord(text));
 }
@@ -172,7 +176,8 @@ export class RustNames {
         }
         this.next.extend(index + 1);
         this.counts.extend(index + 1);
-        this.counts.replace(index, this.counts.at(index) + 1);
+        const count = this.counts.at(index) + 1;
+        this.counts.replace(index, count);
     }
 
     repeated(scope: string, source: string): boolean {

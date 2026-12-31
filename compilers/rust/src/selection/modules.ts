@@ -13,20 +13,20 @@ import type { OutputStructs } from "./structs.js";
 import { RustNames } from "./names.js";
 import { concat } from "../platform/format.js";
 
-import type { NativeAlias, Struct } from "../tree/item.js";
+import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
 import { TextIndex } from "@base/text/text-index";
 import { numberedName } from "@base/text/digits";
 
 export class OutputModule {
     readonly id: ModuleId;
-    declarations: List<Struct | NativeAlias>;
+    declarations: List<Struct | NativeAlias | Trait | SliceView>;
     path: string;
     name: string;
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
     constructor(id: ModuleId, name: string, path: string) {
-        this.declarations = createList<Struct | NativeAlias>();
+        this.declarations = createList<Struct | NativeAlias | Trait | SliceView>();
         this.path = path;
         this.name = name;
         this.id = id;
@@ -161,7 +161,7 @@ export class OutputModules {
         this.positions.replace(id.position, rowCount(this.files));
     }
 
-    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias): void {
+    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias | Trait | SliceView): void {
         const position = this.positions.at(id.position) - 1;
         appendRow(editRow(this.files, position).declarations, row);
     }

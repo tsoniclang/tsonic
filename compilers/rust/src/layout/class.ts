@@ -28,6 +28,11 @@ export class StructNames {
     name(type: TypeId): string {
         return rowAt(this.words, this.positions.at(type.position) - 1);
     }
+    sibling(type: TypeId, name: string): string {
+        const module = rowAt(this.modules, this.positions.at(type.position) - 1);
+        return concat("crate::", concat(module, concat("::", name)));
+    }
+
     member(type: TypeId): string {
         const module = rowAt(this.modules, this.positions.at(type.position) - 1);
         return concat(module, concat("::", this.name(type)));

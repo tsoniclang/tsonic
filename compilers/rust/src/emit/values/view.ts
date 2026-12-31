@@ -118,7 +118,9 @@ export function view(frame: mut<Frame>, page: Source, row: Cast<Use>, value: Exp
     if (!row.value.mode.owned() && !page.layout.sliced(delivery.seen)) {
         return frame.tree.isReference(value) ? value : frame.expression(new Address(value, false, true));
     }
-    const path = row.value.mode.owned() ? "Box::new" : concat(readPath(delivery.seen), slice ? "::Slice" : "::Object");
+    const path = row.value.mode.owned()
+        ? "Box::new"
+        : concat(readPath(page.layout.structs, delivery.seen), slice ? "::Slice" : "::Object");
     let values = new IdList<Expression>();
     values.append(value);
     const call = new Builtin(path, frame.tree.expressions.run(values), false);

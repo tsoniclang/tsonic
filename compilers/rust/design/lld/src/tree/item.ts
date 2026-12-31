@@ -319,6 +319,7 @@ export class TraitCall implements ImplicitlyCopyable {
 }
 
 export class TraitMethod implements ImplicitlyCopyable {
+    name: string;
     borrowsSelf: boolean;
     readonly call: TraitCall | null;
     readonly inputs: Run<Type>;

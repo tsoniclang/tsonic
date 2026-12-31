@@ -382,7 +382,12 @@ export function requiresBoundary(tree: Tree): boolean {
     return false;
 }
 
-export function definitions(file: mut<RustFile>, tree: Tree, rows: List<Struct | NativeAlias>, prefix: string): void {
+export function definitions(
+    file: mut<RustFile>,
+    tree: Tree,
+    rows: List<Struct | NativeAlias | Trait | SliceView>,
+    prefix: string,
+): void {
     if (rowCount(rows) === 0) {
         return;
     }
@@ -397,6 +402,10 @@ export function definitions(file: mut<RustFile>, tree: Tree, rows: List<Struct |
             }
             out.line();
             structure(out, tree, row);
+        } else if (is<Trait>(row)) {
+            trait(out, tree, row);
+        } else if (is<SliceView>(row)) {
+            sliceView(out, tree, row);
         } else {
             nativeAlias(out, tree, row);
         }

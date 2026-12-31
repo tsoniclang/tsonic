@@ -37,6 +37,10 @@ export function validModulePrefix(text: string): boolean {
     design();
 }
 
+export function requirementName(name: string): string {
+    design();
+}
+
 export function publicIdentifier(text: string): string {
     design();
 }

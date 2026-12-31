@@ -4,6 +4,7 @@
  * Match the open parameters of a returned value against the inputs
  * that supply them. A written lifetime takes precedence. Omit a loan
  * of a copied receiver, but preserve a value carrying its parameters.
+ * Identify constructors before computing effects. Their implicit result has no providers.
  * Use the same providers for the result annotation and escape facts.
  */
 

@@ -761,16 +761,11 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
-    const owner = row.owner;
-    const first: uint32 = owner === null ? 1 : 0;
-    out.text(owner === null ? "(" : concat(owner, "::call_"));
-    if (owner === null) {
-        expression(out, tree, tree.expressions.item(row.inputs, 0));
-    }
-    if (owner === null) {
-        out.text(").call_");
-    }
-    out.text(decimal(row.position));
+    const first: uint32 = 1;
+    out.text("(");
+    expression(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text(").");
+    out.text(row.method);
     out.text("(");
     for (let i: uint32 = first; i < row.inputs.count; i += 1) {
         if (i !== first) {
@@ -1005,7 +1000,8 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
         out.text(")");
     }
     if (row.retainExecutor) {
-        out.text("; let executor = ");
+        const name = out.callerName;
+        out.text(concat("; let ", concat(name, " = ")));
         out.executorName();
         out.text(".clone()");
     }
@@ -1021,7 +1017,8 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     }
     out.text("| -> Result<_, tsonic_runtime::Failure> { ");
     if (row.retainExecutor) {
-        out.text("let executor = &executor; ");
+        const name = out.callerName;
+        out.text(concat("let ", concat(name, concat(" = &", concat(name, "; ")))));
     }
     out.text("Ok(");
     expression(out, tree, row.result);

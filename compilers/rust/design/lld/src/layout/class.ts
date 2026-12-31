@@ -21,6 +21,10 @@ export class StructNames {
     name(type: TypeId): string {
         design();
     }
+    sibling(type: TypeId, name: string): string {
+        design();
+    }
+
     member(type: TypeId): string {
         design();
     }

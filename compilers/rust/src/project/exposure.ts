@@ -10,12 +10,11 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Forms, valueType } from "../emit/types/typing.js";
 import { kindSequence, kindAsyncSequence, kindCallable } from "@types/domains/domains";
 import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
-import { viewName } from "../layout/view.js";
 import { tagged, unionName, loanPath, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
-import { arrowName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
+import { arrowName, requirementName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { PublicName } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -47,7 +46,7 @@ function projection(program: Program, names: TypeNames, type: TypeId, layout: La
         }
         if (view !== null) {
             const home = program.module(program.site(view.origin).module);
-            return new Projection(type, home, source, concat("crate::tsonic_types::", viewName(type)), "interface");
+            return new Projection(type, home, source, layout.structs.path(type), "interface");
         }
     }
     const alias = names.alias(type);
@@ -94,7 +93,10 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
             const signature = program.requirement(program.requirementAt(type, i)).signature;
             appendRow(
                 item.parts,
-                concat("call_", concat(decimal(i), concat(": ", partName(program, names, signature.result)))),
+                concat(
+                    requirementName(program.requirement(program.requirementAt(type, i)).name),
+                    concat(": ", partName(program, names, signature.result)),
+                ),
             );
         }
     }

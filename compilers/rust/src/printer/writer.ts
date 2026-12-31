@@ -72,7 +72,8 @@ export class Writer {
 
     executorName(this: mut<Writer>): void {
         this.usesExecutor = true;
-        this.text(this.callerName);
+        const name = this.callerName;
+        this.text(name);
     }
 
     beginExecutor(this: mut<Writer>): void {

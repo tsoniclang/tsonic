@@ -206,8 +206,8 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     const item = tree.methods.at(tree.methods.item(row.methods, i));
     const call = item.call;
     out.line();
-    out.text(dispatch ? "pub(crate) fn call_" : "fn call_");
-    out.text(decimal(i));
+    out.text(dispatch ? "pub(crate) fn " : "fn ");
+    out.text(item.name);
     out.text(generics(item.result));
     if (item.receiver === "owned") {
         out.text("(self: Box<Self>");
@@ -231,8 +231,8 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         for (let arm: uint32 = 0; arm < 2; arm += 1) {
             out.text(arm === 0 ? "Self::Object(p) => " : "Self::Slice(p) => ");
             out.text(row.name);
-            out.text("::call_");
-            out.text(decimal(i));
+            out.text("::");
+            out.text(item.name);
             out.text("(p");
             for (let n: uint32 = 0; n < item.inputs.count; n += 1) {
                 out.text(", a");

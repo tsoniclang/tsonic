@@ -658,3 +658,9 @@ A type, subject, state or origin row can constrain another row without emitting 
 | Construction | `const p = { x: a, y: b }` | ordered field evaluations and prefix ends | `Row { x: a, y: b }` |
 | In-place growth | `xs = [...xs, x]` | Event.giveTo names this store | Append only after completing the selected preparations. |
 | Conditional growth | `xs = ok ? [...xs, a] : [...xs, b]` | Each branch has its own install | Preserve the branch and its exact permission. |
+
+### Interface declarations and implementations
+
+An interface uses the same module and name allocation as a class. Its trait, borrowed slice form and implementations live together there. Parent and forwarding references use the selected trait path, including parents from another source file. Only a type without a source home goes into the support module.
+
+Use the name of the selected requirement at each interface call and implementation. Reserve the native consuming end method. Keep dispatch slots in selection only. Substitution changes future uses of a saved place. A generator continuation that redirects later reads to a cursor keeps the spelling of the initial acquisition. A routine has one implicit executor, shared by every call that forwards it. A callback that retains the executor captures it under the same spelling as the caller.

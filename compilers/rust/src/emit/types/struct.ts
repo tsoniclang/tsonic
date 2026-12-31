@@ -69,7 +69,7 @@ function declarations(
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindInterface)) {
-            if (!trait(tree, typesOf, type, structs.deliveries)) {
+            if (!trait(tree, typesOf, type, structs.deliveries, modules)) {
                 const view = program.interfaceLayout(type);
                 return internal("interface delivery", view === null ? null : siteOf(program, view.origin));
             }

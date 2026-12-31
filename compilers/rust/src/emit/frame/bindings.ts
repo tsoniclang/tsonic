@@ -14,30 +14,51 @@ import type { Program } from "@program/rows/program";
 // A substituted home or a capture has no declaration of its own.
 export function spellings(tree: mut<Tree>, first: uint32): void {
     let names = new RustNames();
-    for (const word of ["Ok", "Err", "None", "Some", "drop"]) {
-        names.occupy("", word);
-    }
+    names.occupy("", "Ok");
+    names.occupy("", "Err");
+    names.occupy("", "None");
+    names.occupy("", "Some");
+    names.occupy("", "drop");
+    let caller = false;
     for (let i = first; i < tree.bindings.count(); i += 1) {
         const id = new Id<Name>(i);
         const row = tree.bindings.at(id);
-        if (row.capture !== null || tree.receiver(id) || tree.inlined(id)) {
+        if (row.capture !== null || tree.receiver(id) || (tree.inlined(id) && !row.redirected)) {
             continue;
         }
         const source = row.local;
         if (source !== null && source.authored) {
             names.occupy("", source.word);
+        } else if (source !== null) {
+            if (!caller) {
+                names.reserve("", row.suggestion);
+                caller = true;
+            }
         } else {
             names.reserve("", row.suggestion);
         }
     }
+    let executor: string | null = null;
     for (let i = first; i < tree.bindings.count(); i += 1) {
         const id = new Id<Name>(i);
         let row = tree.bindings.at(id);
         const source = row.local;
-        if (row.capture !== null || tree.receiver(id) || tree.inlined(id) || (source !== null && source.authored)) {
+        if (
+            row.capture !== null ||
+            tree.receiver(id) ||
+            (tree.inlined(id) && !row.redirected) ||
+            (source !== null && source.authored)
+        ) {
             continue;
         }
-        row.spelling = names.generated("", row.suggestion, row.firstSuffix);
+        if (source !== null) {
+            if (executor === null) {
+                executor = names.generated("", row.suggestion, row.firstSuffix);
+            }
+            row.spelling = executor;
+        } else {
+            row.spelling = names.generated("", row.suggestion, row.firstSuffix);
+        }
         tree.bindings.replace(id, row);
     }
 }

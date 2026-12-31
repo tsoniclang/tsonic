@@ -7,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import { StructNames } from "../layout/class.js";
 import { environmentName } from "../layout/environment.js";
-import { viewName } from "../layout/view.js";
+import type { TypeNames } from "@program/types/public-names";
 import { loanName, unionName } from "../layout/union.js";
 import { AsyncSequence, ConstructorBody, type Form, Host, SequenceBody } from "@program/targets/control/bodies";
 import type { Selected } from "./exports.js";
@@ -52,8 +52,6 @@ export function structNames(program: Program, selected: Selected | null, modules
         const kind = program.types.kind(type);
         if (kind.same(kindCallable)) {
             words.occupy("tsonic_types", arrowName(type));
-        } else if (kind.same(kindInterface)) {
-            words.occupy("tsonic_types", viewName(type));
         } else if (kind.same(kindUnion)) {
             words.occupy("tsonic_types", unionName(program, type));
             words.occupy("tsonic_types", loanName(program, type));
@@ -70,18 +68,26 @@ export function structNames(program: Program, selected: Selected | null, modules
         }
         return move(names);
     }
-    const stems = selected.selection.facts.names;
+    const stems: borrow<TypeNames> = selected.selection.facts.names;
     let plain = new RustNames();
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
         const type = selected.structs.types.at(i);
-        if (program.classLayout(type) !== null || program.types.kind(type).same(kindRecord)) {
+        if (
+            program.classLayout(type) !== null ||
+            program.types.kind(type).same(kindRecord) ||
+            program.types.kind(type).same(kindInterface)
+        ) {
             plain.reserve(moduleOf(selected, modules, type), stems.plainType(type));
         }
     }
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
             const type = selected.structs.types.at(i);
-            if (program.classLayout(type) === null && !program.types.kind(type).same(kindRecord)) {
+            if (
+                program.classLayout(type) === null &&
+                !program.types.kind(type).same(kindRecord) &&
+                !program.types.kind(type).same(kindInterface)
+            ) {
                 continue;
             }
             const scope = moduleOf(selected, modules, type);

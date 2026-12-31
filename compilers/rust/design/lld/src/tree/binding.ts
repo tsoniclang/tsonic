@@ -22,6 +22,8 @@ export class Binding implements ImplicitlyCopyable {
     rebound: boolean;
     /** [lld] Final spelling is independent of storage, liveness and inlining. */
     spelling: string;
+    /** [lld] An initial acquisition still appears before a redirected continuation. */
+    redirected: boolean;
     suggestion: string;
     firstSuffix: uint32;
     readonly wanted: string | null;

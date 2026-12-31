@@ -114,6 +114,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>, 
     let providers: string[] = [];
     let position: uint32 = 0;
     // An unsafe function has stated its condition already. A safe one that takes a raw address stays a safe call.
+    item.constructs = !item.owner.isEmpty() && item.name === "new" && result.text === forms.owner && generic.isEmpty();
     let stated = item.link.unsafe;
     for (const pair of j.children(list)) {
         const name = nameOf(j, pair, position, forms.scalarOwner);
@@ -133,6 +134,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>, 
         }
         if (receiver) {
             item.link.receiver = true;
+            item.constructs = false;
         }
         if (!input.bindingOnly.isEmpty()) {
             item.bindingOnly = input.bindingOnly;
@@ -152,7 +154,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>, 
         if (receiver && forms.copiedSelf && input.conversion === "&" && lent) {
             item.reason = "a copied receiver needs an authored handle contract to lend storage";
         }
-        const carried = carries(result, input);
+        const carried = !item.constructs && carries(result, input);
         if (carried) {
             providers.push(name);
         }
@@ -182,12 +184,6 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>, 
             position += 1;
         }
     }
-    item.constructs =
-        !item.owner.isEmpty() &&
-        item.name === "new" &&
-        result.text === forms.owner &&
-        generic.isEmpty() &&
-        !item.link.receiver;
     if (!item.constructs && providers.len() !== 0 && item.link.inputs.len() > 1) {
         result.text = "origins<" + result.text + ", " + providers.join(" | ") + ">";
     }
