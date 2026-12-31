@@ -174,7 +174,11 @@ function sameStorage(target: Location | null, source: Location | null): boolean 
     }
     const left = target.root;
     const right = source.root;
-    if (is<BindingRef>(left) !== is<BindingRef>(right) || left.position !== right.position) {
+    if (is<BindingRef>(left)) {
+        if (!is<BindingRef>(right) || left.position !== right.position) {
+            return false;
+        }
+    } else if (is<BindingRef>(right) || !left.same(right)) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(target.path) && i < rowCount(source.path); i += 1) {
@@ -196,7 +200,7 @@ export function readsDestination(reading: Reading, frame: Frame, id: ExpressionR
     if (!is<Store<Use>>(row) || resultOf(reading, row.value.expression, id) === growsNot) {
         return false;
     }
-    const target = row.place;
+    const target: borrow<Use> = row.place;
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const source = rowAt(node.parts, i);
         if (

@@ -548,7 +548,7 @@ test("a prepend finishes reading its destination before replacement", () => {
             return text;
         }
         export function main(): void {
-            const pair = new Pair();
+            let pair = new Pair();
             pair.prepend(".");
             if (pair.left !== ".alpha" || pair.right !== "..alpha") throw new Error("field");
             if (digits("0123456789") !== "012345678901234567890123456789") throw new Error("local");
