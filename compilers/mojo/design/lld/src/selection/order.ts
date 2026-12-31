@@ -29,6 +29,8 @@ export class Order {
     jumps: Uint32Vector;
     /** [lld] Two entries for each move out of an owner or store into it: number and binding. */
     changes: Uint32Vector;
+    /** [lld] By binding: one if an operand is saved in it. */
+    saved: Uint32Vector;
     /** [lld] The reachable finalizers. */
     finalizers: Uint32Vector;
     /** [lld] The number of waits so far. */

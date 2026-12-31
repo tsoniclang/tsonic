@@ -111,6 +111,11 @@ export function inputFor(sig: Signature, position: uint32): BindingRef | null {
     design();
 }
 
+/** [lld] Whether the loan needs no field, because it lends one whole owner that has a field of its own: the binding has no name, is only read, is a pointer in Mojo, and all of its support is this owner without a path. The frame names the field of the owner at every read. */
+export function placeOnly(program: Program, body: SelectedBody, position: uint32): boolean {
+    design();
+}
+
 /** [lld] Native fields cover inputs crossing from maker to step, selected suspended storage and captures. Supplied step arguments stay parameters. Frame origins include the stored result or item as well as the selected field contents. */
 export function frameField(body: SelectedBody, position: uint32): boolean {
     design();

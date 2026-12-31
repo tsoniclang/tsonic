@@ -117,7 +117,7 @@ function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subje
     design();
 }
 
-/** [lld] Render the protected code and catch exactly once. If the catch can pause, use a shared handler block reached by a native exception or by its own labels. Retain a named failure in its selected home. */
+/** [lld] Render the protected code and catch exactly once. If the catch can pause, use a shared handler block reached by a native exception or by its own labels. Retain a named failure in its selected home, which receives it in the native handler. A handler that waits is divided into parts, so its error without a field gets a home outside of the parts. */
 function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, choice: CatchSuite | null): Block {
     design();
 }
