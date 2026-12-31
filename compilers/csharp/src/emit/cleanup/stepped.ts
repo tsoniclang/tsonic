@@ -84,7 +84,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
         const type = new Id<TypeRow>(id);
         let step = new Routine(type.position, armType(layout.shapes, type));
         step.collecting = layout.releasing.throws(type);
-        expand(steps, type, new Reference(0), step);
+        expand(steps, type, new Reference(0), step, false);
         if (layout.shapes.selected.facts.needsExecutorRelease(type)) {
             step.executor = layout.executor;
         }
@@ -114,7 +114,7 @@ function policies(layout: Layout, tree: mut<Tree>, used: mut<Runtime>, queue: mu
             policy.executor = layout.executor;
         }
         if (layout.releasing.group(type) === null) {
-            expand(steps, type, new Reference(0), policy);
+            expand(steps, type, new Reference(0), policy, true);
         } else {
             stepRelease(steps, type, new Reference(0), policy, null);
         }

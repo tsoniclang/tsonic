@@ -229,11 +229,14 @@ function storedField(source) {
         cwd,
         timeout: 90000,
     });
-    return readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    return {
+        fields: readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8"),
+        code: moduleSource(cwd),
+    };
 }
 
 test("a stored whole field and a reborrow share the owner's cell", () => {
-    const fields = storedField(`import { borrow, mut } from "lang:ownership";
+    const { fields } = storedField(`import { borrow, mut } from "lang:ownership";
 class State {
     value: int32;
 
@@ -250,6 +253,13 @@ class Reading {
     readonly n: borrow<int32, n>;
     constructor(n: int32) {
         this.n = n;
+    }
+}
+
+class Other {
+    item: State;
+    constructor() {
+        this.item = new State(10);
     }
 }
 
@@ -293,16 +303,29 @@ export function main(): void {
         if (view.throughReceiver() !== 2) throw new Error("stored receiver");
     }
 
-    if (owner.state.value !== 2) {
+    let other = new Other();
+    {
+        let second = new View(other.item);
+        second.bump();
+    }
+    if (other.item.value !== 11) throw new Error("second supplier");
+    if (owner.state.value !== 2) throw new Error("distinct suppliers");
+    owner.state = new State(7);
+    {
+        let replaced = new View(owner.state);
+        replaced.bump();
+    }
+    if (owner.state.value !== 8) {
         throw new Error("mutation through stored mutable loan or reborrow failed");
     }
 }`);
     assert.equal(fields.match(/\bCell<@?State\w*> @?state;/g)?.length, 2);
+    assert.match(fields, /\bCell<@?State\w*> @?item;/);
     assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
 });
 
 test("a stored loan with an element among its sources keeps a descriptor for every source", () => {
-    const fields = storedField(`import { borrow, owned } from "lang:ownership";
+    const { fields } = storedField(`import { borrow, owned } from "lang:ownership";
 class Box {
     n: int32;
     constructor(n: int32) {
@@ -350,7 +373,7 @@ export function main(): void {
 });
 
 test("a mutex retains one state cell across repeated grants and exceptional release", () => {
-    const fields = storedField(`import { Mutex } from "common:mutex";
+    const { fields, code } = storedField(`import { Mutex } from "common:mutex";
 function bump(owner: Mutex<int32>, fail: boolean): void {
     let guard = owner.lock();
     guard.value += 1;
@@ -371,4 +394,9 @@ export function main(): void {
 }`);
     assert.equal(fields.match(/\bCell<@?State\w*> @?state;/g)?.length, 2, fields);
     assert.doesNotMatch(fields, /\bLoan<@?State\w*> @?state;/);
+    const release = /void End\(ref MutexGuard\w* v0\)\s*\{([^}]*)\}/.exec(code)?.[1];
+    assert.ok(release, code);
+    assert.equal(release.match(/v0\.grant\.End\(\);/g)?.length, 1, release);
+    assert.doesNotMatch(release, /v0\.End\(\);/);
+    assert.match(release, /v0 = default;/);
 });
