@@ -393,3 +393,31 @@ export function main():void {
     assert.match(body, /impl Drop for Full/);
     assert.doesNotMatch(body, /impl Drop for Split/);
 });
+
+test("a single element can end on the stack and a pair of hooks ends in reverse", () => {
+    const source = `import {drop} from "lang:classes";
+import {print} from "./console.js";
+class Ticket {
+    n:int32;
+    constructor(n:int32){this.n=n;}
+    @drop close(this:mut<this>):void {print(\`\${this.n}\`);}
+}
+function check(n:int32):void {if(n===0)throw new Error("stop");}
+function one(n:int32):void {const first=[new Ticket(1)];check(n);}
+function two(n:int32):void {const pair=[new Ticket(2),new Ticket(3)];check(n);}
+export function main():void {
+    one(1);
+    try {one(0);}catch(e){print("caught");}
+    two(1);
+    try {two(0);}catch(e){print("caught");}
+}`;
+    const files = { "main.ts": source, "console.ts": "export declare function print(text:string):void;" };
+    assert.deepEqual(runProgram(files, []), { code: 0, output: "1\n1\ncaught\n3\n2\n3\n2\ncaught\n", errors: "" });
+    const { project, diagnostic } = emit(
+        source.replace('import {print} from "./console.js";', "function print(text:string):void {}"),
+    );
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "app/main.rs").text;
+    assert.doesNotMatch(text.match(/pub fn one\([^]*?\n\}/)[0], /Release::release|Err\(ts0_error\)/);
+    assert.match(text.match(/pub fn two\([^]*?\n\}/)[0], /Release::release/);
+});

@@ -165,7 +165,7 @@ export class Layout {
         design();
     }
 
-    /** [lld] Ordinary field destruction follows the selected order through a variant or a sole owning field. Propagate the need for explicit calls along the shared ownership edges. */
+    /** [lld] Ordinary field destruction follows the selected order through a variant, a sole owning field or an array of at most one element. Containers of a hook-free native descent have only storage work. Propagate the need for explicit calls along the shared ownership edges. */
     nativeEnd(type: TypeId): boolean {
         design();
     }

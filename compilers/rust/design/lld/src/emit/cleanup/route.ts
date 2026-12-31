@@ -2,6 +2,7 @@
  * Owns: The questions about the way of a departure, and the arrival at its target.
  * Compare the entire terminal chain with native destruction. Check a whole-owner interval for each ordinary slot and match its actual declaration in reverse sequence or parameter order.
  * Accept ordinary field destruction and a direct Drop implementation alike when matching the selected stack order.
+ * For an active whole interval use the direct storage binding or the unprojected value root. Require the native end for the binding type and exclude offer and range actions.
  * Excludes: Emitting the ends on the way.
  */
 

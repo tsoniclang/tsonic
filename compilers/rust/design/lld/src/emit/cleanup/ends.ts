@@ -1,6 +1,7 @@
 /** [lld]
  * Match an ending return binding across the waiting stack. Use the matching protected statement’s finalizer for the PendingPart label.
  * Owns: Native consumption at a selected end, and duty flag updates.
+ * A separate value or storage end drops an owner with a native end at the selected point, including complete recursive storage.
  * Excludes: Inferring an end from native reachability.
  */
 

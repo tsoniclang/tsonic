@@ -281,7 +281,10 @@ a collection or a replacement.
 Separate the hook that needs an implementation of Drop from the owners
 Rust can already destroy by following their fields. A variant has only
 its active payload. A record with one field requiring an end and no
-hook preserves order under native field destruction. It needs no
+hook preserves order under native field destruction. An array of at
+most one element also has only one possible order. Longer arrays and
+vectors can use native destruction for a direct recursive storage
+descent without observable actions. Such an enclosing record needs no
 implementation of Drop and its fields can still move. Propagate any
 need for explicit destruction to containing owners using the shared
 ownership graph. Multiple independently observable fields, a list of
@@ -302,6 +305,10 @@ consuming traversal for receivers with a hook that observes the original
 children, and the group protocol for erased owners.
 
 For each unconditional whole end use the attached whole-owner permission.
+It can describe either the value or the storage of the complete binding.
+Both follow the same declaration order. At a selected earlier point,
+explicitly drop the live value if its representation already implements
+its complete end. A range, an offer or a projected part cannot use this rule.
 An ordinary binding may end automatically after saving the result when
 all its exits match Rust scope exit, including the order relative to
 other owners. Check each owner and the complete order together. A

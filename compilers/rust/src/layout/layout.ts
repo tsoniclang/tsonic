@@ -30,6 +30,7 @@ import {
     kindCallable,
     kindInterface,
     kindNominal,
+    kindArray,
     kindList,
     kindSlice,
     kindSequence,
@@ -393,6 +394,15 @@ export class Layout {
         const kind = program.types.kind(type);
         if (kind.same(kindUnion)) {
             return true;
+        }
+        if (kind.same(kindArray)) {
+            const length = program.types.size(program.types.extent(type));
+            if (length !== null && length <= 1) {
+                return true;
+            }
+        }
+        if (kind.same(kindList) || kind.same(kindArray)) {
+            return this.nativeDescent(program.types.argument(type, 0));
         }
         if (!kind.same(kindNominal) || nativeOwner(program, type)) {
             return false;

@@ -7,7 +7,7 @@ import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
 import { appendRow, rowAt, rowCount } from "@platform/list";
 import { AsyncSequence, SequenceBody, type Storage, Task } from "@program/targets/control/bodies";
-import { Arrive, EndValue, Ordered, OrderedStart } from "@program/targets/control/cleanup";
+import { Arrive, EndValue, Ordered, OrderedStart, ReleaseStorage } from "@program/targets/control/cleanup";
 import type { End, GeneralRef, Region } from "@program/targets/control/cleanup";
 import {
     BreakTo,
@@ -63,17 +63,14 @@ function stackOrder(page: Source, region: Region, order: Ordered, first: uint32)
     for (let i: uint32 = first; i < rowCount(order.ends); i += 1) {
         const action = rowAt(order.ends, i);
         const end: borrow<End> = action.work;
-        if (
-            action.fails ||
-            action.condition !== null ||
-            action.activeFrom === null ||
-            rowCount(action.before) !== 0 ||
-            !is<EndValue>(end) ||
-            rowCount(end.value.path) !== 0
-        ) {
+        if (action.fails || action.condition !== null || action.activeFrom === null || rowCount(action.before) !== 0) {
             return false;
         }
-        const root = end.value.root;
+        const root = is<ReleaseStorage>(end)
+            ? end.binding
+            : is<EndValue>(end) && rowCount(end.value.path) === 0
+              ? end.value.root
+              : null;
         if (!is<BindingRef>(root)) {
             return false;
         }
@@ -88,7 +85,7 @@ function stackOrder(page: Source, region: Region, order: Ordered, first: uint32)
             store.partial ||
             store.suspended ||
             store.requiresBacking ||
-            !page.layout.nativeEnd(end.type)
+            !page.layout.nativeEnd(slot.type)
         ) {
             return false;
         }
