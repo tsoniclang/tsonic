@@ -8,7 +8,7 @@ import { design } from "../../design.js";
 import { type NumericOperator } from "../../syntax/tokens/operators.js";
 import type { WrappingOperator } from "../../names/declarations/core.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
-import { type ImplicitlyCopyable } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../../platform/vocabulary.js";
 
@@ -56,6 +56,17 @@ export const modeIEEE = new ArithmeticPolicy("IEEE");
  * and IEEE for floats. IntegerModulo conversions keep their independent Wrapping policy.
  */
 export function policy(operator: NumericOperator, domain: NumericDomain): ArithmeticPolicy {
+    design();
+}
+
+/** [lld] A uint32 bitwise intersection is no larger than either operand. A known mask below a fixed extent proves the bound regardless of the other operand. */
+export function maskedIndex(
+    operator: NumericOperator,
+    domain: NumericDomain,
+    left: uint32 | null,
+    right: uint32 | null,
+    size: uint32,
+): boolean {
     design();
 }
 

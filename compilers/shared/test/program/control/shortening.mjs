@@ -148,7 +148,7 @@ function suggestedStorage(api) {
     for (const [stem, suffix] of [
         ["count", 2],
         ["line", 2],
-        ["nested", 1],
+        ["nestedResult", 1],
         ["amount", 1],
     ]) {
         assert.ok(
@@ -164,6 +164,101 @@ function suggestedStorage(api) {
 }
 
 export function selectionTests(client) {
+    test("generator condition replacements are distinct from the loop advance", () => {
+        const api = client();
+        const body = readBody(
+            api,
+            compileEntries(
+                api,
+                'import { Sequence } from "lang:sequences"; export function* values(n: owned<int32>): Sequence<int32> { for(let i:int32=0;i<n;i+=1) if(i%3!==0) yield i; }',
+            )("values"),
+        );
+        assert.ok(body.named("loop")[0].row.counted);
+        const plan = api.cleanupOf(body.sample, false);
+        const replacement = name => {
+            const events = body.named(name)[0].events;
+            const event = events.find(e => e.outcomes.value.replacement != null);
+            return plan.entries[event.outcomes.value.replacement.position];
+        };
+        const branch = replacement("branch");
+        const advance = replacement("update");
+        assert.notDeepEqual(branch.key, advance.key);
+        assert.deepEqual(branch.sample, [branch.install.occupied]);
+        const start = branch.start.value;
+        const work = plan.generals[start.plan.position].steps[start.position].value;
+        assert.ok(
+            work.before.some(change => change.value && change.guard.position === branch.install.occupied.position),
+        );
+        assert.equal(advance.install.occupied, true);
+    });
+
+    test("stored calls keep authored destinations and offer noun, type and result in order", () => {
+        const api = client();
+        const inspect = source => readBody(api, compileEntries(api, source)("run"));
+        const examples = [
+            ["readName", ["+", "name", "+", "read", "name", "result"]],
+            ["getURLPath", ["+", "url", "path", "+", "get", "url", "path", "result"]],
+            ["toName", ["+", "name", "+", "to", "name", "result"]],
+            ["fifth", ["+", "fifth", "result"]],
+            ["find", ["+", "find", "result"]],
+            ["next", ["+", "step", "+", "next", "result"]],
+            ["island", ["+", "island", "result"]],
+        ];
+        for (const [name, expected] of examples) {
+            const body = inspect(
+                "function " + name + "(): int32 {return 1;} export function run(): int32 { return " + name + "(); }",
+            );
+            assert.deepEqual([...api.candidateNames(body.named("call")[0].row)], expected);
+        }
+        const local = inspect(
+            "class Position {constructor() {}} function createPoint(): Position {return new Position();} export function run(): Position {const myPoint = createPoint(); return move(myPoint);}",
+        );
+        assert.deepEqual(
+            [...api.candidateNames(local.named("call")[0].row)],
+            ["=", "myPoint", "+", "point", "+", "position", "+", "create", "point", "result"],
+        );
+        const param = inspect(
+            "function find(): int32 {return 1;} function show(itemCount: int32): int32 {return itemCount;} export function run(): int32 {return show(find());}",
+        );
+        assert.ok(param.named("call").some(({ row }) => row.suggestion === "itemCount"));
+        const field = inspect(
+            "function find(): int32 {return 1;} export function run(): {totalSize: int32} {return {totalSize: find()};}",
+        );
+        assert.deepEqual(
+            [...api.candidateNames(field.named("call")[0].row)],
+            ["=", "totalSize", "+", "find", "result"],
+        );
+        const items = inspect("export function run(lines: int32[4], i: uint32): int32 {return lines[i];}");
+        assert.deepEqual([...api.candidateNames(items.named("projection")[0].row)], ["+", "line", "+", "item"]);
+    });
+
+    test("a uint32 mask discharges only a proved fixed-array bound and keeps selector effects", () => {
+        const api = client();
+        for (const [type, selector, checked] of [
+            ["int32[4]", "position(i) & 3", false],
+            ["int32[4]", "3 & position(i)", false],
+            ["int32[4]", "position(i) & 4", true],
+            ["int32[4]", "position(i) | 3", true],
+            ["int32[4]", "position(i) & mask", true],
+            ["int32[]", "position(i) & 3", true],
+        ]) {
+            const source =
+                "function position(i: mut<uint32>): uint32 { i += 1; return i; } " +
+                "export function run(xs: " +
+                type +
+                ", i: mut<uint32>): int32 { const mask: uint32 = 3; return xs[" +
+                selector +
+                "];}";
+            const body = readBody(api, compileEntries(api, source)("run"));
+            const element = body.named("projection")[0].value.part.value;
+            const event = body.event(element.bounds);
+            assert.equal(event.check !== null, checked, type + selector);
+            assert.equal(api.hasFailure(event), checked);
+            assert.equal(body.named("call").length, 1);
+            assert.equal(body.expression(element.selector).name, "scalar");
+        }
+    });
+
     test("storage suggestions preserve the origin of each read, field and call", () => suggestedStorage(client()));
     test("counted loops require a private integer, stable bound and strict unit step", () => {
         const api = client();
