@@ -653,7 +653,8 @@ function productName(name: string, taken: mut<Set<string>>): string {
     // Only generated siblings or a product's own nested declarations
     // share its declaration space. The names of the runtime are taken already.
     if (
-        name === "CompilerServices" || name === "FaultSites" ||
+        name === "CompilerServices" ||
+        name === "FaultSites" ||
         name === "Start" ||
         name === "Data" ||
         name === "ExportCalls" ||

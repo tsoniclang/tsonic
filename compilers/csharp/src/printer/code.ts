@@ -186,7 +186,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
     }
     let args: string[] = [];
     if (!value.lexical && value.requiresExecutor) {
-        args.push("__executor");
+        args.push(row.caller);
     }
     const callee: borrow<Operand | null> = value.callee;
     if (callee !== null) {
@@ -628,7 +628,7 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
                     const prefix = caller ? "" : "static ";
                     const target = member ? "seed." + name : symbols.qualified(id);
                     const input = stored ? symbols.support("Loan") + ".Snapshot(seed)" : "in seed";
-                    const args = withCaller(caller, member ? "" : input);
+                    const args = withCaller(symbols.executor.caller, caller, member ? "" : input);
                     layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}(${args})`;
                 } else {
                     layout.clone = symbols.qualified(id);

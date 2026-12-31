@@ -43,6 +43,8 @@ export class Growing implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    suggestion: string;
+    firstSuffix: uint32;
     growing: Growing | null;
     // The value of the store is only what comes after the old list.
     grown: boolean;
@@ -81,6 +83,7 @@ export class Frame {
         this.requests.runtime.type(type);
         const index = this.routine.variables.len();
         let local = new Variable(type, "", this.routine.current);
+        local.suggestion = stem;
         local.name = distinct(stem, this.routine.taken);
         this.routine.variables.push(local);
         return index;
@@ -98,6 +101,8 @@ export class Frame {
         site: SourceSite,
         emission: owned<Emission>,
     ) {
+        this.suggestion = "value";
+        this.firstSuffix = 1;
         this.emission = move(emission);
         this.requests = move(requests);
         this.site = site;
@@ -150,7 +155,9 @@ export class Frame {
     }
 
     declare(this: mut<Frame>, local: uint32, value: uint32): uint32 {
-        this.routine.variables[local].name = distinct("value", this.routine.taken);
+        this.routine.variables[local].suggestion = this.suggestion;
+        this.routine.variables[local].firstSuffix = this.firstSuffix;
+        this.routine.variables[local].name = distinct(this.suggestion, this.routine.taken);
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, value, false), site);
         const outer = this.type;
@@ -165,7 +172,9 @@ export class Frame {
         const type = this.routine.expressionTypes[initial];
         const local = this.routine.variables.len();
         let variable = new Variable(type, mode, this.routine.current);
-        variable.name = distinct("value", this.routine.taken);
+        variable.suggestion = this.suggestion;
+        variable.firstSuffix = this.firstSuffix;
+        variable.name = distinct(this.suggestion, this.routine.taken);
         this.requests.runtime.type(type);
         this.routine.variables.push(variable);
         const site = this.routine.expressionSites[value];

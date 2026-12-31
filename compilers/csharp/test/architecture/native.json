@@ -3,7 +3,7 @@
     ["test/support/CaseProvider.cs", 169, "71292ad9d04c7f99d42577e5b252d2e6e0e6ac24937d74245a03c0a94b55da7a", "Claude, 29 December 2026, 589, next turn on the same queue."],
     ["test/support/CaseFrames.cs", 142, "b10f9d30135da2b452d6f90cb105595e453116ad9a133d834e6cc23b77c12090", "Claude and Ada 121, 123 and Dana 136. Public executor for exported case entries."],
     ["test/support/Caller.cs", 121, "52221bdc9823d63f59aa12e7e3df20c511b1209582a953e3bfafee289f53f9b5", "Claude, 29 December 2026, 648, pass the case executor to the managed client."],
-    ["runtime/Fault.cs", 38, "ac5fea72298a96b70314d33b8694a4538cb00f6d0eb9ecf062c7e78007dcc072", "Claude 32, 39, 121 and Dana 136. Preserve the original throw site."],
+    ["runtime/Fault.cs", 38, "aa8aa5021c4b5f3190558f910c6fdfa1d2a89e2db96a91ebb2e90e4addee03a2", "Claude 32, 39, 121 and Dana 136. Preserve the original throw site. Juno 049, 31 December 2026. Use the FaultSites table."],
     ["runtime/async/Background.cs", 93, "605b67aa1a444098b8c94251995c9787c03276d7cfb8a02fb07d137746b54c03", "Claude and Ada, 29 December 2026, 557 and A-2889, retained jobs and background transfer."],
     ["runtime/async/Outcome.cs", 153, "c24d6e6f052334c9330099f51266ef3ac4338d34a473f82f29ae29d82ad44f14", "Juno 036 and 037, Ada 028, 31 December 2026. Keep completed tasks directly and allocate an execution on suspension."],
     ["runtime/async/Task.cs", 118, "41026d02630f2a55c0455f360dc37a6f7580efa0dfa9ed1f2d282ea8ff8bfba3", "Juno 036 and 037, Ada 028, 31 December 2026. Keep completed tasks directly and allocate an execution on suspension."],

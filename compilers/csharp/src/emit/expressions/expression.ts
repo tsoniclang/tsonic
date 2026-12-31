@@ -1,3 +1,4 @@
+import { className } from "../../layout/platform.js";
 import { type Frame, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type ExpressionRef, BindingRef, type Point } from "@core/bodies/structure";
@@ -112,6 +113,10 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     if (!entry.reachable) {
         return frame.add(new DefaultValue());
     }
+    const priorName = frame.suggestion;
+    const priorSuffix = frame.firstSuffix;
+    frame.suggestion = className(entry.suggestion);
+    frame.firstSuffix = entry.firstSuffix;
     const previous = frame.line;
     const site = frame.site;
     frame.site = entry.site;
@@ -175,6 +180,8 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<ShortCircuit<Use> | Coalesce<Use>>(node)) {
         value = finishValue(frame, source, node.left.decision, value, writable ? "ref " : "");
     }
+    frame.suggestion = priorName;
+    frame.firstSuffix = priorSuffix;
     frame.line = previous;
     frame.site = site;
     frame.type = outer;

@@ -241,7 +241,7 @@ function capability(
         return false;
     }
     if (form === "Fresh") {
-        const caller = needed ? "__executor, " : "";
+        const caller = needed ? "executor, " : "";
         before.push(`var read${i} = a${i};`);
         before.push(
             `global::System.Action<${input.native}>? body${i} = token => D${callback}(${caller}read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
@@ -277,7 +277,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         const input = row.inputs[i];
         const callback = input.callback;
         const needed = callback !== null && symbols.executor.callback(callback);
-        const caller = needed ? "__executor, " : "";
+        const caller = needed ? "executor, " : "";
         if (capability(input, i, needed, inputs, before)) {
             continue;
         }
@@ -461,7 +461,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     let signature: string[] = [];
     let inputs: string[] = [];
     if (!row.executor.isEmpty()) {
-        signature.push(row.executor + " __executor");
+        signature.push(row.executor + " executor");
     }
     let cleanup: string[] = [];
     let before: string[] = [];
@@ -477,7 +477,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     if (!row.impossible) {
         additional(row, inputs);
         if (row.nativeCaller) {
-            inputs.push("__executor");
+            inputs.push("executor");
         }
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {

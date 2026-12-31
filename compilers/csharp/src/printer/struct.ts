@@ -4,12 +4,7 @@ import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
 import type { Placement, Struct } from "../tree/item.js";
 
-export function printLayouts(
-    widths: Set<uint32>,
-    rawAddress: boolean,
-    views: string,
-    compare: boolean,
-): string {
+export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
     let lines: string[] = ["#pragma warning disable CS0649"];
     if (rawAddress) {
         addressType(lines, views, compare);

@@ -67,3 +67,13 @@ export function numberText(value: Literal, symbols: Symbols | null): string {
     }
     return `(${name})(${digits})`;
 }
+
+export function initializer(value: Literal, symbols: Symbols, destination: string): string {
+    if (
+        destination === value.type.keyword &&
+        (destination === "byte" || destination === "sbyte" || destination === "ushort" || destination === "short")
+    ) {
+        return value.digits.isEmpty() ? `${value.bits.word3}` : value.digits;
+    }
+    return numberText(value, symbols);
+}

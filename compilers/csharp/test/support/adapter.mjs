@@ -27,7 +27,9 @@ export async function engine() {
     const api = Object.create(null);
     for (const { module, name, parameters, result } of JSON.parse(readFileSync(manifest, "utf8")).exports) {
         if (
-            !/^module[0-9]+\.mjs$/.test(module) ||
+            typeof module !== "string" ||
+            !module.endsWith(".mjs") ||
+            module.split("/").some(part => part === "" || part === "." || part === ".." || /[\\:\0]/.test(part)) ||
             result !== "Direct" ||
             parameters.some(kind => kind !== "Direct" && kind !== "Location")
         ) {

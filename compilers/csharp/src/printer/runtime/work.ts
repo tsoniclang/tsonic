@@ -17,14 +17,14 @@ export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, 
 
 function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     if (!row.executor.isEmpty()) {
-        lines.push(`        var __executor = pending.Caller<${row.executor}>();`);
+        lines.push(`        var executor = pending.Caller<${row.executor}>();`);
     }
-    lines.push(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
+    lines.push(`        ref var value = ref pending.Data<${typeName(row.result)}>();`);
     const element = row.element;
     const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `CompilerServices.S${element ?? 0}`;
     if (element !== null) {
-        lines.push(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
-        lines.push(`        else { v0.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
+        lines.push(`        if (value.Count() != 0) Work<${action}>.Push(ref pending, ref value.DetachLast());`);
+        lines.push(`        else { value.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
         return;
     }
     if (row.collecting) {
@@ -42,7 +42,7 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     const type = typeName(row.result);
     const demanded = !row.executor.isEmpty();
     const owner = demanded ? `(${row.executor} caller)` : "";
-    const input = demanded ? `${row.executor} __executor, ` : "";
+    const input = demanded ? `${row.executor} executor, ` : "";
     lines.push(`    internal readonly struct R${row.method}${owner} : Items<${type}>`);
     lines.push("    {");
     lines.push("        public static bool Releases => true;");
@@ -57,13 +57,13 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
         ? 'owner ?? throw new global::System.InvalidOperationException("Release without its executor"), '
         : "";
     lines.push(`        public void Release(ref ${type} value) => End(${actual}ref value);`);
-    lines.push(`        public static void End(${input}ref ${type} v0)`);
+    lines.push(`        public static void End(${input}ref ${type} value)`);
     lines.push("        {");
     if (row.collecting) {
         lines.push("            global::Tsonic.Runtime.Fault? releaseError = null;");
     }
     control(symbols, lines, row, "            ", null);
-    lines.push("            v0 = default;");
+    lines.push("            value = default;");
     if (row.collecting) {
         lines.push("            if (releaseError != null) throw releaseError;");
     }

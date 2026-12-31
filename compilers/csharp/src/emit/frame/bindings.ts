@@ -114,10 +114,17 @@ export class Homes {
             this.variables.push(routine.variables.len());
             routine.variables.push(local);
         }
+        if (layout.shapes.selected.facts.needsExecutor(routine.method)) {
+            routine.caller = distinct("executor", routine.taken);
+        }
         for (let i: uint32 = 0; i < routine.variables.len(); i += 1) {
             if (routine.variables[i].name.isEmpty()) {
-                const name = distinct(`v${i}`, routine.taken);
+                const binding = body.binding(new BindingRef(body.owner, i));
+                const stem = className(binding.suggestion);
+                const name = distinct(stem, routine.taken);
                 routine.variables[i].name = name;
+                routine.variables[i].suggestion = stem;
+                routine.variables[i].firstSuffix = binding.firstSuffix;
             }
         }
         const signature: borrow<Signature> = body.signature;
@@ -140,7 +147,7 @@ export class Homes {
             }
             if (row.storage.sharedCell && row.mode.owned() && row.declaration !== null) {
                 layout.requests.runtime.addresses = true;
-                const backing = distinct(routine.variables[slot].name, routine.taken);
+                const backing = routine.variables[slot].name;
                 routine.variables[slot].backing = backing;
             }
         }

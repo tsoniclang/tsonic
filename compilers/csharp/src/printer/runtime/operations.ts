@@ -15,9 +15,13 @@ function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     const question = tagged(subscription.question, row.inputs.len() === 3 ? subscription.present : 0, "a2");
     const deliver = "global::Tsonic.Runtime.Binding.Import(signal)";
     const install = subscription.install;
-    const args = withCaller(symbols.executor.methods.contains(install), `a0, a1, ${question}, ${deliver}`);
+    const args = withCaller(
+        symbols.executor.caller,
+        symbols.executor.methods.contains(install),
+        `a0, a1, ${question}, ${deliver}`,
+    );
     const stop = subscription.stop;
-    const cancel = withCaller(symbols.executor.callable(stop), "stop");
+    const cancel = withCaller(symbols.executor.caller, symbols.executor.callable(stop), "stop");
     lines.push("        return global::Tsonic.Runtime.Registration.Start(resume => {");
     lines.push(`            var signal = new ${action}(value => resume(${error}));`);
     lines.push(`            return ${symbols.qualified(install)}(${args});`);
@@ -64,7 +68,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
 export function printRuntime(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     let parameters: string[] = [];
     if (!row.executor.isEmpty()) {
-        parameters.push(row.executor + " __executor");
+        parameters.push(row.executor + " executor");
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];

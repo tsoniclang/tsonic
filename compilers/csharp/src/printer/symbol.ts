@@ -15,7 +15,9 @@ export function nativeSymbols(symbols: Symbols, rows: Routine[]): string {
     if (lines.len() === 0) {
         return "";
     }
-    return "namespace Tsonic.Generated;\ninternal static partial class CompilerServices\n{\n" + lines.join("\n") + "\n}\n";
+    return (
+        "namespace Tsonic.Generated;\ninternal static partial class CompilerServices\n{\n" + lines.join("\n") + "\n}\n"
+    );
 }
 
 function nativeSymbol(symbols: Symbols, lines: mut<string[]>, row: Routine, name: string): void {
@@ -24,8 +26,8 @@ function nativeSymbol(symbols: Symbols, lines: mut<string[]>, row: Routine, name
     for (const id of row.inputs) {
         const slot = row.variables[id];
         const truth = slot.type.keyword === "bool";
-        parameters.push(`${truth ? "byte" : typeName(slot.type)} v${id}`);
-        args.push(truth ? `v${id} != 0` : `${slot.mode}v${id}`);
+        parameters.push(`${truth ? "byte" : typeName(slot.type)} ${slot.name}`);
+        args.push(truth ? `${slot.name} != 0` : `${slot.mode}${slot.name}`);
     }
     lines.push(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);
     lines.push("        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]");

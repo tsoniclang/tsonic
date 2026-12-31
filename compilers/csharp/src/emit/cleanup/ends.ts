@@ -51,7 +51,9 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
         if (is<Cleanup>(layout) && layout.parts.count !== 0) {
             const type = end.type.position;
             frame.routine.endPolicies.push(type);
-            const extra = source.layout.shapes.selected.facts.needsExecutorRelease(end.type) ? "__executor, " : "";
+            const extra = source.layout.shapes.selected.facts.needsExecutorRelease(end.type)
+                ? frame.routine.caller + ", "
+                : "";
             const code = frame.add(new Syntax([`CompilerServices.R${type}.End(${extra}ref `, ")"], [value]));
             frame.emit(new Evaluate(code));
             return;
@@ -140,7 +142,8 @@ function endOwner(frame: mut<Frame>, source: Source, type: TypeId, value: uint32
         (kind.same(kindCallable) || kind.same(kindInterface)) &&
         source.layout.shapes.selected.facts.needsExecutorRelease(type)
     ) {
-        const run = "global::Tsonic.Runtime.Work<global::Tsonic.Runtime.Binding>.Run(__executor, ref ";
+        const run =
+            "global::Tsonic.Runtime.Work<global::Tsonic.Runtime.Binding>.Run(" + frame.routine.caller + ", ref ";
         return frame.add(new Syntax([run, ")"], [value]));
     }
     return frame.add(new Syntax(["", release], [value]));

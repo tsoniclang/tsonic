@@ -7,7 +7,7 @@ import type { Tree, RootCalls } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 
 export class Symbols {
-    readonly executor: ExecutorInputs;
+    executor: ExecutorInputs;
     readonly root: RootCalls | null;
     readonly runtime: boolean;
     /** [lld] From the folder of a generated file to the folder of the project. Only `#line` uses it. Empty without sources on disk. */

@@ -31,7 +31,9 @@ export function foreignCalls(rows: Adapter[]): string {
     if (lines.len() === 0) {
         return "";
     }
-    return "namespace Tsonic.Generated;\ninternal static partial class CompilerServices\n{\n" + lines.join("\n") + "\n}\n";
+    return (
+        "namespace Tsonic.Generated;\ninternal static partial class CompilerServices\n{\n" + lines.join("\n") + "\n}\n"
+    );
 }
 
 function validate(lines: mut<string[]>, row: Adapter, position: uint32, count: uint32): void {

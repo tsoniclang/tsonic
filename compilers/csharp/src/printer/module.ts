@@ -50,8 +50,8 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     let args: string[] = [];
     let names: string[] = [];
     if (!row.executor.isEmpty()) {
-        args.push(row.executor + " __executor");
-        names.push("__executor");
+        args.push(row.executor + " " + row.caller);
+        names.push(row.caller);
     }
     if (row.captures.len() !== 0) {
         args.push(symbols.support("Binding") + " context");
@@ -138,7 +138,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         const slot = row.variables[id];
         const suffix = slot.mode === "" ? "" : ".Value";
         const access = slot.mode === "in " ? "ref readonly" : "ref";
-        lines.push(`        ${access} var ${symbols.slots[id]} = ref context.Data<CompilerServices.E${row.method}>().f${i}${suffix};`);
+        lines.push(
+            `        ${access} var ${symbols.slots[id]} = ref context.Data<CompilerServices.E${row.method}>().f${i}${suffix};`,
+        );
     }
     if (row.constructs && receiver !== null) {
         constructorStorage(symbols, lines, row, receiver, type);
@@ -169,14 +171,14 @@ export class Part {
     }
     text(runtime: boolean): string {
         if (this.sites) {
-            return "namespace Tsonic.Runtime;\\ninternal static class FaultSites\\n{\\n" + this.lines.join("\\n") + "\\n}\\n";
+            return "namespace Tsonic.Runtime;\ninternal static class FaultSites\n{\n" + this.lines.join("\n") + "\n}\n";
         }
-        let text = programScope(runtime) + "#pragma warning disable CS0162, CS0219, CS0649, CS8981\\n";
+        let text = programScope(runtime) + "#pragma warning disable CS0162, CS0219, CS0649, CS8981\n";
         if (this.lines.len() !== 0) {
             const modifier = this.owner === "CompilerServices" ? "partial " : "";
-            text += "internal static " + modifier + "class " + this.owner + "\\n{\\n" + this.lines.join("\\n") + "\\n}\\n";
+            text += "internal static " + modifier + "class " + this.owner + "\n{\n" + this.lines.join("\n") + "\n}\n";
         }
-        return text + this.members.join("\\n");
+        return text + this.members.join("\n");
     }
 }
 
@@ -349,7 +351,7 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
 function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: Tree, plain: boolean): void {
     let parameters: string[] = [];
     if (!plain && !row.executor.isEmpty()) {
-        parameters.push(row.executor + " __executor");
+        parameters.push(row.executor + " executor");
     }
     parameters.push("global::Tsonic.Runtime.Binding target");
     let native: string[] = [];
@@ -368,7 +370,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     if (row.managed) {
         const tail = native.len() === 0 ? "" : ", " + native.join(", ");
         const caller = !row.executor.isEmpty() && native.len() !== 0;
-        const invoke = `InvokeDelegate${row.id}(${withCaller(caller, "target" + tail)});`;
+        const invoke = `InvokeDelegate${row.id}(${withCaller(symbols.executor.caller, caller, "target" + tail)});`;
         const action = output === "void" ? invoke + " return;" : "return " + invoke;
         lines.push(`        if (target.Key == global::Tsonic.Runtime.Binding.DelegateTag) { ${action} }`);
     }
@@ -381,7 +383,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
         if (plain && symbols.executor.adapters.contains(id)) {
             continue;
         }
-        const passed = withCaller(symbols.executor.adapters.contains(id), native.join(", "));
+        const passed = withCaller(symbols.executor.caller, symbols.executor.adapters.contains(id), native.join(", "));
         const call = `N${id}(${passed});`;
         const action = output === "void" ? call + " return;" : "return " + call;
         lines.push(
@@ -424,7 +426,11 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
         if (prefix !== "" && args.len() !== 0) {
             prefix += ", ";
         }
-        const passed = withCaller(symbols.executor.methods.contains(method), prefix + args.join(", "));
+        const passed = withCaller(
+            symbols.executor.caller,
+            symbols.executor.methods.contains(method),
+            prefix + args.join(", "),
+        );
         const call = `${symbols.qualified(method)}(${passed});`;
         const prefixResult = row.result.refReturn.isEmpty() ? "return " : "return ref ";
         const action = output === "void" ? call + " return;" : prefixResult + call;

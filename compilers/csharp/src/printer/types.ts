@@ -1,3 +1,5 @@
+import { numberedName } from "@base/text/digits";
+import { Declare, ForEach } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
@@ -13,7 +15,7 @@ import type { Routine } from "../tree/routine.js";
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
 export class Symbols {
-    readonly executor: ExecutorInputs;
+    executor: ExecutorInputs;
     readonly root: RootCalls | null;
     readonly runtime: boolean;
     // From the folder of a generated file to the folder of the project. Empty without sources on disk.
@@ -51,14 +53,16 @@ export class Symbols {
         let modules = new Set<uint32>();
         let reserved = new Set<string>();
         reserveRuntime(reserved);
-        for (const name of "Start Data CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(" ")) {
+        for (const name of "Start Data CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
+            " ",
+        )) {
             reserved.insert(name);
         }
         for (const item of types) {
             reserved.insert(item.type.keyword);
             const home = naming.home(new Id<TypeRow>(item.id));
             if (home !== null) {
-                homes.set(item.id,home.position);
+                homes.set(item.id, home.position);
                 modules.insert(home.position);
             }
         }
@@ -67,19 +71,38 @@ export class Symbols {
                 modules.insert(row.sourceModule);
             }
         }
-        let files = new Map<uint32,string>();
-        let owners = new Map<uint32,string>();
+        let files = new Map<uint32, string>();
+        let stems = new Map<uint32, string>();
+        let seen = new Set<string>();
+        let common = new Set<string>();
+        let methodsByFile = new Set<string>();
+        for (const row of tree.methods) {
+            if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
+                methodsByFile.insert(`${row.sourceModule}/${row.authored}`);
+            }
+        }
+        let owners = new Map<uint32, string>();
         let paths = new Set<string>();
-        let scopes = new Map<uint32,Set<string>>();
+        let scopes = new Map<uint32, Set<string>>();
         for (const id of modules) {
-            const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))),paths);
+            const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))), paths);
             const parts = path.split("/");
-            const owner = distinct(className(parts[parts.len()-1]),reserved);
-            files.set(id,path);
-            owners.set(id,owner);
+            const stem = className(parts[parts.len() - 1]);
+            files.set(id, path);
+            stems.set(id, stem);
+            if (!seen.insert(stem)) {
+                common.insert(stem);
+            }
+        }
+        for (const id of modules) {
+            const stem = stems[id];
+            const conflict = methodsByFile.contains(`${id}/${stem}`);
+            const first: uint32 = conflict || reserved.contains(stem) ? 2 : common.contains(stem) ? 1 : 0;
+            const owner = available(stem, first, reserved);
+            owners.set(id, owner);
             let scope = new Set<string>();
             scope.insert(owner);
-            scopes.set(id,move(scope));
+            scopes.set(id, move(scope));
         }
         this.homes = move(homes);
         this.files = move(files);
@@ -118,7 +141,7 @@ export class Symbols {
         let members = new Set<uint32>();
         let storedReceivers = new Set<uint32>();
         let names = new Map<uint32, string>();
-        let containers = new Map<uint32,string>();
+        let containers = new Map<uint32, string>();
         let scopedNames = new Set<string>();
         let repeated = new Set<string>();
         for (const row of tree.methods) {
@@ -127,7 +150,7 @@ export class Symbols {
                 if (owner === null) {
                     throw new Error("Missing C# module");
                 }
-                containers.set(row.method,owner);
+                containers.set(row.method, owner);
                 const key = owner + "." + row.authored;
                 if (!scopedNames.insert(key)) {
                     repeated.insert(key);
@@ -187,10 +210,10 @@ export class Symbols {
         this.lists = new Map<uint32, string>();
         this.policies = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
-        this.slots = ["v0"];
+        this.slots = ["value"];
         this.rows = new Map<uint32, uint32>();
         this.backing = [""];
-        this.defaults = ["v0 = default!"];
+        this.defaults = ["value = default!"];
         this.constants = new Map<uint32, string>();
         for (const item of tree.constants) {
             this.constants.set(item.id, `CompilerServices.C${item.id}.Storage`);
@@ -209,7 +232,7 @@ export class Symbols {
             }
             next += row.expressionSites.len();
             while (this.slots.len() < row.variables.len()) {
-                const name = `v${this.slots.len()}`;
+                const name = "";
                 this.slots.push(name);
                 this.backing.push("");
                 this.defaults.push(name + " = default!");
@@ -281,7 +304,7 @@ export class Symbols {
         }
         return root.executor.isEmpty()
             ? "CompilerServices.AdmitRoot"
-            : "(root, independent) => CompilerServices.AdmitRoot(__executor, root, independent)";
+            : `(root, independent) => CompilerServices.AdmitRoot(${this.executor.caller}, root, independent)`;
     }
 
     qualified(id: uint32): string {
@@ -302,6 +325,7 @@ export class Symbols {
     }
 
     enter(this: mut<Symbols>, row: Routine): void {
+        this.executor.caller = row.caller;
         this.lists.clear();
         this.policies.clear();
         this.nullable.clear();
@@ -309,10 +333,52 @@ export class Symbols {
         for (const name of row.taken) {
             taken.insert(name);
         }
+        // Some shared binding slots never become locals in C#. Only
+        // number actual declarations, keeping captured and backed names fixed.
+        let visible = new Set<uint32>();
+        for (const statement of row.statements) {
+            if (is<Declare | ForEach>(statement)) {
+                visible.insert(statement.variable);
+            }
+        }
+        let inputs = new Set<uint32>();
+        for (const id of row.inputs) {
+            inputs.insert(id);
+        }
+        let once = new Set<string>();
+        let many = new Set<string>();
         for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
             const slot = row.variables[i];
-            taken.insert(slot.name);
-            this.slots[i] = !row.explicitReceiver && row.receiver !== null && row.receiver === i ? "this" : slot.name;
+            if (
+                slot.suggestion.isEmpty() ||
+                slot.captured ||
+                !slot.backing.isEmpty() ||
+                inputs.contains(i) ||
+                row.receiver === i
+            ) {
+                continue;
+            }
+            taken.remove(slot.name);
+            if (visible.contains(i) && !once.insert(slot.suggestion)) {
+                many.insert(slot.suggestion);
+            }
+        }
+        for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
+            const slot = row.variables[i];
+            const generated =
+                visible.contains(i) &&
+                !slot.suggestion.isEmpty() &&
+                !slot.captured &&
+                slot.backing.isEmpty() &&
+                !inputs.contains(i) &&
+                row.receiver !== i;
+            let name = slot.name;
+            if (generated) {
+                const stem = slot.suggestion;
+                const first: uint32 = taken.contains(stem) ? 2 : many.contains(stem) ? slot.firstSuffix : 0;
+                name = available(stem, first, taken);
+            }
+            this.slots[i] = !row.explicitReceiver && row.receiver !== null && row.receiver === i ? "this" : name;
             this.backing[i] = slot.backing;
             if (!slot.backing.isEmpty()) {
                 taken.insert(slot.backing);
@@ -383,8 +449,16 @@ function safePath(path: string): string {
         let leaf = "";
         for (const character of part) {
             const code = character.code;
-            const invalid = code < 32 || code === 34 || code === 42 || code === 58 || code === 60 ||
-                code === 62 || code === 63 || code === 92 || code === 124;
+            const invalid =
+                code < 32 ||
+                code === 34 ||
+                code === 42 ||
+                code === 58 ||
+                code === 60 ||
+                code === 62 ||
+                code === 63 ||
+                code === 92 ||
+                code === 124;
             leaf += invalid ? "_" : (fromCode(code) ?? "_");
         }
         if (leaf.isEmpty() || leaf === "." || leaf === "..") {
@@ -393,4 +467,16 @@ function safePath(path: string): string {
         parts.push(leaf);
     }
     return parts.join("/");
+}
+
+function available(stem: string, start: uint32, taken: mut<Set<string>>): string {
+    if (start === 0) {
+        return distinct(stem, taken);
+    }
+    for (let n: uint32 = start; ; n += 1) {
+        const name = numberedName(stem, n);
+        if (taken.insert(name)) {
+            return name;
+        }
+    }
 }

@@ -10,11 +10,11 @@ function managed(keyword: string): string {
 function invocation(lines: mut<string[]>, row: Dispatch, entry: string): void {
     let signature: string[] = [];
     if (!entry.isEmpty()) {
-        signature.push(entry + " __executor");
+        signature.push(entry + " executor");
     }
     let values: string[] = [];
     if (!row.executor.isEmpty()) {
-        values.push("__executor");
+        values.push("executor");
     }
     values.push("binding");
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
@@ -147,7 +147,7 @@ export function callbacks(groups: mut<string[][]>, tree: Tree, workers: mut<Set<
         }
         if (ids.contains(row.id)) {
             let lines: string[] = [];
-            const caller = row.executor.isEmpty() ? "" : row.executor + " __executor, ";
+            const caller = row.executor.isEmpty() ? "" : row.executor + " executor, ";
             lines.push(
                 `    private sealed class Callback${row.id}(${caller}global::Tsonic.Runtime.Binding value, bool owns) : global::Tsonic.Runtime.CallbackOwner(value, owns) {`,
             );
@@ -162,7 +162,7 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean, ca
     let signature: string[] = [];
     const executor = callers.get(call.id);
     if (executor !== null && call.inputs.len() !== 0) {
-        signature.push(executor + " __executor");
+        signature.push(executor + " executor");
     }
     signature.push("global::Tsonic.Runtime.Binding target");
     let values: string[] = [];
@@ -180,7 +180,7 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean, ca
         } else {
             const prefix = input.retained ? "" : "using ";
             const value = input.retained ? `a${i}.Take()` : `a${i}`;
-            const caller = callers.containsKey(id) ? "__executor, " : "";
+            const caller = callers.containsKey(id) ? "executor, " : "";
             prepare.push(`${prefix}var cb${i} = new Callback${id}(${caller}${value}, ${input.retained});`);
             values.push(`new ${input.native}(cb${i}.Invoke)`);
         }

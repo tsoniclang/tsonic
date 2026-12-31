@@ -1,3 +1,4 @@
+import { distinct } from "../tree/item.js";
 import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
 import { typeName } from "./types.js";
@@ -154,19 +155,16 @@ class Output {
 function method(symbols: Symbols, output: mut<Output>, row: Publication, index: uint32): void {
     let plan = new Arguments();
     if (!row.executor.isEmpty()) {
-        let name = "__executor";
         let names = new Set<string>();
         for (const label of row.parameters) {
             names.insert(label);
         }
-        while (names.contains(name)) {
-            name += "_";
-        }
+        const name = distinct("executor", names);
         plan.publicInputs.push(row.executor + " " + name);
         plan.forward.push(name);
-        plan.inputs.push(row.executor + " __executor");
+        plan.inputs.push(row.executor + " executor");
         if (symbols.executor.methods.contains(row.id)) {
-            plan.args.push("__executor");
+            plan.args.push("executor");
         }
     }
     const offset = plan.publicInputs.len();
@@ -309,7 +307,9 @@ function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, n
         lines.push("    }");
     }
     lines.push("    public void Dispose() {");
-    lines.push(`        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.R${id}.End(ref value);`);
+    lines.push(
+        `        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.R${id}.End(ref value);`,
+    );
     lines.push("    }");
     lines.push("}");
 }

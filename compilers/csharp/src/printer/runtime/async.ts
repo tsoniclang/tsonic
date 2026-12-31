@@ -6,7 +6,7 @@ import { type Symbols, typeName } from "../types.js";
 // Suspended slots are fields of the managed activation itself.
 function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (!row.executor.isEmpty()) {
-        lines.push(`        internal ${row.executor} __executor;`);
+        lines.push(`        internal ${row.executor} ${row.caller};`);
     }
     for (const id of row.inputs) {
         field(symbols, lines, row, id);
@@ -36,10 +36,10 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
     const asynchronous = is<IteratorBody | GatedBody>(form) && form.asyncRequest;
     const iterator = sequence && !asynchronous;
     const policy = iterator || asynchronous ? "" : symbols.executor.policy(row.result.policy);
-    const argument = policy.isEmpty() ? "" : "__executor";
+    const argument = policy.isEmpty() ? "" : row.caller;
     lines.push(`        var flow = new A${row.method}(${argument});`);
     if (!row.executor.isEmpty()) {
-        lines.push("        flow.__executor = __executor;");
+        lines.push(`        flow.${row.caller} = ${row.caller};`);
     }
     if (row.captures.len() !== 0) {
         lines.push("        flow.context = context;");

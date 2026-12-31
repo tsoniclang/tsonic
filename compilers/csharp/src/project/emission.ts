@@ -192,7 +192,9 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     }
     if (selection.main !== null) {
-        project.files.push(startModule(symbols.qualified(selection.main), selected.facts.failures.body(selection.main)));
+        project.files.push(
+            startModule(symbols.qualified(selection.main), selected.facts.failures.body(selection.main)),
+        );
     }
     const report = reportSource(selected.facts.driver.host !== null, selected.facts.driver.claim !== null);
     if (!report.isEmpty()) {
@@ -214,7 +216,13 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     return new CSharpEmission(move(project), null);
 }
 
-function writeTypes(project: mut<CSharpProject>, layout: Layout, types: Struct[], symbols: Symbols, compare: boolean): void {
+function writeTypes(
+    project: mut<CSharpProject>,
+    layout: Layout,
+    types: Struct[],
+    symbols: Symbols,
+    compare: boolean,
+): void {
     const loans = unionLoans(types);
     if (!loans.isEmpty()) {
         project.files.push(new CSharpFile("generated/UnionLoans.cs", loans));
@@ -347,7 +355,9 @@ function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {
 function writeParts(project: mut<CSharpProject>, parts: Part[]): void {
     for (const part of parts) {
         if (part.lines.len() !== 0 || part.members.len() !== 0) {
-            project.files.push(new CSharpFile("generated/" + part.path + ".cs", part.text(project.runtime.len() !== 0)));
+            project.files.push(
+                new CSharpFile("generated/" + part.path + ".cs", part.text(project.runtime.len() !== 0)),
+            );
         }
     }
 }

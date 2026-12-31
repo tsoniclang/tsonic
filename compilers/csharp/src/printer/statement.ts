@@ -1,3 +1,4 @@
+import { initializer } from "./numbers.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
@@ -65,7 +66,9 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         if (initial === null) {
             return `${prefix}${type} ${name};`;
         }
-        const source = childCode(symbols, row, initial);
+        const item: borrow<Expression> = row.expressions[initial];
+        const source =
+            byref.isEmpty() && is<Literal>(item) ? initializer(item, symbols, type) : childCode(symbols, row, initial);
         const bind = byref.isEmpty() ? "" : "ref ";
         return `${prefix}${type} ${name} = ${bind}${source};`;
     }
@@ -163,7 +166,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     }
     const policy = value.policy;
     if (policy !== null) {
-        const args = withCaller(symbols.executor.releases.contains(policy), "ref " + place);
+        const args = withCaller(symbols.executor.caller, symbols.executor.releases.contains(policy), "ref " + place);
         return collect(symbols, `CompilerServices.R${policy}.End(${args});`, value.collect);
     }
     const group = value.group;
@@ -173,7 +176,11 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         const member = symbols.members.contains(hook);
         const stored = value.storedReceiver;
         const receiver = stored !== null ? "__releaseHome" : "ref " + place;
-        const args = withCaller(symbols.executor.methods.contains(hook), member ? "" : receiver);
+        const args = withCaller(
+            symbols.executor.caller,
+            symbols.executor.methods.contains(hook),
+            member ? "" : receiver,
+        );
         const target = member ? place + "." + symbols.method(hook) : symbols.qualified(hook);
         call = `${target}(${args});`;
         if (!member && stored !== null) {
@@ -187,7 +194,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         if (value.push) {
             return `Work<${action}>.Push(ref pending, ref ${place});`;
         }
-        call = `Work<${action}>.Run(${withCaller(value.caller, "ref " + place)});`;
+        call = `Work<${action}>.Run(${withCaller(symbols.executor.caller, value.caller, "ref " + place)});`;
     }
     if (value.free) {
         call += place + ".End(" + symbols.executor.policy(value.element) + ");";
