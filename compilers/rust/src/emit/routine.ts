@@ -1,3 +1,4 @@
+import type { SourceSite } from "@program/targets/refusal";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -111,8 +112,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
     if (is<Id<InstanceKey>>(id)) {
-        item.leading = declarationNotes(frame, page, false);
-        item.trailing = declarationNotes(frame, page, true);
+        item.leading = sourceNotes(frame, page, page.body.definition.site, false, true);
+        item.trailing = sourceNotes(frame, page, page.body.definition.site, true, true);
     }
     item.outlives = scoped;
     item.prefix = frame.prefix;
@@ -161,13 +162,19 @@ function bodyLending(page: Source, signature: Signature, result: TypeId, origins
     return new Lending(page.layout, result, origins, inputs, receiver !== null);
 }
 
-function declarationNotes(frame: mut<Frame>, page: Source, trailing: boolean): Run<string> | null {
-    const group = page.program.comments(page.body.definition.site);
+export function sourceNotes(
+    frame: mut<Frame>,
+    page: Source,
+    site: SourceSite,
+    trailing: boolean,
+    docs: boolean,
+): Run<string> | null {
+    const group = page.program.comments(site);
     let lines = new IdList<string>();
     for (let i: uint32 = 0; i < rowCount(group.items); i += 1) {
         const note = rowAt(group.items, i);
         if (note.trailing === trailing) {
-            const prefix = note.doc && !trailing ? "/// " : "// ";
+            const prefix = docs && note.doc && !trailing ? "/// " : "// ";
             for (let j: uint32 = 0; j < rowCount(note.lines); j += 1) {
                 const text = rowAt(note.lines, j);
                 lines.append(frame.tree.comments.add(concat(prefix, text)));

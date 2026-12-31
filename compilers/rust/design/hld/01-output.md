@@ -56,6 +56,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         statements/
           chain.ts                The failing calls at the end of a block, joined before its last release.
           exits.ts                Rust transfers out of lexical constructs and through a saved finalizer.
+          declaration.ts          The storage and initializer of an authored local.
           finalizers.ts           Errors that leave a finalizer, waits that suspend it and returns that pass through it.
           iteration.ts            Native phases of a traversal, including the close edge.
           patterns.ts             Borrowed optional patterns in true branches.
@@ -516,6 +517,12 @@ Give each selected nominal or aliased record one definition in its declaring mod
 Render the final normal return as a Rust tail expression only at the routine boundary. Keep returns in nested blocks and the selected failure and cleanup edges. Preserve the value wrappers and never discard an effect at a unit result. Separate adjacent routines and definitions by an empty line. Use a range only when the loop bound is stable, the counter advances exactly once and no control edge bypasses the advance or changes the counter. Shorten paths only under unambiguous imports. Declaration comments come from the shared declaration.
 
 **Field spelling.** Use the checked field name in the emitted struct. The field index selects the escaped Rust word in the type's field order. Declarations, constructors, destructuring, projections, record getters, conversions and ends all use that word. Attribute selection still uses the field index. Use ts0_stride for a synthetic identity field. A source field named stride stays stride. The selected native layout keeps its own storage names. A recursive address step still requires field followed by the field number at its inventoried access. A typed descent has no such requirement. Capture environments keep their own position order. The field name table belongs in layout/class.ts. project/emission.ts fills it before emission from the selected structs and their storage forms.
+
+### Declaration loans and comments
+
+Rules 31, 39–47. Choose storage once for each selected binding. Binding.lendInitial permits a read of an implicit initializer at this declaration. Keep explicit ends and selected saves in their own homes. Read a stable option through its borrowed payload, carry that form across a conditional and reuse the view until a consumer requires an owned value. Copy bitwise payloads by value. A later owned delivery retains its independent acquisition.
+
+Rules 71–72. CommentGroup belongs to a source site. Preserve a break before the first surviving statement of a group only after earlier output in its block. Put leading comments there and trailing comments after the last output. Keep comment lines inert in Rust.
 
 ## 7. Runtime
 

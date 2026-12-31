@@ -144,9 +144,13 @@ export class Writer {
         this.parts.text(part);
     }
 
-    line(this: mut<Writer>): void {
+    newline(this: mut<Writer>): void {
         this.text("\n");
         this.lineNumber += 1;
+    }
+
+    line(this: mut<Writer>): void {
+        this.newline();
         for (let level: uint32 = 0; level < this.depth; level += 1) {
             this.text("    ");
         }

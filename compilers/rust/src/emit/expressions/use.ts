@@ -1,3 +1,5 @@
+import { localMode } from "../frame/bindings.js";
+import { readPassing } from "@types/rows/type-rows";
 import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, Point, samePoint } from "@core/bodies/structure";
@@ -218,6 +220,13 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     if (is<SelectOnly>(use.access)) {
         return selectedPlace;
     }
+    const initial = frame.initialRead;
+    if (initial !== null && initial.position === use.expression.position && is<CopyValue>(use.access)) {
+        if (!page.layout.pointer(expression.type, readPassing) || readAddress(frame, page, use, value)) {
+            return value;
+        }
+        return borrowPlace(frame, page, use, value, true);
+    }
     if (is<Lend>(use.access)) {
         return lendAtActivation(frame, page, use, selectedPlace);
     }
@@ -274,7 +283,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return observed;
     }
     const root = used === null ? null : used.root;
-    const heldByLoan = is<BindingRef>(root) && !page.body.binding(root).mode.owned();
+    const heldByLoan = is<BindingRef>(root) && !localMode(page.layout, page.body.binding(root)).owned();
     if (
         is<CopyValue>(use.access) &&
         (loan || heldByLoan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&

@@ -3,6 +3,7 @@ import type { Module, StaticValue } from "../../tree/item.js";
  * Owns: The use lines and the order of the items.
  * One inline module per directory. Reference each physical file from its
  * enclosing directory, with crate visibility across sibling directories.
+ * Collect the complete set of crate declarations before writing its directory tree once.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

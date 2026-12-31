@@ -1,3 +1,4 @@
+import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
@@ -54,6 +55,11 @@ export class Home {
     constructor(explicitEnd: boolean, guardedLoan: boolean) {
         design();
     }
+}
+
+/** [lld] Use the authorized declaration loan for an owned input to an immutable local without an explicit end. Keep the representation for all its uses. */
+export function localMode(layout: Layout, row: Binding): PassingMode {
+    design();
 }
 
 /** [lld] Use body.binding(id) for named and generated homes, preserving the owner stamp. */

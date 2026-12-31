@@ -1,3 +1,5 @@
+import type { Block } from "../tree/block.js";
+import { Id } from "@base/identity/id";
 import type { mut, uint32 } from "@platform/core";
 import type { Mark } from "../tree/attribute.js";
 import type { Run } from "../tree/run.js";
@@ -60,5 +62,32 @@ export function comments(out: mut<Writer>, tree: Tree, lines: Run<string> | null
     for (let i: uint32 = 0; i < lines.count; i += 1) {
         out.text(tree.comments.at(tree.comments.item(lines, i)));
         out.line();
+    }
+}
+
+export function statementLine(out: mut<Writer>, tree: Tree, body: Block, position: uint32): void {
+    if (position !== 0 && tree.notes.lookup(tree.statementPosition(body, position), 0) !== null) {
+        out.newline();
+    }
+    out.line();
+}
+
+export function statementNotes(out: mut<Writer>, tree: Tree, body: Block, position: uint32, trailing: boolean): void {
+    const id = tree.statementPosition(body, position);
+    const key = tree.notes.lookup(id, trailing ? 2 : 1);
+    if (key === null) {
+        return;
+    }
+    const lines = tree.noteLines.at(new Id<Run<string>>(key));
+    if (!trailing) {
+        return comments(out, tree, lines);
+    }
+    for (let i: uint32 = 0; i < lines.count; i += 1) {
+        if (i === 0) {
+            out.text(" ");
+        } else {
+            out.line();
+        }
+        out.text(tree.comments.at(tree.comments.item(lines, i)));
     }
 }

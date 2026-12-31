@@ -109,6 +109,11 @@ export class Writer {
         design();
     }
 
+    /** [lld] Finish the current line without indenting the next one. */
+    newline(this: mut<Writer>): void {
+        design();
+    }
+
     line(this: mut<Writer>): void {
         design();
     }

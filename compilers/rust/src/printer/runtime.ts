@@ -22,7 +22,7 @@ function transfer(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "pointer.copyPrefix") {
         out.text("// SAFETY: the source prefix is initialized and disjoint from the exclusive destination.");
         out.line();
-        out.text("unsafe { ");
+        out.text("unsafe { "); // Copy the initialized prefix.
         out.path("core::ptr::copy_nonoverlapping");
         out.text("(");
         out.text(argument(tree, row, 1));

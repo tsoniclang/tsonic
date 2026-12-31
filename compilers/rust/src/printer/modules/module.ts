@@ -166,6 +166,17 @@ export function definitions(
     return move(draft).finish(out.parts, scopes);
 }
 
+function moduleDeclarations(out: mut<Writer>, tree: Tree): void {
+    let modules = createList<Module>();
+    for (let j: uint32 = 0; j < tree.items.count(); j += 1) {
+        const child = tree.items.row(j);
+        if (is<Module>(child)) {
+            appendRow(modules, child);
+        }
+    }
+    directories(out, modules, true);
+}
+
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
@@ -253,14 +264,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             if (modulesWritten) {
                 continue;
             }
-            let modules = createList<Module>();
-            for (let j: uint32 = i; j < tree.items.count(); j += 1) {
-                const child = tree.items.row(j);
-                if (is<Module>(child)) {
-                    appendRow(modules, child);
-                }
-            }
-            directories(out, modules, true);
+            moduleDeclarations(out, tree);
             modulesWritten = true;
         } else if (is<Start>(item)) {
             start(out, item);

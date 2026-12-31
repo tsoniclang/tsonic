@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The native routine, current block and named joins under construction.
+ * Use positions in the pending output block to identify a surviving statement range.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
@@ -54,6 +55,7 @@ export class Growing implements ImplicitlyCopyable {
 
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
+    initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;
     origins: Origins;
@@ -198,6 +200,13 @@ export class Frame {
     }
 
     /** [lld] Append to the current native block without moving child effects to the parent. */
+    pendingCount(): uint32 {
+        design();
+    }
+    pendingId(position: uint32): uint32 {
+        design();
+    }
+
     statement(this: mut<Frame>, value: owned<Statement>): void {
         design();
     }

@@ -1,3 +1,4 @@
+import { statementLine, statementNotes } from "./attributes.js";
 import {
     CaughtValue,
     AwaitResult,
@@ -109,11 +110,18 @@ function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail
         if (unit && i + 1 === body.count && is<Return>(row) && row.value === null && !row.failure && !row.success) {
             break;
         }
-        out.line();
+        statementLine(out, tree, body, i);
+        statementNotes(out, tree, body, i, false);
         if (is<Hold>(row) && i + 1 < body.count) {
             const loop = tree.statement(body, i + 1);
-            if (is<Repeat>(loop) && rangeHead(out, tree, row, loop)) {
+            if (
+                is<Repeat>(loop) &&
+                tree.notes.lookup(tree.statementPosition(body, i), 2) === null &&
+                tree.notes.lookup(tree.statementPosition(body, i + 1), 1) === null &&
+                rangeHead(out, tree, row, loop)
+            ) {
                 block(out, tree, loop.body);
+                statementNotes(out, tree, body, i + 1, true);
                 i += 1;
                 continue;
             }
@@ -123,6 +131,7 @@ function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail
         } else {
             statement(out, tree, row);
         }
+        statementNotes(out, tree, body, i, true);
     }
     out.depth -= 1;
     out.line();
@@ -383,7 +392,14 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
 
 export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
+        if (i !== 0) {
+            statementLine(out, tree, rows, i);
+        }
+        statementNotes(out, tree, rows, i, false);
         statement(out, tree, tree.statement(rows, i));
+        statementNotes(out, tree, rows, i, true);
+    }
+    if (rows.count !== 0) {
         out.line();
     }
 }

@@ -1,6 +1,9 @@
+import type { Run } from "../tree/run.js";
+import type { SourceSite } from "@program/targets/refusal";
 /** [lld]
  * Owns: Rust signatures, execution form and completion of one native item.
  * Read declaration comments from CommentGroup.items. Keep documentation and trailing lines on their declaration.
+ * Reuse the same line storage for statement comments. Treat docs inside a function as ordinary comments.
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
 
@@ -22,5 +25,16 @@ export function needsFrame(body: SelectedBody): boolean {
 /** [lld] Mark the first receiver from the selected RoutineName. Bind the selected implicit and authored parameters, result and failure type and put the completed block in its lexical, ready or pinned Rust form. */
 /** [lld] Apply independentInput only to owned or writable parameter contents, counting the receiver. Keep the lifetime of its address. */
 export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effects: Effects): Routine | Refusal {
+    design();
+}
+
+/** [lld] Return the selected leading or trailing comment lines, with documentation enabled only for declarations. */
+export function sourceNotes(
+    frame: mut<Frame>,
+    page: Source,
+    site: SourceSite,
+    trailing: boolean,
+    docs: boolean,
+): Run<string> | null {
     design();
 }

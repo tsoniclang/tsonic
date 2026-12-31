@@ -21,7 +21,7 @@ import { splitSignal } from "../cleanup/entries.js";
 import { chainStart, inlineInput, writeChain } from "./chain.js";
 import { completes, continues, excludesMiss, unchanged } from "../cleanup/route.js";
 import { depart, proceed } from "../cleanup/entries.js";
-import { Call, type ExpressionKind, FunctionValue, Literal, Read, Wait } from "@core/bodies/expressions";
+import { Call, type ExpressionKind, Literal, Read, Wait } from "@core/bodies/expressions";
 import {
     Absurd,
     Address,
@@ -37,8 +37,9 @@ import {
     Grown,
 } from "../../tree/expression.js";
 import { split } from "../operations/list.js";
+import { writeDeclare } from "./declaration.js";
+import { sourceNotes } from "../routine.js";
 import { deliverUnion } from "../values/union.js";
-import type { ClosureKey } from "@core/storage/key";
 import { rawCall } from "../expressions/expression.js";
 import {
     BindingPattern,
@@ -62,7 +63,6 @@ import {
     Repeat,
     Resume,
     type Statement,
-    Storage,
     Offer as YieldValue,
 } from "../../tree/statement.js";
 import {
@@ -75,7 +75,6 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { Id } from "@base/identity/id";
 import type { Source } from "../frame/source.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
@@ -120,7 +119,7 @@ import { operand, writeExpression, writeKeys, writeUse } from "../expressions/ex
 import { enterRegion } from "../cleanup/input.js";
 import { suspend } from "../suspension/resume.js";
 import { terminalAwait } from "../suspension/terminal.js";
-import { discard, bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
+import { discard, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { divides, extendPlace, replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, producerCursor, request, starts } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -139,8 +138,32 @@ export function writeStatement(frame: mut<Frame>, page: Source, id: StatementRef
     frame.cross(id);
     const inside = divides(page.body.statement(id).kind);
     frame.enterBranch(inside);
+    const first = frame.pendingCount();
     dispatch(frame, page, id);
     frame.leaveBranch(inside);
+    const end = frame.pendingCount();
+    if (first >= end || is<Sequence>(page.body.statement(id).kind)) {
+        return;
+    }
+    const site = page.body.statement(id).site;
+    const group = page.program.comments(site);
+    const start = frame.pendingId(first);
+    if (group.blankBefore) {
+        frame.tree.notes.insert(start, 0, 1);
+    }
+    if (rowCount(group.items) !== 0) {
+        const leading = sourceNotes(frame, page, site, false, false);
+        const trailing = sourceNotes(frame, page, site, true, false);
+        if (leading !== null) {
+            const key = frame.tree.noteLines.add(leading);
+            frame.tree.notes.insert(start, 1, key.position);
+        }
+        if (trailing !== null) {
+            const last = frame.pendingId(end - 1);
+            const key = frame.tree.noteLines.add(trailing);
+            frame.tree.notes.insert(last, 2, key.position);
+        }
+    }
 }
 
 function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
@@ -152,7 +175,10 @@ function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
         return writeEvaluate(frame, page, id, node);
     }
     if (is<Declare<Use>>(node)) {
-        return writeDeclare(frame, page, id, node);
+        if (writeDeclare(frame, page, node)) {
+            point(frame, page, node.complete);
+        }
+        return;
     }
     if (is<Destructure<Use>>(node)) {
         return writeDestructure(frame, page, id, node);
@@ -241,47 +267,6 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
     if (result !== null) {
         discard(frame, result);
     }
-}
-
-function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
-    const initial: borrow<Use | null> = node.initial;
-    if (initial !== null) {
-        const binding = page.body.binding(node.binding);
-        if (binding.storage.directCallOnly) {
-            const source = page.body.expression(initial.expression);
-            const fn: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
-            if (is<FunctionValue<Use>>(fn)) {
-                const target = fn.functionId;
-                if (is<Id<ClosureKey>>(target)) {
-                    frame.bindDirect(node.binding, initial.expression, target);
-                }
-            }
-        }
-    }
-    const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
-    if (given !== null && is<Absurd | Excluded>(frame.tree.expressionAt(given))) {
-        return discard(frame, given);
-    }
-    const value =
-        given === null || initial === null
-            ? null
-            : deliverUnion(frame, page, initial, given, page.body.binding(node.binding).type);
-    const name = frame.name(node.binding);
-    if (frame.tree.bindings.at(name).manual) {
-        const parameter = new Parameter(name, frame.type(page, node.binding));
-        let home = new Storage(parameter, false);
-        home.initial = value;
-        frame.statement(home);
-    } else if (value !== null) {
-        bindValue(frame, page, node.binding, value, true);
-        frame.startValue(node.binding);
-    } else {
-        const parameter = new Parameter(name, frame.type(page, node.binding));
-        let declaration = new Local(parameter);
-        declaration.authored = true;
-        frame.statement(declaration);
-    }
-    point(frame, page, node.complete);
 }
 
 function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, node: Destructure<Use>): void {

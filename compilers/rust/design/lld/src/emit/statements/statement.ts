@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The single recursive dispatcher for selected statements.
+ * Select the initializer storage mode before evaluating the expression. Attach each statement group to the surviving output range in its block.
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
@@ -8,7 +9,6 @@ import { design } from "../../../design.js";
 import type {
     Sequence,
     Evaluate,
-    Declare,
     Destructure,
     PatternCheck,
     Store,
@@ -55,11 +55,6 @@ function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: 
 
 /** [lld] Evaluate the use, keep effects and end a discarded owner at its selected departure. */
 function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: Evaluate<Use>): void {
-    design();
-}
-
-/** [lld] Bind a direct-only capture record even in a producer. Coerce plain items to the declared fn pointer when stored. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
-function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
     design();
 }
 

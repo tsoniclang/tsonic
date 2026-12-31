@@ -901,7 +901,7 @@ export function run(): string {
     assert.equal(diagnostic, null);
     const text = project.files.find(row => row.path === "app/main.rs").text;
     assert.doesNotMatch(text, /Clone::clone\(&item\)/);
-    assert.match(text, /out\.add\(&item, &item\)/);
+    assert.match(text, /let item = s;\s+out\.add\(item, item\)/);
     checkClient(project, 'assert_eq!(library::run()?.as_str(), "aaaazqqa-b");');
 });
 

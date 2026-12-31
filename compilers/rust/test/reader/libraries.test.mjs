@@ -28,11 +28,11 @@ pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
 pub struct Named { pub r#type: i32 }
 pub struct Pair { pub left: i32, pub right: i32 }
 pub struct Held<'a, T: 'a>(&'a T);
-pub struct Token<T>(*const T);
+pub struct Token<T>(std::marker::PhantomData<T>);
 impl<T> Copy for Token<T> {}
 impl<T> Clone for Token<T> { fn clone(&self) -> Self { *self } }
 impl<T> Token<T> {
-    pub fn new(value: T) -> Self { drop(value); Self(std::ptr::null()) }
+    pub fn new(value: T) -> Self { drop(value); Self(std::marker::PhantomData) }
     pub fn snapshot(&self, _salt: u32) -> Self { *self }
     pub fn swap(&mut self, other: Self) -> Token<T> { std::mem::replace(self, other) }
     pub fn independent<U>(&self, value: U) -> U { value }

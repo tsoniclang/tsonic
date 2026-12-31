@@ -1,3 +1,4 @@
+import { localMode } from "../frame/bindings.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
@@ -204,7 +205,7 @@ export function storedView(page: Source, use: Use): boolean {
     }
     if (is<Read>(kind)) {
         const root = kind.root;
-        return is<BindingRef>(root) && page.body.binding(root).mode.read();
+        return is<BindingRef>(root) && localMode(page.layout, page.body.binding(root)).read();
     }
     if (is<Literal | Wait<Use, Suspension>>(kind)) {
         return false;
@@ -352,7 +353,7 @@ export function convertUnion(
                 page.program.implicit(source.type) &&
                 !is<Cloned>(frame.tree.expressionAt(source.value));
             const place = borrowed ? frame.tree.dereference(source.value) : source.value;
-            const value = borrowed ? frame.expression(new Cloned(place)) : place;
+            const value = borrowed && !page.layout.bitwise(source.type) ? frame.expression(new Cloned(place)) : place;
             return pack(frame.tree, forms, target, source.type, value);
         }
         const lent = page.layout.pointer(source.type, readPassing) && !frame.tree.isReference(source.value);
@@ -388,6 +389,20 @@ export function convertUnion(
     ) {
         return frame.expression(new Method(source.value, "unwrap"));
     }
+    const single = optionalPayload(page.program, target);
+    if (
+        source.type.same(target) &&
+        single !== null &&
+        !page.layout.boxes.has(single) &&
+        page.layout.pointer(single, readPassing)
+    ) {
+        if (read && !source.loan) {
+            return frame.expression(new Method(source.value, "as_ref"));
+        }
+        if (!read && source.loan && page.program.implicit(single)) {
+            return frame.expression(new Method(source.value, page.layout.bitwise(single) ? "copied" : "cloned"));
+        }
+    }
     let maps = new IdList<Mapping>();
     let partial = false;
     let origin = source.value;
@@ -407,7 +422,7 @@ export function convertUnion(
         const to = tag(frame.tree, forms, target, arm, read);
         let action = "same";
         if (source.loan && !read && page.layout.pointer(arm, readPassing) && page.program.implicit(arm)) {
-            action = page.layout.boxes.has(arm) ? "rebox" : "clone";
+            action = page.layout.boxes.has(arm) ? "rebox" : page.layout.bitwise(arm) ? "scalar" : "clone";
         } else if (copyArm && !absence(page.program, arm)) {
             action = page.layout.bitwise(arm) && !page.layout.boxes.has(arm) ? "scalar" : "clone";
         } else if (reference && !absence(page.program, arm)) {

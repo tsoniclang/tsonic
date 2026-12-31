@@ -28,14 +28,13 @@ import {
     ThroughLoan,
     TypeTest,
     Wait,
+    type ExpressionKind,
+    type Element as SharedElement,
 } from "@core/bodies/expressions";
-import type { ExpressionKind, Element as SharedElement } from "@core/bodies/expressions";
 import type { Arm } from "@core/bodies/statements";
-import { BindingRef, Point, sameNode, samePoint } from "@core/bodies/structure";
-import type { ExpressionRef } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef, Point, sameNode, samePoint } from "@core/bodies/structure";
 import type { ClosureKey } from "@core/storage/key";
-import { Error, is } from "@platform/core";
-import type { borrow, mut, uint32 } from "@platform/core";
+import { Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { ConstructorBody, Host, Task, nativeSignal, signalCompleted } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
@@ -91,8 +90,7 @@ import { tested } from "./separate.js";
 import { finishUse } from "./use.js";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { callerLoan } from "../frame/source.js";
-import type { Source } from "../frame/source.js";
+import { callerLoan, type Source } from "../frame/source.js";
 import { bound as checkBound, selector } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { captureSlot } from "../types/environment.js";
@@ -117,6 +115,7 @@ import {
     Captured,
     Cloned,
     Excluded,
+    type Expression,
     IfValue,
     Initializer,
     Launch,
@@ -135,7 +134,6 @@ import {
     VariantPath,
     Vector,
 } from "../../tree/expression.js";
-import type { Expression } from "../../tree/expression.js";
 import { Evaluate, Hold } from "../../tree/statement.js";
 import { Arity, ArrowForm } from "../../tree/type.js";
 
@@ -496,7 +494,10 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         page.layout.pointer(inner, readPassing);
     const acquire = node.acquire;
     const saved = node.left.save;
-    let test = copy ? frame.expression(new Method(left, "cloned")) : left;
+    let test =
+        copy && inner !== null
+            ? frame.expression(new Method(left, page.layout.bitwise(inner) ? "copied" : "cloned"))
+            : left;
     if (keep && storedView(page, node.left) !== storedView(page, consumer)) {
         const input = new ArmSource(source, left, storedView(page, node.left), false);
         test = convertUnion(frame, page, input, target, storedView(page, consumer));
@@ -819,8 +820,7 @@ function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: St
     return node.background ? frame.expression(new Launch(task, 0, "detach", null, false)) : task;
 }
 
-// Keep a direct call that borrows its parent's own storage inside the
-// pinned continuation. Its arguments have already been evaluated here.
+// A direct call borrowing parent storage stays inside its pinned continuation.
 export function directFuture(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const selected = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = selected.kind;

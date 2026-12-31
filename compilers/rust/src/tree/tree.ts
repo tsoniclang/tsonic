@@ -79,6 +79,8 @@ export class Tree {
     fields: Rows<string>;
     parents: Rows<string>;
     comments: Rows<string>;
+    notes: PairIndex;
+    noteLines: Rows<Run<string>>;
     private labels: TextIndex;
     reserveLabel(this: mut<Tree>, name: string): void {
         if (this.labels.intern(name) === null) {
@@ -466,6 +468,8 @@ export class Tree {
         this.parents = new Rows<string>();
         this.labels = new TextIndex(0xffff_fff0);
         this.comments = new Rows<string>();
+        this.notes = new PairIndex();
+        this.noteLines = new Rows<Run<string>>();
         this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();
@@ -520,6 +524,10 @@ export class Tree {
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         const run = this.statements.run(statements);
         return new Block(run.first, run.count);
+    }
+
+    statementPosition(block: Block, position: uint32): uint32 {
+        return this.statements.item(new Run<Statement>(block.first, block.count), position).position;
     }
 
     statement(block: Block, position: uint32): Statement {

@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Closed runtime operation expression.
  * Copy snapshots, use whole-chunk slice operations and gather in lane order. Zero extent needs no slice access.
+ * Identify each operation at its own unsafe opening so the safety inventory counts the prefix copy and the single write independently.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

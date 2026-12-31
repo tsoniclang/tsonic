@@ -1,5 +1,7 @@
+import type { Run } from "./run.js";
 /** [lld]
  * Owns: One complete Rust module, native names and expression rows.
+ * Index leading lines, trailing lines and a requested break by emitted statement identity. An absent entry requires no storage.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -52,6 +54,8 @@ export class Tree {
     parents: Rows<string>;
     /** [lld] Original lines with the appropriate Rust line or documentation delimiter. */
     comments: Rows<string>;
+    notes: PairIndex;
+    noteLines: Rows<Run<string>>;
     /** [lld] Record an authored label separately from value identifiers to keep implicit destinations disjoint. */
     reserveLabel(this: mut<Tree>, name: string): void {
         design();
@@ -229,6 +233,10 @@ export class Tree {
     }
 
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
+        design();
+    }
+
+    statementPosition(block: Block, position: uint32): uint32 {
         design();
     }
 

@@ -1,3 +1,4 @@
+import { type PassingMode, readPassing } from "@types/rows/type-rows";
 import { PairIndex } from "@base/identity/pair-index";
 import { RustNames, valueWord } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
@@ -147,6 +148,15 @@ export class Home {
     }
 }
 
+export function localMode(layout: Layout, row: Binding): PassingMode {
+    return row.lendInitial &&
+        row.mode.owned() &&
+        !layout.ends(row.type) &&
+        (layout.pointer(row.type, readPassing) || layout.viewAddress(row.type))
+        ? readPassing
+        : row.mode;
+}
+
 export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, body> {
     return body.binding(id);
 }
@@ -206,7 +216,7 @@ export function homes(
             row.mode.owned() &&
             layout.lifetime(row.type);
         const home = tree.bindings.add(target);
-        if (layout.pointer(row.type, row.mode)) {
+        if (layout.pointer(row.type, localMode(layout, row))) {
             tree.markReference(home);
         }
         appendRow(result, new Home(explicitEnd, optional && member === null && layout.lifetime(row.type)));

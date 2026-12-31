@@ -794,3 +794,48 @@ test("a public style collision identifies both source declarations", () => {
     assert.match(diagnostic.message, /readKey/);
     assert.match(diagnostic.message, /read_key/);
 });
+
+test("the first output of a statement carries its leading comment and authored break", () => {
+    const { project, diagnostic } = emit(`export function measure(n: int32): int32 {
+    const first = n + 2;
+
+    // Count the remaining pairs.
+    const total = first + 3; // one extra row
+
+    return total;
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(
+        code,
+        /let first[^\n]*;\n\n    \/\/ Count the remaining pairs\.\n    let total[^\n]*; \/\/ one extra row\n[ \t]*\n    total/,
+    );
+    runClient(project, "fn main() { assert_eq!(library::measure(37), 42); }");
+});
+
+test("a conditional read of optional record fields lends the selected owner through nested tests", () => {
+    const { project, diagnostic } = emit(`export type Key = { position: uint32 };
+export type Row = { yes: Key | null; no: Key | null };
+export function pick(row: Row, first: boolean, last: boolean): uint32 {
+    const owner = first ? row.no : row.yes;
+    const other = last ? row.no : first ? row.yes : row.no;
+    if (owner === null) return 0;
+    if (other !== null && other.position === owner.position) return 9;
+    return owner.position;
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /let owner(?:: Option<&Key>)? = if /);
+    assert.match(code, /row\.no\.as_ref\(\)/);
+    assert.doesNotMatch(code, /Clone::clone/);
+    runClient(
+        project,
+        `use library::types::{Key, Row};
+fn main() {
+    let row = Row::new(Some(Key::new(7)), None);
+    assert_eq!(library::pick(&row, true, false), 7);
+    assert_eq!(library::pick(&row, true, true), 9);
+    assert_eq!(library::pick(&row, false, false), 0);
+}`,
+    );
+});

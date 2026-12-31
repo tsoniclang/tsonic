@@ -5,6 +5,7 @@
  * When saving a loan, reborrow a changing source. Convert to the saved form at the selected observation.
  * Reserve a lent arm's saved owner outside its choice even when its native end needs no guard.
  * Use.sourceUnchanged lets a final MoveValue supply a call read without taking the source out of an earlier loan.
+ * At a permitted initializer consume all observation events but retain the place instead of making its implicit copy. Honor explicit copies and later deliveries.
  * Excludes: The selection of the place itself.
  */
 

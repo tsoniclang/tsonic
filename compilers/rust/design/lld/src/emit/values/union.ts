@@ -2,6 +2,7 @@
  * Owns: Rust enum tests and widening.
  * Read the type and loan form of the actual operand. A saved conversion supplies its target directly.
  * Match a noncopyable source by reference for an implicit narrowed result. Copy only surviving arms.
+ * Consult the selected Rust local mode when reading a binding. Use as_ref for a plain optional address and copy a bitwise payload without calling Clone.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 

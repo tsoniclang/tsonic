@@ -48,7 +48,7 @@ import {
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
-import { type Home, Origins } from "./bindings.js";
+import { type Home, Origins, localMode } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import { Address, Element, type Expression, Field, Load, Optional, Truth, Variable } from "../../tree/expression.js";
@@ -96,6 +96,7 @@ class FlagWrite implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;
     origins: Origins;
@@ -175,7 +176,7 @@ export class Frame {
     private heldMode(page: Source, name: Id<Binding>): PassingMode | null {
         const index = name.position - this.first;
         const named = name.position >= this.first && index < rowCount(this.storage);
-        return named ? rowAt(page.body.bindings, index).mode : null;
+        return named ? localMode(page.layout, rowAt(page.body.bindings, index)) : null;
     }
     // Whether the checked program holds a shared loan at this name.
     lentRead(page: Source, name: Id<Binding>): boolean {
@@ -230,7 +231,7 @@ export class Frame {
         }
         const binding = page.body.binding(id);
         const forms = new Forms(page.program, page.layout);
-        const type = contentType(this.tree, forms, binding.type, binding.mode, false);
+        const type = contentType(this.tree, forms, binding.type, localMode(page.layout, binding), false);
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
@@ -238,6 +239,7 @@ export class Frame {
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.initialRead = null;
         this.suggestion = null;
         this.origins = new Origins();
         this.first = tree.bindings.count() - rowCount(storage);
@@ -438,6 +440,13 @@ export class Frame {
         }
         this.cross(at);
         return staged;
+    }
+
+    pendingCount(): uint32 {
+        return this.pending.count();
+    }
+    pendingId(position: uint32): uint32 {
+        return this.pending.at(position).position;
     }
 
     statement(this: mut<Frame>, value: owned<Statement>): void {

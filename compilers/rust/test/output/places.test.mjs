@@ -421,7 +421,7 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /\b\w+\.compare_exchange\(\w+, \w+\) != 1/);
+    assert.match(body, /let (\w+) = digit\(&log, 1i32\);\s+if \w+\.compare_exchange\(\1, digit\(&log, 2i32\)\) != 1/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 

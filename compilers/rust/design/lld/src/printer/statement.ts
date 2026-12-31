@@ -3,6 +3,8 @@
  * Print one present home as a borrowed Some pattern and multiple homes as an ordered tuple of borrowed patterns. Leave the unrefined branch outside their scope.
  * Print every sequence advance variant through the same import owner.
  * Owns: Rust statements and typed transfers to enclosing labels.
+ * Print one gap between surviving statements when requested, before leading comments. Keep trailing comments after the last output of their source statement.
+ * A range may absorb its initializer only when neither a trailing note nor a leading note on the loop would be lost.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
