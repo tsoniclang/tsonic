@@ -35,7 +35,7 @@ export const frontend: Rules = {
         ["signatures/contracts/contracts.ts"],
         ["signatures/contracts/applications.ts"],
         ["signatures/contracts/completed.ts"],
-        ["signatures/headers/actuals.ts"],
+        ["signatures/contracts/actuals.ts"],
     ],
     positions: new Map([
         ["NumericDomain", "names/declarations/standard.ts"],

@@ -5,7 +5,7 @@ import type { Span } from "../../source/span.js";
 import type { Environment } from "../../types/rows/environments.js";
 import { noArguments, type TypeId, type TypeList, type TypeRange } from "../../types/rows/type-rows.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Actuals } from "./actuals.js";
+import { Actuals } from "../contracts/actuals.js";
 import { AppliedOperation, appliedRules } from "./applied.js";
 import type { Headers } from "../contracts/completed.js";
 import { CallableHeader } from "../types/publication.js";

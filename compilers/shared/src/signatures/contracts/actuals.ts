@@ -1,5 +1,5 @@
 import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
-import type { Headers } from "../contracts/completed.js";
+import type { Headers } from "./completed.js";
 import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { noArguments, StaticCalculation, SelectedCall, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";

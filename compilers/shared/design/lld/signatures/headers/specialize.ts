@@ -6,7 +6,7 @@
  * origin requirements hold.
  */
 
-import type { Actuals } from "./actuals.js";
+import type { Actuals } from "../contracts/actuals.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";

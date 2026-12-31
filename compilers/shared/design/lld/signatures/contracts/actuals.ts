@@ -10,7 +10,7 @@ import { design } from "../../design.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { Headers } from "../contracts/completed.js";
+import type { Headers } from "./completed.js";
 import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { CheckApplication, Request, Environment } from "../../types/rows/environments.js";

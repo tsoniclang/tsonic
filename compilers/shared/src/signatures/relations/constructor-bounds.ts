@@ -40,7 +40,7 @@ import {
     type TypeRange,
     Variable,
 } from "../../types/rows/type-rows.js";
-import { Actuals } from "../headers/actuals.js";
+import { Actuals } from "../contracts/actuals.js";
 import { Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";

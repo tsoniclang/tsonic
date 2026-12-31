@@ -272,7 +272,7 @@ test("type vocabulary positions follow the standard domains, libraries and built
 
 test("signature dependencies run from validation through collection to formation", () => {
     for (const [source, dependency] of [
-        ["headers/actuals", "contracts/completed"],
+        ["contracts/actuals", "contracts/completed"],
         ["contracts/completed", "contracts/applications"],
         ["contracts/applications", "contracts/contracts"],
         ["contracts/contracts", "types/annotations"],
