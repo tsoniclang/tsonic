@@ -161,7 +161,8 @@ function structType(link: mut<Link>, type: TypeId): Id<Type> {
         return specialized(link, null, type);
     }
     const binding = link.struct(type);
-    return withOrigins(link, binding, type);
+    let inputs = new IdList<Type>();
+    return withOrigins(link, binding, type, inputs);
 }
 
 function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
@@ -175,8 +176,21 @@ function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<T
         const declared = source === null ? null : link.program.types.argument(source, i);
         inputs.append(declaredType(link, declared, actual));
     }
-    const run = link.tree.types.run(inputs);
-    return link.tree.types.add(new Type(binding, run));
+    return withOrigins(link, binding, type, inputs);
+}
+
+export function receiverType(link: mut<Link>, type: TypeId): Id<Type> {
+    const variables = link.variables;
+    if (variables === null) {
+        return valueType(link, type);
+    }
+    const binding = link.struct(type);
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < variables.count; i += 1) {
+        const variable = link.tree.bindings.item(variables, i);
+        inputs.append(link.plain(new VariableName(variable, true)));
+    }
+    return withOrigins(link, binding, type, inputs);
 }
 
 // Follow declaration positions. A fixed type may coincide with the first
@@ -266,8 +280,7 @@ export function declaredInput(
 }
 
 // §32.3.1. Generated wrappers have the same parameters as the payload.
-function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId): Id<Type> {
-    let inputs = new IdList<Type>();
+function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId, inputs: mut<IdList<Type>>): Id<Type> {
     if (readsLoans(link, type)) {
         const reads = origin(link, false);
         inputs.append(reads);

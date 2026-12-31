@@ -123,7 +123,7 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
         code.text.out.text("def ");
         code.name(item.binding);
         const mark = code.text.names.enter();
-        code.variables(item.variables);
+        code.variables(item.variables, null);
         code.routine(item.routine, null, null, item.binding);
         code.text.names.leave(mark);
     } else if (is<AliasItem>(item)) {

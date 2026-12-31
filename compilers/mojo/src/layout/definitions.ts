@@ -91,8 +91,6 @@ function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type
     if (
         !ownStruct(program, type) ||
         program.packed(type) !== null ||
-        layout.reads(type) ||
-        layout.changes(type) ||
         layout.selected.facts.names.alias(type) !== null
     ) {
         return 0;
@@ -108,6 +106,8 @@ function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type
         }
     }
     let key = step(index, 0, program.implicit(type) || layout.bits.has(type) ? 1 : 2);
+    key = step(index, key, layout.reads(type) ? 1 : 2);
+    key = step(index, key, layout.changes(type) ? 1 : 2);
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
         const part = argument(program, layout, program.types.argument(type, i));
         if (part === 0) {
@@ -145,7 +145,11 @@ function routineKey(
         for (let i: uint32 = 0; i < template.expressions.count(); i += 1) {
             const ref = new ExpressionRef(body.owner, i);
             const row = body.expression(ref);
-            if (row.reachable && !nativePath(program, layout, template.expressions.at(i), row.type)) {
+            if (
+                row.reachable &&
+                (source.requirement(id, ref) !== null ||
+                    !nativePath(program, layout, template.expressions.at(i), row.type))
+            ) {
                 return 0;
             }
         }

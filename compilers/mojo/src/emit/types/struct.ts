@@ -53,7 +53,7 @@ import {
     readsLoans,
     separatePart,
     separateParts,
-    valueType,
+    receiverType,
     whichType,
 } from "./typing.js";
 
@@ -111,7 +111,7 @@ function object(link: mut<Link>, type: TypeId): ExpressionId {
     if (!readsLoans(link, type) && !changesLoans(link, type)) {
         return self;
     }
-    const form = valueType(link, type);
+    const form = receiverType(link, type);
     return applied(link, runtimePlaceas, form, self);
 }
 
@@ -156,7 +156,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
 function making(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, type: TypeId): Method {
     const routine = writeBody(link, program, layout.selected, layout.bodies.instance(id), new Host());
     const loans = readsLoans(link, type) || changesLoans(link, type);
-    const self: Id<Type> | null = loans ? valueType(link, type) : null;
+    const self: Id<Type> | null = loans ? receiverType(link, type) : null;
     const initialized = emptyReference(link, type) ? withIdentity(link, routine) : routine;
     return new Method("__init__", conventionMake, self, initialized);
 }
@@ -170,7 +170,7 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     let statements = new IdList<Statement>();
     const count = fieldRun(link.program, type).count;
     const loans = readsLoans(link, type) || changesLoans(link, type);
-    const self: Id<Type> | null = loans ? valueType(link, type) : null;
+    const self: Id<Type> | null = loans ? receiverType(link, type) : null;
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
         const form = declaredContent(link, field.declared, field.type, field.content);

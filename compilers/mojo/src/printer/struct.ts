@@ -9,27 +9,26 @@ function parameter(text: mut<TypePrinter>, origin: OriginName): void {
     text.intrinsic(origin.bound);
 }
 
-// The head of a struct after its name: `[r: ImmOrigin](Movable, Copyable):`. A planned release has its error as the first line.
-export function structHead(text: mut<TypePrinter>, form: StructForm): void {
-    if (form.readOrigins !== 0 || form.changes) {
-        text.out.text("[");
-        if (form.readOrigins !== 0) {
-            parameter(text, originRead);
-        }
-        if (form.readOrigins !== 0 && form.changes) {
-            text.out.text(", ");
-        }
-        if (form.changes) {
-            parameter(text, originChange);
-        }
-        for (let i: uint32 = 1; i < form.readOrigins; i += 1) {
-            text.out.text(", ");
-            parameter(text, readOrigin(i));
-            text.out.text(" = ");
-            text.out.text(originRead.name);
-        }
-        text.out.text("]");
+export function originParameters(text: mut<TypePrinter>, form: StructForm): void {
+    if (form.readOrigins !== 0) {
+        parameter(text, originRead);
     }
+    if (form.readOrigins !== 0 && form.changes) {
+        text.out.text(", ");
+    }
+    if (form.changes) {
+        parameter(text, originChange);
+    }
+    for (let i: uint32 = 1; i < form.readOrigins; i += 1) {
+        text.out.text(", ");
+        parameter(text, readOrigin(i));
+        text.out.text(" = ");
+        text.out.text(originRead.name);
+    }
+}
+
+// A planned release has its error as the first line.
+export function structHead(text: mut<TypePrinter>, form: StructForm): void {
     text.out.text("(");
     const end = form.end;
     const planned = end === null ? null : end.trait;

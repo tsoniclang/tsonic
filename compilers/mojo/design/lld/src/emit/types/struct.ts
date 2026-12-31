@@ -1,3 +1,4 @@
+/** [lld] For a receiver with wildcard origins on an initializer or a conversion of self, keep the current struct variables and substitute only the origins. */
 /** [lld] Print parameterized fields at their declared positions. Enter the owner parameter scope before fields and leave it after the last method. */
 /** [lld]
  * Owns: Type declarations, consuming methods and requested structural initializers.

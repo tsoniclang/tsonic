@@ -23,7 +23,7 @@ import {
     Unary,
 } from "../tree/expression.js";
 import { Intrinsic } from "../tree/intrinsic.js";
-import type { Method, StructItem } from "../tree/item.js";
+import type { Method, StructForm, StructItem } from "../tree/item.js";
 import { AbsentLiteral, FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../tree/literal.js";
 import { accessStrength, choiceStrength, orStrength } from "../tree/precedence.js";
 import { decimal } from "../platform/format.js";
@@ -49,7 +49,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
-import { structHead } from "./struct.js";
+import { originParameters, structHead } from "./struct.js";
 import { TypePrinter } from "./types.js";
 import { identifier, quote, conventionWord } from "./words.js";
 
@@ -68,26 +68,35 @@ export class Code {
         this.wrapped = new Uint32Vector(0xffff_ffff);
     }
 
-    variables(this: mut<Code>, run: Run<Binding> | null): void {
-        if (run === null) {
+    variables(this: mut<Code>, run: Run<Binding> | null, form: StructForm | null): void {
+        const parameters = form !== null && (form.readOrigins !== 0 || form.changes);
+        if ((run === null || run.count === 0) && !parameters) {
             return;
         }
         this.text.out.text("[");
-        for (let i: uint32 = 0; i < run.count; i += 1) {
-            if (i !== 0) {
+        if (run !== null) {
+            for (let i: uint32 = 0; i < run.count; i += 1) {
+                if (i !== 0) {
+                    this.text.out.text(", ");
+                }
+                const id = this.tree.bindings.item(run, i);
+                this.declare(id);
+                this.name(id);
+                this.text.out.text(": ");
+                const constraint = this.tree.bindings.at(id).constraint;
+                if (constraint === null) {
+                    throw new Error("Missing type parameter constraint");
+                }
+                this.text.intrinsic(constraint);
+                this.text.out.text(" & ");
+                this.text.intrinsic("Deinitable");
+            }
+        }
+        if (form !== null && parameters) {
+            if (run !== null && run.count !== 0) {
                 this.text.out.text(", ");
             }
-            const id = this.tree.bindings.item(run, i);
-            this.declare(id);
-            this.name(id);
-            this.text.out.text(": ");
-            const constraint = this.tree.bindings.at(id).constraint;
-            if (constraint === null) {
-                throw new Error("Missing type parameter constraint");
-            }
-            this.text.intrinsic(constraint);
-            this.text.out.text(" & ");
-            this.text.intrinsic("Deinitable");
+            originParameters(this.text, form);
         }
         this.text.out.text("]");
     }
@@ -377,7 +386,7 @@ export class Code {
         }
         this.text.out.text("struct ");
         this.name(item.binding);
-        this.variables(item.variables);
+        this.variables(item.variables, item.form);
         structHead(this.text, item.form);
         this.text.out.after(this.tree.declarations.at(item.binding, true));
         this.text.out.depth += 1;

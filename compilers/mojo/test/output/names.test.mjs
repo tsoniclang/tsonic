@@ -259,3 +259,34 @@ test("a simple owned optional choice preserves the selected call without an inte
     assert.match(code, /return None if absent else events\.next\(\)/);
     assert.equal(runOutput(files, "optional-choice"), "");
 });
+
+test("a generic struct with a loan keeps its origin after the type variables", () => {
+    const source = `
+        import { Copy } from "lang:capabilities";
+        class Key<T> implements Copy {
+            readonly index: uint32;
+            constructor(index: uint32) { this.index = index; }
+        }
+        class Table {
+            readonly offset: uint32;
+            constructor(offset: uint32) { this.offset = offset; }
+        }
+        class Entry<T> {
+            private readonly table: borrow<Table, table>;
+            readonly key: Key<T>;
+            constructor(table: Table, key: Key<T>) { this.table = table; this.key = key; }
+            position(): uint32 { return this.table.offset + this.key.index; }
+        }
+        export function main(): void {
+            const table = new Table(4);
+            const left = new Entry<boolean>(table, new Key<boolean>(9));
+            const right = new Entry<int32>(table, new Key<int32>(12));
+            if (left.position() !== 13 || right.position() !== 16) throw new Error("entries");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /struct Entry\[Element: .*, origin_r: ImmOrigin\]/);
+    assert.match(code, /out self: Entry\[Self\.Element, ImmUnsafeAnyOrigin\]/);
+    assert.equal(runOutput(files, "generic-loan"), "");
+});

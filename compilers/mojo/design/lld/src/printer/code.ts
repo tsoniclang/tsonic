@@ -1,3 +1,4 @@
+/** [lld] Use one parameter list for a declaration. Print any varying types in order, then any required origins, then defaulted origins. A free routine has no struct origins. */
 /** [lld] Plan only the locals and destructuring elements that will be named. An unused initializer still evaluates in order as a discard and occupies no word in the scope. */
 /** [lld] The shared families are free of end obligations. Bind that fact as Deinitable alongside the native move or copy requirement so a list of elements has a destructor. */
 import type { Run } from "../tree/run.js";
@@ -10,7 +11,7 @@ import { Id } from "@base/identity/id";
 import { type mut, type uint32 } from "@platform/core";
 import type { Binding } from "../tree/binding.js";
 import { type Expression } from "../tree/expression.js";
-import type { Method, StructItem } from "../tree/item.js";
+import type { Method, StructForm, StructItem } from "../tree/item.js";
 import { type Deprecation, Routine } from "../tree/routine.js";
 import { Capturing } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -24,7 +25,7 @@ export class Code {
         design();
     }
 
-    variables(this: mut<Code>, run: Run<Binding> | null): void {
+    variables(this: mut<Code>, run: Run<Binding> | null, form: StructForm | null): void {
         design();
     }
     declare(this: mut<Code>, binding: Id<Binding>): void {

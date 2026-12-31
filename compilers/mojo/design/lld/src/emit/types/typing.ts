@@ -71,6 +71,11 @@ export function changesLoans(link: Link, type: TypeId): boolean {
     design();
 }
 
+/** [lld] The receiver of the declaring struct with wildcard origins. Inside a shared struct, supply each variable as Self's parameter. Do not cache an open type under a closed identity. */
+export function receiverType(link: mut<Link>, type: TypeId): Id<Type> {
+    design();
+}
+
 /** [lld] Append NativeOrigins after the native class arguments. Use the enclosing
  * origin in a field and the ordinary origin for a local value.
  */
