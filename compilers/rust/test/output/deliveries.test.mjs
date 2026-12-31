@@ -133,7 +133,7 @@ export function main(): void {
     const text = "aa";
     if (text.replaceAll(new RegExp("a"), m => "b") !== "bb") throw new Error("pattern");
 }`);
-    assert.match(code, /\breplaceAll\w*\(/);
+    assert.match(code, /\breplace_all\w*\(/);
     run(project);
 });
 
@@ -219,7 +219,7 @@ export function main(): void {
     const choose = true;
     if (text.replaceAll(new RegExp("a"), m => choose ? "b" : "c") !== "bb") throw new Error("callback");
 }`);
-    assert.match(code, /\breplaceAll\w*\(/);
+    assert.match(code, /\breplace_all\w*\(/);
     assert.match(code, /\.call\(/);
     assert.doesNotMatch(code, /by\.environment\(\)/);
     run(project);

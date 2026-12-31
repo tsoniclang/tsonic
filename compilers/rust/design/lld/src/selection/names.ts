@@ -112,7 +112,7 @@ export class RustNames {
     }
 
     /** [lld] Take the exact word if it is free. The caller tries alternatives before numbering. */
-    /** [lld] Keep one spelling per source declaration in its scope. Preserve shadowing. Give changed spellings a word if an unchanged spelling is already reserved. */
+    /** [lld] Reuse a local spelling within its lexical scope for shadowing and repeated field selection. Never use this cache for different closed routines. Give changed spellings a word if an unchanged spelling is already reserved. */
     styled(this: mut<RustNames>, scope: string, source: string, proposed: string, suffix: string): string {
         design();
     }

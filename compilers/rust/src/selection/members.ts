@@ -325,10 +325,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const short = spelling(instance, form);
         const stem =
             plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
-        reserve(words, module, home, stem);
-        if (home !== null && valueWord(stem, modules.styleNames) === "clone") {
-            words.occupy(home, "clone");
-        }
+        reserve(words, module, home, valueWord(stem, modules.styleNames));
     }
     for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
         const row = rowAt(selection.facts.demand, i);
@@ -353,12 +350,7 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const short = spelling(instance, form);
         const stem =
             plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
-        const name = words.styled(
-            scope,
-            stem,
-            valueWord(stem, modules.styleNames),
-            modules.styleNames ? "_function" : "Function",
-        );
+        const name = words.claim(scope, valueWord(stem, modules.styleNames));
         names.add(id, new RoutineName(module, functionName(id), home, name, method));
     }
     const constants = constantNames(program, selection, modules, words);

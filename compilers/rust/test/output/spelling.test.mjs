@@ -35,7 +35,11 @@ test("Rust reserved words remain distinct as exports and as fields of one type",
     // The constructor follows RecordLayout (part 2 §3). Exercise a different source order.
     const values = words.toSorted().map(k => words.indexOf(k) + 1);
     const aliases = words.map((k, i) => `function f${i}(x: Keys): int32 { return x.${k}; } export { f${i} as ${k} };`);
-    const { project, diagnostic } = emit("export type Keys = {" + fields + "};\n" + aliases.join("\n"));
+    const source = "export type Keys = {" + fields + "};\n" + aliases.join("\n");
+    const collision = emit(source).diagnostic;
+    assert.equal(collision.code, "RUST_LINK");
+    assert.match(collision.message, /self and Self/);
+    const { project, diagnostic } = emit(source, false, false, [], false);
     assert.equal(diagnostic, null);
     const calls = words.map(
         (k, i) => `
@@ -82,8 +86,8 @@ export function read${t}(x: ${t}): int32 | null { return x.n; }`,
     assert.equal(diagnostic, null);
     const calls = types.map(
         t => `
-        let item: library::types::${t} = library::make${t}(&vec![7]).unwrap();
-        assert_eq!(library::read${t}(&item), Some(7));`,
+        let item: library::types::${t} = library::make_${t.toLowerCase()}(&vec![7]).unwrap();
+        assert_eq!(library::read_${t.toLowerCase()}(&item), Some(7));`,
     );
     runClient(project, `fn main() { ${calls.join("\n")} }`);
 });
@@ -183,9 +187,9 @@ export function large(): uint64 { return 18446744073709551615; }`);
         project,
         `fn main() {
         assert_eq!(library::fraction().to_bits(), 1.5f64.to_bits());
-        assert_eq!(library::roundSingle().to_bits(), 0.1f32.to_bits());
+        assert_eq!(library::round_single().to_bits(), 0.1f32.to_bits());
         assert_eq!(library::subnormal().to_bits(), 1);
-        assert_eq!(library::smallestSingle().to_bits(), 1);
+        assert_eq!(library::smallest_single().to_bits(), 1);
         assert_eq!(library::largest().to_bits(), f64::MAX.to_bits());
         assert_eq!(library::negative().to_bits(), 1u64 << 63);
         assert_eq!(library::tie().to_bits(), 1000000000000000.25_f64.to_bits());
@@ -312,8 +316,8 @@ test("source inputs and locals keep spelling across a Rust keyword and a write",
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /firstValue: i32/);
-    assert.match(code, /let mut r#match = firstValue;/);
+    assert.match(code, /first_value: i32/);
+    assert.match(code, /let mut r#match = first_value;/);
     assert.match(code, /\bbump\(&mut r#match\)/);
 });
 
@@ -773,7 +777,7 @@ test("Rust styles the consumer alias, paths, entry and named static together unl
         assert.ok(main && file, JSON.stringify(project.manifest.files));
         assert.ok(main.text.includes(styled ? "read_data as read_value" : "readData as readValue"), main.text);
         assert.ok(file.text.includes(styled ? "static SETTINGS_NAME:" : "static settingsName:"), file.text);
-        runClient(project, `fn main() { assert_eq!(library::${name}(), 42); }`);
+        runClient(project, `fn main() { assert_eq!(library::${name}().unwrap(), 42); }`);
     }
 });
 

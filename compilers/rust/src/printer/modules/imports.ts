@@ -3,7 +3,7 @@ import { type borrow, type mut, type uint32, Error } from "@platform/core";
 import { type List, appendRow, createList, editRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { type TextPieces, appendText, createText, finishText } from "@platform/unicode";
-import { concat } from "../platform/format.js";
+import { concat } from "../../platform/format.js";
 
 export interface ImportNames {
     scope(prefix: string): boolean;

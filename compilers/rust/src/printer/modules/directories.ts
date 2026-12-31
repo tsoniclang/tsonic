@@ -3,10 +3,10 @@ import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@pla
 import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Module } from "../tree/item.js";
-import type { Tree } from "../tree/tree.js";
-import { quote } from "./words.js";
-import type { Writer } from "./writer.js";
+import { Module } from "../../tree/item.js";
+import type { Tree } from "../../tree/tree.js";
+import { quote } from "../words.js";
+import type { Writer } from "../writer.js";
 
 class Branch {
     readonly name: string;

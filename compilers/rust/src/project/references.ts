@@ -11,7 +11,7 @@ import { kindInterface, kindRecord } from "@types/domains/domains";
 import type { Selected } from "../selection/exports.js";
 import type { OutputModules } from "../selection/modules.js";
 import type { Layout } from "../layout/layout.js";
-import type { ImportNames } from "../printer/imports.js";
+import type { ImportNames } from "../printer/modules/imports.js";
 import { constantWord, externalName, publicIdentifier, typeWord, valueWord } from "../selection/names.js";
 import { routinePath } from "../selection/members.js";
 import { tagged } from "../layout/union.js";

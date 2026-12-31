@@ -1,6 +1,6 @@
 import { createList, type List } from "@platform/list";
 import type { Authored } from "./files.js";
-import { Parts } from "./imports.js";
+import { Parts } from "./modules/imports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import type { Tree } from "../tree/tree.js";

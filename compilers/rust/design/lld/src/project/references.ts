@@ -7,7 +7,7 @@ import type { Program } from "@program/rows/program";
 import type { Selected } from "../selection/exports.js";
 import type { OutputModules } from "../selection/modules.js";
 import type { Layout } from "../layout/layout.js";
-import type { ImportNames } from "../printer/imports.js";
+import type { ImportNames } from "../printer/modules/imports.js";
 
 /** [lld] Index each emitted declaration by its qualified path once. Resolve an import for the requesting module, using the declared origin or closed type. Keep support paths outside this index. */
 export class References implements ImportNames {

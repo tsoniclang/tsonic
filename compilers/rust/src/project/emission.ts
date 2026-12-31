@@ -32,7 +32,7 @@ import {
     printThreads,
     requiresBoundary,
     unicodeModule,
-} from "../printer/module.js";
+} from "../printer/modules/module.js";
 import type { Selection } from "@program/targets/control/select";
 import { type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
@@ -44,7 +44,7 @@ import { Tree } from "../tree/tree.js";
 import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
-import { RustNames, qualified, validModulePrefix, valueWord, publicIdentifier } from "../selection/names.js";
+import { RustNames, qualified, validModulePrefix, valueWord } from "../selection/names.js";
 import { itemNames } from "../selection/members.js";
 
 export class RustProject {
@@ -317,7 +317,7 @@ function entryNames(program: Program, entries: List<Entry>, styleNames: boolean)
             const pair = concat(rowAt(roots, key), concat(" and ", source));
             return new Refusal("RUST_LINK", concat("Conflicting Rust public module paths for ", pair), null);
         }
-        const declaration = declarations.intern(concat(path, publicIdentifier(valueWord(entry.name, styleNames))));
+        const declaration = declarations.intern(concat(path, valueWord(entry.name, styleNames)));
         if (declaration === null) {
             return new Refusal("RUST_LINK", "Rust public declaration limit", null);
         }

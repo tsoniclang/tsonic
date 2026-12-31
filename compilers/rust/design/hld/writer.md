@@ -703,4 +703,4 @@ the crate attributes and adjust reported declaration lines accordingly.
 This choice affects references in the file only. Keep export paths,
 provider keys, manifest spellings, usage and native embedding identities
 unchanged. Never search completed Rust for identifiers. See the
-[file planner](../lld/src/printer/imports.ts) and [module writer](../lld/src/printer/module.ts).
+[file planner](../lld/src/printer/modules/imports.ts) and [module writer](../lld/src/printer/modules/module.ts).

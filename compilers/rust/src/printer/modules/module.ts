@@ -1,22 +1,21 @@
 import { Routines } from "./routines.js";
 import { directories } from "./directories.js";
 import { Id } from "@base/identity/id";
-import type { Binding } from "../tree/binding.js";
+import type { Binding } from "../../tree/binding.js";
 import { Parts, type ImportNames } from "./imports.js";
-import { Authored, RustFile, RustVariant } from "./files.js";
+import { Authored, RustFile, RustVariant } from "../files.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { arrowType, generics, printType, published, renderType } from "./types.js";
-import { queues } from "./release/work.js";
-import { driverModule } from "./driver.js";
-import { binding } from "./names.js";
+import { arrowType, generics, printType, published, renderType } from "../types.js";
+import { queues } from "../release/work.js";
+import { driverModule } from "../driver.js";
+import { binding } from "../names.js";
 import { TextIndex } from "@base/text/text-index";
 import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
-import { concat, decimal } from "../platform/format.js";
-import { enumeration } from "./enum.js";
-import { attributes } from "./attributes.js";
-import { quote } from "./words.js";
-import { expression } from "./code.js";
+import { concat, decimal } from "../../platform/format.js";
+import { enumeration } from "../enum.js";
+import { quote } from "../words.js";
+import { expression } from "../code.js";
 import {
     Arrow,
     type Boundary,
@@ -32,13 +31,13 @@ import {
     Struct,
     ThreadImplementation,
     Trait,
-} from "../tree/item.js";
-import { Routine } from "../tree/routine.js";
-import type { Tree } from "../tree/tree.js";
-import { sliceView, structure, threadImplementation, trait } from "./struct.js";
-import { Statements, block } from "./statement.js";
-import { NestedBlocks, Writer } from "./writer.js";
-import type { Type } from "../tree/type.js";
+} from "../../tree/item.js";
+import { Routine } from "../../tree/routine.js";
+import type { Tree } from "../../tree/tree.js";
+import { sliceView, structure, threadImplementation, trait } from "../struct.js";
+import { Statements } from "../statement.js";
+import { NestedBlocks, Writer } from "../writer.js";
+import type { Type } from "../../tree/type.js";
 
 function start(out: mut<Writer>, item: Start): void {
     out.text("fn main() -> ");

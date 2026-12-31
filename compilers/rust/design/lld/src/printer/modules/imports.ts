@@ -10,7 +10,7 @@
  * output line before locating declarations.
  */
 
-import { design } from "../../design.js";
+import { design } from "../../../design.js";
 import type { mut, uint32 } from "@platform/core";
 
 export interface ImportNames {

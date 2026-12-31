@@ -583,8 +583,8 @@ test("positions of two texts compare through the check of their owner", () => {
     assert.equal(diagnostic, null);
     checkClient(
         project,
-        `assert!(library::atStart(&Text::from("aλ"), &Text::from("aλ"))?);
-        assert!(library::atStart(&Text::from("a"), &Text::from("b")).is_err());`,
+        `assert!(library::at_start(&Text::from("aλ"), &Text::from("aλ"))?);
+        assert!(library::at_start(&Text::from("a"), &Text::from("b")).is_err());`,
     );
 });
 

@@ -2,16 +2,16 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt } from "@platform/list";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { TextIndex } from "@base/text/text-index";
-import { concat, decimal } from "../platform/format.js";
-import type { Block } from "../tree/block.js";
-import type { Type } from "../tree/type.js";
-import type { Tree } from "../tree/tree.js";
-import { Routine } from "../tree/routine.js";
-import { attributes, comments, exportName } from "./attributes.js";
-import { binding, lifetimeArguments, lifetimeName } from "./names.js";
-import { generics, parameter, printType } from "./types.js";
-import { block, routineBlock, sequence } from "./statement.js";
-import type { Writer } from "./writer.js";
+import { concat, decimal } from "../../platform/format.js";
+import type { Block } from "../../tree/block.js";
+import type { Type } from "../../tree/type.js";
+import type { Tree } from "../../tree/tree.js";
+import { Routine } from "../../tree/routine.js";
+import { attributes, comments, exportName } from "../attributes.js";
+import { binding, lifetimeArguments, lifetimeName } from "../names.js";
+import { generics, parameter, printType } from "../types.js";
+import { block, routineBlock, sequence } from "../statement.js";
+import type { Writer } from "../writer.js";
 
 export class Routines {
     private following: Uint32Vector;

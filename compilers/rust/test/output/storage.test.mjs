@@ -141,7 +141,7 @@ test("recursive constant arms allocate the same blocks as runtime values", () =>
         export function first(): boolean { return head === null; }
     `);
     assert.equal(diagnostic, null);
-    const source = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const source = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(source, /LazyLock/);
     assert.match(source, /Some\(Block::new\(/);
 });
@@ -412,7 +412,7 @@ function make(): (string | null)[8] {
 const words = comptime(make());
 export function run(i: uint32): string { return words[i] ?? "empty"; }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(text, /ManuallyDrop::new\(replace\(&mut array\[3\],[\s\S]*array\[7\]/);
     assert.doesNotMatch(text, /LazyLock/);
 });

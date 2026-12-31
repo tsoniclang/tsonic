@@ -1,4 +1,4 @@
-import type { StaticValue } from "../tree/item.js";
+import type { StaticValue } from "../../tree/item.js";
 /** [lld]
  * Owns: The use lines and the order of the items.
  * One inline module per directory. Reference each physical file from its
@@ -6,13 +6,13 @@ import type { StaticValue } from "../tree/item.js";
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
-import { design } from "../../design.js";
+import { design } from "../../../design.js";
 import type { Parts, ImportNames } from "./imports.js";
 import type { owned } from "@platform/core";
 import type { List } from "@platform/list";
-import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
-import { Authored, RustFile, RustVariant } from "./files.js";
-import type { Tree } from "../tree/tree.js";
+import type { NativeAlias, Struct, Trait, SliceView } from "../../tree/item.js";
+import { Authored, RustFile, RustVariant } from "../files.js";
+import type { Tree } from "../../tree/tree.js";
 
 /** [lld] Retain only the header, metadata and typed fragments until the appended definitions are known. */
 export class Draft {

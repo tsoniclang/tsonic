@@ -88,7 +88,7 @@ fn main() -> std::process::ExitCode {
         assert_eq!(*output.get_grams(), 41);
         let sink: Box<dyn Sink> = Box::new(Value(42));
         assert_eq!(library::consume(Owned::new(sink, |s| s.end()))?, 42);
-        let _: fn(&library::types::Box) -> i32 = library::boxValue;
+        let _: fn(&library::types::Box) -> i32 = library::box_value;
         Ok(())
     })
 }
@@ -120,8 +120,8 @@ export function match(): int32 {return 1;}`;
     }
     assert.equal(original.match[0], "r#match");
     assert.match(original.grams[1], /::types::Weight$/);
-    assert.match(original.width[1], /::types::Record_width$/);
-    assert.match(original.small[1], /::types::Parcel_int32$/);
+    assert.match(original.width[1], /::types::RecordWidth$/);
+    assert.match(original.small[1], /::types::ParcelInt32$/);
     assert.notEqual(original.small[1], original.large[1]);
     const parameter = name => "library::types::" + original[name][1].split("::types::")[1];
     const client = `
@@ -584,7 +584,7 @@ export function closeWork(w: owned<Work>): void { move(w).end(); }`);
 fn ignores_result() { library::make(); }
 fn main() {
     let _ = ignores_result as fn();
-    library::closeWork(library::make());
+    library::close_work(library::make());
 }`,
     );
 });

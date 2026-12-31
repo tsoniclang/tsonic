@@ -12,7 +12,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       emit/
         attributes.ts           Attach attributes to closed items and check C signatures.
         body.ts                 One visit to the closed body in its selected execution domain.
-        module.ts               One Rust module for the selected layout and body identities.
         routine.ts              Rust signatures, execution form and completion of one native item.
         adapters/
           callback.ts             Ordinary native callback, with the selected Fn bound.
@@ -103,7 +102,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.ts               Scope of a borrowed place and the patterns that reach below an arm of a union.
         attributes.ts           Print validated Rust attributes and escaped text.
         condition.ts            Native choices and coalescing expressions.
-        directories.ts          Inline module declarations and relative source paths.
         code.ts                 Expressions and functions.
         driver.ts               Entry and driver calls with explicit executor arguments.
         enum.ts                 Enums, their loans and the functions for their arms.
@@ -113,9 +111,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         machine.ts              Print the closed operations of part 10 with the expression printer.
         module.ts               The use lines and the order of the items.
         names.ts                Names of bindings, lifetimes, global values and variant patterns.
-        routines.ts             Methods by owner and lifetime signature, functions and their free adapters.
         numbers.ts              Numeric literals.
-        imports.ts              Rust item paths, scope conflicts and use declarations.
         parts.ts                Binding patterns for records and sequences.
         runtime.ts              Closed runtime operation expression.
         statement.ts            Rust statements and typed transfers to enclosing labels.
@@ -123,6 +119,11 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         types.ts                Types.
         words.ts                Character and text literal escapes.
         writer.ts               The growing text with its indentation.
+        modules/
+          directories.ts          Inline module declarations and relative source paths.
+          imports.ts              Rust item paths, scope conflicts and use declarations.
+          module.ts               One Rust module for the selected layout and body identities.
+          routines.ts             Methods by owner and lifetime signature, functions and their free adapters.
         release/
           header.ts               Shared release signatures, calls and executor arguments.
           step.ts                 Iterative release of structs and enums.

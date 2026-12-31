@@ -16,7 +16,7 @@ export function structNames(program: Program, selected: Selected | null, modules
     design();
 }
 
-/** [lld] Record a self receiver only for a local inherent member with its applied owner as the receiver type. Sequence workers keep their explicit input. */
+/** [lld] Allocate a separate name for every selected routine instance, even when two instantiations have the same suggested spelling. Reserve all styled stems before claiming them. Record a self receiver only for a local inherent member with its applied owner as the receiver type. Sequence workers keep their explicit input. */
 export function itemNames(program: Program, output: Selected, modules: OutputModules): ItemNames {
     design();
 }

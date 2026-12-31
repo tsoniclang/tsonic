@@ -3,7 +3,7 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
-import { Parts } from "./imports.js";
+import { Parts } from "./modules/imports.js";
 import type { List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { design } from "../../design.js";
