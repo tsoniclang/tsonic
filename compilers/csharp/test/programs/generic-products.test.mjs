@@ -16,9 +16,22 @@ export function main(): void {
     if (n !== 3 || left !== 3 || !right) throw new Error("type arguments");
 }`);
     assert.equal([...code.matchAll(/internal static int Leaf</g)].length, 1);
-    assert.match(code, /int Caller<T>\(T x, int n\)/);
+    assert.match(code, /int Caller<T>\(in T x, int n\)/);
     assert.match(code, /return Leaf<T>\(x, n\)/);
-    assert.match(code, /T1 First<T1, T2>\(T1 a, T2 b\)/);
+    assert.match(code, /T1 First<T1, T2>\(T1 a, in T2 b\)/);
+});
+
+test("an open read accepts a scalar expression and an inline record without changing the fixed input", () => {
+    const code = run(`type Entry = { field: int32 };
+function count<T>(value: T, fixed: int32): int32 { return fixed; }
+export function main(): void {
+    const entry: Entry = { field: 5 };
+    if (count<int32>(entry.field + 2, 3) + count<Entry>(entry, 6) !== 9) throw new Error("read");
+}`);
+    assert.equal(code.match(/internal static int Count</g)?.length, 1);
+    assert.match(code, /int Count<T>\(in T \w+, int \w+\)/);
+    assert.match(code, /Count<Entry>\(/);
+    assert.match(code, /Count<int>\(/);
 });
 
 test("a generic product and its constructor preserve independent field binders", () => {

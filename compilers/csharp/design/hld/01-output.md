@@ -611,3 +611,12 @@ cleanup transfers and task and iterator completions.
 ### Source comments
 
 Shared selects the comments that belong to each source site. Keep those of emitted declarations, fields, parameters and statements on the corresponding C# tree nodes. A statement lowered to several statements carries its leading comments once at the beginning and its trailing comments once at the end. Keep commented nodes visible when forming an abbreviated statement or a loop header. The printer writes C# line comments with the surrounding indentation. Use documentation comments at declarations where C# accepts them. Omit tool directives in shared. A comment can never supply a C# directive, change a line mapping or affect an evaluation.
+
+### Uniform generic inputs under rule 62
+
+For an ordinary open read, use one readonly reference parameter across
+scalar and inline record applications. Use C#'s implicit temporary for
+a value argument. A fixed scalar in the same signature stays a value.
+Preserve owned arguments, explicit input copies, writable locations,
+retained loans and the native return convention. Choose the signature
+before requesting refinement and install it only on a shared definition.

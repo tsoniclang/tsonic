@@ -220,7 +220,7 @@ export class Variable implements ImplicitlyCopyable {
     name: string;
     type: Type;
     optional: string;
-    readonly mode: string;
+    mode: string;
     scoped: boolean;
     addressDeclaration: uint32 | null;
     captured: boolean;

@@ -151,7 +151,8 @@ export class Variable implements ImplicitlyCopyable {
     name: string;
     type: Type;
     optional: string;
-    readonly mode: string;
+    /** [lld] The selected input mode can become in on a shared open readonly parameter before printing. */
+    mode: string;
     /** [lld] A by-reference input excluded by the selected by-reference result origins. Declaration only. */
     scoped: boolean;
     /** [lld] Statement that bound a native ref, for choosing its single descriptor at the binding. Shared scope numbers never index native blocks. */

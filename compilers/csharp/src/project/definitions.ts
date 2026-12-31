@@ -11,7 +11,8 @@ import type { Selection } from "@program/targets/control/select";
 import { kindList } from "@types/domains/domains";
 import type { Product } from "../layout/products.js";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { scalarName } from "../layout/shape.js";
+import { copiedInput, retainedLoan } from "../layout/loan.js";
+import { plainType, scalarName } from "../layout/shape.js";
 import { Aggregate, Invoke, Syntax, type Expression } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
 import { Direct, type Routine } from "../tree/routine.js";
@@ -22,6 +23,7 @@ class Parameters {
     names: string[];
     actuals: string[];
     slots: Map<uint32, string>;
+    reads: Set<uint32>;
     result: string;
     products: Map<uint32, string>;
     policies: Map<uint32, string>;
@@ -33,6 +35,7 @@ class Parameters {
         this.names = [];
         this.actuals = [];
         this.slots = new Map<uint32, string>();
+        this.reads = new Set<uint32>();
         this.result = "";
         this.products = new Map<uint32, string>();
         this.policies = new Map<uint32, string>();
@@ -192,6 +195,16 @@ function binderOwner(program: Program, type: TypeId | null): uint32 | null {
     return null;
 }
 
+function argumentName(program: Program, table: ShapeTable, type: TypeId): string {
+    const position = table.indices.at(type.position);
+    if (position !== 0) {
+        const value = table.aggregates[position - 1];
+        return value.indirect || value.stackOnly || value.separate ? "" : value.keyword;
+    }
+    const plain = plainType(program.types.kind(type));
+    return plain === null || plain.retained || plain.keyword === "void" ? "" : plain.keyword;
+}
+
 function parameters(program: Program, selected: Selection, table: ShapeTable, row: Routine): Parameters | null {
     const definitions: borrow<Definitions> = table.definitions;
     const id = new Id<InstanceKey>(row.method);
@@ -226,8 +239,7 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
     taken.insert(row.authored);
     for (let i: uint32 = 0; i < count; i += 1) {
         const arg = rowAt(body.definition.actuals, i);
-        const name = scalarName(program.types.kind(arg));
-        plan.actuals.push(name ?? "");
+        plan.actuals.push(argumentName(program, table, arg));
         plan.names.push(distinct(count === 1 ? "T" : `T${i + 1}`, taken));
     }
     if (!plan.collect(program, definitions.result(id), table.products.get(body.signature.result.type.position))) {
@@ -272,10 +284,39 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
         }
         if (!name.isEmpty()) {
             const variable = row.variables[i];
-            if (variable.type.indirect || variable.type.address || !variable.backing.isEmpty()) {
+            if (
+                variable.type.indirect ||
+                variable.type.address ||
+                variable.type.stackOnly ||
+                variable.type.keyword === "global::Tsonic.Runtime.UnionLoan" ||
+                !variable.backing.isEmpty()
+            ) {
                 return null;
             }
             plan.slots.set(i, name);
+        }
+    }
+    for (const slot of row.inputs) {
+        const variable = row.variables[slot];
+        if (
+            !variable.type.scalar ||
+            !variable.mode.isEmpty() ||
+            !plan.slots.containsKey(slot) ||
+            slot >= rowCount(body.bindings) ||
+            copiedInput(body, slot)
+        ) {
+            continue;
+        }
+        const ref = new BindingRef(body.owner, slot);
+        const binding = body.binding(ref);
+        const open = definitions.binding(id, ref);
+        if (
+            open !== null &&
+            is<Variable>(program.types.at(open).shape) &&
+            binding.mode.read() &&
+            !retainedLoan(binding.storage)
+        ) {
+            plan.reads.insert(slot);
         }
     }
     if (!expressionNames(program, row, plan)) {
@@ -327,6 +368,10 @@ function applyNames(row: mut<Routine>, plan: Parameters): void {
     row.constraints = plan.constraints();
     row.transfer = plan.transfer;
     row.result.parameter = plan.result;
+    for (const slot of plan.reads) {
+        row.variables[slot].mode = "in ";
+        row.variables[slot].scoped = !row.result.refReturn.isEmpty();
+    }
     for (const slot of plan.slots) {
         row.variables[slot.key].type.parameter = slot.value;
     }
@@ -411,7 +456,8 @@ function representation(row: Routine, plan: Parameters): string {
     ];
     for (const slot of row.inputs) {
         const variable = row.variables[slot];
-        parts.push(variable.mode + (plan.slots.get(slot) ?? variable.type.keyword));
+        const mode = plan.reads.contains(slot) ? "in " : variable.mode;
+        parts.push(mode + (plan.slots.get(slot) ?? variable.type.keyword));
     }
     return parts.join("|");
 }
