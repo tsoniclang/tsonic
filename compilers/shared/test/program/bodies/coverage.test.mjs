@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { callablePairs, closureUses, interfacePairs } from "./readings/dispatch.mjs";
+import { callableStorage, callablePairs, closureUses, interfacePairs } from "./readings/dispatch.mjs";
 import { transferPaths, transferReads, transferExits } from "./readings/transfers.mjs";
 import { distinctCalls, inferredCalls } from "./readings/generics.mjs";
 import { test } from "node:test";
@@ -211,6 +211,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));
     await context.test("decode direct callable suppliers and distinguish interface links", () => callableLinks(api));
+    await context.test("callable storage distinguishes positions of the same type", () => callableStorage(api));
     await context.test("list each selected callable widening once in supplier order", () => callablePairs(api));
     await context.test("publish each selected interface widening once in supplier order", () => interfacePairs(api));
     await context.test("end a lent closure only when its supplier requires it", () => closureEnds(api));
