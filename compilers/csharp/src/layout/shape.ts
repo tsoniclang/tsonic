@@ -196,6 +196,9 @@ export function prepareShapes(
     let repeated = new Set<string>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
+        if (program.types.open(type)) {
+            continue;
+        }
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
             continue;
         }
@@ -656,7 +659,6 @@ function productName(name: string, taken: mut<Set<string>>): string {
         name === "CompilerServices" ||
         name === "FaultSites" ||
         name === "Start" ||
-        name === "Data" ||
         name === "ExportCalls" ||
         name === "ProcessCells" ||
         name === "RawLayouts" ||

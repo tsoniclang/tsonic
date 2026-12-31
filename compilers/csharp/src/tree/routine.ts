@@ -1,3 +1,4 @@
+import { Notes } from "./item.js";
 import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
@@ -64,6 +65,9 @@ export class Routine {
     execute: string;
     symbol: string | null;
     sourceModule: uint32;
+    notes: Notes;
+    inputNotes: Map<uint32, Notes>;
+    statementNotes: Map<uint32, Notes>;
     application: string;
     caller: string;
     receiver: uint32 | null;
@@ -158,6 +162,9 @@ export class Routine {
         this.execute = "";
         this.symbol = null;
         this.sourceModule = 0;
+        this.notes = new Notes();
+        this.inputNotes = new Map<uint32, Notes>();
+        this.statementNotes = new Map<uint32, Notes>();
         this.receiver = null;
         this.returnsReceiver = false;
         this.explicitReceiver = false;

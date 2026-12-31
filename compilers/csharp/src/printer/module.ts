@@ -1,3 +1,5 @@
+import { leading, trailing } from "./comments.js";
+import type { Notes } from "../tree/item.js";
 import type { Struct } from "../tree/item.js";
 import { printType } from "./struct.js";
 import type { Execution } from "../tree/routine.js";
@@ -47,6 +49,7 @@ function constructorStorage(
 }
 
 function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
+    leading(lines, row.notes, "    ", true);
     let args: string[] = [];
     let names: string[] = [];
     if (!row.executor.isEmpty()) {
@@ -78,7 +81,24 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         }
         const slot = row.variables[id];
         const type = symbols.spelling(typeName(slot.type));
-        args.push(`${attributes(row.attributes, i)}${slot.scoped ? "scoped " : ""}${slot.mode}${type} ${slot.name}`);
+        const argument = `${attributes(row.attributes, i)}${slot.scoped ? "scoped " : ""}${slot.mode}${type} ${slot.name}`;
+        const note: borrow<Notes | null> = row.inputNotes.get(id);
+        if (note === null) {
+            args.push(argument);
+        } else {
+            let before: string[] = [];
+            leading(before, note, "        ", false);
+            const after = trailing(note, "        ");
+            args.push(
+                "\n" +
+                    before.join("\n") +
+                    (before.len() === 0 ? "" : "\n") +
+                    "        " +
+                    argument +
+                    after +
+                    (after.isEmpty() ? "" : "\n        "),
+            );
+        }
         names.push(slot.mode + slot.name);
     }
     const modifier = !member
@@ -94,7 +114,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
             : `internal ${modifier}${type} ${symbols.method(row.method)}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     lines.push(
-        `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})${backing}`,
+        `    ${automatic(row, false)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})${backing}${trailing(row.notes, "    ")}`,
     );
     lines.push("    {");
     const form: borrow<Execution> = row.execution;

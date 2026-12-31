@@ -1,3 +1,6 @@
+import { replace } from "lang:storage";
+import { Notes } from "../../tree/item.js";
+import { comments } from "../comments.js";
 import { type Frame, mark, discard, finishNever, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { StatementRef, Enter } from "@core/bodies/structure";
@@ -106,6 +109,8 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     }
     const previous = frame.line;
     const site = frame.site;
+    const owner = frame.routine.current;
+    const start = frame.routine.blocks[owner].nodes.len();
     frame.site = entry.site;
     frame.line = mark(source, entry.site);
     const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = entry.kind;
@@ -149,6 +154,20 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
         writeOffer(frame, source, id, node);
     } else {
         throw new Error("Unknown selected statement");
+    }
+    const end = frame.routine.blocks[owner].nodes.len();
+    if (start < end && !is<Sequence>(node)) {
+        const first = frame.routine.blocks[owner].nodes[start];
+        const last = frame.routine.blocks[owner].nodes[end - 1];
+        let notes = comments(source.program, entry.site);
+        if (first !== last && notes.after.len() !== 0) {
+            let tail = new Notes();
+            tail.after = replace(notes.after, []);
+            frame.routine.statementNotes.set(last, move(tail));
+        }
+        if (notes.before.len() !== 0 || notes.after.len() !== 0) {
+            frame.routine.statementNotes.set(first, move(notes));
+        }
     }
     frame.line = previous;
     frame.site = site;
@@ -492,6 +511,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
 
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
+    const range = source.body.statement(id).counted;
     const parent = frame.routine.current;
     const before = frame.routine.blocks[parent].nodes.len();
     if (initial !== null) {
@@ -555,7 +575,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     ) {
         const first = frame.routine.blocks[parent].nodes[before];
         const last = frame.routine.blocks[body].nodes[at];
-        if (counted(frame, first, last)) {
+        if (range !== null && counted(frame, first, last)) {
             frame.routine.blocks[parent].nodes.pop();
             frame.routine.blocks[body].nodes.pop();
             frame.emit(new For(first, actual, last, body));
@@ -1002,6 +1022,9 @@ export function protectedRegion(frame: mut<Frame>, source: Source, node: Protect
 // Only an initializer declared by the loop moves into the header.
 // An assignment to an outer variable must leave its scope unchanged.
 function counted(frame: Frame, first: uint32, last: uint32): boolean {
+    if (frame.routine.statementNotes.containsKey(first) || frame.routine.statementNotes.containsKey(last)) {
+        return false;
+    }
     const declaration: borrow<NativeStatement> = frame.routine.statements[first];
     const update: borrow<NativeStatement> = frame.routine.statements[last];
     if (

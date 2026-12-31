@@ -53,7 +53,7 @@ export class Symbols {
         let modules = new Set<uint32>();
         let reserved = new Set<string>();
         reserveRuntime(reserved);
-        for (const name of "Start Data CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
+        for (const name of "Start CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
             " ",
         )) {
             reserved.insert(name);

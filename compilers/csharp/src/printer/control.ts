@@ -1,3 +1,5 @@
+import { leading, trailing } from "./comments.js";
+import type { Notes } from "../tree/item.js";
 import { Declare, Evaluate, Assign, ReleaseValue, Yield } from "../tree/statement.js";
 import type { Case, Line, Statement, Reader } from "../tree/statement.js";
 import { Literal, Reference, TextLiteral } from "../tree/expression.js";
@@ -21,7 +23,7 @@ import {
 } from "../tree/statement.js";
 import { childCode } from "./code.js";
 import { statement } from "./statement.js";
-import { GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
+import { Direct, GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
 import type { Routine, Block, Variable } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
@@ -194,7 +196,15 @@ function render(
             if (site !== null) {
                 map.place(lines, site);
             }
-            lines.push(prefix + next.text);
+            if (next.append) {
+                const pieces = next.text.split("\n");
+                lines[lines.len() - 1] += pieces[0];
+                for (let n: uint32 = 1; n < pieces.len(); n += 1) {
+                    lines.push(pieces[n]);
+                }
+            } else {
+                lines.push(prefix + next.text);
+            }
             continue;
         }
         const owner = next.owner ?? origin.method;
@@ -205,6 +215,15 @@ function render(
             current = owner;
         }
         const value: borrow<Statement> = row.statements[id];
+        const notes: borrow<Notes | null> = row.statementNotes.get(id);
+        if (notes !== null) {
+            leading(lines, notes, prefix, false);
+            if (notes.after.len() !== 0) {
+                let after = new Piece(prefix, trailing(notes, prefix), null);
+                after.append = true;
+                stack.push(move(after));
+            }
+        }
         if (is<LocalFunction>(value)) {
             const index = symbols.rows.get(value.method);
             if (tree === null || index === null) {
@@ -213,6 +232,7 @@ function render(
             const nested: borrow<Routine> = tree.methods[index];
             symbols.enter(nested);
             current = nested.method;
+            leading(lines, nested.notes, prefix, false);
             lines.push(prefix + localHeader(symbols, nested));
             braces(stack, nested, prefix, 0);
             continue;
@@ -290,6 +310,7 @@ class Piece {
     readonly text: string;
     readonly node: uint32 | null;
     owner: uint32 | null;
+    append: boolean;
     // Where the statement within a literal text comes from.
     site: Line | null;
     constructor(indent: string, text: string, node: uint32 | null) {
@@ -297,6 +318,7 @@ class Piece {
         this.text = text;
         this.node = node;
         this.owner = null;
+        this.append = false;
         this.site = null;
     }
 }
@@ -306,6 +328,13 @@ function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uin
     const label = row.blocks[block].advance;
     const at = row.blocks[block].advanceAt ?? nodes.len();
     let i = nodes.len();
+    if (block === 0 && i !== 0 && is<Direct>(row.execution) && row.result.keyword === "void") {
+        const last = nodes[i - 1];
+        const end: borrow<Statement> = row.statements[last];
+        if (is<Return>(end) && end.value === null && !row.statementNotes.containsKey(last)) {
+            i -= 1;
+        }
+    }
     while (true) {
         if (!label.isEmpty() && i === at) {
             stack.push(new Piece(indent, label + ": ;", null));
@@ -372,6 +401,11 @@ function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | nu
     const nodes: borrow<uint32[]> = block.nodes;
     if (nodes.len() === 0 || nodes.len() > 2 || !block.label.isEmpty() || !block.advance.isEmpty()) {
         return null;
+    }
+    for (const id of nodes) {
+        if (row.statementNotes.containsKey(id)) {
+            return null;
+        }
     }
     const first: borrow<Statement> = row.statements[nodes[0]];
     if (!is<Evaluate | Assign | Return | Raise>(first)) {

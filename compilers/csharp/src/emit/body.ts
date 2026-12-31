@@ -1,3 +1,4 @@
+import { comments } from "./comments.js";
 import { Declare, Label, Raise, Yield } from "../tree/statement.js";
 import { Syntax, Reference } from "../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -60,6 +61,7 @@ export function writeBody(
     routine.constructs = is<ConstructorBody>(body.form);
     routine.fallible = signature.fails;
     const site = body.definition.site;
+    routine.notes = comments(program, site);
     for (let i: uint32 = 0; i < program.modules(); i += 1) {
         const module = program.module(new Id<ModuleKey>(i));
         if (module.packageInstance === site.instance && module.name === site.source) {

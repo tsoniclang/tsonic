@@ -204,6 +204,13 @@ supply carried origins, never a loan of its own slot. A getter gives T
 from this alone. The CLR still needs a supported representation and
 a valid contract for every retained owner.
 
+A static operation that constructs a generic CLR owner solely from
+by-value CLR scalars has no caller loan to carry into that owner. Record
+the empty origin set explicitly on the constructed result. The scalar
+inputs keep their no-escape guarantee. Do not infer this for receivers,
+by-reference arguments, callback or type-variable inputs, or out results.
+A method that returns a type parameter directly retains the rules above.
+
 **Native arrays.** Use the declared retention of each input. Borrow stable, compatible live ranges only for synchronous nonretaining span calls. Part 2 covers stored slices.
 Keep identity for mutation, retention and alias observations regardless of spare capacity. Require permission to copy or consume. Follow checked failure actions for partial imports and held claims.
 

@@ -448,6 +448,34 @@ export function methodItem(
     item.returns = text;
     item.arity = sig.generic;
     text = params.result(item, sig.result, text);
+    // No by-value scalar carries a loan or provides a slot that a CLR
+    // owner can reference. State the same contract as the input facts.
+    if (
+        result.conversion === "owner" &&
+        sig.result.args.len() !== 0 &&
+        !item.link.instance &&
+        name !== ".ctor" &&
+        params.outputs.len() === 0
+    ) {
+        let independent = true;
+        for (const input of sig.inputs) {
+            const form = scalar(input.name);
+            if (
+                input.reference ||
+                input.parameter() ||
+                input.args.len() !== 0 ||
+                form.isEmpty() ||
+                form === "string" ||
+                form === "void"
+            ) {
+                independent = false;
+                break;
+            }
+        }
+        if (independent) {
+            text = "origins<" + text + ", never>";
+        }
+    }
     const prefix = item.link.instance ? "" : "static ";
     propertyName(item, source, method, name);
     const receiver = receiverOf(item, scope, params.text.len() === 0);

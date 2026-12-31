@@ -51,6 +51,7 @@ export function requireStaticUse(source: Assembly, method: uint32, name: string)
     design();
 }
 
+/** [lld] State origins<Result, never> for a constructed generic native owner returned by a static operation on by-value CLR scalars alone. Neither the scalar slots nor their contents can be lent into the constructed owner. Preserve the underlying result and its metadata identity for overload selection. */
 export function methodItem(
     scope: Scope,
     owner: string,

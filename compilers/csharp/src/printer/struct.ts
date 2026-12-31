@@ -1,3 +1,5 @@
+import { leading, trailing } from "./comments.js";
+import type { Notes } from "../tree/item.js";
 import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes } from "./attribute.js";
@@ -26,6 +28,7 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
 
 export function printType(item: Struct): string {
     let lines: string[] = [];
+    leading(lines, item.notes, "", true);
     const placement: borrow<Placement | null> = item.placement;
     if (placement !== null) {
         const abi = "global::System.Runtime.InteropServices";
@@ -42,7 +45,9 @@ export function printType(item: Struct): string {
     if (item.unionPattern) {
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
-    lines.push(`${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}`);
+    lines.push(
+        `${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}${trailing(item.notes, "")}`,
+    );
     lines.push("{");
     if (placement !== null) {
         packedFields(lines, item, placement);
@@ -52,15 +57,16 @@ export function printType(item: Struct): string {
         backing(lines, item);
     } else {
         for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
+            const after = fieldComment(lines, item, i);
             const prefix = "    " + attributes(item.attributes, i);
             if (item.fields[i].cell) {
                 lines.push(
-                    `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};`,
+                    `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};${after}`,
                 );
             } else if (item.properties.contains(i)) {
-                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
+                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }${after}`);
             } else {
-                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};`);
+                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};${after}`);
             }
         }
     }
@@ -80,12 +86,24 @@ export function printType(item: Struct): string {
     return lines.join("\n") + "\n";
 }
 
+function fieldComment(lines: mut<string[]>, item: Struct, index: uint32): string {
+    const notes: borrow<Notes | null> = item.fieldNotes.get(index);
+    if (notes === null) {
+        return "";
+    }
+    leading(lines, notes, "    ", true);
+    return trailing(notes, "    ");
+}
+
 function packedFields(lines: mut<string[]>, item: Struct, placement: Placement): void {
     const offset = "global::System.Runtime.InteropServices.FieldOffset";
     for (let physical: uint32 = 0; physical < placement.order.len(); physical += 1) {
         const i = placement.order[physical];
+        const after = fieldComment(lines, item, i);
         lines.push(`    [${offset}(${placement.offsets[physical]})]`);
-        lines.push(`    ${attributes(item.attributes, i)}internal ${typeName(item.fields[i])} ${item.names[i]};`);
+        lines.push(
+            `    ${attributes(item.attributes, i)}internal ${typeName(item.fields[i])} ${item.names[i]};${after}`,
+        );
     }
     if (!placement.anchor.isEmpty()) {
         const width = placement.alignment === 8 ? "ulong" : placement.alignment === 4 ? "uint" : "ushort";
@@ -167,7 +185,8 @@ function backing(lines: mut<string[]>, item: Struct): void {
     lines.push(`    public ${item.type.keyword}() { data = new Storage(); }`);
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const type = typeName(item.fields[i]);
-        lines.push(`    internal readonly ref ${type} ${item.names[i]} => ref data.${item.names[i]};`);
+        const after = fieldComment(lines, item, i);
+        lines.push(`    internal readonly ref ${type} ${item.names[i]} => ref data.${item.names[i]};${after}`);
     }
 }
 

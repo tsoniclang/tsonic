@@ -1,3 +1,4 @@
+import { comments } from "../comments.js";
 import {
     type SelectedBody,
     type Binding,
@@ -171,6 +172,10 @@ export class Homes {
             const slot = this.local(ref);
             installInput(layout, routine, body, ref, slot);
             routine.inputs.push(slot);
+            const notes = comments(layout.shapes.program, body.binding(ref).site);
+            if (notes.before.len() !== 0 || notes.after.len() !== 0) {
+                routine.inputNotes.set(slot, move(notes));
+            }
         }
         // Parameter origins are numbered independently of the receiver.
         const origins = layout.shapes.program.types.binding(signature.result.origins);

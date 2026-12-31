@@ -48,7 +48,6 @@ export class Runtime {
     message: boolean;
     text: boolean;
     format: boolean;
-    literals: Map<uint32, string>;
     collections: boolean;
     numbers: boolean;
     faults: boolean;
@@ -84,7 +83,6 @@ export class Runtime {
         this.message = false;
         this.text = false;
         this.format = false;
-        this.literals = new Map<uint32, string>();
         this.collections = false;
         this.numbers = false;
         this.faults = false;
@@ -157,7 +155,6 @@ export class Runtime {
         }
         if (is<TextLiteral>(item)) {
             this.text = true;
-            this.literals.set(item.id, item.value);
         }
         if (is<Literal>(item)) {
             this.type(item.type);

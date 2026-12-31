@@ -1,3 +1,4 @@
+import { quoted } from "./machine/words.js";
 import type { Routine } from "../tree/routine.js";
 import {
     Child,
@@ -61,7 +62,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
         return childCode(symbols, row, value.index);
     }
     if (is<TextLiteral>(value)) {
-        return `Data.S${value.id}`;
+        return `${symbols.support("Text")}.Literal(${quoted(value.value)})`;
     }
     if (is<Aggregate>(value)) {
         const extent = value.extent;

@@ -18,7 +18,27 @@ export class Placement {
     }
 }
 
+export class Remark {
+    readonly doc: boolean;
+    readonly text: string;
+    constructor(doc: boolean, text: string) {
+        this.doc = doc;
+        this.text = text;
+    }
+}
+
+export class Notes {
+    before: Remark[];
+    after: Remark[];
+    constructor() {
+        this.before = [];
+        this.after = [];
+    }
+}
+
 export class Struct {
+    notes: Notes;
+    fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
     readonly type: Type;
     attributes: Attribute[];
@@ -34,6 +54,8 @@ export class Struct {
     constructor(type: Type) {
         this.type = type;
         this.placement = null;
+        this.notes = new Notes();
+        this.fieldNotes = new Map<uint32, Notes>();
         this.alignment = 1;
         this.attributes = [];
         this.fieldsOnly = new Set<uint32>();

@@ -1,3 +1,5 @@
+import { siteOf } from "@program/targets/refusal";
+import { comments } from "../comments.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Runtime } from "../../tree/catalog.js";
 import { className } from "../../layout/platform.js";
@@ -30,6 +32,10 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         }
         let declaration = new Struct(payload);
         declaration.id = id.position;
+        const source = program.classLayout(id);
+        if (source !== null) {
+            declaration.notes = comments(program, siteOf(program, source.origin));
+        }
         let names = new Set<string>();
         names.insert(payload.keyword);
         if (payload.separate) {
@@ -42,6 +48,13 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         const fields = fieldRun(program, id);
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field: Field = fieldAt(program, id, i);
+            const origin = field.origin;
+            if (origin !== null) {
+                const notes = comments(program, siteOf(program, origin));
+                if (notes.before.len() !== 0 || notes.after.len() !== 0) {
+                    declaration.fieldNotes.set(i, move(notes));
+                }
+            }
             const value = fieldStorage(layout, id, i);
             declaration.names.push(distinct(field.name.isEmpty() ? `f${i}` : className(field.name), names));
             declaration.fields.push(value);

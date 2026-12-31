@@ -22,18 +22,3 @@ export function quoted(value: string): string {
     }
     return '"' + parts.join("") + '"';
 }
-
-export function textData(literals: Map<uint32, string>): string {
-    let lines: string[] = [
-        "namespace Tsonic.Generated;\nusing global::Tsonic.Runtime;",
-        "internal static class Data",
-        "{",
-    ];
-    for (const entry of literals) {
-        lines.push(
-            `    internal static readonly global::Tsonic.Runtime.Text S${entry.key} = global::Tsonic.Runtime.Text.Literal(${quoted(entry.value)});`,
-        );
-    }
-    lines.push("}");
-    return lines.join("\n") + "\n";
-}

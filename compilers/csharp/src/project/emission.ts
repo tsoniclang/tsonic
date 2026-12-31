@@ -22,7 +22,6 @@ import type { Selection } from "@program/targets/control/select";
 import { applyAttributes } from "../selection/attributes.js";
 import { runtimeFiles, needsFault } from "../runtime/files.js";
 import { Runtime } from "../tree/catalog.js";
-import { textData } from "../printer/machine/words.js";
 import { messages } from "./messages.js";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -179,9 +178,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let project = new CSharpProject(runtimeFiles(used), move(links));
     if (handles) {
         addHandles(project, exports);
-    }
-    if (used.literals.len() !== 0) {
-        project.files.push(new CSharpFile("generated/Data0.cs", textData(used.literals)));
     }
     if (used.managed || used.numbers || used.text || used.collections) {
         project.files.push(messages());

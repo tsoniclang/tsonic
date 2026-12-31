@@ -160,7 +160,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
         );
     }
     if (is<TextConstant>(row)) {
-        return new TextLiteral(id.position, row.value);
+        return new TextLiteral(row.value);
     }
     if (is<AbsentConstant>(row)) {
         return localLiteral(new Type("byte"), 0, 0);

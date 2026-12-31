@@ -811,7 +811,7 @@ test("source folders, same-stem modules, type homes and counted loops survive C#
     for (const folder of ["left", "right", "model"]) {
         mkdirSync(join(src, folder), { recursive: true });
     }
-    writeFileSync(join(src, "model/result.ts"), "export class Result { amount: int32; }");
+    writeFileSync(join(src, "model/result.ts"), "export type Result = { amount: int32; };");
     writeFileSync(
         join(src, "left/work.ts"),
         `import { Result } from "../model/result";
