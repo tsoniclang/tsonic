@@ -756,7 +756,8 @@ test("source modules keep stable paths and accurate call locations", () => {
         'import { first } from "./worker";\nexport function main(): void { first(); }',
     );
     const source = join(cwd, "src/worker.ts");
-    const program = "export function first(): void {\n    second();\n    second();\n}\nfunction second(): void {}";
+    const program =
+        "export function first(): void {\n    second(); third();\n    second();\n}\nfunction second(): void {}\nfunction third(): void {}";
     writeFileSync(source, program);
     const output = join(cwd, "out/csharp");
     function build() {
@@ -790,6 +791,9 @@ test("source modules keep stable paths and accurate call locations", () => {
             logical++;
         }
     }
+    // The first two calls share a source line. Restore the logical line on the third call.
+    assert.equal(worker[1].match(/^#line 2\b/gm).length, 1);
+    assert.match(worker[1], /\bthird\(\);/);
     assert.deepEqual(calls, [2, 3]);
     writeFileSync(source, "\n" + program);
     const after = new Map(build());

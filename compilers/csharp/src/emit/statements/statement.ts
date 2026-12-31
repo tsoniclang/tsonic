@@ -510,7 +510,6 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
 
 export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
-    const range = source.body.statement(id).counted;
     const parent = frame.routine.current;
     const before = frame.routine.blocks[parent].nodes.len();
     if (initial !== null) {
@@ -574,7 +573,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     ) {
         const first = frame.routine.blocks[parent].nodes[before];
         const last = frame.routine.blocks[body].nodes[at];
-        if (range !== null && counted(frame, first, last)) {
+        if (counted(frame, first, last)) {
             frame.routine.blocks[parent].nodes.pop();
             frame.routine.blocks[body].nodes.pop();
             frame.emit(new For(first, actual, last, body));

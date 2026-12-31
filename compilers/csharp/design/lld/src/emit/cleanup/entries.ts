@@ -67,12 +67,12 @@ export function writeGeneral(
     design();
 }
 
-/** [lld] Emit the supplied action and its residual failure work. Install the prepared operand once, including a null InstallValue.source for a just-computed value. A missing prepared operand in that case is an invalid writer state. For EndRange with a ContentCall emit the native operation here, without replaying the range. Do not forward the operation to the failure continuation. Only a handler with native work needs catch. */
+/** [lld] Emit the supplied action and its residual failure work. When the action emitted no statement it cannot enter its failure handler. Install the prepared operand once, including a null InstallValue.source for a just-computed value. A missing prepared operand in that case is an invalid writer state. For EndRange with a ContentCall emit the native operation here, without replaying the range. Do not forward the operation to the failure continuation. Only a handler with native work needs catch. */
 function action(frame: mut<Frame>, source: Source, row: Action, installation: uint32 | ContentCall | null): void {
     design();
 }
 
-/** [lld] Use the specified suffix index. Emit compatible using or one finalizer, nesting only for fallible ends with remaining work. Keep the last escaping failure. */
+/** [lld] Use the specified suffix index. Protect a nonempty suffix only. An empty suffix cannot enter its handler. Emit compatible using or one finalizer, nesting only for fallible ends with remaining work. Keep the last escaping failure. */
 export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
     design();
 }

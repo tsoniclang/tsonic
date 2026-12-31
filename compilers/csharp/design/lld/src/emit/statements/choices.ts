@@ -10,7 +10,7 @@ export function labels(type: Type, node: Choose<Use>): boolean {
     design();
 }
 
-/** [lld] Evaluate a test at its original point. Carry its value across any handoff work before the decision. Even an unreachable arm does not erase handoff. Only one direct Outcomes with an Impossible edge fixes the native condition. Keep context-dependent tests and their effects. A handoff identical to the decision is the test itself. The surrounding statement owns the normal join. */
+/** [lld] Evaluate a test at its original point. Carry its value across any handoff work before the decision. Even an unreachable arm does not erase handoff. Only one direct Outcomes with an Impossible edge fixes the native condition. Retain a literal boolean directly without a separate discard. Keep context-dependent tests and their effects. A handoff identical to the decision is the test itself. The surrounding statement owns the normal join. */
 export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     design();
 }

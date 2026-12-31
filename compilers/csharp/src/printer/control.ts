@@ -119,19 +119,21 @@ function directive(path: string): boolean {
     return true;
 }
 
-// C# counts on after each printed line. A directive stands only where the count or the file is wrong.
+// Count physical lines from the last directive, including extra lines for the same source statement.
 class Mapping {
     readonly root: string;
     // The source file in force. Null before the first directive, empty while the lines are hidden.
     path: string | null;
     line: uint32;
     at: uint32;
+    last: uint32;
 
     constructor(root: string) {
         this.root = root;
         this.path = null;
         this.line = 0;
         this.at = 0;
+        this.last = 0;
     }
 
     place(this: mut<Mapping>, lines: mut<string[]>, site: Line): void {
@@ -150,6 +152,10 @@ class Mapping {
             }
             return;
         }
+        if (current !== null && path === current && this.last === site.line) {
+            return;
+        }
+        this.last = site.line;
         if (current === null || path !== current) {
             lines.push(`#line ${site.line} "${path}"`);
             this.path = path;

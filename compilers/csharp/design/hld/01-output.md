@@ -225,7 +225,7 @@ part 4 §8. A return in a local consumer stays a return. The C# compiler checks 
 
 ## 5. Printer
 
-Print explicit parentheses at equal precedence where reassociation changes evaluation. Qualify framework names with `global::` and use assembly aliases
+Print explicit parentheses at equal precedence where reassociation changes evaluation. Use the active runtime import for unambiguous names, including list operations and nested type arguments. Keep explicit qualification for shadowed names. Omit the outer parentheses of a tag pattern in a condition or as an operand of `&&` or `||`. Preserve a grouped negative pattern with several alternatives. Qualify other framework names with `global::` and use assembly aliases
 for competing native names. Escape controls, quotes and nonprinting units independently for C#, XML and JSON. Fix UTF-8, LF and invariant numbers.
 
 Each generated C# source enables nullable annotations and disables nullable flow warnings locally. Keep annotations on exported signatures so C#
@@ -303,6 +303,12 @@ close. This consumes the cursor. Only a traversal which rereads a collection
 requires that collection to stay unchanged. Preserve explicit close work,
 borrowed places, mutable items and suspended cleanup in their own form.
 
+A native header preserves the source initial value, test and step. It does
+not require the optional proof of a numeric range. Emit a literal predicate
+once. A computed predicate still runs for its effects, even if the branch
+is fixed. When a cleanup step or suffix emits no work, omit its unreachable
+fault handler. Outer close translation and all following actions stay in place.
+
 Print a direct counted loop with a C# for header when initialization,
 condition and advance each fit the header and no cleanup, suspension or
 transfer must intervene. Keep compound updates on ordinary scalar locals.
@@ -349,8 +355,7 @@ site table. Keep the package base there and preserve the id at every call.
 
 Attach `#line` to calls and potentially failing expressions using the selected source sites. Skip pure moves, labels, declarations and tests or scalar expressions with no call or possible fault. For an invalid directive path
 (quote or line separator) or a line outside the CLR range, retain the
-original site on Line and in an escaped source comment. Hide that span. Give the path on the first mapping in each method and when it changes. Count physical lines between
-calls. Use a number-only directive when the logical line would drift, including two calls on one source line. Map to the actual source in force, with a path relative to the generated
+original site on Line and in an escaped source comment. Hide that span. Give the path on the first mapping in each method and when it changes. Map the first executable statement on a source line. Consecutive parts of that same source line share the directive. At the next distinct source line count physical lines since the previous directive and correct any drift with a number-only directive. Each fault still carries its exact site. Map to the actual source in force, with a path relative to the generated
 unit. Print no directive for a project without a source root. Use hidden lines for language operations and the synthetic module identified by the program's driver roots. A display label alone cannot name a source file. Use one-based line and column for display. Hide scaffolding with
 `#line hidden` and reset at the end of the method. For generated source
 use the reported expansion site. Keep site ids and file/line for runtime faults that require them. Do not promise source lines in native stack

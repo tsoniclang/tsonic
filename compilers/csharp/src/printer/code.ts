@@ -260,6 +260,18 @@ export function directCode(symbols: Symbols, row: Routine, index: uint32): strin
     if (is<Conditional>(item) && !item.byRef) {
         return choiceCode(symbols, row, item, true);
     }
+    if (is<ArmTest>(item)) {
+        return armCondition(symbols, row, item, false, true);
+    }
+    if (is<Negated>(item)) {
+        const child: borrow<Operand> = item.value;
+        if (is<Child>(child)) {
+            const test: borrow<Expression> = row.expressions[child.index];
+            if (is<ArmTest>(test)) {
+                return armCondition(symbols, row, test, true, true);
+            }
+        }
+    }
     return childCode(symbols, row, index);
 }
 
@@ -336,7 +348,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return collection(symbols, row, value, site);
     }
     if (is<ArmTest>(value)) {
-        return armCondition(symbols, row, value, false);
+        return armCondition(symbols, row, value, false, false);
     }
     if (is<Widening>(value)) {
         return widening(symbols, row, value);
@@ -368,7 +380,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         if (is<Child>(input)) {
             const test: borrow<Expression> = row.expressions[input.index];
             if (is<ArmTest>(test)) {
-                return armCondition(symbols, row, test, true);
+                return armCondition(symbols, row, test, true, false);
             }
         }
         return "!" + operand(symbols, row, input);
@@ -539,6 +551,9 @@ function precedence(operator: string): uint32 {
 function binaryOperand(symbols: Symbols, row: Routine, value: Operand, parent: Binary, right: boolean): string {
     if (is<Child>(value)) {
         const child: borrow<Expression> = row.expressions[value.index];
+        if ((parent.operator === "&&" || parent.operator === "||") && is<ArmTest | Negated>(child)) {
+            return directCode(symbols, row, value.index);
+        }
         if (is<Binary>(child)) {
             const outer = precedence(parent.operator);
             const inner = precedence(child.operator);
@@ -743,7 +758,7 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
                     layout.clone = symbols.qualified(id);
                 }
             }
-            return listAction(op, layout, args, site);
+            return listAction(symbols, op, layout, args, site);
         }
         return sliceAction(op, layout, args, site);
     }
@@ -837,7 +852,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
 }
 
-function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean): string {
+function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean, grouped: boolean): string {
     if (test.tags.len() === 0) {
         return negative ? "true" : "false";
     }
@@ -847,14 +862,13 @@ function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: b
         return (test.tags[0] === 0) !== negative ? `!${name}.HasValue` : `${name}.HasValue`;
     }
     const read = operand(symbols, row, input);
-    if (test.tags.len() === 1) {
-        const relation = negative ? "is not" : "is";
-        return `(${read}.Tag ${relation} ${test.tags[0]}U)`;
-    }
     let tests: string[] = [];
     for (const armIndex of test.tags) {
         tests.push(`${armIndex}U`);
     }
     const pattern = tests.join(" or ");
-    return negative ? `(${read}.Tag is not (${pattern}))` : `(${read}.Tag is ${pattern})`;
+    const match = negative && tests.len() > 1 ? "(" + pattern + ")" : pattern;
+    const relation = negative ? " is not " : " is ";
+    const condition = read + ".Tag" + relation + match;
+    return grouped ? condition : "(" + condition + ")";
 }

@@ -5,7 +5,7 @@ import { rowCount, rowAt } from "@platform/list";
 import { type Frame, discard } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Assign, Evaluate as NativeEvaluate, If, Declare as NativeDeclare, Goto } from "../../tree/statement.js";
-import { Syntax, Reference } from "../../tree/expression.js";
+import { Syntax, Reference, Literal, type Expression } from "../../tree/expression.js";
 import { completedAt, completeAt } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
 import { samePoint } from "@core/bodies/structure";
@@ -71,6 +71,10 @@ export function writeTest(frame: mut<Frame>, source: Source, use: Use): uint32 {
     const no = is<Impossible>(outcomes.no);
     const yes = is<Impossible>(outcomes.yes);
     if (no === yes) {
+        return value;
+    }
+    const predicate: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Literal>(predicate) && predicate.type.keyword === "bool") {
         return value;
     }
     discard(frame, value);
