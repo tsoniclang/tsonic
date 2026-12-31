@@ -17,14 +17,7 @@ import {
 } from "@program/targets/control/cleanup";
 import { type Frame, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import {
-    Departure,
-    type EntryKey,
-    Outcomes,
-    Path,
-    type Outcome,
-    type Event,
-} from "@program/targets/control/events";
+import { Departure, type EntryKey, Outcomes, Path, type Outcome, type Event } from "@program/targets/control/events";
 import { ContentCall } from "./general.js";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { replace } from "lang:storage";

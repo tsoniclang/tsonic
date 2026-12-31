@@ -102,7 +102,8 @@ export function explicitEnds(frame: mut<Frame>, source: Source, scope: ScopeRef)
         const failure: borrow<Departure | null> = entry.onFailure;
         if (
             failure !== null &&
-            (selectNative(frame, failure, false) || explicitTail(frame, source, scope, source.cleanup.first(failure.entry)))
+            (selectNative(frame, failure, false) ||
+                explicitTail(frame, source, scope, source.cleanup.first(failure.entry)))
         ) {
             return true;
         }
