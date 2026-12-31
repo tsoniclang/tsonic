@@ -848,33 +848,30 @@ export async function main(): Task<void> {
     assert.doesNotMatch(code, /internal (?:global::System\.)?(?:ReadOnly)?Span<int> \w+;/);
 });
 
-test("a staged replacement survives a failing old end without another local copy", () => {
-    const code = run(`import { drop } from "lang:classes";
+test("a staged replacement releases the old owner before installation without another local copy", () => {
+    const cwd = run(`import { drop } from "lang:classes";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
 class Prize {
+    log: Arc<Atomic<int32>>;
     value: int32;
-    constructor(value: int32) { this.value = value; }
-    @drop close(this: mut<Prize>): void {
-        if (this.value === 1) throw new Error("old");
-    }
+    constructor(log: Arc<Atomic<int32>>, value: int32) { this.log = log.clone(); this.value = value; }
+    @drop close(this: mut<Prize>): void { this.log.value.store(this.log.value.load() * 10 + this.value); }
 }
-function award(value: int32): Prize { return new Prize(value + 1); }
-function score(initial: int32): int32 {
-    let prize = new Prize(initial);
-    try {
-        prize = award(prize.value);
-    } catch (error) {
-        if (error.message !== "old") throw move(error);
-        return prize.value + 10;
-    }
-    return prize.value;
+function award(log: Arc<Atomic<int32>>, value: int32): Prize { return new Prize(log, value + 1); }
+function score(log: Arc<Atomic<int32>>, initial: int32): int32 {
+    let prize = new Prize(log, initial);
+    prize = award(log, prize.value);
+    return log.value.load() * 10 + prize.value;
 }
 export function main(): void {
-    if (score(1) !== 12 || score(4) !== 5) throw new Error("missed installation");
+    const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));
+    if (score(log, 4) !== 45 || log.value.load() !== 45) throw new Error("missed installation");
 }`);
-    const score = code.match(/int Score\(int initial\)[^]*?\n    \}/)?.[0];
+    const score = moduleSource(cwd).match(/int Score\([^]*?\n    \}/)?.[0];
     assert.ok(score, "missing score");
-    const result = score.match(/Prize (\w+) = Award\(/)?.[1];
+    const result = score.match(/(?:Prize|var) (\w+) = Award\(/)?.[1];
     assert.ok(result, score);
-    assert.doesNotMatch(score, new RegExp(`Prize \\w+ = ${result};`));
+    assert.doesNotMatch(score, new RegExp(`(?:Prize|var) \\w+ = ${result};`));
     assert.match(score, new RegExp(`prize = ${result};`));
 });

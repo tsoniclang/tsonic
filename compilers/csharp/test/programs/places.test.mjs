@@ -898,3 +898,26 @@ export function main(): void {
     assert.equal(body.match(/items\.(?:At|Element)\(/g)?.length, 1);
     assert.equal(body.match(/items\.At\(|Messages\.Bounds\)/g)?.length, 1);
 });
+
+test("two whole union fields lend a conditional local and a mutable input can forward a read", () => {
+    const code = run(`type Choice = string | int32;
+type Pair = { left: Choice; right: Choice };
+function text(value: Choice): boolean { return is<string>(value); }
+function choose(pair: Pair, first: boolean): boolean {
+    const selected: borrow<Choice> = first ? pair.left : pair.right;
+    return text(selected);
+}
+function change(value: mut<Choice>): boolean {
+    const old = text(value);
+    value = 5;
+    return old && !text(value);
+}
+export function main(): void {
+    let pair: Pair = { left: "yes", right: 9 };
+    if (!choose(pair, true) || choose(pair, false)) throw new Error("choice");
+    if (!change(pair.left) || choose(pair, true)) throw new Error("read");
+}`);
+    assert.match(code, /ref readonly Choice selected = ref \(first \? ref pair\._left : ref pair\._right\)/);
+    assert.match(code, /bool Change\(ref Choice value\)/);
+    assert.doesNotMatch(code, /=> ref value\b/);
+});

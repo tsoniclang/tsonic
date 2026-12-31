@@ -194,13 +194,18 @@ Use the union type itself only when every supplier gives the whole
 value of that layout. Require a whole supplier and exclude moved,
 copied or lent payloads, narrower alternatives and unknown suppliers.
 Decide lifetime separately. Pass a confined read as `in U`. Use
-`Loan<U>` for a retained whole location, including a field, an escaping
-formal and a suspended input. Keep the ordinary return convention
-for a whole borrowed result. A private copy at entry still belongs
+`Loan<U>` for a retained whole location, including a field, a captured
+loan and a suspended input. Use the same selected storage obligations
+as for any typed loan. A supplier may outlive the call while the
+formal itself only reads the argument. Keep that formal as `in U`
+even when it reborrows a `ref U` parameter. Keep the ordinary return
+convention for a whole borrowed result. A private copy at entry still belongs
 to its selected home. Never rebuild a whole location from an arm.
 At a conditional, pass the destination's choice of whole location or
-payload view to both branches. A direct ref return selects a ref, not
-a temporary containing the selected value.
+payload view to both branches. Select a reference for two places of
+the same whole layout, including a loan bound to a readonly local.
+A conversion to a different arm set produces a value. A direct ref
+return selects the original place.
 A test of a narrowed set of alternatives reads the existing tag directly.
 
 All other union reads use the typed view `UnionLoan`. Its

@@ -573,6 +573,14 @@ export function location(frame: mut<Frame>, source: Source, place: Location): ui
     return selectPlace(frame, source, place, index);
 }
 
+export function sameLayout(frame: Frame, first: uint32, second: uint32): boolean {
+    const left = frame.routine.expressionTypes[first];
+    const right = frame.routine.expressionTypes[second];
+    return (
+        !left.address && !right.address && left.keyword === frame.type.keyword && right.keyword === frame.type.keyword
+    );
+}
+
 export function addressable(source: Source, use: Use): boolean {
     if (!is<Lend | SelectOnly>(use.access)) {
         return false;

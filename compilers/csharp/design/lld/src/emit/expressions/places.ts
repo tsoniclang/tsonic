@@ -51,6 +51,11 @@ export function location(frame: mut<Frame>, source: Source, place: Location): ui
     design();
 }
 
+/** [lld] Permit a whole-union ref conditional only when both evaluated places have the selected union layout and neither is a stored descriptor. */
+export function sameLayout(frame: Frame, first: uint32, second: uint32): boolean {
+    design();
+}
+
 /** [lld] A saved read may use a CLR reference only for an addressed input, selected projection or byref result. Use the same classification for conditional places and saves. */
 export function addressable(source: Source, use: Use): boolean {
     design();

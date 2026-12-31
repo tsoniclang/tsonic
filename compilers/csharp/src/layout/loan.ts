@@ -68,10 +68,10 @@ export function wholeUnion(supply: UnionSupply | null): boolean {
 
 export function selectedResult(type: Type, result: Result, supply: UnionSupply | null): Type {
     const stored = result.storedLoan || result.interfaceLoan;
-    if (type.union && result.mode.read() && supply !== null && wholeUnion(supply)) {
+    if (type.union && result.mode.read() && wholeUnion(supply)) {
         let value = type;
         value.address = true;
-        if (!stored && !supply.escapes) {
+        if (!stored) {
             value.refReturn = "ref readonly ";
         }
         return value;
@@ -115,7 +115,7 @@ export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, 
     const storage: borrow<Storage> = input.storage;
     if (input.mode.read() && type.union) {
         const supply = shapes.selected.unions.binding(body.number, id.position);
-        return supply !== null && wholeUnion(supply) && (retainedLoan(storage) || activation || supply.escapes);
+        return wholeUnion(supply) && (retainedLoan(storage) || activation);
     }
     return (
         !input.mode.owned() &&

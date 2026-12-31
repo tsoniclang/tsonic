@@ -84,7 +84,15 @@ import { conversion, binaryNumber, unaryNumber, comparison } from "../values/num
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
-import { readPlace, addressable, requireLocation, storedLocation, directInput, inputPlace } from "./places.js";
+import {
+    readPlace,
+    addressable,
+    sameLayout,
+    requireLocation,
+    storedLocation,
+    directInput,
+    inputPlace,
+} from "./places.js";
 import {
     writeFill,
     needsReceiver,
@@ -416,7 +424,7 @@ export function writeConditional(
         (writable ||
             (addressable(source, node.yes) &&
                 addressable(source, node.no) &&
-                (!frame.type.union || returning) &&
+                (!frame.type.union || returning || sameLayout(frame, first, second)) &&
                 !frame.type.view));
     if (frame.routine.blocks[yes].nodes.len() === 0 && frame.routine.blocks[no].nodes.len() === 0) {
         let choice = new NativeConditional(condition, first, second);
