@@ -123,11 +123,10 @@ import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { operand, writeExpression, writeKeys, writeUse } from "../expressions/expression.js";
-import { assembleReceiver } from "../expressions/receiver.js";
 import { enterRegion } from "../cleanup/input.js";
 import { suspend } from "../suspension/resume.js";
 import { terminalAwait } from "../suspension/terminal.js";
-import { bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
+import { discard, bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { divides, extendPlace, replace } from "./stores.js";
 import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
@@ -245,7 +244,7 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
         return;
     }
     if (result !== null) {
-        frame.discard(result);
+        discard(frame, result);
     }
 }
 
@@ -266,7 +265,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     }
     const given = initial === null ? null : writeUse(frame, page, initial, node.complete);
     if (given !== null && is<Absurd | Excluded>(frame.tree.expressionAt(given))) {
-        return frame.discard(given);
+        return discard(frame, given);
     }
     const value =
         given === null || initial === null
@@ -886,21 +885,20 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         frame.insideFinalizer &&
         active !== null &&
         samePoint(finalizerExit(page, active.body).point, at) &&
-        (endsPerWay(page, event) || splitSignal(frame, page, event, signalCompleted, null))
+        endsPerWay(page, event)
     ) {
         return;
     }
+    // A local completion can enter another finalizer under distinct waiting
+    // routes. Use the same grouped completion as every other checked step.
+    proceed(frame, page, at);
     const answers = outcomesAt(page.body, event, frame.context);
-    if (answers.completesReceiver) {
-        assembleReceiver(frame, page, answers.conditionalReceiver);
-    }
-    const outcome: borrow<Outcome | null> = answers.completed;
     const left: borrow<Outcome | null> = answers.left;
-    written(frame, page, event, signalCompleted, outcome);
+    if (left === null || splitSignal(frame, page, event, signalLeft, null)) {
+        return;
+    }
     written(frame, page, event, signalLeft, left);
-    if (is<Path>(outcome)) {
-        depart(frame, page, outcome.transfer, null, null);
-    } else if (is<Path>(left)) {
+    if (!is<Path>(answers.completed) && is<Path>(left)) {
         depart(frame, page, left.transfer, null, null);
     }
 }
@@ -940,7 +938,7 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
         !eventAt(page.body, node.replace).reachable ||
         page.program.types.kind(page.body.expression(node.value.expression).type).same(kindNever)
     ) {
-        frame.discard(value);
+        discard(frame, value);
         return;
     }
     const wanted = page.body.expression(node.place.expression).type;

@@ -17,7 +17,8 @@ function listen(events: owned<Rc<EventEmitter<string>>>, state: owned<Rc<Mutex<F
             const live = owner.upgrade();
             if (live === null) throw new Error("no owner");
             let guard = live.value.lock();
-            if (guard.value !== null) guard.value.close();
+            const watcher: borrow<FSWatcher | null> = guard.value;
+            if (watcher !== null) watcher.close();
         }
         output.value.emit(name, event.eventType);
     }));

@@ -214,9 +214,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       standard.ts             pinned public methods omitted by Rust documentation
-      tool.ts                 what the command needs from the computer: Cargo, rustdoc, states and digests of files
+      tool.ts                 what the command needs from the computer: Cargo, rustdoc, states and contents of files
       tool.mjs                the same functions on Node, only for building
-      workspace.rs            inherited Cargo fields and dependencies for the native probe
+      probe.rs                direct Cargo products and Rustdoc arguments for native modules
       tool.rs                 the same functions in the finished command
       signatures.ts           the form of a type of Rust in Tsonic
     build/                  building with the released compiler
@@ -265,6 +265,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.mjs            owners of native access and calling conventions
       output/
         lending.test.mjs      explicit copies and read loans
+        owner-boundaries.test.mjs   thread promises with safe sibling modules
         places.test.mjs       direct places from part 3 and ordered tests from part 4
         entry.test.mjs        ordered calls and a single borrowed result per projection
         offsets.test.mjs      scalar boundaries through ordinary text library calls
@@ -427,7 +428,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - Emit `#![forbid(unsafe_code)]` at every safe tree root. A crate with an approved sibling keeps safe modules under their own forbidden roots. An explicitly approved sibling boundary follows [the safety boundary](08-tests.md#safety-boundary). Test compilation of each tree and rejection of a forbidden operation.
 - Keep warning lints enabled. Restrict an allowance to the specific item that needs it, such as an intentional deprecated re-export. Do not silence unused results, labels, mutability, assignments, unreachable code or needless parentheses crate-wide.
 - A warning belongs either to the author or to the writer. An authored item or value that nothing uses is harmless and gets its allowance on that item, or its record in RustFile.authored. A warning about code that only the writer made is a defect of the writer, and the text that causes it is not written:
-  - A discarded value without an effect, a move or a failure has no statement. Every other discarded comparison or arithmetic result stands behind `let _ =`.
+  - A discarded value without an effect, a move or a failure has no statement. For an unused implicit copy the place emitter observes the source once with a short shared reference. Preserve its selectors, failures and other effects. An explicit clone remains a call. Every other discarded comparison or arithmetic result stands behind `let _ =`.
   - A declared class or union has one `#[allow(dead_code)]` on its item. A program can name a class without making a value of it, or keep a field that nothing reads.
   - A local of the author whose first value is replaced before any read has `#[allow(unused_assignments)]` on its declaration, because the language asks for that value. The writer sees it from the order of its own text: the whole store stands under the same branches as the declaration, and the name has no read before it.
   - A name of the author that nothing reads has `#[allow(unused_variables)]` on its declaration, also in a pattern that names several parts and on the item of a loop.
@@ -443,6 +444,8 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - Variant spelling and unused-variant allowances belong to the enum declaration alone. A release pattern names the variant directly, even when its payload ends recursively.
 - A chain of branches needs a label only when an arm emits an exit to that label. Without such an exit keep the block. A payload match at the outer level of an assignment has no parentheses. Its enclosing operand supplies any grouping.
 - A complete expression at an assignment, argument, return or test has no outer group. This includes a signed literal at its minimum. Group a negative literal when used as an operand of another operator. A method supplies its own receiver delimiters. The printer retains groups inside an expression for precedence, associativity, casts, dereferences and method receivers. Keep the same access boundaries on raw places and omit a nested access block when the enclosing access already covers that operation. A raw address of a direct dereference uses the pointer expression itself without reading its referent.
+- Derive the mutability of a local worker or boxed callback from its selected call receiver. Only invocation through an exclusive loan requires a mutable local. Taking an owner from a slot and later releasing it do not change that rule.
+- Count a use for cleanup only when the target actually consumes the place. A checked end with no native action cannot cause an authored name to appear read.
 - Use immutable bindings for once-initialized constructor parts. A subsequent store to a part, a write through one of its fields or a mutable borrow requires a mutable binding. A consuming release takes a mutable receiver only when its hook borrows that receiver for change. A statement discarding a must-use result acknowledges it at that statement.
 - A consuming method needs a mutable receiver only for a place that takes a mutable address or writes through the receiver. Its input is already initialized. Keep the saved failure immutable until the resuming arm consumes it. An error in a finalizer may replace that transfer, so its saved value may be unused. An implementation returning a cleanup result needs an accumulator only when an action records a possible failure. Otherwise return success after the actions.
 - Preserve authored names on methods and wrappers. An item outside Rust casing conventions gets only its own naming exception. Generated tagged types keep their disambiguating type and arm suffixes on that definition. A fixed field or case can be present solely for the storage contract. Restrict any dead-code exception to that declaration. Keep shared live-flag writes even on exits where Rust sees a redundant last assignment. Restrict an unused-assignment exception to the individual flag write. The uncommon_codepoints lint acts only at the crate root and is enabled unless an emitted authored identifier needs the existing Unicode spelling exception. Include private declarations in that check. The local casing exception covers mixed ASCII case and names whose Unicode case the target cannot classify.
@@ -488,7 +491,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `async/task.rs` | Native futures are lazy. Start at Call and retain the outcome until wait or close. |
 | `async/traversal.rs` | A consumer exit has to close the producer before the checked destination resumes. |
 | `collections/list.rs` | Keep only size checks, controlled allocation, and ordered or failing ends missing from Vec. |
-| `collections/slice.rs` | Translate bounds and split failures at their original sites. Direct Rust slices replace unchecked projections. |
+| `collections/slice.rs` | Represent closed numeric lanes by a fixed array. Transfer whole contiguous ranges and gather in position order. Translate bounds and split failures at their original sites. Direct Rust slices replace unchecked projections. |
 | `numbers/number.rs` | Built-in conversions and arithmetic do not record Tsonic fault sites or all domain checks. |
 | `numbers/number_text.rs` | Join needs shortest spelling in the original numeric domain. |
 | `numbers/small.rs` | Round to the selected 16-bit format once. |

@@ -126,7 +126,10 @@ Use the [scope and transfer rules](writer.md#4-scope-and-transfer) in every rout
 Keep a saved collection of handlers alive through its final invocation and release. An empty callable environment carries no occupant duty. A nonempty one follows the selected concrete destruction policy. Check mixed occupants and failing environment ends, including delivery through a public value.
 A recursive group can include a block or copied handle through its type arguments. Ask the selection whether the
 payload is empty at release before marking the group for Rust work. An empty block frees storage by ordinary drop.
-A copied handle never visits its referent. Preserve any independent work of the representation, such as an erased
+A copied handle never visits its referent. Start physical recursive work at owning indirections
+(boxed arms, lists and stored environments). Spread it to enclosing representations only by the selected
+owned edges. Mere membership in a recursive group cannot make a wrapper visit a copied handle.
+A cell consumed by the group yields its owned payload with `into_inner` before the next step. Preserve any independent work of the representation, such as an erased
 callable, and the checked release of an element taken out of a block.
 
 The selected region decides whether an end runs. An inactive condition skips all its changes. At an active end disarm before invocation. EndValue consumes the indicated location, EndRange detaches the range then ends it high to low, EndOffer takes only the unclaimed item, and ReleaseStorage completes physical destruction. An end without observable work and without a `Drop` of the type writes nothing. Rust frees such a value with its scope, and a statement about it would only prolong the loans that it holds. A hook never selects its own caller's continuation.
@@ -223,6 +226,15 @@ Invoke hooks with the complete value present before separating children. Follow 
 
 A step names its work stack and its executor only if its body uses them. The printer keeps the body until its end and then writes the
 names, so no step has an unused input and no list of cases decides this beforehand.
+
+A shared recursive group can include types joined only through type
+parameters. Its Rust work stack has one calling convention. Use the
+group and the selected release executor requirement together as its
+identity. A job in the same group with the other convention ends through
+its ordinary release entry. An executor-dependent end can call an
+independent end this way. The converse would contradict the checked
+executor requirement. Never add an executor to a plain entry to make
+its stack type agree.
 
 ## 10. What the platform releases by itself
 

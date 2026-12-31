@@ -1,3 +1,4 @@
+import { roleSimdPacked } from "@source/facts";
 import type { Selection } from "@program/targets/control/select";
 import { rowAt, rowCount } from "@platform/list";
 import type { TypeContents } from "@program/types/type-contents";
@@ -74,7 +75,12 @@ export function needsClone(program: Program, selection: Selection, places: Graph
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
             const row: borrow<ClassLayout | null> = program.classLayout(type);
             const external = row !== null && row.form.external !== null;
-            if (!external && !boxes.has(type) && program.implicit(type)) {
+            const lanes =
+                row !== null &&
+                roleSimdPacked.same(row.form.runtime) &&
+                program.types.argumentCount(type) !== 0 &&
+                program.types.kind(program.types.argument(type, 0)).numeric();
+            if ((!external || lanes) && !boxes.has(type) && program.implicit(type)) {
                 continue;
             }
         }

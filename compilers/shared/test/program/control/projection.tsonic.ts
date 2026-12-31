@@ -139,7 +139,7 @@ export function checked(keep: boolean, branch: boolean, physicalOnly: boolean): 
         appendRow(retained, binding);
         appendRow(retained, binding);
     }
-    const result = plan.project(retained);
+    const result = plan.project(retained, null);
     const first = rowAt(result.entries, 0);
     const last = rowAt(result.entries, 1);
     const store = rowAt(result.entries, 2).start;
@@ -227,7 +227,7 @@ export function projectedJoin(keep: boolean): boolean {
     if (keep) {
         appendRow(retained, binding);
     }
-    const result = source.project(retained);
+    const result = source.project(retained, null);
     const start = rowAt(result.entries, 0).start;
     if (!is<StepRef>(start)) {
         return false;
@@ -254,8 +254,8 @@ export function noWorkSnapshot(): boolean {
     const plan = example(false, true);
     let retained = createList<BindingRef>();
     appendRow(retained, new BindingRef(new BodyStamp(8), 1));
-    const full = plan.project(retained);
-    const empty = plan.project(createList<BindingRef>());
+    const full = plan.project(retained, null);
+    const empty = plan.project(createList<BindingRef>(), null);
     const set = rowAt(full.entries, 1);
     const gone = rowAt(empty.entries, 1);
     const region = rowAt(full.regions, 0);
@@ -284,7 +284,7 @@ export function noWorkSnapshot(): boolean {
 export function invalid(serial: uint32, index: uint32): uint32 {
     let kept = createList<BindingRef>();
     appendRow(kept, new BindingRef(new BodyStamp(serial), index));
-    return rowCount(example(false, false).project(kept).entries);
+    return rowCount(example(false, false).project(kept, null).entries);
 }
 
 function failed(key: EntryKey, inside: boolean): Departure {
@@ -322,7 +322,7 @@ export function failures(skip: boolean): boolean {
     appendRow(entries, new Entry(tail, createList<Guard>(), createList<Change>(), null, null));
     appendRow(entries, new Entry(finish, createList<Guard>(), createList<Change>(), null, null));
     const bound = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
-    const projected = bound.project(createList<BindingRef>());
+    const projected = bound.project(createList<BindingRef>(), null);
     const region = rowAt(projected.regions, 0);
     if (region === null) {
         return false;
@@ -366,7 +366,7 @@ export function residuals(otherSite: boolean): boolean {
     let generals = createList<General>();
     appendRow(generals, new General(move(steps)));
     const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
-    const projected = source.project(createList<BindingRef>());
+    const projected = source.project(createList<BindingRef>(), null);
     const region = rowAt(projected.regions, 0);
     if (region === null) {
         return false;
@@ -420,7 +420,7 @@ export function duplicateTail(caught: boolean): boolean {
     let generals = createList<General>();
     appendRow(generals, new General(move(steps)));
     const source = new CleanupPlan(new Cleanup(owner, move(entries), move(regions), move(generals)), acquisitions());
-    const projected = source.project(createList<BindingRef>());
+    const projected = source.project(createList<BindingRef>(), null);
     const region = rowAt(projected.regions, 0);
     if (region === null) {
         return false;
@@ -467,7 +467,7 @@ export function chain(serial: uint32, index: uint32, cycle: boolean): boolean {
         new Cleanup(owner, move(entries), move(regions), createList<General>()),
         acquisitions(),
     );
-    const result = plan.project(createList<BindingRef>());
+    const result = plan.project(createList<BindingRef>(), null);
     const key = result.first(new EntryKey(new BodyStamp(serial), index));
     const start = rowAt(result.entries, 0);
     const next = start.success;
@@ -521,7 +521,7 @@ function answer(variant: uint32): Outcomes {
 
 export function selectContext(second: uint32, wanted: uint32, single: boolean, explicit: boolean): uint32 {
     const at = new Point(new StatementRef(new BodyStamp(1), 0), 0);
-    const siteOf = new EventSite(at, new Enter(), site(0), new EventProof(true, false, false, null));
+    const siteOf = new EventSite(at, new Enter(), site(0), new EventProof(true, false, false, null), 0);
     let rows = createList<Outcomes>();
     appendRow(rows, answer(0));
     appendRow(rows, answer(second));

@@ -4,6 +4,7 @@ import { constants, freemem, totalmem, uptime, loadavg, networkInterfaces } from
 export function osCase() {
     const source = `import { constants, freemem, totalmem, uptime, loadavg, networkInterfaces } from "node:os";
 import { stdout } from "node:process";
+import { Map } from "common:collections";
 
 function write(entries: Map<string, int32>): void {
     for (const entry of entries) stdout().write(entry.key + " " + \`\${entry.value}\` + "\\n");

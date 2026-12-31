@@ -1,6 +1,6 @@
 import { Map } from "common:collections";
 import { end, fromCode, isEmpty, join, parseFloat64, start } from "common:text";
-import { Copy } from "lang:capabilities";
+import { Copy, NonNull } from "lang:capabilities";
 
 // A table from a text: lists of lists that are filled step by step, and groups in a map with a function that joins.
 import { console } from "js:console";
@@ -23,7 +23,7 @@ class Table {
     }
 
     // One value for each value of a column.
-    group<R extends Copy>(name: string, start: R, join: (sum: R, row: string[]) => origins<R, sum>): origins<Map<string, R>, start> {
+    group<R extends Copy & NonNull>(name: string, start: R, join: (sum: R, row: string[]) => origins<R, sum>): origins<Map<string, R>, start> {
         const at = this.column(name);
         let groups = new Map<string, R>();
         for (const row of this.rows) {
@@ -40,10 +40,10 @@ function parse(text: string): Table {
     let cell = "";
     let quoted = false;
     let at = text.start();
-    while (at !== text.end()) {
+    while (true) {
         const code = at.code();
-        at = at.next() ?? text.end();
         if (code === null) break;
+        at = at.next() ?? text.end();
         if (quoted) {
             if (code !== char("\"").code) cell += fromCode(code) ?? "";
             else if (at.after("\"") !== null) {

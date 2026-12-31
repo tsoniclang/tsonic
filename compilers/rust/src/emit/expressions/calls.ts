@@ -11,7 +11,15 @@ import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
-import { CopyValue, Deferred, Immediate, Lend, Simultaneous, SavedIndex } from "@program/targets/control/events";
+import {
+    CopyValue,
+    Deferred,
+    Immediate,
+    Lend,
+    MoveValue,
+    Simultaneous,
+    SavedIndex,
+} from "@program/targets/control/events";
 import type { Activation, Suspension, Use, Location } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/control/select";
 import { kindUnion } from "@types/domains/domains";
@@ -22,6 +30,7 @@ import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import { jobAt } from "../operations/job.js";
 import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
@@ -43,12 +52,20 @@ import {
 } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
+import { Hold, Store } from "../../tree/statement.js";
 import { ArrowForm } from "../../tree/type.js";
 
 // A union has no pointer form, so its read input still names the place of the
 // owner here. Holding it takes the address. The view of its arm follows at the handoff.
 export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
-    const lent = is<Lend>(use.access) ? use.mode.read() && use.place !== null : is<CopyValue>(use.access);
+    const source = frame.tree.expressionAt(value);
+    if (is<Variable>(source) && frame.lentChange(page, source.name) && !use.mode.owned()) {
+        const place = frame.tree.dereference(value);
+        return borrowPlace(frame, page, use, place, true);
+    }
+    const lent = is<Lend>(use.access)
+        ? use.mode.read() && use.place !== null
+        : is<CopyValue>(use.access) || use.sourceUnchanged;
     const type = page.body.expression(use.expression).type;
     const union = is<Lend>(use.access) ? page.program.types.kind(type).same(kindUnion) : readsUnion(page, use);
     if (!lent || !union || storedView(page, use)) {
@@ -112,11 +129,10 @@ export function handoff(
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
-        const held = is<CopyValue>(use.access) && use.mode.read() && use.save !== null;
-        if (deferred || held) {
+        if (deferred) {
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
-            if (page.layout.pointer(type, use.mode) && (held || !frame.tree.isReference(value))) {
+            if (page.layout.pointer(type, use.mode) && !frame.tree.isReference(value)) {
                 values.replace(i, borrowPlace(frame, page, use, value, false));
             }
         }
@@ -138,14 +154,19 @@ export function handoff(
             wanted = input.type;
             address = page.layout.pointer(input.type, input.content);
         }
-        if (wanted !== null) {
+        const job = i < offset ? null : jobAt(frame, page, call, i - offset, values.at(i));
+        if (job !== null) {
+            values.replace(i, job);
+        } else if (wanted !== null) {
             const supplied = values.at(i);
             const home = address && lends ? literalHome(frame, page, use) : null;
             const delivered = home ?? deliverUnion(frame, page, use, supplied, wanted);
             // The arm out of a lent union is a place, also when the union was lent.
             const selects =
                 delivered.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
-            const owned = !is<Lend>(use.access) && !held;
+            // A saved copy may already be the widened parameter. Its home, not
+            // the pre-conversion source, determines what needs an address.
+            const owned = !is<Lend>(use.access);
             if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
                 values.replace(i, borrowPlace(frame, page, use, delivered, true));
             } else {
@@ -248,6 +269,63 @@ function sharedCallee(frame: Frame, page: Source, id: ExpressionId): boolean {
 }
 
 export function invoke(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    target: ExpressionId,
+    values: IdList<Expression>,
+): ExpressionId | null {
+    const called = application(frame, page, call, target, values);
+    if (called === null) {
+        return null;
+    }
+    return consumedInputs(frame, page, call, called);
+}
+
+// At a control join Rust may still see the original loan through the
+// optional slot. Assign its vacancy after the input has left the call.
+// Keep the result untouched, so failure and success take the same path.
+function consumedInputs(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    result: ExpressionId,
+): ExpressionId {
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    let saved: ExpressionId | null = null;
+    for (let i: uint32 = 0; i < rowCount(call.inputs) + offset; i += 1) {
+        const input: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        if (!is<MoveValue>(input.access)) {
+            continue;
+        }
+        const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(input.expression).kind;
+        const root = is<Read>(read) ? read.root : null;
+        if (
+            !is<BindingRef>(root) ||
+            !rowAt(frame.storage, root.position).guardedLoan ||
+            !frame.separated.enclosing(frame.name(root))
+        ) {
+            continue;
+        }
+        if (saved === null) {
+            const name = frame.fresh();
+            frame.begin();
+            frame.statement(new Hold(name, result));
+            saved = frame.tree.read(name);
+        }
+        const slot = frame.local(root);
+        const vacant = frame.expression(new Optional(null));
+        frame.statement(new Store(slot, vacant));
+    }
+    if (saved === null) {
+        return result;
+    }
+    const prefix = frame.end();
+    return frame.expression(new TailValue(prefix, saved));
+}
+
+function application(
     frame: mut<Frame>,
     page: Source,
     call: Call<Use, Invocation>,

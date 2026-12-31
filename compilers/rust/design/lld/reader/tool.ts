@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: What the command asks of Cargo, rustdoc and the file system.
  * Excludes: Reading the answers and reusing them.
+ * Give public Rust functions concrete Vec<Text> results for lists of text.
+ * Resolve normal feature rows against Cargo metadata once for the target application.
+ * Select normal libraries and host macros separately, applying feature switches only to members.
+ * For native files, give Rustdoc the package environment and enabled features from the selected Cargo graph.
  */
 
 import { attr, native } from "lang:attributes";
@@ -21,8 +25,8 @@ attr(native({ fails: true, reenters: false, thread: "program", requires: "nothin
 export declare function roots(folder: string): string[];
 
 /**
- * The question that a document answers, its place in the store in three parts, the identity of the package, the name, the
- * version and the folder of the crate, the folder for relative source names, the lock, then the versions of the crate that
+ * The question that a document answers, its package, version and variant text, the identity of the package, the name, the
+ * version and the folder of the crate, the folder for relative source names, the lock, the count and paths of settings, then the versions of the crate that
  * the project uses.
  */
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {
@@ -47,20 +51,19 @@ attr(native({ fails: true, reenters: false, thread: "program", requires: "nothin
     paths: native({ escapes: "no" }),
 });
 export declare function states(paths: string[]): string[];
-/** The digest of the contents of each path for the store, for a folder of the names in it. `absent` if there is nothing. */
-attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {
-    paths: native({ escapes: "no" }),
-});
-export declare function digests(paths: string[]): string[];
-attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {
-    data: native({ escapes: "no" }),
-});
-export declare function digest(data: uint8[]): string;
+/** File bytes or sorted UTF-8 directory entry names separated by zero bytes. */
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
+export declare function contents(path: string): uint8[];
 /** The value of a variable of the environment in a list, empty if it is not set. */
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function variable(name: string): string[];
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function cargoGraph(folder: string): string[];
+/**
+ * Select the native source owner by canonical manifest path. Return crate
+ * for the inspected package's own library, or the unique normal direct
+ * alias for another package. Both selections use the resolved Cargo graph.
+ */
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function dependency(folder: string, packageFolder: string): string[];
 attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }), {

@@ -153,6 +153,9 @@ fields. Do not recursively expand a handle.
 
 Read one written parameter list in order. Trailing optional parameters
 allow shorter calls. A final rest list supplies the remaining elements.
+Keep the [executor loan](05-tasks-and-threads.md#10-threads) of a callback
+through argument conversion and release. A callback whose invocation
+or release uses this loan needs conversion even for an identity payload.
 Read callbacks in the opposite direction at each parameter and the
 original direction at the result. Use the declared result of a promise.
 Promise is the only supported generic name. Refuse type parameters,

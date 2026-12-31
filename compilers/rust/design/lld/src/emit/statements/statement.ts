@@ -41,7 +41,14 @@ function dispatch(frame: mut<Frame>, page: Source, id: StatementRef): void {
     design();
 }
 
-/** [lld] Enter the exact scope and emit its children in order. Attach the fallthrough and reachable cleanup join even for an empty sequence. */
+/** [lld]
+ * Enter the exact scope and emit its children in order. Attach the fallthrough
+ * and reachable cleanup join even for an empty sequence. Use the ordinary
+ * completion path for local points inside a finalizer, including fallthrough
+ * into a nested finalizer. Only a finalizer's own exit can defer residual
+ * work to its incoming routes. Keep the enclosing route throughout local
+ * loop transfers and nested cleanup.
+ */
 function writeSequence(frame: mut<Frame>, page: Source, id: StatementRef, node: Sequence): void {
     design();
 }

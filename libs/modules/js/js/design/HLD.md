@@ -5,7 +5,8 @@ formatters on every target. Date retains local time zones, ordinary date
 and time text, UTC and ISO forms. The compiler has no cases for these names.
 The [checked scope](../docs/scope.md) defines the form for all targets.
 The [module designs](../docs/web/overview.md) define behavior and boundaries.
-Each provider implements every declaration in that scope. The exclusions
+Each provider implements every declaration in that scope. Wrapping a
+parameter list and writing a trailing comma leaves its signature unchanged. The exclusions
 below apply to all providers. Importing an absent name gives the ordinary
 missing-export finding. Difficulty of implementation does not justify
 an omission.
@@ -27,6 +28,7 @@ cannot be expressed as portable globals. No module changes the process, starts
 work or installs listeners when loaded.
 
 The same installed clients check each target against the full contract.
+A client declares each package it imports directly, including common.
 For each client the runner checks the build, the exit status and the
 observable results on that target. Resolved uses of declarations come
 only from clients that pass all these checks. A missing declaration

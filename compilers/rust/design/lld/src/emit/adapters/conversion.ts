@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Shared native element, tuple and range conversions.
+ * Project returned shared loans of boxed interface slots onto their borrowed object.
+ * Read a shared result by value only for a bitwise value with no address in its read ABI.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

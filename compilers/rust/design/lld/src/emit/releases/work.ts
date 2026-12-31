@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Typed queues for recursive owner destruction.
+ * Consume blocks and cells with into_inner before visiting their payload in the same queue.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

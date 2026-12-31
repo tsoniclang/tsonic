@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Native forms for selected types, loans and ends.
+ * Seed physical recursion at owning indirections and propagate via selected ownership only.
+ * For static bounds propagate actual stored loans and slice storage through named parts. Runtime jobs own their execution.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 
@@ -84,6 +86,7 @@ export class Layout {
     fixesLifetimes(type: TypeId): boolean {
         design();
     }
+    /** [lld] No stored Rust lifetime, slice or private foreign loan reaches this native argument. */
     independent(type: TypeId): boolean {
         design();
     }
@@ -103,6 +106,11 @@ export class Layout {
 
     /** [lld] Pass the selected executor at release unless the task, the sequence or the asynchronous sequence already owns it from the factory. */
     releaseExecutor(type: TypeId): string | null {
+        design();
+    }
+
+    /** [lld] First type in the shared recursive group with this release calling convention, or null outside a group. */
+    stepGroup(type: TypeId): uint32 | null {
         design();
     }
 

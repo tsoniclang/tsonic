@@ -15,7 +15,7 @@ export async function main(): Task<void> {
     const questionSink = questionOutput.clone();
     let questionOptions = new ReadLineOptions(new FailingSource());
     questionOptions.output = move(questionOutput);
-    const asker = createPromiseInterface(move(questionOptions));
+    const asker = createInterface(move(questionOptions));
     try {
         await asker.question("Q? ");
         throw new Error("question succeeded");

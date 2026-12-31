@@ -51,6 +51,7 @@ import {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
+import { Borrow } from "../../../core/operations/transfer.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { ScopeId } from "../../../core/storage/marks.js";
 import { Edge, wayCompleted, wayFailed, wayLeft } from "../../../core/bodies/edge.js";
@@ -831,6 +832,29 @@ export function proofOnly(code: Verified, point: Point): boolean {
         return is<ProofOnly>(rowAt(rowAt(tree.expressions, node.position).site.phases, point.phase));
     }
     return is<ProofOnly>(rowAt(rowAt(tree.statements, node.position).site.phases, point.phase));
+}
+
+// Lowering borrows the destination to protect it for the duration of
+// the update. Observing the old value is the first executable use of
+// that right. Do not move cuts belonging to any of the other operands.
+export function separationPoint(code: Verified, id: OperationId): Point {
+    const tree = code.body.structure();
+    const linked = tree.link(id).point;
+    const node = linked.node;
+    if (is<StatementRef>(node) && proofOnly(code, linked)) {
+        const op = code.body.row(id).operation;
+        const row = rowAt(tree.statements, node.position);
+        const destination = row.destination;
+        if (is<Borrow>(op) && op.access.mutable() && destination !== null && destination.same(op.place)) {
+            if (is<Update<Child>>(row.kind)) {
+                return row.kind.old;
+            }
+            if (is<Store<Child>>(row.kind) && row.kind.previous !== null) {
+                return row.kind.previous.old;
+            }
+        }
+    }
+    return linked;
 }
 
 // A Protect is entered at its linked point. A normal exit from the

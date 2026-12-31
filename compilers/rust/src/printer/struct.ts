@@ -14,7 +14,6 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { cleanupBody, descent, structureStep } from "./release/step.js";
 import { concat, decimal } from "../platform/format.js";
 import {
-    type Cleanup,
     Descent,
     NativeDrop,
     type SliceView,

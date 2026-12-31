@@ -25,6 +25,7 @@ const hidden = new Set([
     "program/rows/operands",
     "program/rows/outline",
     "program/rows/function-source",
+    "program/search/function-sources",
     "program/rows/order",
 ]);
 const privateNames = new Set([

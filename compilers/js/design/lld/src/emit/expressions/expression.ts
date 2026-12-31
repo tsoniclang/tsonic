@@ -173,12 +173,12 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     design();
 }
 
-/** [lld] Evaluate the task once. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Hold the task and complete Use.handoff first: the other owners of the operand end there, before the wait starts, and an end that fails leaves the task to its enclosing owner. Use the ready, pending and resumed paths with their exact turn, close and error requirements. */
+/** [lld] Evaluate the task once. A direct unretained async invocation already returns its native promise. Otherwise detach an admitted task when present. Hold the task and complete Use.handoff first: the other owners of the operand end there, before the wait starts, and an end that fails leaves the task to its enclosing owner. Complete a distinct pending point before suspension. Protect the await, leaving successful delivery and resumption to observedUse. A rejected task supplies no result. */
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): Stored {
     design();
 }
 
-/** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. Save a successful call result before delivery. Finish a separate observation only when Use.observe differs from Call.invoke by samePoint. Follow the completed observation with Use.convert when present. Preserve the input over guard changes before another operand or handoff, including when the conversion is an installation. */
+/** [lld] Finish a child use in recursive expressions or the iterative scalar spine. If the supplied save is the new whole owner being lent, establish it first. Otherwise observe then save. Save a successful call or wait result before delivery. Run a wait's ready or resume continuation after delivery. Finish a separate observation only when Use.observe differs from the delivered point by samePoint. Follow the completed observation with Use.convert when present. Preserve the input over guard changes before another operand or handoff, including when the conversion is an installation. */
 function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {
     design();
 }

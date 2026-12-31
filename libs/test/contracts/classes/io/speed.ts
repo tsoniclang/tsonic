@@ -1,4 +1,4 @@
-import { standard, acquire, descriptor, file, read } from "common:io";
+import { standard, acquire, descriptor } from "common:io";
 
 export function sample(n: uint32): uint32 {
     const port = standard(1);

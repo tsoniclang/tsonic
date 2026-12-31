@@ -71,7 +71,6 @@ function method(
         item.borrowsSelf = own.bound();
         return item;
     }
-    const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
     const body = forms.layout.selection.facts.bodies.instance(id);
     const forwards = bodyExecutor(forms.layout.selection, body);
@@ -108,9 +107,9 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     }
     const declared = tree.methods.run(declarations);
     const plan: borrow<Releasing> = forms.layout.releasing;
-    const walk = plan.group(id) !== null;
+    const walk = forms.layout.stepGroup(id) !== null;
     let finish = new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id));
-    finish.group = plan.group(id);
+    finish.group = forms.layout.stepGroup(id);
     let declaration = new Trait(viewName(id), null, declared, finish);
     declaration.lifetime = forms.layout.lifetime(id);
     declaration.send = forms.program.threadQualified(id, sendable);
@@ -192,8 +191,8 @@ function deliver(
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
-        const targetGroup = plan.group(row.concrete);
-        const group = plan.group(id);
+        const targetGroup = forms.layout.stepGroup(row.concrete);
+        const group = forms.layout.stepGroup(id);
         let end = new TraitEnd(
             !slice && plan.has(row.concrete),
             plan.throws(row.concrete),

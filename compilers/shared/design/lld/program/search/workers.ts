@@ -1,7 +1,15 @@
 /** [lld]
  * Owns: Every supply of a foreign function input, including incoming calls, owned captures and the closed types
  *   crossing with it
- * Follow the unique whole-value supplier through moves, copies and widening. At any slot whose
+ * docs/language/LANGUAGE.md lines 625–650 permits a loan through the scoped
+ * join. RESOURCES.md lines 428–436 and 448 require a proof of every known
+ * callback and its captures, including shared access for a read loan.
+ * LANGUAGE.md lines 557–565 gives no promise for an unqualified value.
+ * Prove every whole supplier through moves, copies and widening, including
+ * the original input or capture of an overwritten slot. Require all arms
+ * to pass under the same transfer, capability and scope. Link an invalid
+ * capture or unknown write to its transfer. Reject mutable escapes and
+ * do not accept an ungrounded cycle as evidence. At any slot whose
  * declared function type already proves the required thread capability, that proof suffices even
  * if the receiver has a less specific type. An unqualified call result supplies no such proof.
  * A kernel still needs the function identity and follows the origin without this stopping rule.

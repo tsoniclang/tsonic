@@ -107,7 +107,7 @@ export class Tree {
     }
 
     /** [lld] A value without an effect, a move or a failure, or one that the program cannot reach. Nothing is lost when it is not
-     * calculated. An array, an optional value and an object without fields count too when their parts do. Asked by Frame.discard and for the parts of an object that is never complete. */
+     * calculated. An array, an optional value and an object without fields count too when their parts do. Asked by discard in expressions/places and for the parts of an object that is never complete. */
     quiet(id: Id<Expression>): boolean {
         design();
     }
@@ -164,6 +164,16 @@ export class Tree {
     }
 
     receiver(id: Id<Binding>): boolean {
+        design();
+    }
+
+    /** [lld] Record the native address returned by a call, including a checked result. */
+    referenceResult(this: mut<Tree>, id: Id<Expression>): void {
+        design();
+    }
+
+    /** [lld] A copied input uses independent storage even for a parameter passed by reference. */
+    markSnapshot(this: mut<Tree>, id: Id<Binding>): void {
         design();
     }
 

@@ -11,7 +11,6 @@ import {
 import {
     Assign,
     Declare,
-    Evaluate,
     Finish,
     Hold,
     HoldArm,
@@ -20,6 +19,7 @@ import {
     type Resume,
     type Statement,
     Storage,
+    Store,
     localJump,
     repeatLoop,
     Return,
@@ -50,7 +50,7 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { Address, Element, type Expression, Field, Load, Truth, Variable } from "../../tree/expression.js";
+import { Address, Element, type Expression, Field, Load, Optional, Truth, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import { SeparatedFields } from "./separated.js";
 import type { PassingMode } from "@types/rows/type-rows";
@@ -118,6 +118,7 @@ export class Frame {
     private pending: IdList<Statement>;
     private choices: uint32;
     private branches: uint32;
+    private prefixStores: PairIndex;
     private starts: PairIndex;
     private reservations: IdList<Statement>;
     private guardedSaves: PairIndex;
@@ -254,6 +255,7 @@ export class Frame {
         this.pending = new IdList<Statement>();
         this.choices = 0;
         this.branches = 0;
+        this.prefixStores = new PairIndex();
         this.starts = new PairIndex();
         this.reservations = new IdList<Statement>();
         this.guardedSaves = new PairIndex();
@@ -329,14 +331,32 @@ export class Frame {
         }
         // The supplied cut lies on the straight path. Enclosing lexical
         // scopes close in the continuation at their original departures.
-        const rows = this.written(0);
-        const prefix = this.tree.block(rows);
-        this.prefix = prefix;
-        this.pending.truncate(0);
-        this.arms.clear();
-        for (let i: uint32 = 0; i < this.blocks.count(); i += 1) {
-            this.blocks.replace(i, 0);
+        this.arms.settle(this.tree, 0);
+        let prefix = new IdList<Statement>();
+        let future = new IdList<Statement>();
+        let scope: uint32 = 0;
+        for (let i: uint32 = 0; i < this.pending.count(); i += 1) {
+            while (scope < this.blocks.count() && this.blocks.at(scope) === i) {
+                this.blocks.replace(scope, future.count());
+                scope += 1;
+            }
+            const id = this.pending.at(i);
+            const row = this.tree.statementAt(id);
+            // A place for a later store is not a value the future can capture.
+            if (is<Declare>(row) && row.authored && this.prefixStores.lookup(row.variable.name.position, 0) === null) {
+                future.append(id);
+            } else {
+                this.includeWritten(id, prefix);
+            }
         }
+        while (scope < this.blocks.count()) {
+            this.blocks.replace(scope, future.count());
+            scope += 1;
+        }
+        const start = this.tree.block(prefix);
+        this.prefix = start;
+        this.pending = move(future);
+        this.arms.clear();
         this.boundary = null;
     }
 
@@ -357,8 +377,15 @@ export class Frame {
     }
 
     statement(this: mut<Frame>, value: owned<Statement>): void {
-        if (this.boundary !== null && is<Finish>(value)) {
-            this.prefixExits = true;
+        if (this.boundary !== null) {
+            if (is<Finish>(value)) {
+                this.prefixExits = true;
+            } else if (is<Store>(value)) {
+                const name = value.authored;
+                if (name !== null) {
+                    this.prefixStores.insert(name.position, 0, 1);
+                }
+            }
         }
         if (is<Return | Finish>(value)) {
             this.leaves = true;
@@ -383,6 +410,9 @@ export class Frame {
                 this.continues.replace(label, 2);
             }
         }
+        if (is<Storage>(value)) {
+            this.separated.storage(value.variable.name);
+        }
         this.pending.append(this.tree.addStatement(value, depth));
         const last = this.settled.count() - 1;
         const written = this.tree.expressions.count();
@@ -390,7 +420,18 @@ export class Frame {
     }
     // A name for the field, which every later use in this block starts at.
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
-        const name = this.tree.bindings.add(new Binding(null, "field", false, null));
+        const optional = this.optionalSlot(root);
+        const saved = optional ? this.separated.reserved(root.position, field) : null;
+        const name = saved ?? this.tree.bindings.add(new Binding(null, "field", optional, null));
+        if (optional && saved === null) {
+            this.tree.markWrite(name);
+            const holder = this.name(root);
+            const empty = this.expression(new Optional(null));
+            const declaration = this.tree.addStatement(new Hold(name, empty), this.loops.count());
+            if (!this.separated.reserve(root.position, field, name, holder, declaration)) {
+                this.pending.append(declaration);
+            }
+        }
         this.separated.add(root.position, field, name);
         return name;
     }
@@ -423,12 +464,6 @@ export class Frame {
             }
         }
     }
-    // Keeps the effects of a value that nothing reads.
-    discard(this: mut<Frame>, value: ExpressionId): void {
-        if (!this.tree.quiet(value)) {
-            this.statement(new Evaluate(value));
-        }
-    }
     // Every way through the function passes a call that stands before its first exit.
     recurse(this: mut<Frame>): void {
         if (this.blocks.count() === 1 && !this.leaves) {
@@ -441,11 +476,13 @@ export class Frame {
     }
     enterBranch(this: mut<Frame>, inside: boolean): void {
         if (inside) {
+            this.separated.divide();
             this.branches += 1;
         }
     }
     leaveBranch(this: mut<Frame>, inside: boolean): void {
         if (inside) {
+            this.separated.join();
             this.branches -= 1;
         }
     }
@@ -477,6 +514,10 @@ export class Frame {
     }
     openChoice(this: mut<Frame>): void {
         this.choices += 1;
+    }
+    optionalSlot(id: BindingRef): boolean {
+        const binding = this.tree.bindings.at(this.name(id));
+        return binding.manual && (binding.local !== null || binding.capture !== null || this.guardedSave(id));
     }
     guardedSave(id: BindingRef): boolean {
         return this.guardedSaves.lookup(id.position, 0) !== null;
@@ -524,14 +565,21 @@ export class Frame {
         this.settled.append(this.tree.expressions.count());
     }
     // The match of a held arm stands only where a second use below the arm needs it.
+    private includeWritten(id: Id<Statement>, block: mut<IdList<Statement>>): void {
+        const row = this.tree.statementAt(id);
+        if (!is<HoldArm>(row) || this.tree.holds.at(row.match).parts.count !== 0) {
+            block.append(id);
+            if (is<Storage>(row)) {
+                this.separated.declarations(row.variable.name, block);
+            }
+        }
+    }
+
     private written(this: mut<Frame>, start: uint32): IdList<Statement> {
         this.arms.settle(this.tree, start);
         let block = new IdList<Statement>();
         for (let i: uint32 = start; i < this.pending.count(); i += 1) {
-            const row = this.tree.statementAt(this.pending.at(i));
-            if (!is<HoldArm>(row) || this.tree.holds.at(row.match).parts.count !== 0) {
-                block.append(this.pending.at(i));
-            }
+            this.includeWritten(this.pending.at(i), block);
         }
         return move(block);
     }

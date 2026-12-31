@@ -14,8 +14,10 @@ export function main(): void {
     const count = new Atomic<uint32>(0);
     for (const more of [true, false]) {
         scope(group => {
-            const job: (() => void) & Send = more ? (): void => { count.fetchAdd(5); } : (): void => { count.fetchAdd(2); };
+            const job: () => void = more ? (): void => { count.fetchAdd(5); } : (): void => { count.fetchAdd(2); };
             group.spawn(move(job));
+            const independent: (() => void) & Send = (): void => {};
+            group.spawn(move(independent));
             group.spawn(() => { count.fetchAdd(1); });
         });
     }

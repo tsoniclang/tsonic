@@ -10,7 +10,7 @@ import {
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { assembleReceiver } from "../expressions/receiver.js";
 import { eventAt, returningReceiver } from "../frame/events.js";
-import { Part, PendingPart } from "../../tree/expression.js";
+import { Method, Part, PendingPart } from "../../tree/expression.js";
 import {
     Branch,
     Destroy,
@@ -87,8 +87,26 @@ export function endsInParts(frame: Frame, page: Source, end: EndValue): boolean 
     );
 }
 
-// Several failing ends record their failures, and the last one leaves by the way of the holder.
 function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
+    if (!frame.separated.shared(root.position)) {
+        return endSeparated(frame, page, root, failed);
+    }
+    // The other incoming arm can still own an intact replacement.
+    const slot = frame.local(root);
+    const present = frame.expression(new Method(slot, "is_some"));
+    frame.begin();
+    const holder = frame.name(root);
+    const whole = ownerValue(frame, holder, true, false);
+    endTyped(frame, page, page.body.binding(root).type, failed, whole);
+    const intact = frame.end();
+    frame.begin();
+    endSeparated(frame, page, root, failed);
+    const parts = frame.end();
+    frame.statement(new Branch(present, intact, parts));
+}
+
+// Several failing ends record their failures, and the last one leaves by the way of the holder.
+function endSeparated(frame: mut<Frame>, page: Source, root: BindingRef, failed: EndFailure): void {
     if (failed === null || is<Remember>(failed) || failingFields(page, root) < 2) {
         return writeFields(frame, page, root, failed);
     }
@@ -123,8 +141,13 @@ function writeFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: 
             continue;
         }
         const name = frame.separated.find(root.position, i - 1);
-        const holder = frame.local(root);
-        const value = name === null ? fieldPlace(frame.tree, forms, holder, type, i - 1) : frame.tree.read(name);
+        let value: ExpressionId;
+        if (name === null) {
+            const holder = frame.local(root);
+            value = fieldPlace(frame.tree, forms, holder, type, i - 1);
+        } else {
+            value = ownerValue(frame, name, true, false);
+        }
         endTyped(frame, page, field.type, page.layout.releasing.throws(field.type) ? failed : null, value);
     }
 }
@@ -167,6 +190,10 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
             rowCount(end.value.path) === 0
         ) {
             frame.statement(new EndCall(null, failed, false));
+            return;
+        }
+        // Building a place records a read. A selected end with no Rust work must not read the binding.
+        if (failed === null && !page.layout.ends(end.type) && !page.layout.releasing.throws(end.type)) {
             return;
         }
         const form = page.body.form;

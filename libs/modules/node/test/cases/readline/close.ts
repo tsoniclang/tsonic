@@ -37,9 +37,7 @@ async function finishClosedChecks(): Task<void> {
     closed.close();
     closed.prompt();
     try {
-        closed.question("never? ", (answer: string): void => {
-            stdout().write("unexpected " + answer + "\n");
-        });
+        await closed.question("never? ");
         throw new Error("missing question error");
     } catch (error) {
         if (!error.message.startsWith("ERR_USE_AFTER_CLOSE:")) throw move(error);
@@ -79,8 +77,14 @@ export async function main(): Task<void> {
     const output = new PassThrough();
     const iface = createReadline(move(input), move(output));
     let lines = iface.lines();
-    iface.question("late", (answer: string): void => { throw new Error("answer after close"); });
+    const late = iface.question("late");
     iface.close();
+    try {
+        const answer = await move(late);
+        throw new Error("answer after close " + answer);
+    } catch (error) {
+        if (!error.message.startsWith("ERR_USE_AFTER_CLOSE:")) throw move(error);
+    }
     if (!iface.isClosed()) throw new Error("closed state");
     let cancelled = false;
     try {

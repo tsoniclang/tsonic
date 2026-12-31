@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: The names of the fields that leave a holder at an event.
+ * Owns: The names of the fields that leave a holder at an event. Empty the whole option on all paths before its field slots cross a block.
  * Excludes: Reading and ending a separated field
  */
 
@@ -11,7 +11,9 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 /** [lld] Declare Event.separations once, before the first operation of the event. A value already formed for this event is
- * handed in and comes back as a name when its effect changes one of the holders. */
+ * handed in and comes back as a name when its effect changes one of the holders.
+ * From releaseFrom onward require layout.ends for a field. For a guarded holder use one optional slot per
+ * retained field from Frame.separateField and populate all slots on the same present branch, taking the holder once. */
 export function separate(
     frame: mut<Frame>,
     page: Source,

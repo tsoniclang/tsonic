@@ -189,6 +189,17 @@ export function proofOnly(code: Verified, point: Point): boolean {
     design();
 }
 
+/** [lld]
+ * Publish separation before the named old-value observation when the
+ * verified conflicting access is the proof loan of an update destination.
+ * Both Update and a Store with a saved operand have this observation.
+ * There is no intervening evaluation. Retain every other linked point,
+ * including the proof head that belongs to the rounds of a loop.
+ */
+export function separationPoint(code: Verified, id: OperationId): Point {
+    design();
+}
+
 /** [lld] A protected body finishes at its after point. Other operations finish at their linked point. */
 export function completionPoint(code: Verified, id: OperationId): Point {
     design();

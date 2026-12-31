@@ -52,6 +52,12 @@ Act at actual close. A queued return cannot interrupt an await or next. Never di
 
 Write `Wait` as `await` except for the two pause-specific cases in section 3. A fulfilled native promise still resumes in a later microtask. The operand of a direct immediate await needs no intervening rejection observer. Preserve all earlier acquired operands through the actual handoff.
 
+The wait owns one completed outcome. When the pending point is the wait
+itself, entering suspension does not run that outcome. On fulfillment
+establish the supplied result owner before executing its completion,
+including for an ignored result. When the observation names the same
+point it has already run. On rejection no result owner exists.
+
 Observe stored promises on acquisition, including external transfers, before intervening work. `task.catch(ignore)` preserves identity and never converts. Capture a provider rejection only at the delivering await per part 4. A message changed from early to late before delivery yields late. Reuse an existing observation within the program.
 
 Include fields, elements, captures, conditional results and owned arguments. In `await both(fails(),waits(20))` observe the first promise before the second call. At `async function both(a,b){ await b; await a; }` observe a on entry. A direct return transfers observation.
@@ -131,6 +137,11 @@ Use `for (const x of numbers(n))` when the supplied request, delivery and early 
 
 ## 8. Async sequences
 
+Evaluate the collection once and complete its source handoff before
+opening an iterator or requesting an item. A temporary receiver can end
+at that handoff. Preserve the produced collection across this cleanup.
+No request can run when the handoff fails.
+
 For a waiting producer traversal use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Traversal source for the iterator. Expand the request as in part 4 when a rejected next must select outer work before the body can run. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
 
 The last failure wins, as in every release: if the body and the close both fail, the loop fails with the close error, given by `Traversal.close.failed`. JavaScript's own `for await` keeps the body error instead. So write it only when the body and the close cannot both fail. An awaited rejection counts as a failure on both sides. Example:
@@ -165,6 +176,16 @@ function value, `needsExecutorRequirement(id)` for an interface and
 effects. Insert the hidden argument independently of receiver and source
 argument positions. Preserve it in adapters, through an await and through
 cleanup on a failed call. Do not infer this need from a promise result.
+
+Distinguish the executor loan of the selected external adapter from the
+native signature. Pass the caller's executor to the adapter when
+`needsExecutorExternal(id)` holds. Only an explicit native executor effect
+adds that argument to the host call. For an ordinary host callback close
+over this loan for invocation and retirement independently, even when
+all payloads pass unchanged. Host arguments, including extra arguments
+and rest elements, cannot supply the loan. A callback with an explicit
+executor rule keeps its selected provider. A receiver or fresh executor
+must never be replaced by a captured caller.
 
 For every callback read its formal timing, multiplicity, retention and threading, then `Invocation.suppliers` including separate call and end executor requirements. A receiver callback gets the actual receiver as executor. For a fresh callback pass the selected job or launch wrapper at its original argument position. A wrapper moves the job once into launch. A rejected job or failed later input retires the owner once. The selected launch owns the new executor and shutdown.
 The submitting body does not inherit that executor. Retire thread slots

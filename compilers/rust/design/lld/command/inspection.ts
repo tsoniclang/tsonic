@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: A document of a native crate from the store, or from the tool on a miss.
+ * Compute content and variant digests with common, reuse only stable file states, validate locked archives,
+ * and add settings paths and their digests to the question.
  * Excludes: What a document says, and the form of an entry.
  */
 

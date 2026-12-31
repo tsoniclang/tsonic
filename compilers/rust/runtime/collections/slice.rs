@@ -75,8 +75,42 @@ pub fn halves<T>(items: &[T], at: u32) -> (&[T], &[T]) { items.split_at(at as us
 #[inline]
 pub fn halves_mut<T>(items: &mut [T], at: u32) -> (&mut [T], &mut [T]) { items.split_at_mut(at as usize) }
 
+// The private lane operations use the source's closed numeric type and extent.
+pub type Packed<T, const N: usize> = [T; N];
+
+#[inline]
+pub fn load<T: Copy, const N: usize>(items: &[T], at: u32) -> Packed<T, N> {
+    if N == 0 { return core::array::from_fn(|_| unreachable!()); }
+    *items[at as usize..].first_chunk().expect("complete lane range")
+}
+
+#[inline]
+pub fn store<T: Copy, const N: usize>(lanes: &Packed<T, N>, items: &mut [T], at: u32) {
+    if N == 0 { return; }
+    *items[at as usize..].first_chunk_mut().expect("complete lane range") = *lanes;
+}
+
+#[inline]
+pub fn gather<T: Copy, const N: usize>(items: &[T], positions: &[u32; N]) -> Packed<T, N> {
+    core::array::from_fn(|i| items[positions[i] as usize])
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn numeric_lanes_keep_order_and_do_not_alias() {
+        let mut values = [8_u16, 5, 3, 1, 0];
+        let lanes = super::load::<_, 3>(&values, 1);
+        super::store(&lanes, &mut values, 2);
+        assert_eq!(values, [8, 5, 5, 3, 1]);
+        assert_eq!(lanes, [5, 3, 1]);
+        assert_eq!(super::gather(&values, &[4, 0, 4]), [1, 8, 1]);
+        assert_eq!(super::load::<_, 0>(&values, u32::MAX), []);
+        super::store(&[], &mut values, u32::MAX);
+        assert_eq!(super::gather(&values, &[]), []);
+        assert_eq!(std::mem::align_of::<super::Packed<u16, 3>>(), std::mem::align_of::<u16>());
+    }
+
     use super::*;
 
     #[test]

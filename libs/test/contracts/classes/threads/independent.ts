@@ -2,12 +2,12 @@ import { once } from "lang:ownership";
 import { Send } from "lang:capabilities";
 
 class Job<T extends Send> {
-    private action: once<() => T> & Send;
+    readonly action: once<() => T> & Send;
     constructor(action: owned<once<() => T> & Send>) {
         this.action = move(action);
     }
     run(this: owned<Job<T>>): T {
-        const action = move(this.action);
+        const { action } = move(this);
         return action();
     }
 }

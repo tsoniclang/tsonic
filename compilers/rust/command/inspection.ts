@@ -1,5 +1,7 @@
 // The documents of native crates for the reader: from the store beside the installed packages, else from Rustdoc.
 // Design: part 6 section 3, and "Reusing native inspection documents" of the shared writers.md.
+import { Cell } from "common:cell";
+import { digest as hash } from "common:hash/digest";
 import { readFileSync, readdirEntriesSync, realpathSync } from "node:fs";
 import { join as joinPath, relative, resolve } from "node:path";
 import { isFolder } from "@command/package/sources";
@@ -9,16 +11,57 @@ import { jsonOf } from "../reader/json";
 import { Crate } from "../reader/links";
 import { Documents, Inspected, Origin } from "../reader/loaded";
 import { document, entry, inspectedFrom } from "./documents";
-import { digest, digests, documentation, inputs, request, states, variable } from "../reader/tool";
+import { contents, documentation, inputs, request, states, variable } from "../reader/tool";
+
+function digest(data: uint8[]): string {
+    const bytes = hash("sha256", data);
+    const alphabet = "0123456789abcdef".toBytes();
+    let digits: uint8[] = [];
+    for (const byte of bytes) {
+        digits.push(alphabet[uint32(byte >> 4)]);
+        digits.push(alphabet[uint32(byte & 15)]);
+    }
+    const value = fromBytes(digits);
+    if (value === null) {
+        throw new Error("Invalid hexadecimal digest");
+    }
+    return value;
+}
 
 class Computer implements Files {
-    constructor() {}
+    private readonly cache: Cell<Map<string, string>>;
+
+    constructor() {
+        this.cache = new Cell<Map<string, string>>(new Map<string, string>());
+    }
 
     states(paths: string[]): string[] {
         return states(paths);
     }
     digests(paths: string[]): string[] {
-        return digests(paths);
+        const observed = states(paths);
+        let known = this.cache.replace(new Map<string, string>());
+        let result: string[] = [];
+        for (let i: uint32 = 0; i < paths.len(); i += 1) {
+            const state = observed[i];
+            if (state === "absent") {
+                result.push(state);
+            } else if (state.isEmpty()) {
+                result.push(digest(contents(paths[i])));
+            } else {
+                const key = state + "\u0000" + paths[i];
+                const saved = known.get(key);
+                if (saved === null) {
+                    const value = digest(contents(paths[i]));
+                    known.set(key, value);
+                    result.push(value);
+                } else {
+                    result.push(saved);
+                }
+            }
+        }
+        this.cache.set(move(known));
+        return move(result);
     }
     digest(data: uint8[]): string {
         return digest(data);
@@ -52,8 +95,17 @@ class Request {
         this.alias = alias;
         this.producer = producer;
         this.modules = [...modules];
-        this.question = rows[1];
-        this.place = new Place("rust", rows[2], rows[3], rows[4]);
+        const count = parseUint32(rows[11]);
+        if (count === null || count > rows.len() - 12) {
+            throw new Error("Invalid Cargo settings count");
+        }
+        let question = rows[1];
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const path = rows[12 + i];
+            question += "\n" + digest(path.toBytes()) + digest(contents(path));
+        }
+        this.question = question;
+        this.place = new Place("rust", rows[2], rows[3], digest(rows[4].toBytes()));
         this.identity = rows[5];
         this.name = rows[6];
         this.version = rows[7];
@@ -61,7 +113,7 @@ class Request {
         this.base = rows[9];
         this.lock = rows[10];
         this.used = [];
-        for (let i: uint32 = 11; i < rows.len(); i += 1) {
+        for (let i: uint32 = 12 + count; i < rows.len(); i += 1) {
             this.used.push(rows[i]);
         }
     }
@@ -92,12 +144,14 @@ class Used {
     // Rustdoc works in this folder. Its files follow from the other inputs.
     private readonly work: string;
     checksum: string;
+    archive: string;
 
     constructor(work: string) {
         this.files = new Set<string>();
         this.names = new Set<string>();
         this.work = work;
         this.checksum = "";
+        this.archive = "";
     }
 
     private file(this: mut<Used>, path: string): void {
@@ -168,8 +222,12 @@ class Used {
                 this.dependencies(textOf(value), base);
             } else if (kind === "script") {
                 this.script(value, base);
-            } else if (kind === "checksum") {
-                this.checksum = value;
+            } else if (kind === "archive") {
+                this.checksum = base;
+                if (this.archive.isEmpty() && digest(contents(value)) === base) {
+                    this.archive = value;
+                    this.file(value);
+                }
             } else {
                 throw new Error("Unknown input " + kind);
             }
@@ -262,6 +320,16 @@ function checksumOf(store: Store, asked: Request, registered: string, before: In
     return store.digest(lines.join("\n"));
 }
 
+// Check the digest that will actually be stored, even if the file changed since selection.
+function matchesArchive(used: Used, before: Inputs): boolean {
+    for (let i: uint32 = 0; i < before.paths.len(); i += 1) {
+        if (before.paths[i] === used.archive) {
+            return before.digests[i] === used.checksum;
+        }
+    }
+    return false;
+}
+
 function inspected(store: Store, asked: Request): Inspected | string {
     const sources = inputs(asked.project, asked.alias, asked.producer, asked.modules);
     if (!sources[0].isEmpty()) {
@@ -270,6 +338,9 @@ function inspected(store: Store, asked: Request): Inspected | string {
     let used = new Used(joinPath(realpathSync(asked.project), "target/tsonic/read"));
     used.read(sources);
     const before = used.record(store);
+    if (!used.checksum.isEmpty() && !matchesArchive(used, before)) {
+        return "No cached archive matches Cargo.lock for " + asked.name + "-" + asked.version + ".crate";
+    }
     const rows = documentation(asked.project, asked.alias, asked.producer, asked.modules);
     if (!rows[0].isEmpty()) {
         return rows[0];

@@ -392,6 +392,11 @@ incompatible identity before generating code. The writer owns the
 closed Rust element layout. No allocator callback or container policy
 belongs in the writer. Never expose these operations through the host.
 
+For mappedAddress, common checks for zero before the call. Recover the
+address with exposed provenance and return the platform's non-null
+Pointer<u8>. Use the checked NonNull constructor. No reference or
+access to the mapped storage is needed to construct the pointer.
+
 Use the layout of T for displacement and allocation. Check the array
 layout before allocation. Preserve pointer provenance, support zero
 length and zero-sized elements with a non-dereferenced aligned sentinel,

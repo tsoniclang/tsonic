@@ -340,3 +340,8 @@ Keep the registration, delivery and stop functions of a suspension on their sele
 ### Body, control and callable rows
 
 The [entry table](writer.md#1-entry) maps each body form and generated item to its implementation. [Rows 8–13](body-answers.md#selection-and-layout) and [rows 21–39](body-answers.md#bodies) govern executable effects. Test direct, known indirect and open calls with the same public signature, an overwritten callable input, failed conversion before handoff, cleanup-only entry to catch, a return displaced by an error in a finalizer, and a retained callback with distinct invocation and end executor requirements.
+
+A retained native job that calls a consuming receiver transfers ownership
+to the call. The adapter has nothing left to release. For a loaned receiver,
+combine the call outcome with release of the job. Only an exclusive loan
+needs a mutable local. A rejected handoff releases the job still in the slot.

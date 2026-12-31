@@ -34,9 +34,9 @@ export function errorFrom(value, place = "") {
 }
 
 // The function `made` stands for `value`, and with it for what `value` owns.
-export function keepRelease(made, value) {
+export function keepRelease(made, value, captured) {
     if (value.release !== void 0) {
-        made.release = owner => value.release(owner);
+        made.release = owner => value.release(captured ?? owner);
     }
     return made;
 }

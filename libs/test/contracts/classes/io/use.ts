@@ -1,4 +1,4 @@
-import { standard, acquire, descriptor, file, read } from "common:io";
+import { standard, acquire, descriptor, read } from "common:io";
 
 export function main(): void {
     const port = standard(1);
@@ -7,7 +7,8 @@ export function main(): void {
         throw new Error("Wrong stream");
     }
     let empty: uint8[] = [];
-    if (read(port, empty.slice(0), null) !== 0) {
+    const count = read(port, empty.slice(0), null);
+    if (count === null || count !== 0) {
         throw new Error("Empty read");
     }
 }

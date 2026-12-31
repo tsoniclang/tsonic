@@ -1,5 +1,6 @@
 import type { Source } from "../frame/source.js";
-import type { ExternalKey } from "@core/storage/key";
+import type { Program } from "@program/rows/program";
+import type { ExternalId, ExternalKey } from "@core/storage/key";
 import type { Id } from "@base/identity/id";
 import { boundReceiver } from "@source/external";
 import { type borrow, is } from "@platform/core";
@@ -14,6 +15,11 @@ import type { Suspension, Use } from "@program/targets/control/events";
 import type { Invocation, Target } from "@program/targets/control/bodies";
 import type { ClosureKey } from "@core/storage/key";
 
+export function receiverJob(program: Program, id: ExternalId, position: uint32): boolean {
+    const bound = program.external(id).rules.input(position).bound;
+    return bound !== null && bound.same(boundReceiver);
+}
+
 // The bridge takes a function that ends with its receiver as a job, so the call makes the job.
 export function jobAt(
     frame: mut<Frame>,
@@ -21,15 +27,14 @@ export function jobAt(
     call: Call<Use, Invocation>,
     input: uint32,
     value: ExpressionId,
-): ExpressionId {
+): ExpressionId | null {
     const target: borrow<Target> = call.target.target;
     if (!is<Id<ExternalKey>>(target)) {
-        return value;
+        return null;
     }
     const position: uint32 = call.receiver === null ? input : input + 1;
-    const bound = page.program.external(target).rules.input(position).bound;
-    if (bound === null || !bound.same(boundReceiver)) {
-        return value;
+    if (!receiverJob(page.program, target, position)) {
+        return null;
     }
     const use = rowAt(call.inputs, input);
     const item = frame.tree.expressionAt(value);

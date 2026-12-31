@@ -23,10 +23,10 @@ export async function main(): Task<void> {
     }));
     const secondSub = receiver.value.onMessage(move(async (data: owned<uint8[]>, info: owned<RemoteInfo>): Task<void> => {
         const valid = data.len() === 1 && data[0] === 120 && second.value.load() === 1;
-        second.value.store(valid ? 2 : 99);
+        second.value.store(valid ? uint32(2) : uint32(99));
     }));
     const closeSub = receiver.value.onClose(move((): void => {
-        closed.value.store(closed.value.load() === 2 ? 3 : 99);
+        closed.value.store(closed.value.load() === 2 ? uint32(3) : uint32(99));
     }));
 
     await receiver.value.bind(0, "127.0.0.1");

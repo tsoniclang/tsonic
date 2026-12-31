@@ -37,6 +37,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { ArmSource } from "../values/arm.js";
 import { convertUnion } from "../values/union.js";
 import { Load, Method, Negated } from "../../tree/expression.js";
+import { discard } from "../expressions/places.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -203,7 +204,7 @@ export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Susp
     if (close !== null) {
         const action = writeUse(frame, page, close, null);
         if (action !== null) {
-            frame.discard(action);
+            discard(frame, action);
         }
     }
 }
@@ -231,7 +232,7 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     }
     const event = eventAt(page.body, at);
     if (!event.reachable || excludesMiss(frame, page, use.decision)) {
-        frame.discard(value);
+        discard(frame, value);
         if (decision !== null) {
             proceed(frame, page, decision);
         }
@@ -240,7 +241,7 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
     const exit: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
     if (is<Impossible>(exit)) {
         written(frame, page, event, signalLeft, exit);
-        frame.discard(value);
+        discard(frame, value);
         if (decision !== null) {
             proceed(frame, page, decision);
         }

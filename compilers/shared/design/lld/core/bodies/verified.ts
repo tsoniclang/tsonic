@@ -220,6 +220,7 @@ export class OperationFacts implements ImplicitlyCopyable {
 /** [lld]
  * The verifier chooses a boundary for one independent field, before the
  * access of that operation. Each listed read uses this field from there.
+ * An empty read list identifies a field required only at release.
  * The root, position and read operations belong to this body only.
  */
 export class FieldCut {

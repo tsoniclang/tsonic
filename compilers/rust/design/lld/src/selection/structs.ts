@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Which classes, records, unions and function types the output has, and in which file.
+ * Resolve the packed lane role to the fixed-array alias with both closed arguments.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 

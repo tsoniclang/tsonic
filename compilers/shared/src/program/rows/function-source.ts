@@ -24,9 +24,8 @@ export function functionSource(
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
-    known: ((slot: SlotId) => boolean) | null,
 ): FunctionSource | null {
-    const source = functionOrigin(rows, fillers, value, known);
+    const source = functionOrigin(rows, fillers, value);
     if (source === null) {
         return null;
     }

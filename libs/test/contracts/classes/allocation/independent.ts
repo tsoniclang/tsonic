@@ -3,8 +3,8 @@ import { unsafe } from "lang:unsafe";
 import { drop } from "lang:classes";
 
 class Pair<H, T> {
-    private header: H;
-    private data: Block<T>;
+    private header: origins<H, h>;
+    private data: origins<Block<T>, x>;
     private live: boolean;
     constructor(h: owned<H>, x: owned<T>) {
         this.header = move(h);

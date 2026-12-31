@@ -1,13 +1,11 @@
 import type { External } from "@program/rows/boundary";
 import { valueExecutor } from "../layout/driver.js";
-import { Id } from "@base/identity/id";
-import { PairIndex } from "@base/identity/pair-index";
 import { boundReceiver, boundFresh } from "@source/external";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindChar, kindBoolean, kindCallable, kindVoid } from "@types/domains/domains";
+import { kindCallable, kindVoid } from "@types/domains/domains";
 import type { Link, Links, Providers } from "./links.js";
 import type { Layout } from "../layout/layout.js";
 

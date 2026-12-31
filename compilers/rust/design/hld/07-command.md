@@ -162,11 +162,29 @@ Write these fields in order using shared JSON. Both commands pass the effective 
 
 ## 6. How the command is built
 
-- `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `reader/tool`, with one file for each platform.
+- `src`, `libraries` and `command` are written in Tsonic. The inspection hosts are `reader/tool.mjs` and `reader/tool.rs`. The latter uses `reader/probe.rs` to prepare Rustdoc arguments and its package environment.
 - Node hosts the bootstrap command. Exercise the same command inputs with the native executable when supplied.
 - Run `npm run build -- --runtime` in the backend before staging the bootstrap command. This builds the JavaScript API first and then its runtime. If `dist/compiler/platform.mjs` is missing, `command-package.mjs` names this command and stops before creating the destination.
 - **The native command.** `build/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS` to stage that inventory, the Rust platform sources, native tool bindings and the installed library tree from LIBS. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
 - **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
+
+### Building the inspection host
+
+Both command packages include common for SHA-256. The seed uses the
+JavaScript host of the reader. When staging the native package, bind each
+tool declaration by an ordinary named import from `./tool.rs` and a
+`binds` attribute. Keep the same signature, parameter contracts and
+effects in both packages. Expose each list of text at the public Rust
+boundary as `Vec<Text>`. Private implementation aliases stay inside the
+host. Exercise both command forms with a damaged copy of a registry
+archive and an intact lock. Compare self-hosted outputs with installed
+libraries and a locked project. The native process must find all required
+Rust tools and must succeed without Node on its search path.
+
+The native host depends on the standard library,
+the runtime, libc and serde_json. Cargo supplies manifest data. No extra
+TOML parser, hash implementation or temporary directory package is needed.
+The reader and writer use their ordinary native linking rules.
 
 The external contract owns the declarations in reader/bytes.ts and
 reader/tool.ts. Keep native facts on each declaration and parameter.

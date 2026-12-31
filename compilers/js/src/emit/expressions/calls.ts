@@ -161,7 +161,11 @@ export function invoke(
     if (keyed) {
         args.append(frame.keys());
     }
-    if (call.target.requiresExecutor) {
+    const executor =
+        is<Id<ExternalKey>>(target) && source.program.external(target).rules.effects.runtime === null
+            ? source.layout.selection.facts.needsExecutorExternal(target)
+            : call.target.requiresExecutor;
+    if (executor) {
         args.append(frame.executorValue());
     }
     const made = is<Id<InstanceKey>>(target) && source.layout.classes.constructs(source.program, target);

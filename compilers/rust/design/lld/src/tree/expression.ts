@@ -357,10 +357,11 @@ export class JobValue implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] A scalar conversion uses its conversion name. A boxed job carries its complete selected callable form. */
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-    readonly form: string;
-    constructor(value: Id<Expression>, form: string) {
+    readonly form: string | ArrowForm;
+    constructor(value: Id<Expression>, form: string | ArrowForm) {
         design();
     }
 }

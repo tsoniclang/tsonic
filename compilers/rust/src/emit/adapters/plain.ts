@@ -6,7 +6,6 @@ import { Id } from "@base/identity/id";
 import type { ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Forms } from "../types/typing.js";
-import { Instance } from "@core/bodies/function";
 import { is, type borrow } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { concat } from "../../platform/format.js";

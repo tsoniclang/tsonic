@@ -125,11 +125,6 @@ export class Frame {
     lentChange(page: Source, name: Id<Binding>): boolean {
         design();
     }
-    /** [lld] Keep the effects of a value that nothing reads. A quiet value gives no statement.
-     * Called for evaluated statements, ignored results and tests with a fixed answer. */
-    discard(this: mut<Frame>, value: ExpressionId): void {
-        design();
-    }
     /** [lld] Record a call of this body itself at the current place. It counts only outside a block and before the first exit.
      * Called by expressions/calls at a direct call. */
     recurse(this: mut<Frame>): void {
@@ -171,7 +166,9 @@ export class Frame {
     closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
         design();
     }
-    /** [lld] At a matching boundary hand over the preceding statements to the caller and continue in the future. */
+    /** [lld] At a matching boundary hand the preceding statements to the caller. Start the future with the
+     * still empty authored locals in declaration order. Rebase each open block to the number of retained declarations
+     * preceding that block, including empty blocks. Record stores in nested prefix blocks too. */
     cross(this: mut<Frame>, at: StatementRef | Point): void {
         design();
     }
@@ -181,7 +178,8 @@ export class Frame {
         design();
     }
 
-    /** [lld] Name a field that leaves its holder in the current block. Every later use in the block starts at the name. */
+    /** [lld] Name a field in the current block. Match the occupancy of its holder.
+     * Initialize a new optional slot here or reserve it beside its enclosing holder. Reuse an existing reservation. */
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
         design();
     }
@@ -222,6 +220,10 @@ export class Frame {
     }
     /** [lld] Start a conditional result in the current expression. Nested choices share one declaration boundary. */
     openChoice(this: mut<Frame>): void {
+        design();
+    }
+    /** [lld] Whether a checked local, capture or reserved save occupies an Option at this point. */
+    optionalSlot(id: BindingRef): boolean {
         design();
     }
     /** [lld] Whether the anonymous save received a native occupancy slot for this choice. */

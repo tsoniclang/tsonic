@@ -94,9 +94,9 @@ export async function main(): Task<void> {
     const eof = await last.read();
     if (!eof.done) throw new Error("expected EOF");
     let response = await fetch(url + "/slow");
-    let clone = response.clone();
+    let secondResponse = response.clone();
     response.cancelBody();
-    console.log(await clone.text());
+    console.log(await secondResponse.text());
     let init = new RequestInit();
     init.method = "POST";
     init.body = "sent";

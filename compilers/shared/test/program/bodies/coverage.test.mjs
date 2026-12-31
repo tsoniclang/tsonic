@@ -69,6 +69,7 @@ import {
     nestedFieldLoans,
     foldedDecision,
     separatedFields,
+    separatedEnds,
     orderedText,
     earlierOperand,
     missingObservation,
@@ -168,6 +169,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     );
     await context.test("earlier operands name the saved value live at the next wait", () => waitingOperands(api));
     await context.test("a range retains the installed list instead of its earlier elements", () => waitingRanges(api));
+    await context.test("distinguish fields needed only for release", () => separatedEnds(api));
     await context.test("separate independent fields at the common boundary", () => separatedFields(api));
     await context.test("evaluate effects before a saved text part", () => orderedText(api));
     await context.test("reject an earlier effect without its result slot", () => missingObservation(api));

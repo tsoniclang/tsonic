@@ -157,8 +157,19 @@ in `Use.separated` by the event's `Point` and the position in that list.
 Both belong to this selected body. Read a scalar, move an owned field or
 copy a shared right without evaluating an index again. A writer with
 independent native storage can keep the fields in their current locations.
-An unaffected event has an empty list and an unaffected use has a null
-reference. A writer never searches for conflicts or decides separability.
+Include the independent owned fields required only for release. Follow
+the checked release lists at scope exits and replacements, including
+the arms selected by an occupancy flag. An earlier move can leave the
+holder empty on some arrivals. Detach only a present field and keep its
+original release guard, position and failure continuation. A new whole
+installation ends the earlier separation. Leave the holder intact while
+a whole use or a hook still needs it.
+
+The prefix before `Event.releaseFrom` supplies source uses. The suffix
+lists fields required only if the target has release work for them.
+Omit a suffix entry when its type needs no such work on that target.
+Storage alone never changes the language verdict. An unaffected event
+has an empty list and an unaffected use has a null reference. A writer never searches for conflicts or decides separability.
 
 The binding states whether an address must stay stable and whether aliases must observe the same cell. It also states capture, later change, conditional or partial occupancy, escape and survival across suspension. The particular suspension gives its own live bindings, supports and selectors. Keep a value live through every supplied end. A writer chooses how to implement these requirements, including when a native local already meets them.
 

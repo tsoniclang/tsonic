@@ -9,6 +9,11 @@ It does not provide a general allocator. A single-cell channel, a
 predicate reborrow or a local job checks the ownership rule without
 requiring a second thread scheduler.
 
+For a container, observe replacement, removal and reverse cleanup through
+nonthrowing release hooks. A failed input expression leaves the old value
+installed. An error leaving the body still runs each pending release.
+A hook that lets an error escape belongs in the rejection cases.
+
 For each pair, call sample with 32 and retain the result 528. Use Sample
 in C#. Warm the two bodies and alternate them within the same target.
 The files give the work for a harness. No times have been measured.

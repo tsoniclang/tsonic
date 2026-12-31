@@ -1,3 +1,4 @@
+import type { Facts } from "@program/targets/selection/facts";
 import { widthOf } from "@types/domains/numbers";
 import { require128 } from "../values/number.js";
 import { kindTask } from "@types/domains/domains";
@@ -159,7 +160,11 @@ function unionChanges(link: Link, types: Closed, way: Passage): boolean {
 
 // What a library throws has to be converted, so its functions always change.
 function functionChanges(link: Link, types: Closed, way: Passage): boolean {
-    if (way.taking) {
+    const facts: borrow<Facts> = types.layout.selection.facts;
+    if (
+        way.taking ||
+        (types.executor !== null && (facts.needsExecutorValue(way.type) || facts.needsExecutorRelease(way.type)))
+    ) {
         return true;
     }
     const rows: borrow<Conversions> = link.links.functions.conversions;
@@ -525,12 +530,17 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         parameters.append(keys);
         inputs.append(reference(link.tree, keys));
     }
-    // Native callbacks pass the caller after all source arguments and any result key.
-    // A rest adapter belongs to a JavaScript library whose remaining arguments all go in the list.
-    if (!rest && types.layout.selection.facts.needsExecutorValue(way.type)) {
-        const executor = link.tree.bindings.add(new Binding("executor"));
-        parameters.append(executor);
-        inputs.append(reference(link.tree, executor));
+    // Ordinary host arguments cannot supply the calling executor. Only an
+    // explicit provider passes a hidden argument after the result key.
+    const owner = way.taking ? null : types.executor;
+    if (types.layout.selection.facts.needsExecutorValue(way.type)) {
+        if (owner !== null) {
+            inputs.append(reference(link.tree, owner));
+        } else if (!rest) {
+            const executor = link.tree.bindings.add(new Binding("executor"));
+            parameters.append(executor);
+            inputs.append(reference(link.tree, executor));
+        }
     }
     const call = invoke(link.tree, value, inputs);
     const result = new Passage(part, given, way.taking);
@@ -544,6 +554,9 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
     let both = new IdList<Expression>();
     both.append(made);
     both.append(value);
+    if (owner !== null && types.layout.selection.facts.needsExecutorRelease(way.type)) {
+        both.append(reference(link.tree, owner));
+    }
     return link.invoke(runtimeKeepRelease, both);
 }
 

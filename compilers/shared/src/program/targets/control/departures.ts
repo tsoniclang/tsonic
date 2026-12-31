@@ -84,7 +84,16 @@ import type { OperationId, OperationRow } from "../../../core/operations/operati
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { LoopId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
-import { type borrow, Error, is, move, type origins, type owned, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    is,
+    move,
+    type mut,
+    type origins,
+    type owned,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
 import { ownedPassing, sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
@@ -141,6 +150,7 @@ import {
     lexical,
     proofOnly,
     replacementAt,
+    separationPoint,
     type Retained,
 } from "./exits.js";
 import {
@@ -881,16 +891,12 @@ export class Departures {
                     ? frameOccupancy(view.code, view.owner, view.points, at)
                     : null,
             );
-            const source = new EventSite(view.point(at), phase, origin, proof);
+            let fields = createList<Location>();
+            const releaseFrom = fieldsAt(view, at, fields);
+            const source = new EventSite(view.point(at), phase, origin, proof, releaseFrom);
             appendRow(
                 rows,
-                new Event(
-                    source,
-                    checkAt(view, at),
-                    this.cases(at, origin, phases),
-                    fieldsAt(view, at),
-                    this.growth.at(at),
-                ),
+                new Event(source, checkAt(view, at), this.cases(at, origin, phases), move(fields), this.growth.at(at)),
             );
         }
         return move(rows);
@@ -1024,16 +1030,22 @@ export class Departures {
     }
 }
 
-function fieldsAt(view: Observations, at: Point): List<Location> {
-    let rows = createList<Location>();
+function fieldsAt(view: Observations, at: Point, rows: mut<List<Location>>): uint32 {
     const code: borrow<Verified> = view.code;
-    for (let i: uint32 = 0; i < code.cutCount(); i += 1) {
-        const cut = code.cut(i);
-        if (samePoint(code.body.structure().link(cut.boundary).point, at)) {
+    let releaseFrom: uint32 = 0;
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let i: uint32 = 0; i < code.cutCount(); i += 1) {
+            const cut = code.cut(i);
+            if ((cut.reads.count() === 0) !== (pass === 1) || !samePoint(separationPoint(code, cut.boundary), at)) {
+                continue;
+            }
             let path = createList<Component>();
             appendRow<Component>(path, new FieldPath(cut.field.position, cut.field.type));
             appendRow(rows, new Location(view.binding(cut.root), move(path)));
         }
+        if (pass === 0) {
+            releaseFrom = rowCount(rows);
+        }
     }
-    return move(rows);
+    return releaseFrom;
 }

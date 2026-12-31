@@ -552,7 +552,7 @@ export function main(): void {
     }
 });
 
-test("a cached registry archive must match the whole Cargo record with either line ending", () => {
+test("the host returns the locked checksum and candidate paths for the exact Cargo record with either line ending", () => {
     const home = temporaryDirectory("rust registry ");
     const dir = join(home, "registry/cache/index");
     mkdirSync(dir, { recursive: true });
@@ -575,5 +575,6 @@ checksum = "${checksum}"
         assert.throws(() => archive(pkg, lock.replace("example.org", "elsewhere.org"), [home]), /No cached archive/);
     }
     writeFileSync(file, "different bytes");
-    assert.throws(() => archive(pkg, record, [home]), /No cached archive/);
+    assert.deepEqual(archive(pkg, record, [home]), { files: [file], checksum });
+    assert.throws(() => archive(pkg, record.replace(checksum, "invalid"), [home]), /No cached archive/);
 });

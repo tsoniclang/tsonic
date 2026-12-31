@@ -374,6 +374,37 @@ export function jobTests(compile, client, whole) {
         export declare class Group {spawn(job:owned<()=>void>):void;}
         attr(native({thread:"any", requires:"nothing"}), {body:native({region:"fresh"})});
         export declare function scope(body:(s:Group)=>void):void;`;
+    test("a scoped transfer proves both stored alternatives and rejects each unknown supplier", () => {
+        function submit(body, refused = []) {
+            const entry = `import {scope} from "./native.ts";
+                class Local implements ThreadBound {
+                    value: int32;
+                    constructor() { this.value = 1; }
+                }
+                function read(local: Local): int32 { return local.value; }
+                function opaque(): () => void { return () => {}; }
+                function replace(f: mut<() => void>): void { f = () => {}; }
+                export function start(flag: boolean, n: int32): void {
+                    const pinned = new Local();
+                    scope(group => {
+                        ${body}
+                        group.spawn(move(job));
+                    });
+                }`;
+            compile(entry, { native: scopedGroup, named: [], refused });
+        }
+        const first = "(): void => { const a = n; }";
+        const other = "(): void => { const b = n + 1; }";
+        const invalid = "(): void => { const c = read(pinned); }";
+        const choose = (a, b) => `const job: () => void = flag ? ${a} : ${b};`;
+        submit(choose(first, other));
+        submit(choose(first, "(): void => { const c = pinned.value; }"));
+        submit(choose(invalid, other), ["SEND01"]);
+        submit(choose(first, invalid), ["SEND01"]);
+        submit(choose(first, "opaque()"), ["SEND01"]);
+        submit(`let job: () => void = flag ? ${first} : ${other}; replace(job);`, ["SEND01"]);
+    });
+
     test("a scoped worker accepts a Send result before widening but refuses an unqualified return", () => {
         function submit(result) {
             return `import {scope} from "./native.ts";

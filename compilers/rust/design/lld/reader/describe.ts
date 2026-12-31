@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Inspection of selected native packages for describe.
+ * Compare the supplied canonical installed file with the public spans rooted at the Cargo target.
  * Excludes: Visiting executable bodies.
  */
 
@@ -15,6 +16,7 @@ export function applicationModules(folder: string, modules: string[], reader: mu
     design();
 }
 
+/** Inspect the selected library target, including crate for the source library at the project root. */
 export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
     design();
 }

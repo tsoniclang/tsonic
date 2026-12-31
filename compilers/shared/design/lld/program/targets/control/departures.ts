@@ -8,13 +8,18 @@ import { design } from "../../../design.js";
 import type { Pause } from "../../../core/bodies/links.js";
 import type { ActionId, StartId } from "../../../core/bodies/release.js";
 import type { Occurrence, Point, StatementRef } from "../../../core/bodies/structure.js";
-import type { borrow, origins, uint32 } from "../../../platform/core.js";
+import type { borrow, mut, origins, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { ReadyTasks } from "../selection/ready.js";
-import type { Departure, EntryKey, Event, Suspension } from "./events.js";
+import type { Departure, EntryKey, Event, Location, Suspension } from "./events.js";
 import type { Actions, Flags } from "./exits.js";
 import type { SignalOwners } from "./signals.js";
 import type { Observations } from "./observations.js";
+
+/** [lld] Append the independent fields at their shared separationPoint before this access. Keep source entries in verified order, followed by entries with no read. Return the first index for release alone. */
+function fieldsAt(view: Observations, at: Point, rows: mut<List<Location>>): uint32 {
+    design();
+}
 
 /** [lld]
  * Partition starts by occurrence, phase, complete waiting and closing chains

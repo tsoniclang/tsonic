@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Resolve a whole function origin against program constants for both thread transfers and kernel inputs
+ * Owns: Resolve unique function origins for fixed arguments and named constants for all supplier queries
  * Excludes: Permission to run the function
  */
 
@@ -22,12 +22,12 @@ export function argument(rows: BodyRows, call: Call, position: uint32): Taken {
 
 export type FunctionSource = SlotId | OperationId | InstanceId;
 
+/** [lld] A kernel or fixed argument requires one identity. No capability stops this walk. */
 export function functionSource(
     program: ProgramRows,
     rows: BodyRows,
     fillers: Fillers,
     value: Taken,
-    known: ((slot: SlotId) => boolean) | null,
 ): FunctionSource | null {
     design();
 }

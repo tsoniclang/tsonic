@@ -91,9 +91,9 @@ const approved = [
     ],
     [
         "platform/js/src/native/diagnostics.js",
-        66,
-        "7c13baeb1987a6385a0d113606d07ec2d4414de61069adc2688319845a4e1558",
-        "Claude and Ada, 29 December 2026, 335, e7d4099. Common LLD-text-and-graphs §Native fault numbers.",
+        69,
+        "689e855528513cec9738e57fb01cbebd37027d80c8c350c5cc8985aba9967a28",
+        "Juno and Ada, 31 December 2026, from-juno-037 and from-ada-033. Platform JS LLD and common LLD-text-and-graphs §Native fault numbers.",
     ],
     [
         "platform/js/src/native/interop.js",
@@ -277,9 +277,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/word_ops.rs",
-        31,
-        "c0e3521b8d500cf048578b688dae8868c4a3650f08db9d8c7b4d3ac9b5d23ed6",
-        "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt.",
+        32,
+        "3e71700179befca334a56137210fa0be78d28d5486b9aac29c72cae592fc028f",
+        "Juno and Ada, 31 December 2026. Recover the mapped address in the checked non-null pointer carrier.",
     ],
     [
         "packages/gpu/test/cost/checked.mojo",

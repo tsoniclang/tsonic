@@ -26,7 +26,13 @@ export function mainProgramThread(): boolean {
 }
 
 export function argv(): string[] {
-    return programArguments();
+    const host = programArguments();
+    let values: string[] = [executablePath()];
+    values.reserve(host.len() + 1);
+    for (const word of host) {
+        values.push(word);
+    }
+    return move(values);
 }
 export { pid, ppid } from "./id";
 export function execPath(): string {

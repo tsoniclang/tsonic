@@ -269,6 +269,14 @@ rounds. An unset timeout or -1 selects 2000 milliseconds per attempt.
 Reject smaller negative values and zero or out-of-range tries. Race the
 whole attempt with a single timer, using the same race as connect. Keep
 the winning result or failure, close the losing task and its registration.
+In network/turns.deadline give the work to one background owner and
+register the alarm with the timer owner. Both publish into one shared
+result on the calling executor. The first publication wins, including
+a failure. Wake outside the guard. Only a successful operation carries
+one value. An empty success means expiry. A late result ends outside
+the guard. On every exit detach the alarm and stop the work, even when
+setup or delivery failed. A host promise without a close operation
+still has its completion observed. It cannot replace the winner.
 An outer cancellation closes the active attempt and fails with ECANCELLED.
 Use the last transport or timeout error when rounds run out. Server
 failure and refusal allow a later server. Name absence and a complete

@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Print the closed operations of part 10 with the expression printer.
+ * Group the entire scalar code cast so it remains an operand of comparison and shift operators.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -12,6 +13,10 @@ import { AtomicMethod, type Instruction, type Expression } from "../tree/express
 import type { Tree } from "../tree/tree.js";
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
+
+export function instructionCast(row: Instruction): boolean {
+    design();
+}
 
 export class MachinePrinter {
     constructor(expression: owned<Print>) {

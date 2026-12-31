@@ -171,6 +171,12 @@
     },
     {
         "entry": "node-process/main.ts",
+        "files": {
+            "js": { "memory.ts": "node-process/js.ts" },
+            "rust": { "memory.ts": "node-process/native.ts" },
+            "csharp": { "memory.ts": "node-process/native.ts" },
+            "mojo": { "memory.ts": "node-process/native.ts" }
+        },
         "expect": "pass",
         "timeoutMs": 15000
     },

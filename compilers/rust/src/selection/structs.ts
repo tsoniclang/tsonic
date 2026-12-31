@@ -1,4 +1,4 @@
-import { rolePointer } from "@source/facts";
+import { rolePointer, roleSimdPacked } from "@source/facts";
 import { domainInt64, domainUInt64 } from "@names/declarations/standard";
 import { concat } from "../platform/format.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -101,6 +101,8 @@ export class OutputStructs {
                 }
                 if (rolePointer.same(role)) {
                     appendRow(this.native, "core::ptr::NonNull");
+                } else if (roleSimdPacked.same(role)) {
+                    appendRow(this.native, "tsonic_runtime::slice::Packed");
                 } else {
                     return providers.classProblem(
                         program,

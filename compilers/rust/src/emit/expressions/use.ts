@@ -176,7 +176,6 @@ function manualSlot(frame: Frame, page: Source, read: Read): BindingRef | null {
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
-    const place: borrow<Location | null> = projectionPlace(page, use);
     const used: borrow<Location | null> = use.place;
     if (use.separated !== null && (used === null || separatedHome(frame, used) === null)) {
         throw new Error("A separated field has no name at this use");
@@ -241,17 +240,18 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         }
         return borrowPlace(frame, page, use, selectedPlace, true);
     }
-    if (is<MoveValue>(use.access)) {
+    const stable = use.sourceUnchanged && use.mode.read();
+    if (!stable && is<MoveValue>(use.access)) {
         const selected = frame.tree.expressionAt(value);
         if (is<Payload | Extract>(selected)) {
             return takeArm(frame, page, use, value);
         }
     }
     if (
-        is<CopyValue>(use.access) &&
+        (stable || is<CopyValue>(use.access)) &&
         use.mode.read() &&
         use.save === null &&
-        page.layout.pointer(page.body.expression(use.expression).type, use.mode)
+        page.layout.pointer(expression.type, use.mode)
     ) {
         if (readAddress(frame, page, use, value)) {
             return value;
@@ -277,9 +277,11 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         // The read enum lends each arm out of this place.
         return observed;
     }
+    const root = used === null ? null : used.root;
+    const heldByLoan = is<BindingRef>(root) && !page.body.binding(root).mode.owned();
     if (
         is<CopyValue>(use.access) &&
-        (loan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
+        (loan || heldByLoan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
         !page.layout.bitwise(page.body.expression(use.expression).type) &&
         (use.place !== null || loan)
     ) {
@@ -352,10 +354,15 @@ export function finishUse(
     const lends = lentArm || (is<Lend>(use.access) && is<Immediate>(use.activation));
     if (temporary !== null) {
         const saved = page.body.binding(temporary);
+        if (is<CopyValue | MoveValue>(use.access) && page.layout.pointer(saved.type, saved.mode)) {
+            // The call borrows this snapshot only after the remaining arguments have run.
+            const name = frame.name(temporary);
+            frame.tree.markSnapshot(name);
+        }
         const saveOwner =
             lends &&
             saved.mode.owned() &&
-            saved.storage.conditional &&
+            (lentArm || saved.storage.conditional) &&
             (page.layout.pointer(saved.type, use.mode) ||
                 (use.mode.read() && page.program.types.kind(saved.type).same(kindUnion)));
         if (saveOwner) {

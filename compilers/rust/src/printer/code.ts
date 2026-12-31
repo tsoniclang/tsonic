@@ -54,8 +54,8 @@ import {
     Variable,
     Vector,
 } from "../tree/expression.js";
-import type { ArrowForm } from "../tree/type.js";
-import { MachinePrinter } from "./machine.js";
+import { ArrowForm } from "../tree/type.js";
+import { instructionCast, MachinePrinter } from "./machine.js";
 import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
@@ -314,11 +314,11 @@ function fallible(out: mut<Writer>, tree: Tree, row: Fallible): void {
 function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32): void {
     const row = tree.expressionAt(id);
     if (is<Literal>(row)) {
-        // Binary operands get their floating type from the operation. Only the
-        // receiver of a method needs its type before lookup.
+        // Only method lookup needs an explicit floating type here.
         return out.text(numberText(row, row.type.name !== "f64" && row.type.name !== "f32"));
     }
     const grouped =
+        (is<Instruction>(row) && instructionCast(row)) ||
         is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
         (is<Extract>(row) && row.consume) ||
         (is<Binary>(row) && !row.operator.method && row.operator.level() < level);
@@ -493,8 +493,11 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
     }
     out.text(")");
 }
-function invokeJob(out: mut<Writer>, infallible: boolean): void {
-    out.text(infallible ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
+function invokeJob(out: mut<Writer>, form: ArrowForm): void {
+    if (form.consumes) {
+        return out.text(form.plain ? "job.call(); Ok(())" : "job.call()");
+    }
+    out.text(form.plain ? "job.call(); let mut outcome = Ok(()); " : "let mut outcome = job.call(); ");
     out.text("tsonic_runtime::remember(&mut outcome, tsonic_runtime::TryRelease::try_release(job)); outcome ");
 }
 
@@ -509,12 +512,12 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): v
     out.text("))); let worker = std::sync::Arc::clone(&slot); ");
     out.text("match tsonic_runtime::native(move || ");
     nativePath(out, tree, row);
-    out.text(form.mixed ? "(move || { let job = " : "(move || { let mut job = ");
+    out.text(!form.mixed && !form.consumes && form.exclusive ? "(move || { let mut job = " : "(move || { let job = ");
     out.text("worker.lock().unwrap().take().unwrap(); ");
     if (form.mixed) {
         out.text("job(true)");
     } else {
-        invokeJob(out, form.plain);
+        invokeJob(out, form);
     }
     out.text("})) { Ok(value) => Ok(value), Err(error) => { ");
     out.text("let job = slot.lock().unwrap().take().unwrap(); ");
@@ -782,27 +785,28 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    if (is<ArrowForm>(name)) {
+        if (name.mixed) {
+            out.text("{ let job = ");
+            expression(out, tree, row.value);
+            out.text(".into_independent(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
+            out.text("|slot| match slot.into_inner() { Some(job) => job(false), None => Ok(()) }); ");
+            return out.text("Box::new(move || owner.get().take().unwrap()(true)) }");
+        }
+        out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
+        expression(out, tree, row.value);
+        out.text(")), |slot| tsonic_runtime::TryRelease::try_release(slot.into_inner())); ");
+        out.text(!name.consumes && name.exclusive ? "Box::new(move || { let mut " : "Box::new(move || { let ");
+        out.text("job = owner.get().take().unwrap(); ");
+        invokeJob(out, name);
+        return out.text("}) }");
+    }
     if (name === "executor-loan") {
         return out.executor();
     }
     if (name === "executor-owner") {
         out.executorName();
         return out.text(".clone()");
-    }
-    if (name === "retirement") {
-        out.text("{ let job = ");
-        expression(out, tree, row.value);
-        out.text(".into_independent(); let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(job)), ");
-        out.text("|slot| match slot.into_inner() { Some(job) => job(false), None => Ok(()) }); ");
-        return out.text("Box::new(move || owner.get().take().unwrap()(true)) }");
-    }
-    if (name === "boxed-plain" || name === "boxed-once") {
-        out.text("{ let owner = tsonic_runtime::Owned::new(core::cell::Cell::new(Some(");
-        expression(out, tree, row.value);
-        out.text(")), |slot| tsonic_runtime::TryRelease::try_release(slot.into_inner())); ");
-        out.text("Box::new(move || { let mut job = owner.get().take().unwrap(); ");
-        invokeJob(out, name === "boxed-plain");
-        return out.text("}) }");
     }
     addressStart(out, name);
     if (name === "empty-array") {

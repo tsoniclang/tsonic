@@ -16,7 +16,7 @@ export class Passage implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Use the formal conversion and its own selected callback and executor obligations. Convert fixed half values between Float16Array and ordinary arrays. */
+/** [lld] Use the formal conversion and its own selected callback and executor obligations. Outbound callbacks capture Closed.executor for the selected call or release independently. Preserve rest arguments and the receiver, fresh or owner provider when no loan is captured. Convert fixed half values between Float16Array and ordinary arrays. */
 export function converted(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
     design();
 }
