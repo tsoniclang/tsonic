@@ -8,8 +8,8 @@ spec: ["BOUNDARIES.md", "LANGUAGE.md", "OWNERSHIP.md"]
 
 Build the [postage library](first-library.md). In `out/mojo/manifest.json`,
 find `weigh` under `exports`. Its `module` is `tsonic_program.project.main`
-and its `symbol` is `weigh`. The `types` row for `Row` names a different
-module, `tsonic_types`. Import the function and record separately.
+and its `symbol` is `weigh`. The `types` row for `Row` names the same
+module because the record and function are declared in the same file.
 
 ## Match the arguments
 
@@ -20,9 +20,8 @@ variable of type `Label`. Save this program as `caller.mojo` in the
 
 ```text
 from tsonic_frames import newloop
-from tsonic_program.project.main import charge, quote, weigh
+from tsonic_program.project.main import Row, Label, charge, quote, weigh
 from tsonic_runtime.frame import finish
-from tsonic_types import Row, Label
 
 
 def main() raises:

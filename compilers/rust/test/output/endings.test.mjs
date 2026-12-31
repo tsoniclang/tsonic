@@ -231,7 +231,7 @@ export function run(): void {
             .join("\n");
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
-        assert.match(method[0], /Result<[^]*try_release\([^]*_v\d+\?;/);
+        assert.match(method[0], /Result<[^]*try_release\([^]*\w+\?;/);
         // The saved sequence was never started, so its finally block does not run.
         runClient(project, "fn main() { library::run().unwrap(); }");
     }

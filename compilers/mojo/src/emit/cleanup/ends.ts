@@ -28,7 +28,7 @@ import { endEnvironment, endsPlanned, endsThrowing } from "../types/environment.
 import { constantOperand } from "../values/constant.js";
 import type { Releasing } from "../../layout/release.js";
 import { runtimeTakefrom, runtimeFromnative } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -293,7 +293,7 @@ export function translated(
     }
     let body = frame.end();
     if (form !== null) {
-        const name = frame.link.tree.bindings.add(new Binding(null));
+        const name = frame.link.tree.bindings.add(temporary("result", 1));
         frame.statement(new Variable(name, form, null));
         const target = reference(frame.link.tree, name);
         frame.begin();

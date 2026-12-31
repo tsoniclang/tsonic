@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Error, type mut, type uint32 } from "@platform/core";
-import { concat, decimal } from "../platform/format.js";
+import { numberedName } from "@base/text/digits";
 import type { Binding } from "../tree/binding.js";
 import { intrinsicName } from "../tree/intrinsic.js";
 import { plain } from "./words.js";
@@ -14,6 +14,8 @@ export class Names {
     private words: TextIndex;
     // By word: is the name taken, and the next number to add to it.
     private taken: Uint32Vector;
+    private requests: Uint32Vector;
+    private planned: IdList<Binding>;
     private next: Uint32Vector;
     // By binding: its word plus one, or zero outside its scope.
     private given: Uint32Vector;
@@ -28,6 +30,8 @@ export class Names {
     constructor(bindings: Rows<Binding>) {
         this.words = new TextIndex(0xffff_ffff);
         this.taken = new Uint32Vector(0xffff_ffff);
+        this.requests = new Uint32Vector(0xffff_ffff);
+        this.planned = new IdList<Binding>();
         this.next = new Uint32Vector(0xffff_ffff);
         this.given = zeros(bindings.count());
         this.open = new IdList<Binding>();
@@ -41,7 +45,7 @@ export class Names {
     // The names of Mojo that a binding of the module can hide get another one. The definitions of the module have theirs already.
     reserve(this: mut<Names>, bindings: Rows<Binding>): void {
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
-            this.hide(bindings.row(position).wanted);
+            this.hide(stemOf(bindings.row(position)));
         }
     }
 
@@ -53,7 +57,7 @@ export class Names {
         if (this.place(word) !== null) {
             return;
         }
-        const alias = this.free(wanted, word);
+        const alias = this.free(wanted, word, 1);
         this.taken.replace(alias, 1);
         this.hidden.append(word);
         this.aliases.append(alias);
@@ -121,32 +125,54 @@ export class Names {
         if (word === this.taken.count()) {
             this.taken.append(0);
             this.next.append(1);
+            this.requests.append(0);
         }
         return word;
     }
 
     // The first free name with a number.
-    private free(this: mut<Names>, plain: string, base: uint32): uint32 {
-        const stem = concat(plain, "_");
+    private free(this: mut<Names>, plain: string, base: uint32, first: uint32): uint32 {
         let number = this.next.at(base);
-        let word = this.word(concat(stem, decimal(number)));
-        while (this.taken.at(word) !== 0) {
+        if (number < first) {
+            number = first;
+        }
+        let word = this.word(numberedName(plain, number));
+        while (this.taken.at(word) !== 0 || this.requests.at(word) !== 0) {
             number += 1;
-            word = this.word(concat(stem, decimal(number)));
+            word = this.word(numberedName(plain, number));
         }
         this.next.replace(base, number + 1);
         return word;
     }
 
+    // Count the bindings of one native scope before assigning any suffix.
+    plan(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
+        const word = this.word(stemOf(bindings.at(id)));
+        const count = this.requests.at(word);
+        this.requests.replace(word, count + 1);
+        this.planned.append(id);
+    }
+
+    allocate(this: mut<Names>, bindings: Rows<Binding>): void {
+        for (let i: uint32 = 0; i < this.planned.count(); i += 1) {
+            const id = this.planned.at(i);
+            this.give(id, bindings);
+        }
+        while (this.planned.count() !== 0) {
+            const id = this.planned.pop();
+            const word = this.word(stemOf(bindings.at(id)));
+            this.requests.replace(word, 0);
+        }
+    }
+
     give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
         const binding = bindings.at(id);
-        const wanted = binding.wanted;
-        const temporary = wanted === null || (binding.capture && !plain(wanted));
-        const stem = wanted === null || temporary ? "t" : wanted;
+        const stem = stemOf(binding);
         const base = this.word(stem);
         this.bases.append(base);
         this.numbers.append(this.next.at(base));
-        const word = temporary || this.taken.at(base) !== 0 ? this.free(stem, base) : base;
+        const shared = binding.wanted === null && this.requests.at(base) > 1;
+        const word = shared || this.taken.at(base) !== 0 ? this.free(stem, base, binding.firstSuffix) : base;
         this.taken.replace(word, 1);
         this.given.replace(id.position, word + 1);
         this.open.append(id);
@@ -163,4 +189,9 @@ export class Names {
         }
         return this.words.key(word - 1);
     }
+}
+
+function stemOf(binding: Binding): string {
+    const stem = binding.suggestion;
+    return binding.capture && !plain(stem) ? "capture" : stem;
 }

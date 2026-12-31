@@ -664,3 +664,7 @@ A type, subject, state or origin row can constrain another row without emitting 
 An interface uses the same module and name allocation as a class. Its trait, borrowed slice form and implementations live together there. Parent and forwarding references use the selected trait path, including parents from another source file. Only a type without a source home goes into the support module.
 
 Use the name of the selected requirement at each interface call and implementation. Reserve the native consuming end method. Keep dispatch slots in selection only. Substitution changes future uses of a saved place. A generator continuation that redirects later reads to a cursor keeps the spelling of the initial acquisition. A routine has one implicit executor, shared by every call that forwards it. A callback that retains the executor captures it under the same spelling as the caller.
+
+### Counted loops and retained names
+
+Only the shared CountedLoop proof permits a native range. Keep the original bound operands and their order, and fall back to the original loop when preparation or advancing needs other Rust statements. Count reads in the body separately from the test and step. An unused authored counter keeps its name and a local lint attribute. Preserve authored spelling in every role. Generated values use snake case from the ordered shared word candidates, generated types use upper camel case. Only exhaustively conflicting candidates need a suffix.

@@ -122,7 +122,11 @@ export function unreadName(tree: Tree, id: Id<Binding>): boolean {
 
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
     const source = tree.localName(id);
-    if (source === null || tree.receiver(id)) {
+    if (source === null) {
+        functionSpelling(out, binding(tree, id));
+        return;
+    }
+    if (tree.receiver(id)) {
         return;
     }
     if (unreadName(tree, id)) {

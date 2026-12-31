@@ -196,7 +196,7 @@ function sourceWarning(line, source) {
             return false;
         }
         // A function passed to a call is read, even if the result of the call is discarded.
-        return !/^\s*(?:var\s+)?[^\s:=]+\s*[:=]\s*Function_[a-f0-9]{8}(?:[a-f0-9]{8})?\b/.test(source);
+        return !/^\s*(?:var\s+)?[^\s:=]+\s*[:=]\s*Callable(?:_\w+)?\b/.test(source);
     }
     return said.test(line);
 }

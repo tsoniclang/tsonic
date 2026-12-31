@@ -21,7 +21,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
 }
 
 /** [lld] Separate a lend at its activation from a copy or move at its observation. Never run the observation event again when selecting the native home. */
-/** [lld] Observe, convert, save and hand off one evaluated use, each at its own event. With an owner the caller continues that event itself. */
+/** [lld] Observe, convert, save and hand off one evaluated use, each at its own event. With an owner the caller continues that event itself. When handing a saved operand to its native consumer, its existing save supplies the installation. Execute the selected replacement with its guard snapshot and completion even when the delivery needs no second store. */
 export function finishUse(
     frame: mut<Frame>,
     page: Source,

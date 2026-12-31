@@ -46,7 +46,7 @@ import type { Reading } from "../frame/source.js";
 import { valueType, contentType } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { runtimeCheckindex, runtimeSplitcheck } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { If, Inferred, Assign, Evaluate, Handler, Protect, Stop, Variable, While } from "../../tree/statement.js";
@@ -127,7 +127,7 @@ export function leaving(reading: Reading, frame: mut<Frame>, leave: Leave): bool
                 if (direct || leave.constant) {
                     frame.bind(payload, value);
                 } else if (mode.owned()) {
-                    const name = frame.link.tree.bindings.add(new Binding(null));
+                    const name = frame.link.tree.bindings.add(temporary("payload", 1));
                     const form = contentType(frame.link, reading.body.binding(payload).type, mode);
                     frame.statement(new Variable(name, form, value));
                     const held = reference(frame.link.tree, name);
@@ -201,7 +201,7 @@ function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>,
 export function unraised(frame: mut<Frame>, form: Id<Type> | null, value: ExpressionId): ExpressionId | null {
     let result: ExpressionId | null = null;
     if (form !== null) {
-        const name = frame.link.tree.bindings.add(new Binding(null));
+        const name = frame.link.tree.bindings.add(temporary("result", 1));
         frame.statement(new Variable(name, form, null));
         result = reference(frame.link.tree, name);
     }
@@ -288,7 +288,7 @@ export function callResult(
         result !== null
     ) {
         const actual = result;
-        const name = frame.link.tree.bindings.add(new Binding(null));
+        const name = frame.link.tree.bindings.add(temporary("result", 1));
         if (returns) {
             const form = contentType(frame.link, type, mode);
             frame.statement(new Variable(name, form, null));
@@ -453,7 +453,7 @@ export function checkedOperation(
         let result = value;
         if (type !== null) {
             const form = valueType(frame.link, type);
-            const name = frame.link.tree.bindings.add(new Binding(null));
+            const name = frame.link.tree.bindings.add(temporary("result", 1));
             frame.statement(new Variable(name, form, null));
             result = reference(frame.link.tree, name);
         }

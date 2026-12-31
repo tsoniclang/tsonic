@@ -142,7 +142,7 @@ export function boundaryFiles(files, used) {
     let text = classes;
     if (used.has("boundary#started")) {
         const types = files.find(file => file.path === "tsonic_types.mojo");
-        const [sequence] = types.text.matchAll(/^struct (Sequence_[0-9a-f]+)\b/gm);
+        const [sequence] = types.text.matchAll(/^struct (Sequence)\b/gm);
         text += started(sequence[1]);
     }
     if (used.has("boundary#reset")) {

@@ -177,14 +177,14 @@ test("a Mojo caller imports a library by its public function and record aliases"
         assert.deepEqual(row.parts, ["grams: uint32"]);
         const entry = manifest.exports.find(value => value.name === "weigh");
         assert.equal(entry.symbol, "weigh");
+        assert.equal(row.module, entry.module);
         return entry.module;
     }
     const module = build(source, ["weigh"]);
     writeFileSync(
         join(at, "use.mojo"),
         [
-            "from " + module + " import weigh",
-            "from tsonic_types import Row, Other",
+            "from " + module + " import weigh, Row, Other",
             "",
             "def main():",
             "    var first: Row = weigh()",
@@ -551,7 +551,7 @@ for (const mixed of [false, true]) {
             writeFileSync(file, text);
         }
         const types = readFileSync(join(folder, "tsonic_types.mojo"), "utf8");
-        const [, fn] = types.match(/struct Native_(Function_\w+)\[/);
+        const [, fn] = types.match(/struct Native_(Callable)\[/);
         const main = join(folder, "main.mojo");
         writeFileSync(main, nativeClient(project.manifest.exports[0].module, fn, mixed));
         const expected = ["4", "call", "release"].flatMap((result, mode) =>
@@ -574,6 +574,6 @@ test("a purely local function type has no native record or number test", () => {
         projects: [project],
     } = projectsOf({ source, library: true, accepted: ["run"] });
     const types = project.files.find(file => file.path === "tsonic_types.mojo").text;
-    assert.match(types, /struct Function_/);
+    assert.match(types, /struct Callable\b/);
     assert.doesNotMatch(types, /Native_|self\.code ==/);
 });

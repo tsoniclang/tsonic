@@ -67,8 +67,8 @@ export function exposed(link: mut<Link>, value: ExpressionId, held: Held): Expre
     return load(link.tree, value, held.same(heldChange));
 }
 
-export function fieldName(position: uint32): string {
-    return concat("local_", decimal(position));
+export function flagField(scope: uint32, position: uint32): string {
+    return concat(concat(concat("flag_", decimal(scope)), "_"), decimal(position));
 }
 
 export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {

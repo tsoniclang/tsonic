@@ -7,7 +7,7 @@ import {
     ReleaseForm,
     releaseHeader,
     smallRelease,
-    StepOwner,
+    stepOwner,
 } from "./release/header.js";
 import {
     binding,
@@ -430,8 +430,9 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
     const count = row.suppliers.count + (row.afterCases - row.firstCase);
+    const step = stepOwner(tree, row.name, row.form.borrowed ? 1 : 0, row.form.group);
     if (row.form.recursive) {
-        header(out, new StepOwner(owner, 0, false), true, executor, row.form.group);
+        header(out, step, true, executor, row.form.group);
         if (endsArm(tree, row)) {
             out.text("let value = self; ");
         }

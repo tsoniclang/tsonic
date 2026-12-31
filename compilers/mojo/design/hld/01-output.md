@@ -79,6 +79,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           leaving.ts             Loop tests, returns, throws, jumps and the close of a sequence body
           protected.ts           The questions about a protected statement and the arrival of its error
           single.ts              Statements that contain no other statement
+          counted.ts             Native ranges for closed, ascending integer loops
           statement.ts           The single recursive dispatcher for selected statements
           stores.ts              The replacement cut and the single installation into a prepared place
           updates.ts             Destructuring, pattern checks, stores, updates and splits as statements
@@ -248,6 +249,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
       words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file
+        tool.ts                 native access to the installed Mojo compiler and its documentation
     command/
       build.ts                the build line for an application
       describe.ts             the answers of the reader as calls of the shared command
@@ -463,6 +465,24 @@ Represent the optional caller slot, a callable parameter and a typed nested func
 
 ## 6. Names
 
+For a source file `stats/counts.ts`, the native file in the package is `stats/counts.mojo`. An authored record and its users stay together.
+
+    @fieldwise_init
+    struct Count(Copyable, Movable):
+        var total: UInt8
+
+    def add(count: Count) -> UInt8:
+        var step: UInt8 = 8
+        return count.total + step
+
+Shared supplies the path, declaring module, stem of each type and function instance, and the origin or role of each required save. Use these facts only for spelling. In particular a saved expression is still a temporary for transfer purposes. A target-only binding takes its native role, such as `cursor`, `error` or `result`. One cursor is `cursor`. Two in a scope are `cursor_1` and `cursor_2`. Keep an authored `count` ahead of a store named for it, which gets `count_2`. Skip every occupied name. Sibling scopes may reuse names. An implicit executor uses the same rule as a generated local.
+
+A single closed application of `Stack` is `Stack`. With both integer and text stacks in that module, use `Stack_int32` and `Stack_string`. Count applications in the native scope, including methods in the same struct. Distinguish equal expanded names by a number only when needed.
+
+Reserve definitions referenced from other modules before helpers and imports. A helper named `present` in the same module as the authored `present` takes a suffix. A read companion and secondary names use the home of the selected type.
+
+Use the input or expression itself when its only use can stay in place. Keep storage for ordering, mutation, failure, lifetime, repeated observation or a native representation change. A typed numeric destination accepts its literal directly. An expression needing a particular numeric width without that context still supplies its type.
+
 - The spelling of the program stays. A reserved word is written in backticks. Use a plain local name for a read input in a visitor capture list. Mojo rejects backticks there. An input with the name of a convention (`read`, `imm`, `mut`, `out`, `deinit`) is written with its convention, because Mojo reads these words as the convention also in backticks: ``imm `read`: T``. In a constructor `self` is the object, also in backticks, so an input or a variable with this name gets a number there. `union`, `enum` and `guard` are reserved since 1.3.0.
 - Reserve launcher, fixed and public names before private allocation. Use one map for definitions, calls, imports and manifest. Refuse incompatible fixed names at their sites.
 - Use `generated` as the preferred name of an unnamed private definition. Number private collisions (`value_1`). Number each generated pair of visitor functions by its Advance. Mojo shares their names across sibling blocks of one routine. Separate closed routines so Mojo never resolves an overload again.
@@ -471,7 +491,7 @@ Represent the optional caller slot, a callable parameter and a typed nested func
 - **Between modules.** Keep each root and exported spelling. In the defining module allocate the function once and publish its actual symbol for all reexports. Resolve public collisions by stable source identity.
 - **A constant of a class** is a constant of the module with the name of both: `Math.PI` is `Math_PI`. So two classes can have a constant with the same name, and a caller in Mojo recognises it. `Program` gives the class beside the name. If a name is taken, it gets a number like every other.
 - **Arrows.** `selection/closures` uses the enclosing function's name with `_closure` for the function and `_captures` for its environment. A collision adds a number.
-- Follow the public type names. Keep class and interface names. Qualify collisions by module. Use `names.alias(type)` and forward other aliases. Use the prescribed kind and `names.code(type)` for anonymous structures and the code for distinct applications. Report `collided(type)` extensions. Never use instance numbers in public names.
+- Use the shared type name and home. Preserve the declaration in its own source module. Forward additional public aliases. For distinct applications prefer argument names to a number. Only structures with no declaring module and shared native support belong in `tsonic_types.mojo`.
 - Place instances and constants by module, closures by owner. Use the manifest to report the actual native names.
 - Map the empty language module to `tsonic_program/library.mojo`. Escape colliding paths by source identity.
 
@@ -533,7 +553,7 @@ Complete planning for the selection before printing. A refusal leaves no files.
       .tsonic                         the marker of the shared command
       start.mojo                      application entry and exit, absent for a library
       manifest.json                   versions, files, exports and package identities
-      tsonic_types.mojo               shared structs or stepped releases, when needed
+      tsonic_types.mojo               anonymous shared support or stepped releases, when needed
       tsonic_frames.mojo              frame dispatch or native callback addresses, when needed
       tsonic_program/<package>/<path>.mojo     one file per emitted module
       tsonic_runtime/<file>.mojo      the whole runtime package
@@ -563,6 +583,22 @@ The command prints the entire line after a build ([part 7](07-command.md#4-check
 [Part 8](08-tests.md) describes the groups.
 
 ## 11. Native forms
+
+    def total(value: Int32) -> Int32:
+        var next: Int32 = 0
+        next += value + 1
+        return next
+
+    def count(limit: Int32) -> Int32:
+        var total: Int32 = 0
+        for i in range(Int32(0), limit):
+            total += i
+        return total
+
+Use a typed ascending range for a local counter with a stable upper bound and exactly one unit advance. The final advance to an exclusive bound cannot overflow. Keep the ordinary loop when a mutation, a borrow, a suspension or a transfer of control could make the two forms differ.
+
+Keep a literal bare when the declared type or the other operand fixes its exact native domain. Keep one typed operand when both are literals. A conversion between distinct domains stays explicit.
+
 
 Shared owns the type, order of uses, transfer, access, storage group, support, possible outcomes and cleanup. The Mojo writer chooses the native representation within those facts. Use a native expression when it preserves those observations. A change of representation needs a language feature or a measured cost. Cost gives no permission to bypass a native check.
 

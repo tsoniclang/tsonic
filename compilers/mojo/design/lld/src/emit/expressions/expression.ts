@@ -1,4 +1,6 @@
 /** [lld]
+ * Keep a prepared array element in its live temporary. Consume it only in the array literal.
+ * Use a scalar choice only when both branch blocks contain exactly the result assignment and there is no suspension.
  * Owns: Typed expression recursion and the consumption of each operand at its use.
  * A call reading an original place evaluates before later changes. Reuse the result name of a protected call.
  * Evaluate the leading list group in order before creating its receiver. Transfer the group at its single shared installation point.
@@ -202,7 +204,7 @@ function writeStart(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node
     design();
 }
 
-/** [lld] Take the task once and use the indicated ready or pending edge. When Use.save equals the selected outstanding child, Head.inner is that home. Apply the same observation and handoff and never construct a second task field. Materialize a local before any intervening effects. Resume at delivery without repeating any prefix. */
+/** [lld] Take the task once and use the indicated ready or pending edge. Use Head.inner directly only when Use.save equals the selected outstanding child and neither observation nor handoff crosses cleanup. Otherwise use the ordinary saved operand. Its failure edge and the successful attach consume the same home. Resume at delivery without repeating any prefix. */
 function writeWait(
     reading: Reading,
     frame: mut<Frame>,

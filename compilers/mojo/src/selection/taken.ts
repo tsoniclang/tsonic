@@ -1,7 +1,7 @@
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
 import { Error, type mut, type uint32 } from "@platform/core";
-import { concat, decimal } from "../platform/format.js";
+import { numberedName } from "@base/text/digits";
 
 // The names that are taken in each of several places, such as modules or folders.
 export class TakenNames {
@@ -30,16 +30,51 @@ export class TakenNames {
     // The wanted name, or the first one with a number that is free there.
     free(this: mut<TakenNames>, place: uint32, preferred: string): string {
         const wanted = preferred === "" ? "generated" : preferred;
-        if (this.take(place, wanted)) {
+        return this.suggested(place, wanted, 1, false);
+    }
+
+    suggested(this: mut<TakenNames>, place: uint32, wanted: string, firstSuffix: uint32, multiple: boolean): string {
+        if (!multiple && this.take(place, wanted)) {
             return wanted;
         }
-        const stem = concat(wanted, "_");
-        let number: uint32 = 1;
-        let name = concat(stem, decimal(number));
+        let number = firstSuffix;
+        let name = numberedName(wanted, number);
         while (!this.take(place, name)) {
             number += 1;
-            name = concat(stem, decimal(number));
+            name = numberedName(wanted, number);
         }
         return name;
+    }
+}
+
+// Count only competing declarations in a single native scope. A unique short
+// name wins. Otherwise try closed arguments before numbering equal stems.
+export class Stems {
+    private short: TakenNames;
+    private long: TakenNames;
+    private shared: TakenNames;
+    private repeated: TakenNames;
+
+    constructor() {
+        this.short = new TakenNames();
+        this.long = new TakenNames();
+        this.shared = new TakenNames();
+        this.repeated = new TakenNames();
+    }
+
+    request(this: mut<Stems>, place: uint32, plain: string, expanded: string): void {
+        if (!this.short.take(place, plain)) {
+            this.shared.take(place, plain);
+        }
+        if (!this.long.take(place, expanded)) {
+            this.repeated.take(place, expanded);
+        }
+    }
+
+    choose(names: mut<TakenNames>, place: uint32, plain: string, expanded: string): string {
+        if (!this.shared.has(place, plain)) {
+            return names.suggested(place, plain, 2, false);
+        }
+        return names.suggested(place, expanded, 1, this.repeated.has(place, expanded));
     }
 }

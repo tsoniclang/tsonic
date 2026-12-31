@@ -385,7 +385,8 @@ function argumentsOf(
             return internal("missing executor type", site);
         }
         if (external.rules.effects.needsExecutor) {
-            argumentsList.append(tree.read(executor));
+            const forwarded = tree.read(executor);
+            argumentsList.append(tree.expressions.add(new Adapt(forwarded, "executor-loan")));
         }
     }
     const inputs = tree.parameters.run(parameters);

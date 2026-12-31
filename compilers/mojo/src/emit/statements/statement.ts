@@ -76,6 +76,7 @@ import {
     writeCloseBody,
 } from "./leaving.js";
 import { answers, continued, catchBoundary, oneWay, receiveError, comes } from "./protected.js";
+import { counted } from "./counted.js";
 import { writeDeclare, writeEvaluate, writeOffer } from "./single.js";
 import { writeDestructure, writePatternCheck, writeStore, writeUpdate, writeSplit } from "./updates.js";
 import {
@@ -100,7 +101,7 @@ import {
     waitsFor,
 } from "../values/guard.js";
 import { needsFrame } from "../../selection/frames.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import { Block } from "../../tree/block.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
@@ -403,6 +404,8 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, su
 
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
     const initial = node.initial;
+    const again = frame.body.canSuspend || continued(frame, id);
+    let declaration: Variable | null = null;
     if (initial !== null) {
         const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(initial).kind;
         const local = is<Declare<Use>>(kind) && rowAt(frame.storage, kind.binding.position).field === null;
@@ -412,7 +415,11 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
             }
             freshPrefix(frame);
         }
+        const start = frame.written();
         writeStatement(reading, frame, initial);
+        if (local && !again && reading.body.statement(id).counted !== null) {
+            declaration = frame.takeDeclaration(start);
+        }
         if (!local) {
             freshPrefix(frame);
         }
@@ -429,7 +436,6 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
     const step = node.step;
     const post = node.testAfterBody;
     // A continue has to come to the step and to a later test, and so has a body that waits.
-    const again = frame.body.canSuspend || continued(frame, id);
     if ((step === null && !post) || !again) {
         frame.begin();
         const native = !frame.body.canSuspend;
@@ -437,14 +443,21 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         freshPrefix(frame);
         writeStatement(reading, frame, node.body);
         complete(reading, frame, node.onContinue);
+        const advance = frame.written();
         if (step !== null) {
             writeStatement(reading, frame, step);
         }
         if (post && test !== null) {
             testLoop(reading, frame, test, node.exhausted, false);
         }
+        const single = frame.written() === advance + 1;
         const body = frame.end();
-        frame.statement(new While(condition, body));
+        if (declaration === null || condition === null || !single || !counted(frame, declaration, condition, body)) {
+            if (declaration !== null) {
+                frame.statement(declaration);
+            }
+            frame.statement(new While(condition, body));
+        }
     } else {
         const start = frame.body.canSuspend ? atEntry(frame) : truth(frame.link.tree, true);
         const first = frame.temporary(start, false);
@@ -724,7 +737,7 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     const surrounds = frame.mark() !== first;
     let name: Id<Binding> | null = null;
     if (surrounds && error === null) {
-        name = frame.link.tree.bindings.add(new Binding(null));
+        name = frame.link.tree.bindings.add(temporary("error", 1));
     }
     let received = false;
     if (error !== null) {
@@ -851,7 +864,7 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     }
     const enter = eventAt(reading.body, suite.enter);
     const exit = eventAt(reading.body, suite.fallthrough);
-    const tag = frame.link.tree.bindings.add(new Binding(null));
+    const tag = frame.link.tree.bindings.add(temporary("tag", 1));
     const selected = reference(frame.link.tree, tag);
     const route = new FinalRoute(finalizer, id, selected);
     if (!reading.body.canSuspend || !is<Outcomes>(enter.outcomes)) {

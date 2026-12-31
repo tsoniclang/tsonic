@@ -55,8 +55,8 @@ class Item implements Sink {
 export function consume(s: owned<Sink>): int32 { return move(s).take(); }
 export function run(): int32 { return consume(new Item()); }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.match(text, /fn call_0\(self: Box<Self>\)/);
+    const text = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(text, /fn take\(self: Box<Self>\)/);
     assert.match(text, /crate::main::Item::take\(\*self\)/);
 });
 
@@ -78,7 +78,7 @@ use library::types::{Row, Label, Sink};
 use tsonic_runtime::{Owned, Failure};
 struct Value(i32);
 impl Sink for Value {
-    fn call_0(self: Box<Self>) -> Result<i32, Failure> { Ok(self.0) }
+    fn take(self: Box<Self>) -> Result<i32, Failure> { Ok(self.0) }
     fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
 }
 fn main() -> std::process::ExitCode {
@@ -120,8 +120,8 @@ export function match(): int32 {return 1;}`;
     }
     assert.equal(original.match[0], "r#match");
     assert.match(original.grams[1], /::types::Weight$/);
-    assert.match(original.width[1], /::types::Record_[a-f0-9]{8}$/);
-    assert.match(original.small[1], /::types::Parcel_[a-f0-9]{8}$/);
+    assert.match(original.width[1], /::types::Record_width$/);
+    assert.match(original.small[1], /::types::Parcel_int32$/);
     assert.notEqual(original.small[1], original.large[1]);
     const parameter = name => "library::types::" + original[name][1].split("::types::")[1];
     const client = `
@@ -229,7 +229,7 @@ export async function* later(): AsyncSequence<int32> {yield 2;}`);
     assert.equal(diagnostic, null);
     const text = project.files.find(f => f.path === "lib.rs").text;
     assert.match(text, /pub type Steps = tsonic_runtime::sequence::Sequence<i32>;/);
-    assert.match(text, /pub type Sequence_[a-f0-9]{8} = tsonic_runtime::sequence::AsyncSequence<i32>;/);
+    assert.match(text, /pub type AsyncSequence = tsonic_runtime::sequence::AsyncSequence<i32>;/);
     assert.equal(project.manifest.types.filter(e => e.category === "sequence").length, 2);
 });
 
@@ -258,7 +258,12 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         }
         assert.equal(diagnostic, null, name);
         const file = path => project.files.find(f => f.path === path).text;
-        assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
+        const sequence = name.includes("async-generator") ? "AsyncSequence" : "Sequence";
+        assert.ok(
+            file("lib.rs").includes(
+                "pub type " + sequence + " = tsonic_runtime::sequence::" + sequence + "<::std::boxed::Box<dyn ",
+            ),
+        );
     }
 });
 
@@ -291,7 +296,7 @@ test("loan union inputs and their variant table use the same public path", () =>
     const type = project.manifest.exports[0].types[0];
     const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + "<"));
     assert.equal(arms.length, 2, type);
-    assert.match(arms[0].owner, /^crate::types::Union_[a-f0-9]{8}_Loan$/);
+    assert.match(arms[0].owner, /^crate::types::Union_Loan$/);
 });
 
 test("Rust normalization cannot merge two source names or the escape prefix", () => {
@@ -674,7 +679,7 @@ use library::types::Part;
 use tsonic_runtime::Failure;
 struct Value;
 impl Part for Value {
-    fn call_0(&self) -> Result<i32, Failure> { Ok(41) }
+    fn value(&self) -> Result<i32, Failure> { Ok(41) }
     fn end(self: Box<Self>) -> Result<(), Failure> { Ok(()) }
 }
 fn main() {

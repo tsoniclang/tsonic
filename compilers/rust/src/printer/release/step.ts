@@ -1,16 +1,11 @@
-import { enqueue, tied } from "./work.js";
-import { endStep, header, ReleaseForm, releaseHeader, StepOwner } from "./header.js";
-import { groupName } from "../../tree/work.js";
+import { enqueue } from "./work.js";
+import { endStep, header, ReleaseForm, releaseHeader, stepOwner } from "./header.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Cleanup, Descent, Enumeration } from "../../tree/item.js";
 import { Attempt } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
-
-function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
-    return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)));
-}
 
 export function structureStep(out: mut<Writer>, tree: Tree, name: string, lifetimes: uint32, cleanup: Cleanup): void {
     const owner = stepOwner(tree, name, lifetimes, cleanup.group);

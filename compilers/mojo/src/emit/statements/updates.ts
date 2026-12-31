@@ -19,7 +19,16 @@ import { type Frame } from "../frame/frame.js";
 import { counted, viewed } from "../adapters/view.js";
 import { plainType } from "../../layout/shape.js";
 import { armOut } from "../values/arm.js";
-import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
+import {
+    type ExpressionKind,
+    Projection,
+    Field,
+    SharedField,
+    Read,
+    Literal,
+    Scalar,
+    Cast,
+} from "@core/bodies/expressions";
 import { required, writeUse } from "../expressions/expression.js";
 import { type borrow, is, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
@@ -153,6 +162,19 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
     complete(reading, frame, condition.decision);
 }
 
+// Structural evaluation only. Calls, selected places and waits may invalidate the old value.
+function scalarInput(reading: Reading, use: Use): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
+    if (is<Cast<Use>>(kind)) {
+        return kind.numeric !== null && scalarInput(reading, kind.value);
+    }
+    if (is<Scalar<Use>>(kind)) {
+        const right: borrow<Use | null> = kind.right;
+        return scalarInput(reading, kind.left) && (right === null || scalarInput(reading, right));
+    }
+    return is<Literal>(kind) || is<Read>(kind);
+}
+
 export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     const place = required(reading, frame, node.place);
     const base = reading.body.expression(node.place.expression);
@@ -163,9 +185,7 @@ export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRe
             (is<Field>(projection.part) || is<SharedField>(projection.part)) &&
             is<Read>(reading.body.expression(projection.base.expression).kind);
     }
-    const simple =
-        is<Literal>(reading.body.expression(node.right.expression).kind) ||
-        is<Read>(reading.body.expression(node.right.expression).kind);
+    const simple = scalarInput(reading, node.right);
     const packed = frame.packed(place) !== null;
     const target = direct || packed ? place : frame.temporary(place, true);
     const saved = node.saved;

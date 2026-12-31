@@ -2,6 +2,8 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
 import { lifetimeArguments } from "../names.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Type } from "../../tree/type.js";
 import type { Writer } from "../writer.js";
 
 export function endCall(out: mut<Writer>, fails: boolean, executor: boolean): void {
@@ -136,4 +138,31 @@ export function endStep(out: mut<Writer>): void {
     out.line();
     out.text("} }");
     out.endSteps();
+}
+
+function carriesLifetime(tree: Tree, type: Type): boolean {
+    const inner = type.inner;
+    const second = type.second;
+    return (
+        type.lifetimes !== 0 ||
+        type.name === "&" ||
+        type.name === "&mut" ||
+        (inner !== null && carriesLifetime(tree, tree.types.at(inner))) ||
+        (second !== null && carriesLifetime(tree, tree.types.at(second)))
+    );
+}
+
+// Whether a value on the work stack of the group holds a loan.
+export function tied(tree: Tree, name: string): boolean {
+    for (let i: uint32 = 0; i < tree.queues.work.count(); i += 1) {
+        const row = tree.queues.work.row(i);
+        if (row.queue.name === name && carriesLifetime(tree, row.type)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
+    return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)));
 }

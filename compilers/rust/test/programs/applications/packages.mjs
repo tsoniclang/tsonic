@@ -102,7 +102,7 @@ export function collect(project, options) {
 
 export function stagePlatform(folder, runtime) {
     const crate = join(folder, "platform");
-    mkdirSync(crate);
+    mkdirSync(crate, { recursive: true });
     const manifest = readFileSync(new URL("Cargo.toml", platform), "utf8");
     const installed = '"node_modules/@tsonic/rust/runtime"';
     assert.ok(manifest.includes(installed));

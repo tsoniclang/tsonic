@@ -132,3 +132,8 @@ export function fieldForm(link: mut<Link>, row: Binding, home: Home): Id<Type> {
 export function adoptArrow(link: mut<Link>, arrow: ClosureId, storage: mut<List<Home>>, position: uint32): void {
     design();
 }
+
+/** [lld] Keep the actual field spelling on its storage home so construction, resume and departure use the same member. Reserve the frame protocol and cleanup flags, then authored names and finally generated storage. */
+export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
+    design();
+}

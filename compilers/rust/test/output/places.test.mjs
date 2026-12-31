@@ -21,7 +21,7 @@ test("an update reads the old scalar before the right side and installs only on 
             return n;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /let (_v\d+) = n;\s*n = \1 \+ \(match crate::main::right\(bad\) \{/);
+    assert.match(body, /let (\w+) = n;\s*n = \1 \+ \(match crate::main::right\(bad\) \{/);
     checkClient(project, "assert_eq!(library::sum(true), 7); assert_eq!(library::sum(false), 10);");
 });
 
@@ -83,7 +83,7 @@ test("a scalar update crossing a wait preserves the old value and the failed rou
             return n;
         }`);
     assert.doesNotMatch(body, /&raw mut|\*mut i32/);
-    assert.match(body, /let (_v\d+) = n;[\s\S]*tsonic_runtime::receive!\([\s\S]*\bn = \1 \+ _v\d+;/);
+    assert.match(body, /let (\w+) = n;[\s\S]*tsonic_runtime::receive!\([\s\S]*\bn = \1 \+ \w+;/);
     checkClient(
         project,
         `
@@ -138,9 +138,9 @@ test("text predicates borrow their texts and count both widths", () => {
         project,
         `
         let s = Text::literal("λB😀");
-        assert_eq!(library::measure(&s, &Text::literal("B"))?, 10);
-        assert_eq!(library::measure(&s, &Text::literal(""))?, 10);
-        assert_eq!(library::measure(&s, &Text::literal("C"))?, 0);`,
+        assert_eq!(library::measure(&s, &Text::literal("B")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("C")), 0);`,
     );
 });
 
@@ -229,7 +229,7 @@ test("a checked record of two texts is built and lent without raw storage", () =
             const a: Pair = { x, y };
             return same(a.x, a.y);
         }`);
-    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
+    assert.match(body, /= crate::main::Pair \{ x: \w+, y: \w+ \}/);
     assert.match(body, /&(\w+)\.x, &\1\.y/);
     assert.doesNotMatch(body, /unsafe \{|&raw/);
     checkClient(
@@ -254,7 +254,7 @@ test("record stores keep source order through failure of the second argument", (
                 return log * 100 + p.x * 10 + p.y;
             } catch (e) { return log; }
         }`);
-    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
+    assert.match(body, /= crate::main::Pair \{ x: \w+, y: \w+ \}/);
     checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
 });
 
@@ -295,7 +295,7 @@ test("a fully consumed record moves both layout fields in one pattern", () => {
             const { x, y } = move(pair);
             return x * 10 + y;
         }`);
-    assert.match(body, /let crate::tsonic_types::Record_[0-9a-f]{8} \{ x, y(?:, \.\.)? \} = pair;/);
+    assert.match(body, /let crate::main::Pair \{ x, y(?:, \.\.)? \} = pair;/);
     assert.doesNotMatch(body, /source\.field/);
     checkClient(project, "assert_eq!(library::run(4), 42);");
 });
@@ -421,7 +421,7 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /::compareExchange\(_v\d+, _v\d+, _v\d+\) != 1i32/);
+    assert.match(body, /::compareExchange\(\w+, \w+, \w+\) != 1i32/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 
@@ -631,7 +631,7 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(
         body,
-        /\{ let _released = (part\d+); \};[^]*(_v\d+) = [\w:]+Pair \{ first: \1,[^]*Release::release\(\2\);/,
+        /\{ let _released = (part_\d+); \};[^]*(\w+) = [\w:]+Pair \{ first: \1,[^]*Release::release\(\2\);/,
     );
 });
 

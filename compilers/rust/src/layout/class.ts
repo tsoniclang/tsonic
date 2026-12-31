@@ -11,18 +11,26 @@ import { concat, decimal } from "../platform/format.js";
 export class StructNames {
     private positions: Uint32Vector;
     private words: List<string>;
+    private sources: List<string>;
     private modules: List<string>;
 
     constructor(count: uint32) {
         this.positions = zeros(count);
         this.words = createList<string>();
+        this.sources = createList<string>();
         this.modules = createList<string>();
     }
 
-    add(this: mut<StructNames>, type: TypeId, module: string, word: string): void {
+    add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
         appendRow(this.modules, module);
+        appendRow(this.sources, source);
         this.positions.replace(type.position, rowCount(this.words) + 1);
         appendRow(this.words, word);
+    }
+
+    /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */
+    source(type: TypeId): string {
+        return rowAt(this.sources, this.positions.at(type.position) - 1);
     }
 
     name(type: TypeId): string {

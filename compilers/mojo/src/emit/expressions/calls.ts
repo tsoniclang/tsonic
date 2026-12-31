@@ -29,7 +29,7 @@ import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { cellInput, valueType, contentType } from "../types/typing.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { Variable } from "../../tree/statement.js";
 
@@ -143,7 +143,7 @@ export function separateElements(
         if (shared && frame.link.tree.form(given).place.projection === null && !held.same(heldValue)) {
             const form = contentType(frame.link, type, input.mode);
             const pointer = holding(frame.link, given, held);
-            const name = frame.link.tree.bindings.add(new Binding(null));
+            const name = frame.link.tree.bindings.add(temporary("pointer", 1));
             frame.statement(new Variable(name, form, pointer));
             const lent = reference(frame.link.tree, name);
             args.replace(i + offset, exposed(frame.link, lent, held));

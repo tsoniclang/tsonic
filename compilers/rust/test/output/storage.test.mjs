@@ -27,8 +27,8 @@ export function run(): void {
 }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, /::eat\(environment\d+\.field0\.take\(\)\.unwrap\(\)\);/);
-        assert.match(text, /environment\d+\.field0 = (?:Some\(|_v\d+;)/);
+        assert.match(text, /::eat\(environment\.field0\.take\(\)\.unwrap\(\)\);/);
+        assert.match(text, /environment\.field0 = (?:Some\(|\w+;)/);
         checkClient(project, "library::run();");
     });
 }
@@ -83,7 +83,7 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     const { project, diagnostic } = emit(row.content.source);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /return Some\(b\.unwrap\(\)\);/);
+    assert.match(text, /\n    Some\(b\.unwrap\(\)\)\n\}/);
     assert.match(
         text,
         /Some\(crate::tsonic_types::Union_\d+::[A-Za-z]+_[0-9a-f]{8}\(payload\)\) => crate::tsonic_types::Union_/,
@@ -205,10 +205,7 @@ export function run(): Task<int32> {
 }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(
-            text,
-            /let before = environment\d+\.field0;\s*let _v\d+ = crate::main::pause\(\);\s*async move \{/,
-        );
+        assert.match(text, /let before = environment\.field0;\s*let \w+ = crate::main::pause\(\);\s*async move \{/);
         checkClient(
             project,
             `let task = library::run(&library::case_driver::Executor).transfer();
@@ -228,7 +225,7 @@ export async function run(): Task<void> {
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     // The caller waits for the arrow in place, so no task is made and the result ends in its scope.
-    assert.match(text, /let item = _v\d+;\s*\{ let _released = item; \};/);
+    assert.match(text, /let item = \w+;\s*\{ let _released = item; \};/);
     assert.match(text, /impl Drop for R \{/);
 });
 
@@ -318,7 +315,7 @@ class Value implements Clone {
 export function duplicate(value: Value): Value { return value.clone(); }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, scalar ? /= _v\d+\.field;/ : /= core::clone::Clone::clone\(&_v\d+\.field\);/);
+        assert.match(text, scalar ? /= \w+\.field;/ : /= core::clone::Clone::clone\(&\w+\.field\);/);
         // rustc derives nothing here. The clone of the class is the only one, a derived one would be a second.
         assert.doesNotMatch(text, /#\[derive\([^)]*\)\]\s+pub struct Value/);
     });
@@ -333,7 +330,7 @@ export function main(): Task<void> { return work(); }`,
     );
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
-    assert.match(text, /start::plain\(\|\| \{ language::start\(\) \}\)/);
+    assert.match(text, /start::plain\(\|\| \{ ts0_95_::start\(\) \}\)/);
     const [, language] = text.match(/#\[path = "([^"]+)"\] mod language;/);
     assert.match(project.files.find(file => file.path === language).text, /crate::main::main\(\)/);
 });
@@ -347,8 +344,8 @@ class Job implements Work {
 function apply(job: Work): Task<int32> { return job.read(); }
 export function run(): Task<int32> { return apply(new Job()); }`);
     assert.equal(diagnostic, null);
-    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.match(types, /fn call_0\(&self\) -> tsonic_runtime::task::Task<i32> \{ crate::main::Job::read\(self\) \}/);
+    const types = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(types, /fn read\(&self\) -> tsonic_runtime::task::Task<i32> \{ crate::main::Job::read\(self\) \}/);
 });
 
 test("a view can be inspected and consumed without returning the underlying loan", () => {
@@ -441,7 +438,7 @@ class View {
 export function inspect(values: owned<View[2]>): boolean { return values[0].text.isEmpty(); }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /a0: tsonic_runtime::Borrowed<'_, \[crate::tsonic_types::View<'_>; 2\]>/);
+    assert.match(root, /a0: tsonic_runtime::Borrowed<'_, \[crate::main::View<'_>; 2\]>/);
 });
 
 test("a call with no normal successor leaves its error edge inside the handler", () => {

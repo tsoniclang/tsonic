@@ -4,7 +4,7 @@ import { type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { releaseName } from "../../layout/view.js";
 import { runtimeKnown, runtimeTakeobject } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { copyNever, type Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Evaluate, type Statement, Variable } from "../../tree/statement.js";
@@ -79,7 +79,7 @@ export function nativeReceiver(
         const pointer = applied(link, runtimeKnown, form, object);
         return load(link.tree, pointer, false);
     }
-    const record = link.tree.bindings.add(new Binding(null));
+    const record = link.tree.bindings.add(temporary("callback", 1));
     const taken = applied(link, runtimeTakeobject, form, object);
     body.append(link.tree.addStatement(new Variable(record, form, taken)));
     return reference(link.tree, record);
