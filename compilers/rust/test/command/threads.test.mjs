@@ -9,11 +9,12 @@ const condition = new URL("../../../../libs/test/contracts/classes/condition/use
 // A function that a scope runs on another thread arrives there as a job, written at the call or stored before.
 const stored = `import { Atomic } from "common:atomic";
 import { scope } from "common:threads";
+import { Send } from "lang:capabilities";
 export function main(): void {
     const count = new Atomic<uint32>(0);
     for (const more of [true, false]) {
         scope(group => {
-            const job = more ? (): void => { count.fetchAdd(5); } : (): void => { count.fetchAdd(2); };
+            const job: (() => void) & Send = more ? (): void => { count.fetchAdd(5); } : (): void => { count.fetchAdd(2); };
             group.spawn(move(job));
             group.spawn(() => { count.fetchAdd(1); });
         });

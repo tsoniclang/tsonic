@@ -66,6 +66,8 @@ export class Routine implements ImplicitlyCopyable {
     // The body never waits and borrows inputs of its caller, so it runs at the call and the task holds only its result.
     ready: boolean;
     scoped: boolean;
+    // The body of a scope: its captured loans outlive the region of the group that it receives.
+    outlives: boolean;
     hasExecutor: boolean;
 
     ownerLifetimes: uint32;
@@ -79,6 +81,7 @@ export class Routine implements ImplicitlyCopyable {
 
     constructor(name: string | RoutineName, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
         this.scoped = false;
+        this.outlives = false;
         this.prefix = null;
         this.prefixExits = false;
         this.ready = false;

@@ -69,7 +69,7 @@ function ownerLifetimes(tree: Tree, row: Routine, declares: boolean): string {
 
 // The function declares what its implementation does not declare.
 function routineLifetimes(tree: Tree, row: Routine): string {
-    let result = row.scoped ? "<'scope" : "";
+    let result = row.scoped ? "<'scope" : row.outlives ? "<'scope, 'env: 'scope" : "";
     for (let name: uint32 = 1; row.result.bound && name <= row.result.declared; name += 1) {
         if (!ownerNames(tree, row, name)) {
             result = concat(result, concat(result === "" ? "<" : ", ", lifetimeName(name)));

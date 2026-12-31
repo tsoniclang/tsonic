@@ -59,6 +59,8 @@ export class Routine implements ImplicitlyCopyable {
      * sealRoutine and read by the printer of routines. */
     ready: boolean;
     scoped: boolean;
+    /** [lld] The body of a scope: its captured loans outlive the region of the group that it receives. Set by sealRoutine and read by the printer of routines. */
+    outlives: boolean;
     /** [lld] The last native input is the supplied executor. A task takes ownership and a synchronous routine borrows. */
     hasExecutor: boolean;
     /** [lld] How many lifetimes the owner of the implementation has. */

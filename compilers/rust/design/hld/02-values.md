@@ -475,6 +475,11 @@ a function written at the call gives its record to `Job::new` or `Job::exclusive
 function value goes into the job as it is and is called and released through its own methods. Bind job inputs and the receiving group to the same scope
 lifetime. A containing capture record must carry that lifetime.
 
+The body of the scope can lend a captured place to a job, so its captured loans outlive the region of the group:
+`fn closure_0<'scope, 'env: 'scope>(environment: &Captures0<'env>, group: &Group<'scope, '_>)`. A function value
+that stores such a body says the same in its call: `fn call<'scope>(&self, a0: &Group<'scope, '_>) where 'env: 'scope`.
+A body without captured loans names nothing.
+
 ### 14.1. Packed value classes
 
 The source model owns admission and placement. Only a value class may request packing. A structural
