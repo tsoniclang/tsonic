@@ -221,7 +221,7 @@ class Checker {
         if (visited.holds) {
             context.exits.hold();
         }
-        return this.repeated(context, node, new ForLoop(null, null, null, data.body), visited, reports);
+        return this.repeated(context, node, new ForLoop(null, null, null, data.body, data.label), visited, reports);
     }
 
     // `before` is what comes before the rounds.
@@ -335,9 +335,11 @@ class Checker {
                 return null;
             }
             if (!is<Visited>(before)) {
-                return new Loop(before, test, body, last, late);
+                return new Loop(before, test, body, last, late, data.label);
             }
-            return item === null ? null : new Iteration(before.source, item, before.bound, body, before.holds);
+            return item === null
+                ? null
+                : new Iteration(before.source, item, before.bound, body, before.holds, data.label);
         }
         return null;
     }
@@ -697,11 +699,11 @@ class Checker {
             return this.choose(context, node, data, reports);
         }
         if (is<WhileLoop>(data)) {
-            const phases = new ForLoop(null, data.test, null, data.body);
+            const phases = new ForLoop(null, data.test, null, data.body, data.label);
             return this.loop(context, node, phases, reports);
         }
         if (is<DoLoop>(data)) {
-            return this.loop(context, node, new ForLoop(null, data.test, null, data.body), reports);
+            return this.loop(context, node, new ForLoop(null, data.test, null, data.body, data.label), reports);
         }
         if (is<ForLoop | ForEach>(data)) {
             context.exits.openScope();

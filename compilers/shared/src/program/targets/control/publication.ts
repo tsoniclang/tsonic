@@ -351,7 +351,12 @@ function traversal(exits: Departures, value: Traversal<Child, Pause, Point>): Tr
             binding(view, value.item),
             view.item(value.deliver),
             view.point(value.exhausted),
-            new LoopControl(ref(view, value.body), view.point(value.onContinue), view.point(value.onBreak)),
+            new LoopControl(
+                ref(view, value.body),
+                view.point(value.onContinue),
+                view.point(value.onBreak),
+                value.label,
+            ),
         ),
         optional(view, value.close),
     );
@@ -441,7 +446,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             optionalRef(view, op.initial),
             optional(view, op.test),
             new LoopTest(op.testAfterBody, exhausted === null ? null : view.point(exhausted)),
-            new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak)),
+            new LoopControl(ref(view, op.body), view.point(op.onContinue), view.point(op.onBreak), op.label),
             optionalRef(view, op.step),
         );
     }

@@ -444,7 +444,7 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
         initial,
         test,
         new LoopTest(action.late, exhausted),
-        new LoopControl(inner, onContinue, onBreak),
+        new LoopControl(inner, onContinue, onBreak, action.label),
         change,
     );
     frame.occurrences.endStatement(frame.builder, move(cycle));
@@ -474,7 +474,7 @@ function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Itera
     if (frame.stopped()) {
         return;
     }
-    walk.close(frame, move(protocol), item, deliver);
+    walk.close(frame, move(protocol), item, deliver, action.label);
 }
 
 // A part of a protected region is one scope.
