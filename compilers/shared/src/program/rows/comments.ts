@@ -1,7 +1,7 @@
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { TextIndex } from "../../base/text/text-index.js";
 import { Error, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../../platform/list.js";
+import { createNames, findName, internName, type Names } from "../../platform/names.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Site } from "./boundary.js";
 
@@ -18,7 +18,7 @@ export class SourceComment {
 }
 
 export class Comments {
-    private names: TextIndex;
+    private names: Names;
     private files: PairIndex;
     private ranges: PairIndex;
     private sites: PairIndex;
@@ -26,7 +26,7 @@ export class Comments {
     private readonly empty: List<SourceComment>;
 
     constructor() {
-        this.names = new TextIndex(0xffff_ffff);
+        this.names = createNames();
         this.files = new PairIndex();
         this.ranges = new PairIndex();
         this.sites = new PairIndex();
@@ -41,8 +41,8 @@ export class Comments {
     }
 
     add(this: mut<Comments>, key: ModuleKey, site: Site, name: Site | null, comment: owned<SourceComment>): void {
-        const instance = this.names.intern(key.instance);
-        const source = this.names.intern(key.module);
+        const instance = internName(this.names, key.instance);
+        const source = internName(this.names, key.module);
         if (instance === null || source === null) {
             throw new Error("Source comment index exhausted");
         }
@@ -59,8 +59,8 @@ export class Comments {
     }
 
     at(instance: string, source: string, start: uint32, end: uint32): borrow<List<SourceComment>, this> {
-        const owner = this.names.lookup(instance);
-        const module = this.names.lookup(source);
+        const owner = findName(this.names, instance);
+        const module = findName(this.names, source);
         if (owner === null || module === null) {
             return this.empty;
         }
