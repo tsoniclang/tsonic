@@ -14,6 +14,23 @@ before(async () => {
     });
 });
 
+test("the four name styles share word boundaries and keep leading underscores", () => {
+    for (const [source, ...expected] of [
+        ["HTTPServer", "HttpServer", "httpServer", "http_server", "HTTP_SERVER"],
+        ["userID", "UserId", "userId", "user_id", "USER_ID"],
+        ["utf8Text", "Utf8Text", "utf8Text", "utf8_text", "UTF8_TEXT"],
+        ["BTreeMap", "BTreeMap", "bTreeMap", "btree_map", "BTREE_MAP"],
+        ["B_TreeMap", "BTreeMap", "bTreeMap", "b_tree_map", "B_TREE_MAP"],
+        ["__the--URL.index_2", "__TheUrlIndex2", "__theUrlIndex2", "__the_url_index_2", "__THE_URL_INDEX_2"],
+        ["__a__b_", "__AB", "__aB", "__a_b", "__A_B"],
+        ["π_𐐀_name", "π𐐀Name", "π𐐀Name", "π_𐐀_name", "π_𐐀_NAME"],
+        ["_", "_", "_", "_", "_"],
+        ["", "", "", "", ""],
+    ]) {
+        assert.deepEqual([...api.nameStyles(source)], expected, source);
+    }
+});
+
 function compile(
     files,
     roots = ["entry.ts"],

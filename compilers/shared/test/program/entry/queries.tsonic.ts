@@ -10,6 +10,7 @@ import {
     type Use,
 } from "../../../src/program/targets/control/events.js";
 import { Handler, Install, Action as CleanupAction, StepRef } from "../../../src/program/targets/control/cleanup.js";
+import { pascalCase, camelCase, snakeCase, upperSnakeCase } from "../../../src/base/text/name-style.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body } from "../../../src/core/bodies/body.js";
@@ -960,4 +961,13 @@ export function packagePaths(): List<string> {
         appendRow(result, packages.at(i));
     }
     return move(result);
+}
+
+export function nameStyles(text: string): List<string> {
+    let styles = createList<string>();
+    appendRow(styles, pascalCase(text));
+    appendRow(styles, camelCase(text));
+    appendRow(styles, snakeCase(text));
+    appendRow(styles, upperSnakeCase(text));
+    return move(styles);
 }

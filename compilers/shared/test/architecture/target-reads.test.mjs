@@ -21,6 +21,18 @@ test("the bootstrap includes every shared source that a target may import", () =
     );
 });
 
+test("writers can style the local spelling of an imported declaration", () => {
+    check(`
+        import { pascalCase, camelCase, snakeCase, upperSnakeCase } from "@base/text/name-style";
+        import type { Program } from "@program/rows/program";
+        function names(program: Program, from, origin) {
+            const name = program.importName(from, origin);
+            if (name === null) return null;
+            return [pascalCase(name), camelCase(name), snakeCase(name), upperSnakeCase(name)];
+        }
+    `);
+});
+
 test("writers can number collisions without importing the producer of suggestions", () => {
     check('import { numberedName } from "@base/text/digits";');
     const read = `
