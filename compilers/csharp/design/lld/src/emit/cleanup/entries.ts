@@ -33,7 +33,7 @@ export function declareGuards(frame: mut<Frame>, region: Region): void {
     design();
 }
 
-/** [lld] Place only guards whose Region.enter is null at fresh routine entry. A named enter belongs to its sequence, including each new loop iteration. Reserve conditional anonymous homes with default values in the routine before any guarded branch. Only C# storage is reserved here. Construct the owner and any backing cell in its original arm, and keep each occupancy update there. */
+/** [lld] Place only guards whose Region.enter is null at fresh routine entry. A named enter belongs to its sequence, including each new loop iteration. Reserve conditional homes, including protected return payloads, once with their typed defaults in the routine before any guarded branch. Only C# storage is reserved here. Construct the owner and any backing cell in its original arm, and keep each occupancy update there. */
 export function freshGuards(frame: mut<Frame>, source: Source): void {
     design();
 }

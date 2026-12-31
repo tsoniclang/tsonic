@@ -1,5 +1,12 @@
 import { IdList } from "../../base/identity/list.js";
-import { issueBODY01, issueBODY02, issueFIELD07, issueSWITCH03 } from "../../diagnostics/codes.js";
+import {
+    issueBODY01,
+    issueBODY02,
+    issueFIELD07,
+    issueFINALLY01,
+    issueFINALLY02,
+    issueSWITCH03,
+} from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -102,11 +109,14 @@ class Checker {
     readonly before: uint32;
     // Directly in a case of a `switch`, without a loop in between.
     private inCase: boolean;
+    // A jump may only target loops opened inside the innermost running finalizer.
+    private finalizerDepth: uint32 | null;
     constructor(annotation: NodeId, rows: owned<TypedRows>, output: Output, before: uint32) {
         this.rows = move(rows);
         this.output = output;
         this.annotation = annotation;
         this.before = before;
+        this.finalizerDepth = null;
         this.inCase = false;
     }
 
@@ -480,7 +490,10 @@ class Checker {
         }
         if (finalizer !== null) {
             const block = guard.finalizer(context, this.rows, finalizer.of(node), reports);
+            const outer = this.finalizerDepth;
+            this.finalizerDepth = context.exits.loopDepth();
             last = this.statement(context, block, reports);
+            this.finalizerDepth = outer;
         }
         guard.close(context, this.rows, reports);
         if (body === null || (handler !== null && caught === null) || (finalizer !== null && last === null)) {
@@ -618,6 +631,11 @@ class Checker {
             leave(context, routeError, site, reports);
             return result;
         }
+        if (this.finalizerDepth !== null && (data.role.same(evaluateYield) || data.role.same(evaluateRelay))) {
+            const site = context.bindings.syntax().span(node);
+            reports.report(Finding.plain(issueFINALLY02, site, null));
+            return null;
+        }
         if (data.role.same(evaluateYield)) {
             return this.yielded(context, node, data, reports);
         }
@@ -694,18 +712,23 @@ class Checker {
             closeScope(context, site, reports);
             return loop;
         }
-        if (is<LoopExit>(data)) {
+        if (is<LoopExit | Returning>(data)) {
             const site = syntax.span(node);
-            // It could be meant for a loop around the `switch`.
-            if (this.inCase && data.breaking && !data.named) {
+            if (is<LoopExit>(data) && this.inCase && data.breaking && !data.named) {
                 reports.report(Finding.plain(issueSWITCH03, site, null));
                 context.exits.active = false;
                 return null;
             }
-            return jump(context, data, site, reports);
-        }
-        if (is<Returning>(data)) {
-            const site = syntax.span(node);
+            const boundary = this.finalizerDepth;
+            const depth = context.exits.loopDepth();
+            if (boundary !== null && (is<Returning>(data) || (depth > data.loops && depth - data.loops <= boundary))) {
+                reports.report(Finding.plain(issueFINALLY01, site, null));
+                context.exits.active = false;
+                return null;
+            }
+            if (is<LoopExit>(data)) {
+                return jump(context, data, site, reports);
+            }
             const first = this.rows.expressions.count();
             const result = this.returned(context, node, data, reports);
             const value = result === null ? null : result.value;

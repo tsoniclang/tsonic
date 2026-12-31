@@ -89,7 +89,7 @@ import {
     reference,
     unary,
 } from "../frame/expression.js";
-import { beginClose, bypassClosed, closePaused, preserveClose } from "../suspension/close.js";
+import { beginClose, bypassClosed, closePaused } from "../suspension/close.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { arithmetic } from "../values/number.js";
 import { Address, Stored } from "../frame/address.js";
@@ -745,10 +745,6 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
         writeStatement(frame, source, handler.body);
         const items = frame.leave();
         caught = frame.link.tree.block(items);
-    }
-    const reachesClose = node.offers.body || node.offers.handler;
-    if (finalizer !== null && reachesClose && (node.leavesFinalizer || node.offers.finalizer)) {
-        finalizer = preserveClose(frame, finalizer);
     }
     if (caught !== null) {
         frame.statement(new Protect(body, new Caught(name, caught, finalizer)));

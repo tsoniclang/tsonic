@@ -247,8 +247,8 @@ its selected home before executing that completion. A pending return
 owned across a native finalizer can be ended by failure of that
 finalizer. If the payload carries a duty, reserve its home outside the
 protected region, install there before arming its guard and return the
-same value. Leave pending control with the CLR. Share an existing
-outer payload home with a nested join.
+same value. Leave pending control with the CLR. Reuse an existing
+outer payload home for a nested native finalizer.
 
 An owned input that must supply a stable address keeps its parameter
 name. At body entry initialize a cell from it. Subsequent uses read

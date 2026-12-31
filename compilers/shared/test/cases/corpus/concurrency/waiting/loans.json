@@ -82,7 +82,7 @@
       ]
     },
     {
-      "rule": "no suspension while a sequence is closed",
+      "rule": "no suspension while a sequence is closed and a finalizer cannot be left by a jump",
       "cases": [
         {
           "name": "wait-in-a-returning-finalizer", "library": true, "accepted": ["run"],
@@ -91,11 +91,11 @@
         { "name": "no-suspension-while-sequence-closed-1", "accepted": true },
         {
           "name": "no-suspension-while-sequence-closed-2",
-          "refused": [{ "code": "CLOSE01", "at": "yield 2;", "start": 87, "end": 95, "related": [{ "at": "try { yield 1; } finally { break; }", "start": 49, "end": 84 }] }]
+          "refused": [{ "code": "FINALLY01", "at": "break;", "start": 76, "end": 82, "related": [] }]
         },
         {
           "name": "no-suspension-while-sequence-closed-3",
-          "refused": [{ "code": "CLOSE01", "at": "yield 1;", "start": 55, "end": 63, "related": [{ "at": "try { yield 1; } finally { continue; }", "start": 49, "end": 87 }] }]
+          "refused": [{ "code": "FINALLY01", "at": "continue;", "start": 76, "end": 85, "related": [] }]
         },
         { "name": "no-suspension-while-sequence-closed-4", "accepted": true },
         { "name": "no-suspension-while-sequence-closed-5", "accepted": true },

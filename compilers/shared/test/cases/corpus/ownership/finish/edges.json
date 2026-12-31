@@ -134,7 +134,7 @@
         },
         {
           "name": "finalizer-gives-up-result-1", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "break;", "start": 218, "end": 224, "related": [{ "at": "return move(c);", "start": 183, "end": 198 }] }]
+          "refused": [{ "code": "FINISH02", "at": "throw new Error(\"x\");", "start": 218, "end": 239, "related": [{ "at": "return move(c);", "start": 183, "end": 198 }] }]
         },
         { "name": "finalizer-gives-up-result-2", "library": true, "accepted": true }
       ]

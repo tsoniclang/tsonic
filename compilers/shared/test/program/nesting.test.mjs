@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { bodyClient, compileEntries, readBody } from "./bodies.mjs";
 import { addExecutor, addFrame } from "./entry/executor.mjs";
+import { build } from "../cases/current.mjs";
+import { projectOf } from "../cases/read.mjs";
 
 let api;
 before(async () => {
@@ -189,7 +191,7 @@ test("counted, labelled and protected loops retain the original step and test", 
             let i = 0;
             do {
                 i += 1;
-                try { continue; } finally { if (i === 3) break; }
+                try { continue; } finally { if (i === 3) throw new Error("end"); }
             } while (i < n);
             return i;
         }`);
@@ -759,44 +761,50 @@ test("a lexical capture of an integer needs no visible end", () => {
     assert.ok(cleanup.regions.every(region => region === null || region.form.value.ends.length === 0));
 });
 
-test("a nonfailure exit marks only the finalizers it leaves while they are running", () => {
-    const select = compile(`
-        export function pending(): int32 { try { return 1; } finally {} }
-        export function overrides(on: boolean): int32 {
-            try { return 1; } finally { if (on) return 2; }
-        }
-        export function nested(): int32 {
-            try { return 1; } finally { try {} finally { return 2; } }
-        }
-        export function local(n: int32): void {
-            try {} finally { while (n > 0) { break; } }
-        }
-        export function outerBreak(n: int32): void {
-            while (n > 0) { try {} finally { break; } }
-        }
-        export function outerContinue(n: int32): void {
-            let i = n;
-            while (i > 0) { i -= 1; try {} finally { continue; } }
-        }
-        export function innerBreak(n: int32): void {
-            try {} finally { while (n > 0) { try {} finally { break; } } }
-        }
-        export function excluded(): void { try {} finally { if (false) return; } }
-        export function fails(): void { try {} finally { throw new Error("end"); } }
-        export function rescued(): void { try { throw new Error("body"); } catch { return; } }
-    `);
-    const marks = name =>
-        select(name)
-            .named("protected")
-            .map(row => row.value.leavesFinalizer);
-    for (const name of ["pending", "local", "excluded", "fails", "rescued"]) {
-        assert.deepEqual(marks(name), [false], name);
+function diagnosticsOf(text) {
+    const result = api.checkSource(
+        build(api, projectOf({ library: true, source: text, ambient: { app: ["lang:all"] } })),
+    );
+    return [...result.diagnostics].map(row => row.code);
+}
+
+test("a return, break or continue cannot leave a finally block", () => {
+    for (const source of [
+        "export function run(): int32 { try { return 1; } finally { return 2; } }",
+        "export function run(n: int32): void { while (n > 0) { try {} finally { break; } } }",
+        "export function run(n: int32): void { let i = n; while (i > 0) { i -= 1; try {} finally { continue; } } }",
+        "export function run(): void { try {} finally { if (false) return; } }",
+        "export function run(n: int32): void { try {} finally { while (n > 0) { try {} finally { break; } } } }",
+        "export function run(n: int32): void { outer: while (n > 0) { try {} finally { break outer; } } }",
+    ]) {
+        assert.deepEqual(diagnosticsOf(source), ["FINALLY01"], source);
     }
-    for (const name of ["overrides", "outerBreak", "outerContinue"]) {
-        assert.deepEqual(marks(name), [true], name);
-    }
-    assert.deepEqual(marks("nested"), [true, true]);
-    assert.deepEqual(marks("innerBreak"), [false, true]);
+    const accepted = `
+        export function local(n: int32): int32 {
+            let total = 0;
+            try { if (n < 0) return -1; }
+            finally {
+                const add = (value: int32): int32 => { if (value > 4) return value; return value + 1; };
+                total = add(total);
+                outer: while (total < n) {
+                    for (let i = 0; i < 3; i += 1) {
+                        if (i === 1) continue;
+                        if (i === 2) break outer;
+                        total += 1;
+                    }
+                    break;
+                }
+            }
+            return total;
+        }
+        export function* stream(): Sequence<int32> {
+            try { yield 1; throw new Error("x"); } catch { yield 2; } finally {}
+        }
+        export function fails(): int32 {
+            try { return 1; } finally { throw new Error("end"); }
+        }
+    `;
+    assert.deepEqual(diagnosticsOf(accepted), []);
 });
 
 test("an unchanged present payload names the acquisition on the coalescence", () => {

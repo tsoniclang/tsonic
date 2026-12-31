@@ -23,14 +23,14 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { Use, Suspension, ItemDelivery, Event } from "@program/targets/control/events";
+import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
 
 /** [lld] Read body.statement at this child, keeping its source mark and pending context. Dispatch by kind and restore the enclosing block on return. */
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     design();
 }
 
-/** [lld] Enter the given scope, initialize guards, visit each child once and retain the exact exit even for an empty block. Apply residual cleanup at a resumed wait without dispatching its saved transfer a second time. */
+/** [lld] Enter the given scope, initialize guards, use lexical intervals only when both cleanup successors permit them, visit each child once and retain the exact exit even for an empty block. Apply residual cleanup at a resumed wait without dispatching its saved transfer a second time. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
@@ -95,13 +95,13 @@ export function writeTraversal(
     design();
 }
 
-/** [lld] Write a CLR try, filtered handler and compatible finally. Complete normal flow at Protected.after. With Protected.leavesFinalizer use overriding instead. CLR forbids return and outward loop exits inside finally. The direct path retains no selector or extra catch. Protected.offers.finalizer forces an explicit join. For a reachable handler use protectedRegion with the supplied body and handler offers. Do not walk nested statements to select the C# form. */
+/** [lld] Use CLR protection for every reachable finalizer. Compile the finalizer before the protected body to discover context-dependent cleanup. An escaping error supersedes the pending result. Await keeps ordinary CLR suspension. Use the supplied body and handler offers to choose the reader for a yielding protected region. Complete normal flow at Protected.after. */
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
     design();
 }
 
 /** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. If an operand aborts before the return handoff or leaves only a void CLR effect where a result is required, stop at finishNever instead of emitting an empty return. For a routine returning Loan<T>, evaluate the return operand once with writeStoredLoan and transport the descriptor by value through any finalizer. */
-/** [lld] Mark a direct ref result during evaluation. If the conditional already returned in both arms, account for the departure once without another return. A surrounding finally remains outside the arms. Never move a remaining cleanup after a return. */
+/** [lld] Mark a direct ref result during evaluation. If the conditional already returned in both arms, account for the departure once without another return. A surrounding finally remains outside the arms. Never move a remaining cleanup after a return. If the leave cannot deliver this value and its type differs from the caller result, evaluate it without conversion, perform the same departure and retain its pending home. A void result then uses an empty return. For another result use the shared displacedExit so native finally runs without entering a handler or manufacturing a result. */
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }
@@ -165,16 +165,6 @@ function writeProducer(
     collection: uint32,
     body: uint32,
 ): void {
-    design();
-}
-
-/** [lld] Keep protected execution and any handler inside the join. Leave it before writing the finalizer, so a replacing transfer reaches the outer join. Run the surviving continuation only on finalizer fallthrough. Push the finalizer identity only while writing its child, then restore the enclosing finalizer. */
-export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
-    design();
-}
-
-/** [lld] Keep the original source handler inside the outer fault boundary. Preserve the escaping Fault itself when a raise can enter this finalizer. Use a local reader around a yielding protected prefix when a pending failure has to be caught for the finalizer. Preserve a fault thrown by the handler as well. Select the raised context of the open join directly from the published entry. Never construct a destination in the target. */
-function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
     design();
 }
 

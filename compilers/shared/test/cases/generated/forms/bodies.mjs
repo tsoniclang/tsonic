@@ -18,11 +18,12 @@ export class Random {
 
 // The variables that a statement can use: those that it can write, all that it can read, and those of this block.
 class Block {
-    constructor(depth, loop, writes, reads) {
+    constructor(depth, loop, writes, reads, finalizer = false) {
         this.depth = depth;
         this.loop = loop;
         this.writes = [...writes];
         this.reads = [...reads];
+        this.finalizer = finalizer;
         this.here = [];
         this.parts = [];
     }
@@ -110,9 +111,9 @@ export class Body {
         return block.parts;
     }
 
-    inner(block, { loop = block.loop, without = null } = {}) {
+    inner(block, { loop = block.loop, without = null, finalizer = block.finalizer } = {}) {
         const others = list => list.filter(name => name !== without);
-        return this.block(new Block(block.depth + 1, loop, others(block.writes), others(block.reads)));
+        return this.block(new Block(block.depth + 1, loop, others(block.writes), others(block.reads), finalizer));
     }
 
     perhaps(block, options) {
@@ -187,7 +188,7 @@ export class Body {
             block.add(`catch (${name}) { note(${number});`, ...this.perhaps(block), "}");
         }
         if (form >= 2) {
-            block.add(`finally { note(${number + 1});`, ...this.perhaps(block, { loop: false }), "}");
+            block.add(`finally { note(${number + 1});`, ...this.perhaps(block, { loop: false, finalizer: true }), "}");
         }
     }
 
@@ -213,6 +214,10 @@ export class Body {
     }
 
     leave(block, number) {
+        if (block.finalizer) {
+            block.add(`note(${number});`);
+            return "ends";
+        }
         block.add(this.kind === "sequence" ? "return;" : `return ${number};`);
         return "ends";
     }
@@ -279,7 +284,8 @@ export class Body {
             block.add(`{ const ${maker} = ${owner}(${producer});`);
         }
         if (this.kind === "sequence") {
-            const use = this.random.of(["if (flip()) break;", "", `yield ${name};`, "break;"]);
+            const chosen = this.random.of(["if (flip()) break;", "", `yield ${name};`, "break;"]);
+            const use = block.finalizer && chosen.includes("yield") ? "" : chosen;
             block.add(`for (const ${name} of `, callee, `${inputs}) { note(${name}); ${use} } }`);
         } else if (this.random.below(4)) {
             block.add(`const ${name} = await `, callee, `${inputs}; note(${name}); }`);
@@ -330,7 +336,8 @@ export class Body {
 
     later(block) {
         const leave = this.kind === "sequence" ? "if (flip()) return;" : "if (flip()) return 3;";
-        const use = this.random.of(["break;", "", leave, "continue;"]),
+        const chosen = this.random.of(["break;", "", leave, "continue;"]),
+            use = block.finalizer && chosen === leave ? "" : chosen,
             name = this.name();
         const started =
             this.fixture.boundary && this.kind !== "async"
@@ -349,7 +356,7 @@ export class Body {
         if (!suspends) {
             block.add(`note(${number});`);
         } else if (this.kind === "sequence") {
-            block.add(`yield ${number};`);
+            block.add(block.finalizer ? `note(${number});` : `yield ${number};`);
         } else {
             block.add(this.random.below(4) ? "await none();" : "try { await fails(flip()); } catch (e) { note(21); }");
         }

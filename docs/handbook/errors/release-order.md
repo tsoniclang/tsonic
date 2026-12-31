@@ -164,7 +164,7 @@ export function left(): uint32 {
 }
 ```
 
-A `return` first prepares a result. If a release fails on the way out or [`finally`](finally.md) chooses another exit, the program releases the discarded result too. It refuses to abandon a result that [must be finished](finish.md).
+A `return` first prepares a result. If a release fails on the way out or an error escapes from [`finally`](finally.md), the program releases the discarded result too. It refuses to abandon a result that [must be finished](finish.md).
 
 ## Count the parts a constructor installed
 

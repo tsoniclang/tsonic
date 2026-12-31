@@ -10,7 +10,7 @@ export function* leaves(): Sequence<int32> {
     while (n < 3) {
         n += 1;
         const token = new Token(n);
-        try { yield n; } finally { note(10 + n); if (n === 2) { break; } }
+        try { yield n; } finally { note(10 + n); if (n === 2) { throw new Error("stop"); } }
     }
     note(99);
 }
@@ -28,9 +28,14 @@ export function takeLeaves(count: uint32): int32[] {
     const seq = leaves();
     if (count === 0) return [];
     let seen: int32[] = [];
-    for (const n of move(seq)) {
-        seen.push(n);
-        if (seen.len() === count) break;
+    try {
+        for (const n of move(seq)) {
+            seen.push(n);
+            if (seen.len() === count) break;
+        }
+    } catch (e) {
+        if (e.message !== "stop") { throw move(e); }
+        note(99);
     }
     return move(seen);
 }

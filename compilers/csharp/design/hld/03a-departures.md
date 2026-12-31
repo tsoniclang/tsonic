@@ -73,6 +73,13 @@ exit with that duty. A shorter suffix can start in the enclosing region
 or use a typed acquisition flag where native nesting cannot express
 the entry. Never wrap each use in its own copy of the scope ends.
 
+Check both successors of a protected interval. Once the writer leaves
+an end to CLR unwinding, later ends on that exit must also unwind in
+enclosing protected scopes. If either success or failure continues
+with explicit work, emit the interval at the departure in the supplied
+order. For example, when a finalizer throws, its local must end before
+the displaced return value even if the local's own end cannot fail.
+
 For each `OrderedEnd` test its sampled condition if present. A false
 condition skips both `before` and the end. A true condition applies
 `before` once, then calls `writeEnd` at the supplied site. Place
@@ -113,14 +120,41 @@ its actual successor. The encompassing scope keeps its own form.
 ## Protected transfers
 
 Use CLR return, break, continue, rethrow and finally whenever they
-execute the given arrival and continuation. A pending return displaced
-by a failed end may itself have a duty. A source finalizer may return,
-throw, break or continue. When CLR cannot express this directly, save
-the typed result or fault and only the necessary reason distinctions.
-Leave the protected block, run the source finalizer once and dispatch
-the surviving reason outside it. Consult the matching `Context.waiting`
-entry and `closing` stack for inner exits. A failure handled within
-the finalizer preserves the outer transfer. An escaping replacement
-executes its exact loss and residual work before delivery. Preserve
-the original exception and site when forwarding an unchanged failure.
-No result, error or transfer is boxed to carry it through this join.
+execute the given arrival and continuation. Every source finalizer is
+a native CLR `try/finally`. A pending return displaced by a failed end
+may itself have a duty. A source finalizer cannot return, break or
+continue out of it, including on unreachable code. A yield in a
+finalizer is refused unless it belongs to another function, even on
+unreachable code. An error or throwing call in the finalizer replaces
+the pending return, break or continue and ends a displaced return owner at its residual entry. A
+locally handled error preserves the outer transfer. An await in a
+finalizer uses the ordinary CLR suspension under CLOSE01. When the
+selected residual work after the finalizer differs by incoming reason,
+save the typed result or fault and only the necessary reason
+distinctions. Keep the pending transfer and the native finally with
+the CLR, select the native waiting context at the event and run its
+residual work once. Consult the matching `Context.waiting` entry and
+`closing` stack for inner exits. An escaping error executes its exact
+loss and residual work before delivery. Preserve the original exception
+and site when forwarding an unchanged failure. No result, error or
+transfer is boxed to carry it through this selection.
+
+For a pending owner that a finalizer may displace, declare the typed
+home once at routine entry as a conditional local. Its scope covers
+sibling and nested protected statements. The return that enters the
+finalizer requests this storage and installs the owner on its path.
+There is no second reservation pass over the finalizer's inputs.
+A direct return uses its own local for any failing end, even if
+another path carries the same binding through a finalizer.
+
+An inferred result includes only values that can reach the caller.
+For example, in a function that catches the error from
+`try { return mark(); } finally { throw new Error("x"); }` and returns
+an integer, `mark()` may produce text. When the leave has no
+`Outcomes.delivered`, evaluate the operand in its own type and keep
+its pending owner through cleanup. No conversion to the caller's
+result is due. A void method can use an empty return. If the pending
+operand cannot serve as a native return, branch out of the protected
+scopes to one unreachable end of the routine. CLR runs the intervening
+finalizers on the way out. Their failure prevents arrival. Do not raise
+an exception at the return site, which could enter a local handler.

@@ -92,10 +92,6 @@ export class Points {
         design();
     }
 
-    hasClosing(): boolean {
-        design();
-    }
-
     count(): uint32 {
         design();
     }

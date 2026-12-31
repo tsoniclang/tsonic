@@ -109,7 +109,7 @@ store. Preserve the old value until the right operand succeeds.
 | Calls | Static closed C# methods and direct calls where known. Type numbers and switches only for closed sets with different environments or suppliers. At the boundary use delegates and CLR interfaces where their lifetimes are representable. |
 | Values | Primitive CLR widths, in-place structs, explicit discriminants and typed payloads. Use distinct fields for union arms and a managed link for identity, large values or recursion. Preserve independent mutable copies. Use bits for bfloat16 where the SDK has no exact primitive. |
 | Storage | Managed arrays with logical counts, managed objects for reference identities and retained cells, ordinary references to CLR objects. Captures use the same locations as their defining activation. |
-| Errors | C# exceptions and protected regions. Filter out internal close signals. Keep pending exits where a source finalizer can replace a return, which a direct C# `finally` cannot express. Every release runs in the verified order. |
+| Errors | C# exceptions and protected regions. Filter out internal close signals. Preserve pending exits so an error or throwing call in a source finalizer replaces a pending return, break or continue and releases a displaced owner. A return, break or continue cannot leave a finalizer. A yield in a finalizer is refused unless it belongs to another function. Every source finalizer is a native CLR `try/finally`. Every release runs in the verified order. |
 | Iteration | Use C# iterators where their deferred entry, legal yield sites and disposal match. A producer with suspension in a handler or an interruptible wait needs the protocol of part 5. |
 | Threads | Preserve the selected transfer, callback and executor at each call. Thread creation and joining belong to the called package. |
 | Tasks | Keep native .NET 11 runtime async and immediate close. Resume on the owning executor. Background transfers a task once. |
@@ -198,12 +198,18 @@ work. Retain every checked hook, guard, close, failure and last-owner
 transition, including those inside containers and erased environments.
 Deep cleanup uses a managed work list.
 
-For `try{return f()}finally{g()}` one native `try … finally` suffices
-only if it implements every checked transfer, including loss of a held
-owner. Otherwise store the waiting reason and run one shared finalizer
-body. For `await f()` use the CLR continuation for timing and the checked
-frame for values, result, failure and disposal. A ready result takes
-the same delivery edge. No second flow analysis lives in the emitter.
+Every source finalizer is a native CLR `try/finally`. For
+`try{return f()}finally{g()}` it implements every checked transfer,
+including loss of a held owner when `g` throws. Where residual work
+after the finalizer differs by incoming reason, it selects the native
+waiting context. A return, break or continue cannot leave the
+finalizer. A yield in a finalizer is refused unless it belongs to
+another function. An error or throwing call in the finalizer replaces
+the pending return or loop transfer. An await in the finalizer keeps
+the ordinary CLR continuation under CLOSE01. For `await f()` use the
+CLR continuation for timing and the checked frame for values, result,
+failure and disposal. A ready result takes the same delivery edge. No
+second flow analysis lives in the emitter.
 
 ## 9. Dependencies
 

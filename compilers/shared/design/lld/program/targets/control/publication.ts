@@ -44,17 +44,13 @@ import type { Observations } from "./observations.js";
  * expressionInputs iteratively, starting only at these keys. Preserve
  * the predicates for targets that emit the comparisons themselves.
  * Bind the existing statement and expression alternatives in place order.
- * On Protected, publish Departures.leavesFinalizer for its own finalizer
- * sequence. A writer can choose a native finally at the protected statement
- * without walking its children. FinalizeAt.context still selects the
- * incoming transfer and does not decide whether the finalizer can leave.
  * Summarize offers once per selected body in child-before-parent order.
  * Count an Offer exactly when its waiting.point event is reachable in
  * some context. Entry alone can precede an operand that never completes.
  * Include the ordinary Offer inside a delegated traversal. A wait, a
  * traversal request and an offer in another routine contribute nothing.
- * At each Protected publish the separate answers for body, handler.body
- * and finalizer. An absent child gives false. Propagate their disjunction
+ * At each Protected publish the separate answers for body and handler.body.
+ * A finalizer cannot offer an item. An absent child gives false. Propagate their disjunction
  * to the enclosing statement, without following continuation edges.
  * Require the original selected location on Store.place and Update.place.
  * Preserve all selected indices before an abrupt right operand. A writer

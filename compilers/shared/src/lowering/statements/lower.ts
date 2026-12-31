@@ -536,9 +536,7 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     if (last === null || pending === null) {
         frame.emitAt(origin, new Guard(body, handler, null), enter);
     } else {
-        frame.openFinalizer();
         const block = part(frame, rows, last);
-        frame.closeFinalizer();
         if (frame.stopped()) {
             return;
         }
@@ -554,8 +552,8 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     const finalizer = last === null ? null : frame.occurrences.branch();
     const after = frame.builder.point(new Complete());
     const parts = new ProtectedParts(protectedBody, rescue, finalizer);
-    const offers = new ProtectedOffers(false, false, false);
-    frame.occurrences.endStatement(frame.builder, new Protected(parts, false, offers, after));
+    const offers = new ProtectedOffers(false, false);
+    frame.occurrences.endStatement(frame.builder, new Protected(parts, offers, after));
 }
 
 // The value of a `return` that a finalizer replaces, or that is never reached. It waits in a slot of its own type.

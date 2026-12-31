@@ -13,7 +13,7 @@ import { FinalRoute } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 
-/** [lld] At normal finalizer completion read the innermost waiting transfer and first resume destination in the shared entry row. An overriding exit never reaches this instruction. */
+/** [lld] At normal finalizer completion read the innermost waiting transfer and first resume destination in the shared entry row. A replacing error never reaches this instruction. A return, break or continue cannot leave the finalizer. */
 export function restore(reading: Reading, frame: mut<Frame>, enter: Point, index: uint32): void {
     design();
 }
@@ -38,7 +38,7 @@ export function holdsResult(reading: Reading, frame: Frame, target: StatementRef
     design();
 }
 
-/** [lld] Whether nothing follows this finalizer, because it returns, throws or jumps on every way. */
+/** [lld] Whether nothing follows this finalizer, because every completed way raises. A return, break or continue cannot leave the finalizer. */
 export function alwaysLeaves(reading: Reading, target: StatementRef): boolean {
     design();
 }

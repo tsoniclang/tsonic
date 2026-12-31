@@ -65,9 +65,6 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
     lines.push(`    private sealed class A${row.method}${parameter} : ${symbols.spelling(base)}${init}`);
     lines.push("    {");
     fields(symbols, lines, row);
-    if (row.resumeOnClose) {
-        closeCurrent(lines, row, asynchronous);
-    }
     if (asynchronous) {
         lines.push(
             `        protected override async global::System.Collections.Generic.IAsyncEnumerator<${row.result.item}> Produce()`,
@@ -82,33 +79,4 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
         );
     }
     lines.push("        {");
-    if (row.resumeOnClose && row.unopened === null && iterator) {
-        lines.push("            if (Interrupted) yield break;");
-    }
-}
-
-function closeCurrent(lines: mut<string[]>, row: Routine, asynchronous: boolean): void {
-    const enumerator = asynchronous ? "IAsyncEnumerator" : "IEnumerator";
-    lines.push("        private bool __resumeClose;");
-    lines.push(
-        `        protected override void CloseCurrent(global::System.Collections.Generic.${enumerator}<${row.result.item}> active)`,
-    );
-    lines.push("        {");
-    lines.push("            try");
-    lines.push("            {");
-    lines.push("                if (!__resumeClose) return;");
-    lines.push("                __resumeClose = false;");
-    if (asynchronous) {
-        lines.push("                var next = active.MoveNextAsync();");
-        lines.push(
-            '                if (!next.IsCompleted) throw new global::System.InvalidOperationException("Suspension during close");',
-        );
-        lines.push("                bool more = next.GetAwaiter().GetResult();");
-    } else {
-        lines.push("                bool more = active.MoveNext();");
-    }
-    lines.push('                if (more) throw new global::System.InvalidOperationException("Yield during close");');
-    lines.push("            }");
-    lines.push("            finally { base.CloseCurrent(active); }");
-    lines.push("        }");
 }

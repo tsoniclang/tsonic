@@ -75,9 +75,7 @@ export function routeOf(edge: Edge | null): uint32 {
 
 export function waitingReason(body: Body, item: Departing): Reason {
     const edge = item.edge;
-    // The cut and the transfer being saved are independent. A jump out of
-    // a closing finalizer still has to arrive at its own loop.
-    if (item.closing && (item.failing || edge === null || !edge.way.same(wayLeft))) {
+    if (item.closing) {
         return new ClosingBody(item.failing ? item.slot : null);
     }
     if (item.failing) {

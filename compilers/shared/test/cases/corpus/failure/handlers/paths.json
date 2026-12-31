@@ -27,12 +27,12 @@
       ]
     },
     {
-      "rule": "a return, jump or throw of a finalizer takes the place of what waits",
+      "rule": "A return, break or continue cannot leave a finalizer and a throwing finalizer still takes the place of what waits",
       "cases": [
-        { "name": "return-jump-or-throw-finalizer-1", "accepted": true },
-        { "name": "return-jump-or-throw-finalizer-2", "accepted": true },
-        { "name": "return-jump-or-throw-finalizer-3", "accepted": true },
-        { "name": "return-jump-or-throw-finalizer-4", "accepted": true },
+        { "name": "return-jump-or-throw-finalizer-1", "refused": [{ "code": "FINALLY01", "at": "return 1;", "start": 62, "end": 71, "related": [] }] },
+        { "name": "return-jump-or-throw-finalizer-2", "refused": [{ "code": "FINALLY01", "at": "break;", "start": 83, "end": 89, "related": [] }] },
+        { "name": "return-jump-or-throw-finalizer-3", "refused": [{ "code": "FINALLY01", "at": "continue;", "start": 62, "end": 71, "related": [] }] },
+        { "name": "return-jump-or-throw-finalizer-4", "refused": [{ "code": "FINALLY01", "at": "return 1;", "start": 62, "end": 71, "related": [] }] },
         {
           "name": "return-jump-or-throw-finalizer-5",
           "refused": [{ "code": "BODY01", "at": "}", "start": 99, "end": 100, "related": [{ "at": "int32", "start": 39, "end": 44 }] }]
@@ -43,7 +43,7 @@
         },
         {
           "name": "finalizer-return-replaces-pending-return-throw-break", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [5], "gives": 13 }, { "call": "run", "with": [-1], "gives": 7 }]
+          "calls": [{ "call": "run", "with": [5], "throws": "return" }, { "call": "run", "with": [-1], "throws": "error" }, { "call": "run", "with": [7], "throws": "break" }]
         }
       ]
     },

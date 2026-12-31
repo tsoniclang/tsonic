@@ -470,13 +470,12 @@ test("a break bypasses the empty step while a continue enters that exact occurre
     assert.equal(api.emptyRoutes(true), true);
 });
 
-test("a local jump restores the waiting return and preserves the outer close", async () => {
+test("a close preserves its enclosing return and carries an escaping error", async () => {
     const api = await client;
     assert.equal(api.closeInsideReturn(), true);
     assert.equal(api.closeContexts(), true);
-    for (const reason of [0, 1, 2, 3]) {
-        assert.equal(api.closingJump(reason), true);
-    }
+    assert.equal(api.closeReason(false), true);
+    assert.equal(api.closeReason(true), true);
 });
 
 test("a sibling assignment keeps the tested arm, a parent or the same field resets it", async () => {

@@ -28,6 +28,7 @@ export function closeScope(context: mut<Context>, site: Span, reports: mut<Repor
     design();
 }
 
+/** [lld] Route a checked loop exit or report LOOP01 when there is no loop. */
 export function jump(context: mut<Context>, exit: LoopExit, site: Span, reports: mut<Reports>): Break | Continue {
     design();
 }

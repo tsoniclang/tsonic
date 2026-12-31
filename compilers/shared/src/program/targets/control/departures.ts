@@ -43,7 +43,6 @@ import {
     Loop,
     PatternCheck,
     Protected,
-    ReturnValue,
     ThrowValue,
     Sequence,
     type StatementKind,
@@ -566,7 +565,6 @@ export class Departures {
             appendRow<Point | null>(points, point);
             entries.append(next);
             if (is<Possible>(answer)) {
-                reachability.cross(view, blocks, start);
                 if (is<Suspend>(at) && code.reached(at.operation)) {
                     canSuspend = true;
                 }
@@ -753,13 +751,13 @@ export class Departures {
         return new Outcomes(move(done), move(choices), move(state), this.replacement(point, index), type);
     }
 
-    private overrideOperand(expression: ExpressionRef): boolean {
+    private throwOperand(expression: ExpressionRef): boolean {
         let at = this.view.points.parent(expression);
         while (is<ExpressionRef>(at)) {
             at = this.view.points.parent(at);
         }
         const row = rowAt(this.view.code.body.structure().statements, at.position);
-        return is<ReturnValue<Child>>(row.kind) || is<ThrowValue<Child>>(row.kind);
+        return is<ThrowValue<Child>>(row.kind);
     }
 
     private delivered(row: AlternativesAt): TypeId | null {
@@ -822,7 +820,7 @@ export class Departures {
             commonLocal(this.view.code, this.outline.landings, groups, false);
         const escapes =
             agrees && rowAt(groups, 0).failed !== null && commonFailure(this.view.code, this.outline.landings, groups);
-        if ((local || escapes) && (!is<ExpressionRef>(node) || !this.overrideOperand(node))) {
+        if ((local || escapes) && (!is<ExpressionRef>(node) || !this.throwOperand(node))) {
             return this.outcomes(at, 0, origin, true, phases);
         }
         if (n <= 1) {
@@ -856,10 +854,6 @@ export class Departures {
 
     offers(part: StatementRef | null): boolean {
         return this.outline.reachability.offers(part);
-    }
-
-    leavesFinalizer(finalizer: StatementRef | null): boolean {
-        return this.outline.reachability.leaves(finalizer);
     }
 
     entered(node: Occurrence): boolean {

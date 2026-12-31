@@ -218,8 +218,19 @@ The library type `AllocatedList` reports an ordinary error when it detects a ful
    it, unwind that body's local owners. Run the corresponding finally after
    the body or handler leaves, irrespective of reason. A failure from a
    handler cannot be caught by the same handler.
-3. A normally finishing finally resumes the original continuation. A new
-   abrupt exit supersedes it, releasing an abandoned pending owner. Reject
+3. A `return`, `break` or `continue` must not leave a `finally` block.
+   Report FINALLY01 at the statement even in unreachable code. Check
+   each function separately. A loop target must lie inside every
+   enclosing `finally` in that function, including for a named jump.
+   A nested function can return to its own caller. A transfer from
+   `try` or `catch` still runs the corresponding `finally`.
+   A `yield` or `yield*` in the block is also forbidden (FINALLY02), including
+   in a sequence or async sequence whose protected body never suspends.
+   Check every such statement even in unreachable code, stopping at
+   nested function boundaries. Cleanup may still `await` subject to
+   the close rules below.
+   Normal completion resumes the pending transfer. An escaping error
+   supersedes it, releasing an abandoned pending owner. Reject
    any path abandoning a must-complete value. A pending returned loan is
    live through finally, including when the finalizer exits abruptly.
    Protect the loan and its backing through each intermediate alias.
@@ -521,7 +532,7 @@ At every possible suspension, including an await that may complete immediately:
    silently copy a borrowed input to save it in a frame.
 3. When the target performs a close, it unwinds the live owned state through the actual
    finally and release paths once. No forgotten explicit obligation, including
-   before first advance. Close bypasses handlers enclosing the suspension. A handler inside cleanup can handle its own error. An escaping error continues close. A `break` out of the finalizer ends the close only on arrival after the loop. A `continue` leaving the finalizer does so on arrival at the loop step. An inner jump that stays inside the closing finalizer does neither. Nothing that runs because of a close may wait again. Reject any reachable `await` or `yield` on that path, including after such a jump (CLOSE01). Reject a suspension without a valid close path. Task and sequence protocols implement delivery, scheduling and platform integration.
+   before first advance. Close bypasses handlers enclosing the suspension. A handler inside cleanup can handle its own error. An escaping error continues close. Local loop control cannot interrupt close. Nothing that runs because of a close may wait again. Reject a reachable wait on that path (CLOSE01). The lexical rule for `yield` applies even before reachability is known. Reject a suspension without a valid close path. Task and sequence protocols implement delivery, scheduling and platform integration.
 
 This defines safety at suspension, not a mandate for the frontend to
 synthesize machines. The provider must specify start, completion and the consequences of ending

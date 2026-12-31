@@ -32,11 +32,11 @@
       },
       {
         "name": "yield-in-loop-try-and-handler", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [2], "gives": 172837, "evaluation": "CONST03" }, { "call": "run", "with": [9], "gives": 172737, "evaluation": "CONST03" }]
+        "calls": [{ "call": "run", "with": [2], "gives": 12833, "evaluation": "CONST03" }, { "call": "run", "with": [9], "gives": 1233, "evaluation": "CONST03" }]
       },
       {
         "name": "yield-and-wait-in-loop-try-and-handler", "turn": true, "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [2], "gives": 172837, "evaluation": "CONST03" }, { "call": "run", "with": [9], "gives": 172737, "evaluation": "CONST03" }]
+        "calls": [{ "call": "run", "with": [2], "gives": 12833, "evaluation": "CONST03" }, { "call": "run", "with": [9], "gives": 1233, "evaluation": "CONST03" }]
       },
       {
         "name": "jumps-around-a-yield-in-for", "library": true, "accepted": ["run"],

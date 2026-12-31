@@ -33,8 +33,8 @@
           "refused": [{ "code": "RESULT02", "at": "return log(x);", "start": 111, "end": 125, "related": [{ "at": "x", "start": 108, "end": 109 }] }]
         },
         {
-          "name": "a-return-that-a-finalizer-replaces", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+          "name": "a-return-that-a-finalizer-replaces", "library": true,
+          "refused": [{ "code": "FINALLY01", "at": "return x;", "start": 87, "end": 96, "related": [] }]
         },
         {
           "name": "a-replaced-value-with-an-owner", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 3 }]

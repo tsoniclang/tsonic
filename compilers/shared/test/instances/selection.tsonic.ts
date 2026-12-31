@@ -235,7 +235,7 @@ function protectedCode(stamps: mut<BodyStamps>, cleanup: boolean): Code {
     let ids = new IdList<OperationRow>();
     builder.append(ids, at(), new Protect(none, new Catch(exception, none), last), after);
     const parts = new ProtectedParts(body, new Handler(error, handler), finalizer);
-    builder.endStatement(guard, new Protected(parts, false, new ProtectedOffers(false, false, false), after));
+    builder.endStatement(guard, new Protected(parts, new ProtectedOffers(false, false), after));
     let children = createList<StatementRef>();
     appendRow(children, guard);
     const end = builder.point(new Complete());

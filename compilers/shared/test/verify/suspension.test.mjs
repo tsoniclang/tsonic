@@ -314,8 +314,6 @@ test("a body that is being closed cannot wait again", () => {
     assert.deepEqual(check(region([], [set(2), give(2)])), []);
     // The finalizer waits itself. Slot 3 belongs to its scope.
     assert.deepEqual(check(region([set(3), give(3)], [], [temporary(int, 3)])), ["CLOSE01 5 7"]);
-    // The jump out of the finalizer goes on with the program.
-    assert.deepEqual(check(region([{ kind: "break", mark: 0 }], [set(2), give(2)])), ["CLOSE01 11 6"]);
 });
 
 test("a handler is not entered when the body is closed", () => {

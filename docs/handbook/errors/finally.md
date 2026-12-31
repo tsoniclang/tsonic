@@ -92,19 +92,23 @@ To keep the old price and reset the original, return a number by value. That is 
 
 ## Avoid hiding a failure
 
-A new `return` in `finally` replaces a waiting error or result. A new `throw` does the same. The matching `catch` only protects the `try` block. Errors from `finally` go to a handler further out.
+A `return`, `break` or `continue` cannot leave `finally` (`FINALLY01`). For example, a `return 0;` in a `finally` block would hide a missing rate and make the shipment look free. Choose the fallback in `catch` instead.
 
 ```ts {file="charge.ts" call="charge()" gives="0"}
 export function charge(): int32 {
     try {
         throw new Error("Missing rate");
-    } finally {
+    } catch {
         return 0;
     }
 }
 ```
 
-Here a missing rate looks like a free shipment. To handle a missing rate deliberately, choose the fallback in `catch` and let `finally` run to its end. See [how the program releases a discarded result](release-order.md).
+A loop inside `finally` can still use `break` and `continue` to control that loop. A function defined inside `finally` can return to its own caller.
+
+A sequence can `yield` in `try` or `catch`. In `finally`, both `yield` and `yield*` are refused (`FINALLY02`), even on an unreachable path. Cleanup can still `await` when it cannot run during close.
+
+An error thrown in `finally` replaces a waiting error or result. The matching `catch` protects only the `try` block, so a handler further out receives the new error. See [how the program releases a discarded result](release-order.md).
 
 ## Count every line the reader inspects
 

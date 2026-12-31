@@ -28,20 +28,15 @@ function selectedRun(api, source) {
 }
 
 export function protectedOffers(api) {
-    const none = [false, false, false];
-    const bodyOnly = [true, false, false];
-    const handlerOnly = [false, true, false];
-    const endOnly = [false, false, true];
+    const none = [false, false];
+    const bodyOnly = [true, false];
+    const handlerOnly = [false, true];
+    const both = [true, true];
     for (const [code, expected] of [
-        [
-            'try { try { yield 1; if (on) throw new Error("x"); } catch { yield 2; } } finally {}',
-            [bodyOnly, [true, true, false]],
-        ],
-        [
-            'try { if (on) throw new Error("x"); } catch { yield 2; } try {} finally { yield 4; }',
-            [handlerOnly, endOnly],
-        ],
+        ['try { try { yield 1; if (on) throw new Error("x"); } catch { yield 2; } } finally {}', [bodyOnly, both]],
+        ['try { if (on) throw new Error("x"); } catch { yield 2; } try {} finally {}', [handlerOnly, none]],
         ['try { throw new Error("x"); } catch { try { yield 5; } finally {} } finally {}', [handlerOnly, bodyOnly]],
+        ['try { yield 1; if (on) throw new Error("x"); } catch { yield 2; } finally {}', [both]],
         ["try { if (false) yield 1; } finally {} yield 2;", [none]],
         ["try {} catch { yield 2; } yield 3;", [none]],
         ["try { yield* items(); } finally {}", [bodyOnly]],
@@ -58,7 +53,7 @@ export function protectedOffers(api) {
             const kind = api.textStatement(body, ref).kind;
             const row = kind.value;
             if (api.variantStatement(kind) === "Protected") {
-                flags.push([row.offers.body, row.offers.handler, row.offers.finalizer]);
+                flags.push([row.offers.body, row.offers.handler]);
                 visit(row.body);
                 if (row.handler) {
                     visit(row.handler.body);
@@ -79,7 +74,7 @@ export function terminalTransfers(api) {
     for (const code of [
         "function* run(): Sequence<int32> { try { yield bad(); } finally {} }",
         "function run(): int32 { return bad(); }",
-        "function run(): int32 { try { return bad(); } finally { return 1; } }",
+        'function run(): int32 { try { return bad(); } finally { throw new Error("end"); } }',
         "function run(): int32 { throw bad(); }",
         "async function run(): Task<void> { await bad(); }",
         "async function run(): Task<int32> { return await bad(); }",

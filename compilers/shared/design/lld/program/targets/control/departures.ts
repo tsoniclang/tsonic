@@ -25,7 +25,7 @@ import type { Observations } from "./observations.js";
  * that test. Link it to the incoming answer as for every empty choice.
  * The present arm rejoins the test's completion before delivery.
  * Only the end of a round goes to the traversal's continue point.
- * At the Leave of an explicit return or throw escaping a finalizer,
+ * At the Leave of an explicit throw escaping a finalizer,
  * exclude displaced waits from the new transfer. Preserve cleanup of
  * displaced payloads, guards, failed ends and the surviving destination.
  * Never resume displaced work. For Store or Update at replace and Leave at
@@ -67,7 +67,7 @@ import type { Observations } from "./observations.js";
  * and receiver completion agree. Distinct entry keys alone do not prevent
  * sharing. Keep each surrounding wait unchanged. Apply the corresponding
  * proof to traversal exhaustion. Keep the contexts needed to evaluate
- * operands of explicit overriding returns and throws.
+ * operands of throws that replace a pending transfer.
  * Keep distinct resumptions at the boundary of a completing finalizer.
  * Set Event.resumesWaiting only on its reachable fallthrough when each
  * completion resumes the corresponding pending transfer without extra work.
@@ -108,22 +108,8 @@ export class Departures {
         design();
     }
 
-    /** [lld] Read the selected offer mark of this protected child, independently of possible leaves. */
+    /** [lld] Read the selected offer mark of this protected child. */
     offers(part: StatementRef | null): boolean {
-        design();
-    }
-
-    /** [lld]
-     * While binding reachable starts, mark each active finalizer crossed
-     * by a possible nonfailure leave originating in its body. A return
-     * crosses every enclosing finalizer already running. Break and
-     * continue cross only those whose extent excludes the resolved loop.
-     * Account for intervening cleanup and nested finalizers before
-     * sharing contexts. Do not count a pending exit entering or resuming
-     * through this finalizer, a failure, a suspension or an excluded arm.
-     * Read the mark by the original finalizer sequence. Null gives false.
-     */
-    leavesFinalizer(finalizer: StatementRef | null): boolean {
         design();
     }
 
