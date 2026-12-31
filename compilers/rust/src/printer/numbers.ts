@@ -18,6 +18,14 @@ function wide(value: Literal): string {
     return concat(value.type.name, concat("::from_be_bytes([", concat(data, "])")));
 }
 
+export function inferredInteger(value: Literal): string | null {
+    const name = value.type.name;
+    if (name === "u32" || (name === "i32" && value.bits.word3 < 0x8000_0000)) {
+        return decimal(value.bits.word3);
+    }
+    return null;
+}
+
 // Reinterpret the exact bits of constants, including negative zero and NaN.
 export function numberText(value: Literal, grouped: boolean): string {
     const name = value.type.name;

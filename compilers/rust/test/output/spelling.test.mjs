@@ -21,7 +21,10 @@ const restricted = new Set(
 );
 
 function external(name) {
-    if (["crate", "Self", "self", "super", ...unusual].includes(name)) {
+    if (["crate", "Self", "self", "super", "_"].includes(name)) {
+        return "_" + name;
+    }
+    if (unusual.includes(name)) {
         return "ts0_" + [...name].map(c => c.codePointAt(0) + "_").join("");
     }
     return "r#" + name;
@@ -513,4 +516,111 @@ export function main(): void { if (ratio(7) !== 6) throw new Error("ratio"); }`,
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
+});
+
+test("one Rust 2024 client uses all keyword modules, types, functions, fields and locals", () => {
+    const input = sourceProject(true);
+    const imports = [],
+        checks = [];
+    for (const [i, word] of keywords.entries()) {
+        api.addModule(
+            input,
+            "project",
+            word + ".ts",
+            Buffer.from("export function input" + i + "(): int32 { return " + (i + 1) + "; }"),
+        );
+        imports.push("import { input" + i + ' } from "./' + word + '";');
+        checks.push("if (input" + i + "() !== " + (i + 1) + ') throw new Error("keyword");');
+    }
+    const source = imports.join("\n") + "\nexport function main(): void {\n" + checks.join("\n") + "\n}";
+    api.addModule(input, "project", "main.ts", Buffer.from(source));
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "main.rs").text;
+    const modules = new Map(
+        [...root.matchAll(/path = "project\/([^"]+)\.rs"\] mod ([^;]+);/g)].map(row => [row[1], row[2]]),
+    );
+    for (const word of keywords) {
+        const name = modules.get(word);
+        assert.equal(name, external(word));
+        const file = project.files.find(file => file.path === "project/" + word + ".rs");
+        // Some Rust keywords are illegal declarations in the source language.
+        // Exercise their emitted token in every Rust namespace in the same crate.
+        file.text +=
+            "\n#[allow(non_camel_case_types, non_snake_case)]\nmod uses {\n" +
+            "    pub type " +
+            name +
+            " = i32;\n" +
+            "    struct Record { " +
+            name +
+            ": " +
+            name +
+            " }\n" +
+            "    pub fn " +
+            name +
+            "(" +
+            name +
+            ": " +
+            name +
+            ") -> " +
+            name +
+            " {\n" +
+            "        let record = Record { " +
+            name +
+            " };\n" +
+            "        let " +
+            name +
+            " = record." +
+            name +
+            ";\n" +
+            "        " +
+            name +
+            "\n    }\n}\n";
+    }
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("authored underscore words reserve the exact name before a path keyword", () => {
+    const { project, diagnostic } = emit(
+        "export type Names = { self: int32; _self: int32; _self_2: int32 };\n" +
+            "function read(input: Names): int32 { return input.self + input._self + input._self_2; }\n" +
+            "function add(self: int32, _self: int32, _self_2: int32): int32 { return self + _self + _self_2; }\n" +
+            "function keep(): int32 { return 9; }\n" +
+            "export { read as self, keep as _self, add as _self_2 };",
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.map(file => file.text).join("\n");
+    assert.match(body, /_self_3: i32/);
+    runClient(
+        project,
+        "fn main() { let n = library::types::Names::new(1, 2, 4); assert_eq!(library::_self_3(&n), 7); assert_eq!(library::_self(), 9); assert_eq!(library::_self_2(1, 2, 4), 7); }",
+    );
+});
+
+test("authored labels survive nested transfer and preserve the counter step", () => {
+    const { project, diagnostic } = emit(`
+        export function skip(n: int32): int32 {
+            let total: int32 = 0;
+            again: for (let i: int32 = 0; i < n; i += 1) {
+                inner: while (true) {
+                    if (i === 1) continue again;
+                    if (i === 3) break again;
+                    total += 1;
+                    break inner;
+                }
+            }
+            return total;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /'again: (?:loop|while|for)/);
+    assert.match(body, /'inner: (?:loop|while)/);
+    assert.match(body, /break 'again;/);
+    assert.match(body, /break 'inner;/);
+    runClient(project, "fn main() { assert_eq!(library::skip(6), 2); }");
 });

@@ -18,6 +18,7 @@ export class Spellings {
     constructor() {
         design();
     }
+    /** [lld] Reserve exposed source words before selecting keyword spellings, then qualify repeated exports by their original module identities. */
     add(this: mut<Spellings>, name: string, home: Module | null): void {
         design();
     }

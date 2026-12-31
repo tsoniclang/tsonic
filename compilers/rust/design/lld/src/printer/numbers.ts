@@ -9,6 +9,11 @@
 import { design } from "../../design.js";
 import type { Literal } from "../tree/literal.js";
 
+/** [lld] Print an inferred machine integer without its suffix when its range bound or bitwise peer fixes the type. Keep explicit floating, grouped signed and wide constructors. */
+export function inferredInteger(value: Literal): string | null {
+    design();
+}
+
 export function numberText(value: Literal, grouped: boolean): string {
     design();
 }

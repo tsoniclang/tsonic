@@ -108,7 +108,7 @@ function clock(source) {
 function compile(group, selected) {
     const controls = group === "waits" ? readFileSync(file("waits/main.ts"), "utf8") : "";
     const input = sharedCost(group + ".ts") + "\n" + controls;
-    const source = sourceProject(false, input);
+    const source = sourceProject(false, input, [], group + ".ts");
     if (group === "waits") {
         clock(source);
     }

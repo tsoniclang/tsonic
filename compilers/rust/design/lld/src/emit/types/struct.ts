@@ -1,4 +1,5 @@
 /** [lld]
+ * Derive getter suffixes from the selected field name, omitting the raw identifier prefix inside a longer word.
  * Owns: The struct of a class or a record with its release.
  * Excludes: Reading verification instructions or deciding program behavior.
  */

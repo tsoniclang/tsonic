@@ -14,7 +14,7 @@ import { concat } from "../platform/format.js";
 import { nativeOwner } from "../layout/class.js";
 import { tagged, unionName, loanPath, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
-import { arrowName, requirementName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
+import { RustNames, arrowName, requirementName, publicIdentifier, publicWord, qualified } from "../selection/names.js";
 import type { OutputStructs } from "../selection/structs.js";
 import { PublicName } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -103,13 +103,16 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
 }
 
 export class Spellings {
+    private names: RustNames;
     private seen: TextIndex;
     private repeated: TextIndex;
     constructor() {
+        this.names = new RustNames();
         this.seen = new TextIndex(0xffff_fff0);
         this.repeated = new TextIndex(0xffff_fff0);
     }
     add(this: mut<Spellings>, name: string, home: Module | null): void {
+        this.names.reserve("", name);
         this.note(name);
         // A qualified path contains :: and cannot be a source identifier.
         if (home !== null) {
@@ -137,7 +140,7 @@ export class Spellings {
         return concat("ts0_package_", concat(publicWord(home.packageInstance), concat("::", path)));
     }
     get(name: string, home: Module | null): string {
-        return this.spelling(name, home, publicIdentifier(name));
+        return this.spelling(name, home, this.names.authored("", name));
     }
     helper(name: string, home: Module | null, suffix: string): string {
         const proposed = concat(name, suffix);

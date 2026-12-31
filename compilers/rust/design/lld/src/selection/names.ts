@@ -29,6 +29,7 @@ export function closureName(id: ClosureId): string {
     design();
 }
 
+/** [lld] Rust 1.98.1, edition 2024. Prefix the five forms which cannot be raw identifiers. Encode unrepresentable input without confusing it with a Rust keyword. */
 export function publicWord(text: string): string {
     design();
 }
@@ -45,6 +46,7 @@ export function publicIdentifier(text: string): string {
     design();
 }
 
+/** [lld] Apply the fixed raw spelling for strict and reserved keywords. Contextual words in ordinary identifier positions stay unchanged. */
 export function identifier(word: string): string {
     design();
 }
@@ -59,6 +61,11 @@ export class RustNames {
     }
 
     reserve(this: mut<RustNames>, scope: string, source: string): void {
+        design();
+    }
+
+    /** [lld] Resolve an authored declaration after reserving exact source words in its namespace. Prefer the unchanged authored name over a prefixed fallback. Shadowing reuses the same spelling. */
+    authored(scope: string, source: string): string {
         design();
     }
 

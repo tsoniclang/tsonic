@@ -32,6 +32,7 @@ import { Binding } from "../../tree/binding.js";
 import { Parameter, Type } from "../../tree/type.js";
 import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
+import { publicIdentifier, RustNames } from "../../selection/names.js";
 import { Forms, contentType } from "../types/typing.js";
 import type { Source } from "./source.js";
 import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
@@ -135,6 +136,7 @@ export class Frame {
     sample: PairIndex;
     routes: List<FinalizerRoute>;
     private loops: Uint32Vector;
+    private loopNames: List<string | null>;
     private labels: uint32;
     private labelsAtLoop: Uint32Vector;
     private exits: Uint32Vector;
@@ -274,6 +276,7 @@ export class Frame {
         this.sample = new PairIndex();
         this.routes = createList<FinalizerRoute>();
         this.loops = new Uint32Vector(0xffff_ffff);
+        this.loopNames = createList<string | null>();
         this.labels = 0;
         this.labelsAtLoop = new Uint32Vector(0xffff_ffff);
         this.exits = new Uint32Vector(0xffff_ffff);
@@ -305,7 +308,39 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         this.labels -= 1;
     }
-    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+    private activeName(label: uint32): string | null {
+        for (let depth = this.loops.count(); depth > 0; depth -= 1) {
+            if (this.loops.at(depth - 1) === label) {
+                return rowAt(this.loopNames, depth - 1);
+            }
+        }
+        return null;
+    }
+    private loopName(source: string | null): string | null {
+        if (source === null) {
+            return null;
+        }
+        if (this.loops.count() === 0) {
+            return publicIdentifier(source);
+        }
+        let names = new RustNames();
+        names.reserve("", source);
+        for (let depth: uint32 = 0; depth < this.loops.count(); depth += 1) {
+            const used = rowAt(this.loopNames, depth);
+            if (used !== null) {
+                names.occupy("", used);
+            }
+        }
+        return names.claim("", source);
+    }
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean, source: string | null): void {
+        const name = this.loopName(source);
+        const at = this.loops.count();
+        if (at === rowCount(this.loopNames)) {
+            appendRow(this.loopNames, name);
+        } else {
+            replaceRow(this.loopNames, at, name);
+        }
         this.loops.append(label);
         this.arms.openLoop(this.pending.count());
         this.labelsAtLoop.append(this.labels);
@@ -320,7 +355,9 @@ export class Frame {
         if (this.loops.pop() !== label) {
             throw new Error("Unbalanced Rust loop");
         }
-        return new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
+        let head = new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
+        head.name = rowAt(this.loopNames, this.loops.count());
+        return head;
     }
     cross(this: mut<Frame>, at: StatementRef | Point): void {
         const cut = this.boundary;
@@ -401,14 +438,17 @@ export class Frame {
             const stop = value.target === "break 'outer";
             const direct = this.continues.at(label) === 0;
             const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
-            if (direct && inside && this.loops.at(depth - 1) === label) {
+            const name = this.activeName(label);
+            if (name === null && direct && inside && this.loops.at(depth - 1) === label) {
                 this.pending.append(this.tree.addStatement(localJump(label, stop), depth));
                 return;
             }
             if (stop || direct) {
                 this.exits.replace(label, 1);
-                if (!stop) {
-                    this.pending.append(this.tree.addStatement(repeatLoop(label), depth));
+                if (!stop || name !== null) {
+                    let target = stop ? localJump(label, true) : repeatLoop(label);
+                    target.name = name;
+                    this.pending.append(this.tree.addStatement(target, depth));
                     return;
                 }
             } else {

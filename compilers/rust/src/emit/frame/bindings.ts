@@ -1,5 +1,5 @@
 import { PairIndex } from "@base/identity/pair-index";
-import { RustNames, publicIdentifier } from "../../selection/names.js";
+import { RustNames } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -159,13 +159,20 @@ export function homes(
 ): List<Home> {
     let result = createList<Home>();
     const captures: borrow<List<BindingRef>> = body.signature.captures;
+    let locals = new RustNames();
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const word = rowAt(body.bindings, i).name;
+        if (word !== null) {
+            locals.reserve("", word);
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const id = new BindingRef(body.owner, i);
         const row = binding(body, id);
         const store: borrow<SharedStorage> = row.storage;
         const explicitEnd = row.mode.owned() && layout.ends(row.type);
         const word = row.name;
-        const name = word === null ? null : new LocalName(publicIdentifier(word), row.declaration === null, true);
+        const name = word === null ? null : new LocalName(locals.authored("", word), row.declaration === null, true);
         let member: Member | null = null;
         if (environment !== null) {
             for (let j: uint32 = 0; j < rowCount(captures); j += 1) {

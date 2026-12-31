@@ -88,18 +88,13 @@ function stable(text: string): boolean {
     return true;
 }
 
+// Rust Reference, edition 2024. A raw prefix cannot turn a path
+// root or the wildcard into an ordinary identifier.
 export function publicWord(text: string): string {
-    if (
-        text !== "_" &&
-        text !== "self" &&
-        text !== "Self" &&
-        text !== "super" &&
-        text !== "crate" &&
-        findUnits(text, ":", 0) === null &&
-        !startsAt(text, 0, "ts0_") &&
-        validPath(text) &&
-        stable(text)
-    ) {
+    if (text === "_" || text === "self" || text === "Self" || text === "super" || text === "crate") {
+        return concat("_", text);
+    }
+    if (findUnits(text, ":", 0) === null && !startsAt(text, 0, "ts0_") && validPath(text) && stable(text)) {
         return text;
     }
     let result = "ts0_";
@@ -130,6 +125,8 @@ export function publicIdentifier(text: string): string {
     return identifier(publicWord(text));
 }
 
+// Strict and reserved words in the identifier positions the writer emits.
+// Weak keywords have no special meaning there.
 export function identifier(word: string): string {
     const keywords =
         " as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while abstract become box do final gen macro override priv try typeof unsized virtual yield ";
@@ -170,7 +167,7 @@ export class RustNames {
     }
 
     reserve(this: mut<RustNames>, scope: string, source: string): void {
-        const index = this.reserved.intern(concat(scope, concat("::", publicWord(source))));
+        const index = this.reserved.intern(concat(scope, concat("::", source)));
         if (index === null) {
             throw new Error("Rust name limit");
         }
@@ -181,7 +178,7 @@ export class RustNames {
     }
 
     repeated(scope: string, source: string): boolean {
-        const index = this.reserved.lookup(concat(scope, concat("::", publicWord(source))));
+        const index = this.reserved.lookup(concat(scope, concat("::", source)));
         return index !== null && this.counts.at(index) > 1;
     }
 
@@ -192,6 +189,19 @@ export class RustNames {
         }
         this.occupy("", key);
         return identifier(key);
+    }
+
+    authored(scope: string, source: string): string {
+        const word = publicWord(source);
+        if (word === source || !startsAt(word, 0, "_")) {
+            return identifier(word);
+        }
+        const prefix = concat(scope, "::");
+        let name = word;
+        for (let i: uint32 = 2; this.reserved.lookup(concat(prefix, name)) !== null; i += 1) {
+            name = numberedName(word, i);
+        }
+        return name;
     }
 
     occupy(this: mut<RustNames>, scope: string, name: string): void {
@@ -207,7 +217,7 @@ export class RustNames {
     prefixed(this: mut<RustNames>, scope: string, source: string, stem: string): string {
         const word = publicWord(source);
         const prefix = concat(scope, "::");
-        const index = this.reserved.lookup(concat(prefix, word));
+        const index = this.reserved.lookup(concat(prefix, source));
         if (index === null) {
             throw new Error("Missing Rust source name");
         }
@@ -215,7 +225,8 @@ export class RustNames {
         for (;;) {
             const name = suffix === 0 ? word : numberedName(word, suffix);
             const key = concat(prefix, name);
-            const available = suffix === 0 || this.reserved.lookup(key) === null;
+            const available =
+                (suffix === 0 && (source === word || !startsAt(word, 0, "_"))) || this.reserved.lookup(key) === null;
             suffix = suffix === 0 ? 2 : suffix + 1;
             if (!available || this.used.lookup(key) !== null) {
                 continue;

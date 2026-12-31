@@ -166,6 +166,7 @@ export class Traversal implements ImplicitlyCopyable {
     }
 }
 export class LoopHead implements ImplicitlyCopyable {
+    name: string | null;
     counter: Id<Binding> | null;
     counterUsed: boolean;
     readonly prepare: Block;
@@ -174,6 +175,7 @@ export class LoopHead implements ImplicitlyCopyable {
     readonly step: boolean;
 
     constructor(prepare: Block, test: Id<Expression> | null, outer: boolean, step: boolean) {
+        this.name = null;
         this.counter = null;
         this.counterUsed = false;
         this.prepare = prepare;
@@ -200,10 +202,12 @@ export class Repeat implements ImplicitlyCopyable {
 }
 
 export class Jump implements ImplicitlyCopyable {
+    name: string | null;
     readonly label: uint32;
     readonly target: string;
 
     constructor(label: uint32, target: string) {
+        this.name = null;
         this.label = label;
         this.target = target;
     }

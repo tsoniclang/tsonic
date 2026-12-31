@@ -78,7 +78,7 @@ import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
 import { byteStep, character, textValue, template } from "./words.js";
-import { numberText } from "./numbers.js";
+import { numberText, inferredInteger } from "./numbers.js";
 import type { Writer } from "./writer.js";
 import { rustTightest } from "../tree/operator.js";
 
@@ -357,6 +357,16 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     out.text(" ");
     out.text(row.operator.text);
     out.text(" ");
+    const operator = row.operator.text;
+    if (operator === "&" || operator === "|" || operator === "^") {
+        const right = tree.expressionAt(row.right);
+        if (is<Literal>(right) && is<Variable>(tree.expressionAt(row.left))) {
+            const digits = inferredInteger(right);
+            if (digits !== null) {
+                return out.text(digits);
+            }
+        }
+    }
     operand(out, tree, row.right, level + 1);
 }
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {

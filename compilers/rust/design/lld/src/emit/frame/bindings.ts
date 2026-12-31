@@ -61,7 +61,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     design();
 }
 
-/** [lld] Use body.bindings in position order. Choose scalar, Rust reference, stable cell, separate initialized parts or frame field. Honor requiresBacking and the six storage.list demands. A null list never permits specialization. */
+/** [lld] Reserve the authored local words together before spelling any of them. Use body.bindings in position order. Choose scalar, Rust reference, stable cell, separate initialized parts or frame field. Honor requiresBacking and the six storage.list demands. A null list never permits specialization. */
 export function homes(
     tree: mut<Tree>,
     program: Program,

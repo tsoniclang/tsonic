@@ -42,7 +42,7 @@ import { Tree } from "../tree/tree.js";
 import { RustFile } from "../printer/files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
-import { publicIdentifier, validModulePrefix } from "../selection/names.js";
+import { RustNames, validModulePrefix } from "../selection/names.js";
 import { itemNames } from "../selection/members.js";
 
 export class RustProject {
@@ -228,9 +228,15 @@ function selectFields(program: Program, layout: mut<Layout>, structs: OutputStru
             continue;
         }
         const step = layout.stepGroup(type) !== null && descendingField(program, layout, type) === null;
+        let words = new RustNames();
+        if (!step) {
+            for (let j: uint32 = 0; j < fields.count; j += 1) {
+                words.reserve("", program.field(program.at(fields, j)).name);
+            }
+        }
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const name = program.field(program.at(fields, j)).name;
-            const word = step ? localField(j) : publicIdentifier(name);
+            const word = step ? localField(j) : words.authored("", name);
             layout.fields.append(type, word);
         }
     }

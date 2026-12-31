@@ -2,10 +2,29 @@ import { binding, origin } from "./names.js";
 import { is, type mut } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { type Hold, type Jump, type Repeat, Store } from "../tree/statement.js";
-import { Binary } from "../tree/expression.js";
+import { inferredInteger } from "./numbers.js";
+import { Literal } from "../tree/literal.js";
+import { Binary, Variable } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { expression } from "./code.js";
 import type { Writer } from "./writer.js";
+
+function outer(out: mut<Writer>, row: Repeat): void {
+    const name = row.head.name;
+    if (name !== null) {
+        if (!row.head.outer) {
+            out.text("#[allow(unused_labels)]");
+            out.line();
+        }
+        out.text("'");
+        out.text(name);
+        out.text(": ");
+    } else if (row.head.outer) {
+        out.text("'outer");
+        out.text(decimal(row.label));
+        out.text(": ");
+    }
+}
 
 export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repeat): boolean {
     const counter = row.head.counter;
@@ -31,16 +50,18 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
         out.text("#[allow(unused_variables)]");
         out.line();
     }
-    if (row.head.outer) {
-        out.text("'outer");
-        out.text(decimal(row.label));
-        out.text(": ");
-    }
+    outer(out, row);
     out.text("for ");
     origin(out, tree, counter, true, true);
     out.text(binding(tree, counter));
     out.text(" in ");
-    expression(out, tree, initial.value);
+    const start = tree.expressionAt(initial.value);
+    const digits = is<Literal>(start) && is<Variable>(tree.expressionAt(test.right)) ? inferredInteger(start) : null;
+    if (digits === null) {
+        expression(out, tree, initial.value);
+    } else {
+        out.text(digits);
+    }
     out.text("..");
     expression(out, tree, test.right);
     out.text(" ");
@@ -48,6 +69,11 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
 }
 
 export function jump(out: mut<Writer>, row: Jump): void {
+    const name = row.name;
+    if (name !== null) {
+        out.text(row.target === "break" ? "break '" : "continue '");
+        return out.text(name);
+    }
     out.text(row.target);
     if (row.target !== "break" && row.target !== "continue") {
         out.text(decimal(row.label));
@@ -63,11 +89,7 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
         out.text(" = 0usize;");
         out.line();
     }
-    if (row.head.outer) {
-        out.text("'outer");
-        out.text(key);
-        out.text(": ");
-    }
+    outer(out, row);
     if (scan !== null) {
         const index = scan.index;
         const item =

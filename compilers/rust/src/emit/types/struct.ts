@@ -5,7 +5,7 @@ import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
 import { bodyExecutor, callerArgument } from "../../layout/driver.js";
 import { packing } from "./packing.js";
-import { publicWord } from "../../selection/names.js";
+import { sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
@@ -169,10 +169,10 @@ function structure(
             ? tree.getters.count()
             : null;
     for (let j: uint32 = 0; j < fields.count; j += 1) {
-        const field = program.field(program.at(fields, j));
-        tree.fields.add(fieldName(program, forms.fields, type, j));
+        const word = fieldName(program, forms.fields, type, j);
+        tree.fields.add(word);
         if (access !== null) {
-            tree.getters.add(publicWord(field.name));
+            tree.getters.add(startsAt(word, 0, "r#") ? (sliceUnits(word, 2, unitLength(word)) ?? word) : word);
         }
         const form = fieldType(tree, typesOf, type, j);
         if (form === null) {

@@ -553,7 +553,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     }
     separateRounds(frame, page, id);
     const label = id.position;
-    frame.openLoop(label, node.step === null && !node.testAfterBody);
+    frame.openLoop(label, node.step === null && !node.testAfterBody, node.label);
     frame.begin();
     const test = node.testAfterBody ? null : loopTest(frame, page, node, label);
     const prepare = frame.end();
@@ -602,7 +602,7 @@ function writeTraversal(
         }
     }
     separateRounds(frame, page, id);
-    frame.openLoop(id.position, true);
+    frame.openLoop(id.position, true, node.label);
     frame.begin();
     const scan = request(frame, page, node, new TraversalInput(id.position, source, cursor));
     deliver(frame, page, node);

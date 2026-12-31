@@ -15,6 +15,7 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
     design();
 }
 
+/** [lld] Refer to the label assigned to the target identity. A continue via the step block retains its own destination. */
 export function jump(out: mut<Writer>, row: Jump): void {
     design();
 }

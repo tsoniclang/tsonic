@@ -162,7 +162,8 @@ export class Frame {
         design();
     }
     /** [lld] Enter one loop in this routine. Its direct form accepts an unlabelled continue. */
-    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+    /** [lld] Select a Rust label for the active loop identity. The current stack keeps the spelling until every nested body and exit has been emitted. */
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean, source: string | null): void {
         design();
     }
     /** [lld] Finish one loop with the labels referenced while constructing its body. */

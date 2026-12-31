@@ -155,6 +155,8 @@ export class Traversal implements ImplicitlyCopyable {
     }
 }
 export class LoopHead implements ImplicitlyCopyable {
+    /** [lld] The spelling of the authored target, if this transfer uses the loop itself. */
+    name: string | null;
     /** [lld] The counter from Statement.counted and whether the body itself reads it. */
     counter: Id<Binding> | null;
     counterUsed: boolean;
@@ -181,6 +183,8 @@ export class Repeat implements ImplicitlyCopyable {
 }
 
 export class Jump implements ImplicitlyCopyable {
+    /** [lld] The spelling of the authored target, if this transfer uses the loop itself. */
+    name: string | null;
     readonly label: uint32;
     readonly target: string;
 
