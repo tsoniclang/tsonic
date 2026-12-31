@@ -280,14 +280,23 @@ export function invoke(
         if (captured !== null) {
             args.append(holding(frame.link, captured, heldChange));
         }
-        if (invocation.requiresExecutor) {
+        const slot = is<DispatchSlot>(chosen);
+        if (slot && receiver !== null) {
+            args.append(values.at(0));
+        }
+        const arrow = prepared.direct ? directCallee(reading, frame, call) : null;
+        const looped =
+            arrow === null
+                ? invocation.requiresExecutor
+                : frame.link.layout.looped(frame.link.layout.bodies.closure(arrow));
+        if (looped) {
             const loop = frame.loop;
             if (loop === null) {
                 throw new Error("Missing selected executor");
             }
             args.append(loop);
         }
-        if (receiver !== null && !localMethod) {
+        if (receiver !== null && !localMethod && !slot) {
             args.append(values.at(0));
         }
         for (let i = start; i < values.count(); i += 1) {

@@ -104,7 +104,7 @@ import {
 } from "./leaving.js";
 import { constantChoice, discard, LabelSubject, labelTest, lastDecision, namesNull, settled } from "./choices.js";
 import { IdList } from "@base/identity/list";
-import { movedOut } from "../slots/moved.js";
+import { movedOut, still } from "../slots/moved.js";
 import { splitRecords } from "../slots/split.js";
 import { declareArrow } from "./arrows.js";
 import { guardTest } from "../frame/bindings.js";
@@ -722,7 +722,9 @@ function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     const start = frame.written();
     const given = typedInput(frame, deliveredType(reading, node.value), target, true, value);
     complete(reading, frame, node.transfer);
-    const item = frame.answered(start, given);
+    const named = frame.answered(start, given);
+    const moves = !named.same(given) && !still(reading.program, target);
+    const item = moves ? take(frame.link.tree, named) : named;
     offer(reading, frame, node.waiting, item);
 }
 

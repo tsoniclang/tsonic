@@ -18,9 +18,9 @@ import { origin, pointerTo } from "./typing.js";
 // Local alternatives are numbered from zero by the selected rows. The last UInt32 is never a row.
 export const nativeCode: uint32 = 0xffff_ffff;
 
-// Only a synchronous read loan can keep a caller executor in the argument.
-export function borrowsExecutor(link: Link, type: TypeId, owned: boolean): boolean {
-    return !owned && link.layout.valueLooped(type);
+// A read loan keeps a pointer to the executor of the caller, an owned function a counted handle of its own.
+export function holdsExecutor(link: Link, type: TypeId, owned: boolean): boolean {
+    return link.layout.valueLooped(type) || (owned && link.layout.releaseLooped(type));
 }
 
 // The public record and its uses take the exact signature of each dispatch method.

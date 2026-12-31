@@ -856,6 +856,13 @@ function writeFunctionValue(
         const specialized = frame.link.host(selection.number);
         return reference(frame.link.tree, specialized);
     }
+    if (is<Id<ClosureKey>>(target) && frame.link.inDevice()) {
+        // On the device a function is its environment. The call that takes it adds the function.
+        if (values.count() !== 0) {
+            throw new Error("A function with captures inside a device body");
+        }
+        return truth(frame.link.tree, false);
+    }
     if (is<Id<ClosureKey>>(target)) {
         const number = frame.link.names.callables.closure(target);
         if (values.count() === 0) {

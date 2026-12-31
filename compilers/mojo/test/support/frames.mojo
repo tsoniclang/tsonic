@@ -9,7 +9,7 @@ from tsonic_runtime.inbox import Condition, Lock
 
 
 trait CasePoll(Movable):
-    def invoke(self, loop: Executor) raises Failure -> Int32:
+    def invoke(self) raises Failure -> Int32:
         ...
 
     def end(deinit self) raises Failure:
@@ -17,7 +17,7 @@ trait CasePoll(Movable):
 
 
 trait CaseEnd(Movable):
-    def invoke(self, loop: Executor) raises Failure:
+    def invoke(self) raises Failure:
         ...
 
     def end(deinit self) raises Failure:
@@ -36,14 +36,14 @@ struct _Handlers[P: CasePoll, E: CaseEnd](Movable):
 
 
 def _poll[P: CasePoll, E: CaseEnd](at: Address, executor: Executor) raises Failure -> Int32:
-    return placeat[_Handlers[P, E]](at).poll.at().invoke(executor)
+    return placeat[_Handlers[P, E]](at).poll.at().invoke()
 
 
 def _finish[P: CasePoll, E: CaseEnd](at: Address, executor: Executor) raises Failure:
     ref handlers = placeat[_Handlers[P, E]](at)
     var finish = handlers.finish.take()
     try:
-        finish.invoke(executor)
+        finish.invoke()
     finally:
         try:
             finish^.end()

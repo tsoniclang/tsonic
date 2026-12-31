@@ -1,20 +1,23 @@
 import type { Point } from "@core/bodies/structure";
 import type { Arm, Choose } from "@core/bodies/statements";
-import { AbsentConstant, type ConstantId } from "@core/storage/constant";
+import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { onlyArm } from "../../layout/union.js";
+import { onlyArm, armTag } from "../../layout/union.js";
 import { Impossible, type Outcome, type Use } from "@program/targets/control/events";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32, Error } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { absent, TruthLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, type ExpressionId, load, method0 } from "../frame/expression.js";
+import { binary, type ExpressionId, load, method0, integer, member } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { constantOperand } from "../values/constant.js";
+import { UnionBase, armPlace } from "../values/unions.js";
+import { fieldChoice } from "../values/fields.js";
+import { kindString } from "@types/domains/domains";
 
 export function constantChoice(node: Choose<Use>): boolean {
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
@@ -71,10 +74,38 @@ export function namesNull(reading: Reading, labels: List<ConstantId>): boolean {
     return false;
 }
 
+// The arm of the union that a number, a truth value or a text belongs to.
+function labelArm(reading: Reading, type: TypeId, label: ConstantId): TypeId {
+    const constant = reading.program.value(label);
+    for (let i: uint32 = 0; i < reading.program.types.memberCount(type); i += 1) {
+        const arm = reading.program.types.member(type, i);
+        const text = is<TextConstant>(constant) && reading.program.types.kind(arm).same(kindString);
+        if (text || (is<ScalarConstant>(constant) && constant.type.same(arm))) {
+            return arm;
+        }
+    }
+    throw new Error("A label without an arm of the union");
+}
+
+// `x.tag == 5 and x.item_5.value() == 1`
+function fieldLabel(frame: mut<Frame>, subject: LabelSubject, arm: TypeId, key: ExpressionId): ExpressionId {
+    const tag = member(frame.link.tree, subject.value, "tag");
+    const number = integer(frame.link.tree, armTag(frame.link.program, arm));
+    const there = binary(frame.link.tree, operatorEqual, tag, number);
+    const base = new UnionBase(subject.type, subject.value, true);
+    const item = armPlace(frame.link, base, arm);
+    const same = binary(frame.link.tree, operatorEqual, item, key);
+    return binary(frame.link.tree, operatorAnd, there, same);
+}
+
 // `x is None`, `x == 1`, or `x is not None and x.value()[] == "one"` where `null` is still possible.
 function oneLabel(reading: Reading, frame: mut<Frame>, subject: LabelSubject, label: ConstantId): ExpressionId {
     const key = constantOperand(frame.link, reading.program, label);
     const arm = onlyArm(reading.program, subject.type);
+    if (arm === null && fieldChoice(frame.link, subject.type) && !is<AbsentConstant>(reading.program.value(label))) {
+        const held = labelArm(reading, subject.type, label);
+        return fieldLabel(frame, subject, held, key);
+    }
     if (arm === null || is<AbsentConstant>(reading.program.value(label))) {
         return binary(frame.link.tree, operatorEqual, subject.value, key);
     }

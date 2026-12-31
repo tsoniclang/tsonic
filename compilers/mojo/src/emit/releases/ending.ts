@@ -294,11 +294,8 @@ export function takenField(
     place: ExpressionId,
     statements: mut<IdList<Statement>>,
 ): ExpressionId {
-    if (still(link.program, type)) {
-        return place;
-    }
     const name = link.tree.bindings.add(new Binding("operation"));
-    const owner = take(link.tree, place);
+    const owner = still(link.program, type) ? place : take(link.tree, place);
     statements.append(link.tree.addStatement(new Inferred(name, owner, false)));
     return reference(link.tree, name);
 }

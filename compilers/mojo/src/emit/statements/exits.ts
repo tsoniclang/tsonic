@@ -42,6 +42,7 @@ import {
     type Target,
     type Invocation,
     Task,
+    Device,
 } from "@program/targets/control/bodies";
 import { method0, integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
 import type { Block } from "../../tree/block.js";
@@ -104,6 +105,7 @@ import type { Link } from "../frame/link.js";
 import type { Type } from "../../tree/type.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { signals } from "../frame/ends.js";
+import { directCallee } from "../expressions/calls.js";
 
 export function depart(
     reading: Reading,
@@ -467,10 +469,17 @@ export function translated(
 
 // The type of a function value says that a call can fail, and the plan has proved that this one does not. Mojo knows the type
 // alone, so a function that does not raise catches what cannot come.
+// Whether the callee is an arrow that is called by its name and whose function has no `raises`.
+function quietArrow(reading: Reading, frame: Frame, call: Call<Use, Invocation>): boolean {
+    const arrow = directCallee(reading, frame, call);
+    return arrow !== null && !frame.link.layout.selected.facts.failures.body(frame.link.layout.bodies.closure(arrow));
+}
+
 function provedCall(reading: Reading, frame: Frame, call: Call<Use, Invocation>, failure: Outcome | null): boolean {
     const callee: borrow<Use | null> = call.callee;
     const target: borrow<Target> = call.target.target;
-    if (reading.body.signature.fails || callee === null || !is<Callable>(target)) {
+    // A direct arrow is its native function, which says itself whether it raises.
+    if (reading.body.signature.fails || callee === null || !is<Callable>(target) || quietArrow(reading, frame, call)) {
         return false;
     }
     const type = reading.body.expression(callee.expression).type;
@@ -548,10 +557,14 @@ export function callResult(
     const event = eventAt(reading.body, point);
     const outcomes = outcomesAt(event, frame.contextAt(event));
     const failure: borrow<Outcome | null> = outcomes.failed;
-    const native = failure !== null && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
+    // A device operation is no function of the links, and it raises nothing on the host.
+    const device = is<Device>(call.target.domain);
+    const native =
+        failure !== null && !device && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
     let result = value;
     // The native function has no `raises`, so nothing around the call can catch its error.
-    const quiet = is<Id<ExternalKey>>(target) && !frame.link.names.functions.raises(target);
+    const silent = device || (is<Id<ExternalKey>>(target) && !frame.link.names.functions.raises(target));
+    const quiet = silent || quietArrow(reading, frame, call);
     // Whether the result already has a local of its own.
     let named = false;
     if (value !== null && (is<MachineTarget>(target) || is<Id<ExternalKey>>(target))) {

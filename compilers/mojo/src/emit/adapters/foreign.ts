@@ -33,7 +33,7 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { borrowsExecutor } from "../types/callbacks.js";
+import { holdsExecutor } from "../types/callbacks.js";
 import { valueType } from "../types/typing.js";
 import { callerExecutor } from "./driver.js";
 import { receiverEntry } from "./entry.js";
@@ -144,12 +144,13 @@ function calling(
         } else {
             const binding = link.common(edge);
             const wrap = reference(link.tree, binding);
-            if (borrowsExecutor(link, type, input.content.owned())) {
+            const owned = input.content.owned();
+            if (holdsExecutor(link, type, owned)) {
                 if (caller === null) {
-                    throw new Error("A synchronous callback needs its caller's executor");
+                    throw new Error("A function input needs the executor of its caller");
                 }
-                const loan = holding(link, caller, heldRead);
-                inputs.append(invoke2(link.tree, wrap, value, loan));
+                const given = owned ? method0(link.tree, caller, "retained") : holding(link, caller, heldRead);
+                inputs.append(invoke2(link.tree, wrap, value, given));
             } else {
                 inputs.append(invoke1(link.tree, wrap, value));
             }

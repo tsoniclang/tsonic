@@ -62,7 +62,7 @@ import { Parameter, type Convention, conventionEnd, conventionRead, Outcome, typ
 import { applied, applied2 } from "../adapters/apply.js";
 import { movedOut } from "../slots/moved.js";
 import { ending, structForm } from "../releases/ending.js";
-import { borrowsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
+import { holdsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
 import {
     binary,
     type ExpressionId,
@@ -568,18 +568,16 @@ function releasing(link: mut<Link>, type: TypeId): Method {
 }
 
 // A synchronous wrapper supplies the executor loan only to its closed call.
-function callbackMethod(link: mut<Link>, type: TypeId, borrowed: boolean, fresh: boolean): Method {
+function callbackMethod(link: mut<Link>, type: TypeId, owned: boolean, fresh: boolean): Method {
     const access = link.program.types.resultBinding(type).access;
     const given = link.program.types.resultType(type);
     const result = givenType(link, given, access.value(), access.mutable());
     const gives = resultOf(link, given);
     const count = link.program.types.parameterCount(type);
     let dispatch = new Dispatch(link);
-    if (borrowed) {
-        const pointer = dispatch.part("executor");
-        dispatch.loop = load(dispatch.link.tree, pointer, false);
-    } else if (dispatch.link.layout.valueLooped(type)) {
-        dispatch.takesLoop();
+    if (dispatch.link.layout.valueLooped(type)) {
+        const executor = dispatch.part("executor");
+        dispatch.loop = owned ? executor : load(dispatch.link.tree, executor, false);
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const input = dispatch.link.program.types.parameterType(type, i);
@@ -597,7 +595,6 @@ function callbackMethod(link: mut<Link>, type: TypeId, borrowed: boolean, fresh:
 }
 
 function callbackEnd(link: mut<Link>, type: TypeId): Method {
-    let inputs = new IdList<Parameter>();
     let statements = new IdList<Statement>();
     if (link.layout.releasing.has(type)) {
         const self = link.tree.addExpression(receiver);
@@ -606,14 +603,13 @@ function callbackEnd(link: mut<Link>, type: TypeId): Method {
         const action = movedOut(link, type, value);
         const callee = member(link.tree, action, releaseName);
         if (link.layout.releaseLooped(type)) {
-            const loop = loopParameter(link, inputs);
-            given.append(loop);
+            given.append(member(link.tree, self, "executor"));
         }
         const call = invoke(link.tree, callee, given);
         statements.append(link.tree.addStatement(new Evaluate(call, true)));
     }
     const body = link.tree.block(statements);
-    const parameters = link.tree.parameters.run(inputs);
+    const parameters = link.tree.parameters.run(new IdList<Parameter>());
     const failure = link.runtimeType(runtimeFailure);
     return new Method(
         "end",
@@ -628,20 +624,21 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge): void {
     const binding = link.common(edge.name);
     const trait = link.library(edge.trait.module, edge.trait.name);
     const end = edge.owned ? new StructEnd(null, null, null) : null;
-    const borrowed = borrowsExecutor(link, type, edge.owned);
+    const holds = holdsExecutor(link, type, edge.owned);
+    const borrowed = holds && !edge.owned;
     const form = new StructForm(borrowed || readsLoans(link, type), changesLoans(link, type), copyNever, end, trait);
     let fields = new IdList<StructField>();
     link.inside = true;
     const value = valueType(link, type);
     fields.append(link.tree.fields.add(new StructField("f", value)));
-    if (borrowed) {
+    if (holds) {
         const executor = loopInput(link).type;
-        const pointer = pointerTo(link, executor, false);
-        fields.append(link.tree.fields.add(new StructField("executor", pointer)));
+        const form = borrowed ? pointerTo(link, executor, false) : executor;
+        fields.append(link.tree.fields.add(new StructField("executor", form)));
     }
     link.inside = false;
     let methods = new IdList<Method>();
-    const call = callbackMethod(link, type, borrowed, edge.fresh);
+    const call = callbackMethod(link, type, edge.owned, edge.fresh);
     methods.append(link.tree.methods.add(call));
     if (edge.owned) {
         const finish = callbackEnd(link, type);
