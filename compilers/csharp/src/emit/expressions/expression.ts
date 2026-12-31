@@ -13,7 +13,7 @@ import {
     Environment,
     type Expression,
 } from "../../tree/expression.js";
-import { kindNever, floating } from "@types/domains/domains";
+import { kindNever } from "@types/domains/domains";
 import { Type } from "../../tree/type.js";
 import { armType } from "../../layout/shape.js";
 import {
@@ -86,19 +86,9 @@ import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct } from "../../layout/union.js";
 import { deliverValue, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt, nativeAt } from "../frame/events.js";
-import {
-    type Fault,
-    relationEqual,
-    relationNotEqual,
-    relationLess,
-    relationGreater,
-    relationLessEqual,
-    type PlainSubject,
-    compareText,
-    compareIdentity,
-} from "@types/domains/operators";
+import { type Fault } from "@types/domains/operators";
 import { extentOf, elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
-import { conversion, binaryNumber, unaryNumber } from "../values/number.js";
+import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
 import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
@@ -326,27 +316,7 @@ export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef
 export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): uint32 {
     const left = writeUse(frame, source, node.left);
     const right = writeUse(frame, source, node.right);
-    const relation = node.relation;
-    const op = relation.same(relationEqual)
-        ? "=="
-        : relation.same(relationNotEqual)
-          ? "!="
-          : relation.same(relationLess)
-            ? "<"
-            : relation.same(relationGreater)
-              ? ">"
-              : relation.same(relationLessEqual)
-                ? "<="
-                : ">=";
-    let value = new Binary(new Child(left), op, new Child(right), null, false);
-    const subject = node.subject;
-    if (is<PlainSubject>(subject)) {
-        value.text = subject.same(compareText);
-        value.pointerIdentity = subject.same(compareIdentity);
-    } else {
-        value.floating = floating(subject);
-    }
-    return frame.add(move(value));
+    return comparison(frame, node, left, right);
 }
 
 export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {

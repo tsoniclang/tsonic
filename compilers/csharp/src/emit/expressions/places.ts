@@ -351,6 +351,28 @@ function snapshotChoice(
     );
 }
 
+function stabilizeRoot(frame: mut<Frame>, use: Use): void {
+    const whole: borrow<Location | null> = use.wholeBacking;
+    const place: borrow<Location | null> = use.place;
+    if (whole !== null && is<BindingRef>(whole.root)) {
+        const home = frame.homes.local(whole.root);
+        stableHome(frame, home);
+        return;
+    }
+    if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        const root = rowAt(use.support, 0).backing.root;
+        if (is<BindingRef>(root)) {
+            const home = frame.homes.local(root);
+            stableHome(frame, home);
+        }
+        return;
+    }
+    if (place !== null && is<BindingRef>(place.root)) {
+        const home = frame.homes.local(place.root);
+        stableHome(frame, home);
+    }
+}
+
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
@@ -421,19 +443,7 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         selected = frame.keep(value);
     }
     const place: borrow<Location | null> = use.place;
-    if (whole !== null && is<BindingRef>(whole.root)) {
-        const home = frame.homes.local(whole.root);
-        stableHome(frame, home);
-    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
-        const root = rowAt(use.support, 0).backing.root;
-        if (is<BindingRef>(root)) {
-            const home = frame.homes.local(root);
-            stableHome(frame, home);
-        }
-    } else if (place !== null && is<BindingRef>(place.root)) {
-        const home = frame.homes.local(place.root);
-        stableHome(frame, home);
-    }
+    stabilizeRoot(frame, use);
     frame.type = native;
     frame.type.address = true;
     if (frame.routine.expressionTypes[selected].address) {

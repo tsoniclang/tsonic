@@ -22,7 +22,7 @@ import {
 import { childCode } from "./code.js";
 import { statement } from "./statement.js";
 import { GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
-import type { Routine, Block } from "../tree/routine.js";
+import type { Routine, Block, Variable } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
 // A move or a constant cannot fail and calls nothing.
@@ -107,15 +107,7 @@ class Mapping {
     }
 }
 
-function inputHome(
-    symbols: Symbols,
-    lines: mut<string[]>,
-    row: Routine,
-    indent: string,
-    id: uint32,
-    implicit: boolean,
-): void {
-    const input = row.variables[id];
+function inputHome(symbols: Symbols, lines: mut<string[]>, input: Variable, indent: string, implicit: boolean): void {
     if (input.backing.isEmpty()) {
         return;
     }
@@ -135,10 +127,10 @@ export function control(
 ): void {
     const receiver = row.receiver;
     if (!row.constructs && receiver !== null && (row.inputs.len() === 0 || row.inputs[0] !== receiver)) {
-        inputHome(symbols, lines, row, indent, receiver, !row.explicitReceiver);
+        inputHome(symbols, lines, row.variables[receiver], indent, !row.explicitReceiver);
     }
     for (const id of row.inputs) {
-        inputHome(symbols, lines, row, indent, id, false);
+        inputHome(symbols, lines, row.variables[id], indent, false);
     }
     let stack: Piece[] = [];
     pushNodes(stack, row, indent, 0);
