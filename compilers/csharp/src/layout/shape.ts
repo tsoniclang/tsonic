@@ -754,11 +754,11 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
     if (identity(shapes.program, id) || separate(shapes, id)) {
         return null;
     }
-    const count = shapes.program.types.argumentCount(id);
     const shape = shapes.program.types.at(id).shape;
     if (!is<ClassType>(shape)) {
         return null;
     }
+    const count = shapes.program.types.argumentCount(id);
     let product = new Product(primary, shape.declaration.position);
     for (let i: uint32 = 0; i < count; i += 1) {
         product.names.push(count === 1 ? "T" : `T${i + 1}`);

@@ -707,3 +707,7 @@ If an argument closes a cycle through inline fields, keep that application
 concrete. Check this before comparing member families. Do not introduce
 an allocation or change the physical layout to break a loader dependency.
 Applications outside the cycle remain eligible to share.
+
+A shared layout key can also describe a union. Read class arguments only
+after establishing that the declaration is a class. Union members belong
+to the union layout and do not form a class argument list.

@@ -228,7 +228,8 @@ export function circularApplications(
         const type = new Id<TypeRow>(candidate.key);
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             const arg = program.types.argument(type, i);
-            if (cycles.of(program.types.withoutAbsence(arg).position) === group) {
+            const other = cycles.of(program.types.withoutAbsence(arg).position);
+            if (other !== null && other === group) {
                 closed.insert(candidate.key);
                 break;
             }
