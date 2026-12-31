@@ -1,6 +1,6 @@
 import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { ModuleKey } from "../../source/project.js";
+import { ModuleKey, PackageNames } from "../../source/project.js";
 import type { Module } from "../rows/boundary.js";
 import type { AliasName } from "../rows/program.js";
 import { textOfType } from "./type-text.js";
@@ -298,12 +298,12 @@ function component(text: mut<TextPieces>, value: string): void {
     }
 }
 
-function logicalPath(home: Module): string {
+function logicalPath(home: Module, packageName: string): string {
     if (home.language()) {
         return "lang/library";
     }
     let text = createText();
-    component(text, home.packageInstance);
+    component(text, packageName);
     appendScalar(text, 47);
     const module = home.name;
     const end = unitLength(module);
@@ -423,8 +423,13 @@ export class TypeNames {
         this.short = createList<string>();
         this.stems = createList<string>();
         this.routines = createList<string>();
+        let instances = createList<string>();
         for (let i: uint32 = 0; i < program.modules(); i += 1) {
-            appendRow(this.paths, logicalPath(program.module(new Id<ModuleKey>(i))));
+            appendRow(instances, program.module(new Id<ModuleKey>(i)).packageInstance);
+        }
+        const packages = new PackageNames(instances);
+        for (let i: uint32 = 0; i < program.modules(); i += 1) {
+            appendRow(this.paths, logicalPath(program.module(new Id<ModuleKey>(i)), packages.at(i)));
         }
         this.roots = zeros(program.rows.modules.count());
         this.primary = new PairIndex();
@@ -501,7 +506,14 @@ export class TypeNames {
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const routine = program.instance(new Id<InstanceKey>(i));
             const args = routine.application.actuals;
-            if (args.count === 0) {
+            const owner = routine.application.owner;
+            if (routine.name === "" && owner !== null) {
+                let copy = new Stem("copy");
+                copy.part(this.type(owner));
+                appendRow(this.routines, copy.result());
+            } else if (routine.name === "") {
+                appendRow(this.routines, "initialize");
+            } else if (args.count === 0) {
                 appendRow(this.routines, routine.name);
             } else {
                 let name = new Stem(routine.name);

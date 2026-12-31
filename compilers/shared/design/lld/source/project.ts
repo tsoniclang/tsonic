@@ -7,6 +7,7 @@
 
 import { design } from "../design.js";
 import { type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
+import type { List } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/identity/id.js";
 import type { IdList } from "../base/identity/list.js";
@@ -23,6 +24,17 @@ export function languagePath(text: string): boolean {
 
 export function libraryReservation(name: string): string | null {
     design();
+}
+
+export class PackageNames {
+    /** [lld] Group modules in canonical module order by full instance. Reserve the bare package names, including scope, before numbering collisions. Never include a version or an installation path in the emitted name. */
+    constructor(instances: List<string>) {
+        design();
+    }
+    /** [lld] Package part of the logical path for the module at position. */
+    at(position: uint32): string {
+        design();
+    }
 }
 
 export class ModuleKey implements ImplicitlyCopyable {
