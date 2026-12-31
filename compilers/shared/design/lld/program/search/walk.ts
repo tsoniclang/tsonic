@@ -1,4 +1,5 @@
 /** [lld]
+ * Follow the paired evaluation body of an external reference as an ordinary helper, including its header dependencies.
  * Follow the normalized conditions of each formal to its interface claims.
  * Include all possible suppliers of a conjunction or alternative before
  * executing a request. Signature and body dependencies use the ordinary

@@ -27,6 +27,46 @@ operation:
 | Device | A kernel input, permission to call a function on a device, required features, access to memory, synchronization and group-uniform results. See [Functions on a device](GPU.md). |
 | Provider selection | A separately supplied target implementation identity, supported concrete instances, exact native representation and calling requirements. This part is **not** a source type. |
 
+### Paired bodies
+
+```ts
+import { attr, native } from "lang:attributes";
+
+function countHere(text: string): uint32 {
+    let n: uint32 = 0;
+    for (const c of text) n += c.code > 65535 ? 2 : 1;
+    return n;
+}
+attr(native({ comptimeBody: countHere, thread: "any", requires: "nothing",
+    fails: false, reenters: false }), { text: native({ escapes: "no" }) });
+export declare function count(text: string): uint32;
+```
+
+A whole operation can identify a checked implementation for a particular
+use. Each reference must be a single identifier resolving in the declaration's
+module to one ordinary, synchronous, top-level function with a body.
+A local name, import alias or re-export works. A quoted name, call, variable,
+overload family with several members or another external declaration does
+not. Check the pair even when no call uses it.
+
+* `comptimeBody` on a declared free function supplies the body when a
+  mandatory computation reaches the call. Match type and static parameters
+  under renaming, their bounds, ordered inputs, access modes, result and
+  origins. Apply the selected arguments to the implementation. Ordinary
+  calls still use the native binding.
+* `deviceBody` on a device method uses the existing device signature. The
+  first argument is the copied receiver, followed by the method inputs
+  and, for `devicePlace: true`, a final read-only `uint32` site.
+  The device restrictions apply to the body and all calls it reaches.
+
+**The compiler checks the signature. The provider is responsible for
+equivalent behaviour.** Both implementations must agree on results, errors,
+units and observable effects for all allowed inputs. The compiler cannot
+prove that agreement. Neither reference permits the compiler to run native
+code. Reaching an ineligible operation during evaluation still fails.
+
+### Other contract rules
+
 **What is not stated.** A fact without a statement has the most careful value:
 the operation can fail, an owned input is kept, a `mut` input is replaced. Where
 no value is careful enough, reject the contract. An authored external

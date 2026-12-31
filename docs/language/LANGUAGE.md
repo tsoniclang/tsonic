@@ -234,6 +234,11 @@ attr(native({ thread: "any", requires: "nothing", fails: false,
 export declare function count(bytes: uint8[]): uint32;
 ```
 
+A native declaration can supply a checked function for mandatory evaluation
+with `comptimeBody: countHere`. A device method can supply its implementation
+with `deviceBody: onDevice`. Write the function identifier in either case.
+See [paired bodies](BOUNDARIES.md#paired-bodies).
+
 ## Syntax boundary
 
 The language has the forms of this section and no others. Standard TypeScript

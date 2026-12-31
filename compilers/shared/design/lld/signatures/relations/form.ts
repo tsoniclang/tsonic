@@ -1,4 +1,6 @@
 /** [lld]
+ * Compare paired open signatures before private use and for every unused declaration.
+ * Use the ordinary callable relation for computation and the receiver convention for devices.
  * Owns: compares a file of a target with the file for all targets
  * Compare exported quotation constants by the entire typed arrow and its signature.
  * Excludes: choosing the file, runtime values
@@ -70,7 +72,18 @@ export class Forms {
     }
 }
 
-export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+export function checkPairedBody(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    id: DeclarationId,
+    body: DeclarationId,
+    device: boolean,
+    reports: mut<Reports>,
+): boolean {
+    design();
+}
+
+export function checkPairedBodies(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
     design();
 }
 

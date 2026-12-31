@@ -75,7 +75,6 @@ export class NativeLenders {
 
 export class Members {
     nativeLenders: NativeLenders | null;
-    deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
     contracts: Contracts;
     conformance: Conformance;
@@ -125,14 +124,6 @@ export class Headers {
     module(id: DeclarationId): uint32 | null {
         design();
     }
-    bindDevice(this: mut<Headers>, method: DeclarationId, body: DeclarationId): void {
-        design();
-    }
-
-    deviceBody(method: DeclarationId): DeclarationId | null {
-        design();
-    }
-
     answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void {
         design();
     }

@@ -9,7 +9,7 @@ import type { IdList } from "../../base/identity/list.js";
 import type { ChangedElement, Constant, ConstantId } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
-import type { ClosureId, DeliveryId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
+import type { ClosureId, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Cleanup, CleanupPart, Field } from "../../core/storage/layout.js";
 import type { Run, ProgramPool } from "../../core/storage/run.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -22,6 +22,7 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 export interface Source {
     request(): borrow<Verified, this>;
     operand(): boolean;
+    comptimeBody(id: ExternalId): InstanceId | null;
     ready(instance: InstanceId): boolean;
     instance(id: InstanceId): borrow<Instance, this>;
     closure(id: ClosureId): borrow<Closure, this>;

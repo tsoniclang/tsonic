@@ -1,4 +1,5 @@
 /** [lld]
+ * Use one target for readiness and invocation. Resolve a paired external after reading a direct or indirect target.
  * Owns: targets, entering and leaving a frame
  */
 
