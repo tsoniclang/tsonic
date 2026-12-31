@@ -165,7 +165,7 @@ export function numberType(domain: NumericDomain): Intrinsic {
 
 // The name of a type without parts: one of Mojo or one of the runtime. Null for a type that consists of others.
 export function typeName(program: Program, type: TypeId): Intrinsic | RuntimeName | null {
-    const kind = program.types.kind(type);
+    const kind = program.types.storageKind(type);
     const domain = numeric(kind);
     if (domain !== null) {
         return numberType(domain);
@@ -190,7 +190,7 @@ export function typeName(program: Program, type: TypeId): Intrinsic | RuntimeNam
 
 // Whether a value of the type can be used again after it was moved. Then the text of the output shows no move.
 export function plainType(program: Program, type: TypeId): boolean {
-    const kind = program.types.kind(type);
+    const kind = program.types.storageKind(type);
     return (
         scalar(kind) || dispatched(kind) || kind.same(kindAbsence) || kind.same(kindNever) || scalarUnion(program, type)
     );

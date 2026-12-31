@@ -17,7 +17,7 @@ export function joinText(
     let call = new TextCall("Concat");
     for (let i: uint32 = first; i < values.len(); i += 1) {
         const piece = rowAt(node.parts, i);
-        const kind = source.program.types.kind(source.body.expression(piece.expression).type);
+        const kind = source.program.types.storageKind(source.body.expression(piece.expression).type);
         call.formats.push(kind.same(kindChar) ? "Character" : kind.same(kindBFloat16) ? "Brain" : "Of");
         call.arguments.push(new Child(values[i]));
     }

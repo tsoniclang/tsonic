@@ -22,7 +22,7 @@ export function pointer(program: Program, type: TypeId, mode: PassingMode): bool
     if (mode.mutable()) {
         return true;
     }
-    const kind = program.types.kind(type);
+    const kind = program.types.storageKind(type);
     return (
         !kind.same(kindUnion) &&
         !kind.same(kindAbsence) &&

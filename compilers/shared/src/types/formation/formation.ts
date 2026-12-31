@@ -436,6 +436,10 @@ export class Types {
         return this.refinements.count() !== 0;
     }
 
+    storageKind(id: TypeId): Kind {
+        return this.kind(this.representation(id));
+    }
+
     representation(id: TypeId): TypeId {
         const shape = this.at(id).shape;
         return is<Refinement>(shape) ? shape.base : id;

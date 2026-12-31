@@ -135,7 +135,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (carrier !== null) {
         return machineType(tree, forms, carrier);
     }
-    const kind = program.types.kind(id);
+    const kind = program.types.storageKind(id);
     if (kind.same(kindInterface)) {
         return objectType(tree, forms, id, true);
     }

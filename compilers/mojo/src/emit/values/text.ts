@@ -29,7 +29,7 @@ export function readParts(frame: mut<Frame>, given: IdList<Expression>): IdList<
 }
 
 export function showPart(frame: mut<Frame>, type: TypeId, given: ExpressionId): ExpressionId {
-    const kind = frame.link.program.types.kind(type);
+    const kind = frame.link.program.types.storageKind(type);
     if (kind.same(kindBoolean)) {
         const yes = text(frame.link.tree, "true");
         const no = text(frame.link.tree, "false");
