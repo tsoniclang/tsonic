@@ -8,7 +8,14 @@ import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
 import { AggregateConstant, type Constant, FilledConstant } from "../../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../../core/operations/control.js";
-import { ClosureKey, type DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../../../core/storage/key.js";
+import {
+    ClosureKey,
+    type DeliveryKey,
+    type ExternalId,
+    ExternalKey,
+    type InstanceId,
+    InstanceKey,
+} from "../../../core/storage/key.js";
 import {
     type ClassLayout,
     type Cleanup,
@@ -64,6 +71,9 @@ export class Reached {
     // Whether one of the functions can that a value of this function type can be.
     value(type: TypeId): boolean {
         return this.marks.at(this.nodes.value(type)) !== 0;
+    }
+    external(id: ExternalId): boolean {
+        return this.marks.at(this.nodes.external(id)) !== 0;
     }
     // The same for the functions that fulfil this requirement of an interface.
     requirement(id: Id<Requirement>): boolean {
