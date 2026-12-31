@@ -1,7 +1,6 @@
 import { move, type owned } from "@platform/core";
-import { createList, type List } from "@platform/list";
+import { appendRow, createList, type List, replaceRow, rowAt } from "@platform/list";
 import { Comments } from "./comments.js";
-import { Arena } from "@base/identity/arena";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
@@ -55,7 +54,7 @@ export class Tree {
     bindings: Rows<Binding>;
     alternatives: List<string>;
     expressions: Rows<Expression>;
-    private forms: Arena<NativeForm>;
+    private forms: List<NativeForm>;
     private texts: PairIndex;
     private lent: PairIndex;
     // The Keep behind an expression that shows its content.
@@ -84,7 +83,7 @@ export class Tree {
         this.bindings = new Rows<Binding>();
         this.alternatives = createList<string>();
         this.expressions = new Rows<Expression>();
-        this.forms = new Arena<NativeForm>();
+        this.forms = createList<NativeForm>();
         this.texts = new PairIndex();
         this.lent = new PairIndex();
         this.keeps = new PairIndex();
@@ -140,21 +139,22 @@ export class Tree {
     }
 
     form(id: Id<Expression>): NativeForm {
-        return this.forms.at(new Id<NativeForm>(id.position));
+        return rowAt(this.forms, id.position);
     }
+    asSpan(this: mut<Tree>, id: Id<Expression>): Id<Expression> {
+        const form = this.form(id);
+        if (!form.textSpan) {
+            const span = new NativeForm(form.literal, form.contextual, false, true, form.place);
+            replaceRow(this.forms, id.position, span);
+        }
+        return id;
+    }
+
     addExpression(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
-        return this.insert(move(row), false);
-    }
-
-    addSpan(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
-        return this.insert(move(row), true);
-    }
-
-    private insert(this: mut<Tree>, row: owned<Expression>, projectedSpan: boolean): Id<Expression> {
         const literal =
             is<IntegerLiteral>(row) || is<FloatLiteral>(row) || is<TextLiteral>(row) || is<TruthLiteral>(row);
         let text = is<TextLiteral>(row);
-        let span = projectedSpan;
+        let span = false;
         let followed = is<Reference>(row) || is<Receiver>(row);
         let lent = false;
         let projection: Load | null = null;
@@ -174,7 +174,10 @@ export class Tree {
             projection = row;
         }
         const contextual = literal || is<ListLiteral>(row) || text;
-        this.forms.add(new NativeForm(literal, contextual, text, span, new PlaceForm(followed, lent, projection)));
+        appendRow(
+            this.forms,
+            new NativeForm(literal, contextual, text, span, new PlaceForm(followed, lent, projection)),
+        );
         return this.expressions.add(move(row));
     }
     addStatement(this: mut<Tree>, statement: owned<Statement>): Id<Statement> {

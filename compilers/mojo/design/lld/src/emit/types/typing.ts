@@ -1,3 +1,4 @@
+/** [lld] A concrete read loan of host text carries the origin of its bytes. Use the same loan type for a result, field, local and optional payload. Preserve type variable, device and mutable address conventions. */
 /** [lld] Use the final native representatives for stored and interface loans. An input kept by one member preserves the same backing and calling convention for the whole family. */
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { BindingRef } from "@core/bodies/structure";

@@ -54,7 +54,7 @@ import {
 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
-import { heldValue, heldAs, holding, exposed } from "../frame/held.js";
+import { heldValue, heldSpan, heldAs, holding, exposed } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { copyLoan, readLoan } from "../values/arm.js";
@@ -445,27 +445,11 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
     const held = heldAs(frame.link, binding.type, binding.mode);
     const field = form.field;
     if (
-        binding.mode.read() &&
-        frame.link.tree.form(value).textSpan &&
-        field === null &&
-        !frame.kept(id) &&
-        frame.outer.at(id.position) === 0
-    ) {
-        if (is<Reference>(frame.link.tree.expressions.at(value))) {
-            frame.bind(id, value);
-        } else {
-            const name = frame.name(id);
-            frame.link.tree.markText(name, true);
-            frame.references.replace(id.position, 1);
-            frame.statement(new Inferred(name, value, false));
-        }
-        return;
-    }
-    if (
         field === null &&
         !frame.kept(id) &&
         !(frame.body.canSuspend && binding.declaration !== null) &&
         !held.same(heldValue) &&
+        !held.same(heldSpan) &&
         staysPlace(reading, frame, id, value)
     ) {
         // A reference leaves no extra pointer to keep the owner alive.

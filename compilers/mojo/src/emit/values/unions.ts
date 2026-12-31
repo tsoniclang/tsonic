@@ -1,4 +1,3 @@
-import { IdList } from "@base/identity/list";
 import { spanArm } from "../types/typing.js";
 import { Error, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
@@ -7,7 +6,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt } from "../../layout/class.js";
 import { loanForm } from "../../layout/loan.js";
 import { onlyArm } from "../../layout/union.js";
-import { Invoke, type Expression, Choice } from "../../tree/expression.js";
+import { Choice } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { type Frame } from "../frame/frame.js";
 import { exposed, heldAs, heldChange, heldRead, holding } from "../frame/held.js";
@@ -33,18 +32,16 @@ export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): Expres
     if (nativeChoice(link, base.type) || (!base.read && recordChoice(link, base.type))) {
         return readChoice(link, base.type, base.value, type, false);
     }
-    if (base.read && spanArm(link, type) && onlyArm(link.program, base.type) !== null) {
-        const callee = member(link.tree, base.value, "value");
-        const run = link.tree.expressions.run(new IdList<Expression>());
-        return link.tree.addSpan(new Invoke(callee, run, false));
-    }
     const source =
         onlyArm(link.program, base.type) !== null
             ? shown(link.tree, base.value, "value")
             : base.read && fieldChoice(link, base.type)
               ? readChoice(link, base.type, base.value, type, true)
               : fieldValue(link, base.type, base.value, type);
-    if (base.read && !spanArm(link, type) && !loanForm(link.program, type, false).whole) {
+    if (base.read && spanArm(link, type)) {
+        return link.tree.asSpan(source);
+    }
+    if (base.read && !loanForm(link.program, type, false).whole) {
         return load(link.tree, source, false);
     }
     return base.read ? source : ownerPlace(link, base.type, type, source);

@@ -1,3 +1,5 @@
+import { emitInstalled, generated, buildInstalled } from "../command/installed.mjs";
+import { limited } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { projectsOf } from "../support/emission.mjs";
@@ -339,6 +341,48 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
     assert.ok(body);
     assert.doesNotMatch(body[0], /\bString\(/);
     assert.equal(runOutput(files, "span-input"), "");
+});
+
+test("text reads from list elements, map keys and stored views do not create String owners", async () => {
+    const source = `
+        import { Map } from "common:collections";
+        class View {
+            readonly word: borrow<string, word>;
+            constructor(word: string) { this.word = word; }
+        }
+        function matches(word: string): boolean { return word === "a long text with storage"; }
+        function through(view: View): borrow<string, view> { return view.word; }
+        function inspect(words: string[], table: Map<string, string>): boolean {
+            if (!matches(words[0])) return false;
+            const view = new View(words[0]);
+            if (!matches(through(view))) return false;
+            const match: borrow<string | null> = table.get(words[0]);
+            if (match === null || !matches(match)) return false;
+            for (const entry of table) {
+                if (!matches(entry.key) || !matches(entry.value)) return false;
+            }
+            return true;
+        }
+        function own(view: View): string { return through(view); }
+        export function main(): void {
+            const text = "a long text with storage";
+            const words = [text];
+            let table = new Map<string, string>();
+            table.set(text, text);
+            if (!inspect(words, table)) throw new Error("read");
+            const view = new View(text);
+            if (own(view) !== text) throw new Error("copy");
+        }
+    `;
+    const app = await emitInstalled("stored-text-reads", { "main.ts": source });
+    const code = generated(app);
+    assert.match(code, /def through\([^\n]*\) -> StringSpan\[/);
+    const body = code.match(/def inspect\([^\n]+(?:\n +[^\n]+)+/);
+    assert.ok(body);
+    assert.doesNotMatch(body[0], /\bString\(/);
+    const result = limited(await buildInstalled(app, ["--no-optimization"]), []);
+    assert.equal(result.code, 0, result.errors);
+    assert.equal(result.out, "");
 });
 
 test("one generic direct release carries the payload error while optional cleanup stays distinct", () => {

@@ -222,10 +222,10 @@ export function readChoice(
 ): ExpressionId {
     const inside = payload(link, value);
     const type = selector(link, union, arm, value, view);
-    if (view && spanArm(link, arm)) {
-        return link.tree.addSpan(new Subscript(inside, type));
-    }
     const item = link.tree.addExpression(new Subscript(inside, type));
+    if (view && spanArm(link, arm)) {
+        return link.tree.asSpan(item);
+    }
     return wrappedArm(link.program, union, arm) ? member(link.tree, item, "value") : item;
 }
 

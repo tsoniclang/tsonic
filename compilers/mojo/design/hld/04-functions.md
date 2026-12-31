@@ -82,25 +82,14 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 | `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, o]` with the actual read or change origin o | a part, or the whole |
 
 - Reuse a prefix for growth only at its Event.giveTo store.
-Select the text form from the selected binding of the formal. Require a
-synchronous host input of concrete type `string`, read access and no
-shared demand for storage of the loan, address identity or capture.
-Keep an actual copy at its observation. Only the combination of shared
-`readOnlyInput` for the formal and `sourceUnchanged` for the use permits
-lending a source instead of its selected copy. Keep the full representation for a retained
-address, a loan reaching a result or a field, or an input kept across
-suspension. A type variable keeps its declared representation even at an
-application to text. A native declaration retains its own signature.
-Indirect calls use the common signature of the function value or interface.
-Each implementation receives the same form at that boundary. Apply the same
-rule to library routines and the executable. A call that needs a whole
-`String` converts a span at that argument, before any later preparation.
-
-A synchronous local choice of borrowed text joins the spans of the
-selected bytes. This includes the present and fallback branches of
-`??`. Use the origin of the read view and evaluate only the chosen arm.
-An owned choice still joins owned strings. A mutable or escaping address
-and a choice crossing suspension keep the address representation.
+Use the text loan representation in §2 for concrete read inputs and
+results. An argument requiring the original String address keeps that
+object through all forwarders. Preserve the common signature of an
+indirect call and its implementations. Apply the same rule to library
+routines and the executable. Keep an actual copy at its observation.
+Only shared `readOnlyInput` for the formal together with
+`sourceUnchanged` for the use permits lending the source instead of its
+selected copy.
 
 Keep each native preparation at its operand. If a later operand needs a statement, first evaluate the pending earlier expressions in source order. A selected save already owns that evaluation. A prepared place, literal or final transfer out of its home needs no second evaluation. Apply the rule to the callee, receiver, arguments, text parts, indices and both sides of an eager operation. A conditional arm keeps its own preparations. Never move an end, activate a loan early or take a prepared owner before its handoff.
 

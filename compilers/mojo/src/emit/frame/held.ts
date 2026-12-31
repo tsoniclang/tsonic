@@ -3,16 +3,16 @@ import { IdList } from "@base/identity/list";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { runtimeCall } from "../adapters/apply.js";
-import { typeValue, load } from "./expression.js";
+import { typeValue, load, invoke1 } from "./expression.js";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
-import { wildcard } from "../types/typing.js";
+import { spanArm, wildcard } from "../types/typing.js";
 import { loanForm } from "../../layout/loan.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
 import { Invoke } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicRebind } from "../../tree/intrinsic.js";
+import { intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import type { Type } from "../../tree/type.js";
 
 class Held implements ImplicitlyCopyable {
@@ -34,6 +34,8 @@ export const heldValue = new Held("value");
 // A pointer for reading, or for change.
 export const heldRead = new Held("read");
 
+export const heldSpan = new Held("span");
+
 export const heldChange = new Held("change");
 
 // How a slot or a field holds something of this type.
@@ -45,12 +47,23 @@ export function heldAs(link: Link, type: TypeId, content: PassingMode): Held {
     ) {
         return heldValue;
     }
+    if (content.read() && spanArm(link, type)) {
+        return heldSpan;
+    }
     return content.mutable() ? heldChange : heldRead;
 }
 
 export function holding(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     if (held.same(heldValue)) {
         return value;
+    }
+    if (held.same(heldSpan)) {
+        if (link.tree.form(value).textSpan) {
+            return value;
+        }
+        const name = link.tree.addExpression(intrinsicStringSpan);
+        const span = invoke1(link.tree, name, value);
+        return link.tree.asSpan(span);
     }
     const change = held.same(heldChange);
     const row = link.tree.form(value).place.projection;
@@ -63,6 +76,9 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
 export function exposed(link: mut<Link>, value: ExpressionId, held: Held): ExpressionId {
     if (held.same(heldValue)) {
         return value;
+    }
+    if (held.same(heldSpan)) {
+        return link.tree.asSpan(value);
     }
     return load(link.tree, value, held.same(heldChange));
 }

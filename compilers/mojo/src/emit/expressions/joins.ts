@@ -1,4 +1,3 @@
-import { intrinsicStringSpan } from "../../tree/intrinsic.js";
 import { Choice } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
 import type { Coalesce } from "@core/bodies/expressions";
@@ -15,7 +14,7 @@ import { type Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
 import { method0, reference, take, type ExpressionId, invoke0, method1, typeValue } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
-import { contentType, origin, runtime1, spanArm } from "../types/typing.js";
+import { contentType, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
 import { ArmValue, Cast, Read } from "@core/bodies/expressions";
@@ -36,29 +35,15 @@ export function joinPlace(
     frame: mut<Frame>,
     id: ExpressionRef,
     access: PassingMode,
-    use: Use | null,
 ): ExpressionId | null {
     const type = reading.body.expression(id).type;
     const kind = frame.link.program.types.kind(type);
     if (kind.same(kindVoid) || kind.same(kindNever)) {
         return null;
     }
+    const form = contentType(frame.link, type, access);
     const row = reading.body.expression(id);
     const name = frame.proposed(row.names);
-    if (
-        access.read() &&
-        spanArm(frame.link, type) &&
-        !reading.body.canSuspend &&
-        use !== null &&
-        !use.literalLoanEscapes
-    ) {
-        const from = origin(frame.link, false);
-        const span = frame.link.typeOf1(intrinsicStringSpan, from);
-        frame.link.tree.markText(name, true);
-        frame.statement(new Variable(name, span, null));
-        return reference(frame.link.tree, name);
-    }
-    const form = contentType(frame.link, type, access);
     if (pauses(frame, id)) {
         const keep = runtime1(frame.link, runtimeKeep, form);
         const make = typeValue(frame.link.tree, keep);
@@ -126,9 +111,7 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
     const loan = !join.access.owned() && !join.access.mutable();
     const operand = loan ? readInput(reading, frame, use, value) : value;
     const given = typedInput(frame, source, result, join.access.owned(), operand);
-    const target = join.target;
-    const selected =
-        target !== null && frame.link.tree.form(target).textSpan ? given : holding(frame.link, given, mode);
+    const selected = holding(frame.link, given, mode);
     join.give(frame, selected);
 }
 

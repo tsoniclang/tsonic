@@ -444,6 +444,9 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
         return valueType(link, type);
     }
     const from = origin(link, change);
+    if (!change && spanArm(link, type)) {
+        return link.typeOf1(intrinsicStringSpan, from);
+    }
     if (form.same(loanView)) {
         const item = link.program.types.argument(type, 0);
         const element = valueType(link, item);
@@ -451,7 +454,7 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     }
     const arm = onlyArm(link.program, type);
     if (form.same(loanMaybe) && arm !== null) {
-        const inside = spanArm(link, arm) ? link.typeOf1(intrinsicStringSpan, from) : loanType(link, arm, false);
+        const inside = loanType(link, arm, false);
         return link.typeOf1(intrinsicOptional, inside);
     }
     if (form.same(loanUnion) || form.same(loanWide)) {

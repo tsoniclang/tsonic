@@ -11,7 +11,7 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
     var items: Array[Row, 2] = [first^, second^]
     var next = same if done else same + 1
 
-Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar or owned text conditional with just the result assignment in each arm and no suspension uses a native conditional expression. Mojo evaluates only the chosen arm. Keep preparations, deliveries and cleanup inside their own branches when either arm needs statements. A text loan still joins its backing places.
+Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar or owned text conditional with just the result assignment in each arm and no suspension uses a native conditional expression. Mojo evaluates only the chosen arm. Keep preparations, deliveries and cleanup inside their own branches when either arm needs statements. A read of text joins the borrowed bytes.
 
     var production: String = "Interface" if required else "Class" if named else "Parameters"
 
@@ -19,6 +19,16 @@ Each array element with an existing temporary stays there until construction. If
 
     var message: Optional[String] = String(reason)
     var selected = local.copy() if local is not None else other^
+
+A read-only loan of concrete text uses `StringSpan[o]` on the host.
+The same descriptor carries the bytes through an input, local, field,
+optional, tagged alternative, capture or result. An element borrowed
+from a list or map and a borrowed map key refer to the bytes of the
+stored String. A selected copy, clone or transfer to owned storage
+produces the String once, at its observation. A mutable loan needs
+the original object. A type parameter, device operation or native
+interface keeps its declared representation. When such a consumer
+requires the original String, retain its address at the supplier.
 
 A named compile-time text becomes a native String at an owned read. Copying the compile-time descriptor alone leaves the wrong type. A coalescing expression whose result remains optional gives the selected container to its destination. Copy it when the source remains live and the result owns its value. A loan stays a loan, and a transfer remains a single transfer. A newly computed owned optional with no other home can move intact to an optional destination even if its content has no release plan.
 

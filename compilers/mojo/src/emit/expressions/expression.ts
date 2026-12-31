@@ -115,7 +115,7 @@ import { binary, reference, member, method0, negated, invoke as invokeNative, li
 import type { ExpressionId } from "../frame/expression.js";
 import { Growing } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
-import { exposed, heldAs, heldValue, holding } from "../frame/held.js";
+import { exposed, heldAs, holding } from "../frame/held.js";
 import { decide } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { PreparedCall, writeTarget } from "../operations/invoke.js";
@@ -411,11 +411,8 @@ function writeConditional(
     reserveBackings(reading, frame, use);
     const access = joinAccess(node.yes, node.no);
     const before = frame.written();
-    const result = joinPlace(reading, frame, id, access, use);
-    const mode =
-        result !== null && frame.link.tree.form(result).textSpan
-            ? heldValue
-            : heldAs(frame.link, reading.body.expression(id).type, access);
+    const result = joinPlace(reading, frame, id, access);
+    const mode = heldAs(frame.link, reading.body.expression(id).type, access);
     const waits = pauses(frame, id);
     const join = new Join(result, waits, id, access);
     const start = frame.mark();
@@ -561,11 +558,8 @@ function writeCoalesce(
     }
     const present = presentTest(frame.link, type, value, readLeft);
     reserveBackings(reading, frame, use);
-    const result = joinPlace(reading, frame, id, node.fallback.mode, use);
-    const mode =
-        result !== null && frame.link.tree.form(result).textSpan
-            ? heldValue
-            : heldAs(frame.link, target, node.fallback.mode);
+    const result = joinPlace(reading, frame, id, node.fallback.mode);
+    const mode = heldAs(frame.link, target, node.fallback.mode);
     const waits = pauses(frame, id);
     const join = new Join(result, waits, id, node.fallback.mode);
     if (is<AbsentLiteral>(frame.link.tree.expressions.at(first))) {

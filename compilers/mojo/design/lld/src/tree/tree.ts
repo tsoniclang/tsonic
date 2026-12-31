@@ -1,3 +1,4 @@
+/** [lld] Keep the form of each expression in the parallel row at its id. On exposing a text descriptor, record a span on that row, preserving its native place and its evaluation. */
 /** [lld] A projection of a text span has the same form as a span input. Record it at insertion. It has no String place. */
 /** [lld] Keep a text span distinct from both a comptime text and a String place. A span reference permits a read and a String construction, never a pointer to String. */
 import type { owned } from "@platform/core";
@@ -97,7 +98,7 @@ export class Tree {
         design();
     }
     /** [lld] The single insertion point for native expressions. Publish its form at the same position as the row. Record literal, contextual list and static text separately. A choice is static text exactly when both children are. Read prior child forms in constant time and never inspect a finished subtree to guess how a value is represented. */
-    addSpan(this: mut<Tree>, row: owned<Expression>): Id<Expression> {
+    asSpan(this: mut<Tree>, id: Id<Expression>): Id<Expression> {
         design();
     }
     addExpression(this: mut<Tree>, row: owned<Expression>): Id<Expression> {

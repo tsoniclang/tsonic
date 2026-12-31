@@ -1,3 +1,4 @@
+/** [lld] An owned value, a descriptor of borrowed text, a read pointer and a mutable pointer are separate storage forms. To store a text read, lend its bytes or pass the existing descriptor. Exposing the stored descriptor identifies the expression as a span and emits no dereference. */
 /** [lld]
  * Owns: The forms in which a place holds a value, a loan or a change, and the conversions between them.
  * Excludes: The locals of a body.
@@ -29,6 +30,8 @@ export const heldValue = new Held("value");
 
 /** [lld] Immutable native loan. */
 export const heldRead = new Held("read");
+
+export const heldSpan = new Held("span");
 
 /** [lld] Mutable native loan. */
 export const heldChange = new Held("change");
