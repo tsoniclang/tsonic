@@ -1302,3 +1302,19 @@ work. The binding still admits a job that fails, because a checked void
 function can fail. Such a failure has no receiver. The worker panics with
 its text inside `tsonic_runtime::native`, which aborts the process. No
 program and no driver may rely on it.
+
+## Borrowed text search and ordering
+
+The handwritten expressions are
+~~~rust
+let suffix = text.get(from..)?;
+let hit = suffix.find(part).map(|relative| from + relative);
+let order = left.cmp(right);
+~~~
+
+Use these str operations in platform:text. No text is copied or retained.
+Offsets are UTF-8 bytes. A bad boundary or miss gives absence. The
+empty pattern matches any valid boundary including the end. Convert
+the absolute byte offset to the language width. Lexicographic UTF-8
+order equals scalar order, including proper prefixes. Report minus one,
+zero or one. Evaluation counts UTF-8 widths and compares scalar values.

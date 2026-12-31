@@ -6,6 +6,8 @@ const functions = {
     hash: { process_seed: [], unit_word: ["str", "direct"] },
     text: {
         unit_length: ["str"],
+        find_units: ["str", "str", "direct"],
+        compare_scalars: ["str", "str"],
         scalar_at: ["str", "direct"],
         slice_units: ["&", "direct", "direct"],
         scalar_text: ["direct"],

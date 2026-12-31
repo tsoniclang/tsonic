@@ -25,10 +25,11 @@ public static class Text
         return a[at] < b[at] ? -1 : 1;
     }
 
-    public static uint? findUnit(ReadOnlySpan<char> text, ReadOnlySpan<char> part, uint from)
+    public static uint? findUnits(ReadOnlySpan<char> text, ReadOnlySpan<char> part, uint from)
     {
-        if (part.Length != 1 || char.IsSurrogate(part[0]) || from >= text.Length) return null;
-        int hit = text[(int)from..].IndexOf(part[0]);
+        if (from > text.Length || (from < text.Length && char.IsLowSurrogate(text[(int)from]))) return null;
+        if (!part.IsEmpty && (char.IsLowSurrogate(part[0]) || char.IsHighSurrogate(part[^1]))) return null;
+        int hit = text[(int)from..].IndexOf(part, StringComparison.Ordinal);
         return hit < 0 ? null : from + (uint)hit;
     }
 

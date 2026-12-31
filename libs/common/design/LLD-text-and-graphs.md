@@ -21,8 +21,8 @@ and index. Read error.message directly. Import exchange separately from common:o
   target-independent source form defaults to UTF-16.
   The platform provides unit access, unit scans and construction. Count bytes,
   validate UTF-8 and handle case in the package. For compare, text/scan
-  walks the two scalar streams until they differ or one ends. C# selects
-  the equivalent platform:text comparison on two borrowed spans. Both
+  walks the two scalar streams until they differ or one ends. C# and Rust select
+  the equivalent platform:text comparison on two borrowed inputs. All
   forms return −1, 0 or 1 and preserve scalar order across the boundary
   between the basic and supplementary planes.
   Retain the existing Unicode 17 tables and the context for final sigma.
@@ -30,12 +30,14 @@ and index. Read error.message directly. Import exchange separately from common:o
   with a position checks its text even for an empty needle or a start at
   the end. Both pass a valid position to the same private search. It returns
   that position for an empty needle and passes a nonempty search to
-  text/scan. Its ordinary implementation
-  uses the same Needle search from the supplied position, including
-  during evaluation. On C# alone, a one-unit needle uses findUnit on
-  the suffix from that position. Return null on a miss. Rebuild a hit
-  with Position.fromUnit on the original text. Wider needles continue
-  through the ordinary search. Never scan from zero to recover an offset.
+  text/scan. The ordinary implementation uses Needle, including in
+  target-independent evaluation. Rust and C# select the same native
+  search entry in the library. Call platform:text.findUnits once with
+  both borrowed values and the absolute starting unit. Search only
+  the suffix, return null on a miss and use Position.fromUnit on the
+  original text for a hit. No prefix reconstruction or Needle storage
+  is needed on either native path. Each supplier has a paired body
+  that counts its own native units during evaluation.
 * text/needle owns Hit, the prefix links and the two advancing positions
   shared by ordinary forward search, last, split and replace.
   A hit is a half-open span. Split reuses the needle, accepts adjacent

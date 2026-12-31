@@ -760,7 +760,7 @@ export function main(): void {
     });
 });
 
-test("forward find keeps validated positions across one-unit and wider needles", () => {
+test("forward find keeps validated positions with native ordinal search", () => {
     const cwd = temporaryDirectory("forward find ");
     application(cwd);
     mkdirSync(join(cwd, "src"));
@@ -795,7 +795,7 @@ export function main(): void {
 }`,
     );
     invoke(cwd, "build", 0);
-    assert.match(moduleSource(cwd), /\bfindUnit\(/);
+    assert.match(moduleSource(cwd), /\bfindUnits\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,

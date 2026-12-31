@@ -9,6 +9,14 @@ The package `@tsonic/globals-native` supplies `js:` from `libs/modules/js/native
 
 For [integer arithmetic](../../../docs/language/VALUES.md#explicit-integer-operations), `common:wrapping` re-exports the public modular operations and supplies a class `Wrapping<T>` for generic arithmetic. An application can define the same exports and class. `common:checked` checks one operation per call and reports a language error. Neither choice changes arithmetic inside argument expressions.
 
+## Forward text search
+
+For each target with complete scalar-preserving search and ordering,
+borrow the source and pattern for one native operation. A hit is a
+boundary in the original text. Its owner and all caller-provided offsets
+remain subject to the same checks as ordinary search. Compare by Unicode
+scalar value, independent of target encoding.
+
 ## Map lookup
 
 The common library owns entries, insertion order, equality and release.

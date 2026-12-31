@@ -4,6 +4,8 @@ import { CString } from "std::ffi";
 
 import {
     unit_length as nativeUnitLength,
+    find_units as nativeFindUnits,
+    compare_scalars as nativeCompareScalars,
     scalar_at as nativeScalarAt,
     slice_units as nativeSliceUnits,
     scalar_text as nativeScalarText,
@@ -38,6 +40,37 @@ attr(
     },
 );
 export declare function scalarAt(text: string, offset: uint32): uint32 | null;
+attr(
+    native({
+        binds: nativeCompareScalars,
+        comptimeBody: compareScalarsHere,
+        thread: "any",
+        requires: "nothing",
+        fails: false,
+        reenters: false,
+    }),
+    {
+        left: native({ escapes: "no" }),
+        right: native({ escapes: "no" }),
+    },
+);
+export declare function compareScalars(left: string, right: string): int32;
+attr(
+    native({
+        binds: nativeFindUnits,
+        comptimeBody: findUnitsHere,
+        thread: "any",
+        requires: "nothing",
+        fails: false,
+        reenters: false,
+    }),
+    {
+        text: native({ escapes: "no" }),
+        part: native({ escapes: "no" }),
+        from: native({ escapes: "no" }),
+    },
+);
+export declare function findUnits(text: string, part: string, from: uint32): uint32 | null;
 attr(
     native({
         binds: nativeSliceUnits,
@@ -131,4 +164,67 @@ function scalarTextHere(code: uint32): string {
         throw new Error("The value is not a Unicode scalar");
     }
     return `${char(code)}`;
+}
+
+function compareScalarsHere(left: string, right: string): int32 {
+    if (left === right) {
+        return 0;
+    }
+    let codes: uint32[] = [];
+    for (const c of right) {
+        codes.push(c.code);
+    }
+    let i: uint32 = 0;
+    for (const c of left) {
+        if (i === codes.len()) {
+            return 1;
+        }
+        const other = codes[i];
+        if (c.code !== other) {
+            return c.code < other ? -1 : 1;
+        }
+        i += 1;
+    }
+    return -1;
+}
+
+function findUnitsHere(text: string, part: string, from: uint32): uint32 | null {
+    let pattern: uint32[] = [];
+    let prefix: uint32[] = [];
+    let length: uint32 = 0;
+    for (const c of part) {
+        while (length !== 0 && pattern[length] !== c.code) {
+            length = prefix[length - 1];
+        }
+        if (pattern.len() !== 0 && pattern[length] === c.code) {
+            length += 1;
+        }
+        pattern.push(c.code);
+        prefix.push(length);
+    }
+    const size = unitLengthHere(part);
+    let at: uint32 = 0;
+    let matched: uint32 = 0;
+    for (const c of text) {
+        const next = at + widthHere(c.code);
+        if (at < from && from < next) {
+            return null;
+        }
+        if (at >= from) {
+            if (size === 0) {
+                return at;
+            }
+            while (matched !== 0 && pattern[matched] !== c.code) {
+                matched = prefix[matched - 1];
+            }
+            if (pattern[matched] === c.code) {
+                matched += 1;
+                if (matched === pattern.len()) {
+                    return next - size;
+                }
+            }
+        }
+        at = next;
+    }
+    return size === 0 && at === from ? at : null;
 }

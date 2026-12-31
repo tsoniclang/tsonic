@@ -100,11 +100,12 @@ travels by move and is disposed in place without interface conversion.
   requested range. Compute utf8Length directly with Encoding.UTF8.GetByteCount,
   including replacement of an unpaired surrogate. Counts beyond Int32.MaxValue
   bytes exceed the supported platform size. Interior and end offsets yield absence. Reject
-  non-scalar boundaries. For findUnit, accept a single non-surrogate
-  UTF-16 unit and a starting offset. Return absence for an invalid unit,
-  a start at or beyond the end or a miss. Use IndexOf(char) on the
-  borrowed suffix and add the starting offset to a hit. Retain neither
-  span. Position checks, choice of search and case policy stay in ets.
+  non-scalar boundaries. For findUnits, use the ordinary borrowed form
+  `text[from..].IndexOf(part, StringComparison.Ordinal)`. Check the
+  unsigned starting unit before narrowing. Reject a split pair. Return
+  the absolute UTF-16 index or absence for a miss or invalid boundary.
+  The empty pattern matches at any valid start, including the end.
+  Keep both spans local. Check position ownership in the library.
   For compareScalars borrow two visible ReadOnlySpan<char> inputs on any
   thread. Neither input escapes. The operation cannot fail or reenter.
   Equal span lengths and the same first reference prove equality.

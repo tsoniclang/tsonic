@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        47,
-        "f4fbe8abaf06e2d01057b3722ae1d94d445dd099da1dab271ca54db3dada8964",
-        "Ada and Noor 039, 31 December 2026, Claude B-3060 and B-3061. Report checked UTF-16 slice and scalar failures without argument suffixes.",
+        48,
+        "9da58dfb532eb950110037dee52d14864f9291f9d46e55a4ecac56b440cffce4",
+        "Lena and Noor, 31 December 2026, Lena 012. Search the borrowed UTF-16 suffix using ordinal equality.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
@@ -265,9 +265,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/text.rs",
-        21,
-        "16e43b81dab7324e9b556b55e75b09d8f86d0c8307a81af16c4a1d927adf47e8",
-        "Ada and Juno 118, 31 December 2026, Claude B-3060 and B-3061. Map invalid UTF-8 endpoints and scalar values to catchable failures.",
+        34,
+        "0c2f7e66490d6e039f01120e08b8d813010e0a37d128d069541e530290864f0f",
+        "Lena and Juno, 31 December 2026, Lena 016. Borrow UTF-8 suffixes for forward search and order text by scalar value.",
     ],
     [
         "platform/rust/src/native/threads.rs",
@@ -644,9 +644,17 @@ checkTargetFiles(root, [
         tests: "test/contracts/common/patterns.ts and test/contracts/library-classes/pattern/use.ts",
     },
     {
+        path: "common/src/text/scan.rust.ts",
+        decision:
+            "Claude and Ada, 31 December 2026, Lena 015. Borrow the original UTF-8 inputs for search and comparison.",
+        measurements:
+            "cuts 53.68 to 11.46 times hand, largeCut 384.18 to 9.78, compared 42.75 to 2.86. No additional allocations in these three operations.",
+        tests: "test/contracts/language/text/paired.json and compilers/rust/test/cost/cost.test.mjs",
+    },
+    {
         path: "common/src/text/scan.csharp.ts",
         decision:
-            "Claude and Ada, 31 December 2026, 93fff2fce2. Select borrowed suffix search and scalar comparison over borrowed spans.",
+            "Claude and Ada, 31 December 2026, 93fff2fce2 and Lena 015. Use ordinal suffix search for all patterns and scalar comparison over borrowed spans.",
         measurements:
             "Generated to handwritten ratios on Linux x64 fell from 30.7947 to 15.9511 for cuts and from 495.8163 to 1.9585 for largeCut. The scalar comparison moved from 20.9955 to 2.1980 under load.",
         tests: "test/contracts/language/text/positions/successive-forward-searches.ts and compilers/csharp/test/command/native.test.mjs",
