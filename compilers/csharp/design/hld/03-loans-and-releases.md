@@ -168,6 +168,13 @@ Materialize an owner only on a checked copy. A move between retained
 unions consumes the source once before selecting the destination arm.
 Lent constants share the same stable cells as projected module constants.
 
+When a read already requires a snapshot of a union value, evaluate it
+once and keep only the active payload and its tag. Tag zero carries
+nothing. For inline storage snapshot the selected field. For an indirect
+payload keep the existing payload object and project its typed field.
+Neither operation copies an owner or acquires a cleanup duty. A loan
+that permits replacement still refers to the whole mutable home.
+
 For a scalar read use bits only if all uses can observe precisely that
 value. A loan is not a snapshot. For `const n=p.n; edit(p); use(n)` keep
 the copied bits of n. For a loan observing the backing on use, carry the

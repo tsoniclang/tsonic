@@ -192,8 +192,8 @@ an owned result once on success before assigning the wider destination.
 Use the closed signature to choose a destination before writing
 arguments. Read-only sum inputs take `UnionLoan`. A typed place
 supplies the actual arm, an existing descriptor passes unchanged,
-an absent arm gives the empty descriptor, a transient value owns
-its independent storage. `CopyValue` materializes a descriptor by
+an absent arm gives the empty descriptor. For a transient sum use
+the active payload snapshot of [part 3](../03-loans-and-releases.md#4-loans-that-can-be-missing). `CopyValue` materializes a descriptor by
 the selected product's `Read`. For a read of an arm use `Read<T>`
 on scalar bits and `As<T>` on live backing. An indirect class
 uses its typed `Owner.Data<T>()` before a field selection. Both
