@@ -1,3 +1,4 @@
+import type { Block } from "../../tree/block.js";
 import { viewCall } from "../values/view.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -241,7 +242,7 @@ export function writeTarget(
 ): ExpressionId | null {
     const invocation: borrow<Invocation> = call.target;
     const chosen: borrow<Target> = invocation.target;
-    let result: ExpressionId | null = null;
+    let result: ExpressionId | Block | null = null;
     if (is<MachineTarget>(chosen)) {
         result = machineCall(frame, call, values, chosen, prepared.site);
     } else if (is<Device>(invocation.domain)) {
@@ -305,7 +306,7 @@ export function machineList(
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
     row: ListAction,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     const action = row.action;
     if (is<Resize>(action)) {
         return changeLength(frame, call, values, action);
@@ -358,7 +359,7 @@ function changeLength(
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
     action: Resize,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     const type = inputType(frame, call, 0);
     const element = frame.link.program.types.argument(type, 0);
     const plain = !frame.link.layout.releasing.has(element);
@@ -376,9 +377,14 @@ function changeLength(
     let body = new IdList<Statement>();
     body.append(frame.link.tree.addStatement(new Evaluate(push, true)));
     const block = frame.link.tree.block(body);
+    frame.begin();
     frame.statement(new While(grow, block));
     const rest = runtimeCall2(frame.link, runtimeDetachafter, list, desired);
-    return removeContents(frame, call, rest);
+    const end = removeContents(frame, call, rest);
+    if (end !== null) {
+        frame.statement(new Evaluate(end, true));
+    }
+    return frame.end();
 }
 
 // The shared row already selected the closed clone and its executor effect.
@@ -413,7 +419,7 @@ export function machineCall(
     values: IdList<Expression>,
     target: MachineTarget,
     site: SourceSite,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     const call: borrow<Invocation> = node.target;
     const row = target.operation;
     if (is<Atomic>(row)) {

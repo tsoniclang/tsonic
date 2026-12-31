@@ -330,6 +330,44 @@ function standing(tree: Tree, value: ExpressionId): boolean {
     }
 }
 
+function referenceLocal(frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
+    const name = frame.name(id);
+    frame.references.replace(id.position, 1);
+    frame.link.tree.markLent(name);
+    frame.statement(new Inferred(name, value, true));
+}
+
+export function lendInitial(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    use: Use,
+    value: ExpressionId,
+): boolean {
+    const local = reading.body.binding(id);
+    if (
+        !local.lendInitial ||
+        !is<CopyValue>(use.access) ||
+        use.save !== null ||
+        use.convert !== null ||
+        !local.type.same(reading.body.expression(use.expression).type) ||
+        frame.kept(id) ||
+        frame.body.canSuspend ||
+        rowAt(frame.storage, id.position).field !== null ||
+        frame.packed(value) !== null ||
+        !staysPlace(reading, frame, id, value)
+    ) {
+        return false;
+    }
+    // A borrowed union can be a different struct from the owned value.
+    if (reading.program.types.kind(local.type).same(kindUnion) && readCarrier(reading, use)) {
+        return false;
+    }
+
+    referenceLocal(frame, id, value);
+    return true;
+}
+
 // Without the name that `save` gives, so that a local that nothing reads has no name in the output.
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     const binding = reading.body.binding(id);
@@ -361,9 +399,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         if (!held.same(heldValue) && staysPlace(reading, frame, id, value)) {
             // Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. A reference does not do
             // that.
-            frame.references.replace(id.position, 1);
-            frame.link.tree.markLent(name);
-            frame.statement(new Inferred(name, value, true));
+            referenceLocal(frame, id, value);
         } else if (!held.same(heldValue)) {
             // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
             const plain = binding.mode.mutable() && !frame.link.inDevice();

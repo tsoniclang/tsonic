@@ -1,3 +1,5 @@
+import type { Block } from "../../tree/block.js";
+/** [lld] Return a block for an invocation implemented by several statements. Keep already evaluated operands outside it. Include the entire growth loop so that a throwing clone takes the same failure transfer as a single call. Leave detached owner cleanup to the selected replacement. */
 /** [lld]
  * Owns: The call itself: a function, a machine operation, a native function and a device operation.
  * Excludes: The operands and the outcomes of the call.
@@ -62,7 +64,7 @@ export function machineList(
     call: Call<Use, Invocation>,
     values: IdList<Expression>,
     row: ListAction,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     design();
 }
 
@@ -78,6 +80,6 @@ export function machineCall(
     values: IdList<Expression>,
     target: MachineTarget,
     site: SourceSite,
-): ExpressionId | null {
+): ExpressionId | Block | null {
     design();
 }

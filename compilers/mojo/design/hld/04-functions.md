@@ -59,6 +59,8 @@ Mojo passes a variable by reference and reads it when the function or the operat
 | `o.inner.value + replace(o)` | 51 | 6 |
 | `a[0] + set(…)` with a change through another loan | 71 | 11 |
 
+**Initial reads.** Use the shared binding's `lendInitial` proof for a constant initialized from a native place. A local reference retains the same address and observes the declaration's handoff and completion exactly once. It needs an identical representation, with no conversion, saved operand or frame slot. Keep value semantics for a converted read view, a computed temporary or a source without that proof. All subsequent access and transfer decisions still belong to the selected body.
+
 **Order.** Use.observe, save, selectors, support and activation fix the cuts. Place an operand inline only when Mojo reads it at the named observation and the failure and ownership boundaries stay unchanged. For the examples above, save the old scalar, projected value or text before the changing sibling. An arm-local Prefix remains inside the arm.
 
 For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows its failed departure. If the transfer instead belongs to handoff, leave the earlier owner live up to that cut.

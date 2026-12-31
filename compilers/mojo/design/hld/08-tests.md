@@ -328,3 +328,6 @@ Use the common package set in [part 8A](08a-dependencies.md#package-roots). Requ
 - For a read through a narrowed union, check that the next read receives the same borrowed arms. Require a copy for an owned result from the loan.
 - For the installed optional owners in a suspended or stepped frame, check the single selected extraction on delivery to the owned parameter, including text and record payloads. Keep the native close, resume and allocation checks.
 - For an exported union, check the declared alias in its source module. Resolve the distinct index imports there and verify that both extents survive together with the number and absence.
+
+- Compile and execute a list wrapper through two element types, including its constructor, factory, append and count. Require a single declaration for equivalent closed layouts and a distinct specialization at each factory call. Check the result of both lists.
+- Check a chain of local reads from an ordinary field. An owned result still copies its text. A blank line separating source statements survives in the generated function.

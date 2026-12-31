@@ -1,3 +1,4 @@
+import { Block } from "../../tree/block.js";
 import { Id } from "@base/identity/id";
 import { Call } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -241,7 +242,7 @@ export function callResult(
     reading: Reading,
     frame: mut<Frame>,
     point: Point,
-    value: ExpressionId | null,
+    operation: ExpressionId | Block | null,
     fails: boolean,
 ): ExpressionId | null {
     const node = point.node;
@@ -270,6 +271,8 @@ export function callResult(
     const device = is<Device>(call.target.domain);
     const native =
         failure !== null && !device && raisesNative(frame.link, target) ? frame.link.place(event.site) : null;
+    const block = is<Block>(operation) ? operation : null;
+    const value = is<Block>(operation) ? null : operation;
     let result = value;
     // The native function has no `raises`, so nothing around the call can catch its error.
     const silent = device || (is<Id<ExternalKey>>(target) && !frame.link.names.functions.raises(target));
@@ -285,25 +288,32 @@ export function callResult(
         failure !== null &&
         is<Path>(failure) &&
         (grouped(reading, frame, event) || !passThrough(reading, frame, failure.transfer)) &&
-        result !== null
+        (block !== null || result !== null)
     ) {
-        const actual = result;
-        const name = frame.link.tree.bindings.add(temporary("result", 1));
-        if (returns) {
-            const form = contentType(frame.link, type, mode);
-            frame.statement(new Variable(name, form, null));
-            result = reference(frame.link.tree, name);
-            named = true;
+        let nativeCall: Block;
+        if (block !== null) {
+            nativeCall = block;
+        } else if (result !== null) {
+            const actual = result;
+            if (returns) {
+                const name = frame.link.tree.bindings.add(temporary("result", 1));
+                const form = contentType(frame.link, type, mode);
+                frame.statement(new Variable(name, form, null));
+                result = reference(frame.link.tree, name);
+                named = true;
+            } else {
+                result = null;
+            }
+            frame.begin();
+            if (result === null) {
+                frame.statement(callStatement(actual, stops));
+            } else {
+                frame.statement(new Assign(result, actual));
+            }
+            nativeCall = frame.end();
         } else {
-            result = null;
+            throw new Error("Missing invocation");
         }
-        frame.begin();
-        if (result === null) {
-            frame.statement(callStatement(actual, stops));
-        } else {
-            frame.statement(new Assign(result, actual));
-        }
-        const nativeCall = frame.end();
         const handler = failureHandler(reading, frame, event, failure.transfer, native);
         frame.statement(new Protect(nativeCall, handler, null));
     } else {
@@ -316,7 +326,9 @@ export function callResult(
                 frame.raises = raises;
             }
         }
-        if (result !== null && provedCall(reading, frame, call, failure)) {
+        if (block !== null) {
+            frame.include(block);
+        } else if (result !== null && provedCall(reading, frame, call, failure)) {
             const form = returns ? contentType(frame.link, type, mode) : null;
             result = unraised(frame, form, result);
             named = returns;

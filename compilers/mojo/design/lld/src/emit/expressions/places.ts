@@ -1,3 +1,4 @@
+/** [lld] A selected declaration loan may name the same native place when both representations agree. Share the ordinary reference declaration path and retain the selected copy if the source is a computed value or a loan view. */
 /** [lld] An implicitly copied union returned on loan stays a read until a consuming observation copies it. The transfer of the result does not take the source of the loan. */
 /** [lld] Reuse the existing temporary on a same-type owning save when a scalar value or the result of an explicit transfer has no independent storage or cleanup obligation. Bind the saved reference to the existing home and preserve all events. */
 /** [lld]
@@ -47,6 +48,16 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
 }
 
 /** [lld] Put a value into the variable of a binding: a constant alias, a filled Keep, a field of the frame, an enclosing native variable or a new native name. A loan that stays a place becomes a native reference (`ref name = place`), because Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. The caller that needs to read the variable uses `save`. */
+export function lendInitial(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    use: Use,
+    value: ExpressionId,
+): boolean {
+    design();
+}
+
 export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): void {
     design();
 }

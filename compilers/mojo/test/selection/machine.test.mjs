@@ -120,3 +120,67 @@ test("ordinary declarations own their fields even with library names", () => {
         "tables",
     );
 });
+
+test("one list layout and host body serve distinct native element types", () => {
+    const source = `
+        class Rows<T> {
+            items: T[];
+            constructor() { this.items = []; }
+        }
+        function empty<T>(): Rows<T> { return new Rows<T>(); }
+        function add<T>(rows: mut<Rows<T>>, item: owned<T>): void {
+            rows.items.push(move(item));
+        }
+        function count<T>(rows: Rows<T>): uint32 { return rows.items.len(); }
+        export function main(): void {
+            let integers = empty<int32>();
+            let flags = empty<boolean>();
+            add(integers, 12);
+            add(flags, true);
+            add(flags, false);
+            if (count(integers) !== 1 || count(flags) !== 2) throw new Error("length");
+            if (integers.items[0] !== 12 || !flags.items[0] || flags.items[1]) throw new Error("value");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    for (const header of ["struct Rows", "def empty", "def add", "def count"]) {
+        const lines = code.split("\n").filter(line => line.startsWith(header));
+        assert.equal(lines.length, 1, lines.join("\n"));
+        assert.ok(lines[0].startsWith(header + "["), lines[0]);
+    }
+    assert.match(code, /empty\[Int32\]\(\)/);
+    assert.match(code, /empty\[Bool\]\(\)/);
+    assert.equal(runOutput(files, "generic-rows"), "");
+});
+
+test("a stable initializer lends its source but an owned text result keeps its copy", () => {
+    const source = `
+        class Entry {
+            text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        function check(input: Entry): boolean {
+            const saved = input.text;
+            const next = saved;
+
+            return next === "before";
+        }
+        function independent(input: Entry): string {
+            const saved = input.text;
+            return saved;
+        }
+        export function main(): void {
+            let row = new Entry("before");
+            if (!check(row)) throw new Error("loan");
+            const saved = independent(row);
+            row.text = "after";
+            if (saved !== "before") throw new Error("copy");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(code, /ref saved = input\.text\n    ref next = saved\n\n    return/);
+    assert.match(code, /def independent\([^\n]*\n    .*input\.text\.copy\(\)/);
+    assert.equal(runOutput(files, "initial-read"), "");
+});

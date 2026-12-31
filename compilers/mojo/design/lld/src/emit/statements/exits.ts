@@ -1,3 +1,5 @@
+import { Block } from "../../tree/block.js";
+/** [lld] An invocation is a value expression, a statement block for a void operation, or no operation. Protect the entire invocation at the selected event. Only after success enter replacement cleanup. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import type { Point } from "@core/bodies/structure";
@@ -43,7 +45,7 @@ export function callResult(
     reading: Reading,
     frame: mut<Frame>,
     point: Point,
-    value: ExpressionId | null,
+    operation: ExpressionId | Block | null,
     fails: boolean,
 ): ExpressionId | null {
     design();

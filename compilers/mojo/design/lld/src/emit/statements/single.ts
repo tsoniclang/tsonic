@@ -1,3 +1,4 @@
+/** [lld] Evaluate the declared initializer once. For a proven initial read of a suitable place finish observation without copying. Keep the ordinary receive path otherwise. Honor handoff and completion on both paths. */
 /** [lld]
  * Owns: Statements that contain no other statement.
  * Excludes: The statements with a body.
