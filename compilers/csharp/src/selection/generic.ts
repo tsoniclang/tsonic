@@ -124,7 +124,7 @@ export function range(program: Program, layout: mut<Layout>, id: TypeId): Transp
 }
 
 // A field of the source handle crosses the adapter as its physical storage
-// type. A borrowed result must retain the receiver and reproject that field.
+// type. The handle identifies one receiver object even when copied.
 export function storedArgument(program: Program, owner: TypeId | null, id: TypeId): boolean {
     if (owner === null || !storedHandle(program, owner)) {
         return false;
@@ -143,20 +143,21 @@ export function storedResult(program: Program, layout: mut<Layout>, row: Externa
     if (item === null || item.view || item.stackOnly) {
         return null;
     }
-    const output = resultType(item, sig.content.read(), sig.content.owned(), true);
-    let part = new Transport(output, item, 0, item.keyword);
-    part.conversion = "Descriptor";
+    let output = resultType(item, sig.content.read(), sig.content.owned(), false);
     if (!sig.content.owned()) {
         const origins = program.types.binding(sig.origins);
         if (!sig.receiver || sig.inputs.count !== 1 || origins.count() !== 1 || origins.at(0).parameter !== null) {
             return null;
         }
         if (output.address) {
-            part.conversion = "ReceiverLoan";
+            // The provider lends the actual field, also for a read grant.
+            output.refReturn = "ref ";
         } else if (!item.scalar && !output.borrowed) {
             return null;
         }
     }
+    let part = new Transport(output, item, 0, item.keyword);
+    part.conversion = "Descriptor";
     return move(part);
 }
 

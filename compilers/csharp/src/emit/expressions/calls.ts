@@ -43,6 +43,7 @@ import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import { mode } from "../frame/bindings.js";
 import { rowCount, rowAt } from "@platform/list";
 import { CallSignature } from "@core/storage/signature";
+import { storedArgument } from "../../selection/generic.js";
 import { retainedLoan, selectedResult, resultType } from "../../layout/loan.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { ContentCall } from "../cleanup/general.js";
@@ -186,8 +187,20 @@ function writeInvocation(
         );
     }
     const signature = invocation.signature;
+    let direct = is<Id<InstanceKey> | Id<ClosureKey>>(target);
     if (is<CallSignature>(signature) && is<Id<ExternalKey>>(target)) {
-        frame.type = resultType(frame.type, signature.content.read(), signature.content.owned(), true);
+        const output = resultType(frame.type, signature.content.read(), signature.content.owned(), true);
+        const field =
+            output.address &&
+            receiver !== null &&
+            storedArgument(source.program, source.program.external(target).application.owner, signature.result);
+        if (field) {
+            code.modes[0] = frame.storedResult ? "project" : "";
+        }
+        direct = field && !frame.storedResult;
+        if (!direct) {
+            frame.type = output;
+        }
     } else if (!is<Id<ExternalKey>>(target)) {
         const selected: borrow<Selection> = source.layout.shapes.selected;
         const output = is<Callable | DispatchSlot>(target)
@@ -202,7 +215,7 @@ function writeInvocation(
     let reference = "";
     if (
         is<CallSignature>(signature) &&
-        is<Id<InstanceKey> | Id<ClosureKey>>(target) &&
+        direct &&
         !type.view &&
         !type.address &&
         type.keyword !== "global::Tsonic.Runtime.UnionLoan" &&

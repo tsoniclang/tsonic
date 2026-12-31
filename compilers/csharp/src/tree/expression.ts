@@ -157,7 +157,6 @@ export class Invoke {
     method: uint32;
     arguments: Operand[];
     modes: string[];
-    address: boolean;
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
         this.requiresExecutor = requiresExecutor;
@@ -171,7 +170,6 @@ export class Invoke {
         this.method = method;
         this.arguments = [];
         this.modes = [];
-        this.address = false;
         this.callOnly = false;
     }
 }

@@ -101,7 +101,7 @@ export function converted(input: Transport, name: string): string {
 }
 
 export function returned(output: Transport, call: string): string {
-    if (output.conversion === "ReceiverLoan" || output.conversion === "Descriptor") {
+    if (output.conversion === "Descriptor") {
         return call;
     }
     if (output.conversion === "ClrScalar") {
@@ -356,9 +356,6 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
 function instance(row: Adapter, inputs: string[]): string {
     const name = row.name;
     const first = inputs[0];
-    if (row.result.conversion === "ReceiverLoan") {
-        return `global::Tsonic.Runtime.Loan.From(${first}, static owner => ref owner.${name}())`;
-    }
     if (row.access === "instance:read" || row.access === "instance:field") {
         return `${first}.${name}`;
     }
@@ -511,7 +508,8 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         : row.outputs.len() === 0
           ? callResult(symbols, row, call)
           : collect(symbols, row, call, before);
-    const statement = row.impossible || result === "void" ? expression : "return " + expression;
+    const prefix = row.result.type.refReturn.isEmpty() ? "return " : "return ref ";
+    const statement = row.impossible || result === "void" ? expression : prefix + expression;
     const action = statement + ";";
     lines.push(`    internal static ${result} N${row.id}(${signature.join(", ")})`);
     lines.push("    {");

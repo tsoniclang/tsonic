@@ -640,6 +640,92 @@ export async function main(): Task<void> {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
+test("a handle lends its field by ref and only a saved loan keeps the projection", () => {
+    const cwd = temporaryDirectory("handle fields ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Allocation } from "common:allocation";
+import { Cell } from "common:cell";
+import { Rc } from "common:rc";
+import { drop } from "lang:classes";
+import { unsafe } from "lang:unsafe";
+
+class Item {
+    log: Rc<Cell<int32>>;
+    n: int32;
+    constructor(log: Rc<Cell<int32>>) { this.log = log.clone(); this.n = 17; }
+    @drop end(this: mut<Item>): void { this.log.value.set(this.n); }
+}
+
+class Saved {
+    item: borrow<Item, input>;
+    constructor(input: Allocation<uint32, Item>) {
+        this.item = unsafe(() => input.value());
+    }
+}
+
+function read(item: Item): int32 {
+    if (item.log.value.get() !== 0) throw new Error("released before read");
+    return item.n;
+}
+
+function confined(log: Rc<Cell<int32>>): int32 {
+    return read(new Rc<Item>(new Item(log)).value);
+}
+
+function later(fail: boolean): int32 {
+    if (fail) throw new Error("argument");
+    return 1;
+}
+
+function consume(item: Item, extra: int32): void {
+    if (item.log.value.get() !== 0) throw new Error("released before failure");
+    throw new Error("callee");
+}
+
+function failing(log: Rc<Cell<int32>>, fail: boolean): void {
+    log.value.set(0);
+    try {
+        consume(new Rc<Item>(new Item(log)).value, later(fail));
+    } catch (error) {
+        if (error.message !== (fail ? "argument" : "callee")) throw new Error("wrong fault");
+        if (log.value.get() !== 17) throw new Error("missing release");
+    }
+}
+
+function check(input: Allocation<uint32, Item>): void {
+    const kept = new Saved(input);
+    if (read(kept.item) !== 17 || read(unsafe(() => input.value())) !== 17) {
+        throw new Error("wrong item");
+    }
+}
+
+export function main(): void {
+    const log = new Rc<Cell<int32>>(new Cell<int32>(0));
+    if (confined(log) !== 17 || log.value.get() !== 17) throw new Error("last release");
+    failing(log, true);
+    failing(log, false);
+    log.value.set(0);
+    const item = unsafe(() => new Allocation<uint32, Item>(0, new Item(log)));
+    check(item);
+    const retired = unsafe(() => item.take());
+    const header = unsafe(() => item.release());
+}
+`,
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    const accessor = /internal static ref Item (N\d+)\([^\n]+\)\s*\{\s*return ref a0\.@value\(\);/.exec(code);
+    assert.ok(accessor, "native field accessor returns its actual place");
+    assert.ok(code.includes(`Loan.From(input.Value, M0.${accessor[1]})`));
+    assert.ok(code.includes(`M0.${accessor[1]}(input.Value)`));
+    assert.doesNotMatch(code, /Loan\.From\([^\n]+=> ref [^\n]+\.@header\(\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
 test("narrowed union loans read the receiver and the argument once each", () => {
     const cwd = temporaryDirectory("loan arguments ");
     application(cwd);
