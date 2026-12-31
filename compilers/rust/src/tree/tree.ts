@@ -100,16 +100,6 @@ export class Tree {
     heldParts: Rows<HeldPart>;
     tags: Rows<VariantPath>;
 
-    private patterns: PairIndex;
-
-    bindPattern(this: mut<Tree>, slot: Id<Binding>): void {
-        this.patterns.insert(slot.position, 0, 1);
-    }
-
-    declared(slot: Id<Binding>): boolean {
-        return this.inlined(slot) || this.patterns.lookup(slot.position, 0) !== null;
-    }
-
     private nested: Uint32Vector;
 
     substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
@@ -368,25 +358,6 @@ export class Tree {
         return id.position < this.receivers.count() && this.receivers.at(id.position) !== 0;
     }
 
-    // The checked position is private to this round and names one
-    // element of one source. Keep the iterator's reference beside it.
-    private elements: Uint32Vector;
-
-    bindElement(this: mut<Tree>, at: Id<Binding>): void {
-        const item = this.bindings.add(new Binding(null, null, false, null));
-        this.markReference(item);
-        this.elements.extend(at.position + 1);
-        this.elements.replace(at.position, item.position + 1);
-    }
-
-    element(at: Id<Binding>): Id<Binding> | null {
-        if (at.position >= this.elements.count()) {
-            return null;
-        }
-        const item = this.elements.at(at.position);
-        return item === 0 ? null : new Id<Binding>(item - 1);
-    }
-
     markReference(this: mut<Tree>, id: Id<Binding>): void {
         this.references.extend(id.position + 1);
         this.references.replace(id.position, 1);
@@ -429,7 +400,6 @@ export class Tree {
         this.activeArm = null;
         this.joint = new PairIndex();
         this.pendingVariants = new PairIndex();
-        this.patterns = new PairIndex();
         this.lentPlaces = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.declaredDepths = new Uint32Vector(0xffff_ffff);
@@ -439,7 +409,6 @@ export class Tree {
         this.unreadStarts = new PairIndex();
         this.references = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
-        this.elements = new Uint32Vector(0xffff_ffff);
         this.constants = new PairIndex();
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();

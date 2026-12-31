@@ -5,29 +5,38 @@ import { createRequire } from "node:module";
 const ts = createRequire(import.meta.resolve("@tsonic/host/build"))("typescript");
 
 // Part 3 §5. A dynamic reference flag must be legal for both outcomes.
-const loan = ["operations/argument", "operations/call", "operations/transfer"];
-const raw = [...loan, "operations/list", "releases/ending", "values/place", "values/view"];
+const dynamic = ["expressions/places"];
+const raw = [...dynamic, "expressions/calls", "expressions/growth", "operations/list"];
 const reference = [
-    ...loan,
+    ...dynamic,
     "adapters/conversion",
-    "control/control",
-    "operations/compute",
-    "operations/machine",
-    "operations/prefix",
+    "cleanup/general",
+    "expressions/expression",
+    "statements/statement",
     "types/struct",
+    "values/union",
+    "values/view",
 ];
 const owners = new Map([
-    ["Load", ["tree/tree", "values/place", "values/view", "values/arm", "operations/list", "operations/compute"]],
+    [
+        "Load",
+        [
+            "expressions/expression",
+            "expressions/places",
+            "operations/machine",
+            "statements/iteration",
+            "tree/tree",
+            "values/arm",
+        ],
+    ],
     ["Element", ["expressions/places"]],
-    ["Lent", ["values/place"]],
     ["Common", ["values/arm"]],
-    ["Payload", ["values/arm"]],
+    ["Payload", ["expressions/growth", "values/arm"]],
     ["Remap", ["values/union"]],
-    ["Captured", ["operations/closure"]],
+    ["Captured", ["expressions/expression", "operations/job"]],
     ["Defer", ["releases/step", "types/environment"]],
-    ["VerifiedAccess", ["tree/tree", "operations/list", "values/union"]],
-    ["Cast", ["values/number", "adapters/conversion"]],
-    ["Convention", ["body", "adapters/foreign"]],
+    ["Cast", ["adapters/conversion", "values/number", "values/storage"]],
+    ["Convention", ["adapters/foreign", "body"]],
 ]);
 
 function numeric(type) {
@@ -130,10 +139,7 @@ function inspect(tree) {
         }
         if (ts.isPropertyAccessExpression(node)) {
             if (node.name.text === "markReference") {
-                allow("markReference", ["tree/tree", "routine"]);
-            }
-            if (node.name.text === "bindElement") {
-                allow("bindElement", ["body"]);
+                allow("markReference", ["frame/arms", "frame/bindings", "tree/tree"]);
             }
         }
         if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {

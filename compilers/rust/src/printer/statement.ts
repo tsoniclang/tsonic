@@ -217,7 +217,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
 }
 
 function declare(out: mut<Writer>, tree: Tree, row: Declare): void {
-    if (tree.declared(row.variable.name)) {
+    if (tree.inlined(row.variable.name)) {
         return;
     }
     bindingAttributes(out, tree, row.variable.name);

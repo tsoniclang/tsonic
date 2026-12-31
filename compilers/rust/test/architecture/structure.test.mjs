@@ -66,20 +66,19 @@ test("the access rules distinguish safe arguments, raw projections and numeric c
     assert.throws(() => runtime('out.text("other.cast()")'), /pointer spelling/);
     assert.throws(() => runtime('out.text("&raw mut x")'), /pointer spelling/);
     check("adapters/conversion", alias + "new At(at, false, true)");
-    check("values/place", alias + "new At(at, write, false)");
+    check("expressions/calls", alias + "new At(at, write, false)");
     check("values/number", 'new Cast(at, signed ? "i64" : "u64")');
     for (const [file, source, reason] of [
         ["adapters/conversion", alias + "new At(at, false, false)", /raw Address/],
         ["adapters/conversion", alias + "new At(at, false, flag)", /raw Address/],
-        ["values/place", "new Address(at, false, true)", /reference Address/],
+        ["expressions/calls", "new Address(at, false, true)", /reference Address/],
         ["values/number", 'new Cast(at, "*mut u8")', /numeric/],
         ["values/number", 'new Cast(at, signed ? "i64" : "*const u8")', /numeric/],
         ["values/number", 'new Method(at, "cast_mut")', /pointer method/],
         ["types/struct", "tree.markReference(at)", /markReference/],
-        ["operations/map", "tree.bindElement(at)", /bindElement/],
         ["operations/map", "new Element(xs, i, true, site)", /Element/],
         ["operations/call", "new Routine(a, b, c, d, new Convention(false, false, true))", /Convention/],
-        ["values/arm", "new expr.VerifiedAccess(at)", /VerifiedAccess/],
+        ["values/union", "new expr.Common(at)", /Common/],
         ["values/place", 'out.text("unsafe { &raw mut x }")', /pointer spelling/],
     ]) {
         assert.throws(() => check(file, source), reason);

@@ -74,14 +74,6 @@ export class Tree {
     heldParts: Rows<HeldPart>;
     tags: Rows<VariantPath>;
 
-    bindPattern(this: mut<Tree>, slot: Id<Binding>): void {
-        design();
-    }
-
-    declared(slot: Id<Binding>): boolean {
-        design();
-    }
-
     substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
         design();
     }
@@ -172,14 +164,6 @@ export class Tree {
     }
 
     receiver(id: Id<Binding>): boolean {
-        design();
-    }
-
-    bindElement(this: mut<Tree>, at: Id<Binding>): void {
-        design();
-    }
-
-    element(at: Id<Binding>): Id<Binding> | null {
         design();
     }
 

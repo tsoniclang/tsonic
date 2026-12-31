@@ -261,7 +261,12 @@ export function writeStep(
         }
         let rest = input;
         let old: ExpressionId | null = null;
-        if (is<EndValue>(work) && is<Prepared>(input) && displaced(frame, work, input) && installs(page, after, stop)) {
+        if (
+            is<EndValue>(work) &&
+            is<Prepared>(input) &&
+            displaced(frame, page, work, input) &&
+            installs(page, after, stop)
+        ) {
             old = exchange(frame, input);
             let done = input;
             done.installed = true;
@@ -347,7 +352,7 @@ function commonInstall(
         throw new Error("Missing common installation");
     }
     const saved = frame.fresh();
-    if (is<Prepared>(input) && is<EndValue>(end) && displaced(frame, end, input)) {
+    if (is<Prepared>(input) && is<EndValue>(end) && displaced(frame, page, end, input)) {
         const old = exchange(frame, input);
         const executor = page.layout.releaseExecutor(end.type) !== null;
         frame.statement(new EndCall(old, new SaveEnd(saved), executor));

@@ -19,7 +19,6 @@ import {
     Variable,
     Common,
     Extract,
-    Lent,
     Payload,
     type VariantPath,
 } from "../tree/expression.js";
@@ -401,9 +400,7 @@ export class ArmPrinter {
     private common(out: mut<Writer>, tree: Tree, row: Common): void {
         out.text("*(match ");
         let inner = "payload";
-        if (is<Lent>(tree.expressionAt(row.owner))) {
-            this.expression(out, tree, row.owner);
-        } else if (this.scrutinee(out, tree, row.owner, row.write)) {
+        if (this.scrutinee(out, tree, row.owner, row.write)) {
             inner = row.write ? "ref mut payload" : "ref payload";
         }
         out.text(" { ");
@@ -419,9 +416,6 @@ export class ArmPrinter {
 }
 
 function nameable(tree: Tree, row: Common): boolean {
-    if (is<Lent>(tree.expressionAt(row.owner))) {
-        return false;
-    }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field = tree.projections.at(tree.projections.item(row.fields, i));
         if (field.boxed || field.structure === null) {

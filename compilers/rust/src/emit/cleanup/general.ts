@@ -24,8 +24,10 @@ import type { Tree } from "../../tree/tree.js";
 
 // Rust cannot move out of a place that a reference reaches. The end of
 // the whole old value there takes what an exchange with the new value gives.
-export function displaced(frame: Frame, end: EndValue, input: Prepared): boolean {
-    return !input.installed && rowCount(end.value.path) === input.depth && reached(frame.tree, input.place);
+// An old value without an end of its own is replaced by an ordinary store.
+export function displaced(frame: Frame, page: Source, end: EndValue, input: Prepared): boolean {
+    const ends = page.layout.ends(end.type) || page.layout.releasing.throws(end.type);
+    return ends && !input.installed && rowCount(end.value.path) === input.depth && reached(frame.tree, input.place);
 }
 
 function reached(tree: Tree, place: ExpressionId): boolean {
