@@ -140,7 +140,8 @@ export function initialOperand(
     const value = received(reading, frame, use, source, false);
     const local = reading.body.binding(id);
     if (local.lendInitial && local.mode.owned() && is<Lend>(use.access) && use.mode.read()) {
-        return copiedRead(reading, frame, deliveredType(reading, use), value, deliveredRead(reading, frame, use));
+        const read = deliveredRead(reading, frame, use);
+        return copiedRead(reading, frame, deliveredType(reading, use), value, read);
     }
     return value;
 }
