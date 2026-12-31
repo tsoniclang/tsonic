@@ -1,3 +1,4 @@
+import { appendNumber } from "../../src/base/text/digits.js";
 import { Cursor, Destructure, PatternCheck, Declare, Traversal } from "../../src/core/bodies/statements.js";
 import { Id } from "../../src/base/identity/id.js";
 import { PairIndex } from "../../src/base/identity/pair-index.js";
@@ -7,6 +8,7 @@ import {
     Conditional,
     Construct,
     Element,
+    FunctionValue,
     Literal,
     Prefix,
     Projection,
@@ -299,6 +301,78 @@ export function uncalled(assembly: Assembly): boolean {
         }
     }
     return false;
+}
+
+// These programs pass one capturing function into a helper. Its input and
+// the construction or outer capture must all name the same selected layout.
+export function deviceLayouts(assembly: mut<Assembly>): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = publish(assembly, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const facts: borrow<Facts> = selected.facts;
+    for (let i: uint32 = 0; i < facts.kernels.hosts.count(); i += 1) {
+        const host = facts.kernels.hosts.at(i).position;
+        const body = selected.body(facts.kernels.hostNumber(host), new Host());
+        const number = rowAt(assembly.program.kernels.hosts, host).body;
+        const tree = facts.bodies.code(assembly.program, number).body.structure();
+        for (let j: uint32 = 0; j < rowCount(tree.expressions); j += 1) {
+            if (body.expression(new ExpressionRef(body.owner, j)).deviceLayout !== null) {
+                return "layout on host";
+            }
+        }
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            if (rowAt(body.bindings, j).supplier !== null) return "supplier on host";
+        }
+    }
+    let builds: uint32 = 0;
+    let inputs: uint32 = 0;
+    let captures: uint32 = 0;
+    let locals: uint32 = 0;
+    if (rowCount(facts.kernels.environments) !== 1 || rowCount(rowAt(facts.kernels.environments, 0).fields) !== 1) {
+        return "wrong environment";
+    }
+    for (let i: uint32 = 0; i < facts.kernels.devices.count(); i += 1) {
+        const instance = rowAt(assembly.program.kernels.devices, facts.kernels.devices.at(i).position);
+        const tree = facts.bodies.code(assembly.program, instance.body).body.structure();
+        const body = selected.body(i, new Device());
+        for (let j: uint32 = 0; j < rowCount(tree.expressions); j += 1) {
+            const row = body.expression(new ExpressionRef(body.owner, j));
+            const layout = row.deviceLayout;
+            if (is<FunctionValue<Use>>(row.kind) && row.reachable) {
+                if (layout === null || layout !== 0) return "missing construction";
+                builds += 1;
+            } else if (layout !== null) {
+                return "layout outside a build";
+            }
+        }
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const binding = rowAt(body.bindings, j);
+            const supplier = binding.supplier;
+            if (supplier !== null) {
+                if (supplier.layout !== 0) return "wrong supplier layout";
+                if (binding.declaration !== null) locals += 1;
+            }
+        }
+        for (let j: uint32 = 0; j < rowCount(body.signature.parameters); j += 1) {
+            if (body.binding(rowAt(body.signature.parameters, j)).supplier !== null) inputs += 1;
+        }
+        for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
+            const binding = body.binding(rowAt(body.signature.captures, j));
+            if (binding.supplier !== null) captures += 1;
+        }
+    }
+    let trace = createText();
+    appendNumber(trace, builds);
+    appendText(trace, " ");
+    appendNumber(trace, inputs);
+    appendText(trace, " ");
+    appendNumber(trace, captures);
+    appendText(trace, " ");
+    appendNumber(trace, locals);
+    return finishText(trace);
 }
 
 export function deviceText(assembly: mut<Assembly>): string {
