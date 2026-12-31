@@ -14,6 +14,7 @@ export function invocationEffect(forms: Forms, body: SelectedBody): TaskStart | 
     design();
 }
 
+/** [lld] Match the generated adapter's caller input when a function value names a provider. */
 export function plain(forms: Forms, type: TypeId, target: InstanceId | ExternalId): FunctionValue {
     design();
 }

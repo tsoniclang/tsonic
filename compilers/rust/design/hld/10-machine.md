@@ -90,6 +90,15 @@ by their external ids to keep the original cause and consume an offer
 once. The common frame offers the failure on its owning executor.
 Pass the hidden executor according to facts.needsExecutor for the selected body, needsExecutorValue for a callable type, needsExecutorRequirement for a requirement and needsExecutorRelease for a closed end type. Invocation.requiresExecutor governs an actual call, including a suspension overload with no ordinary arguments. Signature.implicit supplies the entry binding and driver.executor the selected type. Do not choose this input by external id.
 
+The generated bridge can have a caller input of its own. For an external
+provider use the selected `needsExecutorExternal` at the Rust bridge, its
+call sites and any function value naming it. Only the declared native
+executor effect passes that input through to the provider. Built-in runtime
+operations keep their own invocation contract. A callback receiving a fresh
+region token still runs on its caller. Supply the executor after the token
+when the callback value needs it. A fresh region grants access for one
+call and does not start a new executor.
+
 The requirement chooses the final input of the trait method and slot call.
 The concrete body chooses whether its adapter forwards that input. For an
 inherited slot use the source requirement for the forwarded call. Keep
