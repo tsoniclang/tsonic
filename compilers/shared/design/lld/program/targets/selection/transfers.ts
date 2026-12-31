@@ -58,7 +58,11 @@ export class Transfers {
 /** [lld]
  * Permit the original input through handoff only for an implicit copy whose
  * checked backing, selectors and loans remain stable. Include changes made
- * by simultaneous arguments and their parent rights. An explicit clone,
+ * by simultaneous arguments and their parent rights. For a single local
+ * read loan with a direct grant into owned storage, protect both the
+ * loan and the original backing, including its selectors. Later reads of
+ * that grant do not retain the new copy. The consumer must still be unique
+ * and must not retain its input after the handoff. An explicit clone,
  * a crossing suspension or uncertain protection requires a saved value.
  */
 export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {

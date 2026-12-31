@@ -4,7 +4,7 @@ import type { Body } from "../../../core/bodies/body.js";
 import { FunctionValue } from "../../../core/bodies/expressions.js";
 import type { Child } from "../../../core/bodies/links.js";
 import { type BodyStamps, ExpressionRef } from "../../../core/bodies/structure.js";
-import type { ClosureId, ClosureKey, ModuleConstantId } from "../../../core/storage/key.js";
+import type { ClosureId, ClosureKey, InstanceKey, ModuleConstantId } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
 import { Input } from "../../../core/storage/signature.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
@@ -159,6 +159,22 @@ export class Selection {
     }
 }
 
+function recordReads(program: Program, facts: mut<Facts>, rank: uint32, body: SelectedBody): void {
+    const id = body.id;
+    if (!is<Id<InstanceKey>>(id) || body.canSuspend) {
+        return;
+    }
+    const inputs = program.instance(id).signature.inputs;
+    const receiver = body.signature.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        const ref = receiver !== null && i === 0 ? receiver : rowAt(body.signature.parameters, i - offset);
+        if (body.binding(ref).storage.readOnlyInput) {
+            facts.recordRead(rank, program.at(inputs, i));
+        }
+    }
+}
+
 function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>): Selection | SelectionIssue {
     const ready = new ReadyTasks(program, facts.bodies);
     const suppliers = new Suppliers(program, facts);
@@ -171,7 +187,8 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         const domain: Domain = pass === 0 ? new Host() : new Device();
         const count = pass === 0 ? facts.bodies.count + facts.kernels.additionalHosts() : facts.kernels.devices.count();
-        for (let i: uint32 = 0; i < count; i += 1) {
+        for (let rank: uint32 = 0; rank < count; rank += 1) {
+            const i = pass === 0 ? facts.publicationOrder(rank) : rank;
             if (pass === 0 && i < facts.bodies.count && !facts.index.body(i)) {
                 continue;
             }
@@ -179,6 +196,9 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
             const body = publishBody(view, ready, suppliers, fields, facts.storage);
             if (is<SelectionIssue>(body)) {
                 return body;
+            }
+            if (pass === 0 && rank < facts.bodies.instances) {
+                recordReads(program, facts, rank, body);
             }
             appendRow(rows, move(body));
         }

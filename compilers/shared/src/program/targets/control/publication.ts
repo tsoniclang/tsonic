@@ -118,6 +118,7 @@ import {
     Definition,
     Device,
     Execution,
+    type Binding,
     Executor,
     Expression,
     ExpressionSite,
@@ -143,7 +144,7 @@ import type { ItemDelivery, Suspension, Use } from "./events.js";
 import { Counting, type CountedLoop } from "../selection/counting.js";
 import { expressionName } from "../selection/suggestions.js";
 import type { Observations } from "./observations.js";
-import { invocation } from "./invocations.js";
+import { deviceText, invocation } from "./invocations.js";
 
 type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
 type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;
@@ -512,13 +513,26 @@ function initializer(view: Observations, value: Initializer<Child>): Initializer
     return new Initializer<Use>(value.position, view.use(value.value), view.point(value.install));
 }
 
-function construct(view: Observations, value: Construct<Child>): Construct<Use> {
+function construct(view: Observations, id: ExpressionRef, value: Construct<Child>): Construct<Use> | SelectionIssue {
     let parts = createList<ConstructionPart<Use>>();
-    for (let i: uint32 = 0; i < rowCount(value.parts); i += 1) {
-        const item = rowAt(value.parts, i);
+    let saved: Point | null = null;
+    for (let i = rowCount(value.parts); i !== 0; i -= 1) {
+        const item = rowAt(value.parts, i - 1);
         if (is<Initializer<Child>>(item)) {
-            appendRow<ConstructionPart<Use>>(parts, initializer(view, item));
-        } else if (is<AppendRange<Child>>(item)) {
+            const later = saved !== null && samePoint(saved, item.install);
+            const input = view.ordered(item.value, later);
+            if (input === null) {
+                return missingObservation(view, id);
+            }
+            saved = later || input.save !== null ? item.install : null;
+            appendRow<ConstructionPart<Use>>(
+                parts,
+                new Initializer<Use>(item.position, move(input), view.point(item.install)),
+            );
+            continue;
+        }
+        saved = null;
+        if (is<AppendRange<Child>>(item)) {
             appendRow<ConstructionPart<Use>>(
                 parts,
                 new AppendRange<Use>(view.use(item.source), item.remaining, view.point(item.install), item.whole),
@@ -541,32 +555,11 @@ function construct(view: Observations, value: Construct<Child>): Construct<Use> 
             appendRow<ConstructionPart<Use>>(parts, move(group));
         }
     }
-    return new Construct<Use>(binding(view, value.receiver), move(parts), view.point(value.complete));
-}
-
-// The device checker has already followed the single definition and
-// whole transfers. Only the checked argument receives that identity.
-function deviceText(view: Observations, id: ExpressionRef): Literal | null {
-    if (!is<Device>(view.domain)) {
-        return null;
+    let ordered = createList<ConstructionPart<Use>>();
+    while (rowCount(parts) !== 0) {
+        appendRow(ordered, popRow(parts));
     }
-    const parent = view.points.parent(id);
-    if (!is<ExpressionRef>(parent)) {
-        return null;
-    }
-    const tree = view.code.body.structure();
-    const kind: borrow<SourceExpression> = rowAt(tree.expressions, parent.position).kind;
-    if (!is<InvocationNode<Child, ProofTarget>>(kind) || view.points.count(kind.invoke) !== 1) {
-        return null;
-    }
-    const count = rowCount(kind.inputs);
-    if (count === 0 || rowAt(kind.inputs, count - 1).expression.position !== id.position) {
-        return null;
-    }
-    const index = view.selected.kernels.devices.at(view.selectedNumber);
-    const device = rowAt(view.program.kernels.devices, index.position);
-    const constant = device.checks.literal(view.points.operation(kind.invoke, 0));
-    return constant === null ? null : new Literal(constant, null);
+    return new Construct<Use>(binding(view, value.receiver), move(ordered), view.point(value.complete));
 }
 
 // Check the named write against the proof block for this answer, including a missing write.
@@ -755,7 +748,7 @@ function expression(
         );
     }
     if (is<Construct<Child>>(op)) {
-        return construct(view, op);
+        return construct(view, id, op);
     }
     if (is<Fill>(op)) {
         return new Fill();
@@ -919,6 +912,47 @@ function exitIssue(view: Observations, name: Definition, exits: Departures): Sel
     );
 }
 
+function publishStatements(exits: Departures, locals: List<Binding>): List<Statement> | SelectionIssue {
+    const view: borrow<Observations> = exits.view;
+    const tree = view.code.body.structure();
+    let counting: Counting | null = null;
+    let statements = createList<Statement>();
+    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
+        const key = new StatementRef(tree.owner, i);
+        const row = rowAt(tree.statements, i);
+        const site = siteOf(view.program, row.site.origin);
+        const kind = statement(exits, row.kind);
+        if (
+            (is<Store<Use>>(kind) && kind.place.place === null) ||
+            (is<Update<Use>>(kind) && kind.place.place === null)
+        ) {
+            return new SelectionIssue(null, "Missing selected destination", site, null);
+        }
+        if (
+            is<Traversal<Child, Pause, Point>>(row.kind) &&
+            is<Traversal<Use, Suspension, ItemDelivery>>(kind) &&
+            !matchingSource(view, row.kind, kind.source)
+        ) {
+            return new SelectionIssue(null, "Traversal request has no matching source", site, null);
+        }
+        let counted: CountedLoop | null = null;
+        if (is<Loop<Child>>(row.kind) && row.kind.initial !== null && row.kind.step !== null) {
+            if (counting === null) {
+                counting = new Counting(view.code);
+            }
+            counted = counting.range(view.program, view.code, view.owner, row.kind);
+            if (counted !== null) {
+                const storageOfCounter = rowAt(locals, counted.counter.position);
+                if (storageOfCounter.storage.captured || storageOfCounter.storage.escapes) {
+                    counted = null;
+                }
+            }
+        }
+        appendRow(statements, new Statement(site, move(kind), exits.events(key), exits.entered(key), counted));
+    }
+    return move(statements);
+}
+
 export function publishBody(
     view: Observations,
     ready: ReadyTasks,
@@ -959,42 +993,11 @@ export function publishBody(
     if (plan === null) {
         return new SelectionIssue(null, "Unresolved cleanup continuation in selected body", name.site, null);
     }
-    let counting: Counting | null = null;
-    let statements = createList<Statement>();
-    let expressions = createList<Expression>();
-    for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
-        const key = new StatementRef(tree.owner, i);
-        const row = rowAt(tree.statements, i);
-        const site = siteOf(view.program, row.site.origin);
-        const kind = statement(exits, row.kind);
-        if (
-            (is<Store<Use>>(kind) && kind.place.place === null) ||
-            (is<Update<Use>>(kind) && kind.place.place === null)
-        ) {
-            return new SelectionIssue(null, "Missing selected destination", site, null);
-        }
-        if (
-            is<Traversal<Child, Pause, Point>>(row.kind) &&
-            is<Traversal<Use, Suspension, ItemDelivery>>(kind) &&
-            !matchingSource(view, row.kind, kind.source)
-        ) {
-            return new SelectionIssue(null, "Traversal request has no matching source", site, null);
-        }
-        let counted: CountedLoop | null = null;
-        if (is<Loop<Child>>(row.kind) && row.kind.initial !== null && row.kind.step !== null) {
-            if (counting === null) {
-                counting = new Counting(view.code);
-            }
-            counted = counting.range(view.program, view.code, view.owner, row.kind);
-            if (counted !== null) {
-                const storageOfCounter = rowAt(locals, counted.counter.position);
-                if (storageOfCounter.storage.captured || storageOfCounter.storage.escapes) {
-                    counted = null;
-                }
-            }
-        }
-        appendRow(statements, new Statement(site, move(kind), exits.events(key), exits.entered(key), counted));
+    const statements = publishStatements(exits, locals);
+    if (is<SelectionIssue>(statements)) {
+        return statements;
     }
+    let expressions = createList<Expression>();
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const key = new ExpressionRef(tree.owner, i);
         const row = rowAt(tree.expressions, i);
@@ -1034,13 +1037,8 @@ export function publishBody(
         exits.initial(),
         allOperations,
     );
-    const rows = new SelectedRows(
-        move(statements),
-        move(expressions),
-        move(plan),
-        move(locals),
-        taskLoss(view, fields),
-    );
+    const loss = taskLoss(view, fields);
+    const rows = new SelectedRows(move(statements), move(expressions), move(plan), move(locals), loss);
     const declared = signature(view, id, move(homes), storage);
     return new SelectedBody(identity, move(execution), move(name), move(declared), move(rows));
 }
