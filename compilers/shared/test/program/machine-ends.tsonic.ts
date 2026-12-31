@@ -10,6 +10,7 @@ import {
 import { Child } from "../../src/core/bodies/links.js";
 import { CallPoints, Call as Invocation } from "../../src/core/bodies/expressions.js";
 import { Evaluate, Sequence } from "../../src/core/bodies/statements.js";
+import { zeros } from "../../src/base/identity/uint32-vector.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Table } from "../../src/base/identity/table.js";
@@ -128,7 +129,15 @@ function hook(stamps: mut<BodyStamps>, rows: mut<ProgramRows>, signature: CallSi
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("tick", true, effects, null, move(inputs));
-    rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
+    rows.externals.append(
+        new External(
+            source,
+            new Overload(null, 0, null, zeros(signature.inputs.count + 1)),
+            application,
+            signature,
+            move(rules),
+        ),
+    );
     operation(stamps, rows, signature, new Id<ExternalKey>(0), "close");
     rows.addCleanup(new Cleanup(item, new Id<InstanceKey>(1), new Run<CleanupPart, ProgramPool>(0, 0)));
     rows.addEvidence(item, false, false);

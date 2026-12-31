@@ -3,6 +3,7 @@ import { TicketTree, record } from "./ticket/tree.tsonic.js";
 import { validateBody } from "../../../src/verify/checks/coverage.js";
 import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
 import { Arena } from "../../../src/base/identity/arena.js";
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
@@ -133,7 +134,15 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     );
     const application = new Application(null, new Run<TypeRow, ProgramPool>(0, 0));
     const source = new Definition(site(18), new Id<ModuleKey>(0), "endTicket");
-    rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
+    rows.externals.append(
+        new External(
+            source,
+            new Overload(null, 0, null, zeros(signature.inputs.count + 1)),
+            application,
+            signature,
+            move(rules),
+        ),
+    );
     return sequence;
 }
 
