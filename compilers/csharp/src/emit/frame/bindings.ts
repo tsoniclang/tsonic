@@ -364,7 +364,7 @@ export function mode(content: PassingMode, interior: boolean): string {
     return content.mutable() || interior ? "ref " : "in ";
 }
 
-export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
+export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: SelectedBody): void {
     row.executor = layout.shapes.selected.facts.needsExecutor(row.method) ? layout.executor : "";
     const receiver = row.receiver;
     if (receiver === null) {
@@ -397,8 +397,21 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
         type.view ||
         type.block ||
         type.indirect ||
-        type.union ||
-        !layout.members.insert(key);
+        type.union;
+    if (row.explicitReceiver) {
+        return;
+    }
+    const prior = layout.members.get(key);
+    const owner = body.definition.owner;
+    if (prior === null) {
+        layout.members.set(key, row.method);
+    } else if (row.constructs && owner !== null && layout.shapes.table.products.containsKey(owner.position)) {
+        // Product selection proves a single body. Equal closed CLR
+        // arguments can erase distinct source types to the same owner.
+        row.representative = prior;
+    } else {
+        row.explicitReceiver = true;
+    }
 }
 
 // CLR signatures do not include the return type, readonly receiver or

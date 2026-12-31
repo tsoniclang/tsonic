@@ -43,7 +43,7 @@ export class Layout {
     executor: string;
     locations: Map<string, Set<uint32>>;
     detached: Set<uint32>;
-    members: Set<string>;
+    members: Map<string, uint32>;
     symbols: Set<string>;
     named: Set<uint32>;
     environments: Routine[];
@@ -81,7 +81,7 @@ export class Layout {
         this.executor = "";
         this.locations = new Map<string, Set<uint32>>();
         this.detached = new Set<uint32>();
-        this.members = new Set<string>();
+        this.members = new Map<string, uint32>();
         this.symbols = new Set<string>();
         this.named = new Set<uint32>();
         this.environments = [];

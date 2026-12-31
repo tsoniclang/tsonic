@@ -95,6 +95,10 @@ export class Symbols {
         let containers = new Map<uint32, string>();
         const repeated = methodContainers(tree, this.modules, containers);
         for (const row of tree.methods) {
+            const receiverSlot = row.receiver;
+            if (row.constructs && !row.explicitReceiver && receiverSlot !== null) {
+                constructors.set(row.method, row.variables[receiverSlot].type.keyword);
+            }
             if (row.representative !== row.method) {
                 continue;
             }
@@ -114,10 +118,7 @@ export class Symbols {
             }
             const receiver = row.receiver;
             if (receiver !== null && !row.explicitReceiver) {
-                const owner = row.variables[receiver].type.keyword;
-                if (row.constructs) {
-                    constructors.set(row.method, owner);
-                } else {
+                if (!row.constructs) {
                     members.insert(row.method);
                 }
                 names.set(row.method, row.authored);

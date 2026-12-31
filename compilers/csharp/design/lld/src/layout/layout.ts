@@ -30,7 +30,8 @@ export class Layout {
      */
     locations: Map<string, Set<uint32>>;
     detached: Set<uint32>;
-    members: Set<string>;
+    /** [lld] First declared method at each closed CLR member signature. */
+    members: Map<string, uint32>;
     symbols: Set<string>;
     named: Set<uint32>;
     /** [lld] Release routines for closure environments, produced with their signatures and moved once into the module. */

@@ -5,6 +5,7 @@ import type { Selection } from "@program/targets/control/select";
 import type { Tree } from "../tree/tree.js";
 
 /** [lld] Refine shared Definitions once by CLR representation. Use the selected binder origins for declaration slots and calls. Map every member to its final representative before name allocation. Distinguish values, mutable or readonly ref returns, retained loans and selected taking reads before sharing. Inspect only nominal and array arguments. Bind nested applications and their native item policies by open position. Give projected temporaries their selected expression origins. Preserve concrete singleton storage and all selected checks. */
+/** [lld] Keep every admitted constructor out of free routine refinement, even when a sibling must remain closed. */
 /** [lld] An explicit receiver factory has no enclosing product parameters. Open the slots of member constructors only. */
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     design();

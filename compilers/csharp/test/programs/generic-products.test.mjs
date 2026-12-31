@@ -239,3 +239,24 @@ export function main(): void {
     if (a.value !== 17 || b.value !== 42) throw new Error("constructor return");
 }`);
 });
+
+test("one generic constructor serves different source arguments with identical CLR storage", () => {
+    const code = run(`type Left = { count: int32 };
+type Right = { ready: boolean };
+type Choice = Left | Right;
+class Rows<E> {
+    data: E[];
+    constructor() { this.data = []; }
+}
+function empty<E>(): Rows<E> { return new Rows<E>(); }
+export function main(): void {
+    const first = empty<Choice>();
+    const second = empty<Choice | null>();
+    const third = empty<boolean>();
+    if (first.data.len() !== 0 || second.data.len() !== 0 || third.data.len() !== 0) throw new Error("rows");
+}`);
+    assert.equal(code.match(/internal Rows\(\)/g)?.length, 1);
+    assert.equal(code.match(/internal static Rows<[^>]+> Empty\b/g)?.length, 1);
+    assert.match(code, /return new Rows<T, TItems>\(\);/);
+    assert.doesNotMatch(code, /static Rows<[^\n]+> Constructor/);
+});

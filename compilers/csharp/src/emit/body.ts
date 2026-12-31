@@ -88,7 +88,7 @@ export function writeBody(
     if (issue !== null) {
         return issue;
     }
-    reserveMember(layout, routine);
+    reserveMember(layout, routine, body);
     const attributeIssue = methodAttributes(program, options, layout, routine);
     if (attributeIssue !== null) {
         return attributeIssue;

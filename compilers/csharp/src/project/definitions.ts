@@ -445,6 +445,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         const number = row.method;
         if (
             number >= program.instances() ||
+            !row.constructorName.isEmpty() ||
             !candidates.contains(definitions.groups.routine(new Id<InstanceKey>(number)).position)
         ) {
             continue;

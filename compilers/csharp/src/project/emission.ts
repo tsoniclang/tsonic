@@ -692,19 +692,19 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             symbols.imports[id].aliases.set(key, local);
             symbols.imports[id].visible.insert(identifierKey(local));
         }
-        if (symbols.runtime) {
-            let hidden = false;
-            for (const name of symbols.imports[id].referencedSupport) {
-                if (taken.contains(name)) {
-                    hidden = true;
-                    break;
-                }
-            }
-            if (hidden) {
-                const alias = distinct("Runtime", taken);
-                symbols.imports[id].runtimeAlias = alias;
-                symbols.imports[id].visible.insert(alias);
-            }
+        if (symbols.runtime && hidesSupport(symbols, id, taken)) {
+            const alias = distinct("Runtime", taken);
+            symbols.imports[id].runtimeAlias = alias;
+            symbols.imports[id].visible.insert(alias);
         }
     }
+}
+
+function hidesSupport(symbols: Symbols, id: uint32, taken: Set<string>): boolean {
+    for (const name of symbols.imports[id].referencedSupport) {
+        if (taken.contains(name)) {
+            return true;
+        }
+    }
+    return false;
 }

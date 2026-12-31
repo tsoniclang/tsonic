@@ -771,3 +771,15 @@ initializer, mark a home live in shared, or change the saved value of
 a return. End the group in the selected reverse order in one finally.
 Do not group across a residual entry, an observed or failing end, a
 borrowed place, a capture, an address, or another lexical scope.
+
+### Constructor selection and native signature collisions
+
+Member selection proves a single constructor body for each admitted
+generic product family. A second application with the same closed CLR
+owner and erased constructor signature refers to that same member.
+Keep its constructed type at the call site. Emit the body once. Preserve
+a separate receiver factory where the member cannot be represented,
+including a collision outside that proved family. Such a factory has
+no enclosing type parameters. Refine its routine key independently.
+An admitted product constructor already uses the product's type and
+item parameters and does not enter free routine specialization.
