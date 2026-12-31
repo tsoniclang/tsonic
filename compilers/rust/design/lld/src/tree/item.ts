@@ -300,7 +300,7 @@ export class Arrow implements ImplicitlyCopyable {
 
     readonly form: ArrowForm;
     readonly suppliers: Run<Supplier>;
-    /** [lld] The first input is the group of a scope, and what the closures capture lives at least as long as its jobs. */
+    /** [lld] The first input is the group of a scope, and the captured loans of the closures outlive its region. */
     scoped: boolean;
     constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm, suppliers: Run<Supplier>) {
         design();
