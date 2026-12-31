@@ -49,3 +49,46 @@ test("only a source declaration or a source write can own its corresponding Rust
     files[0].authored.push(files[0].authored[0]);
     assert.equal(classify("unused_variables", 3), null);
 });
+
+test("an unused item warning needs an authored declaration for every primary span", () => {
+    const folder = resolve("fields");
+    const path = "payment.rs";
+    const authored = ["value", "status"].map((word, i) => ({
+        item: true,
+        declaration: true,
+        write: false,
+        line: i + 1,
+        word,
+    }));
+    const spans = authored.map(({ word, line }) => ({
+        is_primary: true,
+        file_name: resolve(folder, path),
+        line_start: line,
+        line_end: line,
+        column_start: 5,
+        column_end: 5 + word.length,
+        text: [{ text: "    " + word + ": u32," }],
+        expansion: null,
+    }));
+    const classify = (sites, locations = spans) =>
+        sourceWarning(
+            {
+                level: "warning",
+                code: { code: "dead_code" },
+                message: "fields are never read",
+                spans: locations,
+            },
+            folder,
+            [{ path, authored: sites }],
+        );
+    assert.deepEqual(
+        classify(authored).sites.map(site => site.word),
+        ["value", "status"],
+    );
+    assert.equal(classify(authored.slice(0, 1)), null);
+    assert.equal(classify([...authored, authored[0]]), null);
+    assert.equal(classify(authored.map(site => ({ ...site, item: false }))), null);
+    assert.equal(classify(authored, [{ ...spans[0], column_start: 6 }]), null);
+    assert.equal(classify(authored, [{ ...spans[0], expansion: { macro_decl_name: "generated!" } }]), null);
+    assert.equal(classify(authored, []), null);
+});

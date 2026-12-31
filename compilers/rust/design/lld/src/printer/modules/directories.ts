@@ -1,4 +1,5 @@
 /** [lld]
+ * A module declaration does not authorize all deprecated references inside its body.
  * Owns: Rust directory declarations for the modules selected in one crate.
  * An approved sibling imports the crate declaration under its planned name.
  * Excludes: Identifier allocation and physical file naming.

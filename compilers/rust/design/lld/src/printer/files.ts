@@ -1,4 +1,5 @@
 /** [lld]
+ * An authored type, field or value has a declaration record at its final spelling and line. Generated declarations have no such record.
  * Owns: A generated file.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
@@ -22,7 +23,8 @@ export class Authored {
     readonly word: string;
     readonly declaration: boolean;
     readonly write: boolean;
-    constructor(line: uint32, word: string, declaration: boolean, write: boolean) {
+    readonly item: boolean;
+    constructor(line: uint32, word: string, declaration: boolean, write: boolean, item: boolean) {
         design();
     }
 }

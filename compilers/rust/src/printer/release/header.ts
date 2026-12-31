@@ -93,10 +93,12 @@ export class StepOwner implements ImplicitlyCopyable {
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;
-    constructor(name: string, lifetimes: uint32, tied: boolean) {
+    readonly changes: boolean;
+    constructor(name: string, lifetimes: uint32, tied: boolean, changes: boolean) {
         this.name = name;
         this.lifetimes = lifetimes;
         this.tied = tied;
+        this.changes = changes;
     }
 }
 
@@ -131,7 +133,7 @@ export function header(
     }
     out.text("> for ");
     out.text(owner.tied ? concat(owner.name, lifetimeArguments(owner.lifetimes, "'a")) : name);
-    out.text(" { fn step(#[allow(unused_mut)] mut self, ");
+    out.text(owner.changes ? " { fn step(mut self, " : " { fn step(self, ");
     out.beginSteps(queue, executor);
     out.depth += 1;
     out.line();
@@ -168,6 +170,12 @@ export function tied(tree: Tree, name: string): boolean {
 }
 
 /** All Step implementations use the lifetime of the same work queue, including callable values. */
-export function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
-    return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)));
+export function stepOwner(
+    tree: Tree,
+    name: string,
+    lifetimes: uint32,
+    group: uint32 | null,
+    changes: boolean,
+): StepOwner {
+    return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)), changes);
 }

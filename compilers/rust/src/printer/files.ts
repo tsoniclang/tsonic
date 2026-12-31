@@ -7,11 +7,13 @@ export class Authored {
     readonly word: string;
     readonly declaration: boolean;
     readonly write: boolean;
-    constructor(line: uint32, word: string, declaration: boolean, write: boolean) {
+    readonly item: boolean;
+    constructor(line: uint32, word: string, declaration: boolean, write: boolean, item: boolean) {
         this.line = line;
         this.word = word;
         this.declaration = declaration;
         this.write = write;
+        this.item = item;
     }
 }
 

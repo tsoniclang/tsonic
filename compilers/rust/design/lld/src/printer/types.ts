@@ -1,5 +1,6 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * Callable definitions and their cases use the normal lints. Preserve the selected representation of each supported call.
  * One argument list begins with the lifetimes attached to the occurrence, followed by its applied types. Retain elision at inferred uses.
  * Join an unqualified shared reference directly to the referred type. A lifetime or mutability qualifier needs a separator.
  * The parameter preceding a local rebinding is immutable. The local takes the writes.

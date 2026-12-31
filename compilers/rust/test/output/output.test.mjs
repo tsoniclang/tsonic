@@ -900,3 +900,21 @@ test("wrapped conditions preserve short circuits, precedence and the next source
     }`,
     );
 });
+
+test("only authored declarations receive the project dead code policy", async () => {
+    const { project, diagnostic } = emit(`
+        type Invoice = { number:int32, retained:int32 };
+        export function read(number:int32):int32 {
+            const invoice: Invoice = { number, retained:17 };
+            return invoice.number;
+        }`);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(f => f.text).join("\n");
+    assert.equal(text.match(/#!\[allow\(dead_code\)\]/g)?.length, 1);
+    assert.doesNotMatch(text, /#\[allow\((dead_code|unused_mut|unused_imports|deprecated)\)\]/);
+    const file = project.files.find(f => f.path === "app/main.rs");
+    const field = file.authored.find(site => site.item && site.word === "retained");
+    assert.match(file.text.split("\n")[field.line - 1], /retained: i32/);
+    const { runClient } = await import("../support/build.mjs");
+    runClient(project, "fn main() { assert_eq!(library::read(7),7); }");
+});

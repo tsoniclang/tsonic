@@ -1,5 +1,6 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * Record an authored item separately from locals and writes. Origins participate in measured source positions even inside a nested pattern.
  * Measure all keys of one match arm together. A new line starts at its alternative bar.
  * Share the unclosed lifetime prefix of type and implementation declarations with the spelling of complete lifetime lists.
  * Owns: Names of bindings, lifetimes, global values and variant patterns.
@@ -54,6 +55,11 @@ export function openVariant(out: mut<Writer>, tag: VariantPath): void {
 
 /** [lld] Close the tag and its optional constructor around one payload. */
 export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
+    design();
+}
+
+/** [lld] Attach an authored item declaration to its emitted name and final line. */
+export function declarationSite(out: mut<Writer>, word: string): void {
     design();
 }
 

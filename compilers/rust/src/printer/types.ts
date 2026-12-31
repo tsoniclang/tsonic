@@ -493,7 +493,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
     const count = row.suppliers.count + (row.afterCases - row.firstCase);
-    const step = stepOwner(tree, row.name, row.form.borrowed ? 1 : 0, row.form.group);
+    const step = stepOwner(tree, row.name, row.form.borrowed ? 1 : 0, row.form.group, false);
     if (row.form.recursive) {
         header(out, step, true, executor, row.form.group);
         if (endsArm(tree, row)) {
@@ -578,7 +578,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.borrowed) {
         out.text("<'env>");
     }
-    out.text(concat(" { #[allow(dead_code)] Plain(", concat(quantifier(row.result), "fn(")));
+    out.text(concat(" { Plain(", concat(quantifier(row.result), "fn(")));
     signature(out, tree, row);
     out.text(")");
     const bounds = concat(row.form.sent ? " + Send" : "", row.form.sync ? " + Sync" : "");
@@ -599,7 +599,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     }
     if (stored) {
         // A value that is stored and never called has no reader.
-        out.text(callable ? ", Stored(Box<dyn " : ", #[allow(dead_code)] Stored(Box<dyn ");
+        out.text(", Stored(Box<dyn ");
         out.text(quantifier(row.result));
         out.text(row.form.consumes ? "FnOnce(" : "Fn(");
         signature(out, tree, row);
@@ -644,13 +644,9 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.line();
     }
     if (callable) {
-        if (row.firstCase < row.afterCases) {
-            out.text("#[allow(dead_code)] ");
-        }
         storedCall(out, tree, row, stored);
         if (row.form.exclusive && !row.form.consumes) {
             out.line();
-            out.text("#[allow(dead_code)] ");
             readCall(out, tree, row, stored);
         }
     }

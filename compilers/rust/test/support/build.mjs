@@ -101,9 +101,20 @@ export function build(folder, release, name = "application") {
     return join(target(folder), release ? "release" : "debug", name);
 }
 
+// Check the authored declarations through the project policy. Generated
+// support and all other diagnostics remain the responsibility of the writer.
+function buildWithWarnings(folder, args) {
+    const encoded = process.env.CARGO_ENCODED_RUSTFLAGS;
+    const env =
+        encoded === undefined
+            ? { RUSTFLAGS: ((process.env.RUSTFLAGS ?? "") + " --force-warn=dead_code").trim() }
+            : { CARGO_ENCODED_RUSTFLAGS: [encoded, "--force-warn=dead_code"].filter(Boolean).join("\x1f") };
+    return execute(folder, "cargo", args, env);
+}
+
 // Builds a program of the author. Rust reports a write that the program itself never reads, and the writer keeps it.
 export function buildAuthored(folder, files) {
-    const built = execute(folder, "cargo", ["build", "--quiet", "--offline", "--message-format=json"]);
+    const built = buildWithWarnings(folder, ["build", "--quiet", "--offline", "--message-format=json"]);
     const messages = built.stdout
         .split("\n")
         .filter(Boolean)
@@ -118,14 +129,39 @@ export function buildAuthored(folder, files) {
     return join(target(folder), "debug", "application");
 }
 
+// One diagnostic can name several unread fields. Require all its spans to
+// point at recorded item declarations, including the actual spelling in each span.
+function unusedItems(primary, folder, files) {
+    if (primary.length === 0) return null;
+    const sites = [];
+    for (const span of primary) {
+        if (span.expansion || span.text?.length !== 1 || span.line_start !== span.line_end) return null;
+        const word = Array.from(span.text[0].text)
+            .slice(span.column_start - 1, span.column_end - 1)
+            .join("");
+        const file = files.find(file => resolve(folder, file.path) === resolve(span.file_name));
+        const matches = file?.authored?.filter(
+            row => row.item && row.declaration && row.line === span.line_start && row.word === word,
+        );
+        if (matches?.length !== 1) return null;
+        sites.push({ file: file.path, line: span.line_start, column: span.column_start, word });
+    }
+    return { code: "dead_code", sites };
+}
+
 // A generated write to an authored local is still a compiler diagnostic.
 // Use only the primary span and the writer's record of this exact operation.
 export function sourceWarning(message, folder, files) {
     const code = message.code?.code;
-    if (message.level !== "warning" || !files || !["unused_variables", "unused_assignments"].includes(code)) {
+    if (
+        message.level !== "warning" ||
+        !files ||
+        !["dead_code", "unused_variables", "unused_assignments"].includes(code)
+    ) {
         return null;
     }
     const primary = message.spans.filter(span => span.is_primary);
+    if (code === "dead_code") return unusedItems(primary, folder, files);
     // rustc reports the parameter of an async function inside its own desugaring. A macro is another matter.
     const expanded = primary[0]?.expansion?.macro_decl_name;
     if (primary.length !== 1 || (expanded !== undefined && !expanded.startsWith("desugaring of "))) {
@@ -139,6 +175,7 @@ export function sourceWarning(message, folder, files) {
     }
     const sites = file.authored?.filter(
         row =>
+            !row.item &&
             row.line === span.line_start &&
             (row.word === word || row.word === "r#" + word) &&
             (code === "unused_variables" ? row.declaration : row.write),
@@ -153,7 +190,7 @@ export function sourceWarning(message, folder, files) {
 // failure of Cargo, the runtime or the driver must fail the whole build.
 export function buildCalls(folder, release, checkOnly, sources = new Map(), name = "calls") {
     const profile = release ? ["--release"] : [];
-    const built = execute(folder, "cargo", [
+    const built = buildWithWarnings(folder, [
         checkOnly ? "check" : "build",
         "--keep-going",
         "--quiet",
@@ -255,7 +292,9 @@ ${dependency}
             "unused_variables",
             variables,
             "unused_assignments",
-            warnings.length - variables,
+            warnings.filter(warning => warning.code === "unused_assignments").length,
+            "dead_code",
+            warnings.filter(warning => warning.code === "dead_code").length,
         );
     }
     const result = execute(dir, built.executable, []);

@@ -8,7 +8,7 @@ import { Error, is, move, type mut, type owned, type uint32 } from "@platform/co
 import { arrowType, generics, inputType, printType, published, renderType } from "../types.js";
 import { queues } from "../release/work.js";
 import { driverModule } from "../driver.js";
-import { binding } from "../names.js";
+import { binding, declarationSite } from "../names.js";
 import { TextIndex } from "@base/text/text-index";
 import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
@@ -98,7 +98,7 @@ export class Draft {
         for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
             const row = rowAt(this.authored, i);
             const line = row.line + output.lines + rowAt(output.offsets, i);
-            const shifted = new Authored(line, row.word, row.declaration, row.write);
+            const shifted = new Authored(line, row.word, row.declaration, row.write, row.item);
             replaceRow(this.authored, i, move(shifted));
         }
         const emptyVariants = createList<RustVariant>();
@@ -186,6 +186,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     }
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
+    } else if (prefix === "tsonic_types::") {
+        out.text("#![warn(dead_code)]");
+        out.line();
     }
     let draft = new Draft(concat("crate::", prefix), path, out.finish());
     out.parts = new Parts();
@@ -298,6 +301,8 @@ export function printThreads(tree: Tree, path: string, scopes: ImportNames): Rus
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
+    out.text("#![warn(dead_code)]");
+    out.line();
     let any = false;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
@@ -326,11 +331,6 @@ function boundary(out: mut<Writer>, tree: Tree, native: boolean, routines: Routi
     out.text(" {");
     out.depth += 1;
     out.line();
-    if (native) {
-        // A link can name a root provider or an absolute path.
-        out.text("#[allow(unused_imports)] use super::*;");
-        out.line();
-    }
     routines.write(out, tree, index, row);
     out.depth -= 1;
     out.line();
@@ -345,7 +345,7 @@ function boundary(out: mut<Writer>, tree: Tree, native: boolean, routines: Routi
 }
 
 function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
-    out.text("#[allow(dead_code)] pub type ");
+    out.text("pub type ");
     out.text(item.name);
     const lifetime = item.scoped ? "'scope, 'env" : item.lifetime ? "'a" : "";
     if (lifetime !== "") {
@@ -555,9 +555,9 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
-    // A test that the compiler decided can have been the only reader.
-    out.text("#[allow(dead_code)]");
-    out.line();
+    if (!row.local) {
+        declarationSite(out, row.name);
+    }
     out.text(row.constant ? "pub(crate) const " : "pub(crate) static ");
     out.text(row.name);
     out.text(": ");
@@ -618,7 +618,7 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
                     out.text(" = ");
                     printType(out, tree, representation);
                 } else {
-                    out.text("#[allow(deprecated)] pub use ");
+                    out.text("pub use ");
                     out.text(row.target);
                     out.text(" as ");
                     out.text(name);
@@ -708,6 +708,8 @@ function unicodeExports(tree: Tree, types: Tree): boolean {
 }
 
 function prelude(out: mut<Writer>, tree: Tree, types: Tree): void {
+    out.text("#![allow(dead_code)]");
+    out.line();
     out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
     out.line();
     // rustc ignores this lint on individual items. Keep authored names

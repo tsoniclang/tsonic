@@ -219,7 +219,7 @@ export function runRows(rows, start) {
 export function groups(rows, compile, failures = null) {
     const results = new Array(rows.length);
     const found = failures ?? [];
-    const authored = { unused_variables: new Set(), unused_assignments: new Set() };
+    const authored = { dead_code: new Set(), unused_variables: new Set(), unused_assignments: new Set() };
     for (let start = 0; start < rows.length; start += 32) {
         let pending = rows.slice(start, start + 32).map((row, i) => ({ row, index: start + i }));
         while (pending.length) {
@@ -247,13 +247,15 @@ export function groups(rows, compile, failures = null) {
             pending = pending.filter((_, i) => !rejected.has(i));
         }
     }
-    if (authored.unused_variables.size || authored.unused_assignments.size) {
+    if (authored.dead_code.size || authored.unused_variables.size || authored.unused_assignments.size) {
         console.info(
             "Rust source warnings",
             "unused_variables",
             authored.unused_variables.size,
             "unused_assignments",
             authored.unused_assignments.size,
+            "dead_code",
+            authored.dead_code.size,
         );
     }
     if (failures === null) {

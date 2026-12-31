@@ -91,10 +91,6 @@ function declare(out: mut<Writer>, rows: List<Branch>, parent: uint32, root: boo
             continue;
         }
         const leaf = branch.children.count() === 0;
-        if (leaf) {
-            out.text("#[allow(deprecated)]");
-            out.line();
-        }
         if (leaf || branch.name !== branch.path) {
             out.text("#[path = ");
             quote(out, branch.path);

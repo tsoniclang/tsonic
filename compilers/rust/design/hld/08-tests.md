@@ -196,7 +196,7 @@ starts another. Call a Rust export without a selected executor.
 - Keep leak checks enabled for every interpreted group.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
-- **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.
+- **Warnings.** Build the output under the [warning policy](01-output.md#5-printer). Force `dead_code` for the generated test crate, even through the authored module allowance. Accept an unused authored declaration only when every reported primary span identifies its own recorded declaration. Missing, ambiguous and synthetic sites fail the test.
 
 **Runtime tests under Miri**
 

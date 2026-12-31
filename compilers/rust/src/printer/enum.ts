@@ -63,8 +63,6 @@ function enumCopies(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum, c
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     const name = is<LoanEnum>(row) ? row.name : row.name;
-    out.text("#[allow(dead_code)]");
-    out.line();
     const parameters = is<LoanEnum>(row) ? row.parameters : row.parameters;
     const copies = is<LoanEnum>(row) || row.copies.allowed;
     const bits = is<LoanEnum>(row) || row.copies.bits;

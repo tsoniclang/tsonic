@@ -136,13 +136,18 @@ export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
     out.text(tag.optional ? "))" : ")");
 }
 
+export function declarationSite(out: mut<Writer>, word: string): void {
+    out.parts.mark();
+    appendRow(out.authored, new Authored(out.lineNumber, word, true, false, true));
+}
+
 export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaration: boolean, write: boolean): void {
     const local = tree.localName(id);
     if (local === null || !local.authored || tree.receiver(id) || tree.bindings.at(id).capture !== null) {
         return;
     }
     out.parts.mark();
-    let site = new Authored(out.lineNumber, local.word, declaration, write);
+    let site = new Authored(out.lineNumber, local.word, declaration, write, false);
     appendRow(out.authored, move(site));
 }
 

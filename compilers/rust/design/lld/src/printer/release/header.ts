@@ -1,4 +1,5 @@
 /** [lld]
+ * Only a structure whose selected cleanup changes it receives mut self in the step implementation.
  * When the owner is a generic application print the selected release binders after impl. The argument list beside the owner has no bounds.
  * Owns: Shared release signatures, calls and executor arguments.
  * Excludes: Choosing ownership, control flow or evaluation order.
@@ -49,7 +50,8 @@ export class StepOwner implements ImplicitlyCopyable {
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;
-    constructor(name: string, lifetimes: uint32, tied: boolean) {
+    readonly changes: boolean;
+    constructor(name: string, lifetimes: uint32, tied: boolean, changes: boolean) {
         design();
     }
 }
@@ -76,6 +78,12 @@ export function tied(tree: Tree, name: string): boolean {
 }
 
 /** All Step implementations use the lifetime of the same work queue, including callable values. */
-export function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
+export function stepOwner(
+    tree: Tree,
+    name: string,
+    lifetimes: uint32,
+    group: uint32 | null,
+    changes: boolean,
+): StepOwner {
     design();
 }

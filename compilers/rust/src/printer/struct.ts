@@ -25,7 +25,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
-import { lifetimePrefix, lifetimeArguments } from "./names.js";
+import { declarationSite, lifetimePrefix, lifetimeArguments } from "./names.js";
 import {
     argumentsOf,
     closeCall,
@@ -85,9 +85,9 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
-    // A program can name a class without making a value of it, and can keep a field that nothing reads.
-    out.text("#[allow(dead_code)]");
-    out.line();
+    if (row.form.words !== null) {
+        declarationSite(out, row.name);
+    }
     out.text("pub struct ");
     out.text(row.name);
     out.text(typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, null), true));
@@ -138,6 +138,9 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         const wrapper = field === null ? null : field.wrapper;
         attributes(out, tree, row.attributes, logical);
         const word = fieldWord(tree, row, logical);
+        if (row.form.words !== null) {
+            declarationSite(out, word);
+        }
         out.text("pub(crate) ");
         out.text(word);
         out.text(": ");
@@ -565,7 +568,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait, end: TraitEnd): void {
     }
     const name = concat("Box<dyn ", concat(row.name, row.lifetime ? " + '_>" : ">"));
     if (end.walk) {
-        header(out, new StepOwner(name, 0, false), end.fails, executor, end.group);
+        header(out, new StepOwner(name, 0, false, false), end.fails, executor, end.group);
         out.text(row.name);
         out.text("::end(self, ");
         out.steps();

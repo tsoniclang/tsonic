@@ -1,5 +1,6 @@
 import type { Module, StaticValue } from "../../tree/item.js";
 /** [lld]
+ * Put the authored dead code allowance only at the common root. Retain normal lints on separate support. Native adapters refer to links directly. Record declaration sites before measuring imports and breaks.
  * Owns: The use lines and the order of the items.
  * One inline module per directory. Reference each physical file from its
  * enclosing directory, with crate visibility across sibling directories.
