@@ -43,7 +43,16 @@ import { runtimeCall2, newObject } from "../adapters/apply.js";
 import { deviceLoan, deviceRead } from "../adapters/checks.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
 import { complete } from "../cleanup/entries.js";
-import { callInput, prepareCall, handoff, formalInput, directCaptures, separateElements, deviceText } from "./calls.js";
+import {
+    callInput,
+    prepareCall,
+    handoff,
+    argumentValue,
+    beforeHandoff,
+    directCaptures,
+    separateElements,
+    deviceText,
+} from "./calls.js";
 import {
     installLeading,
     listOperand,
@@ -238,7 +247,8 @@ function writeExpressionForm(
         return writeInterpolate(reading, frame, id, node);
     }
     if (is<FunctionValue<Use>>(node)) {
-        return writeFunctionValue(reading, frame, id, node);
+        const values = captureValues(reading, frame, node);
+        return functionValue(reading, frame, id, values);
     }
     if (is<Call<Use, Invocation>>(node)) {
         return writeCall(reading, frame, id, node, use);
@@ -699,16 +709,6 @@ export function captureValues(reading: Reading, frame: mut<Frame>, node: Functio
     return move(values);
 }
 
-function writeFunctionValue(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: FunctionValue<Use>,
-): ExpressionId | null {
-    const values = captureValues(reading, frame, node);
-    return functionValue(reading, frame, id, values);
-}
-
 function writeCall(
     reading: Reading,
     frame: mut<Frame>,
@@ -732,17 +732,11 @@ function writeCall(
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
         const input = rowAt(node.inputs, i);
         const start = frame.written();
+        const loud = frame.loud;
         const value = required(reading, frame, input);
+        const ready = frame.loud === loud ? value : beforeHandoff(reading, frame, node, i, value);
         beforeParts(reading, frame, start, node, args);
-        const formal = formalInput(reading, node, i);
-        if (formal !== null) {
-            const actual = deliveredType(reading, input);
-            const operand = formal.lent ? readInput(reading, frame, input, value) : value;
-            const delivered = typedInput(frame, actual, formal.type, formal.owned, operand);
-            args.append(actual.same(formal.type) ? callInput(reading, frame, node, input, delivered) : delivered);
-        } else {
-            args.append(callInput(reading, frame, node, input, value));
-        }
+        args.append(argumentValue(reading, frame, node, i, ready));
     }
     if (callee !== null && callable !== null) {
         callable = earlier(reading, frame, preparedAt, callee, callable);

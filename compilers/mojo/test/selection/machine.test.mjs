@@ -406,3 +406,42 @@ test("a temporary move that refills its field keeps the complete record", () => 
     assert.doesNotMatch(entry, /\.unpack\(\)/);
     assert.equal(runOutput(files, "refilled-whole-record"), "");
 });
+
+test("fallible arguments finish before guarded owners leave their homes", () => {
+    runApplication(
+        `
+        import { drop } from "lang:classes";
+        class Ticket {
+            fail: boolean;
+            constructor(fail: boolean) { this.fail = fail; }
+            @drop end(this: mut<Ticket>): void { this.fail = false; }
+        }
+        class Label {
+            text: string;
+            constructor(fail: boolean) {
+                if (fail) throw new Error("label");
+                this.text = "ok";
+            }
+        }
+        class Holder {
+            ticket: Ticket | null;
+            label: Label | null;
+            constructor(ticket: owned<Ticket | null>, label: owned<Label | null>) {
+                this.ticket = move(ticket);
+                this.label = move(label);
+            }
+        }
+        function make(fail: boolean): Holder {
+            return new Holder(null, new Label(fail));
+        }
+        export function main(): void {
+            let caught = false;
+            try { make(true); } catch (e) { caught = true; }
+            if (!caught) throw new Error("failure");
+            const result = make(false);
+            const label: borrow<Label | null> = result.label;
+            if (label === null || label.text !== "ok") throw new Error("missing");
+        }`,
+        "guarded-argument",
+    );
+});

@@ -9,28 +9,34 @@ import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/bodies/expressions";
 import type { ClosureId } from "@core/storage/key";
-import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
+import type { uint32, mut } from "@platform/core";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import type { Expression } from "../../tree/expression.js";
 
-/** [lld] The type and the access that a call wants for one input. */
-export class Formal implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly owned: boolean;
-    readonly lent: boolean;
-    constructor(type: TypeId, access: PassingMode) {
-        design();
-    }
+/** [lld] A later fallible actual with no saved home must finish while any preceding guarded owner still occupies its home. Name the fresh value before the invocation so that a failure cannot abandon an earlier owner on the Mojo evaluation stack. */
+export function beforeHandoff(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    design();
 }
 
-/** [lld] The input at `position` of `Call.inputs`. A CallSignature has its inputs in the program, after the receiver if it is a separate operand. A called value has them in its function type. Null for a machine operation, whose signature is only its result type. */
-export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
+/** [lld] Deliver an actual to the input of the selected signature, accounting for the receiver offset, callable and machine inputs. Adapt a loan before converting its type. */
+export function argumentValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    value: ExpressionId,
+): ExpressionId {
     design();
 }
 

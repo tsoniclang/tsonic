@@ -1,3 +1,4 @@
+/** [lld] Observe the native failure count across each actual. Complete a fallible owned result before taking earlier guarded owners out of their homes. Flush pending earlier observations before the staged result and transfer all the prepared values at handoff. */
 import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Pass a declaration’s evaluated operand to the initial loan decision before ordinary delivery. A null initial value here denotes the reference already bound. Evaluate a directly delivered empty list once and complete its installation. */
 /** [lld] Use the selected receiver binding for the element type of a constructed generic list. */

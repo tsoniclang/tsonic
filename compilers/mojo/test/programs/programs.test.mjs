@@ -316,10 +316,10 @@ builds("a failure between two field moves ends each part in order", [memory], as
         function finish(item: owned<Ticket>): void { print("use"); }
         function between(fail: boolean): void { if (fail) throw new Error("stop"); }
         function send(fail: boolean): void {
-            let pair = new Pair();
-            finish(move(pair.first));
+            const { first, second } = new Pair();
+            finish(move(first));
             between(fail);
-            finish(move(pair.second));
+            finish(move(second));
         }
         export function main(): void {
             try { send(true); } catch (e) { print("caught"); }

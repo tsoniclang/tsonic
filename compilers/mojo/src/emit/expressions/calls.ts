@@ -1,3 +1,6 @@
+import { deliveredType, readInput } from "./places.js";
+import { typedInput } from "../values/union.js";
+import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -31,7 +34,7 @@ import type { Type } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
-export class Formal implements ImplicitlyCopyable {
+class Formal implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly owned: boolean;
     readonly lent: boolean;
@@ -43,7 +46,7 @@ export class Formal implements ImplicitlyCopyable {
 }
 
 // The signature of a machine operation is only its result type. Its target names the type of an input that it stores.
-export function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
+function formalInput(reading: Reading, call: Call<Use, Invocation>, position: uint32): Formal | null {
     const signature = call.target.signature;
     if (is<CallSignature>(signature)) {
         const offset = signature.receiver && call.receiver !== null ? position + 1 : position;
@@ -58,6 +61,53 @@ export function formalInput(reading: Reading, call: Call<Use, Invocation>, posit
     }
     const type = reading.program.types.parameterType(signature, position);
     return new Formal(type, reading.program.types.parameterAccess(signature, position));
+}
+
+function guarded(frame: Frame, input: Use): boolean {
+    const saved = input.save;
+    return input.mode.owned() && saved !== null && frame.kept(saved);
+}
+
+// A guarded take cannot precede a call that could abandon the value before handoff.
+export function beforeHandoff(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    const input = rowAt(call.inputs, position);
+    if (input.save !== null || !input.mode.owned() || followed(frame.link.tree, value)) {
+        return value;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    let pending = receiver !== null && guarded(frame, receiver);
+    for (let i: uint32 = 0; i < position && !pending; i += 1) {
+        pending = guarded(frame, rowAt(call.inputs, i));
+    }
+    if (!pending) {
+        return value;
+    }
+    const prepared = frame.temporary(value, false);
+    return movedOut(frame.link, deliveredType(reading, input), prepared);
+}
+
+export function argumentValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    value: ExpressionId,
+): ExpressionId {
+    const input = rowAt(call.inputs, position);
+    const formal = formalInput(reading, call, position);
+    if (formal === null) {
+        return callInput(reading, frame, call, input, value);
+    }
+    const actual = deliveredType(reading, input);
+    const operand = formal.lent ? readInput(reading, frame, input, value) : value;
+    const delivered = typedInput(frame, actual, formal.type, formal.owned, operand);
+    return actual.same(formal.type) ? callInput(reading, frame, call, input, delivered) : delivered;
 }
 
 // The captures of a direct arrow, which a call lends. A call of a `once` arrow takes them over as its own operand.
