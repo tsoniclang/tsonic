@@ -131,7 +131,6 @@ function bindings(a: Binding, b: Binding): boolean {
         !y.suspended &&
         x.escapes === y.escapes &&
         x.directCallOnly === y.directCallOnly &&
-        x.readOnlyInput === y.readOnlyInput &&
         x.requiresBacking === y.requiresBacking &&
         support(x.support, y.support)
     );

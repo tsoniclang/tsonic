@@ -14,7 +14,7 @@ import type { Body } from "../../../core/bodies/body.js";
 import type { ClosureId, ClosureKey } from "../../../core/storage/key.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
-import { CapturePart, copiedHandle, ImplementationPart } from "../../types/type-contents.js";
+import { CapturePart, copiedHandle, ImplementationPart, type TypeEdge } from "../../types/type-contents.js";
 import type { Context } from "./cycles.js";
 import type { Dispatch } from "./dispatch.js";
 
@@ -41,6 +41,23 @@ function suppliers(program: Program, bodies: BodyList, dispatch: Dispatch): Uint
     return move(result);
 }
 
+export function ownedPart(
+    bodies: BodyList,
+    index: DemandIndex,
+    dispatch: Dispatch,
+    type: TypeId,
+    edge: TypeEdge,
+): boolean {
+    const path = edge.path;
+    if (!edge.owned) {
+        return false;
+    }
+    if (is<CapturePart>(path)) {
+        return dispatch.supplies(bodies.closure(path.closure), type);
+    }
+    return !is<ImplementationPart>(path) || (index.delivery(path.delivery) && index.ownsDelivery(path.delivery));
+}
+
 function parts(context: Context, index: DemandIndex, dispatch: Dispatch, known: mut<Uint32Vector>): Graph {
     const count = context.program.types.count();
     let selected = new Graph(count);
@@ -49,26 +66,16 @@ function parts(context: Context, index: DemandIndex, dispatch: Dispatch, known: 
         for (let e = context.contents.first(type); e !== 0; e = context.contents.next(e)) {
             const edge = context.contents.edge(e);
             const path = edge.path;
-            if (
-                !edge.owned ||
-                (is<CapturePart>(path) && !dispatch.supplies(context.bodies.closure(path.closure), type))
-            ) {
-                continue;
-            }
-            if (is<ImplementationPart>(path)) {
-                if (!index.delivery(path.delivery)) {
-                    continue;
-                }
+            if (is<ImplementationPart>(path) && index.delivery(path.delivery)) {
                 // A loan identifies its supplier but leaves the end with the lender.
                 const node = dispatch.nodes.value(type);
                 if (known.at(node) < internalParts) {
                     known.replace(node, internalParts);
                 }
-                if (!index.ownsDelivery(path.delivery)) {
-                    continue;
-                }
             }
-            selected.connect(edge.type.position, i);
+            if (ownedPart(context.bodies, index, dispatch, type, edge)) {
+                selected.connect(edge.type.position, i);
+            }
         }
     }
     return move(selected);

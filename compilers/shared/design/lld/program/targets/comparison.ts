@@ -14,6 +14,9 @@
  * each substitution. Retain nominal and union layout groups at every depth.
  * A type argument having a release obligation is not an action. Compare the
  * selected cleanup and keep explicit finishing protocols separate.
+ * The read-only input proof grants a shortcut at a direct call of that
+ * selected instance only. It does not change the written callee. Compare
+ * every selected handoff, including a changed operand save, independently.
  * Direct witnesses for the same retained interface requirement may differ.
  * Compare the open contract and substitution at the call occurrence. Keep
  * ordinary direct calls dependent on the callee group and reject dynamic,

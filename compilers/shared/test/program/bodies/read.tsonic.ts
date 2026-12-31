@@ -155,6 +155,35 @@ function representatives(program: Program, groups: Representatives): List<uint32
     return move(result);
 }
 
+export function releaseClasses(
+    assembly: Assembly,
+    selected: Selection,
+    native: uint32 | null,
+    distinct: uint32 | null,
+): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected);
+    let planned = zeros(program.types.count());
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!program.types.open(type) && selected.facts.endWork(type)) {
+            planned.replace(i, 1);
+        }
+    }
+    if (native !== null) {
+        planned.replace(native, 0);
+    }
+    if (distinct !== null) {
+        planned.replace(distinct, 2);
+    }
+    const keys = definitions.releasePaths(planned);
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < keys.count(); i += 1) {
+        appendRow(result, keys.at(i));
+    }
+    return move(result);
+}
+
 export function writtenDefinitions(
     assembly: Assembly,
     selected: Selection,
