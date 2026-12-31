@@ -35,7 +35,7 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
 /** [lld] A whole cell field passes its existing cell to Loan.Of. Preserve ordinary static projections for all other parts. */
 /** [lld] Use ordinaryLoan for an existing borrowed cell, also at the root of a field or index projection. A stable owned field supplies its physical cell directly. */
 /** [lld] Promote an earlier confined projection to its descriptor at the declaration when a nested field must be retained. A projection never captures a CLR ref local or reevaluates an owner. */
-/** [lld] Treat the native block element operation as an indexed place. For a retained use choose its descriptor at the original selection, including a ref declaration later projected to a field. Preserve the block and index operands and their order. */
+/** [lld] Treat the native block element operation as an indexed place. For a retained use choose its descriptor at the original selection, including a ref declaration later projected to a field. Preserve the block and index operands and their order. Pass a uint selector through unchanged and convert only a different width or sign. */
 export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     design();
 }

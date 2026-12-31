@@ -330,9 +330,16 @@ export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     frame.type = outer;
     const index = origin.index;
     if (index !== null) {
-        const owner = origin.loan ? ".Source, (uint)(" : ", (uint)(";
+        const owner = origin.loan ? ".Source, " : ", ";
+        const convert = frame.routine.expressionTypes[index].keyword !== "uint";
+        const start = convert ? owner + "(uint)(" : owner;
+        const end = convert ? "), " : ", ";
         return frame.add(
-            runtimeCall("Loan", [".Index(", owner, "), static (place, at) => ref ", ")"], [origin.value, index, part]),
+            runtimeCall(
+                "Loan",
+                [".Index(", start, end + "static (place, at) => ref ", ")"],
+                [origin.value, index, part],
+            ),
         );
     }
     const form = origin.loan ? "Field(" : "From(";

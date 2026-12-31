@@ -380,12 +380,11 @@ export function main(): void {
 }`,
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    const method = moduleSource(cwd).match(/internal static int sum\(uint index, int stop\)[^]*?^    \}/m)[0];
-    assert.match(method, /Arc(?:_\d+)? [^;]*\bpart\b/);
-    assert.match(method, /part = items\.At\(\w+(?:, "[^"]+")?\)\.clone\(\);/);
-    assert.match(method, /finally \{ part\.release\(\); \}/);
-    assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}/);
-    assert.equal(method.split("Messages.Bounds)").length - 1, 1);
+    const method = moduleSource(cwd).match(/internal static int Sum\(uint index, int stop\)[^]*?^    \}/m)[0];
+    assert.match(method, /ArcInt32 part = items\.At\(\w+(?:, "[^"]+")?\)\.Clone\(\);/);
+    assert.match(method, /finally \{ part\.Release\(\); \}/);
+    assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}|Messages\.Bounds/);
+    assert.equal(method.split("items.At(").length - 1, 1);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,

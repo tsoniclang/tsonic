@@ -24,7 +24,7 @@
     ["runtime/async/Native.cs", 102, "c0df26d1f49178e4796651f2ffe11ee57d6c8d2f80a2c523a918ed6036e8349a", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
     ["runtime/async/Wait.cs", 104, "b5eda35de438726273e2204eefb14cdb226949ff230314cceba996945a07cc8b", "Juno 036 and 037, Ada 028, 31 December 2026. Keep completed tasks directly and allocate an execution on suspension."],
     ["runtime/async/Registration.cs", 65, "7c602386b5a037f6e56a0bc4bb67083feb36d01ec2a7376f6b19d446c94a8253", "Claude and Ada, 29 December 2026, A-2822"],
-    ["runtime/collections/Slice.cs", 120, "07bd064878a897953a4e15f2077ce6ef8e38ef8dfecba866b4a57f4d6bbc9432", "Claude and Ada, 1 January 2027. Checked element references use the live count and preserve the failure site."],
+    ["runtime/collections/Slice.cs", 130, "1a4be8be149bf9e7484321cb42cbcdfe1a005a177161b019417a0177c4d116dd", "Claude and Ada, 1 January 2027. Checked slice and span refs preserve live count, access and fault site."],
     ["runtime/numbers/Number.cs", 91, "8b9b0393ba000ecab868ea95b6c1d642fc1997dc831fa35d0026cf87264b4332", "Noor and Kira, 31 December 2026, Kira 084. Optional fault origins without generated site tables."],
     ["runtime/numbers/Scalar.cs", 15, "a45ccfa43aed13bcdb78f9dbffca534d429382e77121c1c3360ee5c060bc4e28", "Noor and Kira, 31 December 2026, Kira 084. Optional fault origins without generated site tables."],
     ["runtime/storage/Block.cs", 107, "95f3bb728428de75f0ff7592210d22623ac97a0b6b0a242c3abc4ee112e57118", "Claude and Ada, 29 December 2026, A-2817"],

@@ -76,7 +76,7 @@ import { fieldAt } from "../../layout/class.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct } from "../../layout/union.js";
-import { bindUnionLocal, deliverValue, test, widenValue, unionRead } from "../values/union.js";
+import { bindUnionLocal, confinedUnion, deliverValue, test, widenValue, unionRead } from "../values/union.js";
 import { eventAt, nativeAt } from "../frame/events.js";
 import { elementOf, beginAggregate, array, sliceOf } from "../values/array.js";
 import { conversion, binaryNumber, unaryNumber, comparison } from "../values/number.js";
@@ -989,8 +989,11 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
 }
 
 export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, local: BindingRef | null): uint32 {
-    const operand = writeReceiver(frame, source, use, use.mode.mutable(), true);
-    if (local !== null && bindUnionLocal(frame, source, use, operand, local)) {
+    const confined = local !== null && confinedUnion(source, use, local);
+    const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
+    const indexed = confined && is<Projection<Use>>(node) && is<Element<Use>>(node.part);
+    const operand = writeReceiver(frame, source, use, use.mode.mutable(), !indexed);
+    if (confined && local !== null && bindUnionLocal(frame, source, operand, local)) {
         return operand;
     }
     return unionRead(frame, source, use, operand);

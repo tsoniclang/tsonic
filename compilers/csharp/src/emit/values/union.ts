@@ -8,6 +8,7 @@ import {
     type Expression,
     Reference,
     FieldAccess,
+    CheckedElement,
     Literal,
     TextLiteral,
     Syntax,
@@ -125,30 +126,39 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
     return result;
 }
 
-export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, value: uint32, local: BindingRef): boolean {
-    if (use.save === null && use.place !== null && is<Lend>(use.access)) {
-        const binding = source.body.binding(local);
-        const type = frame.routine.expressionTypes[value];
-        const place: borrow<Expression> = frame.routine.expressions[value];
-        if (
-            binding.mode.read() &&
-            !binding.mutable &&
-            !retainedLoan(binding.storage) &&
-            !binding.storage.escapes &&
-            !binding.storage.requiresBacking &&
-            type.union &&
-            type.keyword === armType(source.layout.shapes, binding.type).keyword &&
-            (is<Reference | FieldAccess>(place) ||
-                (is<Syntax>(place) && place.projection && place.children.len() === 2))
-        ) {
-            const slot = frame.homes.local(local);
-            let reference = new Variable(type, "in ", binding.scope.position);
-            reference.name = frame.routine.variables[slot].name;
-            frame.routine.variables[slot] = reference;
-            return true;
-        }
+export function confinedUnion(source: Source, use: Use, local: BindingRef): boolean {
+    const binding = source.body.binding(local);
+    return (
+        use.save === null &&
+        use.place !== null &&
+        is<Lend>(use.access) &&
+        binding.mode.read() &&
+        !binding.mutable &&
+        !retainedLoan(binding.storage) &&
+        !binding.storage.escapes &&
+        !binding.storage.requiresBacking
+    );
+}
+
+export function bindUnionLocal(frame: mut<Frame>, source: Source, value: uint32, local: BindingRef): boolean {
+    const binding = source.body.binding(local);
+    const type = frame.routine.expressionTypes[value];
+    const place: borrow<Expression> = frame.routine.expressions[value];
+    if (
+        !type.union ||
+        type.keyword !== armType(source.layout.shapes, binding.type).keyword ||
+        !(
+            is<Reference | FieldAccess | CheckedElement>(place) ||
+            (is<Syntax>(place) && place.projection && place.children.len() === 2)
+        )
+    ) {
+        return false;
     }
-    return false;
+    const slot = frame.homes.local(local);
+    let reference = new Variable(type, "in ", binding.scope.position);
+    reference.name = frame.routine.variables[slot].name;
+    frame.routine.variables[slot] = reference;
+    return true;
 }
 
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {

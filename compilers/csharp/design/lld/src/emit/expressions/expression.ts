@@ -219,7 +219,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     design();
 }
 
-/** [lld] Evaluate the source use once. At a fixed local declaration of an immediate, addressable read loan in the same union layout, bind a CLR readonly reference. Respect shared storage, escape, capture and suspension facts. Use unionRead for every other destination and preserve any supplied descriptor. */
+/** [lld] Choose a checked element ref only for an indexed source of a confined local. Keep a saved selector for retained loans. Evaluate the source use once. At a fixed local declaration of an immediate, addressable read loan in the same union layout, bind a CLR readonly reference. Respect shared storage, escape, capture and suspension facts. Use unionRead for every other destination and preserve any supplied descriptor. */
 export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, local: BindingRef | null): uint32 {
     design();
 }

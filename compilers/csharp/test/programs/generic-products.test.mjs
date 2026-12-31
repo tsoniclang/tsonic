@@ -407,7 +407,7 @@ export function main(): void {
     catch (error) { if (error.message !== "The index is out of range") throw move(error); }
 }`);
     assert.match(code, /\bvalues\.At\(|\._values\.At\(/);
-    assert.match(code, /items\.At\(i\b/);
+    assert.match(code, /return items\.At\(\w+\b/);
     assert.doesNotMatch(code, /\.At\(\(uint\)/);
 });
 

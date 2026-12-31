@@ -35,8 +35,14 @@ run its hook but never ends a borrowed source.
 On a list block, slice or native span, fuse a required exclusive upper bound and
 its immediate projection as `At(index, site)`. Evaluate the receiver
 and index once, before any later operand can fail or change the place.
-The returned ref identifies the checked element. A read-only span returns a read-only ref. The hot path tests
+The returned ref identifies the checked element. Bind a confined union
+read directly to that ref when its layout is unchanged. Decide confinement
+before evaluating the selector so a retained path still records it.
+A read-only span returns a read-only ref. The hot path tests
 the live count and the out-of-line throw keeps the source site.
+The element projection checks its own live length whether shared names
+that length as a constant, a location or a private measurement. Only
+the private measurement has a completion event to discharge here.
 Use `Element` for an already checked or proven place. A later use of a
 saved path must never repeat a bound. Keep separate checks where the
 bound itself has ordered work, a different length or no element access.

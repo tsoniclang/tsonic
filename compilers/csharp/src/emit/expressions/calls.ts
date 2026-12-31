@@ -584,25 +584,25 @@ export function checkedElement(
         is<Proven>(check.policy) ||
         (!source.layout.test && is<TestOnly>(check.policy)) ||
         check.inclusive ||
-        !is<MeasuredLength>(check.length) ||
         !event.reachable ||
         frame.storedResult ||
         frame.waiting.len() !== 0 ||
         (!type.block && !type.view) ||
-        type.stackOnly ||
         !type.inlineStorage.isEmpty() ||
-        !type.listForm.isEmpty()
+        (!type.view && !type.listForm.isEmpty()) ||
+        !nativeBound(source, event, true)
     ) {
         separateBound(frame, source, event, receiver, index);
         return null;
     }
-    const length = check.length;
-    const measurement = eventAt(source.body, length.at);
-    if (!nativeBound(source, measurement, false) || !nativeBound(source, event, true)) {
-        separateBound(frame, source, event, receiver, index);
-        return null;
+    if (is<MeasuredLength>(check.length)) {
+        const length = check.length;
+        if (!nativeBound(source, eventAt(source.body, length.at), false)) {
+            separateBound(frame, source, event, receiver, index);
+            return null;
+        }
+        completeAt(frame, source, length.at);
     }
-    completeAt(frame, source, length.at);
     nativeAt(frame, source, event, signalFailed);
     frame.requests.runtime.faults = true;
     return frame.value(new CheckedElement(receiver, index), mark(source, event.site));
