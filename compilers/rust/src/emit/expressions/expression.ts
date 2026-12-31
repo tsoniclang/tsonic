@@ -985,11 +985,16 @@ export function prepareCall(
             (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
         const literal = !use.literalLoanEscapes && is<Literal>(page.body.expression(use.expression).kind);
         const waits = laterValue || (holdsOwner && use.place === null && !use.mode.mutable());
-        if (use.save === null && !literal && waits && !directInput(frame, call, values, use, value)) {
-            const input = heldInput(frame, page, use, value);
-            const name = inputHome(frame.tree, input);
-            frame.statement(new Hold(name, input));
-            values.append(frame.tree.read(name));
+        if (use.save === null && !literal && waits) {
+            const direct = directInput(frame, call, values, use, value);
+            const input = direct && !use.mode.mutable() ? value : heldInput(frame, page, use, value);
+            if (direct) {
+                values.append(input);
+            } else {
+                const name = inputHome(frame.tree, input);
+                frame.statement(new Hold(name, input));
+                values.append(frame.tree.read(name));
+            }
         } else {
             values.append(value);
         }

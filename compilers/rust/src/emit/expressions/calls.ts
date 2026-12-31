@@ -90,10 +90,16 @@ export function directInput(
     use: Use,
     value: ExpressionId,
 ): boolean {
-    if (!is<CopyValue | Lend>(use.access) || use.mode.mutable() || use.convert !== null || use.separated !== null) {
+    const stableAddress =
+        is<MoveValue>(use.access) && use.sourceUnchanged && use.mode.read() && is<Address>(frame.tree.expressionAt(value));
+    if ((!stableAddress && !is<CopyValue | Lend>(use.access)) || use.convert !== null || use.separated !== null) {
         return false;
     }
-    const base = directBase(frame, value, false);
+    const changing = use.mode.mutable();
+    if (changing && (!is<Lend>(use.access) || !is<Immediate>(use.activation) || use.place === null)) {
+        return false;
+    }
+    const base = directBase(frame, value, changing);
     if (base === null) {
         return false;
     }

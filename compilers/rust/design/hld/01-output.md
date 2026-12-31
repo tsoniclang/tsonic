@@ -720,11 +720,18 @@ Carry the authored loop label from Loop or Traversal to its head. Resolve a tran
 
 A fixed array with dense ordered parts and a joint installation uses one native array expression. Only an uninterrupted suffix of unannotated part bindings can enter the expression, and only when the parts have no saved owner or independent cleanup. Never move an initializer across a statement or change the order of failure and release. At a proven projection a scalar selector consumed there once may enter its index directly. A checked access retains the saved index for both the guard and the access.
 
-**[Rules 41, 43 and 44](../../../shared/design/hld/output.md#variables-arguments-and-copies).** Place each unsaved argument directly in
+**[Rules 41 and 43–45](../../../shared/design/hld/output.md#variables-arguments-and-copies).** Place each unsaved argument directly in
 the call, as a value or the selected reference. Follow the order of the
 callee, receiver and inputs. A deferred mutable borrow can conflict with a
 later read of that same native place. A literal with no retained loan and
 a direct read of a separate local or its fields need no extra binding.
+This includes the address of a final read when shared proves the source
+unchanged. Apply the same place and overlap test to that address. The
+last use alone does not authorize a loan.
+A direct immediate reborrow of a different local stays in its argument.
+Keep the reborrow itself when the input is a changing reference, so that
+the caller can still use it after the call. Do not defer a simultaneous
+grant or move a check or a separation into the call.
 An immutable static already initialized before the call has a stable address
 and cannot conflict with a changing place. Keep a lazy initialization at its
 selected point, including any failure or suspension.
