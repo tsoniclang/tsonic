@@ -46,6 +46,11 @@ export class Tree {
         design();
     }
 
+    /** [lld] For a loop-local word, test the native strict bound and sole assignment of this name to its wrapped successor. */
+    increments(binding: Id<Binding>, test: Id<Expression>, step: Id<Expression>): boolean {
+        design();
+    }
+
     /** [lld] Record the native value and its reference, repetition and effect properties at construction. */
     addExpression(this: mut<Tree>, expression: Expression): Id<Expression> {
         design();

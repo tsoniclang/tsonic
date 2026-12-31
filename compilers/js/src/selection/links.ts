@@ -1,3 +1,4 @@
+import type { Facts } from "@program/targets/selection/facts";
 import type { SelectedKernels } from "@program/targets/control/select";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
@@ -108,7 +109,7 @@ export class Links {
             appendRow(this.exported, createList<ExportLink>());
         }
         // Count only definitions in the same native scope. Methods have their own prototypes.
-        const facts = request.selection.facts;
+        const facts: borrow<Facts> = request.selection.facts;
         let seen = new ExportedNames();
         let repeated = new ExportedNames();
         for (let position: uint32 = 0; position < program.instances(); position += 1) {

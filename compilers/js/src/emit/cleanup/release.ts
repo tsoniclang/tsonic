@@ -165,7 +165,7 @@ export function releaser(link: mut<Link>, program: Program, layout: Layout, type
 }
 
 export function hookMethod(link: mut<Link>, types: Closed, hook: InstanceId, value: ExpressionId): ExpressionId {
-    const name = types.layout.classes.name(types.program, hook);
+    const name = types.layout.classes.name(hook);
     const callee = member(link.tree, value, name);
     let inputs = new IdList<Expression>();
     if (types.layout.selection.facts.needsExecutor(types.layout.selection.facts.bodies.instance(hook))) {

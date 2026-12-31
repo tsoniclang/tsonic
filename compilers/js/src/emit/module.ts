@@ -104,7 +104,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, number
         const method = new Id<InstanceKey>(cursor - 1);
         const inside = routineSource(program, layout, method.position);
         const body = routineOf(link, program, inside, method);
-        methods.append(link.tree.methods.add(new Method(layout.classes.name(program, method), body)));
+        methods.append(link.tree.methods.add(new Method(layout.classes.name(method), body)));
     }
     const properties = link.tree.properties.run(fields);
     const members = link.tree.methods.run(methods);

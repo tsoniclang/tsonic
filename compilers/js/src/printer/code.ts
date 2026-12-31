@@ -4,7 +4,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Binding, Label } from "../tree/binding.js";
-import type { Block } from "../tree/block.js";
+import { Block } from "../tree/block.js";
 import {
     Anonymous,
     ArrayBuild,
@@ -31,6 +31,9 @@ import {
     accessStrength,
     assignmentStrength,
     coalesceStrength,
+    bitOrStrength,
+    bitAndStrength,
+    shiftStrength,
     sequenceStrength,
     unaryStrength,
     primaryStrength,
@@ -228,6 +231,22 @@ export class Code {
             return this.alternatives(row);
         }
         if (is<Assign>(row)) {
+            const target = this.tree.expressions.at(row.target);
+            const value = this.tree.expressions.at(row.value);
+            if (is<Reference>(target) && is<Binary>(value)) {
+                const level = value.operator.strength;
+                const left = this.tree.expressions.at(value.left);
+                if (
+                    (level >= shiftStrength || (level >= bitOrStrength && level <= bitAndStrength)) &&
+                    is<Reference>(left) &&
+                    left.binding.same(target.binding)
+                ) {
+                    this.out.text(" ");
+                    this.out.text(value.operator.text);
+                    this.out.text("= ");
+                    return this.expression(value.right, assignmentStrength);
+                }
+            }
             this.out.text(" = ");
             this.expression(row.value, assignmentStrength);
         }
@@ -455,7 +474,7 @@ export class Code {
         const mark = this.names.enter();
         this.parameters(routine, false);
         this.out.text(" ");
-        this.block(routine.body);
+        this.body(routine.body);
         this.names.leave(mark);
     }
 
@@ -469,7 +488,7 @@ export class Code {
         this.out.text(" => ");
         const value = this.result(routine.body);
         if (value === null) {
-            this.block(routine.body);
+            this.body(routine.body);
         } else {
             const only = this.tree.identity(routine.body, 0);
             this.fromStatement(only);
@@ -500,6 +519,16 @@ export class Code {
         const start = this.tree.expressions.at(current);
         const ambiguous = is<ObjectBuild>(start) || is<Anonymous>(start);
         this.expression(id, ambiguous ? primaryStrength + 1 : least);
+    }
+
+    private body(this: mut<Code>, block: Block): void {
+        if (block.count !== 0) {
+            const last = this.tree.statement(block, block.count - 1);
+            if (is<Return>(last) && last.value === null) {
+                return this.block(new Block(block.first, block.count - 1));
+            }
+        }
+        this.block(block);
     }
 
     block(this: mut<Code>, block: Block): void {

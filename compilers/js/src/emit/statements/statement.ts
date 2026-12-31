@@ -11,7 +11,8 @@ import {
 import { nativeStep, canFail, checkResults, explicitWork } from "../cleanup/groups.js";
 import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import { activate } from "../cleanup/ends.js";
-import { type ExpressionKind, Read } from "@core/bodies/expressions";
+import { domainInt32, domainUInt32, NumericDomain } from "@names/declarations/standard";
+import { Compare, type ExpressionKind, Read } from "@core/bodies/expressions";
 import { AsyncSequence, type Invocation, Task } from "@program/targets/control/bodies";
 import type { Types } from "@types/formation/formation";
 import { copied, same } from "../values/copy.js";
@@ -597,9 +598,34 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
             frame.statement(header);
             header = null;
         }
-        frame.statement(new Repeat(loop, condition, step, code, header));
+        const count =
+            header !== null &&
+            condition !== null &&
+            step !== null &&
+            wordCounter(source, node) &&
+            frame.link.tree.increments(header.binding, condition, step);
+        frame.statement(new Repeat(loop, condition, count ? null : step, code, header));
     }
     complete(frame, source, node.onBreak);
+}
+
+function wordCounter(source: Source, node: Loop<Use>): boolean {
+    const test: borrow<Use | null> = node.test;
+    const step = node.step;
+    if (test === null || step === null) {
+        return false;
+    }
+    const check: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(test.expression).kind;
+    const update: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(step).kind;
+    if (!is<Compare<Use>>(check) || !is<Update<Use>>(update)) {
+        return false;
+    }
+    const subject = check.subject;
+    return (
+        is<NumericDomain>(subject) &&
+        (subject.same(domainInt32) || subject.same(domainUInt32)) &&
+        subject.same(update.operation.domain)
+    );
 }
 
 function loopStep(frame: mut<Frame>, source: Source, node: Loop<Use>): IdList<Statement> {

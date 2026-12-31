@@ -76,7 +76,7 @@ function nativeTarget(
         const slot = directSlot(source, call);
         if (slot !== null) {
             if (source.layout.classes.method(slot.position)) {
-                return member(frame.link.tree, receiver, source.layout.classes.name(source.program, slot));
+                return member(frame.link.tree, receiver, source.layout.classes.name(slot));
             }
             const binding = frame.link.instance(source.program, slot);
             return reference(frame.link.tree, binding);
@@ -103,7 +103,7 @@ function nativeTarget(
         if (source.layout.classes.method(target.position)) {
             const first: uint32 = call.callee === null ? 0 : 1;
             const receiver = rowAt(inputs, first).value;
-            return member(frame.link.tree, receiver, source.layout.classes.name(source.program, target));
+            return member(frame.link.tree, receiver, source.layout.classes.name(target));
         }
         const name = frame.link.instance(source.program, target);
         return reference(frame.link.tree, name);

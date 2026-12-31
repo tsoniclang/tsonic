@@ -232,7 +232,13 @@ The only code that produces JavaScript text.
 
 **Statement order.** Emit a common cleanup continuation at its selected join. Print the statements of each block in order at their actual depth. Start or end the mapped range for each occurrence at its generated position.
 
+**Updates and exits.** A direct arithmetic, bitwise or shift assignment that reads the same lexical binding first uses its compound operator. Keep every conversion around a result and every separate read needed before an effect. A property or index can involve an observable lookup. Only omit a bare return at the end of the outer routine body. Every nested exit still transfers control, including through cleanup.
+
+**Loop counters.** An uncaptured local tested strictly below a bound in the same 32-bit integer domain can advance by one without wrapping. Use the existing implicit increment of a for loop only when this is the sole assignment to that binding and the test and update use it directly. A second write in the body, a non-strict bound or intervening work keeps the explicit step.
+
 **Parentheses.** Printed only where they are needed. Special cases of the JavaScript grammar: a statement that begins with `{` or `function`, an arrow body that begins with `{`, `??` beside `&&` or `||`, a negative left operand of `**`, a number before a dot, `yield` and assignment as operands.
+
+**Class methods.** Resolve method names on their own prototype before checking interface delivery. Reserve fields and all unique authored method names first. Only competing closed methods need shared instance names. The definition, calls, cleanup and dispatch use that one choice.
 
 **Members.** `object.name` if the name is a valid identifier name, otherwise `object["name"]`. In an object literal the field `__proto__` is written `["__proto__"]`, because the plain form sets the prototype.
 

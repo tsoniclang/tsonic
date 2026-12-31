@@ -1,6 +1,14 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Assign, Element, Member, Reference } from "./expression.js";
-import type { Keyword, IntegerLiteral, WideLiteral, FloatLiteral, TruthLiteral, TextLiteral } from "./literal.js";
+import { Assign, Binary, Element, Member, Reference } from "./expression.js";
+import { operatorLess, operatorBitOr, operatorShiftUnsigned, operatorAdd } from "./operator.js";
+import {
+    type Keyword,
+    IntegerLiteral,
+    type WideLiteral,
+    type FloatLiteral,
+    type TruthLiteral,
+    type TextLiteral,
+} from "./literal.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Arena } from "@base/identity/arena";
 import { Id } from "@base/identity/id";
@@ -22,6 +30,7 @@ const readBit: uint32 = 8;
 
 const onceBit: uint32 = 1;
 const assignedBit: uint32 = 2;
+const multipleBit: uint32 = 4;
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
@@ -84,7 +93,8 @@ export class Tree {
     private note(this: mut<Tree>, binding: Id<Binding>, bit: uint32): void {
         this.writes.extend(binding.position + 1);
         const before = this.writes.at(binding.position);
-        this.writes.replace(binding.position, before | bit);
+        const repeated = bit === assignedBit && (before & assignedBit) !== 0;
+        this.writes.replace(binding.position, repeated ? before | multipleBit : before | bit);
     }
 
     // The declaration has the value, so the binding is a constant unless an assignment targets it.
@@ -95,6 +105,46 @@ export class Tree {
     // Only the printer asks, when every assignment is in the tree.
     neverAssigned(binding: Id<Binding>): boolean {
         return binding.position < this.writes.count() && this.writes.at(binding.position) === onceBit;
+    }
+
+    private namedBy(value: Id<Expression>, binding: Id<Binding>): boolean {
+        const row = this.expressions.at(value);
+        return is<Reference>(row) && row.binding.same(binding);
+    }
+
+    private literal(value: Id<Expression>, magnitude: uint32): boolean {
+        const row = this.expressions.at(value);
+        return is<IntegerLiteral>(row) && !row.negative && row.magnitude === magnitude;
+    }
+
+    increments(binding: Id<Binding>, test: Id<Expression>, step: Id<Expression>): boolean {
+        const check = this.expressions.at(test);
+        if (!is<Binary>(check) || !check.operator.same(operatorLess) || !this.namedBy(check.left, binding)) {
+            return false;
+        }
+        const write = this.expressions.at(step);
+        if (
+            !is<Assign>(write) ||
+            !this.namedBy(write.target, binding) ||
+            (this.writes.at(binding.position) & multipleBit) !== 0
+        ) {
+            return false;
+        }
+        const wrap = this.expressions.at(write.value);
+        if (
+            !is<Binary>(wrap) ||
+            !(wrap.operator.same(operatorBitOr) || wrap.operator.same(operatorShiftUnsigned)) ||
+            !this.literal(wrap.right, 0)
+        ) {
+            return false;
+        }
+        const sum = this.expressions.at(wrap.left);
+        return (
+            is<Binary>(sum) &&
+            sum.operator.same(operatorAdd) &&
+            this.namedBy(sum.left, binding) &&
+            this.literal(sum.right, 1)
+        );
     }
 
     // The writer records native properties at allocation. Only the printer

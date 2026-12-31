@@ -35,6 +35,7 @@ export class Code {
         design();
     }
 
+    /** [lld] Use a compound assignment only for an outer arithmetic, shift or bitwise binary with the target binding as its left input. */
     expression(this: mut<Code>, id: Id<Expression>, least: uint32): void {
         design();
     }
@@ -43,6 +44,7 @@ export class Code {
         design();
     }
 
+    /** [lld] Print through the last statement, excluding a terminal bare return of the routine itself. */
     routine(this: mut<Code>, routine: Routine): void {
         design();
     }
