@@ -75,7 +75,7 @@ test("nested nominal fields and routine arguments retain the original parameter 
 class Place<A, B> {
     from: Key<B>;
     to: Key<A>;
-    constructor(left: Key<B>, right: Key<A>) { this.from = left; this.to = right; }
+    constructor(left: owned<Key<B>>, right: owned<Key<A>>) { this.from = move(left); this.to = move(right); }
 }
 function distance<K, V>(p: Place<K, V>): uint32 { return p.to.index - p.from.index; }
 export function main(): void {
@@ -86,7 +86,7 @@ export function main(): void {
     assert.equal(code.match(/internal struct Place/g)?.length, 1);
     assert.match(code, /Key<T2> _from;/);
     assert.match(code, /Key<T1> _to;/);
-    assert.match(code, /Place\(in Key<T2> left, in Key<T1> right\)/);
+    assert.match(code, /Place\(Key<T2> left, Key<T1> right\)/);
     assert.match(code, /Distance<T1, T2>\(in Place<T1, T2> p\)/);
 });
 
