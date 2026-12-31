@@ -14,8 +14,8 @@ import { Span } from "../../source/span.js";
 import { type Production } from "../nodes/production.js";
 
 export class FileTree {
-    /** [lld] Transfer the scanner's comment spans at the end of parsing. */
-    comments: List<Span>;
+    /** [lld] Transfer the scanner's comment spans at the end of parsing. Synthetic trees have none. */
+    comments: List<Span> | null;
     lexemes: List<Lexeme> | null;
     readonly source: UnitSource;
     readonly complete: boolean;

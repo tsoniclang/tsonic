@@ -247,6 +247,7 @@ allow(
     OrderedEnd Ordered General Region Cleanup NativeGroup`,
 );
 
+allow("program/rows/comments", "SourceComment");
 allow("program/rows/program", "Assembly Program SourceSite");
 allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
@@ -288,6 +289,7 @@ const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present stored pending")],
     ["program/rows/program.Refusal", words("code message site related")],
+    ["program/rows/comments.SourceComment", words("doc trailing lines")],
     ["program/rows/program.SourceSite", words("source instance start end")],
     ["program/rows/demand.Demand", words("subject reason origin home source body")],
     ["program/rows/demand.Source", words("origin position")],
@@ -348,7 +350,7 @@ const fields = new Map([
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
-        words(`main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
+        words(`main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],

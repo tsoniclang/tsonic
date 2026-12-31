@@ -966,3 +966,13 @@ test("the static compiler build inputs stay outside writers and commands", () =>
     assert.throws(() => read("build/a.mjs", valid.replace("import", "export")), /unlisted/);
     assert.throws(() => read("build/a.mjs", 'import("@tsonic/host/build");'), /named imports required/);
 });
+
+test("writers read source comments only through Program sites", () => {
+    const imports = [
+        'import type { Program, SourceSite } from "@program/rows/program";',
+        'import type { SourceComment } from "@program/rows/comments";',
+    ].join("\n");
+    check(imports + "function read(p: Program, s: SourceSite, c: SourceComment) { return [p.comments(s), c.doc, c.trailing, c.lines]; }");
+    assert.throws(() => check(imports + "function read(c: SourceComment) { return c.span; }"), /span/);
+    assert.throws(() => check('import type { Comments } from "@program/rows/comments";'), /Comments/);
+});
