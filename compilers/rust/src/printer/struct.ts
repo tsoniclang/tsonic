@@ -417,8 +417,12 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         out.text(": ");
         inputType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
     }
-    out.text(item.plain ? ") -> " : ") -> Result<");
-    printType(out, tree, item.result);
+    if (item.plain && item.result.name === "()") {
+        out.text(")");
+    } else {
+        out.text(item.plain ? ") -> " : ") -> Result<");
+        printType(out, tree, item.result);
+    }
     if (!item.plain) {
         out.text(", ");
         out.path("tsonic_runtime::Failure");

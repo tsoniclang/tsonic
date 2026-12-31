@@ -99,7 +99,6 @@ export class Routines {
 }
 
 function adapters(out: mut<Writer>, tree: Tree, row: Routine, symbol: string | null): void {
-    routineBounds(out, tree, row);
     if (row.effects.yields) {
         producerBody(out, tree, row);
     }

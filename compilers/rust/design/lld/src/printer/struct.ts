@@ -1,4 +1,5 @@
 /** [lld]
+ * Omit a plain unit return in trait declarations and implementations. A fallible unit method still returns Result.
  * Name all the stored type parameters on an applied release and on Drop. Do not add a release requirement to Drop.
  * Apply trait arguments at an implementation and declare binders at its definition. A static trait has no boxed release or boxed receiver.
  * An applied owner declares its fixed lifetimes before its type parameters. Copy and Clone on generic structures require only their stored fields. Keep the existing operations for type-only typed indices.

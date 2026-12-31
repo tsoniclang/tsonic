@@ -1,4 +1,5 @@
 /** [lld]
+ * Only a signature owns its where clause. Adapters following the body must not repeat the constraints.
  * Write a where clause for every constrained receiver. Combine bounds on the same receiver with +. Include constraints on owner parameters in the method clause.
  * Group implementations with explicit arguments only when their concrete application, retained owner parameters, bounds and lifetimes agree.
  * Use one lifetime and type parameter list for a generic implementation. An implementation for a closed application retains its owner lifetime arguments.

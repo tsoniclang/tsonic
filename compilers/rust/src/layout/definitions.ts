@@ -187,7 +187,13 @@ function formal(body: SelectedBody, position: uint32): boolean {
     return false;
 }
 
-function distinctAccess(program: Program, selection: Selection, type: TypeId, read: boolean): boolean {
+function distinctAccess(
+    program: Program,
+    selection: Selection,
+    type: TypeId,
+    read: boolean,
+    lending: boolean,
+): boolean {
     const kind = program.types.kind(type);
     return (
         kind.same(kindCallable) ||
@@ -195,7 +201,7 @@ function distinctAccess(program: Program, selection: Selection, type: TypeId, re
         (read && kind.same(kindUnion) && (optionalPayload(program, type) === null || viewAddress(program, type))) ||
         kind.same(kindSlice) ||
         program.types.carrier(type) !== null ||
-        selection.facts.contents.containsLoan(type)
+        ((lending || !kind.same(kindNominal)) && selection.facts.contents.containsLoan(type))
     );
 }
 
@@ -228,11 +234,12 @@ function convention(
     }
     const output = source.result(id);
     const result = body.signature.result;
+    const lending = program.types.binding(result.origins).count() !== 0;
     if (output !== null && !supportedOpen(program, source, output, result.type)) {
         return id.position;
     }
     if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
-        if (distinctAccess(program, selection, result.type, result.mode.read())) {
+        if (distinctAccess(program, selection, result.type, result.mode.read(), true)) {
             return id.position;
         }
         key = pointer(program, result.type, result.mode) ? 1 : 2;
@@ -246,7 +253,7 @@ function convention(
         if (open === null || !is<Variable>(program.types.at(open).shape)) {
             continue;
         }
-        if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
+        if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read(), lending)) {
             return id.position;
         }
         const uniform = row.mode.read() && (formal(body, i) || row.declaration === null);

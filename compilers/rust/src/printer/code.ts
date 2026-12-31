@@ -604,11 +604,7 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             const id = tree.expressions.item(row.inputs, 0);
             const receiver = tree.expressionAt(id);
             if (row.item.directMethod(is<Address>(receiver) || tree.isReference(id))) {
-                const place = is<Address>(receiver) ? receiver.place : id;
-                const base = tree.expressionAt(place);
-                const pointer = is<Load>(base) ? tree.expressionAt(base.pointer) : null;
-                const direct = is<Field>(pointer) && pointer.storage === "direct";
-                postfix(out, tree, is<Load>(base) && (base.safe || direct) ? base.pointer : place);
+                methodReceiver(out, tree, id);
                 out.text(concat(".", row.item.name));
                 first = 1;
             }
@@ -758,11 +754,19 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     out.text(")");
     callResult(out, row.fails, propagate);
 }
+function methodReceiver(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+    const receiver = tree.expressionAt(id);
+    const place = is<Address>(receiver) ? receiver.place : id;
+    const base = tree.expressionAt(place);
+    const pointer = is<Load>(base) ? tree.expressionAt(base.pointer) : null;
+    const direct = is<Field>(pointer) && pointer.storage === "direct";
+    postfix(out, tree, is<Load>(base) && (base.safe || direct) ? base.pointer : place);
+}
+
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
     const first: uint32 = 1;
-    out.text("(");
-    expression(out, tree, tree.expressions.item(row.inputs, 0));
-    out.text(").");
+    methodReceiver(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text(".");
     out.text(row.method);
     out.text("(");
     for (let i: uint32 = first; i < row.inputs.count; i += 1) {

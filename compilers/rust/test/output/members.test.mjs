@@ -409,6 +409,9 @@ test("a generic caller transmits both applied static contracts in declaration or
     assert.equal(texts.match(/fn via\w*[<(]/g)?.length, 1);
     assert.match(texts, /trait Rule<T, U>/);
     assert.match(texts, /trait Merge<T, U>/);
+    assert.match(texts, /r\.apply\(/);
+    assert.match(texts, /r\.score\(/);
+    assert.doesNotMatch(texts, /} where |fn apply[^\n]* -> \(\)/);
     assert.match(texts, /where V: Rule<U, T> \+ Merge<U, T>/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
@@ -429,5 +432,45 @@ test("a fixed argument of a forwarded bound comes from that call's application",
     assert.equal(text.match(/fn ask\w*[<(]/g)?.length, 1);
     assert.equal(text.match(/fn fixed\w*[<(]/g)?.length, 1);
     assert.match(text, /where T: Rule<i32>/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("static methods keep the receiver's interior loans inside the type parameter", () => {
+    const { project, diagnostic } = emit(`
+        class Value {
+            readonly n:int32;
+            constructor(n:int32){this.n=n;}
+        }
+        interface Rule { bump(this:mut<this>):void; score():int32; }
+        class One implements Rule {
+            readonly value:borrow<Value,v>;
+            count:int32;
+            constructor(v:Value){this.value=v;this.count=0;}
+            bump(this:mut<One>):void{this.count+=1;}
+            score():int32{return this.value.n+this.count;}
+        }
+        class Two implements Rule {
+            readonly first:borrow<Value,a>;
+            readonly last:borrow<Value,b>;
+            count:int32;
+            constructor(a:Value,b:Value){this.first=a;this.last=b;this.count=0;}
+            bump(this:mut<Two>):void{this.count+=2;}
+            score():int32{return this.first.n+this.last.n+this.count;}
+        }
+        function score<R extends Rule>(rule:R):int32{return rule.score();}
+        function evaluate<R extends Rule>(rule:mut<R>):int32{rule.bump();return score<R>(rule);}
+        export function run():int32 {
+            const a=new Value(12);
+            const b=new Value(15);
+            let x=new One(a);
+            let y=new Two(a,b);
+            return evaluate<One>(x)+evaluate<Two>(y);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(f => f.text).join("\n");
+    assert.equal(code.match(/fn evaluate\w*[<(]/g)?.length, 1);
+    assert.match(code, /fn evaluate<T>\(rule: &mut T\)/);
+    assert.match(code, /fn score<T>\(rule: &T\)/);
+    assert.doesNotMatch(code, /dyn Rule/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

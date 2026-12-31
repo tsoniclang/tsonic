@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the same receiver precedence and safe automatic reborrow for a selected trait method as for an inherent method.
  * A conditional printed as a method predicate has postfix precedence. Group actual matches as before.
  * Use native prefix precedence for logical negation. Delimit conjunctions within a disjunction. Equally lazy disjunctions need no inner parentheses. A comparison with a typed peer fixes the integer literal type on either side.
  * Pass an existing read loan directly for the address of its safely dereferenced payload.

@@ -1,5 +1,6 @@
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * A nominal parameter can carry internal loans inside R when no result relates them to the caller. Keep the address convention of &R or &mut R. If the result borrows, preserve the concrete lifetime checks.
  * Use separate domains for layout and routine keys. Combine corresponding actuals using shared release classes in slot order. Keep queued recursive payloads separate when the queue stores the concrete payload type.
  * Use the physical end plan prepared before selection. Classify arguments by the release path keys supplied by shared. Test representation and storage independently.
  * Build the target physical release plan once before refinement. Separate a layout when its closed end is active. The same plan drives all later calls and cleanup. Unnamed, saved direct reads use the uniform parameter convention.
