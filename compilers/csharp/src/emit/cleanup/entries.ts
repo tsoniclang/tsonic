@@ -32,7 +32,7 @@ import { replace } from "lang:storage";
 import { flag, applyChanges, writeEnd } from "./ends.js";
 import { Type } from "../../tree/type.js";
 import { Declare, If, Evaluate, Assign, Raise, Try } from "../../tree/statement.js";
-import { Child, DefaultValue, Negated, Syntax, Reference } from "../../tree/expression.js";
+import { Child, Negated, Syntax, Reference } from "../../tree/expression.js";
 import { type Point, BindingRef } from "@core/bodies/structure";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { location } from "../expressions/places.js";
@@ -125,13 +125,7 @@ export function freshGuards(frame: mut<Frame>, source: Source): void {
     const departs = frame.routine.blocks[0].departs;
     let code = replace(frame.routine.blocks[0].nodes, []);
     for (let slot: uint32 = 0; slot < frame.routine.variables.len(); slot += 1) {
-        if (frame.pendingResults.contains(slot)) {
-            const outer = frame.type;
-            frame.type = frame.routine.variables[slot].type;
-            const initial = frame.add(new DefaultValue());
-            frame.emit(new Declare(slot, initial, false));
-            frame.type = outer;
-        } else if (frame.routine.variables[slot].conditional) {
+        if (frame.routine.variables[slot].conditional) {
             frame.emit(new Declare(slot, null, false));
         }
     }

@@ -11,24 +11,19 @@ import {
     type Outcome,
     Path,
     type Event,
-    Outcomes,
-    type Suspension,
-    type ItemDelivery,
 } from "@program/targets/control/events";
 import { enterCleanup, completeAt } from "../cleanup/entries.js";
 import { Reference, Syntax } from "../../tree/expression.js";
-import { Return, Raise as Throw, Yield, Assign, If, Continue, Break, Reader } from "../../tree/statement.js";
+import { Return, Raise as Throw, Yield, Declare, If, Continue, Break, Reader } from "../../tree/statement.js";
 import {
     ReturnValue,
     type ThrowValue,
     type BreakLoop,
     type ContinueLoop,
     type CloseBody,
-    type StatementKind,
-    Sequence,
 } from "@core/bodies/statements";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
-import { rowCount, rowAt, type List } from "@platform/list";
+import { rowCount, rowAt } from "@platform/list";
 import { signalLeft, SequenceBody, AsyncSequence, signalCompleted, Task } from "@program/targets/control/bodies";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import { Type } from "../../tree/type.js";
@@ -100,15 +95,18 @@ export function leaving(
                 held !== null &&
                 saved !== null &&
                 is<FinalizeAt>(transfer.arrival) &&
-                is<ReturnResult>(transfer.pending.reason)
+                is<ReturnResult>(transfer.pending.reason) &&
+                transfer.pending.mode.owned()
             ) {
                 const target = frame.homes.local(saved);
-                if (frame.pendingResults.contains(target)) {
+                const type = frame.routine.variables[target].type;
+                if (type.storage() || source.layout.shapes.selected.facts.hasDuty(source.body.binding(saved).type)) {
+                    frame.routine.variables[target].conditional = true;
+                    frame.emit(new Declare(target, held, false));
                     const previous = frame.type;
-                    frame.type = frame.routine.variables[target].type;
+                    frame.type = type;
                     const place = frame.add(new Reference(target));
                     frame.type = previous;
-                    frame.emit(new Assign(place, held, "="));
                     installed = true;
                     held = place;
                 }
@@ -228,29 +226,6 @@ export function writeFallthrough(frame: mut<Frame>, source: Source, id: Statemen
         }
         frame.routine.leave();
         emitGroup(frame, event, group, rowCount(groups), block);
-    }
-}
-
-export function reservePending(frame: mut<Frame>, source: Source, last: StatementRef): void {
-    const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(last).kind;
-    if (!is<Sequence>(sequence)) {
-        throw new Error("A projected finalizer requires a sequence");
-    }
-    const entry = eventAt(source.body, sequence.enter);
-    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
-    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const wait = rowAt(entry.at(i).context.waiting, 0);
-        const payload = wait.pending.payload;
-        if (payload === null || !is<ReturnResult>(wait.pending.reason) || !wait.pending.mode.owned()) {
-            continue;
-        }
-        const local = frame.homes.local(payload);
-        const type = frame.routine.variables[local].type;
-        if (!type.storage() && !source.layout.shapes.selected.facts.hasDuty(source.body.binding(payload).type)) {
-            continue;
-        }
-        frame.pendingResults.insert(local);
     }
 }
 

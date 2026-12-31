@@ -56,7 +56,7 @@ import {
 import { Ordered } from "@program/targets/control/cleanup";
 import { protectedStarts, suffix, explicitEnds } from "../cleanup/ordered.js";
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
-import { writeFallthrough, leaving, loopExit, openReader, closeReader, reservePending } from "./exits.js";
+import { writeFallthrough, leaving, loopExit, openReader, closeReader } from "./exits.js";
 import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
 import { operation } from "../values/number.js";
 import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
@@ -915,7 +915,6 @@ function writeProducer(
 }
 
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
-    reservePending(frame, source, last);
     frame.finalizers.push(last.position);
     const block = child(frame, source, last);
     frame.finalizers.pop();

@@ -68,7 +68,6 @@ export class Frame {
     switches: uint32[];
     protectedScopes: Set<uint32>;
     waiting: Map<uint32, uint32>;
-    pendingResults: Set<uint32>;
     returnPlace: uint32 | null;
     storedResult: boolean;
     resultHome: uint32 | null;
@@ -123,7 +122,6 @@ export class Frame {
         this.protectedScopes = new Set<uint32>();
         this.readers = [];
         this.waiting = new Map<uint32, uint32>();
-        this.pendingResults = new Set<uint32>();
         this.returnPlace = null;
         this.storedResult = false;
         this.resultHome = null;
