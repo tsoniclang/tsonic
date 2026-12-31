@@ -4,14 +4,13 @@
  */
 
 import { design } from "../../../design.js";
+import type { uint32, borrow, mut } from "@platform/core";
 import type { Suspension, Resumption } from "@program/targets/control/events";
-import type { Frame } from "../frame/frame.js";
-import type { Block } from "../../tree/block.js";
 import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
-import { type uint32, type borrow, type mut, is } from "@platform/core";
-import { If, Return } from "../../tree/statement.js";
-import { complete } from "../statements/exits.js";
+import type { Block } from "../../tree/block.js";
+import { If } from "../../tree/statement.js";
 
 /** [lld] Store the live bindings, backing coordinates, pending child or offer and the active context before arming notification. Resume inline for an answered child. Retain the selected cancellation route for pending delivery. */
 export function suspend(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
@@ -43,11 +42,6 @@ export function offer(reading: Reading, frame: mut<Frame>, wait: Suspension, ite
     design();
 }
 
-/** [lld] Complete the active native task or traversal step once. A terminal departure owns its return. Pass an owned result to Base.completed. A successful void task publishes None in Base[NoneType] so received can take its answer. Only a close or an exhausted producer returns the empty terminal signal. Share the return after any conditional registration that has the same continuation on both edges. */
-export function finishStep(frame: mut<Frame>, item: ExpressionId | null, closing: boolean): void {
-    design();
-}
-
 /** [lld] Seal work restricted to the initial invocation. */
 export function freshPrefix(frame: mut<Frame>): void {
     design();
@@ -55,11 +49,6 @@ export function freshPrefix(frame: mut<Frame>): void {
 
 /** [lld] Test for the unopened native state. */
 export function atEntry(frame: mut<Frame>): ExpressionId {
-    design();
-}
-
-/** [lld] Package a task with no possible suspension. Use the closed result type and body dispatch number. A void result carries the native empty value. A thrown Failure is the task answer after all selected local cleanup. */
-export function eagerAnswer(frame: mut<Frame>, result: ExpressionId | null, failed: boolean): ExpressionId {
     design();
 }
 

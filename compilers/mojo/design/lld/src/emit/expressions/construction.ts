@@ -1,27 +1,69 @@
 /** [lld]
- * Owns: Installation into one typed receiver in selected order.
- * Excludes: Choosing the acquired prefix or pairing a store with a nearby build.
+ * Owns: The parts of a constructed object, list and array: fields, runs of elements and their events.
+ * Excludes: The operands and their order, which expression.ts owns.
  */
-
-import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
-import type { mut } from "@platform/core";
-import type { Frame } from "../frame/frame.js";
-import type { ExpressionId } from "../frame/expression.js";
-import type { ExpressionRef } from "@core/bodies/structure";
-import type { Construct } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
+import { type Initializer, type AppendRange, type FieldGroup, type ConstructionPart } from "@core/bodies/expressions";
+import { type BindingRef } from "@core/bodies/structure";
+import { type mut } from "@platform/core";
+import { type Use } from "@program/targets/control/events";
+import { type ExpressionId } from "../frame/expression.js";
+import { type Frame } from "../frame/frame.js";
+import { type Reading } from "../frame/source.js";
+import { IdList } from "@base/identity/list";
+import { type TypeId } from "@types/rows/type-rows";
+import { type Expression } from "../../tree/expression.js";
 
-/** [lld] Write the value of a list, an array or a record. A part that never has a value stops the construction after its effects and its failed edge, without an installation and without sealing the receiver. A nonempty fixed array whose receiver never has a partially live prefix is one native literal of its evaluated elements, with no default value of the element. A receiver that can have such a prefix stays addressable during the construction. Each part is installed at its selected position and phase, and its duty is published only when the field has been acquired. A saved element of a union is packaged once, from its delivered type. A list that may extend the place of its store takes the forms of growth.ts.
- *
- * A single spread uses the native extending operation: List.extend for the view of a whole list, appendcopied for other read views, appendarray or appendlist for consumed owners. Event.giveTo alone never grants a move.
- *
- * A field group binds its spread value before its initializers are visited in order. An owned source is taken apart by `ownedParts` and `leaveParts`. An installed part is read from its saved binding, never taken twice from the original object. */
-export function writeConstruct(
+/** [lld] One field of a constructed value, and the event of its installation. */
+export function installField(
     reading: Reading,
     frame: mut<Frame>,
-    id: ExpressionRef,
-    node: Construct<Use>,
-): ExpressionId | null {
+    receiver: BindingRef,
+    field: Initializer<Use>,
+    value: ExpressionId,
+): void {
+    design();
+}
+
+/** [lld] The runtime call that adds a prepared run of elements. */
+export function rangeCall(
+    reading: Reading,
+    frame: mut<Frame>,
+    base: ExpressionId,
+    range: AppendRange<Use>,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Adds a prepared run of elements and completes its events. */
+export function appendRange(
+    reading: Reading,
+    frame: mut<Frame>,
+    receiver: BindingRef,
+    range: AppendRange<Use>,
+    value: ExpressionId,
+): void {
+    design();
+}
+
+/** [lld] The events of neighbouring elements that are installed together. */
+export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
+    design();
+}
+
+/** [lld] The native name of a field of a constructed record. */
+export function recordField(
+    frame: mut<Frame>,
+    type: TypeId,
+    field: Initializer<Use>,
+    value: ExpressionId,
+    fields: mut<IdList<Expression>>,
+): void {
+    design();
+}
+
+/** [lld] Whether the first operand can fail before the object has any content. */
+export function firstFails(reading: Reading, frame: Frame, type: TypeId, part: ConstructionPart<Use>): boolean {
     design();
 }

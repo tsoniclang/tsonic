@@ -107,7 +107,7 @@ the printer. The backend never writes an unparsed source fragment.
 | `src/tree/statement.ts`, `type.ts`, `src/printer/code.ts`, `types.ts` | Capturing definitions and associated types |
 | `src/emit/types/arrow.ts`, `dispatch.ts`, `src/emit/module.ts` | Separate host dispatch from submission |
 | `src/selection/frames.ts`, `src/emit/types/activation.ts`, `frames.ts`, `sequence.ts`, `typing.ts` | Host specialization of suspended bodies |
-| `src/emit/adapters/device.ts`, `src/emit/types/device.ts` | Device calls, positions and projected device forms |
+| `src/emit/operations/invoke.ts`, `src/emit/types/device.ts` | Device calls, positions and projected device forms |
 | `src/emit/types/fixed.ts`, `src/emit/frame/bindings.ts`, `src/emit/values/constant.ts` | Concrete device environments and captures |
 
 ### Several host uses of one body

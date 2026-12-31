@@ -3,38 +3,18 @@
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
-import type { LabelSubject } from "./choices.js";
 import { design } from "../../../design.js";
+import { Sequence, Branch, Choose, Loop, Traversal, Protected } from "@core/bodies/statements";
+import type { Handler as CatchSuite } from "@core/bodies/statements";
 import type { StatementRef } from "@core/bodies/structure";
-import { type Frame, FinalRoute } from "../frame/frame.js";
-import { type mut, is, type uint32 } from "@platform/core";
+import type { mut, uint32 } from "@platform/core";
+import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+import type { ExpressionId } from "../frame/expression.js";
+import { FinalRoute } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
-import { complete, openLoop, finishLoop } from "./exits.js";
-import { decide } from "../frame/signals.js";
-import { restore, finishWaiting } from "../values/guard.js";
-import { type ExpressionId, truth } from "../frame/expression.js";
-import {
-    type Handler as CatchSuite,
-    Sequence,
-    Evaluate,
-    Declare,
-    Branch,
-    Choose,
-    Loop,
-    Traversal,
-    Protected,
-    Offer,
-} from "@core/bodies/statements";
-import { Impossible, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
-import { deliveredType } from "../expressions/places.js";
-import { If, Protect } from "../../tree/statement.js";
-import { advanceStep, branch, offer } from "../suspension/resume.js";
-import { Read } from "@core/bodies/expressions";
-import { required } from "../expressions/expression.js";
+import type { LabelSubject } from "./choices.js";
 import { Block } from "../../tree/block.js";
-import { request } from "./iteration.js";
-import { returnSlot } from "./leaving.js";
-import { discard, settled } from "./choices.js";
 
 /** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. Record each test at its own operation with decide. Only shared grants implicit sequencing credit. A skipped form gets no credit. */
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
@@ -48,16 +28,6 @@ function writeStatementForm(reading: Reading, frame: mut<Frame>, id: StatementRe
 
 /** [lld] Enter the exact scope and emit its children in order. Only the root may transfer an uninterrupted ordered suffix to native finalizers. Open those intervals at Enter before the first child or at the supplied completion of a direct child and close them around fallthrough as well as early exits. Follow fallthrough.left when the scope is exited, otherwise its completed edge. A missing edge has no continuation. When Event.resumesWaiting is true the native finally resumes its pending departure. Apply changes and the indicated cleanup once without reissuing the waiting return or raise. Only a normal root exit completes a suspended step implicitly. On a native void or constructor fallthrough run the selected cleanup and let Mojo return implicitly. The out receiver is already the constructed result. An unchanged native finalizer completion has no extra work. Its explicit suspended counterpart restores its waiting transfer outside the native suite. On a resuming finalizer emit the effective completed entry chain with finishWaiting. Only the actual arrival is implicit in a native finally. If an ordinary nonvoid root has no outgoing fallthrough and the native block ends with an if without an else, close that native syntactic path with unreached. Do not infer exhaustiveness from the number of arms. Account for the actual outgoing signal at the scope exit, including a native return or transferred cleanup. Use finishWaiting for a selected lexical finalizer with grouped completion work even if the scope must first end locals. Leave other lexical sequences in that suite on their own paths. On entry to a step sequence register the lexical block for its source scope before entering any guard. */
 function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Sequence): void {
-    design();
-}
-
-/** [lld] Evaluate the use, keep effects and end a discarded owner at its selected departure. A materialized discard is already evaluated. Its selected cleanup owns consumption of the stored result. */
-function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
-    design();
-}
-
-/** [lld] An initializer that stops, including a stopped result inside a typed prefix, has no binding or acquisition. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. Repack a narrower initializer to the declared sum before saving its owner or view. A selected local declaration in a step can span distinct native guards even if it is dead by the first suspension. Use the same lexical reserve at save for all declarations, including destructured parts. Keep initialization and ownership changes at their selected statement. Only selected fields survive a suspension. In a step, reserve an empty local Keep in the prefix for an uninitialized declaration shared by sibling guards. A guarded local likewise needs an empty container. Do not acquire a value or add a frame field for a hole. If the handoff and declaration name the same point, the declaration completes it once after saving. Distinct points each own their completion. At initialization use deliveredType so a save already holding an owned sum is transferred once. */
-function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Declare<Use>): void {
     design();
 }
 
@@ -96,11 +66,6 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
     design();
 }
 
-/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the paused close on rejection. Delegation is a shared traversal with this ordinary item offer. */
-function writeOffer(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Offer<Use, Suspension>): void {
-    design();
-}
-
 /** [lld] The switch as a native match: one case for each label, and the rest behind `case _`. */
 function writeMatch(
     reading: Reading,
@@ -129,5 +94,25 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
 
 /** [lld] Render one protected step. Use a native finally when the finalizer cannot pause. A pausing finalizer runs after a one-shot boundary and resumes by its own label without re-entering the protected code. For a terminal finalizer with no fallthrough, seal the native step after the child guard with the unreachable intrinsic. A resume that bypasses the child is not an implicit successful return. Reserve the pending payloads of the selected waiting rows before rendering their source or destination. A local waiting transfer crosses a native suite even when it crosses no pause. A synchronous waiting owner uses one boundary. Its home exists outside the protected suite. Route every arrival through preserve and keep the incoming value there until its selected end or restore. */
 function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
+    design();
+}
+
+/** [lld] Request once per round. The enclosing traversal owns the loop boundary and onBreak. Finish the native close before forwarding an outer jump. For Cursor, source.save names the receiver initialized once before the loop. Its advance call already addresses that binding. Use a byte cursor for Scalars and advance it by the UTF-8 width of the yielded code point. Elements advance one position using a UInt32 cursor matching counted. Save a Span by value since the view already carries the origin. A native for iterator binds a borrowed item as an exposed place. If the item needs its own frame field or guarded slot, deliver the iteration value into that selected home. Keep scalar byte cursors at native Int. Run exhausted only on the empty answer. Producer uses a consuming next(loop) for a synchronous generator or asks and arrived for an asynchronous generator. A successful answer gives the retained sequence address and one takeitem of the item type. Honor any pending delivery. When the direct exposed item was never requested as a native operand, leave For.binding empty. Preserve iteration, delivery, body and all exits. Use the native List iterator only for a Copyable element, using the same copy convention as the type declaration. Index other lists and deliver the selected place. Use the selected source.save directly for an acquired indexed source. For a resumable traversal initialize the selected position once before entry. Perform request, stop, delivery and increment only on a fresh iteration. Re-enter the body at its own continuation without replaying the request. The native index of a scalar traversal is the byte position, converted from its UInt32 home at the text boundary. Keep a step-local item and the instructions using it in the same native suite. Only separate delivery from its body when the selected item lives in a field. Use Cursor.advance.decision for the native null test after the result or resumed result is available. Yes exhausts. No proceeds to delivery. Complete the selected decision once at its normal join, including exhaustion without an item. A borrowed element of a native collection has owner layout in the loop. Bind its native read carrier with lentValue before emitting reads. */
+export function request(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
+    design();
+}
+
+/** [lld] Keep the owned producer in one vacancy-aware home. A pending request has moved its handle to the child chain. On a delivered item refill the same home before entering user code. A failed or exhausted request has no owner left. Only the selected exit's EndValue closes a held producer on an early exit. No defensive finalizer around the loop. The request owns both failure and exhaustion. Reuse source.save when supplied. Its acquisition filled the home once. Each route consumes the physical occupant once. */
+function producer(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): void {
     design();
 }

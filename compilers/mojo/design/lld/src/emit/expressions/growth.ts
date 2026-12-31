@@ -4,33 +4,26 @@
  */
 
 import { design } from "../../../design.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { IdList } from "@base/identity/list";
 import type { Construct, Interpolate } from "@core/bodies/expressions";
 import type { Store } from "@core/bodies/statements";
-import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { mut, uint32 } from "@platform/core";
 import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
-import type { Expression } from "../../tree/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
+import type { Expression } from "../../tree/expression.js";
 
 /** [lld] A fresh value. */
 export const growsNot: uint32 = 0;
+
 /** [lld] The value of the store itself. Its calls stand where the store stands. */
 export const growsPlace: uint32 = 1;
+
 /** [lld] An arm, another type or a replacement with work. The arm takes the content out of the place and gives it. */
 export const growsArm: uint32 = 2;
-
-/** [lld] The store that is being written and its place, or the content of that place that grows. */
-export class Growing implements ImplicitlyCopyable {
-    readonly store: StatementRef;
-    readonly place: ExpressionId;
-    constructor(store: StatementRef, place: ExpressionId) {
-        design();
-    }
-}
 
 /** [lld] The form for a list whose first part spreads the granted list. A list with elements of a planned release stays fresh. */
 export function growsList(reading: Reading, frame: Frame, id: ExpressionRef, node: Construct<Use>): uint32 {

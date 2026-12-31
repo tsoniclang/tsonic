@@ -1,0 +1,26 @@
+/** [lld]
+ * Owns: The observation, the save and the transfer of a value at its use.
+ * Excludes: The writing of the expression that gives the value.
+ */
+import { design } from "../../../design.js";
+import { type mut } from "@platform/core";
+import { type Use } from "@program/targets/control/events";
+import { type ExpressionId } from "../frame/expression.js";
+import { type Frame } from "../frame/frame.js";
+import { type Reading } from "../frame/source.js";
+
+/** [lld] What a use makes of the value of its expression: the observation, the save in its operand, the transfer and the events of these steps in their order. inspect says that a test only looks at the value. */
+export function received(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    value: ExpressionId,
+    inspect: boolean,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Whether an operand is only selected or lent. */
+export function selects(use: Use): boolean {
+    design();
+}

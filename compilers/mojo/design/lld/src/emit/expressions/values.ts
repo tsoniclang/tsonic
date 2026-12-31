@@ -1,0 +1,91 @@
+/** [lld]
+ * Owns: The value of an expression whose operands are already written.
+ * Excludes: The order and the writing of the operands.
+ */
+
+import { design } from "../../../design.js";
+import { Literal, Read, Fill } from "@core/bodies/expressions";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { Use } from "@program/targets/control/events";
+import type { ExpressionId } from "../frame/expression.js";
+import type { Frame } from "../frame/frame.js";
+import type { Reading } from "../frame/source.js";
+import { Projection, Call } from "@core/bodies/expressions";
+import { IdList } from "@base/identity/list";
+import { type Expression } from "../../tree/expression.js";
+import { type Invocation } from "@program/targets/control/bodies";
+
+/** [lld] A constant as a value, or the place of a constant for a reader. */
+export function writeLiteral(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    node: Literal,
+    use: Use | null,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] The local, the capture or the constant of the module behind a name. */
+export function writeRead(frame: mut<Frame>, id: ExpressionRef, node: Read, use: Use | null): ExpressionId | null {
+    design();
+}
+
+/** [lld] A field, a shared field or an arm of a value that is already written. An element has its own operand and stays with the writer of the expression. */
+export function projected(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Projection<Use>,
+    base: ExpressionId,
+    use: Use | null,
+): ExpressionId {
+    design();
+}
+
+/** [lld] A converted value. A number uses the selected conversion, a function or an interface its delivery, and a union its arms. */
+export function castValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    given: ExpressionId,
+    use: Use | null,
+): ExpressionId {
+    design();
+}
+
+/** [lld] The arithmetic of operands that are already written, with the selected check. */
+export function scalarValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    left: ExpressionId,
+    right: ExpressionId | null,
+): ExpressionId {
+    design();
+}
+
+/** [lld] A function value from its written captures. A device has no function value with captures. */
+export function functionValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: ExpressionRef,
+    values: IdList<Expression>,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Whether nobody else holds the value of an operand. */
+export function computedValue(reading: Reading, use: Use): boolean {
+    design();
+}
+
+/** [lld] An array with one repeated constant. */
+export function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
+    design();
+}
+
+/** [lld] Whether a call reads the place of an input that a later change could reach. */
+export function readsPlaces(reading: Reading, frame: Frame, node: Call<Use, Invocation>): boolean {
+    design();
+}

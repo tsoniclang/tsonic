@@ -7,6 +7,7 @@ import { design } from "../../design.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";
+import type { List } from "@platform/list";
 import type { BindingRef, ExpressionRef, StatementRef } from "@core/bodies/structure";
 
 /** [lld] The reachable statements and uses of a body, numbered in the order of the source. */
@@ -32,7 +33,7 @@ export class Order {
     /** [lld] By binding: one if an operand is saved in it. */
     saved: Uint32Vector;
     /** [lld] The reachable finalizers. */
-    finalizers: Uint32Vector;
+    finalizers: List<StatementRef>;
     /** [lld] The number of waits so far. */
     waits: uint32;
     /** [lld] Two entries for each expression or switch with a wait in a branch: position, and one for an expression. */

@@ -4,16 +4,17 @@
  */
 
 import { design } from "../../../design.js";
-import type { Point } from "@core/bodies/structure";
 import type { Arm, Choose } from "@core/bodies/statements";
+import type { Point } from "@core/bodies/structure";
 import type { ConstantId } from "@core/storage/constant";
-import type { Use } from "@program/targets/control/events";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
-import type { TypeId } from "@types/rows/type-rows";
 import type { List } from "@platform/list";
+import type { Use } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
+import { test } from "../values/union.js";
 
 /** [lld] True if every arm but the default has only label constants and no guard. */
 export function constantChoice(node: Choose<Use>): boolean {
@@ -69,5 +70,16 @@ export function labelTest(
 
 /** [lld] Write a test that decides nothing. Its effects stay, and a name in it counts as used. A truth value leaves no text. */
 export function discard(frame: mut<Frame>, test: ExpressionId): void {
+    design();
+}
+
+/** [lld] A run of alternative keys is one short-circuit search. Evaluate the next key only on a miss and complete the reached tests in reverse order before the joint decision. The first key gives the result its name, and a later one assigns to it. */
+export function writeKeys(
+    reading: Reading,
+    frame: mut<Frame>,
+    keys: List<Use>,
+    at: uint32,
+    found: ExpressionId | null,
+): ExpressionId {
     design();
 }
