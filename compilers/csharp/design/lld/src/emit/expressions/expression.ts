@@ -122,7 +122,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Build one receiver. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. An identity type always uses its allocated receiver, including for zero fields. A nonreturning initializer or spread source ends the sequence before the impossible install. Include a part that cannot reach its observation in the incremental case, so previously reached effects occur before the stopping operand. */
+/** [lld] Build one receiver. For a plain joint literal account for all selected installs natively. Capture each later operand prefix before choosing a single expression or incremental installation. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. An identity type always uses its allocated receiver, including for zero fields. A nonreturning initializer or spread source ends the sequence before the impossible install. Include a part that cannot reach its observation in the incremental case, so previously reached effects occur before the stopping operand. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
     design();
 }

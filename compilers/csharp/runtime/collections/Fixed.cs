@@ -32,6 +32,13 @@ internal struct Fixed<T,S> : StoredValue<Fixed<T,S>>
         return default;
     }
 
+    internal static Fixed<T,S> Create(scoped ReadOnlySpan<T> items)
+    {
+        var result = Create((uint)items.Length);
+        items.CopyTo(S.Write(ref result.Data));
+        return result;
+    }
+
     internal static Fixed<T,S> Filled(uint size, T seed)
     {
         var value = Create(size);

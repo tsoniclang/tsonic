@@ -1,6 +1,6 @@
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
+import type { Construct, Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 import { design } from "../../../design.js";
@@ -40,5 +40,20 @@ export function groupValue(
     item: Initializer<Use>,
     receiver: BindingRef,
 ): uint32 | null {
+    design();
+}
+
+/** [lld] Permit a single inline literal only for dense ordered initializers without saves when each reachable install is unchecked, has no replacement and has no work before arrival in any native group. */
+export function jointLiteral(frame: Frame, source: Source, node: Construct<Use>): boolean {
+    design();
+}
+
+/** [lld] If an operand needs preceding statements, materialize the row and install the already prepared values once before those statements. Keep the rest incremental. */
+export function startLiteral(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): void {
+    design();
+}
+
+/** [lld] Outside a joint literal keep an addressable or partially owned receiver, spreads, checks, unreachable installs and nontrivial completions incremental. */
+export function needsReceiver(frame: Frame, source: Source, node: Construct<Use>): boolean {
     design();
 }

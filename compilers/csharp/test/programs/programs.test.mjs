@@ -749,3 +749,56 @@ export function main(): void { shifts(-2); }`,
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 30000 });
 });
+
+test("dense fixed rows preserve initializer effects and outer continues survive protected yield", () => {
+    const cwd = temporaryDirectory("fixed and reader ");
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Sequence } from "lang:sequences";
+class Counter {
+    value: int32;
+    constructor() { this.value = 0; }
+    next(this: mut<Counter>): int32 {
+        this.value += 1;
+        return this.value;
+    }
+}
+function check(flag: boolean): void {
+    let counter = new Counter();
+    const dense = [3, 5, 7];
+    const values = [counter.next(), flag ? counter.next() + counter.next() : 0, counter.next()];
+    if (dense[1] !== 5 || values[0] !== 1) throw new Error("first");
+    if (values[1] !== (flag ? 5 : 0) || values[2] !== (flag ? 4 : 2)) throw new Error("order");
+}
+function* generate(count: owned<int32>): Sequence<int32> {
+    passes: for (let i: int32 = 0; i < count; i += 1) {
+        try {
+            if (i === 2) throw new Error("caught");
+            yield i;
+            if (i === 1) continue passes;
+        } catch {
+            continue passes;
+        }
+        yield 10;
+    }
+}
+export function main(): void {
+    check(true);
+    check(false);
+    let total: int32 = 0;
+    for (const item of generate(4)) total += item;
+    if (total !== 24) throw new Error("reader");
+}`,
+    );
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
+    const code = moduleSource(cwd);
+    assert.match(code, /Fixed<int, V3<int>>\.Create\(\[3, 5, 7\]\)/);
+    assert.match(code, /goto passes;/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
+});

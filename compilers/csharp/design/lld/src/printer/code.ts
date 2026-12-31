@@ -5,6 +5,7 @@ import type { Routine } from "../tree/routine.js";
 import type { Type } from "../tree/type.js";
 import {
     type Expression,
+    type ArmTest,
     Invoke,
     type Operand,
     Reference,
@@ -13,7 +14,7 @@ import {
     type Conditional,
 } from "../tree/expression.js";
 
-/** [lld] Constants have no containing routine. A Child operand always has one. For a dense array-backed block give Adopt a collection expression in the original element order, including [] for zero elements. Create(0) uses the CLR empty array. Preserve each fill evaluation and release. */
+/** [lld] A dense plain inline array calls Fixed.Create with one collection expression for the scoped span. Constants have no containing routine. A Child operand always has one. For a dense array-backed block give Adopt a collection expression in the original element order, including [] for zero elements. Create(0) uses the CLR empty array. Preserve each fill evaluation and release. */
 /** [lld] Use the native Text.Literal descriptor directly over a quoted CLR literal. It has no per-use allocation or failing operation. */
 export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
     design();
@@ -99,5 +100,10 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
 
 /** [lld] Cast at the original operand. Apply unchecked only for a modular Cast lacking an enclosing unchecked scope. Never infer modular behavior from the width or sign. A trapping numeric conversion still uses its selected helper and site. */
 function castExpression(symbols: Symbols, row: Routine, value: Cast, site: string, wrapped: boolean): string {
+    design();
+}
+
+/** [lld] Test the tag once. For a negated single arm use is not. Preserve grouped alternatives and the polarity of a CLR nullable test. */
+function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean): string {
     design();
 }

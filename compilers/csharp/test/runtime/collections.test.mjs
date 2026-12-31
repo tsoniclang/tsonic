@@ -274,3 +274,33 @@ static class Probe
 }`,
     );
 });
+
+test("dense fixed literals copy the checked extent and never retain a source span", () => {
+    run(
+        files,
+        header +
+            `
+[System.Runtime.CompilerServices.InlineArray(3)]
+struct Three : Extent<int,Three>
+{
+    private int first;
+    public static uint Length => 3;
+    public static Span<int> Write(ref Three source) => source;
+    public static ReadOnlySpan<int> Read(in Three source) => source;
+}
+class Probe
+{
+    static void Main()
+    {
+        Span<int> items = stackalloc int[] { 2, 3, 5 };
+        var row = Fixed<int,Three>.Create(items);
+        items[1] = 7;
+        if (Three.Read(in row.Data)[1] != 3) throw new Exception("retained source");
+        _ = Fixed<int,V0<int>>.Create([]);
+        try { _ = Fixed<int,Three>.Create([1, 2]); }
+        catch (InvalidOperationException) { return; }
+        throw new Exception("wrong extent");
+    }
+}`,
+    );
+});

@@ -61,12 +61,13 @@ import {
     Forward,
     type Submissions,
     signalFailed,
+    signalCompleted,
     type Target,
     Callable,
     DispatchSlot,
     Host,
 } from "@program/targets/control/bodies";
-import { completeAt, completedAt } from "../cleanup/entries.js";
+import { completeAt } from "../cleanup/entries.js";
 import {
     finishValue,
     finishObservation,
@@ -93,7 +94,15 @@ import { view } from "../values/view.js";
 import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
 import { addressable, requireLocation, storedLocation, inputPlace } from "./places.js";
-import { installField, appendRange, stageGroup, groupValue } from "./construction.js";
+import {
+    needsReceiver,
+    jointLiteral,
+    startLiteral,
+    installField,
+    appendRange,
+    stageGroup,
+    groupValue,
+} from "./construction.js";
 import { joinText } from "../values/text.js";
 import { growsList, growsText, growText } from "../values/growth.js";
 import { suspend } from "../suspension/resume.js";
@@ -465,25 +474,8 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     const slot = frame.homes.local(node.receiver);
     frame.type = frame.routine.variables[slot].type;
     let values: uint32[] = [];
-    const binding = source.body.binding(node.receiver);
-    const restricted = source.layout.shapes.selected.facts.hasDuty(binding.type);
-    let incremental = frame.type.indirect || (binding.storage.partial && restricted);
-    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
-        const part = rowAt(node.parts, i);
-        if (is<FieldGroup<Use>>(part)) {
-            incremental = true;
-        } else {
-            const at = eventAt(source.body, part.install);
-            if (
-                !at.reachable ||
-                at.check !== null ||
-                completedAt(source, part.install) ||
-                (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())
-            ) {
-                incremental = true;
-            }
-        }
-    }
+    const joint = jointLiteral(frame, source, node);
+    let incremental = !joint && needsReceiver(frame, source, node);
     const grows = growsList(frame, source, id, node);
     incremental = incremental || grows;
     if (incremental) {
@@ -494,7 +486,19 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<Initializer<Use>>(part)) {
+            const prefix = joint && !incremental && i !== 0 ? frame.routine.child() : null;
+            if (prefix !== null) {
+                frame.routine.enter(prefix);
+            }
             const value = initialValue(frame, source, part, node.receiver);
+            if (prefix !== null) {
+                frame.routine.leave();
+                if (frame.routine.blocks[prefix].nodes.len() !== 0) {
+                    startLiteral(frame, source, node, values);
+                    frame.routine.appendPrefix(prefix);
+                    incremental = true;
+                }
+            }
             if (!eventAt(source.body, part.value.observe).reachable) {
                 return value;
             }
@@ -521,6 +525,14 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
                 return value;
             }
             installGroup(frame, source, part, node.receiver, value);
+        }
+    }
+    if (joint && !incremental) {
+        for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+            const part = rowAt(node.parts, i);
+            if (is<Initializer<Use>>(part)) {
+                nativeAt(frame, source, eventAt(source.body, part.install), signalCompleted);
+            }
         }
     }
     const result = incremental ? receiver : array(frame, source, node, values);

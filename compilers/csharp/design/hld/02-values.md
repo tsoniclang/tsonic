@@ -204,6 +204,12 @@ Part 10 covers empty claims and unfilled payload bytes.
   extent. Unknown retention uses that general form. Preserve this choice
   through every member of a representation group. A zero extent has
   no element and no InlineArray attribute.
+  Initialize a dense plain inline row from one collection expression when
+  each selected installation arrives immediately with no guard, check,
+  saved input, intervening statement or outstanding duty. Evaluate every
+  element once from left to right. The fixed runtime copies a scoped
+  read-only span to the checked extent of the result. An element that
+  needs statements keeps its position after all preceding installations.
   Store the inline value directly in the fixed row. Generate static
   span projections on its width type taking the actual row by ref
   or in. Index the inline field itself for element projections. Use

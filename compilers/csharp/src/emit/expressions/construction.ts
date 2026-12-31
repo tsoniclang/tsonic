@@ -1,21 +1,24 @@
+import { Arrive } from "@program/targets/control/cleanup";
+import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
-    type Initializer,
-    type AppendRange,
-    type FieldGroup,
+    type Construct,
+    Initializer,
+    AppendRange,
+    FieldGroup,
     type ExpressionKind,
     Projection,
 } from "@core/bodies/expressions";
-import { type Use, MoveValue, type Suspension } from "@program/targets/control/events";
+import { type Use, MoveValue, Path, type Outcome, type Suspension } from "@program/targets/control/events";
 import type { BindingRef } from "@core/bodies/structure";
 import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { kindList } from "@types/domains/domains";
 import { Evaluate, Assign, Declare } from "../../tree/statement.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldOf } from "../values/place.js";
-import { completeAt } from "../cleanup/entries.js";
-import { enumerate } from "../values/array.js";
+import { completeAt, completedAt } from "../cleanup/entries.js";
+import { beginAggregate, enumerate } from "../values/array.js";
 import { rowCount, rowAt } from "@platform/list";
 import type { Invocation } from "@program/targets/control/bodies";
 import { observe } from "./places.js";
@@ -134,4 +137,72 @@ export function groupValue(
         return expression;
     }
     return null;
+}
+
+export function jointLiteral(frame: Frame, source: Source, node: Construct<Use>): boolean {
+    if (!frame.type.plainCollection() || frame.type.inlineStorage.isEmpty() || rowCount(node.parts) === 0) {
+        return false;
+    }
+    const type = source.body.binding(node.receiver).type;
+    const extent = source.program.types.size(source.program.types.extent(type));
+    if (extent === null || extent !== rowCount(node.parts) || source.layout.shapes.selected.facts.hasDuty(type)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part) || part.position !== i || part.value.save !== null) {
+            return false;
+        }
+        const event = eventAt(source.body, part.install);
+        if (!event.reachable || event.check !== null) {
+            return false;
+        }
+        const groups = source.cleanup.nativeGroups(event);
+        for (let j: uint32 = 0; j < rowCount(groups); j += 1) {
+            const row = event.at(rowAt(groups, j).representative);
+            const done: borrow<Outcome | null> = row.completed;
+            if (
+                row.replacement !== null ||
+                (is<Path>(done) && !is<Arrive>(source.cleanup.first(done.transfer.entry)))
+            ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+export function startLiteral(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): void {
+    const empty = beginAggregate(frame, source, node);
+    frame.emit(new Declare(frame.homes.local(node.receiver), empty, false));
+    for (let i: uint32 = 0; i < values.len(); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part)) {
+            throw new Error("Non-element in a dense C# literal");
+        }
+        installField(frame, source, part, node.receiver, values[i]);
+    }
+}
+
+export function needsReceiver(frame: Frame, source: Source, node: Construct<Use>): boolean {
+    const binding = source.body.binding(node.receiver);
+    if (frame.type.indirect || (binding.storage.partial && source.layout.shapes.selected.facts.hasDuty(binding.type))) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<FieldGroup<Use>>(part)) {
+            return true;
+        }
+        const at = eventAt(source.body, part.install);
+        if (
+            !at.reachable ||
+            at.check !== null ||
+            completedAt(source, part.install) ||
+            (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())
+        ) {
+            return true;
+        }
+    }
+    return false;
 }

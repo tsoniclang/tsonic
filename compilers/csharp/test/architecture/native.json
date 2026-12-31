@@ -12,7 +12,7 @@
     ["test/cost/waits/Hand.cs", 181, "86dd4a76179b20214b110cdb076e6f48f620f11cb8c55577f0d0d84a47a5fd39", "Claude, 29 December 2026, test driver, 504 and 511"],
     ["runtime/collections/Items.cs", 35, "69ee360ec2e8c674e96a31227c008c490f6d7fe39cc14db46bdf97be08708278", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/collections/List.cs", 375, "33863a049366821de5b3115ce8ab4b9c79fd689e21d820346acae9f652487b7b", "Noor and Ada, 31 December 2026, e983c4b87b. Empty storage and geometric bulk growth."],
-    ["runtime/collections/Fixed.cs", 210, "c81a1a50029e572bf5cb5aae763fec433ade8f66217a6fb49926c4e0b3b65892", "Claude and Ada, 29 December 2026, A-2830 Set removed, B-2857."],
+    ["runtime/collections/Fixed.cs", 217, "426a4edd79f9c7a36975c62a903ea51dde129da054f685b637796be4c3a76700", "Noor and Juno, 31 December 2026, native-031. Scoped dense inline initialization."],
     ["runtime/async/Publication.cs", 43, "7872c1f26b9ad19795d6465fd08164cdcc2c1c8c3362df3cd83deba4b38f298b", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/async/AsyncSequence.cs", 186, "53c4da620d883811699ca8a81e9b99e79abfa1566fe76258ba28ed47fbce44b3", "Ada and Juno 2026-12-31. C# departures and suspension LLD. Inline cursor disposal after removing finalizer yields."],
     ["runtime/async/Sequence.cs", 497, "49f2df62d3dc6c6d85d290e2cf30387fcdc23e98d3c847e3133a8deaea313452", "Ada and Juno 2026-12-31. C# departures and suspension LLD. Inline cursor disposal after removing finalizer yields."],

@@ -43,7 +43,12 @@ import {
 import { numberText } from "./numbers.js";
 
 function denseArray(value: Aggregate, extent: uint32): boolean {
-    if (value.fill || !value.type.block || !value.type.inlineStorage.isEmpty() || value.indices.len() !== extent) {
+    if (
+        value.fill ||
+        !value.type.block ||
+        (!value.type.inlineStorage.isEmpty() && (!value.type.plainCollection() || extent === 0)) ||
+        value.indices.len() !== extent
+    ) {
         return false;
     }
     for (let i: uint32 = 0; i < extent; i += 1) {
@@ -72,14 +77,15 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
                 for (const item of value.items) {
                     elements.push(operand(symbols, row, item));
                 }
-                return `${value.type.keyword}.Adopt([${elements.join(", ")}])`;
+                const method = value.type.inlineStorage.isEmpty() ? "Adopt" : "Create";
+                return `${symbols.spelling(value.type.keyword)}.${method}([${elements.join(", ")}])`;
             }
             const policy = symbols.executor.policy(value.type.policy);
             const suffix = policy.isEmpty() ? "" : ", " + policy;
             const init = value.fill
                 ? `Filled(${extent}U, ${operand(symbols, row, value.items[0])}${suffix})`
                 : `Create(${extent}U)`;
-            let parts: string[] = [`${value.type.keyword}.${init}`];
+            let parts: string[] = [`${symbols.spelling(value.type.keyword)}.${init}`];
             const start: uint32 = value.fill ? 1 : 0;
             for (let i: uint32 = 0; i < value.indices.len(); i += 1) {
                 parts.push(`.Initial(${value.indices[i]}U, ${operand(symbols, row, value.items[i + start])}${suffix})`);
@@ -330,18 +336,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return collection(symbols, row, value, site);
     }
     if (is<ArmTest>(value)) {
-        if (value.tags.len() === 0) {
-            return "false";
-        }
-        if (is<Reference>(value.source) && !value.source.constant && symbols.nullable.contains(value.source.slot)) {
-            const name = symbols.slots[value.source.slot];
-            return value.tags[0] === 0 ? `!${name}.HasValue` : `${name}.HasValue`;
-        }
-        let tests: string[] = [];
-        for (const armIndex of value.tags) {
-            tests.push(`${armIndex}U`);
-        }
-        return `(${operand(symbols, row, value.source)}.Tag is ${tests.join(" or ")})`;
+        return armCondition(symbols, row, value, false);
     }
     if (is<Widening>(value)) {
         return widening(symbols, row, value);
@@ -369,7 +364,14 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return numberText(value, symbols);
     }
     if (is<Negated>(value)) {
-        return "!" + operand(symbols, row, value.value);
+        const input: borrow<Operand> = value.value;
+        if (is<Child>(input)) {
+            const test: borrow<Expression> = row.expressions[input.index];
+            if (is<ArmTest>(test)) {
+                return armCondition(symbols, row, test, true);
+            }
+        }
+        return "!" + operand(symbols, row, input);
     }
     if (is<Binary>(value)) {
         return binaryExpression(symbols, row, value, false, false);
@@ -833,4 +835,26 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
           ? tagged(value.type, value.armIndex, item)
           : convert(item, value.type, value.tags, false, symbols.patternLocal);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
+}
+
+function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean): string {
+    if (test.tags.len() === 0) {
+        return negative ? "true" : "false";
+    }
+    const input: borrow<Operand> = test.source;
+    if (is<Reference>(input) && !input.constant && symbols.nullable.contains(input.slot)) {
+        const name = symbols.slots[input.slot];
+        return (test.tags[0] === 0) !== negative ? `!${name}.HasValue` : `${name}.HasValue`;
+    }
+    const read = operand(symbols, row, input);
+    if (test.tags.len() === 1) {
+        const relation = negative ? "is not" : "is";
+        return `(${read}.Tag ${relation} ${test.tags[0]}U)`;
+    }
+    let tests: string[] = [];
+    for (const armIndex of test.tags) {
+        tests.push(`${armIndex}U`);
+    }
+    const pattern = tests.join(" or ");
+    return negative ? `(${read}.Tag is not (${pattern}))` : `(${read}.Tag is ${pattern})`;
 }
