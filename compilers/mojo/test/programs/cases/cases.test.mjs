@@ -418,7 +418,7 @@ test("nested finalizer paths preserve releases and errors", async context => {
 test("sequence close bypasses enclosing handlers and preserves handlers inside cleanup", async () => {
     const source = [
         'import { Sequence } from "lang:sequences";',
-        "function* items(local: boolean): Sequence<int32> {",
+        "function* items(local: owned<boolean>): Sequence<int32> {",
         "    try {",
         "        try { yield 1; } finally {",
         '            try { throw new Error("inner"); } catch {',

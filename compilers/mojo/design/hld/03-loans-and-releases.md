@@ -510,7 +510,7 @@ Whether a field of a frame is occupied comes from Event.frameOccupancy and Insta
 
 A read whose access moves takes the whole value from its home, also where the home has a wider type: `Keep.take`, `takeoption` and `^` give the value of the home, and the arm is taken from it afterwards. A local that a `Read` names without a place follows the same rule. It never becomes `var t = left`.
 
-An input of a call whose use says `sourceUnchanged` reads the original place, also when the place has a wider type than the value: the loan is then made from the place in the type of the input. A call with a result reads such a place before every later statement, so its result gets a name at once.
+An input of a call whose use says `sourceUnchanged` reads the original place, also when the place has a wider type than the value: the loan is then made from the place in the type of the input. A call with a result reads such a place before every later statement, so its result gets a name at once. A call that already writes its successful result into a temporary uses that name. Naming the value again would copy it.
 
 A list whose release is planned must have an end on every way. When its first element comes from a call that can fail, the element is evaluated first and the list is created after it.
 

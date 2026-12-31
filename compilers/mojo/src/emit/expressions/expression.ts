@@ -83,6 +83,7 @@ import {
     negated,
     invoke as invokeNative,
     shown,
+    temporaryName,
     list,
 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -683,7 +684,7 @@ function writeCall(
     handoff(reading, frame, node, args);
     const value = writeTarget(reading, frame, node, prepared, args);
     let result = value !== null && node.target.retainsTask ? retained(frame, node.target, expr.type, value) : value;
-    if (result !== null && readsPlaces(reading, frame, node)) {
+    if (result !== null && !temporaryName(frame.link.tree, result) && readsPlaces(reading, frame, node)) {
         // The call reads the place itself. It stands before every later change of the place.
         result = frame.temporary(result, false);
     }
