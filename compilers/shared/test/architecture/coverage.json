@@ -180,6 +180,7 @@
         "failure/releases/order.json",
         "failure/releases/partial-fields.json",
         "failure/releases/remaining-parts.json",
+        "failure/releases/trailing-handler.json",
         "failure/results/replaced-values.json",
         "failure/results/returned-before-handler.json",
         "failure/results/taken-inputs.json",
