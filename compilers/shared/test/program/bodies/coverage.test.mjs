@@ -40,6 +40,7 @@ import {
     conditionalStorage,
     awaitedAccess,
     armInstalls,
+    narrowedArms,
     operandDuties,
     repeatedTest,
     inputConversions,
@@ -199,6 +200,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("empty alternatives and completed operands owe no later end", () => operandDuties(api));
     await context.test("a mutable field loan keeps the inner class loan distinct", () => nestedFieldLoans(api));
     await context.test("a folded test consumes exactly its installed literal", () => foldedDecision(api));
+    await context.test("narrowed reads name their exact decision and outcome", () => narrowedArms(api));
     await context.test("each choice arm names only its own result installation", () => armInstalls(api));
     await context.test("preparations stay with their own operands at a shared handoff", () => inputConversions(api));
     await context.test("save discarded results on successful production before cleanup", () => discardedResults(api));

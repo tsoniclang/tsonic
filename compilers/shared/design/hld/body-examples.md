@@ -72,7 +72,7 @@ JavaScript can use `for (const x of xs)` for an ordinary unmodified dense array 
 
 ## 3. Retiring the broker
 
-Use [retire](../../../../libs/common/src/executor/broker.ts) as written. Short names such as `s324` denote distinct original sites. `at` performs the original checked element selection. `fresh` creates a new failure with the copied message and that site's identity. It never clones the original failure. The executor argument belongs to callback invocation. Use one lexical region per owner. This example spells out the infallible guard end.
+Use [retire](../../../../libs/common/src/executor/broker.ts) as written. The compiler retains the original sites. The default output passes no location to `at` or `fresh`. The former performs the original checked element selection. The latter creates a new failure with the copied message. It never clones the original failure. The executor argument belongs to callback invocation. Use one lexical region per owner. This example spells out the infallible guard end.
 
 ```rust
 fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor)
@@ -128,16 +128,16 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
                 };
                 let mut cursor = notifications.iterate();
                 while let Some(entry) = cursor.next()? {
-                    (entry.value)(Some(fresh(&message, s320)), exec)?;
+                    (entry.value)(Some(fresh(&message)), exec)?;
                 }
                 if !pending.is_empty() {
                     match error {
-                        None => (at(&pending, 0, s324)?.resume)(Some(fresh(&message, e324)), exec)?,
-                        Some(e) => (at(&pending, 0, s326)?.resume)(Some(e), exec)?,
+                        None => (at(&pending, 0)?.resume)(Some(fresh(&message)), exec)?,
+                        Some(e) => (at(&pending, 0)?.resume)(Some(e), exec)?,
                     }
                     let mut i = 1u32;
                     while i < count(pending.len()) {
-                        (at(&pending, i, s329)?.resume)(Some(fresh(&message, e329)), exec)?;
+                        (at(&pending, i)?.resume)(Some(fresh(&message)), exec)?;
                         i += 1;
                     }
                 }
@@ -206,15 +206,15 @@ static void Retire(Broker broker, Fault? error, bool ending, Executor exec)
                 var message = error is null ? "Executor ended" : error.Message;
                 var cursor = notifications.Iterate();
                 while (cursor.Next() is { } entry)
-                    entry.Value(Fresh(message, s320), exec);
+                    entry.Value(Fresh(message), exec);
                 if (pending.Length > 0)
                 {
                     if (error is null)
-                        At(pending, 0, s324).Resume(Fresh(message, e324), exec);
+                        At(pending, 0).Resume(Fresh(message), exec);
                     else
-                        At(pending, 0, s326).Resume(Take(ref error), exec);
+                        At(pending, 0).Resume(Take(ref error), exec);
                     for (uint i = 1; i < pending.Length; i++)
-                        At(pending, i, s329).Resume(Fresh(message, e329), exec);
+                        At(pending, i).Resume(Fresh(message), exec);
                 }
             }
         }

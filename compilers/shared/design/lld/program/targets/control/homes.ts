@@ -70,6 +70,8 @@ export class SlotState {
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
+    /** [lld] No write after the declaration, conflicting mutable use or change through a supporting loan. A declaration installs the first value. */
+    stable: boolean;
     written: boolean;
     rights: List<Support>;
     demands: uint32;
