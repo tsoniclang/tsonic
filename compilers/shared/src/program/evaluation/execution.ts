@@ -188,8 +188,7 @@ export class Execution {
             const input = new Evaluation(
                 this.rows,
                 headers.types(),
-                this.requests.requireRoot(parent.position),
-                parent.position >= this.requests.count(),
+                this.requests.evaluationRoot(parent.position),
                 this.results.ready,
                 this.calls,
             );
@@ -456,8 +455,7 @@ export class Execution {
         const input = new Evaluation(
             this.rows,
             headers.types(),
-            this.requests.requireRoot(position),
-            position >= this.requests.count(),
+            this.requests.evaluationRoot(position),
             this.results.ready,
             this.calls,
         );

@@ -29,6 +29,16 @@ import { type Applied, AppliedRequests, placeOf, Requests, Texts } from "../temp
 import { generic, type Source } from "../applications/translation.js";
 import { hasApplication, type Waiting } from "../search/waiting.js";
 
+export class EvaluationRoot implements ImplicitlyCopyable {
+    readonly instance: InstanceId;
+    readonly operand: boolean;
+
+    constructor(instance: InstanceId, operand: boolean) {
+        this.instance = instance;
+        this.operand = operand;
+    }
+}
+
 // The value of one local or request of a function.
 export class Asked {
     readonly owner: DeclarationId;
@@ -206,6 +216,10 @@ export class PrivateGroup {
         }
         const root = this.roots.lookup(position < this.count() ? position : this.count(), 0);
         return root === null ? null : new Id<InstanceKey>(root);
+    }
+
+    evaluationRoot(position: uint32): EvaluationRoot {
+        return new EvaluationRoot(this.requireRoot(position), position >= this.count());
     }
 
     requireRoot(position: uint32): InstanceId {

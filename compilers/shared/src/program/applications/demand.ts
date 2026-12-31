@@ -481,9 +481,11 @@ export class Demand {
         }
         if (this.early) {
             const computation = this.implementation(key, false);
-            if (computation !== null &&
-                (!checkPairedBody(this.bindings, headers, key.declaration(), computation.declaration(), false, reports) ||
-                 this.request(computation, asked.site, reports) === null)) {
+            if (
+                computation !== null &&
+                (!checkPairedBody(this.bindings, headers, key.declaration(), computation.declaration(), reports) ||
+                    this.request(computation, asked.site, reports) === null)
+            ) {
                 return null;
             }
         }

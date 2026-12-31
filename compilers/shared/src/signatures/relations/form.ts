@@ -920,25 +920,32 @@ export function checkPairedBody(
     headers: mut<Headers>,
     id: DeclarationId,
     body: DeclarationId,
-    device: boolean,
     reports: mut<Reports>,
 ): boolean {
     const first = headers.at(id);
     const second = headers.at(body);
-    if (is<CallableHeader>(first) && first.external !== null && is<CallableHeader>(second) &&
-        second.suspension === null && headers.hasBody(bindings, body)) {
+    if (
+        is<CallableHeader>(first) &&
+        first.external !== null &&
+        is<CallableHeader>(second) &&
+        second.suspension === null &&
+        headers.hasBody(bindings, body)
+    ) {
         let forms = new Forms(reports);
         const rule = headers.rules(first.external).effects.device;
         const sides = new Sides(bindings, headers);
-        const matches = device
-            ? rule !== null && forms.device(sides, id, body, rule.place)
-            : first.receiver === null && first.suspension === null && forms.callable(sides, id, body);
+        const matches =
+            bindings.parent(id) !== null
+                ? rule !== null && forms.device(sides, id, body, rule.place)
+                : first.receiver === null && first.suspension === null && forms.callable(sides, id, body);
         if (matches && forms.excluded(bindings, headers) === null) {
             return true;
         }
     }
     const syntax = bindings.syntax();
-    reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.nameNode(id)), syntax.span(bindings.nameNode(body))));
+    reports.report(
+        Finding.plain(issueEXTERNAL02, syntax.span(bindings.nameNode(id)), syntax.span(bindings.nameNode(body))),
+    );
     return false;
 }
 
@@ -947,7 +954,7 @@ export function checkPairedBodies(bindings: Bindings, headers: mut<Headers>, rep
         const id = bindings.declarationAt(i);
         const device = bindings.parent(id) !== null;
         const body = bindings.pairedBody(id, device);
-        if (body !== null && !checkPairedBody(bindings, headers, id, body, device, reports) && reports.stopped()) {
+        if (body !== null && !checkPairedBody(bindings, headers, id, body, reports) && reports.stopped()) {
             return false;
         }
     }
