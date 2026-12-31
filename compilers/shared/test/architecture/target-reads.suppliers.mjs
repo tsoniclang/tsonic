@@ -6,11 +6,13 @@ export function supplierReads(check) {
         const main = `
             import type { Representatives } from "@program/targets/definitions";
             import type { Storage, Result } from "@program/targets/control/bodies";
+            import type { Storage as MachineStorage } from "@core/operations/machine";
+            declare const operation: MachineStorage;
             declare const groups: Representatives;
             declare const s: Storage;
             declare const r: Result;
         `;
-        check(main + "groups.storedLoan(s); groups.interfaceLoan(r);");
+        check(main + "operation.action; groups.storedLoan(s); groups.interfaceLoan(r);");
         for (const expr of [
             "s.storedLoan",
             "s.interfaceLoan",
