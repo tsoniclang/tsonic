@@ -557,7 +557,7 @@ function sameWork(a: Work, b: Work): boolean {
     return is<ReleaseStorage>(a) && is<ReleaseStorage>(b) && a.binding.position === b.binding.position;
 }
 
-function sameSite(a: SourceSite, b: SourceSite): boolean {
+export function sameSite(a: SourceSite, b: SourceSite): boolean {
     return a.instance === b.instance && a.source === b.source && a.start === b.start && a.end === b.end;
 }
 
@@ -845,4 +845,194 @@ function sameSignals(all: Cleanup, a: Outcomes, b: Outcomes, resumes: boolean): 
         compare.signal(pairs, a.closed, b.closed, false) &&
         compare.residual(pairs)
     );
+}
+
+// Local positions correspond only within a single established template.
+export function points(a: Point | null, b: Point | null): boolean {
+    if (a === null || b === null) {
+        return a === null && b === null;
+    }
+    const l = a.node;
+    const r = b.node;
+    if (a.phase !== b.phase) {
+        return false;
+    }
+    return is<ExpressionRef>(l)
+        ? is<ExpressionRef>(r) && l.position === r.position
+        : !is<ExpressionRef>(r) && l.position === r.position;
+}
+
+// Field indices and selectors derive their types from the corresponding root.
+export function components(a: List<Component>, b: List<Component>): boolean {
+    if (rowCount(a) !== rowCount(b)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a); i += 1) {
+        const x = rowAt(a, i);
+        const y = rowAt(b, i);
+        if (is<FieldPath>(x) && is<FieldPath>(y) && x.index === y.index) {
+            continue;
+        }
+        if (is<Deref>(x) && is<Deref>(y)) {
+            continue;
+        }
+        if (is<SavedIndex>(x) && is<SavedIndex>(y)) {
+            const l = x.index;
+            const r = y.index;
+            const u = x.bound;
+            const v = y.bound;
+            if (
+                (u === null ? v === null : v !== null && u === v) &&
+                (is<BindingRef>(l) ? is<BindingRef>(r) && l.position === r.position : !is<BindingRef>(r) && l.same(r))
+            ) {
+                continue;
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
+export function location(a: Location | null, b: Location | null): boolean {
+    if (a === null || b === null) {
+        return a === null && b === null;
+    }
+    const l = a.root;
+    const r = b.root;
+    return (
+        (is<BindingRef>(l) ? is<BindingRef>(r) && l.position === r.position : !is<BindingRef>(r) && l.same(r)) &&
+        components(a.path, b.path)
+    );
+}
+
+// Compare the unprojected plan. Installation can be the only work of a
+// constructor. A bound failure with no work still has a failure destination.
+function failure(a: Failure | null, b: Failure | null): boolean {
+    if (a === null || b === null) {
+        return a === null && b === null;
+    }
+    return (is<PassOn>(a) && is<PassOn>(b)) || (is<Handler>(a) && is<Handler>(b));
+}
+
+function installation(a: InstallValue | null, b: InstallValue | null): boolean {
+    if (a === null || b === null) {
+        return a === null && b === null;
+    }
+    const left = a.occupied;
+    const right = b.occupied;
+    if (
+        is<Guard>(left) ||
+        is<Guard>(right) ||
+        left !== right ||
+        a.frameOccupancy !== null ||
+        b.frameOccupancy !== null ||
+        !points(a.at, b.at) ||
+        !location(a.destination, b.destination)
+    ) {
+        return false;
+    }
+    const from = a.source;
+    const other = b.source;
+    if (from === null || other === null) {
+        return from === null && other === null;
+    }
+    return is<BindingRef>(from)
+        ? is<BindingRef>(other) && from.position === other.position
+        : !is<BindingRef>(other) && from.same(other);
+}
+
+function entry(a: Entry, b: Entry): boolean {
+    const l = a.scope;
+    const r = b.scope;
+    const left = a.success;
+    const right = b.success;
+    if (
+        a.key.position !== b.key.position ||
+        (l === null ? r !== null : r === null || l.position !== r.position) ||
+        (is<Arrive>(left) ? !is<Arrive>(right) : is<Arrive>(right) || left.position !== right.position) ||
+        rowCount(a.sample) !== 0 ||
+        rowCount(b.sample) !== 0 ||
+        rowCount(a.changes) !== 0 ||
+        rowCount(b.changes) !== 0 ||
+        a.onFailure !== null ||
+        b.onFailure !== null ||
+        !failure(a.failure, b.failure) ||
+        !installation(a.install, b.install)
+    ) {
+        return false;
+    }
+    const x = a.start;
+    const y = b.start;
+    if (is<NoWork>(x)) {
+        return is<NoWork>(y);
+    }
+    return is<StepRef>(x) && is<StepRef>(y) && x.plan.position === y.plan.position && x.position === y.position;
+}
+
+export function simpleCleanup(a: Cleanup, b: Cleanup): boolean {
+    if (
+        rowCount(a.entries) !== rowCount(b.entries) ||
+        rowCount(a.regions) !== rowCount(b.regions) ||
+        rowCount(a.generals) !== rowCount(b.generals)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a.entries); i += 1) {
+        if (!entry(rowAt(a.entries, i), rowAt(b.entries, i))) {
+            return false;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(a.regions); i += 1) {
+        const x = rowAt(a.regions, i);
+        const y = rowAt(b.regions, i);
+        if (x === null || y === null) {
+            if (x !== null || y !== null) {
+                return false;
+            }
+            continue;
+        }
+        const l: borrow<Ordered | GeneralRef> = x.form;
+        const r: borrow<Ordered | GeneralRef> = y.form;
+        if (
+            x.scope.position !== y.scope.position ||
+            !points(x.enter, y.enter) ||
+            rowCount(x.initial) !== 0 ||
+            rowCount(y.initial) !== 0 ||
+            !is<GeneralRef>(l) ||
+            !is<GeneralRef>(r) ||
+            l.position !== r.position
+        ) {
+            return false;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(a.generals); i += 1) {
+        const x = rowAt(a.generals, i);
+        const y = rowAt(b.generals, i);
+        if (rowCount(x.steps) !== rowCount(y.steps)) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < rowCount(x.steps); j += 1) {
+            const l = rowAt(x.steps, j);
+            const r = rowAt(y.steps, j);
+            if (
+                !is<Action>(l) ||
+                !is<Action>(r) ||
+                l.failure !== null ||
+                r.failure !== null ||
+                l.success !== null ||
+                r.success !== null ||
+                rowCount(l.before) !== 0 ||
+                rowCount(r.before) !== 0 ||
+                !sameSite(l.site, r.site)
+            ) {
+                return false;
+            }
+            const one: borrow<Work> = l.work;
+            const two: borrow<Work> = r.work;
+            if (!is<Install>(one) || !is<Install>(two) || one.entry.position !== two.entry.position) {
+                return false;
+            }
+        }
+    }
+    return true;
 }

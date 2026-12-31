@@ -1,4 +1,6 @@
 /** [lld]
+ * Verifier-only slots appended after substitution have no original position. They require identical closed types.
+ * Attach the original type at the slot to home mapping, including compiler temporaries.
  * Bind the values and storage of a single closed body in its selected domain.
  * Build one slot producer index for use binding, access, homes and later observations.
  * The working indices die when publication finishes.

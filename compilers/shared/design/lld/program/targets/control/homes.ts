@@ -1,4 +1,5 @@
 /** [lld]
+ * The home carries its original type when its slot corresponds to a template slot.
  * For a local with one implicit text or value aggregate copy from an input or a named local, follow the
  * verified demand through temporary reads. Retain the source only for
  * ordinary fields of value types and observing consumers, including text
@@ -16,6 +17,7 @@
  * Excludes: Choosing expression access or a native layout.
  */
 
+import type { TypeId } from "../../../types/rows/type-rows.js";
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
@@ -40,6 +42,7 @@ import type { Initializations } from "./exits.js";
 /** [lld] Source identity and lexical home of this binding. */
 export class DeclarationSite implements ImplicitlyCopyable {
     /** [lld] Carry the checked lending permission into the binding. */
+    declared: TypeId | null;
     lendInitial: boolean;
     /** [lld] Supply `Binding.site` at construction. */
     readonly site: SourceSite;

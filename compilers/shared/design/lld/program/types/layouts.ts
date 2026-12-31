@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep the field header type next to the closed component. Equal actuals on two different binders must leave their two field types distinct.
  * Owns: Reachable layouts, fields, hooks and cleanup parts in the program
  * Include exposed argument layouts without propagating any duty from their values.
  * For a closed class request its stated unconditional thread proofs. Leave derived

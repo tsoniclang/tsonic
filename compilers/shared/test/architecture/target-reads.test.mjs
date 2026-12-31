@@ -21,6 +21,20 @@ test("the bootstrap includes every shared source that a target may import", () =
     );
 });
 
+test("writers can split a definition family without reading its proof rows", () => {
+    check(`
+        import { Definitions, type Representatives } from "@program/targets/definitions";
+        import type { Program } from "@program/rows/program";
+        import type { Selection } from "@program/targets/control/select";
+        function group(program: Program, selected: Selection, layouts, routines, id) {
+            const definitions = new Definitions(program, selected);
+            const split: Representatives = definitions.refine(layouts, routines);
+            return [definitions.groups.routine(id), split.routine(id)];
+        }
+    `);
+    assert.throws(() => check('import { Comparison } from "@program/targets/comparison";'));
+});
+
 test("writers can style the local spelling of an imported declaration", () => {
     check(`
         import { pascalCase, camelCase, snakeCase, upperSnakeCase } from "@base/text/name-style";

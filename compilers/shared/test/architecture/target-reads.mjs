@@ -277,6 +277,7 @@ allow("program/types/outside", "Outside");
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/releasing", "Releasing");
+allow("program/targets/definitions", "Definitions Representatives");
 
 // The command has its own roots. The platform declarations come from the host.
 export function targetSources() {
@@ -284,7 +285,7 @@ export function targetSources() {
 }
 
 const constructible = words(
-    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply",
+    "PackedProjection ById ByName Host Device BindingRef Refusal SourceSite NativeSlots Releasing Supply Definitions",
 );
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
