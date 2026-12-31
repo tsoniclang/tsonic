@@ -871,15 +871,19 @@ test("C# keeps source comments at their declaration, closing brace and return wi
     writeFileSync(
         join(cwd, "src/main.ts"),
         `import { drop } from "lang:classes";
+import { Cell } from "common:cell";
+import { Rc } from "common:rc";
 // The cleanup must run on either exit.
 class Guard {
+    log: Rc<Cell<int32>>;
+    constructor(log: Rc<Cell<int32>>) { this.log = log.clone(); }
     @drop close(this: mut<Guard>): void {
-        throw new Error("released");
+        this.log.value.set(1);
     }
 }
 /** Run one case. */
-function leave(early: boolean): void {
-    const guard = new Guard();
+function leave(early: boolean, log: Rc<Cell<int32>>): void {
+    const guard = new Guard(log);
     if (early) {
         return; // early exit
     } /* after branch
@@ -887,10 +891,12 @@ function leave(early: boolean): void {
     return; // final exit
 }
 export function main(): void {
-    let seen = 0;
-    try { leave(true); } catch { seen += 1; }
-    try { leave(false); } catch { seen += 1; }
-    if (seen !== 2) throw new Error("released");
+    const log = new Rc<Cell<int32>>(new Cell<int32>(0));
+    leave(true, log);
+    if (log.value.get() !== 1) throw new Error("early cleanup");
+    log.value.set(0);
+    leave(false, log);
+    if (log.value.get() !== 1) throw new Error("final cleanup");
 }`,
     );
     invoke(cwd, "build", 0);
@@ -900,7 +906,6 @@ export function main(): void {
     assert.match(code, /return; \/\/ early exit/);
     assert.match(code, /\} \/\/ after branch\s+\/\/\s+#error ordinary comment/);
     assert.match(code, /return; \/\/ final exit/);
-    assert.equal(code.match(/\bText\.Literal\("released"\)/g)?.length, 2);
     assert.doesNotMatch(code, /^\s*#error|\bData\.S\d+/m);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });

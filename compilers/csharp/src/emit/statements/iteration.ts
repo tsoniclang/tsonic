@@ -49,11 +49,14 @@ export function request(
     let next: uint32;
     if (is<Producer>(protocol) && waiting === null) {
         const home = frame.homes.local(loop.item);
-        const name = frame.routine.variables[home].name;
         if (!frame.routine.variables[home].conditional) {
             frame.emit(new Declare(home, null, false));
         }
-        next = frame.add(new Syntax(["", `.MoveNext(out ${name})`], [producer]));
+        const test = frame.type;
+        frame.type = frame.routine.variables[home].type;
+        const item = frame.add(new Reference(home));
+        frame.type = test;
+        next = frame.add(new Syntax(["", ".MoveNext(out ", ")"], [producer, item]));
     } else {
         next = frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
     }
@@ -289,8 +292,7 @@ export function cursorItem(
 export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first: uint32): void {
     const receiver = frame.add(new Reference(home));
     const cursor = frame.temporary(new Type("uint"), "index");
-    const name = frame.routine.variables[cursor].name;
-    const start = frame.add(new Syntax([`uint ${name} = ${first}U`], []));
+    const start = frame.add(new Syntax([`${first}U`], []));
     const index = frame.add(new Reference(cursor));
     const length = extentOf(frame, base);
     const test = frame.add(new Syntax(["", " < ", ""], [index, length]));
@@ -301,7 +303,7 @@ export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first:
     const append = frame.add(new Syntax(["", ".Add(", ")"], [receiver, value]));
     frame.emit(new Evaluate(append));
     frame.routine.leave();
-    const begin = frame.routine.record(new Evaluate(start), frame.line);
+    const begin = frame.routine.record(new Declare(cursor, start, false), frame.line);
     const next = frame.routine.record(new Evaluate(step), frame.line);
     frame.emit(new For(begin, test, next, block));
 }

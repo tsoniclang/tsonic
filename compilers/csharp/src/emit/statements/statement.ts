@@ -657,8 +657,7 @@ export function writeTraversal(
     } else if (is<Elements>(protocol)) {
         const supplied = protocol.index;
         const cursor = supplied === null ? frame.temporary(new Type("uint"), "index") : frame.homes.local(supplied);
-        const name = frame.routine.variables[cursor].name;
-        const zero = frame.add(new Syntax([`uint ${name} = 0`], []));
+        const zero = frame.add(new Syntax(["0"], []));
         const index = frame.add(new Reference(cursor));
         const count = extentOf(frame, collection);
         const condition = frame.add(new Syntax(["", " < ", ""], [index, count]));
@@ -669,7 +668,7 @@ export function writeTraversal(
         writeStatement(frame, source, node.body);
         completeAt(frame, source, node.onContinue);
         frame.routine.leave();
-        const begin = frame.routine.record(new NativeEvaluate(zero), frame.line);
+        const begin = frame.routine.record(new NativeDeclare(cursor, zero, false), frame.line);
         const next = frame.routine.record(new NativeEvaluate(advance), frame.line);
         frame.emit(new For(begin, condition, next, body));
     } else if (is<Cursor<Use>>(protocol)) {

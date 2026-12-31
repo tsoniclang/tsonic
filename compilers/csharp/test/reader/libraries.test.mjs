@@ -211,6 +211,29 @@ public class SafeCursor : IDisposable {
     void IDisposable.Dispose() {}
 }`,
     );
+    writeFileSync(
+        join(folder, "Factories.cs"),
+        `#nullable enable
+namespace Tsonic.Native {
+    public interface Owner : System.IDisposable { }
+}
+namespace Sample {
+    public sealed class Resource : Tsonic.Native.Owner {
+        public void Dispose() { }
+    }
+    public sealed class Ticket<T> : Tsonic.Native.Owner {
+        public void Dispose() { }
+    }
+    public sealed class Box<T> { }
+    public sealed class Handle { }
+    public static class Factories {
+        public static Ticket<T> Scalar<T>(uint key) => new();
+        public static Ticket<T> Closed<T>(uint key, Handle handle) => new();
+        public static Ticket<T> Scoped<T>(uint key, Resource owner) => new();
+        public static Ticket<T> Stored<T>(Box<T> box) => new();
+    }
+}`,
+    );
     execFileSync("dotnet", ["build", file, "-m:1", "-p:UseSharedCompilation=false"], { cwd: folder, timeout: 60000 });
     return join(folder, "bin/Debug/net11.0/app.dll");
 }
@@ -221,6 +244,7 @@ test("the reader checks module rules, method and field markers and implicit iter
         folder,
         [sample(""), sample("updated-memory-safety-rules")],
         `
+import { image } from "./packages/assets";
 import { Reader } from "./describe";
 import { files } from "./paths";
 
@@ -239,7 +263,38 @@ function expect(reader: mut<Reader>, owner: string, member: string, value: strin
     throw new Error("No member " + member + " " + rows.error);
 }
 
+function factories(): void {
+    let project = new Reader(5000000, 200000);
+    const space = "source/factories";
+    project.assemblies.source("assembly", false, image(files[0], 5000000));
+    project.assemblies.spellings.expose(space, "Sample.Factories", "");
+    const rows = project.read(space, ["Factories"], ["Scalar", "Closed", "Scoped", "Stored"]);
+    let seen: uint32 = 0;
+    for (const item of rows.items) {
+        const name = item.name;
+        if (name !== "Scalar" && name !== "Closed" && name !== "Scoped" && name !== "Stored") continue;
+        if (name === "Stored") {
+            if (item.text.contains(", never>")) throw new Error("A generic handle can carry a loan");
+        } else {
+            const origin = name === "Scoped" ? ", arg1>" : ", never>";
+            if (!item.text.contains("origins<") || !item.text.contains(origin)) throw new Error(item.text);
+            let inputs: uint32 = 0;
+            for (const fact of item.facts) {
+                if (fact.subject !== "input" || fact.name !== "escapes") continue;
+                const expected = name === "Scoped" && fact.position === 1 ? "result" : "no";
+                if (fact.value !== expected) throw new Error(name + " contradicts result sources");
+                inputs += 1;
+            }
+            const count: uint32 = name === "Scalar" ? 1 : 2;
+            if (inputs !== count) throw new Error(name + " missing input fact");
+        }
+        seen += 1;
+    }
+    if (seen !== 4) throw new Error("Missing factory projection " + rows.error);
+}
+
 export function main(): void {
+    factories();
     let pinned = new Reader(5000000, 200000);
     pinned.assemblies.add(files[0], true);
     let legacy = new Reader(5000000, 200000);

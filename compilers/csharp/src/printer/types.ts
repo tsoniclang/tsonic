@@ -1,5 +1,5 @@
 import { numberedName } from "@base/text/digits";
-import { Declare, ForEach } from "../tree/statement.js";
+import { Declare, ForEach, Try } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
@@ -53,6 +53,7 @@ export class Symbols {
         let modules = new Set<uint32>();
         let reserved = new Set<string>();
         reserveRuntime(reserved);
+        reserved.insert("_");
         for (const name of "Start CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
             " ",
         )) {
@@ -339,6 +340,11 @@ export class Symbols {
         for (const statement of row.statements) {
             if (is<Declare | ForEach>(statement)) {
                 visible.insert(statement.variable);
+            } else if (is<Try>(statement)) {
+                const fault = statement.fault;
+                if (fault !== null) {
+                    visible.insert(fault);
+                }
             }
         }
         let inputs = new Set<uint32>();

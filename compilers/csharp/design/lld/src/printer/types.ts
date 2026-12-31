@@ -45,6 +45,7 @@ export class Symbols {
     defaults: string[];
     constants: Map<uint32, string>;
 
+    /** [lld] Reserve the discard spelling in the generated namespace so a module cannot mask a discard assignment. */
     constructor(tree: Tree, types: Struct[], runtime: boolean, names: TypeNames) {
         design();
     }
@@ -89,7 +90,7 @@ export class Symbols {
 
     /** [lld] Seed the printer names from the complete routine reservation set, including delayed handler storage. Allocate catch names from that set so no generated local can shadow the pending fault. */
     /** [lld] Name required saves by suggestion and actual multiplicity in this function. Use the implicit parameter spelling of this routine, including when re-entering after a lexical declaration. */
-    /** [lld] Keep a generated name only when unique in the declaration space. Try preferred C# alternatives before numbering equal names. Names for implicit copies come from the closed owner. */
+    /** [lld] Keep a generated name only when unique in the declaration space. Try preferred C# alternatives before numbering equal names. Names for implicit copies come from the closed owner. Count caught error bindings as declarations before allocating the catch temporary. */
     enter(this: mut<Symbols>, row: Routine): void {
         design();
     }
