@@ -34,7 +34,6 @@ export class Runtime {
     message: boolean;
     text: boolean;
     format: boolean;
-    literals: Map<uint32, string>;
     collections: boolean;
     numbers: boolean;
     faults: boolean;

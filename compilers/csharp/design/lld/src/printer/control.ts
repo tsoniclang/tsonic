@@ -48,6 +48,7 @@ function inputHome(symbols: Symbols, lines: mut<string[]>, input: Variable, inde
 }
 
 /** [lld] Render native children of the requested block in insertion order. Use a work stack for arbitrary nesting. */
+/** [lld] Elide only a final unannotated bare return at the outer end of a direct void method. */
 export function control(
     symbols: mut<Symbols>,
     lines: mut<string[]>,

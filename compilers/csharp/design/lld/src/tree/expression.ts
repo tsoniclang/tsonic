@@ -300,9 +300,8 @@ export class OptionalElement {
 }
 
 export class TextLiteral implements ImplicitlyCopyable {
-    readonly id: uint32;
     readonly value: string;
-    constructor(id: uint32, value: string) {
+    constructor(value: string) {
         design();
     }
 }

@@ -473,6 +473,13 @@ in the manifest. Regenerate after changes. Compile source providers and
 generated files together. A failure in generated code with unchanged
 valid inputs is a defect in this target or its descriptions.
 
+Write an escaped string literal at its use. CLR string literals already have
+stable backing. The native text constructor only describes that backing and
+does not copy or allocate it. Do not emit a second table of static fields.
+Omit a final bare return at the outer end of a direct void method when
+there is no comment on the return. Keep all value returns, early exits,
+cleanup transfers and task and iterator completions.
+
 ### Source comments
 
 Shared selects the comments that belong to each source site. Keep those of emitted declarations, fields, parameters and statements on the corresponding C# tree nodes. A statement lowered to several statements carries its leading comments once at the beginning and its trailing comments once at the end. Keep commented nodes visible when forming an abbreviated statement or a loop header. The printer writes C# line comments with the surrounding indentation. Use documentation comments at declarations where C# accepts them. Omit tool directives in shared. A comment can never supply a C# directive, change a line mapping or affect an evaluation.

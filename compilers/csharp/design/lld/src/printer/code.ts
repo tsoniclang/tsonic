@@ -6,6 +6,7 @@ import type { Type } from "../tree/type.js";
 import { type Expression, Invoke, type Operand, Reference, type Binary, type Cast } from "../tree/expression.js";
 
 /** [lld] Constants have no containing routine. A Child operand always has one. For a dense array-backed block give Adopt a collection expression in the original element order, including [] for zero elements. Create(0) uses the CLR empty array. Preserve each fill evaluation and release. */
+/** [lld] Use the native Text.Literal descriptor directly over a quoted CLR literal. It has no per-use allocation or failing operation. */
 export function operand(symbols: Symbols, row: Routine | null, value: Operand): string {
     design();
 }
