@@ -33,7 +33,7 @@ import {
     runtimeWhich,
     runtimeWideLoan,
 } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import {
     Intrinsic,
     intrinsicArray,
@@ -378,7 +378,10 @@ export function whichType(link: mut<Link>, number: uint32): Id<Type> {
 
 // The loop of the thread as an input.
 export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): ExpressionId {
-    return frameParameter(link, inputs, true);
+    const binding = link.tree.bindings.add(temporary("executor", 2));
+    const form = loopInput(link);
+    inputs.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
+    return reference(link.tree, binding);
 }
 
 // The frame protocols keep the same arity for an empty input and an executor loan.

@@ -435,7 +435,8 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
         }
         if (rowAt(body.bindings, i).name !== null) {
             const chosen = names.suggested(0, field, 2, false);
-            editRow(storage, i).field = chosen;
+            let home = editRow(storage, i);
+            home.field = chosen;
         } else if (!seen.take(0, field)) {
             repeated.take(0, field);
         }
@@ -444,7 +445,8 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
         const field = rowAt(storage, i).field;
         if (field !== null && rowAt(body.bindings, i).name === null) {
             const chosen = names.suggested(0, field, 1, repeated.has(0, field));
-            editRow(storage, i).field = chosen;
+            let home = editRow(storage, i);
+            home.field = chosen;
         }
     }
 }

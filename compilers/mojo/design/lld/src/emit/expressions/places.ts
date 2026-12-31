@@ -1,3 +1,4 @@
+/** [lld] Reuse the existing temporary on a same-type owning save when a scalar value or the result of an explicit transfer has no independent storage or cleanup obligation. Bind the saved reference to the existing home and preserve all events. */
 /** [lld]
  * Owns: Prepared Mojo lvalues and observations.
  * Read an owned copy through the representation of the observed place.

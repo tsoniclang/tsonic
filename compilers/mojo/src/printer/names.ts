@@ -149,7 +149,8 @@ export class Names {
     // Count the bindings of one native scope before assigning any suffix.
     plan(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
         const word = this.word(stemOf(bindings.at(id)));
-        this.requests.replace(word, this.requests.at(word) + 1);
+        const count = this.requests.at(word);
+        this.requests.replace(word, count + 1);
         this.planned.append(id);
     }
 
