@@ -102,6 +102,13 @@ export class Tree {
 
     private nested: Uint32Vector;
 
+    redirect(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
+        let original = this.bindings.at(slot);
+        original.redirected = true;
+        this.bindings.replace(slot, original);
+        this.substitute(slot, value);
+    }
+
     substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
         this.nested.extend(slot.position + 1);
         this.nested.replace(slot.position, value.position + 1);
@@ -349,7 +356,7 @@ export class Tree {
         if (name === null) {
             return writes !== 0;
         }
-        if (name === "environment") {
+        if (name === "environment" || name === "argument") {
             return false;
         }
         return (name !== "part" && name !== "field" && name !== "live" && name !== "arm") || writes > 1;

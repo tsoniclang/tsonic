@@ -34,6 +34,11 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     if (!event.reachable || !is<BoundCheck>(check)) {
         return;
     }
+    if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test)) {
+        const answers = outcomesAt(page.body, event, frame.context);
+        written(frame, page, event, signalFailed, answers.failed);
+        return;
+    }
     const forms = new Forms(page.program, page.layout);
     const key: borrow<Location | ConstantId> = check.index;
     const index = is<Location>(key) ? location(frame, page, key) : constant(frame.tree, forms, key);
@@ -51,11 +56,6 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
         length = location(frame, page, limit);
     } else {
         length = constant(frame.tree, forms, limit);
-    }
-    if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test)) {
-        const answers = outcomesAt(page.body, event, frame.context);
-        written(frame, page, event, signalFailed, answers.failed);
-        return;
     }
     const measured = length;
     if (index === null || measured === null) {

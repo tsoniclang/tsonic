@@ -4,8 +4,40 @@
  */
 
 import { design } from "../../design.js";
-import { RustFile } from "./files.js";
+import type { Parts } from "./imports.js";
+import type { owned } from "@platform/core";
+import type { List } from "@platform/list";
+import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
+import { Authored, RustFile, RustVariant } from "./files.js";
 import type { Tree } from "../tree/tree.js";
+
+/** [lld] Retain only the header, metadata and typed fragments until the appended definitions are known. */
+export class Draft {
+    readonly prefix: string;
+    /** [lld] The header fixes the module identity. Collect the printed items and authored marks before finalizing its use lines. */
+    body: Parts;
+    variants: List<RustVariant>;
+    statics: List<string>;
+    authored: List<Authored>;
+
+    constructor(prefix: string, path: string, header: string) {
+        design();
+    }
+
+    /** [lld] Render once, shifting authored declaration and write lines by the use count. */
+    finish(this: owned<Draft>, tail: Parts | null): RustFile {
+        design();
+    }
+}
+
+/** [lld] Once usage is complete, print selected type definitions from the type tree in their source file. */
+export function definitions(
+    draft: owned<Draft>,
+    tree: Tree,
+    rows: List<Struct | NativeAlias | Trait | SliceView>,
+): RustFile {
+    design();
+}
 
 export function requiresBoundary(tree: Tree): boolean {
     design();
@@ -13,7 +45,7 @@ export function requiresBoundary(tree: Tree): boolean {
 
 /** [lld] Print the named synchronous producer, constructor, step and close from the typed routine. Print Option<Item> on an infallible step. Only a waiting producer has a future and offer gate. Do not derive the states, occupancy or borrowed storage from Rust syntax. */
 /** [lld] Emit declarations and collect variant and static information at the declaration that owns it. */
-export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
+export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
     design();
 }
 

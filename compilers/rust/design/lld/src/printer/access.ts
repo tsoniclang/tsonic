@@ -8,7 +8,7 @@ import { type mut, type owned, type uint32 } from "@platform/core";
 import { type Uint32Vector } from "@base/identity/uint32-vector";
 import type { Run } from "../tree/run.js";
 import type { Writer } from "./writer.js";
-import { type Expression, type Part } from "../tree/expression.js";
+import { type Expression, type Part, type Matches, type Extract } from "../tree/expression.js";
 import type { Id } from "@base/identity/id";
 import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
@@ -19,6 +19,11 @@ type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
  * recursive expression. Used by printer/code for arms, for their fields and for the address of either. */
 export class ArmPrinter {
     constructor(expression: owned<Print>) {
+        design();
+    }
+
+    /** [lld] Print the selected tag test or payload with the same arm patterns used for places and borrows. */
+    selection(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Matches | Extract): void {
         design();
     }
 

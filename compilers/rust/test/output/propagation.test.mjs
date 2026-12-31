@@ -46,9 +46,9 @@ export function main(): void {
 test("only bare caller errors propagate directly, at the original operation", () => {
     const { project, diagnostic } = emit(source, true);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(code, /crate::\w+::spread\(3i32\)\? != 3i32/);
-    assert.match(code, /^\s*crate::\w+::\w+\(\w+\)\?;/m);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /\bspread\(3i32\)\? != 3i32/);
+    assert.match(code, /^\s*validate\(n\)\?;/m);
     assert.match(code, /\(0, Err\(ts0_error\)\) => \{\s*return Err\(ts0_error\);/);
     assert.match(code, /Err\(ts0_error\) => \{\s*break 'catch/);
     const folder = application(project);

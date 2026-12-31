@@ -28,6 +28,16 @@ pub fn apply(f: impl Fn(i32) -> i32, x: i32) -> i32 { f(x) }
 pub struct Named { pub r#type: i32 }
 pub struct Pair { pub left: i32, pub right: i32 }
 pub struct Held<'a, T: 'a>(&'a T);
+pub struct Token<T>(*const T);
+impl<T> Copy for Token<T> {}
+impl<T> Clone for Token<T> { fn clone(&self) -> Self { *self } }
+impl<T> Token<T> {
+    pub fn new(value: T) -> Self { drop(value); Self(std::ptr::null()) }
+    pub fn snapshot(&self, _salt: u32) -> Self { *self }
+    pub fn swap(&mut self, other: Self) -> Token<T> { std::mem::replace(self, other) }
+    pub fn independent<U>(&self, value: U) -> U { value }
+    pub fn view(&self) -> &Self { self }
+}
 pub struct View<'a> { item: &'a Pair }
 pub fn as_view<'a>(x: &'a Pair) -> View<'a> { View { item: x } }
 pub struct Both<'a, 'b>(&'a Pair, &'b Pair);
@@ -596,7 +606,32 @@ export function main(): void {
             if (link === null || link.path !== "calc::twice" || link.conversions.len() !== 2) { throw new Error("link"); }
         }
     }
+    let constructorSeen = false;
+    let carried = 0;
+    for (const item of lib.items) {
+        if (!item.owner.endsWith("::Token")) continue;
+        if (item.name === "new") {
+            if (!item.constructs) throw new Error(item.text);
+            for (const fact of item.facts) {
+                if (fact.name === "escapes" && fact.value === "result") throw new Error(item.text);
+            }
+            constructorSeen = true;
+        }
+        const expected = item.name === "snapshot" ? "origins<Token<T>, this>" :
+            item.name === "swap" ? "origins<Token<T>, this | other>" :
+            item.name === "independent" ? "origins<U, value>" : "";
+        if (expected.isEmpty()) continue;
+        if (item.link.result !== expected) throw new Error(item.text);
+        for (const fact of item.facts) {
+            if (fact.subject !== "receiver" || fact.name !== "escapes") continue;
+            if (fact.value !== (item.name === "independent" ? "no" : "result")) throw new Error(item.text);
+            carried += 1;
+        }
+    }
+    if (!constructorSeen) throw new Error("missing generic constructor");
+    if (carried !== 3) throw new Error("missing generic receiver contract");
     for (const row of lib.omissions) { omitted.insert(row.name); }
+    if (!omitted.contains("view")) throw new Error("loan of copied receiver");
     for (const name of ["repeated", "keep", "nested", "tied", "refs", "fixed", "writable", "retained", "captures"]) {
         if (!omitted.contains(name)) { throw new Error(name); }
     }

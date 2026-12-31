@@ -37,7 +37,7 @@ import { stable } from "../values/constant.js";
 import { deliverUnion, storedView } from "../values/union.js";
 import { callerArgument, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
-import { arrowPath, externalName } from "../../selection/names.js";
+import { arrowPath, externalName, requirementName } from "../../selection/names.js";
 import {
     Address,
     Builtin,
@@ -405,7 +405,9 @@ function application(
         const type = page.body.expression(receiver.expression).type;
         const key = page.program.requirementAt(type, destination.position);
         const plain = page.layout.plainMethod(page.program, key);
-        result = frame.expression(new Dispatch(destination.position, args, plain ? null : fails, null));
+        result = frame.expression(
+            new Dispatch(requirementName(page.program.requirement(key).name), args, plain ? null : fails),
+        );
     } else if (is<Id<InstanceKey>>(destination)) {
         const own = page.body.id;
         if (is<Id<InstanceKey>>(own) && own.position === destination.position) {

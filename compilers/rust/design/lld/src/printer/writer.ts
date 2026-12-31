@@ -3,6 +3,7 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
+import { Parts } from "./imports.js";
 import type { List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { design } from "../../design.js";
@@ -37,6 +38,9 @@ export class NestedBlocks implements ImplicitlyCopyable {
 }
 
 export class Writer {
+    parts: Parts;
+    /** [lld] A nested module has no implicit access to imports of its parent. */
+    qualified: boolean;
     /** [lld] The printer of the blocks in the text of this writer. An expression copies it and passes the writer to it for a change. */
     readonly blocks: origins<NestedBlocks, blocks>;
     authored: List<Authored>;
@@ -45,6 +49,7 @@ export class Writer {
     forwarding: uint32 | null;
     depth: uint32;
     surface: boolean;
+    callerName: string;
     ownsExecutor: boolean;
     /** [lld] A Finish here breaks out of the eager prefix with its ready delivery. */
     inPrefix: boolean;
@@ -80,13 +85,23 @@ export class Writer {
         design();
     }
 
-    /** [lld] Reserve the name of the work stack. Keep the body in one fragment, as beginExecutor does. */
-    beginSteps(this: mut<Writer>): void {
+    /** [lld] Reserve the stack name and executor binding around the typed work signature. */
+    beginSteps(this: mut<Writer>, queue: string, executor: string | null): void {
         design();
     }
 
-    /** [lld] Write `steps` or `_`, the type, the executor of the stack if the body names it, and the body. */
-    endSteps(this: mut<Writer>, type: string): void {
+    /** [lld] Fill the two reserved positions only when the body uses the corresponding name. */
+    endSteps(this: mut<Writer>): void {
+        design();
+    }
+
+    /** [lld] Keep the item path distinct from surrounding punctuation. */
+    path(this: mut<Writer>, path: string): void {
+        design();
+    }
+
+    /** [lld] Reserve a spelling used by a declaration or binding. */
+    bind(this: mut<Writer>, name: string): void {
         design();
     }
 

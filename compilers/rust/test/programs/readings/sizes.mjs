@@ -21,14 +21,14 @@ function items(file) {
 }
 
 export function measured({ number, name, project }) {
-    const module = project.files.find(file => file.path === "tsonic_program/m0.rs");
+    const module = project.files.find(file => file.path === "app/main.rs");
     const declarations = items(module);
     const types = project.files.find(file => file.path === "tsonic_types.rs");
     const named = new RegExp("^pub(?:\\(crate\\))? (?:async )?fn " + name + "\\b", "m");
     const text = declarations.filter(item => named.test(item));
     if (number === 11) {
-        text.push(...declarations.filter(item => /^impl crate::tsonic_types::File \{/m.test(item)));
-        text.push(...items(types).filter(item => /^(?:pub struct File |impl .* for File )/m.test(item)));
+        text.push(...declarations.filter(item => /^impl crate::main::File \{/m.test(item)));
+        text.push(...declarations.filter(item => /^(?:pub struct File |impl .* for File )/m.test(item)));
     } else {
         assert.equal(text.length, 1, name);
     }

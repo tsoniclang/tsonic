@@ -235,7 +235,7 @@ export function read(row: Row): int32 { return row.𐐀; }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(row => row.path === "lib.rs").text;
     assert.match(root, /#!\[allow\(uncommon_codepoints\)\]/);
-    const types = project.files.find(row => row.path === "tsonic_types.rs").text;
+    const types = project.files.find(row => row.path === "app/main.rs").text;
     assert.match(types, /pub fn get_𐐀\(/);
     runClient(project, "fn main() { assert_eq!(library::read(&library::types::Row::new(42)), 42); }");
     const hidden = emit(`
@@ -251,7 +251,7 @@ test("a long chain of additions compiles", () => {
         lengths.map(n => `export function deep${n}(x: int32): int32 { return x${" + 1".repeat(n)}; }`).join("\n"),
     );
     assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /return x \+ 1i32 \+ 1i32;/);
+    assert.match(project.files.map(file => file.text).join("\n"), /\n    x \+ 1i32 \+ 1i32\n\}/);
     runClient(
         project,
         `fn main() {
@@ -276,11 +276,11 @@ export function main(): void {
         true,
     );
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.doesNotMatch(root, /#!\[allow\(/);
-    assert.match(body, /let part\d+: i32;\s*let part\d+: i32;/);
-    assert.match(body, /let mut (_v\d+): [\w:]+Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*return \1;/);
+    assert.match(body, /let part(?:_\d+)?: i32;\s*let part(?:_\d+)?: i32;/);
+    assert.match(body, /let mut ([a-zA-Z_]\w*): Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });
@@ -290,10 +290,11 @@ test("scalar calls and direct results use their granted expressions", () => {
         function triple(n: int32): int32 { return n * 3; }
         export function calc(n: int32): int32 { return triple(n) + triple(n + 1); }`);
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(body, /return \(?\w+ \* 3i32\)?;/);
-    assert.match(body, /return .* \+ /);
-    assert.equal(body.match(/crate::main::\w+\(/g)?.length, 2);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /\n    \(?\w+ \* 3i32\)?\n\}/);
+    assert.match(body, /triple\(n\) \+ triple\(\w+\)\s*\}/);
+    assert.doesNotMatch(body, /crate::main::triple\b/);
+    assert.equal(body.match(/\btriple\(/g)?.length, 3);
 });
 
 test("source inputs and locals keep spelling across a Rust keyword and a write", () => {
@@ -305,10 +306,10 @@ test("source inputs and locals keep spelling across a Rust keyword and a write",
             return match;
         }`);
     assert.equal(diagnostic, null);
-    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /firstValue: i32/);
     assert.match(code, /let mut r#match = firstValue;/);
-    assert.match(code, /::bump\(&mut r#match\)/);
+    assert.match(code, /\bbump\(&mut r#match\)/);
 });
 
 test("the loop index leaves an input named at visible", () => {
@@ -319,7 +320,7 @@ test("the loop index leaves an input named at visible", () => {
             return sum;
         }`);
     assert.equal(diagnostic, null);
-    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /fn total\(at: i32,/);
     assert.match(code, /for &n in xs \{/);
     assert.match(code, / \+ at\b/);
@@ -338,12 +339,12 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
             return row.stride + row.match;
         }`);
     assert.equal(diagnostic, null);
-    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const types = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pub\(crate\) ts0_stride: \[/);
     assert.match(types, /pub\(crate\) stride: i32/);
     assert.match(types, /pub\(crate\) r#match: i32/);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(body, /stride: part\d+, r#match: part\d+/);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /stride: part(?:_\d+)?, r#match: part(?:_\d+)?/);
     assert.match(body, /\.r#match/);
 });
 
@@ -365,14 +366,14 @@ test("closed classes share the type namespace with keywords and reserved suffixe
         true,
     );
     assert.equal(diagnostic, null);
-    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.match(types, /pub struct Cell \{/);
-    assert.match(types, /pub struct Cell_3 \{/);
+    const types = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(types, /pub struct Cell_int32 \{/);
+    assert.match(types, /pub struct Cell_boolean \{/);
     assert.match(types, /pub struct Cell_2;/);
     assert.match(types, /pub struct r#match;/);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(body, /::Cell_2::new\(\)/);
-    assert.match(body, /::r#match::new\(\)/);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /\bCell_2::new\(\)/);
+    assert.match(body, /\br#match::new\(\)/);
 });
 
 test("module basenames reserve authored suffixes, escape keywords and keep numeric filenames", () => {
@@ -402,7 +403,14 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
     const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "main.rs").text;
-    const names = [...root.matchAll(/path = "tsonic_program\/m\d+\.rs"\] mod ([^;]+);/g)].map(row => row[1]);
+    const files = [...root.matchAll(/path = "(project\/[^"]+\.rs)"\] mod ([^;]+);/g)];
+    assert.deepEqual(
+        files.map(row => row[1]).sort(),
+        Object.keys(modules)
+            .map(path => "project/" + path.replace(/\.ts$/, ".rs"))
+            .sort(),
+    );
+    const names = files.map(row => row[2]);
     assert.deepEqual(names.sort(), ["main", "piece", "piece_2", "piece_3", "r#match", "std_2"]);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
@@ -446,11 +454,62 @@ export function main(): void {
         true,
     );
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /fn count\(value: i32, value_2: i32\)/);
     assert.match(body, /let mut result = value;/);
     assert.match(body, /let item = match /);
-    assert.match(body, /fn read\(n: i32\) -> i32 \{\s*return n;/);
+    assert.match(body, /fn read\(n: i32\) -> i32 \{\s*n\s*\}/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("file imports shorten one path once, keep competing items qualified and preserve literal text", () => {
+    const input = sourceProject(true);
+    const modules = {
+        "first.ts":
+            "export function count(): int32 { return 1; } export function twice(x: int32): int32 { return x + x; }",
+        "second.ts": "export function count(): int32 { return 7; }",
+        "main.ts": [
+            'import { count as left, twice } from "./first";',
+            'import { count as right } from "./second";',
+            "export function main(): void {",
+            '    if (twice(left()) + twice(right()) !== 16) throw new Error("crate::first::twice");',
+            "}",
+        ].join("\n"),
+    };
+    for (const [path, text] of Object.entries(modules)) {
+        api.addModule(input, "project", path, Buffer.from(text));
+    }
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "project/main.rs").text;
+    assert.equal(body.match(/^use crate::first::twice;$/gm)?.length, 1);
+    assert.equal(body.match(/\btwice\(/g)?.length, 2);
+    assert.match(body, /crate::first::count\(\)/);
+    assert.match(body, /crate::second::count\(\)/);
+    assert.doesNotMatch(body, /^use crate::(first|second)::count;/m);
+    assert.match(body, /"crate::first::twice"/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("a parameter hides an imported generic function without hiding its qualified call", () => {
+    const { project, diagnostic } = emit(
+        `
+function ratio(divide: int32): int32 { return 42 / divide; }
+export function main(): void { if (ratio(7) !== 6) throw new Error("ratio"); }`,
+        true,
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /fn ratio\(divide: i32\)/);
+    assert.doesNotMatch(body, /^use .*::divide;/m);
+    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide, /);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);

@@ -80,39 +80,41 @@ function safety(item: mut<Item>, text: string): void {
     }
 }
 
-function carries(forms: Forms, result: Form, input: Form, receiver: boolean): boolean {
-    const binder = result.binder;
-    if (input.conversion.startsWith("once(") && !input.binder.isEmpty()) {
-        for (const argument of result.typeArguments) {
-            if (argument === input.binder) {
-                return true;
-            }
+function supplies(input: Form, binder: string): boolean {
+    if (input.binder === binder) {
+        return true;
+    }
+    for (const argument of input.typeArguments) {
+        if (argument === binder) {
+            return true;
         }
     }
-    if (binder.isEmpty() || !result.origin.isEmpty() || result.waits) {
-        return false;
-    }
-    if (!receiver) {
-        return input.binder === binder;
-    }
-    if (input.conversion !== "&" && input.conversion !== "&mut") {
-        return false;
-    }
-    for (const local of forms.bounds.names) {
-        if (local === binder) {
-            return false;
-        }
-    }
-    return true;
+    return false;
 }
 
-function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>): string {
+function carries(result: Form, input: Form): boolean {
+    if (!result.origin.isEmpty() || result.waits) {
+        return false;
+    }
+    if (!result.binder.isEmpty() && supplies(input, result.binder)) {
+        return true;
+    }
+    for (const argument of result.typeArguments) {
+        if (supplies(input, argument)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>, generic: string): string {
     const j: borrow<Json> = forms.doc.json;
     let args: string[] = [];
     let seen = new Set<string>();
     let providers: string[] = [];
     let position: uint32 = 0;
     // An unsafe function has stated its condition already. A safe one that takes a raw address stays a safe call.
+    item.constructs = !item.owner.isEmpty() && item.name === "new" && result.text === forms.owner && generic.isEmpty();
     let stated = item.link.unsafe;
     for (const pair of j.children(list)) {
         const name = nameOf(j, pair, position, forms.scalarOwner);
@@ -132,6 +134,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         }
         if (receiver) {
             item.link.receiver = true;
+            item.constructs = false;
         }
         if (!input.bindingOnly.isEmpty()) {
             item.bindingOnly = input.bindingOnly;
@@ -147,7 +150,11 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         item.link.inputs.push(text);
         item.link.names.push(name);
         item.link.conversions.push(sendOnce(input) ? "send-once" : input.conversion);
-        const carried = carries(forms, result, input, receiver);
+        const lent = (" | " + result.origin + " | ").contains(" | " + name + " | ");
+        if (receiver && forms.copiedSelf && input.conversion === "&" && lent) {
+            item.bindingOnly = "a copied receiver needs an authored handle contract to lend storage";
+        }
+        const carried = !item.constructs && carries(result, input);
         if (carried) {
             providers.push(name);
         }
@@ -172,18 +179,12 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
                 );
             }
         }
-        effects(
-            item,
-            input,
-            position,
-            receiver ? "receiver" : "input",
-            carried || (" | " + result.origin + " | ").contains(" | " + name + " | "),
-        );
+        effects(item, input, position, receiver ? "receiver" : "input", carried || lent);
         if (!receiver) {
             position += 1;
         }
     }
-    if (providers.len() !== 0 && item.link.inputs.len() > 1) {
+    if (!item.constructs && providers.len() !== 0 && item.link.inputs.len() > 1) {
         result.text = "origins<" + result.text + ", " + providers.join(" | ") + ">";
     }
     return args.join(", ");
@@ -330,7 +331,8 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     item.link.waits = result.waits;
     item.requiresTypes(forms.bounds.dependencies);
     item.requiresForm(result);
-    const fixed = inputs(item, forms, j.get(sig, "inputs"), result);
+    const generic = tail === "address" ? "<T extends Plain>" : forms.bounds.declaration;
+    const fixed = inputs(item, forms, j.get(sig, "inputs"), result, generic);
     item.link.result = result.text;
     const args = extra(item, fixed, tail);
     if (!item.reason.isEmpty()) {
@@ -362,11 +364,9 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
         item.whole("ends", "no");
         result.text = "never";
     }
-    const generic = tail === "address" ? "<T extends Plain>" : forms.bounds.declaration;
     const member = !item.owner.isEmpty();
     const prefix = !member ? "export declare function " : item.link.receiver ? "" : "static ";
-    if (member && item.name === "new" && result.text === forms.owner && generic.isEmpty() && !item.link.receiver) {
-        item.constructs = true;
+    if (item.constructs) {
         item.text = "constructor(" + args + ");";
     } else {
         item.text = prefix + item.name + generic + "(" + args + "): " + result.text + ";";

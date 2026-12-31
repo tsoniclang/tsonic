@@ -70,7 +70,7 @@ function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
         } else {
             const lift = row.fails && !arm.fails;
             out.text(lift ? "(item) => { " : "(item) => ");
-            out.text(endCall(arm.fails, arm.executor));
+            endCall(out, arm.fails, arm.executor);
             out.text("item");
             endTail(out, arm.executor);
             out.text(lift ? "; Ok(()) }," : ",");

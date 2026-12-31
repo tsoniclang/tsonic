@@ -29,7 +29,7 @@ export function externalExecutor(program: Program, selection: Selection, id: Ext
 }
 
 export function caller(tree: mut<Tree>): Id<Binding> {
-    return tree.bindings.add(new Binding(null, new LocalName("ts0_executor", true, false), false, null));
+    return tree.bindings.add(new Binding(null, new LocalName("executor", true, false), false, null));
 }
 
 // Append after source parameters so a method receiver remains first.

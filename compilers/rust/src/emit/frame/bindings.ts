@@ -1,14 +1,139 @@
-import { publicIdentifier } from "../../selection/names.js";
+import { PairIndex } from "@base/identity/pair-index";
+import { RustNames, publicIdentifier } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
-import { type borrow, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { LocalName, Member, Binding as Name } from "../../tree/binding.js";
-import type { Id } from "@base/identity/id";
-import { BindingRef } from "@core/bodies/structure";
+import { Id } from "@base/identity/id";
+import { concat } from "../../platform/format.js";
+import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
+import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
+
+export class Origins {
+    private keys: PairIndex;
+    private rows: List<ExpressionRef>;
+
+    constructor() {
+        this.keys = new PairIndex();
+        this.rows = createList<ExpressionRef>();
+    }
+    add(this: mut<Origins>, id: Id<Name>, origin: ExpressionRef): void {
+        this.keys.insert(id.position, 0, rowCount(this.rows));
+        appendRow(this.rows, origin);
+    }
+    get(at: uint32): ExpressionRef | null {
+        const row = this.keys.lookup(at, 0);
+        return row === null ? null : rowAt(this.rows, row);
+    }
+}
+
+// Keep selection facts in the emitter. The tree retains only the chosen Rust identifier.
+function sourceOf(
+    body: SelectedBody | null,
+    homes: uint32,
+    origins: Origins | null,
+    at: uint32,
+    choice: uint32,
+): string | null {
+    if (body === null || origins === null) {
+        return null;
+    }
+    if (at >= homes && at - homes < rowCount(body.bindings)) {
+        return localWord(body.binding(new BindingRef(body.owner, at - homes)), choice);
+    }
+    const origin = origins.get(at);
+    return origin === null ? null : localWord(body.expression(origin), choice);
+}
+
+function localWord(row: Binding | SelectedExpression, position: uint32): string | null {
+    const choices = is<Binding>(row) ? row.names : row.names;
+    if (position >= choices.count()) {
+        return null;
+    }
+    const exact = choices.authored(position);
+    if (exact !== null) {
+        return exact;
+    }
+    const words = choices.words(position);
+    let result = "";
+    for (let i: uint32 = 0; i < rowCount(words); i += 1) {
+        const word = rowAt(words, i);
+        result = i === 0 ? word : concat(result, concat("_", word));
+    }
+    return result === "" ? "value" : result;
+}
+
+// The interval is the native routine, including its input homes and all selected branches.
+// A substituted home or a capture has no declaration of its own.
+export function spellings(
+    tree: mut<Tree>,
+    first: uint32,
+    body: SelectedBody | null,
+    homes: uint32,
+    origins: Origins | null,
+): void {
+    let names = new RustNames();
+    names.occupy("", "Ok");
+    names.occupy("", "Err");
+    names.occupy("", "None");
+    names.occupy("", "Some");
+    names.occupy("", "drop");
+    let caller = false;
+    for (let i = first; i < tree.bindings.count(); i += 1) {
+        const id = new Id<Name>(i);
+        const row = tree.bindings.at(id);
+        if (row.capture !== null || tree.receiver(id) || (tree.inlined(id) && !row.redirected)) {
+            continue;
+        }
+        const source = row.local;
+        if (source !== null && source.authored) {
+            names.occupy("", source.word);
+        } else if (source !== null) {
+            if (!caller) {
+                names.reserve("", sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
+                caller = true;
+            }
+        } else {
+            names.reserve("", sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
+        }
+    }
+    let executor: string | null = null;
+    for (let i = first; i < tree.bindings.count(); i += 1) {
+        const id = new Id<Name>(i);
+        let row = tree.bindings.at(id);
+        const source = row.local;
+        if (
+            row.capture !== null ||
+            tree.receiver(id) ||
+            (tree.inlined(id) && !row.redirected) ||
+            (source !== null && source.authored)
+        ) {
+            continue;
+        }
+        if (source !== null && executor !== null) {
+            row.spelling = executor;
+        } else {
+            const primary = sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value";
+            let word = names.available(primary);
+            for (let choice: uint32 = 1; word === null; choice += 1) {
+                const alternative = sourceOf(body, homes, origins, i, choice);
+                if (alternative === null) {
+                    break;
+                }
+                word = names.available(alternative);
+            }
+            row.spelling = word ?? names.claim("", primary);
+            if (source !== null) {
+                executor = row.spelling;
+            }
+        }
+        tree.bindings.replace(id, row);
+    }
+}
 
 export class Home {
     readonly explicitEnd: boolean;

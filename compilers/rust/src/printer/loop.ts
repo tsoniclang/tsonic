@@ -1,10 +1,51 @@
 import { binding, origin } from "./names.js";
-import type { mut } from "@platform/core";
+import { is, type mut } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import type { Jump, Repeat } from "../tree/statement.js";
+import { type Hold, type Jump, type Repeat, Store } from "../tree/statement.js";
+import { Binary } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { expression } from "./code.js";
 import type { Writer } from "./writer.js";
+
+export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repeat): boolean {
+    const counter = row.head.counter;
+    const condition = row.head.test;
+    if (
+        counter === null ||
+        !counter.same(initial.target) ||
+        condition === null ||
+        row.head.step ||
+        row.head.prepare.count !== 0 ||
+        row.step.count !== 1 ||
+        initial.variant !== null ||
+        !initial.authored
+    ) {
+        return false;
+    }
+    const test = tree.expressionAt(condition);
+    const step = tree.statement(row.step, 0);
+    if (!is<Binary>(test) || test.operator.text !== "<" || !is<Store>(step)) {
+        return false;
+    }
+    if (!row.head.counterUsed) {
+        out.text("#[allow(unused_variables)]");
+        out.line();
+    }
+    if (row.head.outer) {
+        out.text("'outer");
+        out.text(decimal(row.label));
+        out.text(": ");
+    }
+    out.text("for ");
+    origin(out, tree, counter, true, true);
+    out.text(binding(tree, counter));
+    out.text(" in ");
+    expression(out, tree, initial.value);
+    out.text("..");
+    expression(out, tree, test.right);
+    out.text(" ");
+    return true;
+}
 
 export function jump(out: mut<Writer>, row: Jump): void {
     out.text(row.target);

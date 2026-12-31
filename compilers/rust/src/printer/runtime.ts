@@ -22,7 +22,9 @@ function transfer(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "pointer.copyPrefix") {
         out.text("// SAFETY: the source prefix is initialized and disjoint from the exclusive destination.");
         out.line();
-        out.text("unsafe { core::ptr::copy_nonoverlapping(");
+        out.text("unsafe { ");
+        out.path("core::ptr::copy_nonoverlapping");
+        out.text("(");
         out.text(argument(tree, row, 1));
         out.text(".as_ptr(), ");
         out.text(first);
@@ -55,7 +57,8 @@ function transfer(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
 function address(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     const first = argument(tree, row, 0);
     if (row.key === "pointer.address") {
-        out.text("core::ptr::NonNull::from(");
+        out.path("core::ptr::NonNull::from");
+        out.text("(");
         out.text(first);
         out.text(").cast()");
     } else if (row.key === "pointer.offset") {
@@ -100,7 +103,8 @@ function lanes(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
         return;
     }
     if (row.key === "simd.store") {
-        out.text("tsonic_runtime::slice::store(");
+        out.path("tsonic_runtime::slice::store");
+        out.text("(");
         if (input(tree, row, 0).type.name !== "&") {
             out.text("&");
         }
@@ -115,11 +119,13 @@ function lanes(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     const result = row.element;
     const extent = result === null ? null : result.extent;
     if (extent !== null && extent === 0) {
-        out.text("tsonic_runtime::Empty::new()");
+        out.path("tsonic_runtime::Empty::new");
+        out.text("()");
         return;
     }
     const gather = row.key === "simd.gather";
-    out.text(gather ? "tsonic_runtime::slice::gather(" : "tsonic_runtime::slice::load(");
+    out.path(gather ? "tsonic_runtime::slice::gather" : "tsonic_runtime::slice::load");
+    out.text("(");
     out.text(first);
     out.text(", ");
     if (gather && input(tree, row, 1).type.name !== "&") {
@@ -143,7 +149,8 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
     } else if (row.key === "target.linux") {
         out.text('cfg!(target_os = "linux")');
     } else if (row.key === "task.suspend") {
-        out.text("crate::tsonic_driver::suspend(");
+        out.path("crate::tsonic_driver::suspend");
+        out.text("(");
         out.text(argument(tree, row, 0));
         out.text(", ");
         out.text(argument(tree, row, 1));
@@ -159,13 +166,16 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
         out.text(argument(tree, row, row.inputs.count - 1));
         out.text(")?");
     } else if (row.key === "task.background") {
-        out.text("crate::tsonic_driver::background(");
+        out.path("crate::tsonic_driver::background");
+        out.text("(");
         out.text(argument(tree, row, 0));
         out.text(", ");
         out.text(argument(tree, row, 1));
         out.text(")?");
     } else if (row.key === "failure.claim") {
-        out.text("!std::mem::replace(&mut ");
+        out.text("!");
+        out.path("std::mem::replace");
+        out.text("(&mut ");
         out.text(argument(tree, row, 0));
         out.text(".offered, true)");
     } else if (row.key === "pointer.cast") {
@@ -183,14 +193,17 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
 }
 
 export function atomicEnd(out: mut<Writer>, row: AtomicMethod): void {
-    out.text(concat("std::sync::atomic::Ordering::", row.success));
+    out.path(concat("std::sync::atomic::Ordering::", row.success));
     const failure = row.failure;
     if (failure !== null) {
-        out.text(concat(", std::sync::atomic::Ordering::", failure));
+        out.text(", ");
+        out.path(concat("std::sync::atomic::Ordering::", failure));
     }
     out.text(")");
     if (row.name === "compare_exchange") {
-        out.text(".unwrap_or_else(core::convert::identity)");
+        out.text(".unwrap_or_else(");
+        out.path("core::convert::identity");
+        out.text(")");
     }
     if (row.pointer && row.name !== "store") {
         out.text(').expect("non-null atomic pointer")');
@@ -201,10 +214,11 @@ export function atomicEnd(out: mut<Writer>, row: AtomicMethod): void {
 // represents absence in both the result and an initialized output slot.
 export function addressStart(out: mut<Writer>, name: string): void {
     if (name === "raw-output") {
-        out.text("core::ptr::from_mut");
+        out.path("core::ptr::from_mut");
     }
     if (name === "raw-result" || name === "raw-constant") {
-        out.text("core::ptr::NonNull::new(");
+        out.path("core::ptr::NonNull::new");
+        out.text("(");
     }
 }
 

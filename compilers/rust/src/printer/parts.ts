@@ -131,7 +131,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
     if (structure === null) {
         out.text("[");
     } else {
-        out.text(structure);
+        out.path(structure);
         out.text(" { ");
     }
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
@@ -247,7 +247,11 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
     // A plain release can specialize to Copy. A scoped binding moves a place
     // and runs any native destructor here, including on a resumed exit.
-    out.text(row.native ? "{ let _released = " : endCall(false, row.executor));
+    if (row.native) {
+        out.text("{ let _released = ");
+    } else {
+        endCall(out, false, row.executor);
+    }
     const value = tree.expressions.at(row.value);
     if (is<Part>(value) && tree.mixed(value.owner)) {
         assembledPart(out, tree, value);
@@ -404,9 +408,10 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
 }
 
 export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
-    out.text("tsonic_runtime::remember(&mut cleanup, ");
+    out.path("tsonic_runtime::remember");
+    out.text("(&mut cleanup, ");
     if (!row.hook) {
-        out.text(endCall(true, row.executor));
+        endCall(out, true, row.executor);
     }
     expression(out, tree, row.value);
     if (!row.hook) {
