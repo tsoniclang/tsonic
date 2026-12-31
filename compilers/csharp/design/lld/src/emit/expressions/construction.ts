@@ -1,3 +1,5 @@
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { Fill } from "@core/bodies/expressions";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Construct, Initializer, AppendRange, FieldGroup } from "@core/bodies/expressions";
@@ -55,5 +57,10 @@ export function startLiteral(frame: mut<Frame>, source: Source, node: Construct<
 
 /** [lld] Outside a joint literal keep an addressable or partially owned receiver, spreads, checks, unreachable installs and nontrivial completions incremental. */
 export function needsReceiver(frame: Frame, source: Source, node: Construct<Use>): boolean {
+    design();
+}
+
+/** [lld] Use the closed extent and zero. Allocate independent mutable rows without evaluating any synthetic operand. */
+export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
     design();
 }

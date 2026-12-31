@@ -45,7 +45,7 @@ export function writeTarget(frame: mut<Frame>, source: Source, use: Use, writabl
     design();
 }
 
-/** [lld] Preserve the closed type, source spelling where applicable, exact integer and floating bits and absence. Finish Literal.install when a constant is materialized. A direct constant has no installation. */
+/** [lld] Preserve the closed type, source spelling where applicable, exact integer and floating bits and absence. For a literal absence emit the installation prefix directly without saving the inert payload. Finish Literal.install when a constant is materialized. A direct constant has no installation. */
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
     design();
 }
@@ -124,11 +124,6 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
 
 /** [lld] Build one receiver. For a plain joint literal account for all selected installs natively. Capture each later operand prefix before choosing a single expression or incremental installation. Visit individual, grouped and range contributions once and publish on complete. If a temporary with a release supplies a selected place, materialize its own Construct.receiver for both the projection and subsequent cleanup. An identity type always uses its allocated receiver, including for zero fields. A nonreturning initializer or spread source ends the sequence before the impossible install. Include a part that cannot reach its observation in the incremental case, so previously reached effects occur before the stopping operand. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): uint32 {
-    design();
-}
-
-/** [lld] Use the closed extent and zero. Allocate independent mutable rows without evaluating any synthetic operand. */
-export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
     design();
 }
 
@@ -226,5 +221,15 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
 
 /** [lld] Evaluate the source use once. At a fixed local declaration of an immediate, addressable read loan in the same union layout, bind a CLR readonly reference. Respect shared storage, escape, capture and suspension facts. Use unionRead for every other destination and preserve any supplied descriptor. */
 export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, local: BindingRef | null): uint32 {
+    design();
+}
+
+/** [lld] Evaluate captures in order in the representation of the selected nested binding. Bind an ordinary local function, constrained struct or shared managed environment as required by storage and escape. Only a bare slot can pass by slot number. A projected, lent, tagged, taken or materialized reference needs the value of that expression in the capture, including its UnionLoan tag. Use captureHome for each evaluated capture. */
+export function environment(
+    frame: mut<Frame>,
+    source: Source,
+    node: FunctionValue<Use>,
+    forward: Forward | null,
+): uint32 {
     design();
 }

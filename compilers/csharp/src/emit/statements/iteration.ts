@@ -403,8 +403,8 @@ export function forEachSource(
         node.close === null &&
         !source.body.canSuspend &&
         !element.storage.captured;
-    return;
-    (node.deliver.sourceUnchanged || consumes) &&
+    const each =
+        (node.deliver.sourceUnchanged || consumes) &&
         !element.mutable &&
         nativeRequest(source, node) &&
         !liveSpan &&
@@ -413,4 +413,5 @@ export function forEachSource(
         (frame.routine.variables[item].mode.isEmpty() || !retainedLoan(element.storage)) &&
         !element.mode.mutable() &&
         ((is<Elements>(protocol) && protocol.index === null) || is<Producer>(protocol));
+    return each;
 }

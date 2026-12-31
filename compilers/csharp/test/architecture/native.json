@@ -20,7 +20,7 @@
     ["runtime/sharing/Entry.cs", 167, "4a7e9497a1291a5d3cddfc145b8da2f6ef5793ba4aac831a8a0b8d434b17218d", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/storage/Loan.cs", 90, "3811bc1cff3c95403cc58099a62485a6b509884b1ce9d53ecac95bf8cf521f26", "Ada and Juno 2026-12-31. Expose the original typed payload to generated code for proved whole-field loans."],
     ["runtime/storage/Ref.cs", 3, "c44c6e9fb76221833bd04694229ad8367281c6f08fee682b867863fdf1f840e1", "Claude and Ada, 31 December 2026, B-2944 and A-3554, scoped read-only reference joins"],
-    ["runtime/storage/Pending.cs", 72, "96eedabc97c5bc7ec1916b3c792969f265d436b8d83d9631d9f2d0c19f930aa6", "Claude and Ada, 29 December 2026, A-2830"],
+    ["runtime/storage/Pending.cs", 72, "95b920d722ed46edd9f63ad82cf2c42fac8a541b62aa16d7e32aae00ace7293f", "Claude and Ada, 1 January 2027, from-claude-217 and from-ada-087"],
     ["runtime/async/Native.cs", 102, "c0df26d1f49178e4796651f2ffe11ee57d6c8d2f80a2c523a918ed6036e8349a", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
     ["runtime/async/Wait.cs", 104, "b5eda35de438726273e2204eefb14cdb226949ff230314cceba996945a07cc8b", "Juno 036 and 037, Ada 028, 31 December 2026. Keep completed tasks directly and allocate an execution on suspension."],
     ["runtime/async/Registration.cs", 65, "7c602386b5a037f6e56a0bc4bb67083feb36d01ec2a7376f6b19d446c94a8253", "Claude and Ada, 29 December 2026, A-2822"],

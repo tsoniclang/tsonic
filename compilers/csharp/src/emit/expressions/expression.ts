@@ -9,6 +9,7 @@ import {
     Binary,
     Child,
     Conditional as NativeConditional,
+    Environment,
     TaskStart,
     Invoke,
     type Expression,
@@ -81,7 +82,7 @@ import {
 } from "./calls.js";
 import { dispatchKey } from "../../layout/view.js";
 import { retainedLoan, storedInput } from "../../layout/loan.js";
-import { constantOperand, zeroArray } from "../values/constant.js";
+import { constantOperand } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
@@ -96,6 +97,7 @@ import { rowCount, rowAt } from "@platform/list";
 import { If, Declare, Assign, Evaluate, Try, Return } from "../../tree/statement.js";
 import { addressable, requireLocation, storedLocation, inputPlace } from "./places.js";
 import {
+    writeFill,
     needsReceiver,
     jointLiteral,
     startLiteral,
@@ -111,10 +113,10 @@ import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
 import { CallSignature } from "@core/storage/signature";
 import type { Selection } from "@program/targets/control/select";
-import { listHome } from "../frame/bindings.js";
+import { listHome, bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
-import { environment } from "../types/environment.js";
+import { environmentMethod, captureHome } from "../types/environment.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
     const entry = source.body.expression(id);
@@ -228,7 +230,12 @@ export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRe
         throw new Error("Unrepresentable selected literal");
     }
     const literal = frame.add(move(value));
-    return finishValue(frame, source, node.install, literal, "");
+    const install = node.install;
+    if (install !== null && absence(source.program, source.body.expression(id).type)) {
+        completeAt(frame, source, install);
+        return literal;
+    }
+    return finishValue(frame, source, install, literal, "");
 }
 
 export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Read): uint32 {
@@ -540,14 +547,6 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
     completeAt(frame, source, node.complete);
     frame.grown = grows;
     return result;
-}
-
-export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
-    const result = zeroArray(source.layout.shapes, source.body.expression(id).type);
-    if (result === null) {
-        throw new Error("Zero fill requires a closed array");
-    }
-    return frame.add(move(result));
 }
 
 export function writeInterpolate(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Interpolate<Use>): uint32 {
@@ -1011,4 +1010,36 @@ export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, loca
         return operand;
     }
     return unionRead(frame, source, use, operand);
+}
+
+export function environment(
+    frame: mut<Frame>,
+    source: Source,
+    node: FunctionValue<Use>,
+    forward: Forward | null,
+): uint32 {
+    const method = environmentMethod(source, node, forward);
+    let result = new Environment(method);
+    if (rowCount(node.captures) === 0) {
+        return frame.add(move(result));
+    }
+    const nested = source.layout.shapes.selected.body(method, new Host());
+    for (let i: uint32 = 0; i < rowCount(node.captures); i += 1) {
+        const binding = nested.binding(rowAt(nested.signature.captures, i));
+        const formal = bindingSlot(source.layout, binding, armType(source.layout.shapes, binding.type));
+        const use = rowAt(node.captures, i);
+        let value: uint32;
+        if (!formal.mode.isEmpty()) {
+            value = writeStoredLoan(frame, source, use);
+        } else {
+            const observed = writeUse(frame, source, use);
+            value =
+                formal.type.keyword === "global::Tsonic.Runtime.UnionLoan"
+                    ? unionRead(frame, source, use, observed)
+                    : observed;
+        }
+        const home = captureHome(frame, value, source.body.expression(use.expression).names);
+        result.captures.push(home);
+    }
+    return frame.add(move(result));
 }

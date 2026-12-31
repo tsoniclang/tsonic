@@ -2,12 +2,12 @@ import { design } from "../../../design.js";
 import type { Routine } from "../../tree/routine.js";
 import { type Symbols } from "../types.js";
 
-/** [lld] Pending.Error is a nullable fault field initialized to null on both runtime construction paths. Keep the environment part internal to match the capture declaration. An independent action stays private. */
+/** [lld] Keep the environment part internal to match the capture declaration. An independent action stays private. */
 export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
     design();
 }
 
-/** [lld] Run the selected release policy, clear its whole receiver once and then propagate any collected error. */
+/** [lld] Pending.Error is a nullable fault field initialized to null on both runtime construction paths. Run the selected release policy, clear its whole receiver once and then propagate any collected error. */
 export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     design();
 }

@@ -7,16 +7,11 @@ import type { Frame } from "../frame/frame.js";
 import { design } from "../../../design.js";
 
 /** [lld] Reuse a bare slot or materialize the supplied capture value once, including any projection, transfer or descriptor. Name the new home from the captured operand. */
-function captureHome(frame: mut<Frame>, value: uint32, names: Suggestion): uint32 {
+export function captureHome(frame: mut<Frame>, value: uint32, names: Suggestion): uint32 {
     design();
 }
 
-/** [lld] Evaluate captures in order in the representation of the selected nested binding. Bind an ordinary local function, constrained struct or shared managed environment as required by storage and escape. Only a bare slot can pass by slot number. A projected, lent, tagged, taken or materialized reference needs the value of that expression in the capture, including its UnionLoan tag. Use captureHome for each evaluated capture. */
-export function environment(
-    frame: mut<Frame>,
-    source: Source,
-    node: FunctionValue<Use>,
-    forward: Forward | null,
-): uint32 {
+/** [lld] Select the callable method from the supplied forward, closure, instance or external key without inspecting its capture values. */
+export function environmentMethod(source: Source, node: FunctionValue<Use>, forward: Forward | null): uint32 {
     design();
 }

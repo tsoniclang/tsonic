@@ -89,7 +89,12 @@ writer. No callback or second dispatcher connects the families.
    for the printer to resolve in the surviving declaration spaces. Try the
    candidates in order before numbering, without inspecting the emitted
    initializer to invent a name. Use the captured operand's candidates for
-   capture homes and the collection's for a saved receiver.
+   capture homes and the collection's for a saved receiver. Expression
+   evaluation owns capture order. Environment construction selects the
+   method and homes, without calling back into expression evaluation.
+   A literal absence needs no evaluation before a completion prefix.
+   Emit the completion at its point and let the consuming operation
+   select the representation of absence.
    Record required physical releases and
    call `body.cleanup(retained, null)` once. Managed storage alone contributes
    nothing. Keep all semantic ends. Use the same choices for signatures,

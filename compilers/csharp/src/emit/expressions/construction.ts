@@ -1,3 +1,6 @@
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { Fill } from "@core/bodies/expressions";
+import { zeroArray } from "../values/constant.js";
 import { Arrive } from "@program/targets/control/cleanup";
 import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
@@ -205,4 +208,12 @@ export function needsReceiver(frame: Frame, source: Source, node: Construct<Use>
         }
     }
     return false;
+}
+
+export function writeFill(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Fill): uint32 {
+    const result = zeroArray(source.layout.shapes, source.body.expression(id).type);
+    if (result === null) {
+        throw new Error("Zero fill requires a closed array");
+    }
+    return frame.add(move(result));
 }
