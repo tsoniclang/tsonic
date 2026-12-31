@@ -69,6 +69,8 @@ export class Frame {
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
+    /** [lld] Guard slots read by the actual native cleanup edges. A store never demands its own guard. */
+    guardReads: Set<uint32>;
     /** [lld] Binding position of an item already transferred by native yield during the closed path. */
     /** [lld] The consumer took this offer or the task gate already closed this child. Scope the binding to the selected close transfer. */
     claimed: uint32 | null;

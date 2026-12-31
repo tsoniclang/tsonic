@@ -23,6 +23,7 @@ export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Ch
 }
 
 /** [lld] Native flag for a guard or its entry snapshot. */
+/** [lld] Request the current guard or its sample for a read. Targets of literal changes name the reserved slot directly. */
 export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32 {
     design();
 }

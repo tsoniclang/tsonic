@@ -164,7 +164,8 @@ export function applyChanges(frame: mut<Frame>, source: Source, changes: List<Ch
     }
     for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
         const change = rowAt(changes, i);
-        const target = flag(frame, change.guard, false);
+        const guard = change.guard;
+        const target = frame.add(new Reference(frame.guards[`${guard.scope.position}.${guard.position}`]));
         const value = frame.add(new Syntax([change.value ? "true" : "false"], []));
         const test = tests[i];
         if (test !== null) {
@@ -185,6 +186,7 @@ export function flag(frame: mut<Frame>, guard: Guard, snapshot: boolean): uint32
     const key = `${guard.scope.position}.${guard.position}`;
     const saved = frame.samples.get(key);
     const home = snapshot && saved !== null ? saved : frame.guards[key];
+    frame.guardReads.insert(home);
     return frame.add(new Reference(home));
 }
 

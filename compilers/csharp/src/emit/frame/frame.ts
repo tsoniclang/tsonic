@@ -80,6 +80,7 @@ export class Frame {
     loops: uint32[];
     loopBlocks: uint32[];
     guards: Map<string, uint32>;
+    guardReads: Set<uint32>;
     claimed: uint32 | null;
     samples: Map<string, uint32>;
     performed: uint32 | null;
@@ -137,6 +138,7 @@ export class Frame {
         this.loops = [];
         this.loopBlocks = [];
         this.guards = new Map<string, uint32>();
+        this.guardReads = new Set<uint32>();
         this.claimed = null;
         this.samples = new Map<string, uint32>();
         this.performed = null;

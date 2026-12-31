@@ -670,3 +670,12 @@ loan at the original declaration. Keep the index and owner evaluations
 there. A static projection consumes that descriptor, never the ref
 local itself. Do this only for a declaration whose direct projection
 has a stable origin. Never replay a call to recover an address.
+
+Conditional homes and guard bits are requested by the selected cleanup
+plan. Materialize only the ones that the native control flow uses.
+Reserve a conditional home when an emitted binding, read or capture
+needs it. Count guard samples, conditions and exceptions to a change
+as reads. A change itself is a write. Omit initialization and literal
+writes to a guard with no remaining read. This decision is confined
+to writer-owned booleans. It never removes user computations, cleanup
+edges or ends. Preserve the continue position when omitting a write.
