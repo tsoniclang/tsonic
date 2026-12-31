@@ -140,14 +140,27 @@ export function directInput(
         values.count() + 1 === rowCount(call.inputs) + offset
             ? argument.value
             : value;
-    const base = directBase(frame, place, changing);
+    return independent(frame, call, values, values.count(), place);
+}
+
+function independent(
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    before: uint32,
+    place: ExpressionId,
+): boolean {
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    const input: borrow<Use> = receiver !== null && before === 0 ? receiver : rowAt(call.inputs, before - offset);
+    const base = directBase(frame, place, input.mode.mutable());
     if (base === null) {
         return false;
     }
     if (is<Global>(base)) {
         return true;
     }
-    for (let i: uint32 = 0; i < values.count(); i += 1) {
+    for (let i: uint32 = 0; i < before; i += 1) {
         const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         if (is<Deferred>(prior.activation)) {
             const other = directBase(frame, values.at(i), prior.mode.mutable());
@@ -219,6 +232,75 @@ function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | 
     return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
 }
 
+// Only the adjacent suffix can move into this call. Walk it backwards
+// without changing the order of the arguments themselves.
+function transferInputs(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): void {
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    for (let count = values.count(); count > offset; count -= 1) {
+        const index = count - 1;
+        const use = rowAt(call.inputs, index - offset);
+        const argument = frame.tree.expressionAt(values.at(index));
+        if (!is<Variable>(argument) || argument.take || argument.write || use.mode.mutable()) {
+            return;
+        }
+        const name = argument.name;
+        const held = frame.held(name);
+        if (held === null || frame.tree.reads(name) !== 1 || !simpleTransfer(frame, page, use, name, held)) {
+            return;
+        }
+        if (!independent(frame, call, values, index, held)) {
+            return;
+        }
+        const direct = frame.unhold(name, true);
+        if (direct === null) {
+            throw new Error("Missing adjacent Rust input");
+        }
+        values.replace(index, direct);
+    }
+}
+
+function simpleTransfer(frame: Frame, page: Source, use: Use, name: Id<Binding>, held: ExpressionId): boolean {
+    if (use.separated !== null || use.convert !== null || frame.tree.mixed(name)) {
+        return false;
+    }
+    const value = frame.tree.expressionAt(held);
+    if (is<Address>(value) && (value.mutable || !use.mode.read())) {
+        return false;
+    }
+    const place = is<Address>(value) ? frame.tree.expressionAt(value.place) : value;
+    if (!is<Variable>(place) || place.write || place.take || frame.lentChange(page, place.name)) {
+        return false;
+    }
+    const saved = use.save;
+    if (saved === null) {
+        const origin = frame.origins.get(name.position);
+        return origin !== null && origin.position === use.expression.position;
+    }
+    const storage = rowAt(frame.storage, saved.position);
+    if (storage.explicitEnd || storage.guardedLoan || !frame.name(saved).same(name)) {
+        return false;
+    }
+    const row = page.body.binding(saved);
+    return (
+        !row.mutable &&
+        !row.mode.mutable() &&
+        row.type.same(page.body.expression(use.expression).type) &&
+        !row.storage.escapes &&
+        !row.storage.suspended &&
+        !row.storage.captured &&
+        !row.storage.conditional &&
+        !row.storage.requiresBacking &&
+        !row.storage.storedLoan &&
+        !row.storage.addressRequired
+    );
+}
+
 export function handoff(
     frame: mut<Frame>,
     page: Source,
@@ -227,6 +309,7 @@ export function handoff(
 ): void {
     separate(frame, page, eventAt(page.body, call.handoff), null);
     separate(frame, page, eventAt(page.body, call.invoke), null);
+    transferInputs(frame, page, call, values);
     const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
@@ -353,7 +436,7 @@ function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: Express
         ) {
             return value;
         }
-        const input = frame.unhold(source.name);
+        const input = frame.unhold(source.name, true);
         return input === null ? value : borrowPlace(frame, page, use, input, argument.reference);
     }
     if (
@@ -362,7 +445,7 @@ function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: Express
         !row.storage.addressRequired &&
         !frame.tree.isReference(value)
     ) {
-        return frame.unhold(source.name) ?? value;
+        return frame.unhold(source.name, true) ?? value;
     }
     return value;
 }

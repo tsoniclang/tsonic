@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Native phases of a loop or traversal, including the close edge.
+ * A producer cursor that wraps a held initializer in Some must keep the original declaration and its references.
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
  */
 

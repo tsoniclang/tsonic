@@ -8,6 +8,7 @@
  * Supply the installed arguments for inference and mark calls returning unit from their selected signature.
  * For a final implicit copy, test the original place for disjointness and retain the clone at the call.
  * Resolve the current body by its instance or closure key before comparing frame circles.
+ * At the call, consume an adjacent single-use alias of a plain local or shared address directly. Require the staging slot of this very argument. Respect the same separation from earlier deferred inputs and keep changes, snapshots, and loans requiring a home.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

@@ -61,7 +61,9 @@ export function sharedInput(frame: Frame, page: Source, use: Use, value: Express
     ) {
         return false;
     }
-    const variable = frame.tree.expressionAt(value);
+    const read = frame.tree.expressionAt(value);
+    const direct = is<Address>(read) && !read.mutable;
+    const variable = is<Address>(read) ? frame.tree.expressionAt(read.place) : read;
     if (!is<Variable>(variable) || variable.write || variable.take || !frame.tree.isReference(value)) {
         return false;
     }
@@ -70,12 +72,21 @@ export function sharedInput(frame: Frame, page: Source, use: Use, value: Express
         return false;
     }
     const source = page.body.binding(kind.root);
+    const binding = frame.tree.bindings.at(variable.name);
+    const local =
+        direct &&
+        source.mode.owned() &&
+        !binding.manual &&
+        binding.capture === null &&
+        binding.parts === null &&
+        !binding.redirected &&
+        !frame.tree.mixed(variable.name);
     return (
         !source.mutable &&
         !source.storage.captured &&
         !source.storage.replacesInput &&
         !source.storage.sharedCell &&
-        frame.lentRead(page, variable.name)
+        (local || (!is<Address>(read) && frame.lentRead(page, variable.name)))
     );
 }
 

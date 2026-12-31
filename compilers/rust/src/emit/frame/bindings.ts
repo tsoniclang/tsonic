@@ -103,37 +103,45 @@ export function spellings(
         }
     }
     let executor: string | null = null;
-    for (let i = first; i < tree.bindings.count(); i += 1) {
-        const id = new Id<Name>(i);
-        let row = tree.bindings.at(id);
-        const source = row.local;
-        if (
-            row.capture !== null ||
-            tree.receiver(id) ||
-            (tree.inlined(id) && !row.redirected) ||
-            (source !== null && source.authored)
-        ) {
-            continue;
-        }
-        if (source !== null && executor !== null) {
-            row.spelling = executor;
-        } else {
-            const primary =
-                source !== null ? source.word : (sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
-            let word = names.available(primary);
-            for (let choice: uint32 = 1; source === null && word === null; choice += 1) {
-                const alternative = sourceOf(body, homes, origins, i, choice);
-                if (alternative === null) {
-                    break;
+    // A staging slot may disappear entirely. Give surviving uses first
+    // choice, without losing protection for an authored name.
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let i = first; i < tree.bindings.count(); i += 1) {
+            const id = new Id<Name>(i);
+            let row = tree.bindings.at(id);
+            const source = row.local;
+            if (
+                row.capture !== null ||
+                tree.receiver(id) ||
+                (tree.inlined(id) && !row.redirected) ||
+                (source !== null && source.authored)
+            ) {
+                continue;
+            }
+            const unread = source === null && tree.reads(id) === 0 && !tree.observedName(id);
+            if (unread !== (pass === 1)) {
+                continue;
+            }
+            if (source !== null && executor !== null) {
+                row.spelling = executor;
+            } else {
+                const primary =
+                    source !== null ? source.word : (sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
+                let word = names.available(primary);
+                for (let choice: uint32 = 1; source === null && word === null; choice += 1) {
+                    const alternative = sourceOf(body, homes, origins, i, choice);
+                    if (alternative === null) {
+                        break;
+                    }
+                    word = names.available(alternative);
                 }
-                word = names.available(alternative);
+                row.spelling = word ?? names.claim("", primary);
+                if (source !== null) {
+                    executor = row.spelling;
+                }
             }
-            row.spelling = word ?? names.claim("", primary);
-            if (source !== null) {
-                executor = row.spelling;
-            }
+            tree.bindings.replace(id, row);
         }
-        tree.bindings.replace(id, row);
     }
 }
 

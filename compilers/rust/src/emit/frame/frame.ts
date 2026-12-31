@@ -322,7 +322,7 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         this.labels -= 1;
     }
-    unhold(this: mut<Frame>, name: Id<Binding>): ExpressionId | null {
+    held(name: Id<Binding>): ExpressionId | null {
         const count = this.pending.count();
         if (this.blocks.count() === 0 || count <= this.blocks.at(this.blocks.count() - 1)) {
             return null;
@@ -337,8 +337,19 @@ export class Frame {
         ) {
             return null;
         }
-        this.pending.truncate(count - 1);
         return last.value;
+    }
+
+    unhold(this: mut<Frame>, name: Id<Binding>, inline: boolean): ExpressionId | null {
+        const value = this.held(name);
+        if (value !== null) {
+            const count = this.pending.count();
+            this.pending.truncate(count - 1);
+            if (inline) {
+                this.tree.substitute(name, value);
+            }
+        }
+        return value;
     }
     private activeName(label: uint32): string | null {
         for (let depth = this.loops.count(); depth > 0; depth -= 1) {

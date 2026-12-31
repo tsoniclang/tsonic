@@ -2,6 +2,7 @@ import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
+ * Assign names to read synthetic bindings before reserving a spelling for an unreferenced staging slot. A removed hold takes no name.
  * Excludes: Inferring address, lifetime or mutation from use counts.
  */
 

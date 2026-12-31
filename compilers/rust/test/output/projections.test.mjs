@@ -186,3 +186,40 @@ test("a value choice keeps an unrelated predicate between its two payload reads"
     assert.doesNotMatch(body, /unreachable!\(\)|\.unwrap\(\)/);
     checkClient(project, "assert_eq!(library::run(7),9);assert_eq!(library::run(2),6);");
 });
+
+test("a method accepts the transferred local without a second binding", () => {
+    const { body, project } = example(`
+        class Row {
+            x:int32;
+            constructor(n:int32){this.x=n;}
+        }
+        class Sink {
+            put(row:owned<Row>):int32 {return row.x;}
+        }
+        export function run(n:int32):int32 {
+            const sink=new Sink();
+            let row=new Row(n);
+            row.x+=1;
+            return sink.put(move(row));
+        }
+    `);
+    assert.doesNotMatch(body, /let \w+ = row;/);
+    assert.match(body, /\.put\(row\)/);
+    checkClient(project, "assert_eq!(library::run(3),4);");
+});
+
+test("a stable loan stays on the argument when another argument runs a call", () => {
+    const { body, project } = example(`
+        class Printer {
+            read(line:string, ok:boolean):boolean {return ok && line==="word";}
+        }
+        function test(line:string):boolean {return line==="word";}
+        export function run():boolean {
+            const printer=new Printer();
+            const line="word";
+            return printer.read(line,test(line));
+        }
+    `);
+    assert.doesNotMatch(body, /let \w+ = &line;/);
+    checkClient(project, "assert!(library::run());");
+});

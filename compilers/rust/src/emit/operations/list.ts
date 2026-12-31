@@ -56,7 +56,7 @@ function selector(frame: mut<Frame>, page: Source, use: Use, index: ExpressionId
     ) {
         return index;
     }
-    return frame.unhold(variable.name) ?? index;
+    return frame.unhold(variable.name, true) ?? index;
 }
 
 export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {

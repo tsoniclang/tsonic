@@ -51,11 +51,10 @@ export function gatherArray(frame: mut<Frame>, page: Source, node: Construct<Use
             return;
         }
         const home = frame.part(node.receiver, part.position);
-        const element = frame.unhold(home);
+        const element = frame.unhold(home, true);
         if (element === null) {
             return;
         }
-        frame.tree.substitute(home, element);
     }
 }
 

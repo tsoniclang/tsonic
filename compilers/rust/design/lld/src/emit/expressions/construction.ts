@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Installation into one typed receiver in selected order.
+ * Taking an adjacent element from the frame also records the substitution for its field home.
  * Excludes: Choosing the acquired prefix or pairing a store with a nearby build.
  */
 

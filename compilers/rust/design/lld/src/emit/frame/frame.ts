@@ -3,6 +3,7 @@
  * Use positions in the pending output block to identify a surviving statement range.
  * Use each binding’s open type origin inside a shared body.
  * Associate each live selected decision with its native test. Close pattern scope at a normal join.
+ * Inspect the last synthetic hold in this block before claiming it for its immediate consumer. Substitute only an inlined declaration. A rewritten initializer still needs its binding name.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
@@ -172,8 +173,12 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         design();
     }
+    /** [lld] Return the initializer of the last unannotated synthetic hold in this block when it binds this name. Leave the hold pending. */
+    held(name: Id<Binding>): ExpressionId | null {
+        design();
+    }
     /** [lld] Take the last plain generated hold for this exact home within the current block. Only the immediate single consumer may request it. No effect, annotation, variant, or user declaration can be crossed. */
-    unhold(this: mut<Frame>, name: Id<Binding>): ExpressionId | null {
+    unhold(this: mut<Frame>, name: Id<Binding>, inline: boolean): ExpressionId | null {
         design();
     }
     /** [lld] Keep the loop label across a pending step block, including for a break. Select a Rust label for the active loop identity. The current stack keeps the spelling until every nested body and exit has been emitted. */

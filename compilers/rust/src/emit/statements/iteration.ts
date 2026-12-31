@@ -77,7 +77,7 @@ export function producerCursor(
         value.name.same(frame.name(saved)) &&
         !frame.tree.bindings.at(value.name).manual
     ) {
-        const first = frame.unhold(value.name);
+        const first = frame.unhold(value.name, false);
         if (first !== null) {
             const initial = frame.expression(new Optional(first));
             frame.statement(new Hold(value.name, initial));
