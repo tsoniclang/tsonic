@@ -48,6 +48,8 @@ import {
     prepareCall,
     handoff,
     argumentValue,
+    readDestination,
+    deliverRead,
     beforeHandoff,
     beforeArguments,
     directCaptures,
@@ -210,13 +212,15 @@ function writeExpressionForm(
         return writeTypeTest(reading, frame, id, node);
     }
     if (is<Cast<Use>>(node)) {
-        return writeCast(reading, frame, id, node, use);
+        const given = required(reading, frame, node.value);
+        return castValue(reading, frame, id, given, use);
     }
     if (is<Scalar<Use>>(node)) {
         return writeScalar(reading, frame, id, node);
     }
     if (is<Negate<Use>>(node)) {
-        return writeNegate(reading, frame, id, node);
+        const value = required(reading, frame, node.value);
+        return negated(frame.link.tree, value);
     }
     if (is<Compare<Use>>(node)) {
         return writeCompare(reading, frame, id, node);
@@ -322,17 +326,6 @@ function writeTypeTest(
     return frame.answered(start, result);
 }
 
-function writeCast(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: Cast<Use>,
-    use: Use | null,
-): ExpressionId | null {
-    const given = required(reading, frame, node.value);
-    return castValue(reading, frame, id, given, use);
-}
-
 function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
     const first = required(reading, frame, node.left);
     const start = frame.written();
@@ -340,11 +333,6 @@ function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     const right = other === null ? null : required(reading, frame, other);
     const left = earlier(reading, frame, start, node.left, first);
     return scalarValue(reading, frame, id, left, right);
-}
-
-function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
-    const value = required(reading, frame, node.value);
-    return negated(frame.link.tree, value);
 }
 
 // An operand that the operation only reads. It gets no copy of its own.
@@ -742,10 +730,17 @@ function writeCall(
         const input = rowAt(node.inputs, i);
         const start = frame.written();
         const loud = frame.loud;
-        const value = required(reading, frame, input);
+        const to = readDestination(reading, frame, node, i);
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+            input.expression,
+        ).kind;
+        const value =
+            to !== null && is<Cast<Use>>(kind) ? required(reading, frame, kind.value) : required(reading, frame, input);
         const ready = frame.loud === loud ? value : beforeHandoff(reading, frame, node, i, value);
+        const delivered =
+            to === null ? argumentValue(reading, frame, node, i, ready) : deliverRead(reading, frame, input, to, ready);
         beforeArguments(reading, frame, start, node, args);
-        args.append(argumentValue(reading, frame, node, i, ready));
+        args.append(delivered);
     }
     if (callee !== null && callable !== null) {
         callable = earlier(reading, frame, preparedAt, callee, callable);

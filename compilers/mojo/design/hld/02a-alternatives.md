@@ -155,6 +155,15 @@ protected call. Only a consumer of an arm view constructs a view.
 Use the declared loan for an unresolved result or a result that can
 refer to an individual arm. A later conversion to an owned value copies from the pointed-to owner when shared requests a copy. Never take its contents through the read pointer. A label chain can exclude absence on either a constant path or a mixed path after an unguarded null arm.
 
+A read narrowed on a proven edge and immediately widened into a call
+needs one conversion. Evaluate the original read once and construct
+the destination from just the alternatives common to the original,
+the proven subset and the formal. The subset still excludes arms even
+when the destination admits them. Reuse a read of the destination
+type as it stands. Keep both observation and handoff events. A saved
+intermediate, a transfer, or another checked delivery still has its
+own boundary.
+
 Pass a typed view by value at a call. Its tag and the selected loan travel together.
 The callee owns only the view and never the value it names. Retain
 the origin and read-only rights of the referenced arm. A stored

@@ -906,3 +906,67 @@ test("a union read passed through a return or field remains usable at a whole in
     assert.doesNotMatch(entry, /first_result\.copied\(\)/);
     assert.equal(runOutput(files, "read-through-result"), "");
 });
+
+test("read narrowing into another union converts only the surviving alternatives once", () => {
+    const source = `
+        class A { text: string; constructor(text: string) { this.text = text; } }
+        class B { n: int32; constructor(n: int32) { this.n = n; } }
+        class C { flag: boolean; constructor(flag: boolean) { this.flag = flag; } }
+        type All = A | B | null;
+        type Dest = A | B | C;
+        function consume(word: Dest): int32 {
+            if (is<A>(word)) return word.text === "first" ? 1 : 0;
+            if (is<B>(word)) return word.n;
+            return 3;
+        }
+        function check(item: All): int32 {
+            if (item === null) return 4;
+            return consume(item);
+        }
+        export function main(): void {
+            const a: All = new A("first");
+            const b: All = new B(2);
+            const c = new C(true);
+            const missing: All = null;
+            if (check(a) !== 1 || check(b) !== 2 || consume(c) !== 3 || check(missing) !== 4) throw new Error("choice");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    const check = entry.slice(entry.indexOf("def check(")).split("\n\ndef ")[0];
+    assert.doesNotMatch(check, /AOrBRead\[|Pointer\[C,/);
+    assert.match(check, /DestRead\[/);
+    assert.equal(runOutput(files, "narrow-once"), "");
+});
+
+test("a saved replacement stays in its home until the checked installation", () => {
+    const source = `
+        import { drop } from "lang:classes";
+        import { record, notes } from "./boundary";
+        class Part {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop end(this: mut<Part>): void { record(this.id); }
+        }
+        function replaceFirst(current: mut<Part | string | null>, other: mut<(Part | string)[]>): void {
+            current = other.pop();
+            if (!is<Part>(current)) throw new Error("missing");
+            record(current.id);
+        }
+        function exercise(): void {
+            let current: Part | string | null = new Part(1);
+            let parts: (Part | string)[] = [new Part(2)];
+            replaceFirst(current, parts);
+        }
+        export function main(): void {
+            exercise();
+            const log = notes();
+            if (log.len() !== 3 || log[0] !== 1 || log[1] !== 2 || log[2] !== 2) throw new Error("install");
+        }`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(
+        entry,
+        /\b(\w+)\.fill\([^\n]*other\.pop\(\)[^\n]*\)\s+takefrom\(current\)\.release\(\)\s+fillplace\(current, \1\.take\(\)\)/,
+    );
+    assert.equal(runOutput(files, "saved-replacement"), "");
+});

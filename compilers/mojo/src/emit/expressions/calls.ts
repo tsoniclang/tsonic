@@ -1,10 +1,12 @@
+import { received, sameTag } from "./use.js";
+import { fieldChoice } from "../values/fields.js";
 import { deliveredType, earlier, readInput, splitRead } from "./places.js";
-import { typedInput } from "../values/union.js";
+import { typedInput, convertRead } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Literal, Read } from "@core/bodies/expressions";
+import { Cast, Literal, Read } from "@core/bodies/expressions";
 import type { Call, ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
@@ -134,6 +136,50 @@ function takesWhole(frame: Frame, call: Call<Use, Invocation>, position: uint32,
     }
     const index = call.receiver === null ? position : position + 1;
     return wholeUnion(frame.link, type, frame.link.layout.selected.unions.input(body, index));
+}
+
+export function readDestination(
+    reading: Reading,
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    position: uint32,
+): TypeId | null {
+    const input = rowAt(call.inputs, position);
+    const node = reading.body.expression(input.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    if (!is<Cast<Use>>(kind) || !sameTag(reading, frame, input, kind)) {
+        return null;
+    }
+    const formal = formalInput(reading, call, position);
+    if (
+        formal === null ||
+        !formal.lent ||
+        formal.type.same(node.type) ||
+        !fieldChoice(frame.link, formal.type) ||
+        takesWhole(frame, call, position, formal.type)
+    ) {
+        return null;
+    }
+    return formal.type;
+}
+
+export function deliverRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    input: Use,
+    to: TypeId,
+    given: ExpressionId,
+): ExpressionId {
+    const node = reading.body.expression(input.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    if (!is<Cast<Use>>(kind)) {
+        throw new Error("Missing narrowed union input");
+    }
+    const loan = readInput(reading, frame, kind.value, given);
+    complete(reading, frame, kind.value.handoff);
+    const observed = received(reading, frame, input, loan, true);
+    const source = deliveredType(reading, kind.value);
+    return convertRead(frame, source, node.type, to, observed);
 }
 
 export function argumentValue(

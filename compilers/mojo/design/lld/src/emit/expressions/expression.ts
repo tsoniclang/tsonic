@@ -1,3 +1,4 @@
+/** [lld] Evaluate a read cast and the immediate rewrap for a call as one conversion through the verified subset. Order previous operands before preparation of the delivered argument. A negation consumes its single value once. A cast visits the operand and passes its native value to castValue at the original handoff. */
 /** [lld] Preserve pending argument places through later field transfers before assembling the invocation. */
 /** [lld] Finish a two-text addition before replacing storage it reads. Move that result into the store. A native append already follows its own checked route. */
 /** [lld] Compute whether both input types are text before converting individual interpolation parts. */
@@ -20,9 +21,7 @@ import {
     FunctionValue,
     Projection,
     TypeTest,
-    Cast,
     Scalar,
-    Negate,
     Compare,
     Prefix,
     Conditional,
@@ -118,24 +117,8 @@ function writeTypeTest(
     design();
 }
 
-/** [lld] Read the native fault site only for an occurrence with a selected fault check. Wrapping integer casts and exact widening without a check use the native conversion. Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. Use the operand handoff as the conversion point. Attach the fault site only where that event has a check. */
-function writeCast(
-    reading: Reading,
-    frame: mut<Frame>,
-    id: ExpressionRef,
-    node: Cast<Use>,
-    use: Use | null,
-): ExpressionId | null {
-    design();
-}
-
 /** [lld] Visit left before the optional right. Preserve Use.save for the left value before a conflicting right evaluation. Shared owns the conflict decision. Render the closed numeric operation with its policy and original failure site. Read Scalar.compute directly for unary and binary operations. Complete it after the checked or plain operation. */
 function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
-    design();
-}
-
-/** [lld] Negate the one supplied truth value once. */
-function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
     design();
 }
 

@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 /** [lld] Use the same direct host identity for selecting input and result carriers. */
 /** [lld] Look up the direct host body and the same receiver-inclusive union input as the definition. Pass its whole source without constructing a read view. */
 /** [lld] Supply the receiver’s closed parameters to a generic host method emitted as a free function. */
@@ -107,5 +108,25 @@ export function separateElements(
     call: Call<Use, Invocation>,
     args: mut<IdList<Expression>>,
 ): void {
+    design();
+}
+
+/** [lld] Only an unsaved narrowing read going to a different view can share its conversion. Never substitute a whole owner at this boundary. */
+export function readDestination(
+    reading: Reading,
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    position: uint32,
+): TypeId | null {
+    design();
+}
+/** [lld] Preserve the inner loan and handoff, receive the outer read and repack it directly through its checked intermediate union. */
+export function deliverRead(
+    reading: Reading,
+    frame: mut<Frame>,
+    input: Use,
+    to: TypeId,
+    given: ExpressionId,
+): ExpressionId {
     design();
 }

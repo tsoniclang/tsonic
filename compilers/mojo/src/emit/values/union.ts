@@ -242,7 +242,7 @@ function betweenLoans(
 
 // A conversion carries just the common, active alternative. Both an Optional
 // and a native Variant must be tested before reading their payload.
-function eachArm(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+function eachArm(link: mut<Link>, from: TypeId, through: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     const view = fieldChoice(link, from);
     const optional = onlyArm(link.program, from) !== null;
     const narrow = onlyArm(link.program, to) !== null;
@@ -250,7 +250,7 @@ function eachArm(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId)
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
-        if (!hasArm(link, to, arm)) {
+        if (!hasArm(link, to, arm) || (!from.same(through) && !hasArm(link, through, arm))) {
             continue;
         }
         const empty = absence(link.program, arm);
@@ -328,15 +328,7 @@ export function typedInput(
         (view && (into || nativeChoice(frame.link, target) || onlyArm(frame.link.program, target) !== null)) ||
         (into && (nativeChoice(frame.link, source) || onlyArm(frame.link.program, source) !== null))
     ) {
-        let input = value;
-        if (!followed(frame.link.tree, value)) {
-            // Resolve the declared origins once before selecting a payload by type.
-            const form = loanType(frame.link, source, false);
-            const name = frame.link.tree.bindings.add(temporary("loan", 1));
-            frame.statement(new Variable(name, form, value));
-            input = reference(frame.link.tree, name);
-        }
-        return eachArm(frame.link, source, target, input);
+        return convertRead(frame, source, source, target, value);
     }
     let arm = value;
     if (!loanForm(frame.link.program, source, false).whole) {
@@ -350,4 +342,25 @@ export function typedInput(
         }
     }
     return widenLoan(frame.link, source, target, arm);
+}
+
+export function convertRead(
+    frame: mut<Frame>,
+    source: TypeId,
+    through: TypeId,
+    target: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    if (source.same(target)) {
+        return value;
+    }
+    let input = value;
+    if (!followed(frame.link.tree, value)) {
+        // Resolve the declared origins once before selecting a payload by type.
+        const form = loanType(frame.link, source, false);
+        const name = frame.link.tree.bindings.add(temporary("loan", 1));
+        frame.statement(new Variable(name, form, value));
+        input = reference(frame.link.tree, name);
+    }
+    return eachArm(frame.link, source, through, target, input);
 }

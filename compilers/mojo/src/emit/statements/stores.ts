@@ -180,7 +180,14 @@ function replaceAt(
                 }
             } else if (is<BindingRef>(input)) {
                 const type = reading.body.binding(input).type;
-                if (reading.body.binding(input).mode.owned()) {
+                const saved = is<Store<Use>>(node) ? node.value.save : null;
+                const staged =
+                    saved !== null &&
+                    input.position === saved.position &&
+                    frame.kept(input) &&
+                    type.same(target) &&
+                    owned;
+                if (!staged && reading.body.binding(input).mode.owned()) {
                     const named = followed(frame.link.tree, value);
                     const planned = frame.link.layout.releasing.has(type);
                     const incoming = named || !planned ? value : frame.temporary(value, false);

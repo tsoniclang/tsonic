@@ -51,3 +51,14 @@ export function typedInput(
 export function presentTest(link: mut<Link>, type: TypeId, value: ExpressionId, read: boolean): ExpressionId {
     design();
 }
+
+/** [lld] Bind the original read once if needed. Visit only alternatives of the supplied intermediate type common to source and target. When there is no narrowing the intermediate is the source. */
+export function convertRead(
+    frame: mut<Frame>,
+    source: TypeId,
+    through: TypeId,
+    target: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}

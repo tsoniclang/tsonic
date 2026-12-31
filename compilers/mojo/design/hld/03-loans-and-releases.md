@@ -556,7 +556,7 @@ The leading individual elements of a list belong to one ArrayBuild. Evaluate the
 
 An optional with a planned release must be consumed on every way, also when it is empty. The way on which it is empty ends it with `x^.deinit_assert_empty()`. This holds for the other way of a choice that moves the value out, and for the end of a traversal.
 
-For an ordinary replacement, use the occupancy supplied on the installation. A live empty optional still needs its native end if the selected cleanup path has not consumed it. Evaluate the incoming value first. On a mixed start, use the guard sampled before changes. A previous end on this path discharges that obligation even when the end failed. A vacant place needs no second move.
+For an ordinary replacement, use the occupancy supplied on the installation. A live empty optional still needs its native end if the selected cleanup path has not consumed it. Evaluate the incoming value first. Where installation consumes the same saved owner, keep that owner in its selected home through the previous end. Take it exactly once at installation, including when it lives in a Keep. A computed value or a change of representation still needs its completed evaluation before the end. On a mixed start, use the guard sampled before changes. A previous end on this path discharges that obligation even when the end failed. A vacant place needs no second move.
 
 A value that a comparison, a test or a call only reads gets no name, no copy and no `^` of its own. A constant in static storage is bound and not copied into a local, if nobody owns the value.
 
