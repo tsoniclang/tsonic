@@ -3,9 +3,6 @@
  * Data and work: A value transferred out through a mutable input keeps
  *   the original dependencies of its stored loans. Do not add the input
  *   as a parent of moved contents. A reborrow still needs its parents.
- *   A position of an owned result protected by a no-source field
- *   cannot receive loans from the enclosing collection. Check the
- *   position on the result type even when the input places are pooled.
  * Excludes: Accesses
  */
 

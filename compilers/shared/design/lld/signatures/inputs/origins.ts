@@ -4,7 +4,8 @@
  *   supplied by a type parameter as carried, also for a read or mutable
  *   input. The signature determines
  *   this before substitution. A direct result loan is never such a part.
- *   Preserve the declared sources of call signatures and external operations
+ *   Preserve the declared sources of call signatures and external contracts, including
+ *   the interface requirements published by the external module,
  *   whose implementations can be specific to an instance.
  * Excludes: inferring an ambiguous source
  */
