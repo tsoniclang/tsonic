@@ -19,6 +19,7 @@ import {
     TypeTest,
     Wait,
 } from "../../../core/bodies/expressions.js";
+import type { BodyId } from "../../../core/storage/key.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { Child, Pause, OpenQuotation, OpenScalar } from "../../../core/bodies/links.js";
 import { BindingRef, ExpressionRef } from "../../../core/bodies/structure.js";
@@ -29,7 +30,7 @@ import type { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import { InputSlot, CaptureSlot, isLoop, isResult, type SlotId } from "../../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, type uint32 } from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
-import { kindRecord } from "../../../types/domains/domains.js";
+import { kindRecord, kindRefined } from "../../../types/domains/domains.js";
 import type { Program } from "../../rows/program.js";
 
 export class Suggestion implements ImplicitlyCopyable {
@@ -153,7 +154,13 @@ export function expressionName(program: Program, code: Verified, id: ExpressionR
     }
 }
 
-export function bindingName(program: Program, code: Verified, makers: Fillers, slot: SlotId): Suggestion {
+export function bindingName(
+    program: Program,
+    code: Verified,
+    makers: Fillers,
+    slot: SlotId,
+    identity: BodyId,
+): Suggestion {
     const home = code.body.slot(slot);
     if (isLoop(home)) {
         return new Suggestion("index", 1);
@@ -162,6 +169,12 @@ export function bindingName(program: Program, code: Verified, makers: Fillers, s
         return new Suggestion("result", 1);
     }
     if (is<InputSlot>(home.role)) {
+        if (is<Id<InstanceKey>>(identity)) {
+            const owner = program.instance(identity).application.owner;
+            if (owner !== null && program.types.kind(owner).same(kindRefined)) {
+                return new Suggestion("value", 1);
+            }
+        }
         return new Suggestion("input", 1);
     }
     if (is<CaptureSlot>(home.role)) {

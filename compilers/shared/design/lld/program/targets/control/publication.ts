@@ -1,4 +1,5 @@
 /** [lld]
+ * Publish a counted loop only after ruling out a captured, escaping or suspended counter home.
  * Preserve each staged pattern delivery and its checked destination together.
  * Close a selected body's executable rows over the verified facts.
  * Only Selection.body and the four reads on SelectedBody expose those rows.

@@ -1,3 +1,4 @@
+import type { CountedLoop } from "../selection/counting.js";
 import type { Suggestion } from "../selection/suggestions.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { appendNumber } from "../../../base/text/digits.js";
@@ -290,6 +291,7 @@ export class Invocation {
 }
 
 export class Statement {
+    readonly counted: CountedLoop | null;
     readonly site: SourceSite;
     readonly kind: StatementKind<Use, Suspension, ItemDelivery>;
     readonly events: List<Event>;
@@ -300,7 +302,9 @@ export class Statement {
         kind: owned<StatementKind<Use, Suspension, ItemDelivery>>,
         events: owned<List<Event>>,
         reachable: boolean,
+        counted: CountedLoop | null,
     ) {
+        this.counted = counted;
         this.reachable = reachable;
         this.site = site;
         this.kind = move(kind);
