@@ -150,19 +150,19 @@ export class Traversal implements ImplicitlyCopyable {
     readonly item: Id<Binding>;
     readonly index: Id<Binding> | null;
     readonly copy: boolean;
-    readonly changing: boolean;
+    readonly cursor: Id<Binding> | null;
     constructor(
         iterator: Id<Expression>,
         item: Id<Binding>,
         index: Id<Binding> | null,
         copy: boolean,
-        changing: boolean,
+        cursor: Id<Binding> | null,
     ) {
         this.iterator = iterator;
         this.item = item;
         this.index = index;
         this.copy = copy;
-        this.changing = changing;
+        this.cursor = cursor;
     }
 }
 export class LoopHead implements ImplicitlyCopyable {

@@ -32,7 +32,6 @@ import {
     IfValue,
     Method,
     Negated,
-    Optional,
     TailValue,
     Truth,
     Grown,
@@ -91,7 +90,6 @@ import {
     Loop,
     Offer,
     PatternCheck,
-    Producer,
     Protected,
     ReturnValue,
     Sequence,
@@ -116,7 +114,6 @@ import {
 } from "@types/domains/domains";
 import { Parameter } from "../../tree/type.js";
 import type { Block } from "../../tree/block.js";
-import type { Binding } from "../../tree/binding.js";
 import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
@@ -126,7 +123,7 @@ import { suspend } from "../suspension/resume.js";
 import { terminalAwait } from "../suspension/terminal.js";
 import { discard, bindValue, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { divides, extendPlace, replace } from "./stores.js";
-import { TraversalInput, close, deliver, loopTest, request, starts } from "./iteration.js";
+import { TraversalInput, close, deliver, loopTest, producerCursor, request, starts } from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
@@ -588,19 +585,7 @@ function writeTraversal(
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
     const source = operand(frame, page, node.source);
-    let cursor: Id<Binding> | null = null;
-    if (is<Producer>(node.protocol)) {
-        cursor = frame.fresh();
-        const wrapped = frame.expression(new Optional(source));
-        frame.statement(new Hold(cursor, wrapped));
-        const saved = node.source.save;
-        if (saved !== null) {
-            // Each successful request replaces the continuation owned by this binding.
-            const owner = frame.name(saved);
-            const rest = frame.tree.read(cursor);
-            frame.tree.redirect(owner, rest);
-        }
-    }
+    const cursor = producerCursor(frame, node, source);
     separateRounds(frame, page, id);
     frame.openLoop(id.position, true, node.label);
     frame.begin();

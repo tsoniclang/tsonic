@@ -427,7 +427,7 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     opening(out, tree, row);
     const scan = row.traversal;
-    if (scan !== null && (scan.changing || scan.index !== null)) {
+    if (scan !== null && (scan.cursor !== null || scan.index !== null)) {
         sequence(out, tree, row.body);
         out.depth -= 1;
         out.line();
@@ -796,11 +796,8 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     block(out, tree, row.exits.exhausted);
     out.text(",");
     out.line();
-    out.text(
-        row.exits.failed === null
-            ? "tsonic_runtime::sequence::Advance::Failed(_) => "
-            : "tsonic_runtime::sequence::Advance::Failed(ts0_error) => ",
-    );
+    out.path("tsonic_runtime::sequence::Advance::Failed");
+    out.text(row.exits.failed === null ? "(_) => " : "(ts0_error) => ");
     failureExit(out, tree, row.exits.failed);
     out.text(",");
     out.line();

@@ -11,7 +11,7 @@ import type { Source } from "../frame/source.js";
 import type { Binding } from "../../tree/binding.js";
 import type { Run } from "../../tree/run.js";
 import type { Tree } from "../../tree/tree.js";
-import { type Expression, IfValue, Matches, Negated, Payload, Truth, Variable } from "../../tree/expression.js";
+import { type Expression, IfValue, Matches, Method, Negated, Payload, Truth, Variable } from "../../tree/expression.js";
 
 function collect(tree: Tree, test: ExpressionId, names: mut<IdList<Binding>>): boolean {
     const row = tree.expressionAt(test);
@@ -72,6 +72,12 @@ function loans(tree: mut<Tree>, selected: PairIndex, count: uint32, first: uint3
     for (let i = limit; i > first; i -= 1) {
         const id = new Id<Expression>(i - 1);
         const row = tree.expressionAt(id);
+        if (is<Method>(row)) {
+            const receiver = tree.expressionAt(row.value);
+            if (is<Variable>(receiver) && selected.lookup(receiver.name.position, 0) !== null) {
+                return false;
+            }
+        }
         if (is<Payload>(row) && !row.write && !row.boxed && row.owner.position >= first) {
             const owner = tree.expressionAt(row.owner);
             if (is<Variable>(owner) && selected.lookup(owner.name.position, 0) !== null) {

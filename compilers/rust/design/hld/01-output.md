@@ -679,4 +679,13 @@ A direct unary call returning an owned scalar may borrow an immediately precedin
 
 Take source comments from the published site of the declaration. Carry each line to the typed item, keeping documentation distinct from ordinary comments and outside of executable expressions.
 
+Use a native traversal for unchanged collection input. When a changing source requires indexing, allocate a collision-free index in the ordinary routine name plan. Address the collection once per use, without borrowing an existing address again. Name the producer continuation sequence and the supplied executor executor. Keep the existing continuation and close protocol. An imported runtime item may use its short name ahead of a conflicting generated module path. Leave the latter qualified. Local declarations and arguments have priority over all imports.
+
 Only the shared CountedLoop proof permits a native range. Keep the original bound operands and their order, and fall back to the original loop when preparation or advancing needs other Rust statements. Count reads in the body separately from the test and step. An unused authored counter keeps its name and a local lint attribute. Preserve authored spelling in every role. Generated values use snake case from the ordered shared word candidates, generated types use upper camel case. Only exhaustively conflicting candidates need a suffix.
+
+A local jump may omit its loop label only when no emitted block intervenes.
+A pending step can introduce a labelled block around the whole loop body.
+A borrowed optional pattern requires all uses of the option to be borrowed
+payload projections, including uses that share a place with another expression.
+Recursive release queues belong to the types module. Their declarations bind the
+short name there and all references use the ordinary type path and import rules.

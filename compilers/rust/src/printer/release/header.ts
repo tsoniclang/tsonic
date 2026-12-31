@@ -81,7 +81,7 @@ export function queueName(group: uint32 | null): string {
     if (group === null) {
         throw new Error("Missing recursive release group");
     }
-    return groupName(group);
+    return concat("crate::tsonic_types::", groupName(group));
 }
 
 // What implements the step of a group. The rows of a tied group share one lifetime.
@@ -120,7 +120,7 @@ export function header(
     out.text(owner.tied ? "impl<'a> " : "impl ");
     out.path("tsonic_runtime::Step");
     out.text("<");
-    out.text(queue);
+    out.path(queue);
     if (executor !== null) {
         out.text(", &");
         out.text(executor);

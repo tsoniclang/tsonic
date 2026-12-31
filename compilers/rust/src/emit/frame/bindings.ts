@@ -94,7 +94,7 @@ export function spellings(
             names.occupy("", source.word);
         } else if (source !== null) {
             if (!caller) {
-                names.reserve("", sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
+                names.reserve("", source.word);
                 caller = true;
             }
         } else {
@@ -117,9 +117,10 @@ export function spellings(
         if (source !== null && executor !== null) {
             row.spelling = executor;
         } else {
-            const primary = sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value";
+            const primary =
+                source !== null ? source.word : (sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
             let word = names.available(primary);
-            for (let choice: uint32 = 1; word === null; choice += 1) {
+            for (let choice: uint32 = 1; source === null && word === null; choice += 1) {
                 const alternative = sourceOf(body, homes, origins, i, choice);
                 if (alternative === null) {
                     break;

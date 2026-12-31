@@ -18,7 +18,7 @@ import { Point, samePoint } from "@core/bodies/structure";
 import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Block } from "../../tree/block.js";
-import type { Binding } from "../../tree/binding.js";
+import { Binding } from "../../tree/binding.js";
 import type { Source } from "../frame/source.js";
 import { Cursor, Elements, type Loop, Producer, type Protocol, Scalars, type Traversal } from "@core/bodies/statements";
 import {
@@ -36,7 +36,7 @@ import {
 import { rowAt, rowCount } from "@platform/list";
 import { ArmSource } from "../values/arm.js";
 import { convertUnion } from "../values/union.js";
-import { Load, Method, Negated } from "../../tree/expression.js";
+import { Address, Load, Method, Negated, Optional, Variable } from "../../tree/expression.js";
 import { discard } from "../expressions/places.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
@@ -51,6 +51,31 @@ export class TraversalInput implements ImplicitlyCopyable {
         this.source = source;
         this.cursor = cursor;
     }
+}
+
+export function producerCursor(
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): Id<Binding> | null {
+    if (!is<Producer>(loop.protocol)) {
+        return null;
+    }
+    const saved = loop.source.save;
+    const value = frame.tree.expressionAt(source);
+    let first = source;
+    if (saved !== null && is<Variable>(value) && value.name.same(frame.name(saved))) {
+        first = frame.unhold(value.name) ?? source;
+    }
+    const cursor = frame.tree.bindings.add(new Binding(null, "sequence", false, null));
+    const wrapped = frame.expression(new Optional(first));
+    frame.statement(new Hold(cursor, wrapped));
+    if (saved !== null) {
+        const owner = frame.name(saved);
+        const rest = frame.tree.read(cursor);
+        frame.tree.redirect(owner, rest);
+    }
+    return cursor;
 }
 
 export function request(
@@ -166,7 +191,14 @@ export function request(
         handoff.authored = true;
         frame.statement(handoff);
     }
-    return new NativeLoop(iter, item, index === null ? null : frame.name(index), copy, changing);
+    const cursor = changing ? frame.tree.bindings.add(new Binding(null, "index", false, null)) : null;
+    if (changing) {
+        const collection = frame.tree.expressionAt(iter);
+        if (is<Address>(collection) && !collection.mutable && is<Variable>(frame.tree.expressionAt(collection.place))) {
+            iter = collection.place;
+        }
+    }
+    return new NativeLoop(iter, item, index === null ? null : frame.name(index), copy, cursor);
 }
 
 export function deliver(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {

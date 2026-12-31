@@ -461,7 +461,7 @@ export class Frame {
             const direct = this.continues.at(label) === 0;
             const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
             const name = this.activeName(label);
-            if ((stop || direct) && inside && this.loops.at(depth - 1) === label) {
+            if (direct && inside && this.loops.at(depth - 1) === label) {
                 this.pending.append(this.tree.addStatement(localJump(label, stop), depth));
                 return;
             }

@@ -80,9 +80,10 @@ export function jump(out: mut<Writer>, tree: Tree, row: Jump): void {
 
 export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     const scan = row.traversal;
-    const key = decimal(row.label);
-    if (scan !== null && scan.changing) {
-        out.text("let mut ts0_index");
+    const cursor = scan === null ? null : scan.cursor;
+    const key = cursor === null ? null : binding(tree, cursor);
+    if (key !== null) {
+        out.text("let mut ");
         out.text(key);
         out.text(" = 0usize;");
         out.line();
@@ -92,18 +93,19 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
         const index = scan.index;
         const item =
             tree.bindings.at(scan.item).local === null || tree.observedName(scan.item) ? binding(tree, scan.item) : "_";
-        if (scan.changing) {
-            out.text("while ts0_index");
+        if (key !== null) {
+            const plain = is<Variable>(tree.expressionAt(scan.iterator));
+            out.text("while ");
             out.text(key);
-            out.text(" < (");
+            out.text(plain ? " < " : " < (");
             expression(out, tree, scan.iterator);
-            out.text(").len() {");
+            out.text(plain ? ".len() {" : ").len() {");
             out.depth += 1;
             out.line();
             if (index !== null) {
                 out.text("let ");
                 out.text(binding(tree, index));
-                out.text(" = ts0_index");
+                out.text(" = ");
                 out.text(key);
                 out.text(" as u32;");
                 out.line();
@@ -113,13 +115,15 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
                 origin(out, tree, scan.item, true, false);
             }
             out.text(item);
-            out.text(scan.copy ? " = (" : " = &(");
+            out.text(scan.copy ? " = " : " = &");
+            if (!plain) {
+                out.text("(");
+            }
             expression(out, tree, scan.iterator);
-            out.text(")[ts0_index");
+            out.text(plain ? "[" : ")[");
             out.text(key);
             out.text("];");
             out.line();
-            out.text("ts0_index");
             out.text(key);
             out.text(" += 1;");
             out.line();

@@ -264,7 +264,7 @@ function environmentBound(out: mut<Writer>, form: ArrowForm): void {
         out.text(executor === null ? "E: " : "E: for<'ctx> ");
         out.path("tsonic_runtime::Step");
         out.text("<");
-        out.text(queue);
+        out.path(queue);
         if (executor !== null) {
             out.text(concat(", &'ctx ", executor));
         }
@@ -285,7 +285,7 @@ function environmentEnd(out: mut<Writer>, form: ArrowForm): void {
         out.text(", steps: &mut ");
         out.path("tsonic_runtime::Steps");
         out.text("<");
-        out.text(queueName(form.group));
+        out.path(queueName(form.group));
         if (executor !== null) {
             out.text(concat(", &", executor));
         }

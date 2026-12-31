@@ -295,7 +295,7 @@ test("scalar calls and direct results use their granted expressions", () => {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /\n    \(?\w+ \* 3i32\)?\n\}/);
-    assert.match(body, /triple\(n\) \+ triple\(\w+\)\s*\}/);
+    assert.match(body, /triple\(n\) \+ triple\(n \+ 1i32\)\s*\}/);
     assert.doesNotMatch(body, /crate::main::triple\b/);
     assert.equal(body.match(/\btriple\(/g)?.length, 3);
 });

@@ -2,8 +2,9 @@
  * Owns: Typed path positions and one import decision per spelling in a file.
  * Excludes: Resolving calls, reading completed output or renaming declarations.
  * Collect names from both streams before choosing spellings. Repetition of
- * one path is harmless. Different paths or a visible binding prevent a
- * short reference. Emit no redundant imports for this file's own items.
+ * one path is harmless. A visible binding prevents a short reference. If two
+ * paths compete, prefer the runtime import to a crate item, leaving
+ * the crate path qualified. Keep ambiguous peers qualified. Emit no redundant imports for this file's own items.
  */
 
 import { design } from "../../design.js";

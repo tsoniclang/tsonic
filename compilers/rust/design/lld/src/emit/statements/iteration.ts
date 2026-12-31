@@ -25,8 +25,17 @@ export class TraversalInput implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Give a selected producer one named continuation. An immediately adjacent generated save can initialize it directly. Redirect the original home for completion, early exits and close, retaining the owner through every request. */
+export function producerCursor(
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): Id<Binding> | null {
+    design();
+}
+
 /** [lld] Borrow a concrete synchronous iterator mutably for each request. Keep a delegate across offers. Use the consuming successor only at an erased boundary. Preserve close on exhaustion, consumer exit and failed conversion, including a replacing failure. */
-/** [lld] Request once per round. Use the prepared iterator or selected ordinary cursor call and honor any pending delivery. */
+/** [lld] Request once per round. Use the prepared iterator or selected ordinary cursor call and honor any pending delivery. Only the changing array or list form needs an index home. Strip a temporary immediate address of a simple variable before native indexing. */
 export function request(
     frame: mut<Frame>,
     page: Source,

@@ -32,7 +32,7 @@ export class Origins {
     }
 }
 
-/** [lld] Reserve authored spellings in one native routine. Assign the remaining storage from shared origins or a Rust-only role after substitution. Preserve the exact authored choice and join generated words with underscores. Try each candidate before numbering a collision. */
+/** [lld] Reserve authored spellings in one native routine. Reserve the actual local word supplied by the target for the executor and use one collision-free spelling for every reference. Assign the remaining storage from shared origins or a Rust-only role after substitution. Preserve the exact authored choice and join generated words with underscores. Try each candidate before numbering a collision. */
 export function spellings(
     tree: mut<Tree>,
     first: uint32,

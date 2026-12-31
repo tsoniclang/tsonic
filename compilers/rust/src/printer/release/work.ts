@@ -71,7 +71,7 @@ export function enqueue(out: mut<Writer>, tree: Tree, index: uint32, value: stri
     const item = tree.queues.work.row(index);
     out.steps();
     out.text(".push(");
-    out.text(item.queue.name);
+    out.path(concat("crate::tsonic_types::", item.queue.name));
     out.text("::Job");
     out.text(decimal(index));
     out.text("(");

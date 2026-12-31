@@ -34,6 +34,7 @@ export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm)
     design();
 }
 
+/** [lld] Resolve group identity to its path in the shared types module. */
 export function queueName(group: uint32 | null): string {
     design();
 }

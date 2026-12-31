@@ -320,7 +320,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
                 : ", _: &mut tsonic_runtime::Steps",
         );
         out.text("<");
-        out.text(queueName(row.end.group));
+        out.path(queueName(row.end.group));
         if (executor !== null) {
             out.text(concat(", &", executor));
         }

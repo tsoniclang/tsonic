@@ -20,7 +20,7 @@ class Part {
 }
 
 class Choice {
-    readonly path: string;
+    path: string;
     readonly name: string;
     conflict: boolean;
 
@@ -121,7 +121,14 @@ class Imports {
         if (key === rowCount(this.choices)) {
             appendRow(this.choices, new Choice(path, name));
         } else if (rowAt(this.choices, key).path !== path) {
-            editRow(this.choices, key).conflict = true;
+            let current = editRow(this.choices, key);
+            const runtime = startsAt(path, 0, "tsonic_runtime::");
+            const previous = startsAt(current.path, 0, "tsonic_runtime::");
+            if (!current.conflict && runtime && startsAt(current.path, 0, "crate::")) {
+                current.path = path;
+            } else if (!previous || !startsAt(path, 0, "crate::")) {
+                current.conflict = true;
+            }
         }
     }
 
@@ -149,7 +156,12 @@ class Imports {
         }
         if (!this.local(path, name)) {
             const key = this.names.lookup(name);
-            if (key === null || rowAt(this.choices, key).conflict || this.reserved.lookup(name) !== null) {
+            if (
+                key === null ||
+                rowAt(this.choices, key).conflict ||
+                rowAt(this.choices, key).path !== path ||
+                this.reserved.lookup(name) !== null
+            ) {
                 return reference;
             }
         }

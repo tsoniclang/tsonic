@@ -85,7 +85,7 @@ export class Writer {
         design();
     }
 
-    /** [lld] Reserve the stack name and executor binding around the typed work signature. */
+    /** [lld] Reserve the stack name and executor binding around the typed work signature. Resolve its queue through the current module imports. */
     beginSteps(this: mut<Writer>, queue: string, executor: string | null): void {
         design();
     }

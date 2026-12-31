@@ -165,7 +165,7 @@ export class Frame {
     unhold(this: mut<Frame>, name: Id<Binding>): ExpressionId | null {
         design();
     }
-    /** [lld] Select a Rust label for the active loop identity. The current stack keeps the spelling until every nested body and exit has been emitted. */
+    /** [lld] Keep the loop label across a pending step block, including for a break. Select a Rust label for the active loop identity. The current stack keeps the spelling until every nested body and exit has been emitted. */
     openLoop(this: mut<Frame>, label: uint32, direct: boolean, source: string | null): void {
         design();
     }

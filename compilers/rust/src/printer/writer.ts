@@ -105,7 +105,7 @@ export class Writer {
         this.text(": &mut ");
         this.path("tsonic_runtime::Steps");
         this.text("<");
-        this.text(queue);
+        this.path(queue);
         if (executor !== null) {
             this.text(", &");
             this.text(executor);

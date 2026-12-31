@@ -143,13 +143,14 @@ export class Traversal implements ImplicitlyCopyable {
     readonly item: Id<Binding>;
     readonly index: Id<Binding> | null;
     readonly copy: boolean;
-    readonly changing: boolean;
+    /** [lld] Native index only when a stable iterator would change the selected behavior. */
+    readonly cursor: Id<Binding> | null;
     constructor(
         iterator: Id<Expression>,
         item: Id<Binding>,
         index: Id<Binding> | null,
         copy: boolean,
-        changing: boolean,
+        cursor: Id<Binding> | null,
     ) {
         design();
     }
