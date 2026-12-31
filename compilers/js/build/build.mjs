@@ -1,6 +1,7 @@
 import { copyFile, cp, mkdir, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { build, loadCompiler } from "@tsonic/host/build";
+import { installCommand } from "./command-package.mjs";
 import { firstCommand, startText } from "./first-command.mjs";
 import { compilerIndex } from "./load-compiler.mjs";
 import { runtimeFiles } from "./project.mjs";
@@ -12,7 +13,8 @@ async function compiled(api, directory) {
     const first = join(directory, "../first"),
         whole = join(directory, "compiler");
     await rename(whole, first);
-    const entries = await firstCommand(api, whole, resolve("dist/compiler"));
+    installCommand(first);
+    const entries = await firstCommand(api, whole, resolve("dist/compiler"), { application: first });
     for (const name of ["platform.mjs", "platform"]) {
         await cp(join(first, name), join(whole, name), { recursive: true });
     }

@@ -22,13 +22,13 @@ function identity(name, folder) {
 }
 
 // The same installed package source is used for the first build and the reference clients.
-export function installedSources(packages, projectSource = () => null) {
+export function installedSources(packages, projectSource = () => null, application = root) {
     const files = new Map(),
         settings = new Map();
     const known = name => [...packages.keys()].some(key => key === name || key.startsWith(name + "@"));
     function dependency(name) {
         if (!known(name)) {
-            const folder = dirname(createRequire(join(root, "package.json")).resolve(name + "/tsonic.json"));
+            const folder = dirname(createRequire(join(application, "package.json")).resolve(name + "/tsonic.json"));
             packages.set(identity(name, folder), folder);
         }
     }
@@ -115,7 +115,7 @@ export function installedSources(packages, projectSource = () => null) {
             instance,
             specifier,
             names,
-            folder: packages.get(instance) ?? root,
+            folder: packages.get(instance) ?? application,
             source: selected(instance, specifier),
         }));
     // All four command bootstraps pass this resolver to collect.
@@ -141,8 +141,8 @@ export function installedSources(packages, projectSource = () => null) {
     return { source, library, requests };
 }
 
-export function described(api, project, requests) {
-    const { modules, found } = readLibraries(root, requests, api.spelledMembers(project), new Set());
+export function described(api, project, requests, application = root) {
+    const { modules, found } = readLibraries(application, requests, api.spelledMembers(project), new Set());
     for (const library of found) {
         if (!library.found) {
             throw new Error(library.reason);
@@ -256,7 +256,7 @@ export async function firstCommand(
     api,
     directory,
     place,
-    { exports, further = [], installed = join(root, "node_modules", node) } = {},
+    { exports, further = [], application, installed = join(application ?? root, "node_modules", node) } = {},
 ) {
     const sources = await commandSources(further),
         selected = Object.entries(exports ?? (await commandExports()));
@@ -265,12 +265,16 @@ export async function firstCommand(
         source,
         library: imported,
         requests,
-    } = installedSources(packages, (instance, module) => {
-        const row = sources.get(module);
-        return row === undefined
-            ? null
-            : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: null };
-    });
+    } = installedSources(
+        packages,
+        (instance, module) => {
+            const row = sources.get(module);
+            return row === undefined
+                ? null
+                : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: null };
+        },
+        application,
+    );
     let modules = [],
         uses = [];
     const project = await collect(
@@ -283,7 +287,7 @@ export async function firstCommand(
             slots: api.javaScriptSlots(),
             others: (project, rows) => {
                 uses = requests(rows);
-                modules = described(api, project, uses);
+                modules = described(api, project, uses, application);
             },
         },
     );
@@ -299,7 +303,7 @@ export async function firstCommand(
         sites = providers(api, request);
     const supplied = new Set();
     for (const row of libraryLinks(
-        place,
+        application ?? place,
         uses,
         sites.map(site => ({ ...site, module: site.source })),
         modules,

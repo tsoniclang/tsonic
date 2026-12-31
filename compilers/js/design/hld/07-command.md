@@ -83,6 +83,11 @@ The program consists of the frontend, `src`, `command` of `tsonic` and `command`
 | the package, a part of `npm run build` | the first compiler, with `build/first-command.mjs`. It knows all files, so it has no settings, no patterns and no search. A library has the same package identity as in the command, `name@version:node_modules/name`. | `dist/compiler` |
 | by the command itself, a test | `node build/command-package.mjs FOLDER` writes the same sources as one package, with the exports in `tsonic.json`, and `tsonic-js build` builds it | the same modules as in `dist/compiler`. The build of the package writes no source maps, because the archive has no sources, and it names the native files and the sources of `@tsonic/node-js` from another folder. |
 
+Use the same installation layout for both builds. Read the package sources and
+their native declarations from that installation. A link in a developer checkout
+can resolve outside the application and would give the same package a second
+identity during native inspection. Keep the compiler host files relative to their
+final location in the package.
 The first build and the self-build use the same checked external metadata, word validation and bindings. For `new Box(x)` use the declaration's constructor role to write `new Box(x)`. Never parse a provider id to tell a method from a constructor.
 The names that are exported are in `build/target.d.ts` and in the declarations of the frontend. Beside `dist/compiler` the build writes three files with a fixed form:
 

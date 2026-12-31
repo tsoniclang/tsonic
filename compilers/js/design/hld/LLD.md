@@ -2,6 +2,14 @@
 
 The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861d2527aa9e301b850a92c8f4/compilers/shared/design/hld/writers.md#common-writer-outline) fixes the names. The [file inventory and size](inventory.md) compares the implementation with the proposed tree. The [skeleton](../lld/) is the declaration surface of that tree. The body contract is [shared typed bodies](../../../shared/design/hld/bodies.md), including the [host and launch answers](https://github.com/tsoniclang/tsonic/blob/872e5e5a864581a22d1e518e384a54e0218b6708/compilers/shared/design/lld/program/targets/control/bodies.ts) at `872e5e5a86` and the common outline at `9befefcc98`.
 
+## Command bootstrap
+
+Stage the command libraries with `installCommand` beside the first compiler,
+outside the package output. Resolve the source package, its dependencies,
+declaration owners and library imports under that root. Resolve host files
+relative to the final command directory. Keep the ordinary module name plan
+and the installed comparison unchanged.
+
 ## Selection and layout
 
 1. The driver passes a mutable assembly to `prepareJavaScript`. Only shared selection consumes project stamps. A selection error ends preparation at its supplied location. On success the request keeps its selection and borrows the checked program. Use this pair for names, adapters, declarations, startup, manifest and body output.
