@@ -15,13 +15,13 @@ export function receiverFields(
     design();
 }
 
-/** [lld] Build an interface read with the ordinary immutable loan of the chosen receiver. A branch can hold that receiver in a guarded local. Carry the origin returned by the loan through the interface field. */
+/** [lld] Build an interface read with the ordinary immutable loan of the chosen receiver. A branch can hold that receiver in a guarded local. Use a single receiver-field type for declaration and construction. Infer the pointer origin only in the absence of nested receiver loans. Otherwise specialize the interface and its optional slot by their declared storage parameters, retaining the selected pointer or span and the verified lifetime. */
 export function readView(
     link: mut<Link>,
     type: TypeId,
     number: uint32,
     value: ExpressionId,
-    slice: boolean,
+    concrete: TypeId,
 ): ExpressionId {
     design();
 }

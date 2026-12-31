@@ -1,6 +1,6 @@
 import { Run } from "../../tree/run.js";
 import type { Suggestion } from "@program/targets/selection/suggestions";
-import { valueName } from "../../selection/spelling.js";
+import { initialSuffix, valueName } from "../../selection/spelling.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -232,7 +232,7 @@ export class Frame {
         return rowAt(this.storage, id.position).arrow;
     }
     proposed(this: mut<Frame>, names: Suggestion): Id<Binding> {
-        let binding = temporary(valueName(names, 0), names.firstSuffix);
+        let binding = temporary(valueName(names, 0), initialSuffix(names));
         const count = names.count();
         if (count > 1) {
             const start = rowCount(this.link.tree.alternatives);

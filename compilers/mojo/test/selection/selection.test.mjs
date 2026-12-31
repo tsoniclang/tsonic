@@ -724,6 +724,7 @@ export function run(value: int32): int32 { let cell = new Cell(value); const sou
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(code, /struct Reader\[origin_r: ImmOrigin, origin_m: MutOrigin\]/);
     assert.match(code, /reader: Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]/);
+    assert.match(code, /Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]\(lend\(/);
 });
 
 test("optionals from separate calls keep their calls before the native conjunction", () => {
@@ -735,7 +736,10 @@ export function run(a: int32, b: int32): int32 {
     return -1;
 }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.match(code, /var start: [^\n]+ = find\(a\)\n    var end: [^\n]+ = find\(b\)\n    if start and end:/);
+    assert.match(
+        code,
+        /var start: [^\n]+ = find\(a\)\n    var end: [^\n]+ = find\(b\)\n    if start is not None and end is not None:/,
+    );
 });
 
 test("a compound update can reuse a private local across a call but saves a borrowed place", () => {
@@ -750,4 +754,38 @@ export function run(initial: int32, other: mut<int32>): int32 {
     assert.match(code, /count \+= measure\(initial\)/);
     assert.doesNotMatch(code, /other \+= measure\(initial\)/);
     assert.match(code, / = other\n[^]*measure\(initial\)/);
+});
+
+test("a proved counter stays stable for a masked subscript in its loop body", () => {
+    const program = checked(`
+        export function run(count: uint32): uint32 {
+            const lines = ["a", "b", "c", "d"];
+            let total: uint32 = 0;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const line: borrow<string> = lines[i & 3];
+                if (line === "a") { total += 1; }
+            }
+            return total;
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /for i in range\(count\):\s+ref line = lines\[i & 3\]/);
+    assert.doesNotMatch(text, /checkindex|checkedelement/);
+});
+
+test("a traversal borrows the selected union element before advancing", () => {
+    const program = checked(`
+        class First { text: string; constructor(text: string) { this.text = text; } }
+        class Second { flag: boolean; constructor(flag: boolean) { this.flag = flag; } }
+        type Item = First | Second;
+        export function run(items: Item[]): int32 {
+            let count: int32 = 0;
+            for (const item of items) {
+                if (is<First>(item)) { count += 1; }
+            }
+            return count;
+        }
+    `);
+    const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(text, /var item: \w+Read\[ImmUnsafeAnyOrigin\] = \w+\[(\w+)\]\.lent\(\)\s+\1 \+= 1/);
 });

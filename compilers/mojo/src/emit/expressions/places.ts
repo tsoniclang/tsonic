@@ -401,8 +401,20 @@ export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | 
     }
 }
 
-// Reading an immutable register has no side effects and cannot observe a later write.
-function stableLeaf(reading: Reading, use: Use): boolean {
+// The only write of a proved counter is the step after this iteration.
+function induction(frame: Frame, id: BindingRef): boolean {
+    let depth = rowCount(frame.loops);
+    while (depth !== 0) {
+        depth -= 1;
+        const proof = frame.body.statement(rowAt(frame.loops, depth).loop).counted;
+        if (proof !== null && proof.counter.position === id.position) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function stableLeaf(reading: Reading, frame: Frame, use: Use): boolean {
     const source = reading.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
     if (is<Literal>(kind)) {
@@ -415,7 +427,7 @@ function stableLeaf(reading: Reading, use: Use): boolean {
     const original: borrow<Storage> = root.storage;
     return (
         source.type.same(root.type) &&
-        !root.mutable &&
+        (!root.mutable || induction(frame, kind.root)) &&
         !root.mode.mutable() &&
         !original.sharedCell &&
         !original.addressRequired &&
@@ -433,10 +445,10 @@ function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, 
     const native = frame.link.tree.expressions.at(value);
     if (is<Scalar<Use>>(kind) && is<Binary>(native)) {
         const right: borrow<Use | null> = kind.right;
-        if (right === null || !stableLeaf(reading, kind.left) || !stableLeaf(reading, right)) {
+        if (right === null || !stableLeaf(reading, frame, kind.left) || !stableLeaf(reading, frame, right)) {
             return false;
         }
-    } else if (!is<Reference>(native) || !stableLeaf(reading, use)) {
+    } else if (!is<Reference>(native) || !stableLeaf(reading, frame, use)) {
         return false;
     }
     const given = reading.body.binding(id);

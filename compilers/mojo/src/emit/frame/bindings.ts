@@ -1,4 +1,4 @@
-import { valueName } from "../../selection/spelling.js";
+import { initialSuffix, valueName } from "../../selection/spelling.js";
 import {
     type Cleanup,
     EndValue,
@@ -447,7 +447,7 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
             for (let j: uint32 = 1; j < choices.count() && names.has(0, chosen); j += 1) {
                 chosen = valueName(choices, j);
             }
-            chosen = names.suggested(0, chosen, choices.firstSuffix, false);
+            chosen = names.suggested(0, chosen, initialSuffix(choices), false);
             let home = editRow(storage, i);
             home.field = chosen;
         }

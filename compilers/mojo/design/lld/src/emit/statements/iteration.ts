@@ -14,7 +14,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { Binding } from "../../tree/binding.js";
 
-/** [lld] Lend, copy or consume at deliver.point. Initialize the selected index in this same visit only when present. An element names a place to move from. A cursor has already produced an owner through take(), as has a delivered producer result. Transfer the result directly and never take from its temporary again. A borrowed cursor result is an optional loan. Expose its pointer when delivering the item to its selected binding. For a saved cursor, keep the request inside the fresh part of the iteration and resume after delivery. */
+/** [lld] Lend, copy or consume at deliver.point. Initialize the selected index in this same visit only when present. An element names a place to move from. For a read-only iteration binding of union type over Elements, use the ordinary lentValue operation with its selected loan form at the current subscript. Leave a mutable place and an existing cursor loan intact. A cursor has already produced an owner through take(), as has a delivered producer result. Transfer the result directly and never take from its temporary again. A borrowed cursor result is an optional loan. Expose its pointer when delivering the item to its selected binding. For a saved cursor, keep the request inside the fresh part of the iteration and resume after delivery. */
 export function deliver(
     reading: Reading,
     frame: mut<Frame>,

@@ -44,3 +44,7 @@ export function typeName(authored: string, generated: string): string {
     }
     return finishText(text);
 }
+
+export function initialSuffix(names: Suggestion): uint32 {
+    return names.authored(0) === null ? 1 : 2;
+}
