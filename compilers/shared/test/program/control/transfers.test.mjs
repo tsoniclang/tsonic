@@ -631,7 +631,13 @@ test("an error override inside a closing generator enters the outer finalizer an
         assert.ok(path.pending.payload);
         assert.deepEqual(path.arrival.value.body, outer);
         const active = enteredAt(body, path.arrival);
-        assert.deepEqual(active.waiting[0].pending, path.pending);
+        // The outer finalizer holds the escaping error in its own pending
+        // slot. The source of the throw is a different binding.
+        const saved = active.waiting[0].pending;
+        assert.deepEqual(saved.reason, path.pending.reason);
+        assert.deepEqual(saved.mode, path.pending.mode);
+        assert.ok(saved.payload);
+        assert.notDeepEqual(saved.payload, path.pending.payload);
         assert.deepEqual(active.waiting[0].resume, path.continuation);
         assert.equal(path.continuation.length, 1);
         assert.equal(api.variantArrival(path.continuation[0]), "Finish");

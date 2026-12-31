@@ -735,6 +735,6 @@ export ${prefix}function main(): ${asynchronous ? "Task<void>" : "void"} {
 `);
         const code = moduleSource(cwd);
         assert.match(code, /finally\s*\{/);
-        assert.doesNotMatch(code, /__resumeClose|CloseCurrent\(|this\.Interrupted/);
+        assert.match(code, /yield return [^;]+;\s*}\s*finally\s*\{/);
     });
 }

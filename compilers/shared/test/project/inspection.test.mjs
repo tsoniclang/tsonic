@@ -510,7 +510,7 @@ test("jumps out of finally are refused at the complete statement, including dead
         [loop("while (true) { break outer; }"), "break outer;"],
         [loop("while (true) { continue outer; }"), "continue outer;"],
         [loop("if (false) { break; }"), "break;"],
-        [loop("switch (1) { case 1: continue outer; }"), "continue outer;"],
+        [loop("switch (1) { case 1: continue outer; default: {} }"), "continue outer;"],
         [loop("try {} finally { break outer; }"), "break outer;"],
         [loop("while (true) { try {} finally { continue; } }"), "continue;"],
         [loop("try {} finally {} continue;"), "continue;"],

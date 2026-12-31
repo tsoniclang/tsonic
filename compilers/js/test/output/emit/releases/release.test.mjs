@@ -541,7 +541,7 @@ test("a local loop inside a finalizer keeps the closing until the finalizer ends
     };
     assert.deepEqual(close(false), [2]);
     assert.deepEqual(close(true), [2, "closing 2"]);
-    assert.doesNotMatch(text, /wasClosing|preserveClose/);
+    assert.match(text, /yield\s+1[\s\S]*?finally\s*\{/);
 });
 
 test("a result that a finalizer abandons by throwing is released once", async () => {
