@@ -169,9 +169,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/loop.mojo",
-        269,
-        "8dbcd22da73595697c5918277d205c5416704029d6d885c83b5cd5524c550fab",
-        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
+        275,
+        "a29a0ab815c12b0d49a80fa7a32b314884708886fcd373dfbcb1ce6af0e9d5f3",
+        "Ada and Kira, 31 December 2026, 2fd90da287. Retain one executor state and lend it through reservation.",
     ],
     [
         "platform/mojo/src/native/pointers.mojo",
