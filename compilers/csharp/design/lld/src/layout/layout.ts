@@ -48,7 +48,7 @@ export class Layout {
         design();
     }
 
-    /** [lld] Visit unselected aggregate arguments of a written generic type as declaration dependencies. An active argument already has a declaration in progress. */
+    /** [lld] Resolve the complete physical layout first. Then use the newly completed structs as a growing queue of declaration dependencies. Select only emitted arguments. Keep the active set exclusively for real layout dependencies. */
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         design();
     }

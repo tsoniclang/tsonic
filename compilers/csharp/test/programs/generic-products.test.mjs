@@ -695,3 +695,28 @@ export function main(): void {
     assert.match(code, /b\.End\(0U\)/);
     assert.match(code, /internal void End\(\)/);
 });
+
+test("a phantom type argument may name a record that physically contains the ID", () => {
+    const code = run(`class Key<Row> {
+    index: uint32;
+    constructor(at: uint32) { this.index = at; }
+}
+class Root {
+    id: Key<Child>;
+    constructor() { this.id = new Key<Child>(4); }
+}
+class Child {
+    root: Root;
+    constructor() { this.root = new Root(); }
+}
+export function main(): void {
+    const root = new Root();
+    const number = new Key<uint32>(7);
+    const child = new Child();
+    if (root.id.index + number.index + child.root.id.index !== 15) throw new Error("declaration ordering");
+}`);
+    assert.match(code, /struct Key<T>/);
+    assert.match(code, /Key<Child>/);
+    assert.match(code, /Key<uint>/);
+    assert.doesNotMatch(code, /Cell<Root>/);
+});

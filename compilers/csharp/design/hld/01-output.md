@@ -692,3 +692,11 @@ only its name remains an ordinary instance method, including a method
 selected by an interface bound. Implement the static storage policy
 explicitly. Neither the compiler nor a client calls those two methods
 except through the policy constraint.
+
+### Physical dependencies and nominal arguments
+
+A field and a generic argument impose different dependencies. Complete
+the physical field walk before selecting declarations mentioned only by
+the written type arguments. An ID parameterized by its own enclosing
+record introduces no recursive physical storage. Traverse every emitted
+argument transitively, even when its layout has no other use.

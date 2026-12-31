@@ -111,6 +111,33 @@ export class Layout {
     }
 
     select(this: mut<Layout>, program: Program, type: TypeId): Type | null {
+        const start = this.structs.len();
+        const answer = this.physical(program, type);
+        return answer !== null && this.arguments(program, start) ? answer : null;
+    }
+
+    // Phantom type parameters select declarations without contributing any bytes
+    // to an enclosing record. Only follow them after its physical walk closes.
+    private arguments(this: mut<Layout>, program: Program, start: uint32): boolean {
+        for (let next = start; next < this.structs.len(); next += 1) {
+            const owner = this.structs[next];
+            if (!this.shapes.table.products.containsKey(owner.position)) {
+                continue;
+            }
+            for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+                if (this.shapes.table.products[owner.position].fixed.contains(i)) {
+                    continue;
+                }
+                const arg = program.types.argument(owner, i);
+                if (this.shapes.table.indices.at(arg.position) !== 0 && this.physical(program, arg) === null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private physical(this: mut<Layout>, program: Program, type: TypeId): Type | null {
         if (this.done.contains(type.position)) {
             return aggregateType(this.shapes, type);
         }
@@ -146,7 +173,7 @@ export class Layout {
         }
         const carrier = program.types.carrier(type);
         if (carrier !== null) {
-            if (this.select(program, carrier.element) === null) {
+            if (this.physical(program, carrier.element) === null) {
                 return null;
             }
             return carrierValue(this.shapes, carrier);
@@ -173,22 +200,10 @@ export class Layout {
             return recursive ? aggregateType(this.shapes, own) : null;
         }
         this.active.insert(own.position);
-        if (this.shapes.table.products.containsKey(own.position)) {
-            for (let i: uint32 = 0; i < program.types.argumentCount(own); i += 1) {
-                const argument = program.types.argument(own, i);
-                if (
-                    this.shapes.table.indices.at(argument.position) !== 0 &&
-                    !this.active.contains(argument.position) &&
-                    this.select(program, argument) === null
-                ) {
-                    return null;
-                }
-            }
-        }
         if (union) {
             for (let i: uint32 = 0; i < program.types.memberCount(own); i += 1) {
                 const arm = program.types.member(own, i);
-                const part = this.select(program, arm);
+                const part = this.physical(program, arm);
                 if (part === null) {
                     return null;
                 }
@@ -209,14 +224,14 @@ export class Layout {
         if (opaqueValue(program, type) || storedHandle(program, type)) {
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
                 const arg = program.types.argument(type, i);
-                if (!this.active.contains(arg.position) && this.select(program, arg) === null) {
+                if (!this.active.contains(arg.position) && this.physical(program, arg) === null) {
                     return null;
                 }
             }
             return handle;
         }
         const arg = program.types.argument(type, 0);
-        if (this.select(program, arg) === null) {
+        if (this.physical(program, arg) === null) {
             return null;
         }
         const row: borrow<ClassLayout | null> = program.classLayout(type);
@@ -236,6 +251,7 @@ export class Layout {
     }
 
     worker(this: mut<Layout>, program: Program, payload: TypeId, pooled: boolean): Type | null {
+        const start = this.structs.len();
         const entry = workType(this.shapes, payload, pooled ? "Entry" : "Dedicated");
         if (entry === null) {
             return null;
@@ -243,11 +259,11 @@ export class Layout {
         if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) {
             return null;
         }
-        return entry;
+        return this.arguments(program, start) ? entry : null;
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {
-        if (!this.active.contains(type.position) && this.select(program, type) === null) {
+        if (!this.active.contains(type.position) && this.physical(program, type) === null) {
             return false;
         }
         const policy = container.policy;
@@ -267,7 +283,7 @@ export class Layout {
             if (!field.content.owned() && this.active.contains(field.type.position)) {
                 continue;
             }
-            const part = this.select(program, field.type);
+            const part = this.physical(program, field.type);
             if (part === null) {
                 return false;
             }
