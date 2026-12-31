@@ -4,6 +4,7 @@ import type { Source } from "../frame/source.js";
 import type { Location, Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 
+// At a stored-loan boundary expose an existing whole field cell as a normal descriptor. Reborrow the cell directly, without a projection object.
 /** [lld] Choose the original local or backing, then call projection once per component of the saved path. SelectOnly never reads the occupant. Carry the root binding or module constant type along the selected path. Each component supplies the type for the following projection. */
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     design();
@@ -20,6 +21,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
 }
 
 /** [lld] Put a required observation or stable coordinate into the named binding. Use the destination binding's physical representation. A value home for a union receives the selected member or union before later arguments run, even when the consumer borrows it. A managed loan saved for lending retains its descriptor by value. A suspended save of a byref location also uses retainLocal. Keep the location for a mutable source. An unchanged readonly collection descriptor can itself be saved by value when the original address is not required. Never bind a ref to the descriptor as though it were the referent. When a call creates an owner whose whole place is lent, keep that owner in the named home if it has a physical or semantic end, even without a second observation save. No managed byref survives a pause. Stabilize a named owning root before saving a suspended or captured loan. A whole slot with a descriptor is already stable. A copied observation belongs to its own cell. A borrowed Slice or UnionLoan stays a descriptor at a saved handoff. Narrowing a Slice to a span here would lose its backing before a field store. Forward an existing Loan directly, without another address getter. Before a pending getter projects a field of a normal local, retain its selected binding root with stableHome. A ref local cannot be the root of a getter. A saved loan marked storedLoan must keep a stable descriptor before a later projection. Use the selected whole backing of the operand without walking intermediate loans. Evaluate a call once before reusing that backing. When Use.save is null, write a direct operand unless the C# representation independently requires a home. The shared compiler owns single-use and ordering evidence. Use retainedLoan for the saved byref, including a base used to supply a borrowed interface. A loan result whose support proves lifetime alone keeps its actual descriptor. Never invoke the call again or substitute the supporting owner. Recognize a lexical local from the Read binding. A native slot cannot index the function table. */
+/** [lld] A saved address takes the ordinaryLoan expression and its matching local type. Keep the raw cell private to the physical field. */
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }
@@ -49,6 +51,11 @@ function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | 
 
 /** [lld] Record a named field whose location is used: it is lent, a loan of it is stored, or a part of it changes. A property-only attribute on such a field is refused. */
 export function requireLocation(frame: mut<Frame>, source: Source, use: Use): void {
+    design();
+}
+
+/** [lld] Retain the selected binding behind a whole loan, a certified reborrow or a direct place. Keep the original priority when selecting its stable home. */
+function stabilizeRoot(frame: mut<Frame>, use: Use): void {
     design();
 }
 

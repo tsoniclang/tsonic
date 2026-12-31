@@ -27,6 +27,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
     design();
 }
 
+/** [lld] Construct the selected tag and payload together for an expression or a public import. Use just the typed arm class for separate storage and the inline field otherwise. Absence is the default value. */
 export function tagged(type: Type, armIndex: uint32, value: string): string {
     design();
 }

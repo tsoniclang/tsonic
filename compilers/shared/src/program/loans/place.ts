@@ -38,6 +38,16 @@ export class PlaceStart implements ImplicitlyCopyable {
     }
 }
 
+export class LentField implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly field: Id<Field>;
+
+    constructor(owner: TypeId, field: Id<Field>) {
+        this.owner = owner;
+        this.field = field;
+    }
+}
+
 // The places of one body.
 export class LoanPlaces {
     private readonly program: borrow<Program, program>;
@@ -85,6 +95,30 @@ export class LoanPlaces {
         return false;
     }
 
+    // A whole field need not be the whole place of the loan at its root.
+    private lastField(id: PlaceId): LentField | null {
+        const place = this.rows.places.at(id);
+        const count = place.steps.count;
+        if (count === 0) {
+            return null;
+        }
+        const step = this.rows.steps.at(this.rows.pool.at(place.steps, count - 1));
+        if (!is<FieldStep>(step)) {
+            return null;
+        }
+        const owner =
+            count === 1
+                ? this.rootType(place)
+                : stepType(this.rows.steps.at(this.rows.pool.at(place.steps, count - 2)));
+        const field = this.field(owner, step.position);
+        return new LentField(owner, field);
+    }
+
+    terminalField(id: PlaceId): LentField | null {
+        const last = this.lastField(id);
+        return last !== null && this.program.rows.fields.at(last.field).content.owned() ? last : null;
+    }
+
     start(id: PlaceId): PlaceStart {
         const place = this.rows.places.at(id);
         let start = this.root(place);
@@ -119,15 +153,9 @@ export class LoanPlaces {
                 ? this.nodes.slot(this.body, root)
                 : null;
         }
-        const last = this.rows.steps.at(this.rows.pool.at(place.steps, place.steps.count - 1));
-        if (!is<FieldStep>(last)) {
-            return null;
-        }
-        const before =
-            place.steps.count === 1
-                ? this.rootType(place)
-                : stepType(this.rows.steps.at(this.rows.pool.at(place.steps, place.steps.count - 2)));
-        const field = this.field(before, last.position);
-        return this.program.rows.fields.at(field).content.owned() ? null : this.nodes.field(field);
+        const last = this.lastField(id);
+        return last === null || this.program.rows.fields.at(last.field).content.owned()
+            ? null
+            : this.nodes.field(last.field);
     }
 }

@@ -94,14 +94,17 @@ travels by move and is disposed in place without interface conversion.
   contents. A host resource with an observable end requires an explicit
   release contract.
 * Text.cs exposes UTF-16 length, scalar-at-offset, exact unit slices and
-  scalar construction. Compute utf8Length directly with Encoding.UTF8.GetByteCount,
+  scalar construction. For the four synchronous text reads use the
+  borrowed ReadOnlySpan<char> of the visible input. Decode one Rune
+  at the offset. Only sliceUnits materializes a string, from the
+  requested range. Compute utf8Length directly with Encoding.UTF8.GetByteCount,
   including replacement of an unpaired surrogate. Counts beyond Int32.MaxValue
   bytes exceed the supported platform size. Interior and end offsets yield absence. Reject
   non-scalar boundaries. Search, traversal and case policy stay in ets.
 * Hash.cs publishes one process key from RandomNumberGenerator through
   CLR type initialization. The map owns hashing and collision policy.
   Inline unitWord aggressively. Read at most two UTF-16 code units by
-  direct string indexing. The first occupies bits 0 through 15 and the
+  indexing the nonretained ReadOnlySpan<char>. The first occupies bits 0 through 15 and the
   second bits 16 through 31. An out-of-range unit contributes zero.
   Check the unsigned offset against length before narrowing or adding.
   Never decode scalars, copy a slice, or depend on host byte order.

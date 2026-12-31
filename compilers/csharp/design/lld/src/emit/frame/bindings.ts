@@ -35,6 +35,11 @@ export class Homes {
         design();
     }
 
+    /** [lld] Assign capture names after allocating all variables. Use lexical names for local functions and context fields for ordinary closures. */
+    private nameCaptures(body: SelectedBody, layout: Layout, routine: mut<Routine>): void {
+        design();
+    }
+
     /** [lld] Native variable index for the selected binding. */
     local(id: BindingRef): uint32 {
         design();

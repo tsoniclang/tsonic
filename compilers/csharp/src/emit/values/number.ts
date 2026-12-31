@@ -31,9 +31,44 @@ import {
 import { NumericMethod } from "../../tree/operator.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Scalar, Negate, Cast } from "@core/bodies/expressions";
-import { modeWrapping, type NumericOperation } from "@types/domains/operators";
+import type { Scalar, Negate, Cast, Compare } from "@core/bodies/expressions";
+import {
+    modeWrapping,
+    type NumericOperation,
+    relationEqual,
+    relationNotEqual,
+    relationLess,
+    relationGreater,
+    relationLessEqual,
+    type PlainSubject,
+    compareText,
+    compareIdentity,
+} from "@types/domains/operators";
 import type { Use } from "@program/targets/control/events";
+
+export function comparison(frame: mut<Frame>, node: Compare<Use>, left: uint32, right: uint32): uint32 {
+    const relation = node.relation;
+    const op = relation.same(relationEqual)
+        ? "=="
+        : relation.same(relationNotEqual)
+          ? "!="
+          : relation.same(relationLess)
+            ? "<"
+            : relation.same(relationGreater)
+              ? ">"
+              : relation.same(relationLessEqual)
+                ? "<="
+                : ">=";
+    let value = new Binary(new Child(left), op, new Child(right), null, false);
+    const subject = node.subject;
+    if (is<PlainSubject>(subject)) {
+        value.text = subject.same(compareText);
+        value.pointerIdentity = subject.same(compareIdentity);
+    } else {
+        value.floating = floating(subject);
+    }
+    return frame.add(move(value));
+}
 
 export function binaryNumber(
     frame: mut<Frame>,

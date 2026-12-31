@@ -1,7 +1,7 @@
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import { Reference, Literal } from "../tree/expression.js";
+import { Reference, Literal, FieldAccess } from "../tree/expression.js";
 import { typeName } from "./types.js";
 import { operand, childCode } from "./code.js";
 import {
@@ -77,6 +77,11 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     if (is<Assign>(value)) {
         const left = childCode(symbols, row, value.target);
         const right = childCode(symbols, row, value.value);
+        const target: borrow<Expression> = row.expressions[value.target];
+        const type = row.expressionTypes[value.target];
+        if (type.cell && type.address && is<FieldAccess>(target)) {
+            return `${left} = (global::Tsonic.Runtime.Cell<${type.keyword}>)(${right}).Source;`;
+        }
         return `${left} ${value.operator} ${right};`;
     }
     if (is<If>(value)) {

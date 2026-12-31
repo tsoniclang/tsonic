@@ -187,6 +187,8 @@ export class FieldAccess {
     readonly receiver: uint32;
     readonly owner: string;
     readonly field: uint32;
+    /** [lld] Select the concrete cell itself for a whole loan or its installation. */
+    physical: boolean;
     constructor(receiver: uint32, owner: string, field: uint32) {
         design();
     }

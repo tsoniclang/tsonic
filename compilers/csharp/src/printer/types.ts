@@ -15,7 +15,7 @@ export class Symbols {
     readonly hidden: Set<string>;
     scope: Set<string>;
     nullable: Set<uint32>;
-    stackProducts: Set<uint32>;
+    readonly cellFields: Map<string, Set<uint32>>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
@@ -44,12 +44,18 @@ export class Symbols {
         this.hidden = conflicts(tree, types);
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
-        this.stackProducts = new Set<uint32>();
+        let cellFields = new Map<string, Set<uint32>>();
         let products = new Map<uint32, string>();
         let fields = new Map<string, string[]>();
         for (const type of types) {
-            if (type.stack) {
-                this.stackProducts.insert(type.id);
+            let backed = new Set<uint32>();
+            for (let i: uint32 = 0; i < type.fields.len(); i += 1) {
+                if (type.fields[i].cell && !type.fields[i].address) {
+                    backed.insert(i);
+                }
+            }
+            if (backed.len() !== 0) {
+                cellFields.set(type.type.keyword, move(backed));
             }
             products.set(type.id, type.type.keyword);
             let members: string[] = [];
@@ -58,6 +64,7 @@ export class Symbols {
             }
             fields.set(type.type.keyword, move(members));
         }
+        this.cellFields = move(cellFields);
         this.products = move(products);
         this.fields = move(fields);
         let constructors = new Map<uint32, string>();
@@ -186,6 +193,12 @@ export class Symbols {
     }
 
     field(name: string, index: uint32): string {
+        const cells: borrow<Set<uint32> | null> = this.cellFields.get(name);
+        const physical = this.physicalField(name, index);
+        return cells !== null && cells.contains(index) ? physical + ".value" : physical;
+    }
+
+    physicalField(name: string, index: uint32): string {
         const fields: borrow<string[] | null> = this.fields.get(name);
         if (fields === null || index >= fields.len()) {
             throw new Error("Missing C# field");

@@ -46,6 +46,13 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
 
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     const original = source.body.expression(node.value.expression).type;
+    // A flow refinement changes the possible tags, not the borrowed payload.
+    if (
+        frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan" &&
+        tagged(source.program, target)
+    ) {
+        return value;
+    }
     if (original.position !== target.position && sameStruct(source.program, original, target)) {
         return value;
     }

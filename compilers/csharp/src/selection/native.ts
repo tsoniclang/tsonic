@@ -49,7 +49,7 @@ export function plainAdapter(
             if (!storageMatches(program, layout, row, owner, link)) {
                 return null;
             }
-        } else if (productCall(program, row)) {
+        } else if (productCall(program, row, link.signature)) {
             const adapter = sourceAdapter(program, layout, row, id, link);
             if (adapter === null) {
                 return null;
@@ -66,7 +66,7 @@ export function plainAdapter(
     return sourceAdapter(program, layout, row, id, link);
 }
 
-function productCall(program: Program, row: External): boolean {
+function productCall(program: Program, row: External, signature: string): boolean {
     const sig = row.signature;
     if (row.application.actuals.count !== 0) {
         return false;
@@ -89,8 +89,10 @@ function productCall(program: Program, row: External): boolean {
         if (
             !sig.receiver &&
             input.content.read() &&
-            program.types.kind(input.type).same(kindList) &&
-            program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8) &&
+            ((program.types.kind(input.type).same(kindString) &&
+                signature.contains("System.ReadOnlySpan\u00601<System.Char>")) ||
+                (program.types.kind(input.type).same(kindList) &&
+                    program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8))) &&
             localLoan(program, row, i)
         ) {
             return true;

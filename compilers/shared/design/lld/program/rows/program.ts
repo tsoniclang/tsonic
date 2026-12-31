@@ -262,6 +262,10 @@ export class Program {
     libraryRoot(id: ModuleId): boolean {
         design();
     }
+    /** [lld] A generated driver always declares the plain job. Compare its module id even when selection omits the start entry. A program without the wrapper has no such module. */
+    driverModule(id: ModuleId): boolean {
+        design();
+    }
     module(id: Id<ModuleKey>): Module {
         design();
     }

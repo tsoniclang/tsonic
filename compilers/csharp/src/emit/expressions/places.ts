@@ -1,4 +1,13 @@
-import { type Frame, callOnly, discard, factoryHome, loaded, stableHome, retainLocal } from "../frame/frame.js";
+import {
+    type Frame,
+    callOnly,
+    discard,
+    factoryHome,
+    loaded,
+    ordinaryLoan,
+    stableHome,
+    retainLocal,
+} from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import {
     type Location,
@@ -171,7 +180,8 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     if (frame.routine.variables[index].type.stackOnly) {
         callOnly(frame, value);
     }
-    const input = frame.routine.expressionTypes[value];
+    let initial = ordinaryLoan(frame, value);
+    const input = frame.routine.expressionTypes[initial];
     const keepSlice =
         input.view &&
         frame.routine.variables[index].type.view &&
@@ -186,7 +196,6 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         frame.routine.variables[index] = descriptor;
     }
     const target = frame.routine.variables[index].type;
-    let initial = value;
     if (target.keyword === "global::Tsonic.Runtime.UnionLoan") {
         initial = unionRead(frame, source, use, value);
     } else if (target.union && destination.mode.owned()) {
@@ -351,10 +360,32 @@ function snapshotChoice(
     );
 }
 
+function stabilizeRoot(frame: mut<Frame>, use: Use): void {
+    const whole: borrow<Location | null> = use.wholeBacking;
+    const place: borrow<Location | null> = use.place;
+    if (whole !== null && is<BindingRef>(whole.root)) {
+        const home = frame.homes.local(whole.root);
+        stableHome(frame, home);
+        return;
+    }
+    if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
+        const root = rowAt(use.support, 0).backing.root;
+        if (is<BindingRef>(root)) {
+            const home = frame.homes.local(root);
+            stableHome(frame, home);
+        }
+        return;
+    }
+    if (place !== null && is<BindingRef>(place.root)) {
+        const home = frame.homes.local(place.root);
+        stableHome(frame, home);
+    }
+}
+
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
-        return value;
+        return ordinaryLoan(frame, value);
     }
     requireLocation(frame, source, use);
     const outer = frame.type;
@@ -421,24 +452,13 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
         selected = frame.keep(value);
     }
     const place: borrow<Location | null> = use.place;
-    if (whole !== null && is<BindingRef>(whole.root)) {
-        const home = frame.homes.local(whole.root);
-        stableHome(frame, home);
-    } else if (rowCount(use.support) === 1 && rowAt(use.support, 0).reborrow) {
-        const root = rowAt(use.support, 0).backing.root;
-        if (is<BindingRef>(root)) {
-            const home = frame.homes.local(root);
-            stableHome(frame, home);
-        }
-    } else if (place !== null && is<BindingRef>(place.root)) {
-        const home = frame.homes.local(place.root);
-        stableHome(frame, home);
-    }
+    stabilizeRoot(frame, use);
     frame.type = native;
     frame.type.address = true;
     if (frame.routine.expressionTypes[selected].address) {
+        const address = ordinaryLoan(frame, selected);
         frame.type = outer;
-        return selected;
+        return address;
     }
     const item: borrow<Expression> = frame.routine.expressions[selected];
     if (is<Reference>(item) && !item.constant) {

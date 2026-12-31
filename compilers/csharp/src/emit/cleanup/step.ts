@@ -114,12 +114,12 @@ export function stepRelease(
     // distinct operations. Only an element can descend into this group.
     const carrier = steps.program.types.carrier(type);
     if (carrier !== null && carrierBlock.same(carrier.kind)) {
-        expand(steps, type, place, routine);
+        expand(steps, type, place, routine, false);
         return;
     }
     const target = releasing.group(type);
     if (target === null && !compound(steps, type)) {
-        expand(steps, type, place, routine);
+        expand(steps, type, place, routine, false);
         return;
     }
     let call = new ReleaseValue(location(place), null, false);
@@ -137,9 +137,26 @@ export function stepRelease(
     routine.add(move(call), new Line("", 1, 1, true));
 }
 
+// The policy will clear the receiver. Only the selected child ends can
+// have work left in an inline shell with no independent storage.
+function covered(steps: EndStack, type: TypeId): boolean {
+    const program: borrow<Program> = steps.program;
+    if (!ownStruct(program, type) || identity(program, type) || separate(steps.shapes, type)) {
+        return false;
+    }
+    const fields = fieldRun(program, type);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        if (field.content.owned() && !steps.releasing.has(field.type) && storage(steps.shapes, field.type)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Inline the immediate parts once. Only an edge within the same group
 // can put a child on the current work stack.
-export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
+export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, clears: boolean): void {
     const program: borrow<Program> = steps.program;
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
@@ -208,7 +225,7 @@ export function expand(steps: EndStack, type: TypeId, place: Reference, routine:
     if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) {
         physicalParts(steps, type, place, routine);
     }
-    if (free) {
+    if (free && !(clears && covered(steps, type))) {
         routine.add(new ReleaseValue(location(place), null, true), new Line("", 1, 1, true));
     }
 }

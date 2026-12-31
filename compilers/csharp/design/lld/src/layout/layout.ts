@@ -10,6 +10,8 @@ import { Type } from "../tree/type.js";
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
     readonly releasing: Releasing;
+    /** [lld] Closed field ids with concrete cells, both owned sources and proved stored loans. */
+    readonly loanCells: Set<uint32>;
     readonly test: boolean;
     requests: Requirements;
     /** [lld] Constant ids with reserved storage. Both module and lent constants register here when their cell is made. */

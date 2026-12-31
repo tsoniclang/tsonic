@@ -5,12 +5,12 @@ import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 
-/** [lld] Use the closed tag, null test or proven discriminant without boxing. */
+/** [lld] Use the closed tag, null test or proven discriminant without boxing. A conversion between tagged layouts preserves the discriminant. For an immediate test, read its operand once without constructing another payload. Keep all prior observations, saves and cleanups. */
 export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
     design();
 }
 
-/** [lld] Construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
+/** [lld] Forward a borrowed union descriptor unchanged across a change of the visible union arms. Its tag identifies the arm across layouts, and testing it must work even for a payload that cannot be copied. For a value conversion construct only the chosen arm and preserve the selected backing and payload. Use the actual source and destination layouts, including a conversion that follows a narrowing. Do not substitute the destination for the source. */
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     design();
 }

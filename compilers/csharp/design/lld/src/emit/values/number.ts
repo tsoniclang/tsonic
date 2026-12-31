@@ -1,9 +1,14 @@
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Scalar, Negate, Cast } from "@core/bodies/expressions";
+import type { Scalar, Negate, Cast, Compare } from "@core/bodies/expressions";
 import type { NumericOperation } from "@types/domains/operators";
 import type { Use } from "@program/targets/control/events";
+
+/** [lld] Build the selected comparison from two already evaluated operands. Use Object.ReferenceEquals for directly stored CLR handles. The Owner and Managed wrappers compare the identities they contain. Keep text and floating point distinctions. */
+export function comparison(frame: mut<Frame>, source: Source, node: Compare<Use>, left: uint32, right: uint32): uint32 {
+    design();
+}
 
 /** [lld] Apply the selected scalar operation, width and checked fault. */
 export function binaryNumber(

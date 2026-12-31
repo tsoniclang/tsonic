@@ -479,10 +479,14 @@ closed product. Count repeated fields independently. Sum all inline
 arms and a tag for unions. Stop at references, loan descriptors, managed arrays
 and independently backed children. Count inline arrays under §5. Compute bottom up on an explicit
 stack. Cap sums above budget. A product exceeding it uses an ordinary
-managed object with typed fields. Use a managed link for a large arm or
-payload group to bound a union. Keep field attributes on the declared
-fields. A copy of an indirectly represented value allocates independent
-backing. Moving transfers the link. Placement grants no new identity.
+managed object with typed fields. For a union placed behind a managed
+link, allocate only the active arm. Each alternative has its own typed
+field behind a common typed base. A projection returns a reference to
+that field without allocation or boxing. Tag zero has no backing.
+Inline unions retain their typed payload fields without allocation.
+Keep field attributes on the declared fields. A copy of an indirectly
+represented value allocates independent backing for the selected value
+once. Moving transfers the link. Placement grants no new identity.
 CSHARP_LAYOUT is reserved. Emitting it requires a demonstrated limit after legal placement choices.
 
 A list header and a loan cell cut layout recursion. An empty local delivery set

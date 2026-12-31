@@ -11,7 +11,7 @@ public static class Hash
 
     // LLD §16. Preserve native UTF-16 code units even inside a pair.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static uint unitWord(string text, uint offset)
+    public static uint unitWord(ReadOnlySpan<char> text, uint offset)
     {
         if (offset >= (uint)text.Length) return 0;
         int index = (int)offset;

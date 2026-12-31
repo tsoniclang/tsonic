@@ -32,7 +32,12 @@ export function stepRelease(
     design();
 }
 
-/** [lld] Write one physical release policy for the selected type and current receiver. */
-export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>): void {
+/** [lld] A cleared inline record has no further release once every owned field requiring storage work has a selected end. Exclude identity objects, separately backed values and nonrecords. */
+function covered(steps: EndStack, type: TypeId): boolean {
+    design();
+}
+
+/** [lld] Expand the selected work for this receiver, in order. Only a nonrecursive whole-value policy guarantees a final clear. In that case omit the trailing physical walk of a covered record. */
+export function expand(steps: EndStack, type: TypeId, place: Reference, routine: mut<Routine>, clears: boolean): void {
     design();
 }
