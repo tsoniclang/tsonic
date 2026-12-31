@@ -114,8 +114,8 @@ export async function main(): Task<void> {
 
 test("confined union element loans use the checked index once and retained reads keep their descriptor", () => {
     const code = run(`type Item = string | int32 | boolean;
-function position(count: mut<int32>, index: int32): int32 { count += 1; return index; }
-function at(items: Item[], count: mut<int32>, index: int32): int32 {
+function position(count: mut<int32>, index: uint32): uint32 { count += 1; return index; }
+function at(items: Item[], count: mut<int32>, index: uint32): int32 {
     const entry: borrow<Item> = items[position(count, index)];
     if (is<string>(entry)) return 1;
     if (is<boolean>(entry)) return 2;
@@ -644,7 +644,8 @@ export function main():void {
 }
 `);
     assert.match(code, /ListBlock<int, PlainItems<int>> values = /);
-    assert.match(code, /\.Adopt\(\[7, 2\]\)/);
+    // This literal is built incrementally. The dense aggregate path is covered by the counted range test.
+    assert.match(code, /(\w+)\.Add\(7\);\s*\1\.Add\(2\);/);
 });
 
 test("one read input accepts both a counted buffer and a fixed array", () => {
