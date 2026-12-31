@@ -13,13 +13,13 @@ import { AbsentLiteral } from "../../tree/literal.js";
 
 // Whether Mojo follows what is in the place: a variable, a field of one, or one of the object that a constructor makes.
 export function followed(tree: Tree, value: ExpressionId): boolean {
-    return tree.form(value).followed;
+    return tree.form(value).place.followed;
 }
 
 // Whether Mojo can move the content out of the place with `^`. It moves nothing out of a place behind a `ref`.
 export function movable(tree: Tree, value: ExpressionId): boolean {
     const form = tree.form(value);
-    return form.followed && !form.lent;
+    return form.place.followed && !form.place.lent;
 }
 
 // A type whose values Mojo copies like numbers, so that it knows no move of them.

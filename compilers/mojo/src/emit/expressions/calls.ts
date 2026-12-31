@@ -171,7 +171,7 @@ export function separateElements(
         }
         const type = reading.body.expression(input.expression).type;
         const held = heldAs(frame.link, type, input.mode);
-        if (shared && frame.link.tree.form(given).projection === null && !held.same(heldValue)) {
+        if (shared && frame.link.tree.form(given).place.projection === null && !held.same(heldValue)) {
             const form = contentType(frame.link, type, input.mode);
             const pointer = holding(frame.link, given, held);
             const name = frame.link.tree.bindings.add(new Binding(null));

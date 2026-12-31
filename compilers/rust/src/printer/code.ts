@@ -140,6 +140,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         launch(out, tree, row, propagate);
     } else if (is<Common>(row)) {
         new ArmPrinter(expression).place(out, tree, id);
+    } else if (is<Character>(row)) {
+        out.text(character(row.scalar));
     } else if (is<Dispatch>(row)) {
         dispatch(out, tree, row, propagate);
     } else if (is<Captured>(row)) {
@@ -168,21 +170,12 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         place(out, tree, row);
     } else if (is<Template>(row)) {
         template(out, tree, row);
-    } else if (is<Character>(row)) {
-        out.text(character(row.scalar));
     } else if (is<TextValue>(row)) {
         textValue(out, row);
     } else if (is<PendingPart>(row)) {
         return pendingPart(out, tree, row);
     } else if (is<Variable>(row)) {
-        const mixed = tree.mixed(row.name);
-        if (mixed && !row.take) {
-            return presentSlot(out, binding(tree, row.name), row.write);
-        }
-        out.text(binding(tree, row.name));
-        if (mixed) {
-            out.text(".take().unwrap()");
-        }
+        variable(out, tree, row);
     } else if (is<Cloned>(row)) {
         out.text("core::clone::Clone::clone(&");
         expression(out, tree, row.value);
@@ -197,6 +190,18 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         invocation(out, tree, row, propagate);
     }
 }
+
+function variable(out: mut<Writer>, tree: Tree, row: Variable): void {
+    const mixed = tree.mixed(row.name);
+    if (mixed && !row.take) {
+        return presentSlot(out, binding(tree, row.name), row.write);
+    }
+    out.text(binding(tree, row.name));
+    if (mixed) {
+        out.text(".take().unwrap()");
+    }
+}
+
 // Rust itself sees that a direct call of a type without values has no
 // successor, and warns about the match that says so.
 function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {

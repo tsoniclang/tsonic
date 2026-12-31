@@ -251,6 +251,11 @@ test("lowering §22.1 and §22.1.2 reserve untracked origins for raw pointers", 
         [runtime, "origins.append(link.plain(intrinsicUntracked));"],
         [typing, "intrinsicUntracked,"],
         [typing, "const from = link.plain(intrinsicUntracked);"],
+        // The type of a raw pointer in the signature that a native function has to have.
+        [
+            "src/selection/native.ts",
+            'return element === "" ? "" : around("Pointer", concat(element, ", MutUntrackedOrigin"));',
+        ],
         [names, 'export const intrinsicUntracked = new Intrinsic("MutUntrackedOrigin");'],
         [names, 'name === "MutUntrackedOrigin" ||'],
     ]);

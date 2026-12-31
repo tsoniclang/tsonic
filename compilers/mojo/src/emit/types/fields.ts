@@ -4,7 +4,7 @@ import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { runtimeFailure, runtimeLend, runtimeTakeOption } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeTakeOption } from "../../runtime/catalog.js";
 import { absence, armTag } from "../../layout/union.js";
 import type { Binding } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
@@ -45,7 +45,7 @@ import {
     text,
     typeValue,
 } from "../frame/expression.js";
-import { concreteField } from "../frame/frame.js";
+import { concreteField, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import {
     choiceArm,
@@ -161,7 +161,7 @@ function leaveFields(link: mut<Link>, type: TypeId): Method {
 function wideArm(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
     const type = loanType(link, arm, false);
     if (!loanForm(link.program, arm, false).whole) {
-        const pointer = runtimeCall(link, runtimeLend, place);
+        const pointer = holding(link, place, heldRead);
         return readsLoans(link, arm) || changesLoans(link, arm) ? concreteField(link, type, pointer) : pointer;
     }
     return concreteField(link, type, place);

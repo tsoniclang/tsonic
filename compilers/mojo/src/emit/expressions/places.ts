@@ -216,7 +216,7 @@ function staysPlace(reading: Reading, frame: Frame, id: BindingRef, value: Expre
         (row.declaration === null || !row.mutable) &&
         frame.outer.at(id.position) === 0 &&
         !frame.link.inDevice() &&
-        (form.followed || form.projection !== null)
+        (form.place.followed || form.place.projection !== null)
     );
 }
 

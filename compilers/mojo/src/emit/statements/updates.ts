@@ -99,7 +99,7 @@ function storeValue(
 
 export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Store<Use>): void {
     let place = required(reading, frame, node.place);
-    const loan = frame.link.tree.form(place).projection;
+    const loan = frame.link.tree.form(place).place.projection;
     if (!node.value.mode.owned() && loan !== null) {
         // The store changes the loan itself, not the place that it lends.
         place = loan.pointer;

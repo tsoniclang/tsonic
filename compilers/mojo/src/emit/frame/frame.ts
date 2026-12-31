@@ -528,7 +528,7 @@ export function holding(link: mut<Link>, value: ExpressionId, held: Held): Expre
         return value;
     }
     const change = held.same(heldChange);
-    const row = link.tree.form(value).projection;
+    const row = link.tree.form(value).place.projection;
     if (row !== null && row.change !== null && row.change === change) {
         return row.pointer;
     }

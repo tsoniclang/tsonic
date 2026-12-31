@@ -133,7 +133,9 @@ export function growsText(reading: Reading, frame: Frame, id: ExpressionRef, nod
 
 export function heldPart(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     const form = frame.link.tree.form(value);
-    return form.literal || form.followed || form.projection !== null ? value : frame.temporary(value, false);
+    return form.literal || form.place.followed || form.place.projection !== null
+        ? value
+        : frame.temporary(value, false);
 }
 
 export function growTarget(frame: mut<Frame>, way: uint32, type: TypeId): ExpressionId {

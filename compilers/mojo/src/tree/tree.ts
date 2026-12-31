@@ -14,28 +14,29 @@ import { Run } from "./run.js";
 import type { MatchCase, Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
-export class NativeForm implements ImplicitlyCopyable {
-    readonly literal: boolean;
-    readonly contextual: boolean;
-    readonly staticText: boolean;
+export class PlaceForm implements ImplicitlyCopyable {
     readonly followed: boolean;
     // A name bound with `ref`, or a field behind one. Mojo moves nothing out of it.
     readonly lent: boolean;
     readonly projection: Load | null;
-    constructor(
-        literal: boolean,
-        contextual: boolean,
-        staticText: boolean,
-        followed: boolean,
-        lent: boolean,
-        projection: Load | null,
-    ) {
-        this.literal = literal;
-        this.contextual = contextual;
-        this.staticText = staticText;
+    constructor(followed: boolean, lent: boolean, projection: Load | null) {
         this.followed = followed;
         this.lent = lent;
         this.projection = projection;
+    }
+}
+
+export class NativeForm implements ImplicitlyCopyable {
+    readonly literal: boolean;
+    readonly contextual: boolean;
+    readonly staticText: boolean;
+    // How Mojo reaches the place that the expression names.
+    readonly place: PlaceForm;
+    constructor(literal: boolean, contextual: boolean, staticText: boolean, place: PlaceForm) {
+        this.literal = literal;
+        this.contextual = contextual;
+        this.staticText = staticText;
+        this.place = place;
     }
 }
 
@@ -113,13 +114,14 @@ export class Tree {
         } else if (is<Choice>(row)) {
             text = this.form(row.yes).staticText && this.form(row.no).staticText;
         } else if (is<Member>(row)) {
-            followed = this.form(row.value).followed;
-            lent = this.form(row.value).lent;
+            const owner = this.form(row.value).place;
+            followed = owner.followed;
+            lent = owner.lent;
         } else if (is<Load>(row)) {
             projection = row;
         }
         const contextual = literal || is<ListLiteral>(row) || text;
-        this.forms.add(new NativeForm(literal, contextual, text, followed, lent, projection));
+        this.forms.add(new NativeForm(literal, contextual, text, new PlaceForm(followed, lent, projection)));
         return this.expressions.add(row);
     }
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {

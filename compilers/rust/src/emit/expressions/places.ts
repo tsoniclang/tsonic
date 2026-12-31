@@ -431,6 +431,17 @@ function changedPlace(
     return selectedPlace;
 }
 
+// The local whose value stands in storage that the writer fills and empties itself, or the object of a constructor.
+function manualSlot(frame: Frame, page: Source, read: Read): BindingRef | null {
+    const name = read.root;
+    if (!is<BindingRef>(name)) {
+        return null;
+    }
+    const form = page.body.form;
+    const built = is<ConstructorBody>(form) && form.receiver.position === name.position;
+    return built || frame.tree.bindings.at(frame.name(name)).manual ? name : null;
+}
+
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
@@ -448,20 +459,13 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             : stored;
     }
     let selectedPlace = value;
-    if (is<Read>(kind)) {
-        const name = kind.root;
-        const form = page.body.form;
-        if (
-            is<BindingRef>(name) &&
-            (frame.tree.bindings.at(frame.name(name)).manual ||
-                (is<ConstructorBody>(form) && form.receiver.position === name.position))
-        ) {
-            if (is<MoveValue>(use.access)) {
-                return ownerValue(frame, name, true, false);
-            }
-            if (use.mode.mutable() && !is<SelectOnly>(use.access)) {
-                selectedPlace = ownerValue(frame, name, false, true);
-            }
+    const slot = is<Read>(kind) ? manualSlot(frame, page, kind) : null;
+    if (slot !== null) {
+        if (is<MoveValue>(use.access)) {
+            return ownerValue(frame, slot, true, false);
+        }
+        if (use.mode.mutable() && !is<SelectOnly>(use.access)) {
+            selectedPlace = ownerValue(frame, slot, false, true);
         }
     }
     selectedPlace = changedPlace(frame, page, use, value, selectedPlace);
