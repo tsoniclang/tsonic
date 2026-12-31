@@ -480,3 +480,103 @@ test("each advance borrows the whole cursor saved once by the traversal source",
         }`;
     assert.equal(read(source, api.cursorStorage), true);
 });
+
+const reader = `type Read = () => int32;
+    class Reader {
+        readonly read: origins<Read, read>;
+        constructor(read: owned<Read>) { this.read = move(read); }
+    }
+    function one(): int32 { return 1; }
+`;
+
+function outsideReader(run, signature = "", input = null) {
+    const facts = { fails: false, thread: "any", requires: "nothing", reenters: false };
+    const edge = signature
+        ? inlineDeclarations(signature, [
+              { name: "pass", id: "test#pass", facts: { ...facts, inputs: input === null ? [] : [input] } },
+          ])
+        : "";
+    const assembly = check({ library: true, ambient: { app: ["lang:all"] }, source: edge + reader + run });
+    return api.outsideTrace(assembly.program);
+}
+
+test("outside supply keeps a generic transfer distinct from a concrete source of the same type", () => {
+    const signature = "declare function pass<T>(value: owned<T>): T;";
+    const input = { keeps: false, escapes: "result", calls: [] };
+    assert.equal(
+        outsideReader("export function run(): int32 { return pass(new Reader(one)).read(); }", signature, input),
+        "crosses incoming independent ",
+    );
+    assert.equal(
+        outsideReader(
+            "export function run(other: Reader): int32 { return pass(new Reader(one)).read()+other.read(); }",
+            signature,
+            input,
+        ),
+        "crosses incoming supplied ",
+    );
+    assert.equal(
+        outsideReader("export function run(): int32 { return pass().read(); }", "declare function pass(): Reader;"),
+        "crosses incoming supplied ",
+    );
+});
+
+test("outside supply requires independent stores even under generic transport", () => {
+    assert.equal(
+        outsideReader(
+            "export function run(read: owned<Read>): int32 { return pass(new Reader(move(read))).read(); }",
+            "declare function pass<T>(value: owned<T>): T;",
+            { keeps: false, escapes: "result", calls: [] },
+        ),
+        "crosses incoming ",
+    );
+    assert.equal(
+        outsideReader("export function run(): Reader | null { return null; }"),
+        "crosses retained independent ",
+    );
+});
+
+test("outside supply includes replacement through a concrete mutable input", () => {
+    assert.equal(
+        outsideReader(
+            "export function run(): int32 { let r = new Reader(one); pass(r); return r.read(); }",
+            "declare function pass(r: mut<Reader>): void;",
+            { escapes: "no", calls: [] },
+        ),
+        "crosses incoming supplied ",
+    );
+});
+
+test("outside supply follows callback parameters while retention includes private captures", () => {
+    const input = { accepts: "native", keeps: true, calls: ["later"] };
+    assert.equal(
+        outsideReader(
+            "function use(r: Reader): int32 { return r.read(); } export function run(): void { const r = new Reader(one); pass(move(() => use(r))); }",
+            "declare function pass(fn: owned<() => int32>): void;",
+            input,
+        ),
+        "crosses retained independent ",
+    );
+    assert.equal(
+        outsideReader(
+            "export function run(): void { pass((r: Reader) => r.read()); }",
+            "declare function pass(fn: owned<(r: Reader) => int32>): void;",
+            input,
+        ),
+        "crosses incoming supplied ",
+    );
+});
+
+test("outside supply needs the original parameter in the input for generic result transport", () => {
+    const run = "export function run(): int32 { return pass<Reader>().read(); }";
+    assert.equal(outsideReader(run, "declare function pass<T>(): T;"), "crosses incoming supplied ");
+    const other = "export function run(): int32 { return pass<Reader, Reader>(new Reader(one)).read(); }";
+    assert.equal(
+        outsideReader(other, "declare function pass<T, U>(value: owned<T>): U;", {
+            keeps: false,
+            escapes: "result",
+            calls: [],
+        }),
+        "crosses incoming supplied ",
+    );
+});
