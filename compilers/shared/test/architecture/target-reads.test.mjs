@@ -222,6 +222,21 @@ test("callable suppliers and widening pairs keep the dispatch node numbers priva
     assert.throws(() => check(reader + "new CallableLink();"), /cannot construct CallableLink/);
 });
 
+test("a writer reads only the selected narrowing decision and outcome through the expression", () => {
+    const reader = `
+        import type { Expression } from "@program/targets/control/bodies";
+        function read(expression: Expression) {
+            const proof = expression.narrowing;
+            if (proof === null) return null;
+            return [proof.decision, proof.decision.phase, proof.taken];
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("proof.taken", "proof.source")), /Narrowing.source/);
+    assert.throws(() => check(reader.replace("return [", "proof.taken = true; return [")), /write to Narrowing.taken/);
+    assert.throws(() => check('import { Narrowing } from "@program/targets/control/bodies";'), /unlisted/);
+});
+
 test("writers can match external demands and use selected pattern and store operands", () => {
     const reader = `
         import { Supply } from "@program/targets/supply";
