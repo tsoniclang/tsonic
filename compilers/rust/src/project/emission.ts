@@ -1,3 +1,5 @@
+import { Definitions } from "@program/targets/definitions";
+import { Families } from "../layout/definitions.js";
 import { References } from "./references.js";
 import { TextIndex } from "@base/text/text-index";
 import { Statements } from "../printer/statement.js";
@@ -104,8 +106,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
     }
     let modules = new OutputModules(program, selection, structs, rootNames(aliases, structs, links), options);
-    const names = itemNames(program, output, modules);
-    const context = new EntryContext(options.test, move(names), options.styleNames);
+    const origins = new Definitions(program, selection);
+    const families = new Families(program, selection, origins, structs.types, structs.exposed);
+    const names = itemNames(program, output, modules, families);
+    const context = new EntryContext(options.test, move(names), options.styleNames, families);
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs);
     const bound =

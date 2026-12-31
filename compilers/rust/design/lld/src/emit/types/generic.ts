@@ -1,0 +1,46 @@
+/** [lld]
+ * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies.
+ * Excludes: Combining applications, selecting a different mode, inventing a missing origin, or modifying cached closed types.
+ */
+import { design } from "../../../design.js";
+import type { InstanceId } from "@core/storage/key";
+import type { Point } from "@core/bodies/structure";
+import type { mut, uint32 } from "@platform/core";
+import type { Use } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
+import type { Tree } from "../../tree/tree.js";
+import type { Run } from "../../tree/run.js";
+import type { Type } from "../../tree/type.js";
+import type { Routine } from "../../tree/routine.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Forms } from "./typing.js";
+
+/** [lld] Make the distinct parameters of a shared nominal definition. */
+export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
+    design();
+}
+/** [lld] Keep the closed nominal head and supply arguments in their original order. */
+export function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, path: string): Type {
+    design();
+}
+/** [lld] Replace variables only where a declared field type identifies one. */
+export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32, storage: Type): Type {
+    design();
+}
+/** [lld] Apply declared parameters to the outermost storage, keeping the selected reference form. */
+export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
+    design();
+}
+/** [lld] Ask for a bound at an actual copy, before the Rust function is sealed. */
+export function requireCopy(frame: mut<Frame>, page: Source, use: Use): void {
+    design();
+}
+/** [lld] Attach separate binder lists for the implementation and method. */
+export function bindRoutine(frame: mut<Frame>, page: Source, item: mut<Routine>, id: InstanceId): void {
+    design();
+}
+/** [lld] Get the explicit type arguments for the destination, using the caller's binders when in a generic definition. */
+export function callTypes(frame: mut<Frame>, page: Source, point: Point, id: InstanceId): Run<Type> | null {
+    design();
+}

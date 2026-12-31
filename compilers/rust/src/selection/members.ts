@@ -1,3 +1,4 @@
+import type { Families } from "../layout/definitions.js";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
@@ -171,7 +172,12 @@ function nameUnions(
     }
 }
 
-export function structNames(program: Program, selected: Selected | null, modules: OutputModules | null): StructNames {
+export function structNames(
+    program: Program,
+    selected: Selected | null,
+    modules: OutputModules | null,
+    families: Families | null,
+): StructNames {
     const style = modules === null || modules.styleNames;
     let words = new RustNames();
     const count = program.types.count();
@@ -194,7 +200,7 @@ export function structNames(program: Program, selected: Selected | null, modules
             words.occupy("tsonic_types", arrowName(type));
         }
     }
-    if (selected === null || modules === null) {
+    if (selected === null || modules === null || families === null) {
         // Native discovery precedes selection. Here only nominal shapes are available.
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
@@ -210,6 +216,9 @@ export function structNames(program: Program, selected: Selected | null, modules
     let plain = new RustNames();
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
         const type = selected.structs.types.at(i);
+        if (!families.groups.layout(type).same(type)) {
+            continue;
+        }
         if (
             program.classLayout(type) !== null ||
             program.types.kind(type).same(kindRecord) ||
@@ -223,6 +232,9 @@ export function structNames(program: Program, selected: Selected | null, modules
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
             const type = selected.structs.types.at(i);
+            if (!families.groups.layout(type).same(type)) {
+                continue;
+            }
             if (
                 program.classLayout(type) === null &&
                 !program.types.kind(type).same(kindRecord) &&
@@ -241,6 +253,13 @@ export function structNames(program: Program, selected: Selected | null, modules
             } else {
                 names.add(type, scope, source, words.claim(scope, word));
             }
+        }
+    }
+    for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
+        const type = selected.structs.types.at(i);
+        const first = families.groups.layout(type);
+        if (!first.same(type)) {
+            names.alias(type, first);
         }
     }
     nameUnions(program, selected, style, words, names.unions);
@@ -282,9 +301,9 @@ function reserve(words: mut<RustNames>, module: string, home: string | null, nam
     words.reserve(module, name);
 }
 
-export function itemNames(program: Program, output: Selected, modules: OutputModules): ItemNames {
+export function itemNames(program: Program, output: Selected, modules: OutputModules, families: Families): ItemNames {
     const selection: borrow<Selection> = output.selection;
-    const structs = structNames(program, output, modules);
+    const structs = structNames(program, output, modules, families);
     let plain = new RustNames();
     let words = new RustNames();
     let names = new RoutineNames(selection.facts.bodies.instances, program.closures());
@@ -302,6 +321,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         if (!is<Id<InstanceKey>>(id)) {
             continue;
         }
+        if (!families.groups.routine(id).same(id)) {
+            continue;
+        }
         const instance: borrow<Instance> = program.instance(id);
         const module = modules.name(row.home);
         const form = formOf(selection, id);
@@ -315,6 +337,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const row = rowAt(selection.facts.demand, i);
         const id = row.subject;
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
+            continue;
+        }
+        if (!families.groups.routine(id).same(id)) {
             continue;
         }
         const instance: borrow<Instance> = program.instance(id);
@@ -331,6 +356,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const row = rowAt(selection.facts.demand, i);
         const id = row.subject;
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) {
+            continue;
+        }
+        if (!families.groups.routine(id).same(id)) {
             continue;
         }
         const instance: borrow<Instance> = program.instance(id);
@@ -352,6 +380,16 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
         const name = words.claim(scope, valueWord(stem, modules.styleNames));
         names.add(id, new RoutineName(module, functionName(id), home, name, method));
+    }
+    for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
+        const row = rowAt(selection.facts.demand, i);
+        const id = row.subject;
+        if (row.reason === "Code" && is<Id<InstanceKey>>(id)) {
+            const first = families.groups.routine(id);
+            if (!first.same(id)) {
+                names.alias(id, first);
+            }
+        }
     }
     const constants = constantNames(program, selection, modules, words);
     return new ItemNames(move(structs), move(names), move(constants));

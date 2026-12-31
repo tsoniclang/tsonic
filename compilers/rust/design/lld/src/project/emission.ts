@@ -48,6 +48,7 @@
  * supplies no runtime location argument. Compiler sites stay in Program.
  * 31–32. Attach surviving comments and spacing without affecting Rust syntax.
  * Apply the authored naming policy once. Never mask a generated defect.
+ * Compute generic groups before reserving names. Keep the selected program and open definitions alive through emission.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

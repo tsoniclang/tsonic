@@ -4,6 +4,7 @@ import type { SourceSite } from "@program/targets/refusal";
  * Owns: Rust signatures, execution form and completion of one native item.
  * Read declaration comments from CommentGroup.items. Keep documentation and trailing lines on their declaration.
  * Reuse the same line storage for statement comments. Treat docs inside a function as ordinary comments.
+ * Use the result origin for a shared function and retain separate parameters for the implementation and its method.
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
 

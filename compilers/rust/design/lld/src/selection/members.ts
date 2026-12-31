@@ -1,5 +1,7 @@
+import type { Families } from "../layout/definitions.js";
 /** [lld]
  * Owns: Selected class, union and routine names, including loan companions and per-enum case collisions.
+ * Reserve and claim names only for final representatives. Reuse their exact positions for later applications.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
@@ -12,12 +14,17 @@ import { RoutineName } from "../tree/routine.js";
 import type { OutputModules } from "./modules.js";
 
 /** [lld] Use the configured type style before reserving names in a module or enum. Native discovery has no module plan and uses the default style for generated names. */
-export function structNames(program: Program, selected: Selected | null, modules: OutputModules | null): StructNames {
+export function structNames(
+    program: Program,
+    selected: Selected | null,
+    modules: OutputModules | null,
+    families: Families | null,
+): StructNames {
     design();
 }
 
 /** [lld] Allocate a separate name for every selected routine instance, even when two instantiations have the same suggested spelling. Reserve all styled stems before claiming them. Record a self receiver only for a local inherent member with its applied owner as the receiver type. Sequence workers keep their explicit input. */
-export function itemNames(program: Program, output: Selected, modules: OutputModules): ItemNames {
+export function itemNames(program: Program, output: Selected, modules: OutputModules, families: Families): ItemNames {
     design();
 }
 

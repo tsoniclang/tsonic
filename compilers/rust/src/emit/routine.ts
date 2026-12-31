@@ -1,3 +1,4 @@
+import { routineStorage, bindRoutine } from "./types/generic.js";
 import type { SourceSite } from "@program/targets/refusal";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -51,7 +52,10 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
         return internal("selected result representation", body.definition.site);
     }
     const lending = bodyLending(page, signature, outputType, origins);
-    const output = bound ? lentType(frame.tree, bare, lending, lending.result()) : bare;
+    const declared =
+        is<Id<InstanceKey>>(id) && page.layout.families.generic(id) ? page.layout.families.source.result(id) : null;
+    const native = routineStorage(frame.tree, page, declared, outputType, bare);
+    const output = bound ? lentType(frame.tree, native, lending, lending.result()) : native;
     let inputs = new IdList<Parameter>();
     const scoped = is<Id<ClosureKey>>(id) && lendsToJobs(page, signature, id);
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
@@ -112,6 +116,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
     if (is<Id<InstanceKey>>(id)) {
+        bindRoutine(frame, page, item, id);
         item.leading = sourceNotes(frame, page, page.body.definition.site, false, true);
         item.trailing = sourceNotes(frame, page, page.body.definition.site, true, true);
     }

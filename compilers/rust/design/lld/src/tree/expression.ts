@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Closed Rust expression rows of one tree.
+ * Store each explicit type argument at its particular invocation.
  * Excludes: Source semantics and printing.
  */
 
@@ -66,6 +67,7 @@ export class Negated implements ImplicitlyCopyable {
     }
 }
 export class Invoke implements ImplicitlyCopyable {
+    actuals: Run<Type> | null;
     readonly item: RoutineName;
     readonly fails: boolean;
     readonly inputs: Run<Expression>;

@@ -1,3 +1,4 @@
+import { argumentsOf } from "./types.js";
 import { conditional } from "./condition.js";
 import {
     Absurd,
@@ -587,6 +588,11 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         }
         if (first === 0) {
             routinePath(out, row.item);
+        }
+        const actuals = row.actuals;
+        if (actuals !== null) {
+            out.text("::");
+            argumentsOf(out, tree, actuals);
         }
     }
     out.text("(");

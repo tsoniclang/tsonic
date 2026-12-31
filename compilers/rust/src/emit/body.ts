@@ -140,6 +140,10 @@ export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusa
     if (is<Refusal>(item)) {
         return item;
     }
+    const id = selectedBody(link.layout.selection, number, domain).id;
+    if (is<Id<InstanceKey>>(id) && !link.layout.families.groups.routine(id).same(id)) {
+        return null;
+    }
     link.tree.items.add(item);
     return null;
 }

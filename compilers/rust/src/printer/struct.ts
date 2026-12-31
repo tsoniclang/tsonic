@@ -25,7 +25,7 @@ import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { declaredLifetimes, lifetimeArguments } from "./names.js";
-import { closeCall, generics, openCall, printType, renderType } from "./types.js";
+import { closeCall, generics, openCall, printType, renderType, typeParameters } from "./types.js";
 import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -80,7 +80,11 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.line();
     out.text("pub struct ");
     out.text(row.name);
-    out.text(declaredLifetimes(row.form.lifetimes));
+    out.text(
+        row.parameters === null
+            ? declaredLifetimes(row.form.lifetimes)
+            : typeParameters(tree, row.parameters, "", true),
+    );
     if (row.fields.count === 0 && !row.form.identity) {
         out.text(";");
     } else {

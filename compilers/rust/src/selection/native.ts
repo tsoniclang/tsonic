@@ -122,7 +122,7 @@ export function externalSites(program: Program): List<ExternalSite> {
     if (program.externals() === 0) {
         return move(result);
     }
-    const names = structNames(program, null, null);
+    const names = structNames(program, null, null, null);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         appendRow(result, new ExternalSite(program, names, program.external(new Id<ExternalKey>(i))));
     }

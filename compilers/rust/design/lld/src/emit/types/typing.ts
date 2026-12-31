@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The type of Rust for a value, a loan, an input and a function value.
+ * Use the actual arguments on a closed nominal and the declared arguments when writing a shared field.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

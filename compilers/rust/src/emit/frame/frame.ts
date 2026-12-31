@@ -1,3 +1,4 @@
+import { routineStorage } from "../types/generic.js";
 import {
     type borrow,
     Error,
@@ -96,6 +97,7 @@ class FlagWrite implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    requirements: PairIndex;
     initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;
@@ -235,10 +237,11 @@ export class Frame {
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }
-        return type;
+        return routineStorage(this.tree, page, binding.declared, binding.type, type);
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.requirements = new PairIndex();
         this.initialRead = null;
         this.suggestion = null;
         this.origins = new Origins();

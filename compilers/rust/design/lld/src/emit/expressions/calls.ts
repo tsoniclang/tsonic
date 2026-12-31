@@ -3,6 +3,7 @@
  * At handoff use saved operand types before taking addresses. Keep deferred selections at their activation.
  * The call takes an unsaved direct local or direct field without a hold when its native base is independent of preceding deferred places. Preserve the base through checks, owner separations and retained borrows.
  * A hold before activation keeps a stable read of an owned union by reference, including its last use.
+ * Pass the actual arguments of each call to a shared routine. A shared caller uses the original argument origins.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

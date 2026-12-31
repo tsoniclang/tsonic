@@ -69,6 +69,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         types/
           arrow.ts                The code of an arrow.
           environment.ts          The struct of what an arrow has captured, and its two ends.
+          generic.ts              Declared parameters and arguments at type and call occurrences.
           interface.ts            The trait of an interface and its impl for each class.
           packing.ts              Physical field declarations and packed alignment.
           promise.ts              Implementations of Send and Sync that a class promises.
@@ -90,6 +91,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         box.ts                  Types that contain themselves, and which arm of a union is in a block.
         carrier.ts              Typed block, cell and atomic representations.
         class.ts                The struct of a class or a record: fields, what is derived.
+        definitions.ts          Rust storage and signature requirements on shared generic groups.
         deliveries.ts           The selected native callable representation.
         driver.ts               Selected hidden argument and its Rust type.
         environment.ts          Rust environment declarations, lifetimes and adapter names.
@@ -517,6 +519,12 @@ Give each selected nominal or aliased record one definition in its declaring mod
 Render the final normal return as a Rust tail expression only at the routine boundary. Keep returns in nested blocks and the selected failure and cleanup edges. Preserve the value wrappers and never discard an effect at a unit result. Separate adjacent routines and definitions by an empty line. Use a range only when the loop bound is stable, the counter advances exactly once and no control edge bypasses the advance or changes the counter. Shorten paths only under unambiguous imports. Declaration comments come from the shared declaration.
 
 **Field spelling.** Use the checked field name in the emitted struct. The field index selects the escaped Rust word in the type's field order. Declarations, constructors, destructuring, projections, record getters, conversions and ends all use that word. Attribute selection still uses the field index. Use ts0_stride for a synthetic identity field. A source field named stride stays stride. The selected native layout keeps its own storage names. A recursive address step still requires field followed by the field number at its inventoried access. A typed descent has no such requirement. Capture environments keep their own position order. The field name table belongs in layout/class.ts. project/emission.ts fills it before emission from the selected structs and their storage forms.
+
+### Generic definitions in Rust
+
+Rule 62. Compute boxes and bitwise copies once, before naming. Start with Definitions on the host selection. Refine only for differences in Rust calling convention and storage. Preserve concrete entry points, externally named layouts, types with missing or unused binders, target-specific storage, lifetime and cleanup obligations. A closed method requires its specific receiver when its implementation cannot name the owner's parameters. Let shared propagate splits through calls and fields. Count the final groups, including the representative. A singleton is still a concrete definition.
+
+Reserve one name in the module for each representative and link every member to it. All applications retain their selected rows. Check every selected member, emit one item, and keep the actuals at each reference. Bind a parameter by declaration and position in the open type, never by equality of closed types. Substitute recursively in fields, parameters, results, lists and calls. Keep the storage decision of the closed occurrence, including references and the choice between a move, a bitwise copy and Clone. Do not require a trait merely because an actual type implements it.
 
 ### Declaration loans and comments
 

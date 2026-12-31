@@ -1,3 +1,4 @@
+import { appliedType, fieldStorage } from "./generic.js";
 import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -175,6 +176,9 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
         const path = forms.layout.structs.path(id);
         tree.usage.name(path);
+        if (forms.layout.families.applied(id)) {
+            return appliedType(tree, forms, id, path);
+        }
         let item = new Type(path, null, null, null);
         item.lifetimes = forms.layout.lifetimeCount(id);
         return nativeOwner(program, id) ? new Type("tsonic_runtime::Native", tree.types.add(item), null, null) : item;
@@ -282,6 +286,7 @@ export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position
     if (type === null) {
         return null;
     }
+    type = fieldStorage(tree, forms, owner, position, type);
     if (forms.layout.selection.independentField(key)) {
         type.permanent = true;
         return type;

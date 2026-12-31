@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: The native routine, current block and named joins under construction.
  * Use positions in the pending output block to identify a surviving statement range.
+ * Use each binding’s open type origin inside a shared body.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
@@ -55,6 +56,7 @@ export class Growing implements ImplicitlyCopyable {
 
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
+    requirements: PairIndex;
     initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;

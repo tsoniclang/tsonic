@@ -1,9 +1,10 @@
+import type { Families } from "./definitions.js";
 import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
 import { pointer } from "./loan.js";
-import { Boxes, needsClone, placesOf } from "./box.js";
+import type { Boxes } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -60,6 +61,11 @@ export class RoutineNames {
     closure(id: ClosureId): string {
         return this.closures.row(this.homes.at(id.position) - 1);
     }
+    alias(this: mut<RoutineNames>, id: InstanceId, first: InstanceId): void {
+        const slot = this.positions.at(first.position);
+        this.positions.replace(id.position, slot);
+    }
+
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
         this.positions.replace(id.position, this.entries.add(name).position + 1);
     }
@@ -106,10 +112,12 @@ export class ItemNames {
 }
 
 export class EntryContext {
+    readonly families: borrow<Families, families>;
     readonly test: boolean;
     readonly styleNames: boolean;
     readonly names: ItemNames;
-    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean) {
+    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean, families: Families) {
+        this.families = families;
         this.names = move(names);
         this.test = test;
         this.styleNames = styleNames;
@@ -119,9 +127,9 @@ export class EntryContext {
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
-    private readonly clones: Uint32Vector;
+    readonly families: borrow<Families, context>;
     bitwise(type: TypeId): boolean {
-        return this.clones.at(type.position) === 0;
+        return this.families.bitwise(type);
     }
 
     carriesLoan(type: TypeId): boolean {
@@ -208,7 +216,7 @@ export class Layout {
 
     fields: FieldNames;
     readonly attributes: List<Mark>;
-    readonly boxes: Boxes;
+    readonly boxes: borrow<Boxes, context>;
     readonly test: boolean;
     readonly styleNames: boolean;
     lazyConstants: Uint32Vector;
@@ -352,9 +360,8 @@ export class Layout {
             }
         }
         this.slices = move(slices);
-        const places = placesOf(program, selection.facts.contents);
-        this.boxes = new Boxes(places);
-        this.clones = needsClone(program, selection, places, this.boxes);
+        this.families = context.families;
+        this.boxes = context.families.boxes;
         this.test = context.test;
         this.styleNames = context.styleNames;
         this.lazyConstants = zeros(program.constants());

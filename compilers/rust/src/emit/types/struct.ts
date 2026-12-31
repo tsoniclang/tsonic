@@ -1,3 +1,4 @@
+import { structParameters } from "./generic.js";
 import type { OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -192,9 +193,15 @@ function structure(
     );
     form.lifetimes = forms.lifetimeCount(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
+    if (forms.families.applied(type)) {
+        row.parameters = structParameters(tree, program.types.argumentCount(type));
+    }
     const problem = packing(tree, program, type, row);
     if (problem !== null) {
         return problem;
+    }
+    if (!forms.families.groups.layout(type).same(type)) {
+        return null;
     }
     place(tree, modules, forms, type, row);
     return threadPromises(tree, typesOf, type, row.form.lifetimes) ? null : internal("condition of a promise", site);

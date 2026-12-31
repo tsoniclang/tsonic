@@ -1,6 +1,7 @@
 /** [lld]
  * Move a rebound input into a typed Hold with local lifetimes before its first use. A manual slot already gives this separation.
  * Owns: One visit to the closed body in its selected execution domain.
+ * Retain all checks of each selected application. Insert only the representative as a Rust definition.
  * Excludes: Choosing an overload, interpreting proof operations or generating a second visitor.
  */
 

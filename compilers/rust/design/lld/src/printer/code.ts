@@ -8,6 +8,7 @@
  * job and a worker use the same receiver and failure facts. A scoped worker consumes the
  * supplied value through Job::consuming. Use the release argument only on refusal.
  * A direct scoped job borrows its environment for the call and ends it on both outcomes.
+ * Print explicit type arguments between the name and the call.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

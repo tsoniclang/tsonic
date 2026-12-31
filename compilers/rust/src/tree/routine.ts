@@ -70,6 +70,8 @@ export class RoutineName implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
+    parameters: Run<Type> | null;
+    ownerParameters: Run<Type> | null;
     prefix: Block | null;
     leading: Run<string> | null;
     trailing: Run<string> | null;
@@ -91,6 +93,8 @@ export class Routine implements ImplicitlyCopyable {
     readonly effects: Effects;
 
     constructor(name: string | RoutineName, inputs: Run<Parameter>, result: Type, body: Block, effects: Effects) {
+        this.parameters = null;
+        this.ownerParameters = null;
         this.scoped = false;
         this.outlives = false;
         this.prefix = null;

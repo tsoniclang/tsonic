@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Methods by owner and lifetime signature, functions and their free adapters.
+ * Print generic parameters after lifetime parameters. Group implementation blocks by their full binder.
  * Excludes: Selecting functions or changing their ownership and boundaries.
  */
 import { design } from "../../../design.js";

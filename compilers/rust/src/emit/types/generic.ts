@@ -1,0 +1,196 @@
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import type { PairIndex } from "@base/identity/pair-index";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
+import { ExpressionRef, type Point } from "@core/bodies/structure";
+import { Error, is, type mut, type uint32 } from "@platform/core";
+import { sliceUnits } from "@platform/strings";
+import type { Use } from "@program/targets/control/events";
+import { kindList, kindNominal } from "@types/domains/domains";
+import { Variable, type TypeId } from "@types/rows/type-rows";
+import { concat, decimal } from "../../platform/format.js";
+import type { Tree } from "../../tree/tree.js";
+import type { Run } from "../../tree/run.js";
+import { Type } from "../../tree/type.js";
+import type { Routine } from "../../tree/routine.js";
+import type { Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import { Forms, valueType } from "./typing.js";
+
+function parameter(index: uint32): Type {
+    const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
+    return new Type(letter === null ? concat("T", decimal(index)) : letter, null, null, null);
+}
+
+function parameters(tree: mut<Tree>, offset: uint32, count: uint32, requirements: PairIndex | null): Run<Type> | null {
+    if (count === 0) {
+        return null;
+    }
+    let rows = new IdList<Type>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        let slot = parameter(offset + i);
+        if (requirements !== null) {
+            if (requirements.lookup(offset + i, 1) !== null) {
+                slot.requirement = "Copy";
+            } else if (requirements.lookup(offset + i, 2) !== null) {
+                slot.requirement = "Clone";
+            }
+        }
+        rows.append(tree.types.add(slot));
+    }
+    return tree.types.run(rows);
+}
+
+export function structParameters(tree: mut<Tree>, count: uint32): Run<Type> | null {
+    return parameters(tree, 0, count, null);
+}
+
+// The method and its owner each have a position zero. Only their original
+// declaration distinguishes these parameters when closed actuals coincide.
+function indexOf(forms: Forms, owner: TypeId | null, shape: Variable): uint32 {
+    if (owner === null || shape.declaration.same(forms.program.types.nominalOwner(owner))) {
+        return shape.position;
+    }
+    return forms.program.types.argumentCount(owner) + shape.position;
+}
+
+function receiver(page: Source, id: InstanceId): TypeId | null {
+    const owner = page.program.instance(id).application.owner;
+    return owner !== null && page.layout.families.applied(owner) ? owner : null;
+}
+
+function argument(tree: mut<Tree>, forms: Forms, owner: TypeId | null, open: TypeId | null, id: TypeId): Type {
+    if (open !== null) {
+        const shape = forms.program.types.at(open).shape;
+        if (is<Variable>(shape) && !shape.asked) {
+            return parameter(indexOf(forms, owner, shape));
+        }
+        const kind = forms.program.types.kind(open);
+        if (kind.same(kindList)) {
+            const child = argument(
+                tree,
+                forms,
+                owner,
+                forms.program.types.argument(open, 0),
+                forms.program.types.argument(id, 0),
+            );
+            return new Type("Vec", tree.types.add(child), null, null);
+        }
+        if (kind.same(kindNominal) && forms.layout.families.applied(id)) {
+            const path = forms.layout.structs.path(id);
+            tree.usage.name(path);
+            let result = new Type(path, null, null, null);
+            result.actuals = typeArguments(tree, forms, owner, open, id);
+            return result;
+        }
+    }
+    const value = valueType(tree, forms, id);
+    if (value === null) {
+        throw new Error("Missing Rust type argument");
+    }
+    return value;
+}
+
+function typeArguments(
+    tree: mut<Tree>,
+    forms: Forms,
+    owner: TypeId | null,
+    open: TypeId | null,
+    id: TypeId,
+): Run<Type> {
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < forms.program.types.argumentCount(id); i += 1) {
+        const origin = open === null ? null : forms.program.types.argument(open, i);
+        const actual = argument(tree, forms, owner, origin, forms.program.types.argument(id, i));
+        args.append(tree.types.add(actual));
+    }
+    return tree.types.run(args);
+}
+
+export function appliedType(tree: mut<Tree>, forms: Forms, id: TypeId, path: string): Type {
+    let result = new Type(path, null, null, null);
+    result.actuals = typeArguments(tree, forms, null, null, id);
+    return result;
+}
+
+export function fieldStorage(tree: mut<Tree>, forms: Forms, owner: TypeId, index: uint32, storage: Type): Type {
+    const fields = forms.program.fieldsOf(owner);
+    if (fields === null || !forms.layout.families.applied(owner)) {
+        return storage;
+    }
+    const field = forms.program.field(forms.program.at(fields, index));
+    const open = field.declared;
+    return open === null || !forms.program.types.at(open).open
+        ? storage
+        : argument(tree, forms, owner, open, field.type);
+}
+
+export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | null, id: TypeId, storage: Type): Type {
+    const key = page.body.id;
+    if (
+        !is<Id<InstanceKey>>(key) ||
+        !page.layout.families.generic(key) ||
+        open === null ||
+        !page.program.types.at(open).open
+    ) {
+        return storage;
+    }
+    const value = argument(tree, new Forms(page.program, page.layout), receiver(page, key), open, id);
+    return storage.name === "&" || storage.name === "&mut"
+        ? new Type(storage.name, tree.types.add(value), null, null)
+        : value;
+}
+
+export function requireCopy(frame: mut<Frame>, page: Source, use: Use): void {
+    const key = page.body.id;
+    if (!is<Id<InstanceKey>>(key) || !page.layout.families.generic(key)) {
+        return;
+    }
+    const open = page.layout.families.source.expression(key, use.expression);
+    if (open === null) {
+        return;
+    }
+    const shape = page.program.types.at(open).shape;
+    if (is<Variable>(shape) && !shape.asked) {
+        const position = indexOf(new Forms(page.program, page.layout), receiver(page, key), shape);
+        const plain = page.layout.bitwise(page.body.expression(use.expression).type);
+        frame.requirements.insert(position, plain ? 1 : 2, 1);
+    }
+}
+
+export function bindRoutine(frame: mut<Frame>, page: Source, item: mut<Routine>, id: InstanceId): void {
+    if (!page.layout.families.generic(id)) {
+        return;
+    }
+    const owner = receiver(page, id);
+    const offset: uint32 = owner === null ? 0 : page.program.types.argumentCount(owner);
+    const count = page.program.instance(id).application.actuals.count;
+    item.ownerParameters = parameters(frame.tree, 0, offset, frame.requirements);
+    item.parameters = parameters(frame.tree, offset, count, frame.requirements);
+}
+
+export function callTypes(frame: mut<Frame>, page: Source, point: Point, id: InstanceId): Run<Type> | null {
+    if (!page.layout.families.generic(id)) {
+        return null;
+    }
+    const actuals = page.program.instance(id).application.actuals;
+    if (actuals.count === 0) {
+        return null;
+    }
+    const key = page.body.id;
+    const node = point.node;
+    const shared = is<Id<InstanceKey>>(key) && page.layout.families.generic(key);
+    const open =
+        shared && is<Id<InstanceKey>>(key) && is<ExpressionRef>(node)
+            ? page.layout.families.source.call(key, node)
+            : null;
+    const owner = shared && is<Id<InstanceKey>>(key) ? receiver(page, key) : null;
+    const forms = new Forms(page.program, page.layout);
+    let args = new IdList<Type>();
+    for (let i: uint32 = 0; i < actuals.count; i += 1) {
+        const origin = open === null ? null : page.program.types.argument(open.actuals, i);
+        const type = argument(frame.tree, forms, owner, origin, page.program.at(actuals, i));
+        args.append(frame.tree.types.add(type));
+    }
+    return frame.tree.types.run(args);
+}

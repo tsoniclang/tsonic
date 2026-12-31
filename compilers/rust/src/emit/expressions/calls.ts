@@ -1,3 +1,4 @@
+import { callTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
@@ -545,7 +546,9 @@ function application(
         if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
             frame.recurse();
         }
-        result = frame.expression(new Invoke(page.layout.routines.at(destination), args, fails));
+        let invocationRow = new Invoke(page.layout.routines.at(destination), args, fails);
+        invocationRow.actuals = callTypes(frame, page, call.invoke, destination);
+        result = frame.expression(invocationRow);
     } else {
         const path = is<Id<ClosureKey>>(destination)
             ? page.layout.routines.closure(destination)

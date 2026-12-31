@@ -1,3 +1,4 @@
+import type { Run } from "./run.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Id } from "@base/identity/id";
@@ -48,6 +49,8 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
+    actuals: Run<Type> | null;
+    requirement: string | null;
     // How many lifetimes the named type has.
     lifetimes: uint32;
     // This occurrence names lifetimes. Cached value rows never do.
@@ -72,6 +75,8 @@ export class Type implements ImplicitlyCopyable {
     readonly second: Id<Type> | null;
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
+        this.actuals = null;
+        this.requirement = null;
         this.lifetimes = 0;
         this.address = true;
         this.content = true;

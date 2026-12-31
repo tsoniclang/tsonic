@@ -1,3 +1,4 @@
+import type { Run } from "../tree/run.js";
 import {
     endCall,
     endStep,
@@ -101,6 +102,32 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
 }
 
 // The lifetimes that a function with this result declares, with their brackets.
+export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>): void {
+    out.text("<");
+    for (let i: uint32 = 0; i < args.count; i += 1) {
+        if (i !== 0) {
+            out.text(", ");
+        }
+        printType(out, tree, tree.types.at(tree.types.item(args, i)));
+    }
+    out.text(">");
+}
+
+export function typeParameters(tree: Tree, args: Run<Type> | null, initial: string, declares: boolean): string {
+    let text = initial;
+    if (args !== null) {
+        for (let i: uint32 = 0; i < args.count; i += 1) {
+            const param = tree.types.at(tree.types.item(args, i));
+            text = concat(text, concat(text === "" ? "<" : ", ", param.name));
+            const requirement = param.requirement;
+            if (declares && requirement !== null) {
+                text = concat(text, concat(": ", requirement));
+            }
+        }
+    }
+    return text === "" ? "" : concat(text, ">");
+}
+
 export function generics(result: Type): string {
     return result.bound ? declaredLifetimes(result.declared) : "";
 }
@@ -179,6 +206,11 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         out.text(concat("&", concat(lifetimeName(names.address), " mut")));
     } else {
         out.path(spelling);
+    }
+    const actuals = type.actuals;
+    if (actuals !== null) {
+        argumentsOf(out, tree, actuals);
+        return;
     }
     out.text(namedArguments(tree, type, names));
     if (inner === null) {

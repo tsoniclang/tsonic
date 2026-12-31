@@ -1,3 +1,4 @@
+import { requireCopy } from "../types/generic.js";
 import { localMode } from "../frame/bindings.js";
 import { readPassing } from "@types/rows/type-rows";
 import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
@@ -229,6 +230,9 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     }
     if (is<Lend>(use.access)) {
         return lendAtActivation(frame, page, use, selectedPlace);
+    }
+    if (is<CopyValue>(use.access)) {
+        requireCopy(frame, page, use);
     }
     const stable = use.sourceUnchanged && use.mode.read();
     if (!stable && is<MoveValue>(use.access)) {

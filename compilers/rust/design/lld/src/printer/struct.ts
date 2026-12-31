@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Structs, traits and their impl blocks.
+ * Declare the parameters of an applied struct at the definition.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

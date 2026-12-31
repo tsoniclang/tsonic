@@ -1,3 +1,4 @@
+import type { Families } from "./definitions.js";
 /** [lld]
  * Owns: Native forms for selected types, loans and ends.
  * Seed physical recursion at owning indirections and propagate via selected ownership only.
@@ -6,6 +7,7 @@
  * certified by Selection.independentField. Propagate support for hidden native
  * storage and captured values and use the same graph for actual Rust addresses.
  * Count no environment name for the certified field. Preserve address names.
+ * Carry the final groups with the names. Reuse their single calculation of boxes and bitwise copies.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 
@@ -38,6 +40,10 @@ export class RoutineNames {
     closure(id: ClosureId): string {
         design();
     }
+    alias(this: mut<RoutineNames>, id: InstanceId, first: InstanceId): void {
+        design();
+    }
+
     add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
         design();
     }
@@ -73,15 +79,17 @@ export class ItemNames {
 }
 
 export class EntryContext {
+    readonly families: borrow<Families, families>;
     readonly test: boolean;
     readonly styleNames: boolean;
     readonly names: ItemNames;
-    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean) {
+    constructor(test: boolean, names: owned<ItemNames>, styleNames: boolean, families: Families) {
         design();
     }
 }
 
 export class Layout {
+    readonly families: borrow<Families, context>;
     /** [lld] For the lifetimes of a struct and of a signature. */
     readonly program: borrow<Program, program>;
     bitwise(type: TypeId): boolean {
@@ -118,7 +126,7 @@ export class Layout {
 
     fields: FieldNames;
     readonly attributes: List<Mark>;
-    readonly boxes: Boxes;
+    readonly boxes: borrow<Boxes, context>;
     readonly test: boolean;
     readonly styleNames: boolean;
     lazyConstants: Uint32Vector;

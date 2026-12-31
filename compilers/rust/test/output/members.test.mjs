@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { application, build, execute } from "../support/build.mjs";
+import { application, build, execute, runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
 const source = `
@@ -85,4 +85,26 @@ test("a source suffix stays reserved across closed routines and a keyword keeps 
         assert.ok(!body.includes("crate::main::" + name + "("), body);
     }
     assert.match(body, /fn score_2\(\) -> i32/);
+});
+
+test("generic moves preserve binder identity through forwarding and distinct closed calls", () => {
+    const { project, diagnostic } = emit(`
+        function pass<T>(value: owned<T>): T { return move(value); }
+        function relay<T>(value: owned<T>): T { return pass<T>(move(value)); }
+        function second<A, B>(x: A, y: owned<B>): B { return move(y); }
+        export function run(): int32 {
+            const x = relay<int32>(second<int32, int32>(1, 41));
+            const b = relay<boolean>(second<boolean, boolean>(false, true));
+            return b ? x + 1 : 0;
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /fn pass<T>\(value: T\) -> T/);
+    assert.match(code, /fn relay<T>\(value: T\) -> T/);
+    assert.match(code, /fn second<T, U>\([^:]+: T, y: U\) -> U/);
+    assert.match(code, /pass::<T>\(value\)/);
+    assert.match(code, /relay::<bool>/);
+    assert.match(code, /relay::<i32>/);
+    assert.doesNotMatch(code, /T: (?:Copy|Clone)/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

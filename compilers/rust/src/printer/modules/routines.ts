@@ -9,7 +9,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Routine } from "../../tree/routine.js";
 import { attributes, comments, exportName } from "../attributes.js";
 import { binding, lifetimeArguments, lifetimeName } from "../names.js";
-import { generics, parameter, printType } from "../types.js";
+import { generics, parameter, printType, typeParameters } from "../types.js";
 import { block, routineBlock, sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
@@ -116,6 +116,9 @@ function ownerNames(tree: Tree, row: Routine, name: uint32): boolean {
 
 // The lifetimes that the implementation declares, or those that it gives to its type.
 function ownerLifetimes(tree: Tree, row: Routine, declares: boolean): string {
+    if (row.ownerParameters !== null) {
+        return typeParameters(tree, row.ownerParameters, "", declares);
+    }
     const names = row.ownerNames;
     if (names === null) {
         return declares ? "" : lifetimeArguments(row.ownerLifetimes, "'_");
@@ -139,7 +142,7 @@ function routineLifetimes(tree: Tree, row: Routine): string {
             result = concat(result, concat(result === "" ? "<" : ", ", lifetimeName(name)));
         }
     }
-    return result === "" ? "" : concat(result, ">");
+    return typeParameters(tree, row.parameters, result, true);
 }
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {

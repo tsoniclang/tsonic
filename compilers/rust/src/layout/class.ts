@@ -25,6 +25,11 @@ export class StructNames {
         this.modules = createList<string>();
     }
 
+    alias(this: mut<StructNames>, id: TypeId, first: TypeId): void {
+        const slot = this.positions.at(first.position);
+        this.positions.replace(id.position, slot);
+    }
+
     add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
         appendRow(this.modules, module);
         appendRow(this.sources, source);

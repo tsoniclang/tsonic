@@ -1,5 +1,7 @@
+import type { Run } from "./run.js";
 /** [lld]
  * Owns: Rust value types, interned by closed type per tree.
+ * Keep ordered type arguments on an applied type.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -40,6 +42,8 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
+    actuals: Run<Type> | null;
+    requirement: string | null;
     /** [lld] How many lifetimes the named type has. 0 without a loan. */
     lifetimes: uint32;
     /** [lld] This occurrence names lifetimes. Interned rows never do. */
