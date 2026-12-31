@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: One selected native routine with its calling convention.
  * Keep the owner and routine parameters apart.
+ * Keep closed owner arguments and an implementation identity separate from open binders.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -61,6 +62,8 @@ export class RoutineName implements ImplicitlyCopyable {
 export class Routine implements ImplicitlyCopyable {
     parameters: Run<Type> | null;
     ownerParameters: Run<Type> | null;
+    ownerActuals: Run<Type> | null;
+    application: uint32 | null;
     /** [lld] The outer part of a task using borrowed caller inputs, with a separate continuation in body. */
     prefix: Block | null;
     /** [lld] Return the already completed delivery when the prefix leaves early. */

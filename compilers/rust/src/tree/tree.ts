@@ -54,7 +54,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
 import { concat } from "../platform/format.js";
-import { Error, is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type owned, type uint32, move } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
 import { Rows } from "./rows.js";
@@ -522,7 +522,7 @@ export class Tree {
         this.tags = new Rows<VariantPath>();
     }
 
-    addStatement(this: mut<Tree>, statement: Statement, depth: uint32): Id<Statement> {
+    addStatement(this: mut<Tree>, statement: owned<Statement>, depth: uint32): Id<Statement> {
         if (is<Store>(statement)) {
             const place = this.expressionAt(statement.place);
             if (is<Part>(place)) {
@@ -541,7 +541,7 @@ export class Tree {
         if (is<Request>(statement)) {
             this.markWrite(statement.source);
         }
-        return this.statements.add(statement);
+        return this.statements.add(move(statement));
     }
 
     statementAt(id: Id<Statement>): Statement {

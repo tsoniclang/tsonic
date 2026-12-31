@@ -29,7 +29,7 @@ import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMet
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import { type mut, type owned, type uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
@@ -248,7 +248,7 @@ export class Tree {
 
     /** [lld] Append a statement and record each write to a local. The depth counts the enclosing loops of the current routine.
      * A write inside a loop that does not contain the declaration is repeated, so its local is mutable. */
-    addStatement(this: mut<Tree>, statement: Statement, depth: uint32): Id<Statement> {
+    addStatement(this: mut<Tree>, statement: owned<Statement>, depth: uint32): Id<Statement> {
         design();
     }
 

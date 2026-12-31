@@ -17,7 +17,7 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ConstantNames, ItemNames, RoutineNames } from "../layout/layout.js";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
 import { appendText, createText, finishText } from "@platform/unicode";
-import { concat } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
 import type { OutputModules } from "./modules.js";
 
@@ -282,6 +282,13 @@ function owner(program: Program, instance: Instance, structs: StructNames): stri
     return structs.member(type);
 }
 
+function memberScope(families: Families, id: Id<InstanceKey>, type: TypeId | null, home: string | null): string | null {
+    if (home === null || type === null || !families.applied(type) || families.generic(id)) {
+        return home;
+    }
+    return concat(home, concat("#", decimal(type.position)));
+}
+
 function formOf(selection: Selection, id: Id<InstanceKey>): Form {
     return selection.body(selection.facts.bodies.instance(id), new Host()).form;
 }
@@ -335,7 +342,8 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             words.occupy(module, concat("produce_", functionName(id)));
         }
         const home = owner(program, instance, structs);
-        plain.reserve(home === null ? module : home, spelling(instance, form));
+        const scope = memberScope(families, id, instance.application.owner, home);
+        plain.reserve(scope === null ? module : scope, spelling(instance, form));
     }
     for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
         const row = rowAt(selection.facts.demand, i);
@@ -349,14 +357,15 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const instance: borrow<Instance> = program.instance(id);
         const home = owner(program, instance, structs);
         const module = modules.name(row.home);
-        const scope = home === null ? module : home;
+        const member = memberScope(families, id, instance.application.owner, home);
+        const scope = member === null ? module : member;
         const form = formOf(selection, id);
         const short = spelling(instance, form);
         const stem =
             plain.repeated(scope, short) && !families.generic(id) && !is<ConstructorBody>(form)
                 ? selection.facts.names.instance(id)
                 : short;
-        reserve(words, module, home, valueWord(stem, modules.styleNames));
+        reserve(words, module, member, valueWord(stem, modules.styleNames));
     }
     for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
         const row = rowAt(selection.facts.demand, i);
@@ -370,7 +379,8 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const instance: borrow<Instance> = program.instance(id);
         const home = owner(program, instance, structs);
         const module = modules.name(row.home);
-        const scope = home === null ? module : home;
+        const member = memberScope(families, id, instance.application.owner, home);
+        const scope = member === null ? module : member;
         const body = selection.body(selection.facts.bodies.instance(id), new Host());
         const form = body.form;
         const receiver = body.signature.receiver;
@@ -386,7 +396,12 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             plain.repeated(scope, short) && !families.generic(id) && !is<ConstructorBody>(form)
                 ? selection.facts.names.instance(id)
                 : short;
-        const name = words.claim(scope, valueWord(stem, modules.styleNames));
+        const name = words.scoped(
+            scope,
+            valueWord(stem, modules.styleNames),
+            "",
+            home !== null && scope !== home ? home : null,
+        );
         names.add(id, new RoutineName(module, functionName(id), home, name, method));
     }
     for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {

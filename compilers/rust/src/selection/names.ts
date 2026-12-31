@@ -291,6 +291,9 @@ export class RustNames {
     }
 
     prefixed(this: mut<RustNames>, scope: string, source: string, stem: string): string {
+        return this.scoped(scope, source, stem, null);
+    }
+    scoped(this: mut<RustNames>, scope: string, source: string, stem: string, parent: string | null): string {
         const word = publicWord(source);
         const prefix = concat(scope, "::");
         const index = this.reserved.lookup(concat(prefix, source));
@@ -303,6 +306,10 @@ export class RustNames {
             const key = concat(prefix, name);
             const available = (suffix === 0 && source === word) || this.reserved.lookup(key) === null;
             suffix = suffix === 0 ? 2 : suffix + 1;
+            const open = parent === null ? null : concat(parent, concat("::", name));
+            if (open !== null && (this.reserved.lookup(open) !== null || this.used.lookup(open) !== null)) {
+                continue;
+            }
             if (!available || this.used.lookup(key) !== null) {
                 continue;
             }

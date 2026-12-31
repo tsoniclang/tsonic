@@ -167,10 +167,14 @@ export function bindRoutine(
     item: mut<Routine>,
     id: InstanceId,
 ): void {
+    const owner = receiver(page, id);
     if (!page.layout.families.generic(id)) {
+        if (owner !== null && item.item.owner !== null) {
+            item.application = owner.position;
+            item.ownerActuals = typeArguments(tree, new Forms(page.program, page.layout), null, null, owner);
+        }
         return;
     }
-    const owner = receiver(page, id);
     const result = page.body.signature.result;
     const open = page.layout.families.source.result(id);
     if (
@@ -225,7 +229,7 @@ function constrains(forms: Forms, owner: TypeId | null, open: TypeId, closed: Ty
     return false;
 }
 
-function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expression>, count: uint32): boolean {
+function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expression>, forOwner: boolean): boolean {
     const body = page.layout.selection.body(id.position, new Host());
     const offset: uint32 = body.signature.receiver === null ? 0 : 1;
     const size = rowCount(body.signature.parameters);
@@ -233,7 +237,9 @@ function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expressi
         return false;
     }
     const owner = receiver(page, id);
-    const start: uint32 = owner === null ? 0 : page.program.types.argumentCount(owner);
+    const ownerCount: uint32 = owner === null ? 0 : page.program.types.argumentCount(owner);
+    const start: uint32 = forOwner ? 0 : ownerCount;
+    const count = forOwner ? ownerCount : page.program.instance(id).application.actuals.count;
     const forms = new Forms(page.program, page.layout);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         let found = false;
@@ -256,6 +262,28 @@ function inferred(tree: Tree, page: Source, id: InstanceId, inputs: Run<Expressi
     return true;
 }
 
+export function ownerTypes(
+    tree: mut<Tree>,
+    page: Source,
+    point: Point,
+    id: InstanceId,
+    inputs: Run<Expression>,
+): Run<Type> | null {
+    const type = receiver(page, id);
+    if (type === null || (page.layout.families.generic(id) && inferred(tree, page, id, inputs, true))) {
+        return null;
+    }
+    const key = page.body.id;
+    const node = point.node;
+    const shared = is<Id<InstanceKey>>(key) && page.layout.families.generic(key);
+    const open =
+        shared && is<Id<InstanceKey>>(key) && is<ExpressionRef>(node)
+            ? page.layout.families.source.call(key, node)
+            : null;
+    const owner = shared && is<Id<InstanceKey>>(key) ? receiver(page, key) : null;
+    return typeArguments(tree, new Forms(page.program, page.layout), owner, open === null ? null : open.owner, type);
+}
+
 export function callTypes(
     tree: mut<Tree>,
     page: Source,
@@ -267,7 +295,7 @@ export function callTypes(
         return null;
     }
     const actuals = page.program.instance(id).application.actuals;
-    if (actuals.count === 0 || inferred(tree, page, id, inputs, actuals.count)) {
+    if (actuals.count === 0 || inferred(tree, page, id, inputs, false)) {
         return null;
     }
     const key = page.body.id;

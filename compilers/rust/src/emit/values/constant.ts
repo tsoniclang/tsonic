@@ -149,7 +149,14 @@ function structure(tree: mut<Tree>, forms: Forms, type: TypeId, fields: IdList<I
     const parts = tree.initializers.run(fields);
     const path = forms.layout.structs.path(type);
     tree.usage.name(path);
-    return tree.expressions.add(new ObjectValue(path, parts, identity(forms.program, type)));
+    return tree.expressions.add(
+        new ObjectValue(
+            path,
+            parts,
+            identity(forms.program, type),
+            forms.layout.families.marker(forms.program, forms.layout.fields, type),
+        ),
+    );
 }
 
 // Keep the sparse representation. A very large extent does not grow the source.

@@ -1,3 +1,6 @@
+import { type FieldNames, fieldName } from "./class.js";
+import { concat, decimal } from "../platform/format.js";
+import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -12,7 +15,7 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { kindCallable, kindInterface, kindList, kindNominal, kindSlice, kindUnion } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { Boxes, needsClone, placesOf } from "./box.js";
-import { pointer } from "./loan.js";
+import { pointer, viewAddress } from "./loan.js";
 
 // Count applications, including the first, without scanning unselected bodies.
 function routineCounts(groups: Representatives, size: uint32): Uint32Vector {
@@ -59,13 +62,12 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
     return false;
 }
 
-function parametersUsed(program: Program, type: TypeId): boolean {
+function supported(program: Program, type: TypeId): boolean {
     const layout = program.classLayout(type);
-    if (layout === null || layout.form.reference) {
+    if (layout === null || layout.form.reference || layout.form.external !== null || program.packed(type) !== null) {
         return false;
     }
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-        let seen = false;
         for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
             const field = program.field(program.at(layout.fields, j));
             const open = field.declared;
@@ -73,22 +75,18 @@ function parametersUsed(program: Program, type: TypeId): boolean {
                 if (!field.content.owned()) {
                     return false;
                 }
-                seen = true;
             }
-        }
-        if (!seen) {
-            return false;
         }
     }
     return true;
 }
 
-function distinctAccess(program: Program, selection: Selection, type: TypeId): boolean {
+function distinctAccess(program: Program, selection: Selection, type: TypeId, read: boolean): boolean {
     const kind = program.types.kind(type);
     return (
         kind.same(kindCallable) ||
         kind.same(kindInterface) ||
-        kind.same(kindUnion) ||
+        (read && kind.same(kindUnion) && (optionalPayload(program, type) === null || viewAddress(program, type))) ||
         kind.same(kindSlice) ||
         program.types.carrier(type) !== null ||
         selection.facts.contents.containsLoan(type)
@@ -109,7 +107,7 @@ function convention(
     const output = source.result(id);
     const result = body.signature.result;
     if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
-        if (distinctAccess(program, selection, result.type)) {
+        if (distinctAccess(program, selection, result.type, result.mode.read())) {
             return id.position;
         }
         key = pointer(program, result.type, result.mode) ? 1 : 2;
@@ -120,7 +118,7 @@ function convention(
         if (open === null || !is<Variable>(program.types.at(open).shape)) {
             continue;
         }
-        if (!row.mode.owned() && distinctAccess(program, selection, row.type)) {
+        if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
             return id.position;
         }
         const address = pointer(program, row.type, row.mode);
@@ -131,30 +129,8 @@ function convention(
     return program.instances() + key;
 }
 
-// If a method needs its concrete receiver, request that split at the
-// receiver as well. A split in a callee can expose another such method.
-function splitOwners(
-    program: Program,
-    selection: Selection,
-    groups: Representatives,
-    sizes: Uint32Vector,
-    layouts: mut<Uint32Vector>,
-): boolean {
-    let changed = false;
-    for (let i: uint32 = 0; i < program.instances(); i += 1) {
-        if (!selection.facts.index.body(i)) {
-            continue;
-        }
-        const id = new Id<InstanceKey>(i);
-        const owner = program.instance(id).application.owner;
-        if (owner !== null && sizes.at(groups.routine(id).position) === 1 && layouts.at(owner.position) === 0) {
-            layouts.replace(owner.position, owner.position + 1);
-            changed = true;
-        }
-    }
-    return changed;
-}
-
+// The open storage remains a single definition when only a method
+// needs a concrete receiver. The method's implementation names the application.
 function refine(
     program: Program,
     selection: Selection,
@@ -171,13 +147,20 @@ function refine(
             bodies.replace(i, key);
         }
     }
-    while (true) {
-        const groups = source.refine(layouts, bodies);
-        const sizes = routineCounts(groups, program.instances());
-        if (!splitOwners(program, selection, groups, sizes, layouts)) {
-            return move(groups);
+    return source.refine(layouts, bodies);
+}
+
+function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: string): boolean {
+    const layout = program.classLayout(type);
+    if (layout === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        if (fieldName(program, fields, type, i) === name) {
+            return true;
         }
     }
+    return false;
 }
 
 export class Families {
@@ -206,7 +189,7 @@ export class Families {
                 selection.facts.contents.containsLoan(type) ||
                 program.implicit(type) !== program.implicit(first) ||
                 clones.at(type.position) !== clones.at(first.position) ||
-                !parametersUsed(program, type)
+                !supported(program, type)
             ) {
                 layouts.replace(type.position, type.position + 1);
             }
@@ -218,6 +201,40 @@ export class Families {
         this.clones = move(clones);
         this.boxes = move(boxes);
         this.groups = move(groups);
+    }
+
+    stored(program: Program, type: TypeId, position: uint32): boolean {
+        const layout = program.classLayout(type);
+        if (layout === null) {
+            return false;
+        }
+        for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
+            const field = program.field(program.at(layout.fields, j));
+            const open = field.declared;
+            if (open !== null && mentions(program, open, type, position)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    marker(program: Program, fields: FieldNames, type: TypeId): string | null {
+        if (!this.applied(type)) {
+            return null;
+        }
+        for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+            if (this.stored(program, type, i)) {
+                continue;
+            }
+            let word = "marker";
+            let suffix: uint32 = 2;
+            while (fieldTaken(program, fields, type, word)) {
+                word = concat("marker_", decimal(suffix));
+                suffix += 1;
+            }
+            return word;
+        }
+        return null;
     }
 
     bitwise(type: TypeId): boolean {

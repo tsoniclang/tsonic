@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Private identity names and public identifier escaping.
+ * Avoid an open implementation’s reserved or occupied words when claiming a specialized member.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
@@ -125,6 +126,10 @@ export class RustNames {
         design();
     }
 
+    /** [lld] Select a free name in this application and any overlapping open scope. */
+    scoped(this: mut<RustNames>, scope: string, source: string, stem: string, parent: string | null): string {
+        design();
+    }
     prefixed(this: mut<RustNames>, scope: string, source: string, stem: string): string {
         design();
     }

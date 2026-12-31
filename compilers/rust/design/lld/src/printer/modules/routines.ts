@@ -2,6 +2,7 @@
  * Owns: Methods by owner and lifetime signature, functions and their free adapters.
  * Print generic parameters after lifetime parameters. Group implementation blocks by their full binder.
  * Group each parameter list and measure it with the result type at its use site.
+ * Group closed implementations by application. Print the selected receiver arguments on its impl and leave the method binders local to each function.
  * Excludes: Selecting functions or changing their ownership and boundaries.
  */
 import { design } from "../../../design.js";

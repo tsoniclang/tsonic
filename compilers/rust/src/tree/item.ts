@@ -168,6 +168,8 @@ export class Packing implements ImplicitlyCopyable {
 
 export class Struct implements ImplicitlyCopyable {
     parameters: Run<Type> | null;
+    marker: string | null;
+    phantoms: Run<Type> | null;
     packing: Packing | null;
     readonly name: string;
     readonly fields: Run<Type>;
@@ -183,6 +185,8 @@ export class Struct implements ImplicitlyCopyable {
         attributes: Run<Mark> | null,
     ) {
         this.parameters = null;
+        this.marker = null;
+        this.phantoms = null;
         this.packing = null;
         this.attributes = attributes;
         this.release = release;

@@ -9,7 +9,7 @@ import type { Tree } from "../../tree/tree.js";
 import { Routine } from "../../tree/routine.js";
 import { attributes, comments, exportName } from "../attributes.js";
 import { binding, lifetimeArguments, lifetimeName } from "../names.js";
-import { generics, parameter, printType, typeParameters } from "../types.js";
+import { argumentsOf, generics, parameter, printType, typeParameters } from "../types.js";
 import { block, routineBlock, sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
@@ -31,7 +31,11 @@ export class Routines {
             if (owner === null) {
                 continue;
             }
-            const signature = concat(ownerLifetimes(tree, row, true), concat(owner, ownerLifetimes(tree, row, false)));
+            const application = row.application;
+            const signature =
+                application === null
+                    ? concat(ownerLifetimes(tree, row, true), concat(owner, ownerLifetimes(tree, row, false)))
+                    : concat(owner, concat("#", decimal(application)));
             const group = groups.intern(signature);
             if (group === null) {
                 throw new Error("Rust implementation group limit");
@@ -56,7 +60,12 @@ export class Routines {
             out.text(ownerLifetimes(tree, row, true));
             out.text(" ");
             out.path(concat("crate::", owner));
-            out.text(ownerLifetimes(tree, row, false));
+            const actuals = row.ownerActuals;
+            if (actuals === null) {
+                out.text(ownerLifetimes(tree, row, false));
+            } else {
+                argumentsOf(out, tree, actuals);
+            }
             out.text(" {");
             out.depth += 1;
             out.line();

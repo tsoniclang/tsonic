@@ -114,11 +114,13 @@ export class Negated implements ImplicitlyCopyable {
 export class Invoke implements ImplicitlyCopyable {
     unit: boolean;
     actuals: Run<Type> | null;
+    ownerActuals: Run<Type> | null;
     readonly item: RoutineName;
     readonly fails: boolean;
     readonly inputs: Run<Expression>;
     constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean) {
         this.actuals = null;
+        this.ownerActuals = null;
         this.unit = false;
         this.fails = fails;
         this.item = item;
@@ -292,8 +294,10 @@ export class ObjectValue implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Initializer>;
     readonly identity: boolean;
-    constructor(name: string, fields: Run<Initializer>, identity: boolean) {
+    readonly marker: string | null;
+    constructor(name: string, fields: Run<Initializer>, identity: boolean, marker: string | null) {
         this.identity = identity;
+        this.marker = marker;
         this.name = name;
         this.fields = fields;
     }

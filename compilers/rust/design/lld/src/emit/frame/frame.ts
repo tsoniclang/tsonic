@@ -4,6 +4,7 @@
  * Use each binding’s open type origin inside a shared body.
  * Associate each live selected decision with its native test. Close pattern scope at a normal join.
  * Inspect the last synthetic hold in this block before claiming it for its immediate consumer. Substitute only an inlined declaration. A rewritten initializer still needs its binding name.
+ * Hand the assembled statement to the tree by ownership once any native jump rewrite is complete.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 

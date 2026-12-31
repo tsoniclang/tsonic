@@ -195,7 +195,19 @@ function structure(
     form.lifetimes = forms.lifetimeCount(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     if (forms.families.applied(type)) {
-        row.parameters = structParameters(tree, program.types.argumentCount(type));
+        const parameters = structParameters(tree, program.types.argumentCount(type));
+        row.parameters = parameters;
+        const marker = forms.families.marker(program, forms.fields, type);
+        if (marker !== null && parameters !== null) {
+            let absent = new IdList<Type>();
+            for (let i: uint32 = 0; i < parameters.count; i += 1) {
+                if (!forms.families.stored(program, type, i)) {
+                    absent.append(tree.types.item(parameters, i));
+                }
+            }
+            row.phantoms = tree.types.run(absent);
+            row.marker = marker;
+        }
     }
     const problem = packing(tree, program, type, row);
     if (problem !== null) {

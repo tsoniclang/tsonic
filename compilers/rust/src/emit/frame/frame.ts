@@ -526,7 +526,7 @@ export class Frame {
         if (is<Storage>(value)) {
             this.separated.storage(value.variable.name);
         }
-        this.pending.append(this.tree.addStatement(value, depth));
+        this.pending.append(this.tree.addStatement(move(value), depth));
         const last = this.settled.count() - 1;
         const written = this.tree.expressions.count();
         this.settled.replace(last, written);

@@ -740,8 +740,8 @@ function writeFunctionValue(
         fields.append(frame.tree.initializers.add(new Initializer(localField(i), value)));
     }
     const name = environmentName(target);
-    const record = new ObjectValue(concat("crate::tsonic_types::", name), frame.tree.initializers.run(fields), false);
-    const object = frame.expression(record);
+    const parts = frame.tree.initializers.run(fields);
+    const object = frame.expression(new ObjectValue(concat("crate::tsonic_types::", name), parts, false, null));
     if (frame.directRecord(id)) {
         return object;
     }

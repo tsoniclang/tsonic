@@ -4,6 +4,7 @@ import type { Block } from "../../tree/block.js";
  * Owns: The receiver of a constructor whose fields arrive one by one.
  * Allocate constructor parts with the same original field types that the struct definition uses.
  * Match each first installation to its declared slot. Consume exactly one adjacent unannotated temporary when it has one reader. Preserve the installation sequence in the returned aggregate.
+ * Retain the marker when transferring construction fields.
  * Excludes: The installation of one value into a field.
  */
 

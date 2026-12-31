@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Structs, traits and their impl blocks.
  * Declare the parameters of an applied struct at the definition.
+ * Write a function-result PhantomData marker. Derive no trait that would constrain the domain of a typed index. Use only its real integer field for equality, hashing and debug formatting.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

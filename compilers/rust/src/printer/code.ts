@@ -429,7 +429,7 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         return;
     }
     out.path(row.name);
-    if (row.fields.count === 0) {
+    if (row.fields.count === 0 && row.marker === null) {
         return out.text(row.identity ? " { empty: 0 }" : "");
     }
     out.text(" {");
@@ -451,6 +451,15 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         }
         out.text(": ");
         expression(out, tree, field.value);
+    }
+    const marker = row.marker;
+    if (marker !== null) {
+        if (row.fields.count !== 0) {
+            out.parts.separator();
+        }
+        out.text(marker);
+        out.text(": ");
+        out.path("core::marker::PhantomData");
     }
     out.parts.end(group, " ", ",");
     out.text("}");
@@ -593,7 +602,15 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             }
         }
         if (first === 0) {
-            routinePath(out, row.item);
+            const argumentsToOwner = row.ownerActuals;
+            if (argumentsToOwner === null) {
+                routinePath(out, row.item);
+            } else {
+                out.path(concat("crate::", row.item.scope()));
+                out.text("::");
+                argumentsOf(out, tree, argumentsToOwner);
+                out.text(concat("::", row.item.name));
+            }
         }
         const actuals = row.actuals;
         if (actuals !== null) {

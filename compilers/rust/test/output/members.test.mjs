@@ -174,3 +174,64 @@ test("a generic parameter absent from the inputs keeps its explicit owner at a c
     assert.match(code, /constant::<bool>\(23i32\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
+
+test("typed indices keep domain identity without storing or copying domain values", () => {
+    const { project, diagnostic } = emit(`
+        import { Copy } from "lang:capabilities";
+        class Id<Row> implements Copy {
+            readonly position:uint32;
+            constructor(position:uint32) {this.position=position;}
+            same(other:Id<Row>):boolean {return this.position===other.position;}
+        }
+        function first(x:Id<string>):uint32 {return x.position;}
+        function second(x:Id<int32>):uint32 {return x.position;}
+        export function run():uint32 {
+            const a=new Id<string>(40);
+            const b=new Id<int32>(2);
+            if(!a.same(a)||!b.same(b)){return 0;}
+            return first(a)+second(b);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(code.match(/struct Id<T>/g)?.length, 1);
+    assert.match(code, /marker: (?:core::marker::)?PhantomData<fn\(\) -> T>/);
+    const withTest = source => ({
+        ...project,
+        files: project.files.map(file =>
+            file.path === "app/main.rs" ? { ...file, text: file.text + "\n" + source } : file,
+        ),
+    });
+    const accepted = withTest(`
+        struct NoTraits { _private: std::rc::Rc<()> }
+        fn all<T: Copy + Clone + Eq + std::hash::Hash + std::fmt::Debug + Send + Sync>() {}
+        const _: fn() = all::<Id<NoTraits>>;
+        const _: () = assert!(std::mem::size_of::<Id<NoTraits>>() == std::mem::size_of::<u32>());
+    `);
+    runClient(accepted, "fn main(){assert_eq!(library::run(),42);}");
+    const refused = withTest("struct Left; struct Right; fn wrong(x:Id<Left>) -> Id<Right> { x }");
+    assert.throws(() => runClient(refused, "fn main(){}"), /mismatched types/);
+});
+
+test("two domain slots share one marker while the field named marker keeps its spelling", () => {
+    const { project, diagnostic } = emit(`
+        class PairKey<A, B> {
+            readonly marker: uint32;
+            constructor(n: uint32) { this.marker = n; }
+            plus(n: uint32): uint32 { return this.marker + n; }
+            get(): uint32 { return this.marker; }
+        }
+        export function run(): uint32 {
+            const a = new PairKey<int32,string>(39);
+            const b = new PairKey<string,int32>(2);
+            return a.plus(1) + b.get();
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /struct PairKey<T, U>/);
+    assert.match(code, /marker_2: (?:core::marker::)?PhantomData<fn\(\) -> \(T, U\)>/);
+    assert.match(code, /impl PairKey<i32, (?:[\w:]+::)?Text>/);
+    assert.match(code, /impl PairKey<(?:[\w:]+::)?Text, i32>/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

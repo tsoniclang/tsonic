@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Items of a module: use, struct, enum, trait, impl, function, constant, static.
  * Keep declared type parameters on the generic struct.
+ * A generic struct records the missing storage parameters as one zero-sized marker and its field name.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -142,6 +143,8 @@ export class Packing implements ImplicitlyCopyable {
 
 export class Struct implements ImplicitlyCopyable {
     parameters: Run<Type> | null;
+    marker: string | null;
+    phantoms: Run<Type> | null;
     packing: Packing | null;
     readonly name: string;
     readonly fields: Run<Type>;

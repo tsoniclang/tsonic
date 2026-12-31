@@ -535,7 +535,14 @@ function product(
     }
     const body = side.input
         ? tree.expressions.add(new Tuple(values))
-        : tree.expressions.add(new ObjectValue(forms.layout.structs.path(side.id), initializers, false));
+        : tree.expressions.add(
+              new ObjectValue(
+                  forms.layout.structs.path(side.id),
+                  initializers,
+                  false,
+                  forms.layout.families.marker(forms.program, forms.layout.fields, side.id),
+              ),
+          );
     return tree.expressions.add(new Converted(value, local, "product", body, null));
 }
 

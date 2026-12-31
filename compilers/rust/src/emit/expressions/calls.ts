@@ -1,5 +1,5 @@
 import type { Tree } from "../../tree/tree.js";
-import { callTypes } from "../types/generic.js";
+import { callTypes, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
@@ -671,6 +671,9 @@ function application(
         invocationRow.unit = page.program.types
             .kind(page.program.instance(destination).signature.result)
             .same(kindVoid);
+        if (invocationRow.item.owner !== null && !invocationRow.item.method) {
+            invocationRow.ownerActuals = ownerTypes(frame.tree, page, call.invoke, destination, args);
+        }
         invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination, args);
         result = frame.expression(invocationRow);
     } else {

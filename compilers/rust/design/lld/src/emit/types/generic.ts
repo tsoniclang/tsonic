@@ -4,6 +4,7 @@ import type { PairIndex } from "@base/identity/pair-index";
  * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies.
  * A read returned by value requires Copy on its open binder. A result delivered by address keeps its loan without that requirement.
  * Omit the call argument list when each declared routine parameter has a type-determining input. Follow the retained Rust structure of the open input and distinguish enclosing type parameters by declaration.
+ * Substitute the owner and the method independently at a qualified call. A nonuniform member has its own closed implementation on the shared type.
  * Excludes: Combining applications, selecting a different mode, inventing a missing origin, or modifying cached closed types.
  */
 import { design } from "../../../design.js";
@@ -46,6 +47,15 @@ export function bindRoutine(
     design();
 }
 /** [lld] Get the explicit type arguments for the destination, using the caller's binders when in a generic definition. */
+export function ownerTypes(
+    tree: mut<Tree>,
+    page: Source,
+    point: Point,
+    id: InstanceId,
+    inputs: Run<Expression>,
+): Run<Type> | null {
+    design();
+}
 export function callTypes(
     tree: mut<Tree>,
     page: Source,

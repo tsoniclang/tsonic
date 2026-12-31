@@ -53,7 +53,14 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     const values = frame.tree.initializers.run(initializers);
     const path = page.layout.structs.path(type);
     frame.tree.usage.name(path);
-    return frame.expression(new ObjectValue(path, values, identity(page.program, type)));
+    return frame.expression(
+        new ObjectValue(
+            path,
+            values,
+            identity(page.program, type),
+            page.layout.families.marker(page.program, page.layout.fields, type),
+        ),
+    );
 }
 
 // A class without a field and without an end is its own name in Rust, so a constructor needs no variable for it.
@@ -238,7 +245,7 @@ export function constructorBlock(frame: mut<Frame>, page: Source, receiver: Bind
         items.append(frame.tree.initializers.add(init));
     }
     const values = frame.tree.initializers.run(items);
-    const object = frame.expression(new ObjectValue(record.name, values, record.identity));
+    const object = frame.expression(new ObjectValue(record.name, values, record.identity, record.marker));
     let rows = new IdList<Statement>();
     rows.append(frame.tree.addStatement(new Return(object, tail.success, false), 0));
     return frame.tree.block(rows);

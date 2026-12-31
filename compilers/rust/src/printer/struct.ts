@@ -71,7 +71,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text('#[must_use = "Finish this value exactly once by passing it to a consuming operation."]');
         out.line();
     }
-    if (row.form.copies.allowed) {
+    if (row.form.copies.allowed && row.marker === null) {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
@@ -85,10 +85,13 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
             ? declaredLifetimes(row.form.lifetimes)
             : typeParameters(tree, row.parameters, "", true),
     );
-    if (row.fields.count === 0 && !row.form.identity) {
+    if (row.fields.count === 0 && !row.form.identity && row.marker === null) {
         out.text(";");
     } else {
         fields(out, tree, row);
+    }
+    if (row.marker !== null && row.form.copies.allowed) {
+        markedCopies(out, tree, row);
     }
     const access = row.form.access;
     if (access !== null) {
@@ -105,7 +108,7 @@ function fieldWord(tree: Tree, row: Struct, index: uint32): string {
 function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text(" {");
     out.depth += 1;
-    if (row.fields.count === 0) {
+    if (row.fields.count === 0 && row.form.identity) {
         out.line();
         out.text("pub(crate) empty: u8,");
     } else if (row.form.identity) {
@@ -139,9 +142,157 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         }
         out.text(",");
     }
+    const marker = row.marker;
+    const phantoms = row.phantoms;
+    if (marker !== null && phantoms !== null) {
+        out.line();
+        out.text("pub(crate) ");
+        out.text(marker);
+        out.text(": ");
+        out.path("core::marker::PhantomData");
+        out.text("<fn() -> ");
+        if (phantoms.count > 1) {
+            out.text("(");
+        }
+        for (let i: uint32 = 0; i < phantoms.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            printType(out, tree, tree.types.at(tree.types.item(phantoms, i)));
+        }
+        if (phantoms.count > 1) {
+            out.text(")");
+        }
+        out.text(">,");
+    }
     out.depth -= 1;
     out.line();
     out.text("}");
+}
+
+function copyHeader(out: mut<Writer>, tree: Tree, row: Struct, traitName: string, requirement: string): void {
+    out.line();
+    out.line();
+    out.text("impl");
+    out.text(typeParameters(tree, row.parameters, "", true));
+    out.text(" ");
+    out.path(traitName);
+    out.text(" for ");
+    out.text(row.name);
+    out.text(typeParameters(tree, row.parameters, "", false));
+    const all = row.parameters;
+    const absent = row.phantoms;
+    if (all !== null && absent !== null && absent.count < all.count) {
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            out.text(i === 0 ? " where " : ", ");
+            printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+            out.text(": ");
+            out.path(requirement);
+        }
+    }
+    out.text(" {");
+}
+
+function method(out: mut<Writer>, first: string, body: string): void {
+    out.depth += 1;
+    out.line();
+    out.text(first);
+    out.depth += 1;
+    out.line();
+    out.text(body);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
+function markedCopies(out: mut<Writer>, tree: Tree, row: Struct): void {
+    const marker = row.marker;
+    if (marker === null) {
+        return;
+    }
+    const bits = row.form.copies.bits;
+    if (bits) {
+        copyHeader(out, tree, row, "Copy", "Copy");
+        out.text("}");
+    }
+    copyHeader(out, tree, row, "Clone", bits ? "Copy" : "Clone");
+    if (bits) {
+        method(out, "fn clone(&self) -> Self {", "*self");
+    } else {
+        out.depth += 1;
+        out.line();
+        out.text("fn clone(&self) -> Self {");
+        out.depth += 1;
+        out.line();
+        out.text("Self {");
+        out.depth += 1;
+        for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+            const field = fieldWord(tree, row, i);
+            out.line();
+            out.text(field);
+            out.text(": Clone::clone(&self.");
+            out.text(field);
+            out.text("),");
+        }
+        out.line();
+        out.text(marker);
+        out.text(": ");
+        out.path("core::marker::PhantomData");
+        out.text(",");
+        for (let i: uint32 = 0; i < 3; i += 1) {
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        }
+        return;
+    }
+    if (row.fields.count !== 1) {
+        return;
+    }
+    const value = tree.types.at(tree.types.item(row.fields, 0));
+    if (!indexWord(value.name)) {
+        return;
+    }
+    const word = fieldWord(tree, row, 0);
+    const field = concat("self.", word);
+    copyHeader(out, tree, row, "PartialEq", "PartialEq");
+    method(out, "fn eq(&self, other: &Self) -> bool {", concat(field, concat(" == other.", word)));
+    copyHeader(out, tree, row, "Eq", "Eq");
+    out.text("}");
+    copyHeader(out, tree, row, "core::hash::Hash", "core::hash::Hash");
+    method(
+        out,
+        "fn hash<State: core::hash::Hasher>(&self, state: &mut State) {",
+        concat("core::hash::Hash::hash(&", concat(field, ", state)")),
+    );
+    copyHeader(out, tree, row, "core::fmt::Debug", "core::fmt::Debug");
+    const label = concat('f.debug_struct("', concat(row.name, '")'));
+    const part = concat('.field("', concat(word, '", &'));
+    method(
+        out,
+        "fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {",
+        concat(label, concat(part, concat(field, ").finish()"))),
+    );
+}
+
+function indexWord(name: string): boolean {
+    return (
+        name === "u8" ||
+        name === "u16" ||
+        name === "u32" ||
+        name === "u64" ||
+        name === "u128" ||
+        name === "usize" ||
+        name === "i8" ||
+        name === "i16" ||
+        name === "i32" ||
+        name === "i64" ||
+        name === "i128" ||
+        name === "isize"
+    );
 }
 
 function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {

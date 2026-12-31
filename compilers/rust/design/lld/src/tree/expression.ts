@@ -2,6 +2,7 @@
  * Owns: Closed Rust expression rows of one tree.
  * Store each explicit type argument at its particular invocation.
  * Invoke records whether its declared result is unit before the failure wrapper.
+ * A struct initializer carries its marker field name. A qualified call carries owner arguments independently of function arguments.
  * Excludes: Source semantics and printing.
  */
 
@@ -70,6 +71,7 @@ export class Negated implements ImplicitlyCopyable {
 export class Invoke implements ImplicitlyCopyable {
     unit: boolean;
     actuals: Run<Type> | null;
+    ownerActuals: Run<Type> | null;
     readonly item: RoutineName;
     readonly fails: boolean;
     readonly inputs: Run<Expression>;
@@ -221,7 +223,8 @@ export class ObjectValue implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Initializer>;
     readonly identity: boolean;
-    constructor(name: string, fields: Run<Initializer>, identity: boolean) {
+    readonly marker: string | null;
+    constructor(name: string, fields: Run<Initializer>, identity: boolean, marker: string | null) {
         design();
     }
 }
