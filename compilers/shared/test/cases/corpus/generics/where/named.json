@@ -707,6 +707,29 @@
               "gives": 123
             }
           ]
+        },
+        {
+          "name": "char-dynamic",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                233
+              ],
+              "gives": "é é"
+            },
+            {
+              "call": "run",
+              "with": [
+                128512
+              ],
+              "gives": "😀 😀"
+            }
+          ]
         }
       ]
     }

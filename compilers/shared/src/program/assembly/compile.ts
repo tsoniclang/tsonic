@@ -33,6 +33,7 @@ import {
     ClassType,
     ConstructorType,
     InterfaceType,
+    Refinement,
     SelectedCall,
     Signature,
     StaticCalculation,
@@ -310,6 +311,9 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
         }
         if (is<InterfaceType>(shape)) {
             name(bindings, shape.declaration, rows);
+        }
+        if (is<Refinement>(shape)) {
+            name(bindings, shape.call.target, rows);
         }
         if (is<StaticCalculation>(shape)) {
             const call = shape.operation;
