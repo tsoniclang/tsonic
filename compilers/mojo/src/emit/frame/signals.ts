@@ -13,7 +13,15 @@ import {
     writtenSignal,
     impossibleSignal,
 } from "@program/targets/control/bodies";
-import { type Departure, type Event, Finish, type Outcome, Outcomes, Path, Impossible } from "@program/targets/control/events";
+import {
+    type Departure,
+    type Event,
+    Finish,
+    type Outcome,
+    Outcomes,
+    Path,
+    Impossible,
+} from "@program/targets/control/events";
 import { Point } from "@core/bodies/structure";
 
 // The first stop may be a finalizer. The last stop decides whether the routine must accept a raise.
