@@ -1,5 +1,5 @@
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Types } from "../../types/formation/formation.js";
 import { kindAbsence, kindNominal, kindRefined, kindUnion, kindVariable } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
@@ -35,6 +35,7 @@ import { CallableHeader, ClassHeader } from "../../signatures/types/publication.
 import type { ModuleKey } from "../../source/project.js";
 import type { Arrows } from "../../lowering/expressions/closures.js";
 import { ComputedFunction, TypeAlias } from "../../syntax/nodes/declaration.js";
+import { Identifier } from "../../syntax/nodes/production.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import { BaseSet, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
@@ -373,12 +374,15 @@ export function publishExternal(
     const declaringClass = bindings.parent(key.declaration());
     rows.nativeArguments(headers.types(), key.declaration(), key.actuals);
     const opaque = opaquePositions(headers, key, declaringClass, contract);
-    const overload = new Overload(
-        declaringClass,
-        bindings.overloadPosition(key.declaration()),
-        deviceBody,
-        move(opaque),
-    );
+    let overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration()), deviceBody, move(opaque));
+    const syntax = bindings.syntax();
+    const site = bindings.definition(key.declaration());
+    const count = headers.types().parameterCount(header.signature);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const name = syntax.child(bindings.inputNode(site, i), 0);
+        const identifier = syntax.production(name);
+        appendRow<string | null>(overload.names, is<Identifier>(identifier) ? syntax.spelling(name, identifier) : null);
+    }
     rows.externals.append(
         new External(definition(bindings, key.declaration()), move(overload), application, contract, move(rules)),
     );

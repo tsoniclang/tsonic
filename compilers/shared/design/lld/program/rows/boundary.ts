@@ -12,6 +12,7 @@ import type { InstanceId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type ImplicitlyCopyable, type owned, type uint32 } from "../../platform/core.js";
+import type { List } from "../../platform/list.js";
 import type { ExternalRules } from "../../source/external.js";
 import type { ModuleId } from "../../source/project.js";
 import type { CallSignature, Definition } from "../../core/storage/signature.js";
@@ -23,6 +24,8 @@ export class Overload {
     readonly deviceBody: InstanceId | null;
     /** [lld] One for opaque transport at each signature input including the receiver, then the result. */
     opaque: Uint32Vector;
+    /** [lld] Declared parameters only, excluding the receiver. A pattern has no single name. */
+    names: List<string | null>;
 
     constructor(
         declaringClass: DeclarationId | null,
@@ -54,6 +57,11 @@ export class External {
         signature: CallSignature,
         rules: owned<ExternalRules>,
     ) {
+        design();
+    }
+
+    /** [lld] Position in signature.inputs. Return null for the receiver or an unnamed input. A constructor has no receiver position. */
+    parameterName(position: uint32): string | null {
         design();
     }
 
