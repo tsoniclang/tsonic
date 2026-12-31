@@ -1,4 +1,5 @@
 /** [lld]
+ * The parameter preceding a local rebinding is immutable. The local takes the writes.
  * Owns: Types.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

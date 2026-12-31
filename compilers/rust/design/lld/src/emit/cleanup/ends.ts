@@ -1,4 +1,5 @@
 /** [lld]
+ * Match an ending return binding across the waiting stack. Use the matching protected statement’s finalizer for the PendingPart label.
  * Owns: Native consumption at a selected end, and duty flag updates.
  * Excludes: Inferring an end from native reachability.
  */

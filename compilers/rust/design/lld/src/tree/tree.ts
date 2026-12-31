@@ -127,6 +127,16 @@ export class Tree {
         design();
     }
 
+    /** [lld] Keep storage for a separate field used in assembly, read, update, loan or destruction. */
+    retainPart(this: mut<Tree>, id: Id<Binding>): void {
+        design();
+    }
+
+    /** [lld] Only unobserved separate constructor fields may lack storage. */
+    unusedPart(id: Id<Binding>): boolean {
+        design();
+    }
+
     observedName(id: Id<Binding>): boolean {
         design();
     }

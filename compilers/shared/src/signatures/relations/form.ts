@@ -914,48 +914,53 @@ export class Forms {
     }
 }
 
-function implementation(
-    sides: Sides,
-    method: DeclarationId,
-    name: string,
-    place: boolean,
-    forms: mut<Forms>,
-): DeclarationId | null {
-    const bindings: borrow<Bindings> = sides.bindings;
-    const key = bindings.syntax().fileOf(bindings.definition(method)).findName(name);
-    const family = key === null ? null : bindings.family(key);
-    if (family === null || family.count() !== 1) {
-        return null;
+// Header questions can reach a pair before all other signatures are available.
+export function checkPairedBody(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    id: DeclarationId,
+    body: DeclarationId,
+    reports: mut<Reports>,
+): boolean {
+    const first = headers.at(id);
+    const second = headers.at(body);
+    if (
+        is<CallableHeader>(first) &&
+        first.external !== null &&
+        is<CallableHeader>(second) &&
+        second.suspension === null &&
+        headers.hasBody(bindings, body)
+    ) {
+        let forms = new Forms(reports);
+        const rule = headers.rules(first.external).effects.device;
+        const sides = new Sides(bindings, headers);
+        const matches =
+            bindings.parent(id) !== null
+                ? rule !== null && forms.device(sides, id, body, rule.place)
+                : first.receiver === null && first.suspension === null && forms.callable(sides, id, body);
+        if (matches && forms.excluded(bindings, headers) === null) {
+            return true;
+        }
     }
-    const body = bindings.overload(family, 0);
-    return forms.device(sides, method, body, place) ? body : null;
+    const syntax = bindings.syntax();
+    reports.report(
+        Finding.plain(issueEXTERNAL02, syntax.span(bindings.nameNode(id)), syntax.span(bindings.nameNode(body))),
+    );
+    return false;
 }
 
-export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+export function checkPairedBodies(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
-        const method = bindings.declarationAt(i);
-        const header = headers.at(method);
-        if (!is<CallableHeader>(header) || header.external === null) {
-            continue;
-        }
-        const device = headers.rules(header.external).effects.device;
-        if (device === null || device.body === null) {
-            continue;
-        }
-        let forms = new Forms(reports);
-        const body = implementation(new Sides(bindings, headers), method, device.body, device.place, forms);
-        if (body !== null && forms.excluded(bindings, headers) === null) {
-            headers.bindDevice(method, body);
-        } else if (
-            !reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(bindings.nameNode(method)), null))
-        ) {
+        const id = bindings.declarationAt(i);
+        const device = bindings.parent(id) !== null;
+        const body = bindings.pairedBody(id, device);
+        if (body !== null && !checkPairedBody(bindings, headers, id, body, reports) && reports.stopped()) {
             return false;
         }
     }
-    return !reports.stopped();
+    return !reports.hasErrors();
 }
 
-// False if the project is stopped. The headers of all files are without a finding.
 export function compareForms(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     const sides = new Sides(bindings, headers);

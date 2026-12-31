@@ -177,7 +177,29 @@ At each selected completion assemble only when the receiver is absent. Take the 
 
 ### Conditional storage of named owners
 
+A projected nullable field that has its own release duty already has an
+empty Rust representation. Moving the entire field takes its Option,
+just as moving a selected arm does. Leave the enclosing owner in place.
+The selected guard alone decides whether the field must end later.
+
+An owned input replaced during the call may carry references with a
+different lifetime after replacement. Keep the signature lifetimes at
+the boundary. For such a binding, move the input once into a local with
+inferred content lifetimes, using its occupied slot when one is required.
+Do not tie otherwise unrelated input lifetimes together.
+
+Every waiting return belongs to the finalizer entered by its protected
+statement. Resolve a displaced return by its payload binding in the
+whole waiting context, including when a nested finalizer fails. The
+payload left its original local on entry to the owning finalizer.
+
 For a named owned binding with an explicit end and Storage.conditional, use an Option slot from declaration to its final end. An input arrives in its normal ABI and enters occupied storage at routine entry. A declaration starts empty and each completed whole installation fills it. At an ordinary whole read use a shared or mutable reference into the slot. At a whole move or an enabled end take its one owner. A projection keeps its enclosing storage in place. A selection of a whole store names the slot itself. Keep the authored name on both the argument and its local storage. A change to physical storage must never become a second authored write. The same rule covers mutually exclusive moves that reach different contexts of one finalizer. Storage.conditional alone grants the extra slot. Preserve the existing saved operand and pending payload conventions for temporaries.
+
+A read-only function parameter borrows the supplied value for the call.
+Do not lengthen the content lifetime to static just because the supplier
+at this call carries no loan. An earlier value of the caller's binding
+can contain a local loan. Owned or writable inputs continue to use the
+independent storage proof.
 
 ### Lifetimes of Rust fields
 

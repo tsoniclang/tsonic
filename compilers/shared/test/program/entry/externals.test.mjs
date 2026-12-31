@@ -1,6 +1,7 @@
 import { build } from "../../cases/current.mjs";
 import { projectOf, readFileOfCases } from "../../cases/read.mjs";
 import { addLaunch, freshJobTests, workerTests } from "./jobs.mjs";
+import { pairedTests } from "./externals.mjs";
 import { addExecutor } from "./executor.mjs";
 import { nativeAddressInputs, platformContracts } from "./platform-contracts.mjs";
 import assert from "node:assert/strict";
@@ -13,7 +14,6 @@ let api;
 before(async () => {
     api = await compileClient("test/program/entry/externals.tsonic.ts", { roots: ["src/index.ts"] });
 });
-
 test("a clone of a described owner calls the declared operation", async () => {
     const rows = await readFileOfCases(new URL("../../cases/corpus/", import.meta.url), "modules/classes/interfaces");
     const example = rows.find(row => row.name === "modules/classes/interfaces:copied");
@@ -117,7 +117,6 @@ test("local retirement selects the owning executor per written argument and neve
     assert.match(retirement("none", '(): void => { throw new Error("end"); }'), /can fail.*executor/);
     assert.match(retirement("owner", "move(action)", ", action: owned<once<() => void>>"), /unknown supplier/);
 });
-
 test("a mutable slice lends elements on each exit while a list can be replaced", () => {
     function writes(type, fails, input, refused = []) {
         const native = `type Bytes = Slice<uint8>;\nexport declare function inspect(s: mut<${type}>): void;`;
@@ -205,7 +204,6 @@ export function run(): int32 {
         ],
     );
 });
-
 test("a generic function gives its types to the external operations that it calls", () => {
     assert.deepEqual(
         rowsOf(
@@ -836,6 +834,7 @@ test("a no-call promise conflicts with positive result calls", () => {
     });
 });
 
+pairedTests(() => api);
 suspensionTests(compile, () => api, whole);
 jobTests(compile, () => api, whole);
 freshJobTests(compile, () => api, whole);

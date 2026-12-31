@@ -1,4 +1,5 @@
 /** [lld]
+ * Read comptimeBody and deviceBody only as whole-operation identifier sites. Refuse quoted names.
  * Owns: Statements written in source, as the same typed evidence that a platform reader gives
  * Excludes: Whether the evidence suffices
  */
@@ -11,6 +12,8 @@ import type { ParsedFile } from "../../syntax/events/file.js";
 
 export class Evidence {
     binding: uint32 | null;
+    comptimeBody: uint32 | null;
+    deviceBody: uint32 | null;
 
     constructor(file: ParsedFile, reports: mut<Reports>, item: mut<Item>) {
         design();

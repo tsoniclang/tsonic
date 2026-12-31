@@ -81,7 +81,15 @@ class Probe
             throw new Exception("lost source origin");
     }
 
-    static void Main() { Errors(); }
+    static void Main()
+    {
+        Errors();
+        var one = Text.Import(new string('x', 7));
+        var other = Text.Import(new string('x', 7));
+        if (!Text.Equal(default, Text.Literal("")) || !Text.Equal(one, one) || !Text.Equal(one, other) ||
+            Text.Equal(one, Text.Literal("xxxxxxx!")) || Text.Equal(one, Text.Literal("xxxxxxy")))
+            throw new Exception("visible text equality");
+    }
 }`;
 
 test("error retains its message and source origin", () => {

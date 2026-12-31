@@ -121,6 +121,42 @@ export function closureUses(api) {
 }
 
 export function callableStorage(api) {
+    const records = checked(api, {
+        library: true,
+        source: `
+            type Poll = () => int32;
+            type Row = { key: int32; saved: Poll };
+            type Other = { observed: Poll };
+            function stable(): int32 { return 7; }
+            function update(row: mut<Row>, next: owned<Poll>): void {
+                row.saved = move(next);
+            }
+            function inspect(f: mut<Poll>): int32 { return f(); }
+            export function run(n: int32): int32 {
+                let row: Row = { key: 1, saved: stable };
+                const other: Other = { observed: () => n };
+                update(row, stable);
+                return row.saved() + other.observed();
+            }
+            export function escape(): int32 {
+                let row: Row = { key: 2, saved: stable };
+                return inspect(row.saved);
+            }
+            export function change(next: owned<Poll>): int32 {
+                let row: Row = { key: 3, saved: stable };
+                update(row, move(next));
+                return row.saved();
+            }
+            export function outside(row: owned<Row>): int32 { return row.saved(); }
+        `,
+    });
+    const run = api.textSelection(records, "run");
+    assert.equal(api.independentMember(records, run, "saved", 1), true);
+    assert.equal(api.independentMember(records, run, "observed", 0), false);
+    for (const root of ["escape", "change", "outside"]) {
+        const selected = api.textSelection(records, root);
+        assert.equal(api.independentMember(records, selected, "saved", 1), false, root);
+    }
     for (const forward of [false, true]) {
         const through = value => (forward ? `pass<Poll>(${value})` : value);
         const source = `

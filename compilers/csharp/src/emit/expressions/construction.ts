@@ -12,6 +12,7 @@ import type { BindingRef } from "@core/bodies/structure";
 import { Reference, Syntax, type Expression } from "../../tree/expression.js";
 import { kindList } from "@types/domains/domains";
 import { Evaluate, Assign, Declare } from "../../tree/statement.js";
+import { fieldStorage } from "../types/struct.js";
 import { fieldOf } from "../values/place.js";
 import { completeAt } from "../cleanup/entries.js";
 import { enumerate } from "../values/array.js";
@@ -29,14 +30,20 @@ export function installField(
     value: uint32,
 ): void {
     const slot = frame.homes.local(receiver);
-    const targetValue = frame.add(new Reference(slot));
+    const outer = frame.type;
     const owner = frame.routine.variables[slot].type;
-    const list = source.program.types.kind(source.body.binding(receiver).type).same(kindList);
+    const type = source.body.binding(receiver).type;
+    frame.type = owner;
+    const targetValue = frame.add(new Reference(slot));
+    const list = source.program.types.kind(type).same(kindList);
     if (list && owner.listForm !== "array") {
         const append = frame.add(new Syntax(["", ".Add(", ")"], [targetValue, value]));
         frame.emit(new Evaluate(append));
     } else {
         const access = owner.inlineStorage.isEmpty() ? "" : ".Part()";
+        frame.type = owner.block
+            ? frame.routine.expressionTypes[value]
+            : fieldStorage(source.layout, type, item.position);
         const target = !owner.block
             ? fieldOf(frame, targetValue, item.position)
             : owner.inlineStorage.isEmpty() && owner.listForm.isEmpty()
@@ -44,6 +51,7 @@ export function installField(
               : frame.add(new Syntax(["", `${access}[${item.position}]`], [targetValue]));
         frame.emit(new Assign(target, value, "="));
     }
+    frame.type = outer;
     completeAt(frame, source, item.install);
 }
 

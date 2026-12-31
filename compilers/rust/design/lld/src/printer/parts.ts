@@ -1,4 +1,5 @@
 /** [lld]
+ * Discard the supplied value at its installation if no separate field will hold it. Keep all evaluation effects.
  * Owns: Binding patterns for records and sequences.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

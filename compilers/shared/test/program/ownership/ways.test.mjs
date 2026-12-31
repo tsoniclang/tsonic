@@ -708,7 +708,7 @@ function implementedDevice({
             facts: {
                 ...pure,
                 device,
-                deviceBody: method,
+                deviceBody: { reference: method },
                 devicePlace: place,
                 ...(role === null ? {} : { deviceRole: role }),
                 types: [{ takes: "any" }],

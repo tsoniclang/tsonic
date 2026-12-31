@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        44,
-        "11ca9ec8a0c8a8d96db46ae9850029074559dda454dd4dc89b3e94205b401e49",
-        "Claude, Ada and Kira, 31 December 2026, 93fff2fce2. Scan a borrowed UTF-16 suffix and compare borrowed spans in scalar order.",
+        45,
+        "dec8aa79b8ef1b71cfc69a98563c660ff8249cd5f07005af54ae15b5a7efbaf0",
+        "Lena and Noor, 31 December 2026, lena2/from-noor-006. Identical immutable ranges short-circuit comparisons.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",

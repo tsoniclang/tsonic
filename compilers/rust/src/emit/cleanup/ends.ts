@@ -1,5 +1,5 @@
 import { type CleanupInput, RangeCall } from "./input.js";
-import { Sequence, type StatementKind } from "@core/bodies/statements";
+import { Protected, Sequence, type StatementKind } from "@core/bodies/statements";
 import {
     type Change,
     type ItemDelivery,
@@ -30,7 +30,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type End, EndOffer, EndRange, EndValue } from "@program/targets/control/cleanup";
-import { BindingRef, samePoint } from "@core/bodies/structure";
+import { BindingRef, StatementRef, samePoint } from "@core/bodies/structure";
 import { location, ownerValue } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
@@ -163,19 +163,30 @@ function pendingValue(frame: mut<Frame>, page: Source, id: BindingRef): Expressi
         return null;
     }
     const enter = eventAt(page.body, node.enter).at(active.context);
-    const pending = rowAt(enter.context.waiting, 0).pending;
-    const held = pending.payload;
-    if (
-        !is<ReturnResult>(pending.reason) ||
-        held === null ||
-        held.position !== id.position ||
-        returningReceiver(page.body, pending)
-    ) {
-        return null;
+    for (let i: uint32 = 0; i < rowCount(enter.context.waiting); i += 1) {
+        const waiting = rowAt(enter.context.waiting, i);
+        const pending = waiting.pending;
+        const held = pending.payload;
+        if (
+            !is<ReturnResult>(pending.reason) ||
+            held === null ||
+            held.position !== id.position ||
+            returningReceiver(page.body, pending)
+        ) {
+            continue;
+        }
+        const site = waiting.protect.node;
+        if (is<StatementRef>(site)) {
+            const owner: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(site).kind;
+            if (is<Protected>(owner) && owner.finalizer !== null) {
+                frame.usesPending = true;
+                const name = frame.name(held);
+                return frame.expression(new PendingPart(owner.finalizer.position, name));
+            }
+        }
+        throw new Error("Missing finalizer for a waiting return");
     }
-    frame.usesPending = true;
-    const name = frame.name(held);
-    return frame.expression(new PendingPart(active.body.position, name));
+    return null;
 }
 
 // The end of one selected value.

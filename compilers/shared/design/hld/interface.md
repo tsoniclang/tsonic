@@ -175,6 +175,18 @@ ordinary entry functions. Check the final engine against that list before
 installing the binding. Exercise the same checking, refusal and owner
 lifetime queries through every built package root.
 
+## Implementations supplied by a native declaration
+
+Resolve an authored function reference once in the selected module graph.
+Check its open signature against the declaration, including the receiver
+and position convention for a device method. A private evaluation request
+follows the selected computation function and its dependencies with the
+same type arguments. Use the verified instance at invocation, including
+an indirect invocation. Preserve the external identity everywhere else.
+Only device implementations become implementation edges of published
+external rows. Neither interpreter nor writer searches by spelling, opens
+a displaced portable file or attempts to establish semantic equivalence.
+
 ## How to retain the answers
 
 1. [Scanner](../../src/syntax/tokens/scan.ts) records token boundaries and

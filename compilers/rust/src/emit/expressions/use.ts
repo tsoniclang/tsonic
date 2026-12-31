@@ -40,7 +40,7 @@ import { inPlace, reachPlace } from "../values/held.js";
 import { converts, readStored } from "../values/storage.js";
 import { storedView, convertUnion } from "../values/union.js";
 import { identity } from "../../layout/class.js";
-import { absence } from "../../layout/union.js";
+import { absence, nullable } from "../../layout/union.js";
 import { Cloned, Extract, Field, Global, Load, Method, ObjectValue, Optional, Payload } from "../../tree/expression.js";
 import { Hold, Evaluate } from "../../tree/statement.js";
 
@@ -245,6 +245,21 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         const selected = frame.tree.expressionAt(value);
         if (is<Payload | Extract>(selected)) {
             return takeArm(frame, page, use, value);
+        }
+        // Take the complete optional field as well as an individual arm. A later
+        // conditional release or replacement still needs the field's storage.
+        if (
+            is<Field>(selected) &&
+            used !== null &&
+            is<BindingRef>(used.root) &&
+            page.body.binding(used.root).mode.owned() &&
+            page.program.types.kind(expression.type).same(kindUnion) &&
+            nullable(page.program, expression.type) &&
+            ownerEnds(page, used)
+        ) {
+            const name = frame.name(used.root);
+            frame.tree.markWrite(name);
+            return frame.expression(new Method(value, "take"));
         }
     }
     if (

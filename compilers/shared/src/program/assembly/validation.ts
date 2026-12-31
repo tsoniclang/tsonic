@@ -863,7 +863,7 @@ export function validateProgram(program: Program): boolean {
             return false;
         }
         const device = row.rules.effects.device;
-        if ((device !== null && device.body !== null) !== (row.deviceBody !== null)) {
+        if ((device !== null && device.implemented) !== (row.deviceBody !== null)) {
             return false;
         }
         if (row.deviceBody !== null && row.deviceBody.position >= rows.instances.count()) {

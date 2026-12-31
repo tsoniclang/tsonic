@@ -188,9 +188,9 @@ export class Execution {
             const input = new Evaluation(
                 this.rows,
                 headers.types(),
-                this.requests.requireRoot(parent.position),
-                parent.position >= this.requests.count(),
+                this.requests.evaluationRoot(parent.position),
                 this.results.ready,
+                this.calls,
             );
             const id = parent.machine.keepTrail(input);
             const path = parent.machine.trail(id);
@@ -455,9 +455,9 @@ export class Execution {
         const input = new Evaluation(
             this.rows,
             headers.types(),
-            this.requests.requireRoot(position),
-            position >= this.requests.count(),
+            this.requests.evaluationRoot(position),
             this.results.ready,
+            this.calls,
         );
         const result = run(active.machine, input, evaluations.account);
         if (is<NeededInstance>(result)) {

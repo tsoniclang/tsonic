@@ -995,6 +995,12 @@ compiler reflection. A reachable prohibited effect fails; no executing
 arbitrary implementation-language functions. Ordinary nonexecuted branches
 must still type-check. No compile-time branch that removes ill-typed syntax.
 
+When evaluation reaches a call through its declaration or a function value,
+use its checked [comptimeBody](BOUNDARIES.md#paired-bodies) if present.
+This also applies inside a condition in `where`. Steps, allocations, failure
+and cleanup in the body count exactly as for an ordinary function. A native
+call without such a body or a language-defined evaluation rule is prohibited.
+
 Only finite, fully initialized, immutable-by-value data may cross back:
 scalars, strings, absence, fixed arrays, lists, records, regular expressions,
 closed alternatives and recursively materializable value classes without

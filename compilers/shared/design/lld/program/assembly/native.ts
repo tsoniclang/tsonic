@@ -1,4 +1,5 @@
 /** [lld]
+ * Resolve each body in the selected source scope. Require one ordinary function with a body.
  * Owns: The native statements of the source as contracts
  * A native binding supplies the identity and shape. Device facts accompany the
  * authored contract and undergo the same type and operation checks as on an

@@ -1,5 +1,19 @@
 # C# platform operations
 
+## Text units
+
+In `src/text.ts`, pair each native text declaration with a private
+ordinary function for mandatory evaluation. Count UTF-16 code units.
+Walk scalars in the private functions. At runtime check the endpoints
+without scanning the prefix. Follow the [text boundary contract](../../../../docs/language/BOUNDARIES.md#text-operations-during-evaluation)
+for valid ranges, absence and both fault texts.
+
+Check both endpoints before taking a span and check the scalar before
+constructing a Rune. Preserve the fault text across the exception boundary.
+Pair byte counting, scalar comparison and single-unit search as well.
+Compare by scalar value. Search for one non-surrogate unit at or after
+the starting offset. Return null for a longer or empty needle or a miss.
+
 ## 1. Admission
 
 Start with no suppliers, private host bindings or platform cases. Keep the
