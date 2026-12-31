@@ -52,7 +52,7 @@ export function completedValue(frame: mut<Frame>, source: Source, point: Point |
     design();
 }
 
-/** [lld] Materialize a tested operand before its distinct handoff. The observation and the decision already own coincident points. A type test can have an acquisition even when its input has no decision. */
+/** [lld] Materialize a tested operand or traversal source before its distinct handoff. The observation and the decision already own coincident points. A type test can have an acquisition even when its input has no decision. */
 export function testInput(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();
 }

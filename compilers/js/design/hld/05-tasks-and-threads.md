@@ -137,6 +137,11 @@ Use `for (const x of numbers(n))` when the supplied request, delivery and early 
 
 ## 8. Async sequences
 
+Evaluate the collection once and complete its source handoff before
+opening an iterator or requesting an item. A temporary receiver can end
+at that handoff. Preserve the produced collection across this cleanup.
+No request can run when the handoff fails.
+
 For a waiting producer traversal use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Traversal source for the iterator. Expand the request as in part 4 when a rejected next must select outer work before the body can run. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
 
 The last failure wins, as in every release: if the body and the close both fail, the loop fails with the close error, given by `Traversal.close.failed`. JavaScript's own `for await` keeps the body error instead. So write it only when the body and the close cannot both fail. An awaited rejection counts as a failure on both sides. Example:
