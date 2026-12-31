@@ -1,3 +1,4 @@
+import type { DeclarationSite } from "./homes.js";
 import type { CountedLoop } from "../selection/counting.js";
 import { Suggestion } from "../selection/suggestions.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -504,29 +505,8 @@ export class Storage {
     }
 }
 
-export class DeclarationSite implements ImplicitlyCopyable {
-    readonly site: SourceSite;
-    readonly declaration: StatementRef | null;
-    readonly name: string | Suggestion;
-    readonly scope: ScopeRef;
-    readonly supplier: DeviceSupplier | null;
-
-    constructor(
-        site: SourceSite,
-        declaration: StatementRef | null,
-        name: string | Suggestion,
-        scope: ScopeRef,
-        supplier: DeviceSupplier | null,
-    ) {
-        this.supplier = supplier;
-        this.site = site;
-        this.declaration = declaration;
-        this.name = name;
-        this.scope = scope;
-    }
-}
-
 export class Binding {
+    readonly lendInitial: boolean;
     readonly suggestion: string;
     readonly firstSuffix: uint32;
     readonly names: Suggestion;
@@ -541,6 +521,7 @@ export class Binding {
     readonly supplier: DeviceSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
+        this.lendInitial = source.lendInitial;
         this.site = source.site;
         this.declaration = source.declaration;
         this.supplier = source.supplier;

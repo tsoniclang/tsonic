@@ -69,6 +69,21 @@ Each reached instance has its own closed body. A writer emits each instance sepa
 
 At a call, `Invocation.suppliers` gives one set per formal input. Preserve the selected invocation and the executor needs of both calling and ending each supplier. An empty set proves absence. Null leaves the answer unresolved. `Invocation.retainsTask` says whether to root a pending task at its producer. A direct await needs no independent root. Saving the task across a different await does.
 
+A local declaration can keep a read of its initializer instead of making an
+implicit copy only when `Binding.lendInitial` permits it. This describes the
+declaration, independently of how the function received its inputs. It does
+not permit a move or change any later access. The writer may always keep
+the selected copy.
+
+Shared proves this for a constant text binding initialized from a read input
+or a path of ordinary value fields on it. The input remains available and
+unchanged throughout the binding. Check all dependent uses on every exit.
+A text join observes its parts. An owned delivery, an explicit copy at
+initialization, access by identity, a change, capture, escape, suspension,
+a required move or an uncertain source prevents the loan. Choose transfers
+only after this proof. No final read may transfer a borrowed local. No reference
+object, indexed path or second indirection supplies this proof.
+
 A callable may borrow at one storage position and be independent of local backing at another position of the same type. `Selection.independentInput` and `independentField` certify the value on entry to one host formal or installed in one frozen owned class field or one owned field of a closed record. Include every supplier of that position in the selected program. A named function, an owned environment without loans and the driver’s own retained callbacks can establish independence. The installer’s immediate registration callback has no such guarantee. A nullable arm with no callback contributes no loan. Ordinary outside callers, writable aliases, unresolved paths and mixed borrowed and independent suppliers cannot establish independence. Use the existing callable flow and loan place identities. For a record, consider all installations at that field of the same closed type, including writes through a loan of the enclosing record. A writable loan of the field itself can install an unobserved value and prevents certification. Empty storage with no possible source cannot introduce a loan. A writer may instantiate a lifetime as permanent only with positive evidence. Preserve bounded storage otherwise. This changes no source admission rule, grants no new permission to call or keep a value, and refuses no previously valid program.
 
 For a frozen field, distinguish supply of its owner from transport of an existing owner.

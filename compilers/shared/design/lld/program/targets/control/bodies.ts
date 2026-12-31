@@ -3,6 +3,7 @@
  * Excludes: Operation ids, a second call graph or target-specific control recovery
  */
 
+import type { DeclarationSite } from "./homes.js";
 import type { CountedLoop } from "../selection/counting.js";
 import type { Suggestion } from "../selection/suggestions.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -692,31 +693,10 @@ export class Storage {
     }
 }
 
-/** [lld] Source identity and lexical home of this binding. */
-export class DeclarationSite implements ImplicitlyCopyable {
-    /** [lld] Supply `Binding.site` at construction. */
-    readonly site: SourceSite;
-    /** [lld] Supply `Binding.declaration` at construction. */
-    readonly declaration: StatementRef | null;
-    /** [lld] Supply the source name or the suggestion for unnamed storage. */
-    readonly name: string | Suggestion;
-    /** [lld] Supply `Binding.scope` at construction. */
-    readonly scope: ScopeRef;
-    /** [lld] Supply the fixed device binding before any call is visited. */
-    readonly supplier: DeviceSupplier | null;
-    constructor(
-        site: SourceSite,
-        declaration: StatementRef | null,
-        name: string | Suggestion,
-        scope: ScopeRef,
-        supplier: DeviceSupplier | null,
-    ) {
-        design();
-    }
-}
-
 /** [lld] A named or generated value shared by its uses. */
 export class Binding {
+    /** [lld] Permit a read loan at this declaration in place of the implicit initializer copy. */
+    readonly lendInitial: boolean;
     /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
     readonly suggestion: string;
     /** [lld] Start numbering only when names actually conflict. */

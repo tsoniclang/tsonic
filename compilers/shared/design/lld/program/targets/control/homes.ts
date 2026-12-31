@@ -1,4 +1,9 @@
 /** [lld]
+ * For a local with one implicit text copy from a read input, follow the
+ * verified demand through temporary reads. Retain the source only for
+ * ordinary fields of value types and observing consumers, including text
+ * joins. Reject unstable paths and all moves, storage or lifetime changes.
+ * Publish permission at the declaration only. This is not an input fact.
  * Owns: Binding homes, slot state, traversal counters and cleanup storage for one selected body.
  * Compute requirements from verified operations, supports, releases and frames once.
  * Distinguish proof slots from actual producers. Preserve the slot identities used by cleanup.
@@ -9,19 +14,46 @@ import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { Support } from "../../../core/bodies/release.js";
+import type { DeviceSupplier } from "../selection/demand.js";
+import type { Suggestion } from "../selection/suggestions.js";
 import type { Transfers } from "../selection/transfers.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { Verified, Use } from "../../../core/bodies/verified.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId } from "../../../core/operations/operation.js";
-import type { BindingRef, BodyStamp, ScopeRef } from "../../../core/bodies/structure.js";
-import type { Program } from "../../rows/program.js";
+import type { BindingRef, BodyStamp, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import type { Program, SourceSite } from "../../rows/program.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
-import type { borrow, mut, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Facts } from "../selection/facts.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Initializations } from "./exits.js";
+
+/** [lld] Source identity and lexical home of this binding. */
+export class DeclarationSite implements ImplicitlyCopyable {
+    /** [lld] Carry the checked lending permission into the binding. */
+    lendInitial: boolean;
+    /** [lld] Supply `Binding.site` at construction. */
+    readonly site: SourceSite;
+    /** [lld] Supply `Binding.declaration` at construction. */
+    readonly declaration: StatementRef | null;
+    /** [lld] Supply the source name or the suggestion for unnamed storage. */
+    readonly name: string | Suggestion;
+    /** [lld] Supply `Binding.scope` at construction. */
+    readonly scope: ScopeRef;
+    /** [lld] Supply the fixed device binding before any call is visited. */
+    readonly supplier: DeviceSupplier | null;
+    constructor(
+        site: SourceSite,
+        declaration: StatementRef | null,
+        name: string | Suggestion,
+        scope: ScopeRef,
+        supplier: DeviceSupplier | null,
+    ) {
+        design();
+    }
+}
 
 /** [lld]
  * One row per verified slot. Combine selected loan writes with captures,
@@ -67,6 +99,8 @@ export class SlotState {
      * whole replacement.
      */
     readOnlyInput: boolean;
+    /** [lld] Stable input of a candidate constant observation. Null after any incompatible demand. */
+    initialLoan: SlotId | null;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -93,6 +127,8 @@ export class SlotState {
 
 /** [lld] Preserve the order of structure bindings followed by proof-only slots. */
 export class Homes {
+    /** [lld] Slots proven eligible for declaration loans before choosing any implicit transfers. */
+    readonly lent: Uint32Vector | null;
     /** [lld] Proof slot of each non-synthetic binding. */
     readonly slots: Uint32Vector;
     /** [lld] One-based scope reference for each proof scope. */
@@ -128,7 +164,6 @@ export class Homes {
         design();
     }
 
-    /** [lld] Read the closed facts at this slot in the indexed body. */
     /** [lld]
      * Require a unique use of each supporting slot outside repeated
      * activations, with no pending right, escape or suspended reference.
@@ -137,6 +172,12 @@ export class Homes {
         design();
     }
 
+    /** [lld] The binding may borrow its initializer. Transfer selection preserves this right. */
+    lendInitial(slot: SlotId): boolean {
+        design();
+    }
+
+    /** [lld] Read the closed facts at this slot in the indexed body. */
     state(slot: SlotId): borrow<SlotState, this> {
         design();
     }

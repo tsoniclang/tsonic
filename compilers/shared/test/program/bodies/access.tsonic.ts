@@ -184,7 +184,7 @@ class InputProof {
         if (!points.valid) {
             throw new Error("Invalid proof operand index");
         }
-        this.transfers = new Transfers(program, code, new Outline(code.body), points);
+        this.transfers = new Transfers(program, code, new Outline(code.body), points, null);
         this.points = move(points);
         this.makers = move(makers);
     }

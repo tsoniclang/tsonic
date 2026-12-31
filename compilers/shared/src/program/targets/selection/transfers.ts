@@ -541,7 +541,7 @@ export class Transfers {
     private readonly moved: Uint32Vector;
     private readonly through: Uint32Vector;
 
-    constructor(program: Program, code: Verified, outline: Outline, points: PointUses) {
+    constructor(program: Program, code: Verified, outline: Outline, points: PointUses, lent: Uint32Vector | null) {
         this.code = code;
         const allOperations = code.body.operationCount();
         let moved = zeros(allOperations);
@@ -577,7 +577,11 @@ export class Transfers {
                 }
                 const place = code.body.place(op.place);
                 const root = place.root;
-                if (!is<Id<Slot>>(root) || !independent(program, code, place)) {
+                if (
+                    !is<Id<Slot>>(root) ||
+                    (lent !== null && lent.at(root.position) !== 0) ||
+                    !independent(program, code, place)
+                ) {
                     continue;
                 }
                 const old = heads.at(root.position);

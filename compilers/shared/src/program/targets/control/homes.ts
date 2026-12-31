@@ -1,3 +1,5 @@
+import type { DeviceSupplier } from "../selection/demand.js";
+import type { Suggestion } from "../selection/suggestions.js";
 import type { Transfers } from "../selection/transfers.js";
 import { Initializations } from "./exits.js";
 import { Id } from "../../../base/identity/id.js";
@@ -54,7 +56,7 @@ import {
     useTake,
     type Verified,
 } from "../../../core/bodies/verified.js";
-import { ClosureBuild } from "../../../core/operations/build.js";
+import { ClosureBuild, Join } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { Compare, Compute } from "../../../core/operations/compute.js";
@@ -62,9 +64,11 @@ import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
-import { ElementStep, Place, type PlaceId } from "../../../core/storage/place.js";
+import { ElementStep, FieldStep, Place, type PlaceId, TargetStep } from "../../../core/storage/place.js";
 import {
     CaptureSlot,
+    constantSlot,
+    SlotUse,
     InputSlot,
     isLocal,
     isResult,
@@ -72,14 +76,46 @@ import {
     Slot,
     type SlotId,
 } from "../../../core/storage/slot.js";
-import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import {
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { kindBoolean, kindChar, kindString } from "../../../types/domains/domains.js";
 import { compareIdentity, compareExternal, PlainSubject } from "../../../types/domains/operators.js";
-import type { Program } from "../../rows/program.js";
+import type { Program, SourceSite } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { Outline } from "../../rows/outline.js";
 import { endedSlot, requiresSave } from "./storage.js";
+
+export class DeclarationSite implements ImplicitlyCopyable {
+    lendInitial: boolean;
+    readonly site: SourceSite;
+    readonly declaration: StatementRef | null;
+    readonly name: string | Suggestion;
+    readonly scope: ScopeRef;
+    readonly supplier: DeviceSupplier | null;
+
+    constructor(
+        site: SourceSite,
+        declaration: StatementRef | null,
+        name: string | Suggestion,
+        scope: ScopeRef,
+        supplier: DeviceSupplier | null,
+    ) {
+        this.lendInitial = false;
+        this.supplier = supplier;
+        this.site = site;
+        this.declaration = declaration;
+        this.name = name;
+        this.scope = scope;
+    }
+}
 
 // The typed tree lists every slot, including unnamed verification storage.
 // Count an actual producer, never the presence of a binding row.
@@ -288,6 +324,7 @@ export class SlotState {
     partial: boolean;
     takesWholeCapture: boolean;
     readOnlyInput: boolean;
+    initialLoan: SlotId | null;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -304,6 +341,7 @@ export class SlotState {
         this.partial = false;
         this.takesWholeCapture = false;
         this.readOnlyInput = false;
+        this.initialLoan = null;
         this.suspended = false;
         this.advance = null;
         this.escapes = false;
@@ -438,6 +476,68 @@ function detached(program: Program, code: Verified, source: SlotId, input: SlotI
     return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
 }
 
+// Only a read input outlives the whole function without an extra lifetime proof.
+// Its first step selects the referent. Further steps must stay inside that value.
+function initialSource(program: Program, code: Verified, makers: Fillers, slot: SlotId): SlotId | null {
+    const local = code.body.slot(slot);
+    const role = local.role;
+    if (
+        !is<SlotUse>(role) ||
+        !role.same(constantSlot) ||
+        !local.content.owned() ||
+        !program.types.kind(local.type).same(kindString)
+    ) {
+        return null;
+    }
+    const write = makers.only(slot);
+    if (!is<Write>(write) || write.view !== null) {
+        return null;
+    }
+    const temporary = write.value;
+    if (!is<Id<Slot>>(temporary) || !isTemporary(code.body.slot(temporary))) {
+        return null;
+    }
+    const maker = makers.source(temporary);
+    if (maker === null || !code.reached(maker)) {
+        return null;
+    }
+    const row = code.body.row(maker);
+    const copy = row.operation;
+    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy)) {
+        return null;
+    }
+    const place = code.body.place(copy.place);
+    const root = place.root;
+    if (!is<Id<Slot>>(root) || !place.type.same(local.type) || place.steps.count === 0) {
+        return null;
+    }
+    const input = code.body.slot(root);
+    if (!is<InputSlot>(input.role) || !input.content.read() || program.rows.shared(input.type)) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        const step = code.body.step(code.body.at(place.steps, i));
+        if (i === 0) {
+            if (!is<TargetStep>(step)) {
+                return null;
+            }
+        } else if (!is<FieldStep>(step) || program.rows.shared(step.type)) {
+            return null;
+        }
+    }
+    return root;
+}
+
+function joinedText(code: Verified, use: Use): boolean {
+    const site = use.site;
+    return (
+        use.action.same(useTake) &&
+        use.until.count === 0 &&
+        is<Id<OperationRow>>(site) &&
+        is<Join>(code.body.row(site).operation)
+    );
+}
+
 // One traversal of verified uses supplies both the direct consumer count
 // and the transitive demands on each slot.
 class StorageFacts {
@@ -456,6 +556,9 @@ class StorageFacts {
             state.suspended = selected.lifetimes.suspended(node);
             state.written = selected.loans.changed(node) || selected.loans.replaced(node);
             state.stable = points.valid && !state.written;
+            if (state.stable) {
+                state.initialLoan = initialSource(program, code, makers, slot);
+            }
             appendRow(states, move(state));
         }
         for (let i: uint32 = 0; i < code.body.inputs.count; i += 1) {
@@ -507,6 +610,13 @@ class StorageFacts {
                     state.demands += 1;
                     if (use.action.same(useChange) || use.access.mutable()) {
                         state.stable = false;
+                    }
+                    if (
+                        state.initialLoan !== null &&
+                        !joinedText(code, use) &&
+                        !observation(program, selected, number, makers, use)
+                    ) {
+                        state.initialLoan = null;
                     }
                     if (state.readOnlyInput && !observation(program, selected, number, makers, use)) {
                         // A transfer of an independent scalar field value does
@@ -570,6 +680,7 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
                     state.captured = true;
                 }
                 state.readOnlyInput = false;
+                state.initialLoan = null;
             }
         }
     }
@@ -617,9 +728,47 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
     }
 }
 
+// Only a real declaration can replace its implicit copy with a loan.
+// Preserve the checked copy at downstream reads rather than upgrading
+// a last observation of that loan to a move.
+function initialLoans(code: Verified, states: List<SlotState>): Uint32Vector | null {
+    const tree = code.body.structure();
+    let lent: Uint32Vector | null = null;
+    for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
+        const row = rowAt(tree.bindings, i);
+        if (row.declaration === null) {
+            continue;
+        }
+        const local = rowAt(states, row.slot.position);
+        const source = local.initialLoan;
+        if (
+            source === null ||
+            !local.stable ||
+            local.suspended ||
+            local.escapes ||
+            local.captured ||
+            local.conditional ||
+            local.partial ||
+            local.demands === 0
+        ) {
+            continue;
+        }
+        const input = rowAt(states, source.position);
+        if (!input.stable || input.suspended || input.escapes || input.captured || input.partial) {
+            continue;
+        }
+        if (lent === null) {
+            lent = zeros(rowCount(states));
+        }
+        lent.replace(row.slot.position, 1);
+    }
+    return move(lent);
+}
+
 // Bind the checked slots once. Some homes belong to the verifier and
 // have no source declaration. Keep these after the source bindings.
 export class Homes {
+    readonly lent: Uint32Vector | null;
     readonly slots: Uint32Vector;
     readonly scopes: Uint32Vector;
     readonly initial: Initializations;
@@ -717,6 +866,7 @@ export class Homes {
             }
         }
         supplies(code, storage.counts, storage.states, marks);
+        this.lent = initialLoans(code, storage.states);
         this.slots = move(slots);
         this.positions = move(positions);
         this.scopes = move(scopes);
@@ -793,6 +943,10 @@ export class Homes {
 
     consumers(): borrow<Uint32Vector, this> {
         return this.storage.counts;
+    }
+
+    lendInitial(slot: SlotId): boolean {
+        return this.lent !== null && this.lent.at(slot.position) !== 0;
     }
 
     state(slot: SlotId): borrow<SlotState, this> {

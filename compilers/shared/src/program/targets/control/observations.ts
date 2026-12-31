@@ -54,22 +54,12 @@ import {
 import { InputSlot, isTemporary, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
-import { Homes } from "./homes.js";
+import { DeclarationSite, Homes } from "./homes.js";
 import { readPassing } from "../../../types/rows/type-rows.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
-import {
-    Binding,
-    DeclarationSite,
-    Device,
-    type Domain,
-    type InputHome,
-    Lifetime,
-    Occupancy,
-    Sharing,
-    Storage,
-} from "./bodies.js";
+import { Binding, Device, type Domain, type InputHome, Lifetime, Occupancy, Sharing, Storage } from "./bodies.js";
 import {
     type Access,
     type Activation,
@@ -239,7 +229,7 @@ export class Observations {
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
         let homes = new Homes(program, selected, number, points, makers);
-        const transfers = new Transfers(program, code, homes.outline, points);
+        const transfers = new Transfers(program, code, homes.outline, points, homes.lent);
         homes.transferred(transfers);
         const tree = code.body.structure();
         let modes = createList<Access>();
@@ -425,7 +415,9 @@ export class Observations {
         const source: Id<OperationRow> | BodyId = maker === null ? this.selected.bodies.identity(this.number) : maker;
         const value: string | Suggestion =
             written === null ? bindingName(this.program, this.code, this.points, slot, source) : written;
-        return new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
+        let sourceSite = new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
+        sourceSite.lendInitial = declaration !== null && this.homes.lendInitial(slot);
+        return sourceSite;
     }
 
     bindings(storage: StorageUses, kernels: KernelLinks): List<Binding> {
@@ -463,10 +455,8 @@ export class Observations {
             const role = row.role;
             const written = state.written || (row.content.owned() && storage.replaces(node));
             const mutable = row.content.mutable() || (written && (!is<SlotUse>(role) || !role.same(constantSlot)));
-            appendRow(
-                result,
-                new Binding(this.declaration(slot, i, kernels), row.type, row.content, mutable, move(required)),
-            );
+            const site = this.declaration(slot, i, kernels);
+            appendRow(result, new Binding(site, row.type, row.content, mutable, move(required)));
         }
         if (this.selected.needsExecutor(this.number) && !is<Device>(this.domain)) {
             const executor = this.selected.driver.executor;

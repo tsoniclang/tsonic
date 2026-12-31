@@ -391,3 +391,134 @@ export function run(xs: int32[], i: uint32): int32 { return get(xs[i]); }`)();
         assert.notDeepEqual(input.observe, input.handoff);
     });
 }
+
+export function declarationReads(compile, client) {
+    test("a test uses the original union even if a different use needs the subset", () => {
+        const api = client();
+        const select = compile(`
+        class A { n: int32; constructor(n: int32) { this.n = n; } }
+        class B { n: int32; constructor(n: int32) { this.n = n; } }
+        class C { n: int32; constructor(n: int32) { this.n = n; } }
+        class D { n: int32; constructor(n: int32) { this.n = n; } }
+        class Box { value: A | B | C; constructor(value: owned<A | B | C>) { this.value = move(value); } }
+        export function subset(x: A | B): boolean { return is<A>(x); }
+        export function only(x: A | B | C): boolean {
+            if (is<C>(x)) return false;
+            return is<A>(x);
+        }
+        export function deliver(x: A | B | C): boolean {
+            if (is<C>(x)) return false;
+            return subset(x);
+        }
+        export function stored(x: A | B | C, y: A | B): boolean {
+            if (is<C>(x)) return false;
+            return is<A>(x) && is<B>(y);
+        }
+        export function many(x: A | B | C | D | null): int32 {
+            if (x === null) return 0;
+            if (is<A>(x)) return x.n;
+            if (is<B>(x)) return x.n;
+            return is<C>(x) ? x.n : x.n;
+        }
+        export function field(box: Box): boolean {
+            return !is<C>(box.value) && is<A>(box.value);
+        }
+    `);
+        function subjects(body, expected = "Read") {
+            return body.expressions
+                .filter(e => api.variantExpression(e.row.kind) === "TypeTest")
+                .map(test => {
+                    const input = body.expression(test.value.value);
+                    assert.equal(api.variantExpression(input.row.kind), expected);
+                    return input.row.type.position;
+                });
+        }
+        function layouts(body) {
+            return body.sample.selection.facts.demand
+                .filter(d => d.reason === "Type")
+                .map(d => d.subject.value.position);
+        }
+        const [subset] = subjects(select("subset"));
+        assert.ok(Number.isInteger(subset));
+        const only = select("only");
+        const [whole, after] = subjects(only);
+        assert.notEqual(whole, subset);
+        assert.equal(after, whole);
+        assert.ok(layouts(only).includes(whole));
+        assert.ok(!layouts(only).includes(subset));
+        const deliver = select("deliver");
+        assert.ok(layouts(deliver).includes(subset));
+        assert.ok(deliver.expressions.some(e => e.row.type.position === subset));
+        const stored = select("stored");
+        assert.deepEqual(subjects(stored), [whole, whole, subset]);
+        assert.equal(layouts(stored).filter(t => t === subset).length, 1);
+        const many = select("many");
+        const tests = subjects(many);
+        // The null guard is a type test as well as the three named cases.
+        assert.equal(tests.length, 4);
+        assert.equal(new Set(tests).size, 1);
+        assert.ok(!layouts(many).includes(whole));
+        assert.deepEqual(subjects(select("field"), "Projection"), [whole, whole]);
+    });
+
+    test("only read uses of a stable input permit a local text loan", () => {
+        const api = client();
+        const select = compile(`
+            class Request {
+                value: string;
+                constructor(value: string) { this.value = value; }
+            }
+            function same(s: string): boolean { return s === "ok"; }
+            export function repeated(request: Request, b: boolean): boolean {
+                const wrapper = request.value;
+                if (b) return same(wrapper);
+                return wrapper === "no";
+            }
+            export function joined(request: Request): string {
+                const wrapper = request.value;
+                return "found " + wrapper;
+            }
+            export function direct(name: string): boolean {
+                const wrapper = name;
+                return wrapper === "none";
+            }
+            export function sent(request: Request, yes: boolean): string {
+                const wrapper = request.value;
+                if (yes) return wrapper;
+                return "empty";
+            }
+            export function changed(request: mut<Request>): boolean {
+                const wrapper = request.value;
+                request.value = "after";
+                return wrapper === "before";
+            }
+            export function reassigned(request: Request): boolean {
+                let wrapper = request.value;
+                wrapper = "after";
+                return wrapper === "before";
+            }
+            export function captured(request: Request): boolean {
+                const wrapper = request.value;
+                const check = (): boolean => wrapper === "test";
+                return check();
+            }
+            export function constant(): boolean {
+                const wrapper = "ok";
+                return wrapper === "test";
+            }
+        `);
+        for (const name of ["repeated", "joined", "direct", "sent", "changed", "reassigned", "captured", "constant"]) {
+            const body = select(name);
+            const declaration = body.named("declare")[0].value;
+            const local = api.bindingAt(body.sample, declaration.binding);
+            assert.equal(local.name, "wrapper");
+            const loan = ["repeated", "joined", "direct"].includes(name);
+            assert.equal(local.lendInitial, loan, name);
+            assert.equal(local.storage.readOnlyInput, false, name);
+            if (loan) {
+                assert.equal(api.variantAccess(declaration.initial.access), "CopyValue", name);
+                assert.ok(declaration.initial.place);
+            }
+        }
+    });
+}

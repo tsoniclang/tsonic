@@ -3,6 +3,7 @@
  * Excludes: Changing the checked instructions or selecting native storage.
  */
 import { design } from "../../../design.js";
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
@@ -33,10 +34,11 @@ import type { Program } from "../../rows/program.js";
  * A plain end imposes no read. A read supplied by a stable loan keeps its
  * source through handoff. Never transfer a place used by such an observation.
  * Compute once for the body and use the same decisions for access and homes.
+ * Preserve a proven declaration loan. Its reads may lend or copy, never move.
  */
 export class Transfers {
     readonly code: borrow<Verified, code>;
-    constructor(program: Program, code: Verified, outline: Outline, points: PointUses) {
+    constructor(program: Program, code: Verified, outline: Outline, points: PointUses, lent: Uint32Vector | null) {
         design();
     }
 
