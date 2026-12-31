@@ -307,15 +307,15 @@ test("an entry with unknown callers and a forwarded loan keep the view", () => {
     const { body } = example(`
 function inspect(x:int32|string):boolean {return is<int32>(x);}
 export function read(x:int32|string):boolean {return inspect(x);}`);
-    assert.match(body, /fn read\(x: \w+Loan</);
-    assert.match(body, /fn inspect\(x: \w+Loan</);
+    assert.match(body, /fn read\(x: \w+Loan\)/);
+    assert.match(body, /fn inspect\(x: \w+Loan\)/);
 });
 
 test("a copied text arm stays lent when forming a complete enum would add a clone", () => {
     const { body, project } = example(`
 function check(x:int32|string):boolean {return is<string>(x);}
 export function run(x:string):boolean {return check(x);}`);
-    assert.match(body, /fn check\(x: \w+Loan</);
+    assert.match(body, /fn check\(x: \w+Loan\)/);
     assert.doesNotMatch(body, /Clone::clone|\.clone\(\)/);
     checkClient(project, 'assert!(library::run(&Text::from("s")));');
 });
@@ -469,4 +469,99 @@ export function run():int32{
     assert.match(body, /let item = &items\[index\];/);
     assert.doesNotMatch(body, /\w+Loan\b/);
     checkClient(project, "assert_eq!(library::run(),13);");
+});
+
+test("an input can hide lifetimes while a loan survives a write to its sibling's backing", () => {
+    const { project, diagnostic } = emit(`
+class Pair {
+    left: borrow<string,a>;
+    right: borrow<string,b>;
+    constructor(a:string,b:string){this.left=a;this.right=b;}
+}
+function equal(pair:Pair):boolean{return pair.left===pair.right;}
+export function run(a:string):string{
+    let b="other";
+    const pair=new Pair(a,b);
+    if(equal(pair))return "equal";
+    const first:borrow<string> = pair.left;
+    b="new";
+    return first;
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /struct Pair<'a, 'b>/);
+    assert.match(code, /fn equal\(pair: &Pair\)/);
+    assert.match(code, /fn new<'a, 'b>\([^)]*\) -> Pair<'a, 'b>/);
+    checkClient(project, 'assert_eq!(library::run(&Text::from("left")).as_str(),"left");');
+});
+
+test("an exclusive outer reference preserves the lifetime of the loan behind it", () => {
+    const { project, diagnostic } = emit(`
+class View {
+    text:borrow<string,s>;
+    constructor(s:string){this.text=s;}
+}
+class Handle {
+    view:mut<View,v>;
+    constructor(v:mut<View>){this.view=v;}
+}
+function same(handle:mut<Handle>,word:string):boolean{return handle.view.text===word;}
+export function run(text:string):boolean{
+    let v=new View(text);
+    let handle=new Handle(v);
+    return same(handle,text) && v.text===text;
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /struct Handle<'a, 'b>/);
+    assert.match(code, /view: &'a mut View<'b>/);
+    assert.match(code, /fn same\(handle: &mut Handle, word: &Text\)/);
+    checkClient(project, 'assert!(library::run(&Text::from("x")));');
+});
+
+test("recursive loans keep their declared lifetime through an inferred parameter", () => {
+    const { project, diagnostic } = emit(`
+class Node {
+    n:int32;
+    up:mut<Node[],up>;
+    constructor(n:int32,up:mut<Node[]>){this.n=n;this.up=up;}
+}
+function read(head:mut<Node>):int32{
+    const prior:borrow<Node> = head.up[0].up[0];
+    head.n=1;
+    return prior.n;
+}
+export function run(n:int32):int32{
+    let start:Node[]=[];
+    let first:Node[]=[new Node(n,start)];
+    let second:Node[]=[new Node(2,first)];
+    let head=new Node(3,second);
+    return read(head);
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /fn read\(head: &mut Node\)/);
+    assert.match(code, /struct Node<'a>/);
+    checkClient(project, "assert_eq!(library::run(6)?,6);");
+});
+
+test("a generic reader can borrow the payload of a trait object provider", () => {
+    const { project, diagnostic } = emit(`
+interface Read { get():borrow<string,this>; }
+class Word implements Read {
+    readonly text:borrow<string,s>;
+    constructor(s:string){this.text=s;}
+    get():borrow<string,this>{return this.text;}
+}
+function first<T>(xs:T[]):borrow<T,xs>{return xs[0];}
+function equal(row:Read,text:string):boolean{return row.get()===text;}
+export function run(text:string):boolean{
+    const words:Word[]=[new Word(text)];
+    return equal(first(words),text);
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(f => f.text).join("\n");
+    assert.match(code, /dyn Read/);
+    assert.doesNotMatch(code, /words: (?:&)?Vec<Word<'_>>/);
+    checkClient(project, 'assert!(library::run(&Text::from("word"))?);');
 });

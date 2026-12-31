@@ -1,4 +1,5 @@
 /** [lld]
+ * Keep the complete public type, including anonymous lifetimes, in manifest metadata for variant consumers.
  * Reserve all source fields per record before selecting any escaped spelling.
  * Owns: One output using a single selection and its published program.
  * Propagate the thread implementation module boundary to its parent while retaining safe sibling modules.

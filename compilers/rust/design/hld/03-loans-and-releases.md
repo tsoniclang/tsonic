@@ -82,7 +82,7 @@ A result that is a reference names its content apart from its address if it is e
 
 In an input or local type, omit a whole list of inferred lifetime arguments.
 Retain every position when any argument binds a name. Spell all inferred
-positions as `'_` in a result or implementation header. Keep required
+positions as `'_` in a result or implementation header. Keep the full type in the manifest, where the variant table names its owner. Keep required
 object lifetime bounds, permanent lifetimes and explicit reference
 relationships. Use short lower-case names in order of first occurrence.
 The number of distinct lifetimes follows from the required relationships,

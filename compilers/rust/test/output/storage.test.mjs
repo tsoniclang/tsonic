@@ -426,7 +426,7 @@ export function inspect(value: string | int32): boolean {
 }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /a0: Borrowed<'_, (?:Int32OrString|StringOrInt32)Loan<'_>>/);
+    assert.match(root, /a0: Borrowed<'_, (?:Int32OrString|StringOrInt32)Loan>/);
     assert.match(root, /::inspect\(a0\.transfer\(\)\)/);
 });
 
@@ -439,7 +439,7 @@ class View {
 export function inspect(values: owned<View[2]>): boolean { return values[0].text.isEmpty(); }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /a0: Borrowed<'_, \[View<'_>; 2\]>/);
+    assert.match(root, /a0: Borrowed<'_, \[View; 2\]>/);
 });
 
 test("a call with no normal successor leaves its error edge inside the handler", () => {
@@ -664,7 +664,7 @@ export function run(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /fn invoke\(k: &\s*Function_\d+<'_>\)/);
+    assert.match(text, /fn invoke\(k: &\s*Function_\d+\)/);
 });
 
 test("an owned input may be refilled with a different source lifetime", () => {
@@ -684,7 +684,7 @@ export function run(s: string, t: string): void {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /let mut a: [^;]*View<'_> = a;/);
+    assert.match(text, /let mut a: [^;]*View = a;/);
     checkClient(project, 'library::run(&Text::literal("first"), &Text::literal("second"));');
 });
 

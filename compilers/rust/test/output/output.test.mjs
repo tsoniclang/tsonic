@@ -578,7 +578,11 @@ test("a recursive optional field uses stable arm storage and iterative release",
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<Block</);
     assert.doesNotMatch(code, /unsafe impl Step|release_steps|steps\.visit/);
-    assert.match(code, /self = match self\.next \{ Some\(next\) => next\.into_inner\(\), None => break/);
+    assert.match(
+        code,
+        /impl Drop for Node [^]*?while let Some\(mut node\) = self\.next\.take\(\) \{\s*self\.next = node\.next\.take\(\);/,
+    );
+    checkClient(project, "library::empty();");
 });
 
 test("positions of two texts compare through the check of their owner", () => {
@@ -702,7 +706,7 @@ test("a named Rust enum and its loan serve nullable and required uses", () => {
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/pub enum Shape\b/g)?.length, 1);
     assert.equal(code.match(/pub enum ShapeLoan\b/g)?.length, 1);
-    assert.match(code, /Option<ShapeLoan<'_>>/);
+    assert.match(code, /Option<ShapeLoan>/);
     assert.match(code, /Shape::Square\(/);
     assert.match(code, /ShapeLoan::Square\(/);
     assert.doesNotMatch(code, /Union_\d+|Nominal_[a-f\d]{8}/);
