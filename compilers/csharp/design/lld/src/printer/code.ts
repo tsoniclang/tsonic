@@ -25,6 +25,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
 }
 
 /** [lld] Pass a projected receiver to Loan.From with the byref adapter as its projection. Other calls invoke the selected method directly. Append the selected static worker method, when present, after all written adapter arguments. */
+/** [lld] An extension call evaluates the same first argument with the selected loan conversion, then the remaining arguments. All indirect entries retain the original static signature. */
 export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
     design();
 }

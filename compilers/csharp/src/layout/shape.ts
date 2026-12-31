@@ -15,7 +15,7 @@ import { zeros } from "@base/identity/uint32-vector";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { className } from "./platform.js";
+import { className, title } from "./platform.js";
 import { Shapes, ShapeTable, separate, fits } from "./size.js";
 import {
     identity,
@@ -184,8 +184,10 @@ export function prepareShapes(
     selected: Selection,
     owners: Map<uint32, string>,
     declarations: Declarations,
+    styleNames: boolean,
 ): ShapeTable {
     let table = new ShapeTable(program, selected);
+    table.styleNames = styleNames;
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners, declarations);
@@ -225,7 +227,7 @@ export function prepareShapes(
             carriers.push(type);
             continue;
         }
-        const stem = className(selected.facts.names.plainType(aliases.get(type.position) ?? type));
+        const stem = className(title(selected.facts.names.plainType(aliases.get(type.position) ?? type), styleNames));
         if (!stems.insert(stem)) {
             repeated.insert(stem);
         }
@@ -234,13 +236,13 @@ export function prepareShapes(
     for (const type of products) {
         const chosen = aliases.get(type.position) ?? type;
         const plain = selected.facts.names.plainType(chosen);
-        const name = repeated.contains(className(plain)) ? selected.facts.names.type(chosen) : plain;
-        aggregates.push(calculate(shapes, type, productName(name, used)));
+        const name = repeated.contains(className(title(plain, styleNames))) ? selected.facts.names.type(chosen) : plain;
+        aggregates.push(calculate(shapes, type, productName(title(name, styleNames), used)));
         indices.replace(type.position, aggregates.len());
     }
     for (const type of carriers) {
         const name = carrierName(program, selected.facts.names, type);
-        aggregates.push(calculate(shapes, type, productName(name, used)));
+        aggregates.push(calculate(shapes, type, productName(title(name, styleNames), used)));
         indices.replace(type.position, aggregates.len());
         products.push(type);
     }

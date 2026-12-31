@@ -12,7 +12,7 @@ import type { ModuleKey } from "@source/project";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { internal } from "../selection/diagnostic.js";
-import { valueName } from "../layout/platform.js";
+import { valueName, title } from "../layout/platform.js";
 import { selectedResult } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
@@ -50,17 +50,18 @@ export function writeBody(
         return internal("selected return type", body.definition.site);
     }
     let routine = new Routine(number, selectedResult(result, signature.result));
+    routine.styleNames = options.styleNames;
     const name = body.definition.name;
     const identity = body.id;
     if (name !== null && !name.isEmpty()) {
-        routine.authored = valueName(name);
+        routine.authored = valueName(title(name, options.styleNames));
         if (is<Id<InstanceKey>>(identity) && rowCount(body.definition.actuals) !== 0) {
-            routine.application = valueName(selected.facts.names.instance(identity));
+            routine.application = valueName(title(selected.facts.names.instance(identity), options.styleNames));
         }
     } else if (is<Id<InstanceKey>>(identity)) {
         const suggested = selected.facts.names.instance(identity);
         if (!suggested.isEmpty()) {
-            routine.authored = valueName(suggested);
+            routine.authored = valueName(title(suggested, options.styleNames));
         }
     }
     routine.constructs = is<ConstructorBody>(body.form);

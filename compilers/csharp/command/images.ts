@@ -59,7 +59,15 @@ export function imageTargets(
     const file = projectPath(relative(folder, project));
     const owner = "$([MSBuild]::NormalizePath(\u0060$(MSBuildThisFileDirectory)" + file + "\u0060))";
     const condition = `Condition="'$(MSBuildProjectFullPath)' == '${owner}'"`;
-    let rows: string[] = ["<Project>", `  <ItemGroup ${condition}>`];
+    let rows: string[] = ["<Project>"];
+    if (sources.preserveNames) {
+        rows.push(`  <PropertyGroup ${condition}>`);
+        rows.push("    <NoWarn>$(NoWarn);CS8981</NoWarn>");
+        rows.push("  </PropertyGroup>");
+    }
+    if (images.len() !== 0 || sources.extra.len() !== 0) {
+        rows.push(`  <ItemGroup ${condition}>`);
+    }
     for (const row of images) {
         const name = row.value;
         if (!seen.insert(name)) {
@@ -73,7 +81,9 @@ export function imageTargets(
         const path = projectPath(relative(folder, source));
         rows.push(`    <Compile Include="$(MSBuildThisFileDirectory)${path}" />`);
     }
-    rows.push("  </ItemGroup>");
+    if (images.len() !== 0 || sources.extra.len() !== 0) {
+        rows.push("  </ItemGroup>");
+    }
     if (digest !== null || sources.raw.files.len() !== 0) {
         rawTarget(rows, digest, sources.raw, folder, condition);
     }

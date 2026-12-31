@@ -1,3 +1,4 @@
+import { camelCase, pascalCase } from "@base/text/name-style";
 import { numberAt, rowOf } from "@base/text/scalar-rows";
 
 // Package instance reserved by the command for assembly descriptions.
@@ -101,4 +102,31 @@ export class Declarations {
     value(key: string): boolean {
         return this.values.contains(key);
     }
+}
+
+export function title(name: string, style: boolean): string {
+    if (!style) {
+        return name;
+    }
+    const converted = pascalCase(name);
+    return converted.isEmpty() ? name : converted;
+}
+
+export function localSpelling(name: string, style: boolean): string {
+    if (!style) {
+        return valueName(name);
+    }
+    const converted = camelCase(name);
+    return valueName(converted.isEmpty() ? name : converted);
+}
+
+export function fieldSpelling(name: string, style: boolean): string {
+    if (!style) {
+        return valueName(name);
+    }
+    const converted = camelCase(name);
+    if (converted.isEmpty()) {
+        return valueName(name);
+    }
+    return valueName(converted.startsWith("_") ? converted : "_" + converted);
 }

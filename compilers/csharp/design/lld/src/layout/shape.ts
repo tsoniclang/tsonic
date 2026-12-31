@@ -39,6 +39,7 @@ export function prepareShapes(
     selected: Selection,
     owners: Map<uint32, string>,
     declarations: Declarations,
+    styleNames: boolean,
 ): ShapeTable {
     design();
 }

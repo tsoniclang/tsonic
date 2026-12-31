@@ -228,12 +228,21 @@ part 4 §8. A return in a local consumer stays a return. The C# compiler checks 
 Print explicit parentheses at equal precedence where reassociation changes evaluation. Use the active runtime import for unambiguous names, including list operations and nested type arguments. Keep explicit qualification for shadowed names. Omit the outer parentheses of a tag pattern in a condition or as an operand of `&&` or `||`. Preserve a grouped negative pattern with several alternatives. Qualify other framework names with `global::` and use assembly aliases
 for competing native names. Escape controls, quotes and nonprinting units independently for C#, XML and JSON. Fix UTF-8, LF and invariant numbers.
 
-Each generated C# source enables nullable annotations and disables nullable flow warnings locally. Keep annotations on exported signatures so C#
-callers see optional references. Tsonic verifies absence before emission.
-Reanalyzing generated decision graphs in the SDK 11.0.100 nullable walker can crash the compiler. Keep caller, provider and runtime files under their
-own nullable settings. Never change project-wide warnings for this.
+Enable nullable annotations and flow checking in the generated sources.
+Keep the caller, provider and runtime settings local to those sources.
+The only project warning exception is CS8981 for preserved lowercase
+identifiers. Leave unassigned storage, unused bindings and unreachable
+code visible to the compiler.
 
 ## 6. Names
+
+Follow the [shared output policy](../../../shared/design/hld/output.md).
+The C# role table applies before escaping and reserving a name. Use the
+shared case conversion once per authored component. A type takes priority
+over the directory and file of the same name. Use Namespace and Module
+to distinguish them. Use Value and Func for conflicting members. Emit
+caller-visible public conflicts as diagnostics with both source names.
+
 
 Keep installed aggregate layouts by TypeId for this emission. A recursive edge cannot expose an incomplete layout. Borrow field rows from the program
 during selection. The printer shares local spellings, default declarations and module constant references within one output, indexed by native variable or

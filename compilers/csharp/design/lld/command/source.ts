@@ -12,6 +12,7 @@ export function moduleKey(use: Use): string {
 export class Sources {
     inspector: string | null;
     generated: string;
+    preserveNames: boolean;
     extra: string[];
     raw: RawSources;
 

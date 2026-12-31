@@ -73,6 +73,8 @@ export class CSharp implements Target {
         let options = createOptions();
         options.nativeSources = this.references.sources.inspector !== null;
         options.test = plan.test;
+        options.styleNames = plan.styleNames;
+        this.references.sources.preserveNames = !options.styleNames;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         for (const entry of plan.entries) {
             const issue = selectName(assembly.program, options, entry.module, entry.name);
@@ -129,7 +131,11 @@ export class CSharp implements Target {
             output.text("generated/RawUsings.cs", raw.usings);
         }
         const targets =
-            raw.files.len() !== 0 || extra.len() !== 0 || options.names.images.len() !== 0 || digest !== null;
+            !options.styleNames ||
+            raw.files.len() !== 0 ||
+            extra.len() !== 0 ||
+            options.names.images.len() !== 0 ||
+            digest !== null;
         if (targets) {
             output.text(
                 "Tsonic.targets",

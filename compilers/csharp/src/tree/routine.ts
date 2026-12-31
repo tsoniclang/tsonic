@@ -65,6 +65,7 @@ export class Routine {
     execute: string;
     symbol: string | null;
     sourceModule: uint32;
+    styleNames: boolean;
     alternatives: Map<uint32, string[]>;
     notes: Notes;
     inputNotes: Map<uint32, Notes>;
@@ -165,6 +166,7 @@ export class Routine {
         this.execute = "";
         this.symbol = null;
         this.sourceModule = 0;
+        this.styleNames = true;
         this.alternatives = new Map<uint32, string[]>();
         this.notes = new Notes();
         this.inputNotes = new Map<uint32, Notes>();

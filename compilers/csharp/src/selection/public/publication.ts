@@ -1,3 +1,4 @@
+import { localSpelling } from "../../layout/platform.js";
 import type { Facts } from "@program/targets/selection/facts";
 import { Host, Task } from "@program/targets/control/bodies";
 import { replace } from "lang:storage";
@@ -124,7 +125,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
     }
     let row = new Publication(root, entry.name, owner, entry.instance.position, result);
     const leaf = owner.split(".");
-    const native = memberName(entry.name);
+    const native = memberName(entry.name, names.style);
     row.native = native === leaf[leaf.len() - 1].split("@").join("") ? native + "Func" : native;
     if (read && result.handleId !== null) {
         return forms.error(
@@ -157,7 +158,7 @@ function publication(shapes: Shapes, entry: Entry, names: Names, ownership: Type
         const input = program.input(program.at(sig.inputs, i));
         const formal = rowAt(body.signature.parameters, i);
         const label = body.binding(formal).name;
-        row.parameters.push(label === null ? `Encoded_Arg${i}` : memberName(label));
+        row.parameters.push(label === null ? `Encoded_Arg${i}` : localSpelling(label, names.style).split("@").join(""));
         forms.path = `${module} ${entry.name} parameter ` + (label ?? `${i + 1}`);
         const slice = program.types.kind(input.type).same(kindSlice);
         let field = slice
@@ -210,7 +211,7 @@ export function publications(shapes: Shapes, entries: List<Entry>, space: string
     if (rowCount(entries) === 0) {
         return [];
     }
-    let names = new Names(shapes.selected.facts.names, space);
+    let names = new Names(shapes.selected.facts.names, space, shapes.table.styleNames);
     const ownership: borrow<TypeContents> = shapes.selected.facts.contents;
     let first = selected(shapes, entries, names, ownership);
     if (is<Refusal>(first)) {
@@ -557,7 +558,7 @@ class Forms {
             if (part.exportOnly) {
                 slotCopy.exportOnly = true;
             }
-            let name = memberName(field.name);
+            let name = memberName(field.name, this.names.style);
             if (name === description.name) {
                 name += "Value";
             }

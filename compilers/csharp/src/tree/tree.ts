@@ -126,7 +126,7 @@ export class SourceFiles {
     readonly files: Map<uint32, string>;
     spaces: Map<uint32, string>;
     products: Map<string, string>;
-    readonly owners: Map<uint32, string>;
+    owners: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
     constructor(
         files: owned<Map<uint32, string>>,

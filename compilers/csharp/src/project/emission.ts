@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
-import { className } from "../layout/platform.js";
+import { className, title } from "../layout/platform.js";
 import { reserveRuntime } from "../tree/names.js";
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
@@ -102,7 +102,13 @@ function refused(diagnostic: Refusal): CSharpEmission {
 
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     const selected: borrow<Selection> = selection.selected;
-    const table = prepareShapes(program, selected, options.names.owners, options.names.declarations);
+    const table = prepareShapes(
+        program,
+        selected,
+        options.names.owners,
+        options.names.declarations,
+        options.styleNames,
+    );
     const shapes = new Shapes(program, table, selected, options.names.owners, options.names.declarations);
     const links = selectLinks(shapes, options.names);
     if (is<Refusal>(links)) {
@@ -112,7 +118,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (wordIssue !== null) {
         return refused(wordIssue);
     }
-    const space = packageSpace(options.identity);
+    const space = packageSpace(options.identity, options.styleNames);
     let exports: Publication[] | Refusal =
         selection.main === null && !options.internalOnly ? publications(shapes, selected.facts.entries, space) : [];
     if (is<Refusal>(exports)) {
@@ -164,23 +170,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     let used = replace(layout.requests.runtime, new Runtime());
     used.bounded = options.nativeSources || selected.facts.driver.host !== null;
-    if (used.boundary) {
-        used.text = true;
-    }
-    if (selection.main !== null && selected.facts.failures.body(selection.main)) {
-        used.faults = true;
-    }
-    if (layout.widths.contains(0)) {
-        used.collections = true;
-    }
-    publicRuntime(exports, used);
-    if (selection.main === null && used.text) {
-        used.boundary = true;
-    }
-    if (handles) {
-        used.records = true;
-        used.objects = true;
-    }
+    includeSupport(used, selection, exports, layout.widths.contains(0), handles);
     let project = new CSharpProject(runtimeFiles(used), move(links));
     if (handles) {
         addHandles(project, exports);
@@ -188,21 +178,20 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.text || used.collections) {
         project.files.push(messages());
     }
-    const modules = sourceFiles(tree, types, selected.facts.names, exports.len() === 0 ? "" : space);
+    const modules = sourceFiles(
+        tree,
+        types,
+        selected.facts.names,
+        exports.len() === 0 ? "" : space,
+        options.styleNames,
+    );
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
     symbols.sourceRoot = symbols.locations ? options.sourceRoot : "";
     if (layout.rawAddress) {
-        const rows = plainRows(layout, types);
+        const rows = prepareStorage(layout, tree, types);
         if (rows === null) {
             return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
-        }
-        for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
-            let row: mut<Adapter> = tree.adapters[i];
-            if (row.access === "raw" && (row.operation === "View" || row.operation === "Edit")) {
-                const count = layout.requests.retained.get(row.id);
-                row.retainedRange = count !== null && count !== 0;
-            }
         }
         storage(project, rows, tree, symbols.supportImports, used.pointerIdentity);
     }
@@ -231,6 +220,32 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     return new CSharpEmission(move(project), null);
 }
 
+function includeSupport(
+    used: mut<Runtime>,
+    selection: CSharpSelection,
+    exports: Publication[],
+    collections: boolean,
+    handles: boolean,
+): void {
+    if (used.boundary) {
+        used.text = true;
+    }
+    if (selection.main !== null && selection.selected.facts.failures.body(selection.main)) {
+        used.faults = true;
+    }
+    if (collections) {
+        used.collections = true;
+    }
+    publicRuntime(exports, used);
+    if (selection.main === null && used.text) {
+        used.boundary = true;
+    }
+    if (handles) {
+        used.records = true;
+        used.objects = true;
+    }
+}
+
 function writeTypes(
     project: mut<CSharpProject>,
     layout: Layout,
@@ -254,12 +269,20 @@ function writeTypes(
         }
     }
     if (layouts.len() !== 0) {
-        const header =
-            symbols.supportImports +
-            programScope(project.runtime.len() !== 0) +
-            "#pragma warning disable CS0649, CS8981\n";
+        const header = symbols.supportImports + programScope(project.runtime.len() !== 0);
         project.files.push(new CSharpFile("generated/Layouts.cs", header + layouts.join("\n")));
     }
+}
+
+function prepareStorage(layout: Layout, tree: mut<Tree>, types: Struct[]): PlainRow[] | null {
+    for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
+        let row: mut<Adapter> = tree.adapters[i];
+        if (row.access === "raw" && (row.operation === "View" || row.operation === "Edit")) {
+            const count = layout.requests.retained.get(row.id);
+            row.retainedRange = count !== null && count !== 0;
+        }
+    }
+    return plainRows(layout, types);
 }
 
 function storage(project: mut<CSharpProject>, rows: PlainRow[], tree: Tree, imports: string, compare: boolean): void {
@@ -386,7 +409,7 @@ function safePath(path: string): string {
     return parts.join("/");
 }
 
-function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string): SourceFiles {
+function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string, style: boolean): SourceFiles {
     let homes = new Map<uint32, uint32>();
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
@@ -418,16 +441,25 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
     }
     let owners = new Map<uint32, string>();
     let paths = new Set<string>();
-    let inner = "inner";
+    let inner = title("inner", style);
     for (const id of modules) {
-        const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))), paths);
+        const path = distinct(sourcePath(naming.path(new Id<ModuleKey>(id)), style), paths);
         files.set(id, path);
-        if (path.startsWith("project/inner/")) {
-            inner = "implementation";
+        if (path.startsWith("project/" + inner + "/")) {
+            inner = title("implementation", style);
         }
     }
     let result = new SourceFiles(move(files), move(owners), move(homes));
     let occupied = new Set<string>();
+    let products = new Set<string>();
+    for (const item of types) {
+        const home = result.homes.get(item.id);
+        if (home !== null) {
+            const file = result.files[home];
+            const base = file.slice(file.start(), file.findLast("/") ?? file.start());
+            products.insert(base + "/" + identifierKey(item.type.keyword));
+        }
+    }
     for (const file of result.files) {
         const parts = file.value.split("/");
         let space = "";
@@ -438,10 +470,13 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
                 space = library + "." + inner;
             }
         }
+        let base = start === 0 ? "" : "project";
         for (let i = start; i + 1 < parts.len(); i += 1) {
             const part = parts[i];
             const name = i === 0 && part.startsWith("@") ? identifierKey(part) : part;
-            const child = className(name);
+            const child = className(products.contains(base + "/" + name) ? name + "Namespace" : name);
+            base = base.isEmpty() ? part : base + "/" + part;
+            occupied.insert(space + "." + className(name));
             occupied.insert(space + "." + child);
             space = space.isEmpty() ? child : space + "." + child;
         }
@@ -469,4 +504,19 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
         result.owners.set(file.key, name);
     }
     return move(result);
+}
+
+function sourcePath(path: string, style: boolean): string {
+    let segments: string[] = [];
+    const parts = safePath(path).split("/");
+    for (let i: uint32 = 0; i < parts.len(); i += 1) {
+        const part = parts[i];
+        if (i === 0 && part === "project") {
+            segments.push(part);
+        } else {
+            const component = i === 0 ? identifierKey(part) : part;
+            segments.push(identifierKey(className(title(component, style))));
+        }
+    }
+    return segments.join("/");
 }

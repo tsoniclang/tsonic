@@ -19,6 +19,7 @@ function joinNullable(
 
 /** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
 export class ShapeTable {
+    styleNames: boolean;
     readonly addressed: Addressed;
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;

@@ -12,6 +12,7 @@ export function image(
     design();
 }
 
+/** [lld] Set CS8981 once for the owning project when retaining lowercase source names. Keep the other compiler diagnostics. */
 export function imageTargets(
     images: Map<uint32, string>,
     digest: string | null,

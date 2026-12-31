@@ -25,7 +25,7 @@ import { type Routine, Variable } from "../../tree/routine.js";
 import type { Program } from "@program/rows/program";
 import { internal } from "../../selection/diagnostic.js";
 import { distinct } from "../../tree/item.js";
-import { valueName } from "../../layout/platform.js";
+import { localSpelling, valueName } from "../../layout/platform.js";
 import type { PassingMode } from "@types/rows/type-rows";
 import { type StatementKind, Declare } from "@core/bodies/statements";
 import { type Use, type Suspension, type ItemDelivery, Lend } from "@program/targets/control/events";
@@ -77,10 +77,10 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     return result;
 }
 
-function localName(names: Suggestion, position: uint32): string {
+function localName(names: Suggestion, position: uint32, style: boolean): string {
     const authored = names.authored(position);
     if (authored !== null) {
-        return valueName(authored);
+        return localSpelling(authored, style);
     }
     const words = names.words(position);
     let name = "";
@@ -105,7 +105,7 @@ function localName(names: Suggestion, position: uint32): string {
 }
 
 export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion | null): void {
-    const stem = names === null ? "value" : localName(names, 0);
+    const stem = names === null ? "value" : localName(names, 0, routine.styleNames);
     const name = distinct(stem, routine.taken);
     routine.variables[slot].name = name;
     routine.variables[slot].suggestion = stem;
@@ -113,7 +113,7 @@ export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion
     if (names !== null && names.count() > 1) {
         let alternatives: string[] = [];
         for (let i: uint32 = 1; i < names.count(); i += 1) {
-            const other = localName(names, i);
+            const other = localName(names, i, routine.styleNames);
             if (other !== stem) {
                 alternatives.push(other);
             }
@@ -156,7 +156,7 @@ export class Homes {
             let local = bindingSlot(layout, row, type);
             const name = row.name;
             if (name !== null && !name.isEmpty()) {
-                local.name = distinct(valueName(name), routine.taken);
+                local.name = distinct(localSpelling(name, routine.styleNames), routine.taken);
             }
             this.variables.push(routine.variables.len());
             routine.variables.push(local);
@@ -373,6 +373,13 @@ export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
     // The header of a constructor declares its receiver.
     row.variables[receiver].conditional = false;
     const type = row.variables[receiver].type;
+    if (type.address && !row.constructs && row.variables[receiver].name === "@this") {
+        const self = distinct("self", row.taken);
+        row.variables[receiver].name = self;
+    }
+    if (!row.constructs && row.authored === type.keyword) {
+        row.authored += "Func";
+    }
     const key = memberKey(row, receiver);
     row.explicitReceiver =
         (row.inputs.len() !== 0 && row.inputs[0] === receiver) ||

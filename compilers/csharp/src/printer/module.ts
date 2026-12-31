@@ -69,8 +69,14 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         (row.inputs.len() === 0 || row.inputs[0] !== receiver)
     ) {
         const local = row.variables[receiver];
+        const prefix = symbols.extensions.contains(row.method) ? "this " : "";
         args.push(
-            (local.scoped ? "scoped " : "") + local.mode + symbols.spelling(typeName(local.type)) + " " + local.name,
+            prefix +
+                (local.scoped ? "scoped " : "") +
+                local.mode +
+                symbols.spelling(typeName(local.type)) +
+                " " +
+                local.name,
         );
         names.push(local.mode + local.name);
     }
@@ -174,7 +180,7 @@ export class Part {
         this.members = [];
     }
     text(): string {
-        let text = this.header + "#pragma warning disable CS0162, CS0219, CS0649, CS8981\n";
+        let text = this.header;
         if (this.lines.len() !== 0) {
             const modifier = this.owner === "CompilerServices" ? "partial " : "";
             text += "internal static " + modifier + "class " + this.owner + "\n{\n" + this.lines.join("\n") + "\n}\n";

@@ -5,6 +5,7 @@ import type { Choice } from "@program/targets/control/select";
 
 export class CSharpOptions {
     identity: string;
+    styleNames: boolean;
     names: OutputNames;
     markers: Map<string, string>;
     sites: Map<string, uint32>;

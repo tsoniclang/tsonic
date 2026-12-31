@@ -427,3 +427,12 @@ Validate with colliding declarations, external and local calls, aliases,
 type-only modules, confined and retained receivers, and paired observations
 of evaluation and failure order. Compare complete regenerations byte for
 byte and record departure counts against the same generated compiler.
+
+Layout platform owns the C# spelling table. Command and direct API
+emission carry one styleNames value to shapes, routines and public
+selection. Apply shared word conversion to authored identifiers before
+C# escaping and scope allocation. Keep CLR bindings, runtime messages,
+data keys and source paths outside this conversion. Read import aliases
+from Program at the importing module. Sort using directives with the
+native string comparison. Use the C# compiler with nullable flow enabled
+for the complete generated compiler.

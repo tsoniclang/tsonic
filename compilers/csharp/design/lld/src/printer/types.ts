@@ -27,6 +27,7 @@ export class Symbols {
     readonly members: Set<uint32>;
     /** [lld] Receiver signatures using a stable address, from the method declaration. A list clone delegate adapts its readonly seed to this formal. */
     readonly storedReceivers: Set<uint32>;
+    readonly extensions: Set<uint32>;
     /** [lld] Index exactly the release implementations emitted for captured environments. */
     readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;

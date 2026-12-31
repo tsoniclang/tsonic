@@ -54,3 +54,16 @@ export class Declarations {
 export function valueName(module: string): string {
     design();
 }
+
+/** [lld] Apply the shared word split for a type, namespace, file, function, constant or property before CLR legality and collision reservation. */
+export function title(name: string, style: boolean): string {
+    design();
+}
+/** [lld] Apply lower camel case to source locals and parameters. */
+export function localSpelling(name: string, style: boolean): string {
+    design();
+}
+/** [lld] Use a leading underscore and lower camel case for internal fields. */
+export function fieldSpelling(name: string, style: boolean): string {
+    design();
+}

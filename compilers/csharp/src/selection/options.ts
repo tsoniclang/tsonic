@@ -4,6 +4,7 @@ import type { Choice } from "@program/targets/control/select";
 
 export class CSharpOptions {
     identity: string;
+    styleNames: boolean;
     names: OutputNames;
     markers: Map<string, string>;
     sites: Map<string, uint32>;
@@ -15,6 +16,7 @@ export class CSharpOptions {
 
     constructor() {
         this.identity = "";
+        this.styleNames = true;
         this.names = new OutputNames();
         this.markers = new Map<string, string>();
         this.sites = new Map<string, uint32>();

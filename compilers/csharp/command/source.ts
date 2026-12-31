@@ -196,12 +196,14 @@ function inspect(inputs: Inputs, providers: mut<Providers>, graph: Graph, source
 export class Sources {
     inspector: string | null;
     generated: string;
+    preserveNames: boolean;
     extra: string[];
     raw: RawSources;
 
     constructor() {
         this.inspector = null;
         this.generated = "";
+        this.preserveNames = false;
         this.extra = [];
         this.raw = new RawSources();
     }

@@ -1,4 +1,3 @@
-import { compareScalars } from "@base/text/text-order";
 // The types of the runtime. Generated code reads them without their namespace, so a class of the program
 // with such a name gets a suffix. Members with such a name are left to Symbols.support.
 // A test compares the list with the files of the runtime.
@@ -70,7 +69,7 @@ function insertUsing(lines: mut<string[]>, item: string): void {
     let hi = lines.len();
     while (lo < hi) {
         const middle = lo + (hi - lo) / 2;
-        if (compareScalars(lines[middle], item) < 0) {
+        if (lines[middle].compare(item) < 0) {
             lo = middle + 1;
         } else {
             hi = middle;

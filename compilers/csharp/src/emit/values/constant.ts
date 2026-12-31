@@ -1,4 +1,4 @@
-import { valueName } from "../../layout/platform.js";
+import { valueName, title } from "../../layout/platform.js";
 import { replace } from "lang:storage";
 import { aggregateType } from "../../layout/shape.js";
 import { activeType } from "@program/types/type-contents";
@@ -49,7 +49,7 @@ export function constants(program: Program, selected: Selection, layout: mut<Lay
         layout.requests.runtime.constant(type, value);
         layout.cells.insert(row.value.position);
         let data = new Data(row.value.position, type, move(value));
-        data.name = valueName(row.name);
+        data.name = valueName(title(row.name, layout.shapes.table.styleNames));
         data.module = row.module.position;
         tree.constants.push(move(data));
     }

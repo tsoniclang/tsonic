@@ -190,7 +190,8 @@ a caller to accommodate generated storage or a library dependency.
    `publish` inside it. Move a binary to be kept elsewhere.
 5. Print the `dotnet build` line as text. Use the SDK only for evaluation
    and declaration inspection. Write no project and no props file. If the
-   output needs the isolated raw storage unit described below, write
+   output needs the isolated raw storage unit described below, an asset,
+   or CS8981 for preserved names, write
    `Tsonic.targets` into the output folder and add
    `-p:CustomAfterMicrosoftCommonTargets=<output>/Tsonic.targets` to the line.
 
@@ -485,3 +486,10 @@ Use `referSource` for a binding into the selected project. Test empty
 and transitive lists, repeated paths under distinct identities, a
 renamed driver, a cycle, a synchronous fresh job without launch and
 an executor-dependent application. Check the first failing use.
+
+## Name style
+
+Read the resolved styleNames choice from the command plan once. An API
+emission defaults to styled names. Preserve unstyled source spelling
+when requested. Include CS8981 only for that mode, in the property
+group conditioned on the owning project in Tsonic.targets.

@@ -6,17 +6,18 @@ import type { Transport } from "../../tree/binding.js";
 import { PublicRoot, PublicType, type Publication } from "../../tree/publication.js";
 
 /** [lld] Map a scoped package to its top namespaces. Use each logical directory and file as a C# identifier. */
-export function packageSpace(name: string): string {
+export function packageSpace(name: string, style: boolean): string {
     design();
 }
 
-export function memberName(name: string): string {
+export function memberName(name: string, style: boolean): string {
     design();
 }
 
 export class Names {
     readonly shared: borrow<TypeNames, names>;
-    constructor(names: TypeNames, space: string) {
+    readonly style: boolean;
+    constructor(names: TypeNames, space: string, style: boolean) {
         design();
     }
 

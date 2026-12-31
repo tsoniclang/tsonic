@@ -45,6 +45,7 @@ function constructorStorage(
     design();
 }
 
+/** [lld] Mark only an existing first loan argument as an extension receiver. Keep the descriptor by value, never box the underlying struct. */
 /** [lld] Print a module routine and give its control printer access to nested lexical routines. Direct closures already use their environment fields. No local managed reference may be captured by another local function. */
 function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     design();

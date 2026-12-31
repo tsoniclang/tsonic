@@ -4,38 +4,38 @@ import { TypeNames } from "@program/types/public-names";
 import { siteOf } from "@program/targets/refusal";
 import type { TypeId } from "@types/rows/type-rows";
 import { identifierKey } from "../../tree/item.js";
-import { className } from "../../layout/platform.js";
+import { className, title } from "../../layout/platform.js";
 import type { Transport } from "../../tree/binding.js";
 import { PublicAlias, PublicRoot, PublicType, type Publication } from "../../tree/publication.js";
 
-export function packageSpace(name: string): string {
+export function packageSpace(name: string, style: boolean): string {
     if (name.isEmpty()) {
         return "Unnamed";
     }
     let names: string[] = [];
     for (const part of identifierKey(name).split("/")) {
-        names.push(className(part.isEmpty() ? "_" : part));
+        names.push(className(part.isEmpty() ? "_" : title(part, style)));
     }
     return names.join(".");
 }
 
-export function memberName(name: string): string {
-    return identifierKey(className(name));
+export function memberName(name: string, style: boolean): string {
+    return identifierKey(className(title(name, style)));
 }
 
-function directory(module: string): string {
+function directory(module: string, style: boolean): string {
     const parts = module.split("/");
     let names: string[] = [];
     for (let i: uint32 = 0; i + 1 < parts.len(); i += 1) {
-        names.push(className(parts[i]));
+        names.push(className(title(parts[i], style)));
     }
     return names.len() === 0 ? "" : names.join(".") + ".";
 }
 
-function fileName(module: string): string {
+function fileName(module: string, style: boolean): string {
     const path = module.split("/");
     const leaf = path[path.len() - 1];
-    return className(leaf.slice(leaf.start(), leaf.findLast(".ts") ?? leaf.end()));
+    return className(title(leaf.slice(leaf.start(), leaf.findLast(".ts") ?? leaf.end()), style));
 }
 
 export class Names {
@@ -43,8 +43,10 @@ export class Names {
     private duplicates: Set<string>;
     private sharedPaths: Set<string>;
     private readonly space: string;
-    constructor(names: TypeNames, space: string) {
+    readonly style: boolean;
+    constructor(names: TypeNames, space: string, style: boolean) {
         this.space = space;
+        this.style = style;
         this.shared = names;
         this.duplicates = new Set<string>();
         this.sharedPaths = new Set<string>();
@@ -92,9 +94,9 @@ export class Names {
     }
 
     owner(root: PublicRoot): string {
-        const stem = directory(root.module) + fileName(root.module);
+        const stem = directory(root.module, this.style) + fileName(root.module, this.style);
         if (this.sharedPaths.contains(stem)) {
-            return packageSpace(root.instance) + "." + stem;
+            return packageSpace(root.instance, this.style) + "." + stem;
         }
         return this.duplicates.contains(stem) ? stem + "Module" : stem;
     }
@@ -116,11 +118,11 @@ export class Names {
         const raw = alias !== null ? alias.name : layout !== null ? layout.name : "Record_" + code;
         const origin = alias !== null ? alias.origin : layout !== null ? layout.origin : null;
         const at = origin === null ? null : siteOf(program, origin);
-        const folder = at === null ? "" : directory(at.source);
+        const folder = at === null ? "" : directory(at.source, this.style);
         const space = (this.space + "." + folder).split("@").join("");
-        let name = memberName(raw);
+        let name = memberName(raw, this.style);
         if (this.duplicates.contains(space + name)) {
-            name = (at === null ? "Data" : identifierKey(fileName(at.source))) + name;
+            name = (at === null ? "Data" : identifierKey(fileName(at.source, this.style))) + name;
         }
         let type = new PublicType(name, space + name, kind, code, this.shared.collided(id));
         if (at !== null) {

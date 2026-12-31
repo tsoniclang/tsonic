@@ -7,7 +7,7 @@ import { typeName } from "./types.js";
 import type { Placement, Struct } from "../tree/item.js";
 
 export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
-    let lines: string[] = ["#pragma warning disable CS0649"];
+    let lines: string[] = [];
     if (rawAddress) {
         addressType(lines, views, compare);
     }
@@ -23,7 +23,7 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
             lines.push("}");
         }
     }
-    return lines.len() === 1 ? "" : lines.join("\n") + "\n";
+    return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
 export function printType(item: Struct, members: string[] | null): string {

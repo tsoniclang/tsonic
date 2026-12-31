@@ -28,6 +28,7 @@ export class Symbols {
     readonly constructors: Map<uint32, string>;
     readonly members: Set<uint32>;
     readonly storedReceivers: Set<uint32>;
+    readonly extensions: Set<uint32>;
     readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
     readonly modules: SourceFiles;
@@ -70,6 +71,7 @@ export class Symbols {
         let constructors = new Map<uint32, string>();
         let members = new Set<uint32>();
         let storedReceivers = new Set<uint32>();
+        let extensions = new Set<uint32>();
         let names = new Map<uint32, string>();
         let containers = new Map<uint32, string>();
         let scopedNames = new Set<string>();
@@ -92,6 +94,9 @@ export class Symbols {
             const formal = row.receiver;
             if (formal !== null && row.variables[formal].type.address) {
                 storedReceivers.insert(row.method);
+                if (extension(row, formal)) {
+                    extensions.insert(row.method);
+                }
             }
             if (row.lexical) {
                 names.set(row.method, row.authored);
@@ -137,6 +142,7 @@ export class Symbols {
         this.methods = move(names);
         this.members = move(members);
         this.storedReceivers = move(storedReceivers);
+        this.extensions = move(extensions);
         let ends = new Set<uint32>();
         for (const row of tree.environments) {
             ends.insert(row.method);
@@ -328,7 +334,7 @@ export class Symbols {
             for (const type of row.expressionTypes) {
                 importType(files[id], this.modules, type.keyword);
             }
-            const current = this.containers.get(row.method);
+            const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
                 if (is<Reference>(expression) && expression.constant) {
                     const source = this.constantOwners.get(expression.slot);
@@ -380,6 +386,9 @@ export class Symbols {
         if (owner === null) {
             throw new Error("Missing C# static method owner");
         }
+        if (this.extensions.contains(id)) {
+            return "global::" + owner + "." + this.method(id);
+        }
         return this.reference(owner, this.method(id));
     }
 
@@ -388,7 +397,8 @@ export class Symbols {
         if (active !== null && !this.scope.contains(identifierKey(name))) {
             if (
                 owner === this.host ||
-                (this.imports[active].usingClasses.contains(owner) && this.imports[active].bindings.get(name) === owner)
+                (this.imports[active].usingClasses.contains(owner) &&
+                    (this.imports[active].bindings.get(name) ?? "") === owner)
             ) {
                 return name;
             }
@@ -592,4 +602,21 @@ function importType(file: mut<Imports>, modules: SourceFiles, type: string): voi
             name += fromCode(c) ?? "";
         }
     }
+}
+
+// In this representation the descriptor itself is an immutable value.
+// Only the referent can be replaced. An executor or closure prefix would
+// change the order and a shared indirect owner would erase the receiver.
+function extension(row: Routine, id: uint32): boolean {
+    const receiver = row.variables[id];
+    return (
+        row.explicitReceiver &&
+        !row.lexical &&
+        !row.constructs &&
+        row.executor.isEmpty() &&
+        row.captures.len() === 0 &&
+        !receiver.type.indirect &&
+        receiver.mode.isEmpty() &&
+        (row.inputs.len() === 0 || row.inputs[0] !== id)
+    );
 }

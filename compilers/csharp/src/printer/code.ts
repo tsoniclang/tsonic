@@ -188,6 +188,24 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     return value.take ? name + ".Take()" : name;
 }
 
+function argumentText(symbols: Symbols, row: Routine, value: Invoke, i: uint32): string {
+    const arg: borrow<Operand> = value.arguments[i];
+    const mode = value.modes[i];
+    if (mode === "arraySlice" && is<Reference>(arg)) {
+        const array = symbols.slots[arg.slot];
+        return `new(${array}, (uint)${array}.Length)`;
+    }
+    if (mode === "readList") {
+        return operand(symbols, row, arg) + ".Part()";
+    }
+    if (mode !== "loan") {
+        return mode + operand(symbols, row, arg);
+    }
+    return is<Reference>(arg)
+        ? retainedPlace(symbols, arg)
+        : `${symbols.support("Loan")}.Snapshot(${operand(symbols, row, arg)})`;
+}
+
 export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
     if (value.native && value.modes.len() !== 0 && value.modes[0] === "project") {
         const owner = operand(symbols, row, value.arguments[0]);
@@ -204,22 +222,13 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
     const direct = value.direct && !value.native && value.slot === null;
     const member = direct && symbols.members.contains(value.method);
     const ctor = direct ? symbols.constructors.get(value.method) : null;
-    for (let i: uint32 = member ? 1 : 0; i < value.arguments.len(); i += 1) {
-        const arg: borrow<Operand> = value.arguments[i];
-        if (value.modes[i] === "arraySlice" && is<Reference>(arg)) {
-            const array = symbols.slots[arg.slot];
-            args.push(`new(${array}, (uint)${array}.Length)`);
-        } else if (value.modes[i] === "readList") {
-            args.push(operand(symbols, row, arg) + ".Part()");
-        } else if (value.modes[i] !== "loan") {
-            args.push(value.modes[i] + operand(symbols, row, arg));
-        } else {
-            args.push(
-                is<Reference>(arg)
-                    ? retainedPlace(symbols, arg)
-                    : `${symbols.support("Loan")}.Snapshot(${operand(symbols, row, arg)})`,
-            );
-        }
+    const extension = direct && symbols.extensions.contains(value.method);
+    let target = "";
+    if (extension) {
+        target = argumentText(symbols, row, value, 0);
+    }
+    for (let i: uint32 = member || extension ? 1 : 0; i < value.arguments.len(); i += 1) {
+        args.push(argumentText(symbols, row, value, i));
     }
     const worker = value.scopedWorker;
     if (worker !== null) {
@@ -228,17 +237,19 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
     const slot = value.slot;
     const name = value.lexical
         ? symbols.method(value.method)
-        : member
-          ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
-          : ctor !== null
-            ? "new " + ctor
-            : slot !== null
-              ? `CompilerServices.I${value.method}_${slot}`
-              : value.native
-                ? `CompilerServices.N${value.method}`
-                : !value.direct
-                  ? `CompilerServices.D${value.method}`
-                  : `${symbols.qualified(value.method)}`;
+        : extension
+          ? `${target}.${symbols.method(value.method)}`
+          : member
+            ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
+            : ctor !== null
+              ? "new " + ctor
+              : slot !== null
+                ? `CompilerServices.I${value.method}_${slot}`
+                : value.native
+                  ? `CompilerServices.N${value.method}`
+                  : !value.direct
+                    ? `CompilerServices.D${value.method}`
+                    : `${symbols.qualified(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     if (value.retainsTask) {
         return `${call}.Retain(${symbols.admission()})`;
