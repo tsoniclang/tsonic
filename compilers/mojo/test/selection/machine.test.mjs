@@ -701,3 +701,24 @@ test("identical module and class names in two package instances keep distinct ad
     assert.equal(new Set(keys).size, 2);
     assert.equal(runOutput(files, "constant-packages"), "");
 });
+
+test("read arguments borrow the declared constant and a returned owner copies it", () => {
+    const { files } = projectsOf({
+        source: `
+class Terminal implements Copy {
+ private readonly label: string;
+ constructor(label: string){this.label=label;}
+ same(other: Terminal): boolean {return this.label===other.label;}
+}
+const tokenLess=new Terminal("Less");
+const tokenPlus=new Terminal("Plus");
+function accepts(token: Terminal): boolean {return token.same(tokenLess)||token.same(tokenPlus);}
+function makeToken(): Terminal { return tokenLess; }
+export function main(): void { if(!accepts(makeToken())) throw new Error("failed"); }`,
+    }).projects[0];
+    const output = files.map(file => file.text).join("\n");
+    assert.match(output, /token\.same\(token_less\(\)\) or token\.same\(token_plus\(\)\)/);
+    assert.equal(output.match(/token_less\(\)\.copy\(\)/g)?.length, 1);
+    assert.doesNotMatch(output, /token_plus\(\)\.copy\(\)/);
+    assert.equal(runOutput(files, "constant-read"), "");
+});
