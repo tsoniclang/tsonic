@@ -4,6 +4,7 @@ import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
+import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Element, type Expression, Reference } from "../../tree/expression.js";
@@ -193,11 +194,22 @@ export class Frame {
         return reference(this.link.tree, binding);
     }
 
-    name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+    name(this: mut<Frame>, value: ExpressionId, wanted: string): ExpressionId {
         const row = this.link.tree.expressions.at(value);
         const saved = is<Reference>(row)
             ? new Binding(this.link.tree.bindings.at(row.binding).wanted, 2)
-            : new Binding(wanted ?? "value", 1);
+            : new Binding(wanted, 1);
+        return this.store(value, saved);
+    }
+
+    saved(this: mut<Frame>, value: ExpressionId, origin: SelectedExpression): ExpressionId {
+        if (this.link.tree.repeatable(value)) {
+            return value;
+        }
+        return this.store(value, new Binding(origin.suggestion, origin.firstSuffix));
+    }
+
+    private store(this: mut<Frame>, value: ExpressionId, saved: Binding): ExpressionId {
         const binding = this.link.tree.bindings.add(saved);
         this.link.tree.settle(binding);
         this.append(new Constant(binding, value));
@@ -227,7 +239,7 @@ export class Frame {
     }
 
     // The value under a name, so that it can be used more than once.
-    keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+    keep(this: mut<Frame>, value: ExpressionId, wanted: string): ExpressionId {
         if (this.link.tree.repeatable(value)) {
             return value;
         }

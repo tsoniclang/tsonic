@@ -128,7 +128,7 @@ test("one private delivery passes the receiver without an interface wrapper", as
     `);
     assert.equal(api.run(4), 4);
     assert.match(text, /return read\(s\);/);
-    assert.doesNotMatch(text, /_view|\$m0|\.methods/);
+    assert.doesNotMatch(text, /_view|\.methods/);
 });
 
 test("two private deliveries use their selected receiver method", async () => {
@@ -154,7 +154,7 @@ test("two private deliveries use their selected receiver method", async () => {
     `);
     assert.equal(api.measure(3), 15);
     assert.match(text, /return x\.area\(\)/);
-    assert.doesNotMatch(text, /_view|\$m0/);
+    assert.doesNotMatch(text, /_view|\.methods/);
 });
 
 test("a borrowed interface with an exposed receiver keeps the public slot", async () => {
@@ -172,7 +172,7 @@ test("a borrowed interface with an exposed receiver keeps the public slot", asyn
         }
     `);
     assert.equal(api.measure(4), 16);
-    assert.match(text, /\$m0/);
+    assert.match(text, /\.methods\.area\(/);
 });
 
 test("indexed loops keep the binding of a round and continue to the step", async () => {

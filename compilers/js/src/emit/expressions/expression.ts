@@ -290,11 +290,11 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<ArmValue>(part)) {
         if (source.layout.shapes.encloses(type, part.type)) {
             const nullable = source.layout.shapes.nullable(part.type);
-            const input = nullable ? frame.keep(value, "value") : value;
+            const input = nullable ? frame.saved(value, source.body.expression(node.base.expression)) : value;
             value = untagged(frame.link.tree, input, nullable);
         }
     } else if (is<Element<Use>>(part)) {
-        value = frame.keep(value, "value");
+        value = frame.saved(value, source.body.expression(node.base.expression));
         const given = writeUse(frame, source, part.selector);
         let index = load(frame, given);
         bounds(frame, source, part.bounds, value);
@@ -315,7 +315,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
     const type = source.body.expression(node.value.expression).type;
     const raw = writeUse(frame, source, node.value);
     const input = testInput(frame, source, node.value, raw);
-    const value = frame.keep(input.value, "input");
+    const value = frame.saved(input.value, source.body.expression(node.value.expression));
     const union = is<UnionShape>(source.layout.shapes.at(type));
     let result: ExpressionId | null = null;
     // A generic test can name a type excluded from the closed view. Only
@@ -360,7 +360,7 @@ export function writeCast(
             result = new Stored(convert(frame, numeric, input.value, null), null);
         } else {
             const outside = explicitWork(frame, source, check, failed);
-            const raw = outside ? frame.keep(input.value, "input") : input.value;
+            const raw = outside ? frame.saved(input.value, source.body.expression(node.value.expression)) : input.value;
             frame.enter();
             const value = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
             result = protectedOperation(frame, source, check, new Stored(value, null), false);
@@ -405,14 +405,16 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         if (right === null) {
             value = single(frame, operation.operation, left.value);
         } else {
-            const args = pair(frame, source, left.value, right);
+            const args = pair(frame, source, left.value, operation.left, right);
             const check = eventAt(source.body, operation.compute);
             if (!check.reachable || check.check === null) {
                 value = arithmetic(frame, operation.operation, args.at(0), args.at(1), null);
             } else {
                 const outside = explicitWork(frame, source, check, failed);
-                const a = outside ? frame.keep(args.at(0), "left") : args.at(0);
-                const b = outside ? frame.keep(args.at(1), "right") : args.at(1);
+                const a = outside
+                    ? frame.saved(args.at(0), source.body.expression(operation.left.expression))
+                    : args.at(0);
+                const b = outside ? frame.saved(args.at(1), source.body.expression(right.expression)) : args.at(1);
                 frame.enter();
                 const site = new FaultSite(operation.operation.operator.label, check.site);
                 const raw = arithmetic(frame, operation.operation, a, b, site);
@@ -421,7 +423,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         }
         height += 1;
         if (height === 100) {
-            value = frame.keep(value, "value");
+            value = frame.saved(value, row);
             height = 0;
         }
         left = completedValue(frame, source, operation.compute, new Stored(value, null));
@@ -445,7 +447,7 @@ export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef
 
 export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): Stored {
     const left = writeWhole(frame, source, node.left);
-    const args = pair(frame, source, left.value, node.right);
+    const args = pair(frame, source, left.value, node.left, node.right);
     return new Stored(binary(frame.link.tree, relation(node.relation), args.at(0), args.at(1)), null);
 }
 
@@ -490,7 +492,12 @@ export function writeConditional(
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
     }
-    const result = temporary(frame, yes.key !== null || no.key !== null);
+    const origin = source.body.expression(id);
+    const result = temporary(
+        frame,
+        yes.key !== null || no.key !== null,
+        new Binding(origin.suggestion, origin.firstSuffix),
+    );
     assign(frame, first, result, yes);
     assign(frame, second, result, no);
     const a = frame.link.tree.block(first);
@@ -686,7 +693,7 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
     }
     const type = source.program.types.argument(source.body.expression(node.task.expression).type, 0);
     let inputs = new IdList<Expression>();
-    inputs.append(frame.keep(task.value, "task"));
+    inputs.append(frame.saved(task.value, source.body.expression(node.task.expression)));
     inputs.append(releaser(frame.link, source.program, source.layout, type));
     inputs.append(frame.link.driverFunction(source.program, source.layout.selection.facts.driver.frame));
     inputs.append(frame.executorValue());
@@ -814,12 +821,12 @@ function selected(frame: mut<Frame>, source: Source, use: Use, passLocation: boo
     throw new Error("Unknown selected expression");
 }
 
-function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use): IdList<Expression> {
+function pair(frame: mut<Frame>, source: Source, left: ExpressionId, input: Use, right: Use): IdList<Expression> {
     frame.enter();
     const value = writeWhole(frame, source, right);
     const statements = frame.leave();
     let pair = new IdList<Expression>();
-    pair.append(statements.count() === 0 ? left : frame.keep(left, "left"));
+    pair.append(statements.count() === 0 ? left : frame.saved(left, source.body.expression(input.expression)));
     for (let i: uint32 = 0; i < statements.count(); i += 1) {
         frame.include(statements.at(i));
     }
@@ -863,7 +870,8 @@ function shortcut(
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
         return new Stored(binary(frame.link.tree, op, initial.value, alternative.value), null);
     }
-    const result = temporary(frame, initial.key !== null);
+    const origin = source.body.expression(left.expression);
+    const result = temporary(frame, initial.key !== null, new Binding(origin.suggestion, origin.firstSuffix));
     let before = new IdList<Statement>();
     assign(frame, before, result, initial);
     for (let i: uint32 = 0; i < before.count(); i += 1) {

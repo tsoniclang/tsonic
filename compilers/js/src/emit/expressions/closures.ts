@@ -85,7 +85,7 @@ function home(frame: mut<Frame>, source: Source, binding: Binding, value: Stored
         let items = new IdList<Expression>();
         items.append(value.value);
         const box = list(frame.link.tree, items);
-        return new Stored(frame.keep(box, binding.name), null);
+        return new Stored(frame.keep(box, binding.name ?? binding.suggestion), null);
     }
     if (!binding.mutable) {
         return value;

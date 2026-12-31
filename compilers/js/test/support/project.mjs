@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { after } from "node:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, join, relative, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 export { installCommand };
 
 // Common and platform sources imported by the command's driver.
@@ -62,7 +62,7 @@ function imported(out, files) {
     for (const file of found) {
         const text = readFileSync(join(out, file), "utf8");
         for (const [, path] of text.matchAll(/^(?:import|export) .*?"(\.[^"]+)";$/gm)) {
-            const target = relative(out, resolve(out, dirname(file), path));
+            const target = relative(out, fileURLToPath(new URL(path, pathToFileURL(join(out, file)))));
             if (!target.startsWith("..")) {
                 found.add(target);
             }
@@ -122,7 +122,11 @@ export function compile(files, options = {}) {
     assert.equal(manifest.target, "js");
     assert.equal(manifest.program, program());
     assert.equal(manifest.start, names ? null : "start.mjs");
-    const modules = readdirSync(out).filter(file => /^module\d+\.mjs$/.test(file));
+    const files = readdirSync(out, { recursive: true, withFileTypes: true })
+        .filter(file => file.isFile())
+        .map(file => relative(out, join(file.parentPath, file.name)).replaceAll("\\", "/"))
+        .sort();
+    const modules = files.filter(file => file.endsWith(".mjs") && file !== "start.mjs" && !file.startsWith("runtime/"));
     assert.ok(modules.length > 0);
     const launchers = names ? [] : ["start.mjs"];
     const runtime = existsSync(join(out, "runtime")) ? readdirSync(join(out, "runtime")).sort() : [];
@@ -138,7 +142,9 @@ export function compile(files, options = {}) {
                 }
             }
         }
-        if (declarations.some(path => readFileSync(join(out, path), "utf8").includes('import("./handles.js")'))) {
+        if (
+            declarations.some(path => /import\("(?:\.\.\/)+handles\.js"\)/.test(readFileSync(join(out, path), "utf8")))
+        ) {
             declarations.push("handles.d.ts");
         }
     }
@@ -149,10 +155,10 @@ export function compile(files, options = {}) {
         ...modules.map(module => module + ".map"),
         ...launchers,
         "manifest.json",
-        ...(runtime.length > 0 ? ["runtime"] : []),
+        ...runtime.map(file => "runtime/" + file),
     ];
-    assert.deepEqual(readdirSync(out).sort(), top.sort());
-    const used = [...imported(out, [...modules, ...launchers])].filter(file => file.startsWith("runtime"));
+    assert.deepEqual(files, top.sort());
+    const used = [...imported(out, [...modules, ...launchers])].filter(file => file.startsWith("runtime/"));
     assert.deepEqual(used.map(file => basename(file)).sort(), runtime);
     assert.equal(stdout, "Wrote out\n" + (names ? "" : "node out/start.mjs\n"));
     return { cwd, modules, manifest, worker, runtime };

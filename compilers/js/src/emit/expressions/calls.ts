@@ -81,8 +81,13 @@ function nativeTarget(
             const binding = frame.link.instance(source.program, slot);
             return reference(frame.link.tree, binding);
         }
+        const signature = call.target.signature;
+        if (!is<CallSignature>(signature)) {
+            throw new Error("A dispatch slot needs its receiver signature");
+        }
+        const contract = source.program.input(source.program.at(signature.inputs, 0)).type;
         const table = member(frame.link.tree, receiver, methodsName);
-        return member(frame.link.tree, table, memberName(target.position));
+        return member(frame.link.tree, table, memberName(source.program, contract, target.position));
     }
     if (is<Callable>(target) || is<Id<ClosureKey>>(target)) {
         if (call.callee === null) {

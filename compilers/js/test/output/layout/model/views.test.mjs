@@ -107,14 +107,14 @@ test("a call through an interface finds the function in the table of the class",
     );
     assert.deepEqual([api.show0({ size: 3 }, 4), api.show1({ size: 3 }, 4)], [7, 103]);
     assert.match(text, /\{ value: it, methods: Circle_view \}/);
-    assert.match(text, /const Circle_view = \{ \$m0: draw\w*, release: null \};/);
-    assert.match(text, /(\$?\w+)\.methods\.\$m0\(\1\.value, /);
+    assert.match(text, /const Circle_view = \{ draw: draw\w*, release: null \};/);
+    assert.match(text, /(\$?\w+)\.methods\.draw\(\1\.value, /);
 });
 
 test("R465: a call through an interface that no class has is emitted and never runs", async () => {
     const { api, text } = await run(draw + call);
     assert.equal(typeof api.call, "function");
-    assert.match(text, /\.\$m0\(/);
+    assert.match(text, /\.draw\(/);
 });
 
 test("an interface value that a function returns is computed once", async () => {
@@ -142,7 +142,7 @@ test("the names in a table are different, and none is release", async () => {
         export function parts(x: Lock): int32[4] { return [x.release(), x.value(), x.step(), x.then()]; }
         export function all(): int32[4] { return parts(new Key()); }`);
     assert.deepEqual([...api.all()], [1, 2, 3, 4]);
-    assert.match(text, /\{ \$m0: release\w*, \$m1: value\w*, \$m2: step\w*, \$m3: then\w*, release: null \}/);
+    assert.match(text, /\{ release_2: release\w*, value: value\w*, step_2: step\w*, then_2: then\w*, release: null \}/);
 });
 
 test("an interface with a loan in a field replaces the right element or local", async () => {
@@ -213,7 +213,7 @@ test("an interface that owns its value sees the value that replaces it", async (
             ${several ? "export function other(row: mut<Pixel[1]>, i: uint32, value: owned<Pixel>): void { row[i].replace(move(value)); }" : ""}`);
         assert.equal(api.run({ n: 1 }, { n: 20 }), 21);
         assert.equal(api.read({ n: 17 }), 17);
-        assert.match(text, /(\$?\w+)\.methods\.\$m0\(\1, "value", /);
+        assert.match(text, /(\$?\w+)\.methods\.replace\(\1, "value", /);
         assert.doesNotMatch(text, /this\.key = key;/);
         if (several) {
             const list = [{ n: 1 }];

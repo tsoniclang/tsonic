@@ -1,6 +1,7 @@
+import { numberedName } from "@base/text/digits";
 import { IdList } from "@base/identity/list";
 import type { Selection } from "@program/targets/control/select";
-import { rowAt, rowCount } from "@platform/list";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Types } from "@types/formation/formation";
 import { TextIndex } from "@base/text/text-index";
 import { CapturePart, ImplementationPart } from "@program/types/type-contents";
@@ -34,11 +35,50 @@ import { concat, decimal } from "../platform/format.js";
 import { aliasName, memberName, quote } from "../printer/words.js";
 import { Writer } from "../printer/writer.js";
 
+export function claim(names: mut<TextIndex>, stem: string): uint32 {
+    const base = memberName(stem) ? stem : "value";
+    let name = base;
+    let suffix: uint32 = 2;
+    while (!aliasName(name) || names.lookup(name) !== null) {
+        name = numberedName(base, suffix);
+        suffix += 1;
+    }
+    const word = names.intern(name);
+    if (word === null) {
+        throw new Error("Too many declaration names");
+    }
+    return word;
+}
+
+// Type parameters must not shadow a named type in a parameter or the result.
+export class Keys {
+    private names: List<string>;
+
+    constructor(count: uint32, reserved: TextIndex) {
+        this.names = createList<string>();
+        let next: uint32 = count === 1 ? 0 : 1;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            let name = next === 0 ? "Key" : numberedName("Key", next);
+            while (reserved.lookup(name) !== null) {
+                next = next === 0 ? 2 : next + 1;
+                name = numberedName("Key", next);
+            }
+            appendRow(this.names, name);
+            next += 1;
+        }
+    }
+
+    type(index: uint32): string {
+        return rowAt(this.names, index);
+    }
+}
+
 // Each root has a private queue of structural declarations. Opaque
 // brands belong to the whole library.
 export class Declaration {
     out: Writer;
-    readonly prefix: string;
+    locals: TextIndex;
+    handleNames: TextIndex;
     labels: Uint32Vector;
     pending: IdList<TypeRow>;
     expanding: boolean;
@@ -46,8 +86,9 @@ export class Declaration {
     brands: Writer;
     hasBrands: boolean;
 
-    constructor(count: uint32, prefix: string) {
-        this.prefix = prefix;
+    constructor(count: uint32) {
+        this.locals = new TextIndex(0xffff_ffff);
+        this.handleNames = new TextIndex(0xffff_ffff);
         this.out = new Writer("");
         this.labels = zeros(count);
         this.pending = new IdList<TypeRow>();
@@ -57,10 +98,9 @@ export class Declaration {
         this.hasBrands = false;
     }
 
-    key(this: mut<Declaration>, i: uint32, first: boolean): void {
+    key(this: mut<Declaration>, name: string, first: boolean): void {
         this.out.text(first ? "<" : ", ");
-        this.out.text(concat(this.prefix, "Key"));
-        this.out.text(decimal(i));
+        this.out.text(name);
         this.out.text(" extends string | number");
     }
 
@@ -69,17 +109,17 @@ export class Declaration {
             this.labels.replace(this.pending.at(i).position, 0);
         }
         this.pending.clear();
+        this.locals = new TextIndex(0xffff_ffff);
     }
 
-    reference(this: mut<Declaration>, type: TypeId): void {
+    reference(this: mut<Declaration>, type: TypeId, name: string): void {
         let index = this.labels.at(type.position);
         if (index === 0) {
             this.pending.append(type);
-            index = this.pending.count();
+            index = claim(this.locals, name) + 1;
             this.labels.replace(type.position, index);
         }
-        this.out.text(concat(this.prefix, "Shape"));
-        this.out.text(decimal(index));
+        this.out.text(this.locals.key(index - 1));
     }
 }
 
@@ -98,6 +138,7 @@ export class PublicTypes {
     private readonly modules: borrow<OutputModules, modules>;
     private readonly root: ModuleId;
     private indirect: TextIndex;
+    private spellings: List<string>;
     private references: Uint32Vector;
 
     constructor(program: Program, layout: Layout, root: ModuleId, selection: Selection, modules: OutputModules) {
@@ -107,6 +148,14 @@ export class PublicTypes {
         this.modules = modules;
         this.root = root;
         this.indirect = new TextIndex(program.aliases());
+        this.spellings = createList<string>();
+        let reserved = new TextIndex(0xffff_ffff);
+        for (let i: uint32 = 0; i < program.aliases(); i += 1) {
+            const alias = program.alias(i);
+            if (alias.root.same(root)) {
+                reserved.intern(alias.name);
+            }
+        }
         this.references = zeros(program.types.count());
         let queue = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < rowCount(selection.facts.entries); i += 1) {
@@ -114,6 +163,7 @@ export class PublicTypes {
             if (!entry.root.same(root)) {
                 continue;
             }
+            reserved.intern(entry.name);
             const signature = program.instance(entry.instance).signature;
             this.visit(queue, signature.result);
             for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
@@ -127,6 +177,8 @@ export class PublicTypes {
             }
             if (!aliasName(row.name)) {
                 this.indirect.intern(row.name);
+                const word = claim(reserved, row.name);
+                appendRow(this.spellings, reserved.key(word));
             }
             this.visit(queue, row.type);
         }
@@ -155,9 +207,9 @@ export class PublicTypes {
         }
     }
 
-    local(prefix: string, name: string): string {
+    local(name: string): string {
         const index = this.indirect.lookup(name);
-        return index === null ? name : concat(concat(prefix, "type"), decimal(index));
+        return index === null ? name : rowAt(this.spellings, index);
     }
 
     write(d: mut<Declaration>, type: TypeId): void {
@@ -165,7 +217,7 @@ export class PublicTypes {
         if (alias === null) {
             this.unnamed(d, type);
         } else if (alias.root.same(this.root)) {
-            d.out.text(this.local(d.prefix, alias.name));
+            d.out.text(this.local(alias.name));
         } else if (memberName(alias.name)) {
             const home = this.modules.at(this.modules.position(alias.root));
             d.out.text('import("');
@@ -181,7 +233,7 @@ export class PublicTypes {
     // too, so the call stack is independent of the depth of the graph.
     private unnamed(d: mut<Declaration>, type: TypeId): void {
         if ((d.expanding || this.references.at(type.position) > 1) && this.compound(type)) {
-            d.reference(type);
+            d.reference(type, this.names.type(type));
             return;
         }
         this.expand(d, type);
@@ -224,12 +276,12 @@ export class PublicTypes {
             const type = d.pending.at(i);
             if (this.program.types.kind(type).same(kindRecord)) {
                 d.out.text("interface ");
-                d.reference(type);
+                d.reference(type, this.names.type(type));
                 d.out.text(" ");
                 this.expand(d, type);
             } else {
                 d.out.text("type ");
-                d.reference(type);
+                d.reference(type, this.names.type(type));
                 d.out.text(" = ");
                 this.expand(d, type);
                 d.out.text(";");
@@ -378,40 +430,35 @@ export class PublicTypes {
     }
 
     // A key belongs to its own base. In particular two writable arguments can use different keys.
-    location(d: mut<Declaration>, type: TypeId, i: uint32): void {
+    location(d: mut<Declaration>, type: TypeId, key: string, name: string): void {
         d.out.text("globalThis.Record<");
-        d.out.text(concat(d.prefix, "Key"));
-        d.out.text(decimal(i));
+        d.out.text(key);
         d.out.text(", ");
         this.write(d, type);
         d.out.text(">, ");
-        d.out.text(concat(d.prefix, "key"));
-        d.out.text(decimal(i));
+        d.out.text(name);
         d.out.text(": ");
-        d.out.text(concat(d.prefix, "Key"));
-        d.out.text(decimal(i));
-    }
-
-    private callbackKeys(d: mut<Declaration>, type: TypeId): void {
-        const types: borrow<Types> = this.program.types;
-        let first = true;
-        for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
-            if (!replaceable(types, types.parameterType(type, i), types.parameterAccess(type, i).local())) {
-                continue;
-            }
-            d.key(i, first);
-            first = false;
-        }
-        if (!first) {
-            d.out.text(">");
-        }
+        d.out.text(key);
     }
 
     private callback(d: mut<Declaration>, type: TypeId): void {
         const types: borrow<Types> = this.program.types;
         const count = types.parameterCount(type);
         d.out.text("(");
-        this.callbackKeys(d, type);
+        let locations: uint32 = 0;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (replaceable(types, types.parameterType(type, i), types.parameterAccess(type, i).local())) {
+                locations += 1;
+            }
+        }
+        const keys = new Keys(locations, d.locals);
+        for (let i: uint32 = 0; i < locations; i += 1) {
+            d.key(keys.type(i), i === 0);
+        }
+        if (locations !== 0) {
+            d.out.text(">");
+        }
+        let slot: uint32 = 0;
         d.out.text("(");
         for (let i: uint32 = 0; i < count; i += 1) {
             const input = types.parameterType(type, i);
@@ -419,11 +466,11 @@ export class PublicTypes {
             if (i !== 0) {
                 d.out.text(", ");
             }
-            d.out.text("arg");
-            d.out.text(decimal(i));
+            d.out.text(count === 1 ? "argument" : numberedName("argument", i + 1));
             d.out.text(": ");
             if (place) {
-                this.location(d, input, i);
+                this.location(d, input, keys.type(slot), locations === 1 ? "key" : numberedName("key", slot + 1));
+                slot += 1;
             } else {
                 this.write(d, input);
             }
@@ -447,15 +494,14 @@ export class PublicTypes {
     private handle(d: mut<Declaration>, type: TypeId): void {
         const shape = this.program.types.at(type).shape;
         if (is<ClassType>(shape)) {
-            this.brand(d, type, this.program.name(shape.declaration));
+            this.brand(d, type);
         } else {
             d.out.text("unknown /* opaque JavaScript value */");
         }
     }
 
-    private brand(d: mut<Declaration>, type: TypeId, name: string): void {
+    private brand(d: mut<Declaration>, type: TypeId): void {
         const id = this.names.code(type);
-        const local = concat(concat(name, "$"), id);
         if (!d.hasBrands) {
             d.brands.text("export {};");
             d.brands.line();
@@ -464,9 +510,10 @@ export class PublicTypes {
             d.hasBrands = true;
         }
         if (d.branded.at(type.position) === 0) {
-            d.branded.replace(type.position, 1);
+            const word = claim(d.handleNames, this.names.type(type));
+            d.branded.replace(type.position, word + 1);
             d.brands.text("export interface ");
-            d.brands.text(local);
+            d.brands.text(d.handleNames.key(word));
             d.brands.text(" { readonly [identity]: ");
             quote(d.brands, id);
             d.brands.text(" }");
@@ -475,13 +522,13 @@ export class PublicTypes {
         d.out.text('import("');
         d.out.text(this.modules.at(this.modules.position(this.root)).relative("handles.js"));
         d.out.text('").');
-        d.out.text(local);
+        d.out.text(d.handleNames.key(d.branded.at(type.position) - 1));
     }
 
     private view(d: mut<Declaration>, type: TypeId): void {
         const shape = this.program.types.at(type).shape;
         if (is<InterfaceType>(shape)) {
-            this.brand(d, type, this.program.name(shape.declaration));
+            this.brand(d, type);
         } else {
             d.out.text("unknown /* unavailable interface */");
         }

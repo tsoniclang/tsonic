@@ -221,8 +221,11 @@ function divide(
     site: FaultSite | null,
 ): ExpressionId {
     const domain = operation.domain;
-    const left = frame.keep(first, "left");
-    const right = frame.keep(second, "right");
+    const left =
+        site === null || (frame.link.tree.inert(first) && frame.link.tree.inert(second))
+            ? first
+            : frame.keep(first, "left");
+    const right = site === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
     divisor(frame, domain, right, site);
     const value = binary(frame.link.tree, symbol(operation.operator), left, right);
     // The remainder of a negative number can be -0. Everything else is an integer of the type.
@@ -263,8 +266,11 @@ function shifted(
     site: FaultSite | null,
 ): ExpressionId {
     const domain = operation.domain;
-    const left = frame.keep(first, "left");
-    const right = frame.keep(second, "right");
+    const left =
+        site === null || (frame.link.tree.inert(first) && frame.link.tree.inert(second))
+            ? first
+            : frame.keep(first, "left");
+    const right = site === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
     count(frame, domain, right, site);
     const large = wide(domain);
     const amount = large ? intrinsic1(frame.link.tree, intrinsicBigInt, right) : right;

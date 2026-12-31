@@ -99,7 +99,7 @@ test("the file that starts the command is the one that a program gets", async ()
     await writeFile(join(at, "main.ts"), "export function main(): void {}\n");
     assert.equal((await command(at, ["build"])).code, 0);
     assert.equal(
-        startText([{ name: "main", module: "module0.mjs", parameters: [], result: "Direct" }], "."),
+        startText([{ name: "main", module: "project/main.mjs", parameters: [], result: "Direct" }], "."),
         await readFile(join(at, "out/js/start.mjs"), "utf8"),
     );
 });
@@ -275,7 +275,7 @@ test("deprecated declarations keep their name and parameter position and cannot 
     ]);
     const result = await command(at, ["build"]);
     assert.equal(result.code, 0, result.errors);
-    const text = await readFile(join(at, "out/js/module0.mjs"), "utf8");
+    const text = await readFile(join(at, "out/js/project/main.mjs"), "utf8");
     const escaped = "old \\u002a/ name\\u2028second line";
     for (const [name, message] of [
         ["Box", "old class"],
@@ -327,7 +327,7 @@ test("an acknowledged read leaves the next read checked and test mode checks bot
     ]) {
         const result = await command(at, args);
         assert.equal(result.code, 0, result.errors);
-        const text = await readFile(join(at, "out/js/module0.mjs"), "utf8");
+        const text = await readFile(join(at, "out/js/project/main.mjs"), "utf8");
         assert.equal(text.match(/bounds\("Index"/g)?.length, expected);
         assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "", errors: "" });
     }

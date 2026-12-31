@@ -5,6 +5,7 @@ import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
+import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { type Expression } from "../../tree/expression.js";
@@ -144,11 +145,16 @@ export class Frame {
     }
 
     /** [lld] Give the value a name of its own, also if it can be repeated. The old content of a place needs it before the store. */
-    name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+    name(this: mut<Frame>, value: ExpressionId, wanted: string): ExpressionId {
         design();
     }
 
-    keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+    /** [lld] Save a nonrepeatable value with the selected expression's spelling, retaining a direct input when no save is needed. */
+    saved(this: mut<Frame>, value: ExpressionId, origin: SelectedExpression): ExpressionId {
+        design();
+    }
+
+    keep(this: mut<Frame>, value: ExpressionId, wanted: string): ExpressionId {
         design();
     }
 
