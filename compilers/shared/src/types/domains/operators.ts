@@ -1,5 +1,6 @@
 import {
     opAdd,
+    opBitAnd,
     opDivide,
     opGreater,
     opGreaterEqual,
@@ -17,9 +18,9 @@ import {
     shift,
 } from "../../syntax/tokens/operators.js";
 import type { WrappingOperator } from "../../names/declarations/core.js";
-import { type NumericDomain } from "../../names/declarations/standard.js";
+import { domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
-import { Error, type ImplicitlyCopyable } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { signedInteger } from "./numbers.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../../platform/vocabulary.js";
@@ -91,6 +92,20 @@ export function policy(operator: NumericOperator, domain: NumericDomain): Arithm
         return modeWrapping;
     }
     return modeExact;
+}
+
+export function maskedIndex(
+    operator: NumericOperator,
+    domain: NumericDomain,
+    left: uint32 | null,
+    right: uint32 | null,
+    size: uint32,
+): boolean {
+    return (
+        operator.same(opBitAnd) &&
+        domain.same(domainUInt32) &&
+        ((left !== null && left < size) || (right !== null && right < size))
+    );
 }
 
 export class NumericOperation implements ImplicitlyCopyable {

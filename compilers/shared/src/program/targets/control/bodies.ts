@@ -1,5 +1,5 @@
 import type { CountedLoop } from "../selection/counting.js";
-import type { Suggestion } from "../selection/suggestions.js";
+import { Suggestion } from "../selection/suggestions.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { appendNumber } from "../../../base/text/digits.js";
 import { appendText, createText, finishText } from "../../../platform/unicode.js";
@@ -353,6 +353,7 @@ export class ExpressionSite {
 export class Expression {
     readonly suggestion: string;
     readonly firstSuffix: uint32;
+    readonly names: Suggestion;
     readonly site: SourceSite;
     readonly type: TypeId;
     readonly place: Location | null;
@@ -373,6 +374,7 @@ export class Expression {
         this.type = source.type;
         this.reachable = source.reachable;
         this.suggestion = source.preferred.stem;
+        this.names = source.preferred;
         this.firstSuffix = source.preferred.firstSuffix;
         this.place = move(source.place);
         source.place = null;
@@ -513,6 +515,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
 export class Binding {
     readonly suggestion: string;
     readonly firstSuffix: uint32;
+    readonly names: Suggestion;
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
     readonly name: string | null;
@@ -529,8 +532,9 @@ export class Binding {
         this.supplier = source.supplier;
         const name = source.name;
         this.name = is<string>(name) ? name : null;
-        this.suggestion = is<string>(name) ? name : name.stem;
-        this.firstSuffix = is<string>(name) ? 2 : name.firstSuffix;
+        this.names = is<string>(name) ? new Suggestion(name, 2) : name;
+        this.suggestion = this.names.stem;
+        this.firstSuffix = this.names.firstSuffix;
         this.type = type;
         this.scope = source.scope;
         this.mode = mode;
