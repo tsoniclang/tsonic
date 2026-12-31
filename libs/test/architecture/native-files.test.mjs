@@ -61,9 +61,9 @@ const approved = [
     ],
     [
         "platform/csharp/src/native/Text.cs",
-        35,
-        "8536ee05a3a722cfcea3974e7f3152efaf11478f64764cc4284451389d5d0b45",
-        "Ada and Kira, 31 December 2026, f7922272ea. Scan a single UTF-16 unit in the borrowed suffix.",
+        44,
+        "11ca9ec8a0c8a8d96db46ae9850029074559dda454dd4dc89b3e94205b401e49",
+        "Claude, Ada and Kira, 31 December 2026, 93fff2fce2. Scan a borrowed UTF-16 suffix and compare borrowed spans in scalar order.",
     ],
     [
         "platform/csharp/src/native/Threads.cs",
@@ -639,9 +639,9 @@ checkTargetFiles(root, [
     },
     {
         path: "common/src/text/scan.csharp.ts",
-        decision: "Claude and Ada, 31 December 2026, 447f20a152. Use a borrowed suffix for forward one-unit search.",
+        decision: "Claude and Ada, 31 December 2026, 93fff2fce2. Select borrowed suffix search and scalar comparison over borrowed spans.",
         measurements:
-            "Generated to handwritten ratios on Linux x64 fell from 30.7947 to 15.9511 for cuts and from 495.8163 to 1.9585 for largeCut.",
+            "Generated to handwritten ratios on Linux x64 fell from 30.7947 to 15.9511 for cuts and from 495.8163 to 1.9585 for largeCut. The scalar comparison moved from 20.9955 to 2.1980 under load.",
         tests: "test/contracts/language/text/positions/successive-forward-searches.ts and compilers/csharp/test/command/native.test.mjs",
     },
     ...["csharp", "js", "mojo", "rust"].map(target => ({

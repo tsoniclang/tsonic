@@ -273,7 +273,9 @@ export function main(): void {
     assert.ok(rows.every(row => row[1] === row[2]));
     assert.ok(rows.some(row => row[3].endsWith("src/main.ts") && row[4] === "2"));
     const lines = new Set(rows.filter(row => row[3].endsWith("src/r\\U000000E9ad.ts")).map(row => Number(row[4])));
-    for (let i = 0; i < checks.length; ++i) assert.ok(lines.has(i + 3), "missing site for line " + (i + 3));
+    for (let i = 0; i < checks.length; ++i) {
+        assert.ok(lines.has(i + 3), "missing site for line " + (i + 3));
+    }
 });
 
 test("two checks on one line keep distinct source sites through cleanup and rethrow", () => {
