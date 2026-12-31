@@ -512,3 +512,17 @@ test("a nested function keeps read and change captures distinct and scopes its p
     writeFileSync(path, source + "\ndef main():\n    var value: Int32 = 0\n    print(apply(7, value), value)\n");
     assert.deepEqual(runMojo(path), { code: 0, out: "False 7\n", errors: "" });
 });
+
+test("discarded initializers leave the first visible spelling free", () => {
+    const discarded = { wanted: null };
+    const kept = { wanted: null };
+    const text = print(api, [
+        routine("answer", [], "Int32", [
+            { kind: "variable", type: "Int32", value: integer(7), binding: discarded },
+            { kind: "variable", type: "Int32", value: integer(42), binding: kept },
+            { kind: "return", value: { kind: "reference", binding: kept } },
+        ]),
+    ]);
+    assert.match(text, /_ = 7\s+var value: Int32 = 42\s+return value\b/);
+    assert.doesNotMatch(text, /value_\d/);
+});

@@ -470,18 +470,19 @@ export class Code {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
             if (is<Variable>(row)) {
-                if (row.value === null && !this.tree.used(row.binding)) {
-                    continue;
+                if (this.tree.used(row.binding)) {
+                    this.text.names.plan(row.binding, this.tree.bindings);
                 }
-                this.text.names.plan(row.binding, this.tree.bindings);
             } else if (is<Capturing>(row)) {
                 this.text.names.plan(row.binding, this.tree.bindings);
-            } else if (is<Inferred>(row)) {
+            } else if (is<Inferred>(row) && this.tree.used(row.binding)) {
                 this.text.names.plan(row.binding, this.tree.bindings);
             } else if (is<Destructure>(row)) {
                 for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
                     const binding = this.tree.bindings.item(row.bindings, i);
-                    this.text.names.plan(binding, this.tree.bindings);
+                    if (this.tree.used(binding)) {
+                        this.text.names.plan(binding, this.tree.bindings);
+                    }
                 }
             }
         }

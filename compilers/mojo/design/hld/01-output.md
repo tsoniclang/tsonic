@@ -664,14 +664,14 @@ Shared selects comments for each source site and removes directives. The writer 
     var read_row_result = readRow()
     var entry: RecordCostItem = makeEntry()
 
-Use the target spelling of each authored identifier, retaining the source spelling when styling is off. Assign authored names before unnamed saves in the same lexical scope. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. Use the same type style for a closed stem and its descriptive arguments. An anonymous record gets its field words from the shared stem.
+Use the target spelling of each authored identifier, retaining the source spelling when styling is off. Assign authored names before unnamed saves in the same lexical scope. Reserve only bindings that receive a name in the output. An unused declaration still evaluates its initializer, but a discard cannot consume a spelling. This applies independently to each field of a destructuring declaration. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. Use the same type style for a closed stem and its descriptive arguments. An anonymous record gets its field words from the shared stem.
 
 ### Keyword spelling and proof
 
     from `if` import `if` as Item
     var `while`: Int32 = Item(7).`if`
 
-The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name.
+The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name. The pinned compiler parses `type_of` as a built-in operation. Quote that token in definitions, imports and references, including when produced by styling.
 
 One generated program exercises every reserved spelling across files, imports, types, fields, calls and local references. Construct it as output trees so that an input-language keyword can also serve as a target identifier. Compile and execute it with the pinned compiler in the writer's tests.
 

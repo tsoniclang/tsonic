@@ -58,6 +58,7 @@ function reserved(text: string): boolean {
         text === "thin" ||
         text === "trait" ||
         text === "try" ||
+        text === "type_of" ||
         text === "union" ||
         text === "unified" ||
         text === "var" ||
