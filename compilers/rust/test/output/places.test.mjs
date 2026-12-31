@@ -686,7 +686,45 @@ test("the fields of a conditional holder retain one release after the last use o
             }
             return 100 * n + 10 * a + b + prior;
         }`);
-    assert.match(body, /h\.is_some\(\)/);
+    const occupied = /if let Some\(_\) = h \{([^}]+)\}/.exec(body)?.[1];
+    assert.ok(occupied, body);
+    assert.equal(occupied.match(/h\.take\(\)\.unwrap\(\)/g)?.length, 1, occupied);
+    assert.match(occupied, /Some\(\w+\.left\)/);
+    assert.match(occupied, /Some\(\w+\.right\)/);
     assert.doesNotMatch(body, /unsafe \{/);
     checkClient(project, "assert_eq!(library::run(false), 611); assert_eq!(library::run(true), 616);");
+});
+
+test("a field read on only one arm still ends once at the common exit", () => {
+    const { project } = example(`import { drop } from "lang:classes";
+        class Ticket {
+            closes: mut<int32, closes>;
+            tag: int32;
+            constructor(closes: mut<int32>) { this.closes = closes; this.tag = 7; }
+            @drop close(this: mut<Ticket>): void { this.closes += 1; }
+        }
+        class Holder {
+            source: mut<int32, source>;
+            ticket: origins<Ticket, ticket>;
+            constructor(source: mut<int32>, ticket: owned<Ticket>) {
+                this.source = source;
+                this.ticket = move(ticket);
+            }
+            bump(this: mut<Holder>): void { this.source += 1; }
+        }
+        export function run(read: boolean): int32 {
+            let closes: int32 = 0;
+            let source: int32 = 0;
+            let seen: int32 = 0;
+            {
+                let holder = new Holder(source, new Ticket(closes));
+                holder.bump();
+                if (read) {
+                    source += 1;
+                    seen = holder.ticket.tag;
+                }
+            }
+            return 100 * closes + 10 * source + seen;
+        }`);
+    checkClient(project, "assert_eq!(library::run(false), 110); assert_eq!(library::run(true), 127);");
 });
