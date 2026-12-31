@@ -8,14 +8,16 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `reader/tool` | locked Cargo metadata, compiler identity, one inspection as a question, inputs and rows, states and contents of files | reading the answer, reusing it |
-| `command/inspection` | `Documents` for the reader: the store, content digests, archive validation, input files and variables, a run of the tool on a miss | what a document says |
+| `reader/tool` | process execution, environment, file observations and exclusive work folders | interpreting the answers |
+| `reader/metadata` | Cargo manifests, target graph, direct aliases, features and graph validity | documentation |
+| `reader/request` | inspection question, variant, inputs and Rustdoc document on a miss | store and digests |
+| `reader/probe` | matching direct edges to Cargo products and preparing Rustdoc arguments and environment | selecting the graph |
+| `command/inspection` | `Documents` for the reader, the store, content digests, archive validation, input files and variables | what a document says |
 | `command/documents` | the bytes of a document in an entry | when an entry applies |
-| `reader/probe.rs` | matching selected direct edges to Cargo artifacts and supplying Rustdoc arguments | resolving dependencies |
 | `reader/markers` | imported macro identity, sites, arguments and Rust path | checking source placement |
 | `reader/bytes` | an input of the shared compiler from the content of a file | |
 | `reader/json` | the answers of `cargo` and `rustdoc` as a table, the fields of an item that are left out | what the other fields mean |
-| `reader/cargo` | from a name to a crate, its version, its features and its folder | types |
+| `reader/cargo` | manifest compatibility and toolchain requirements | selecting the graph |
 | `reader/document` | what `rustdoc` gives, as rows: items, types, bounds, impls | meaning |
 | `reader/loaded` | one inspected crate with its identity, input files and public paths, for every module and question of a command | starting a tool, naming declarations |
 | `reader/homes` | the public path, the names and the ids of the declarations | |
@@ -31,7 +33,7 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 | `src/emit/adapters/foreign` | the call with its conversions | choosing |
 | `src/emit/adapters/callback` | a function value as a closure of Rust | |
 
-`tool.mjs` and `bytes.mjs` serve the Node bootstrap. The Rust command uses `tool.rs` with `probe.rs`.
+`tool.mjs` and `bytes.mjs` serve the Node bootstrap. The native command uses `tool.rs`. Both use the same Tsonic reader.
 
 ## 2. Finding
 
@@ -101,7 +103,7 @@ or let a probe for a different folder satisfy the check.
   paths to the original files. Supply the products of the project's
   locked dependencies directly. Use the installed library's own crate
   for its native modules. No probe contains generated application code.
-- `reader/tool` confines inspection output to `target/tsonic/read`,
+- `reader/request` confines inspection output to `target/tsonic/read`,
   including build products of dependencies. It holds work in progress. Use
   locked, offline commands. Do not alter project files, fetch missing
   inputs or start a program. A build script is third-party code and can

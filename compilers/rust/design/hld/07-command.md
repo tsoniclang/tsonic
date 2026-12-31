@@ -162,7 +162,7 @@ Write these fields in order using shared JSON. Both commands pass the effective 
 
 ## 6. How the command is built
 
-- `src`, `libraries` and `command` are written in Tsonic. The inspection hosts are `reader/tool.mjs` and `reader/tool.rs`. The latter uses `reader/probe.rs` to prepare Rustdoc arguments and its package environment.
+- `src`, `libraries` and `command` are written in Tsonic. The inspection hosts are `reader/tool.mjs` and `reader/tool.rs`. Both execute the requests of the Tsonic reader. `reader/probe.ts` prepares Rustdoc arguments and its package environment.
 - Node hosts the bootstrap command. Exercise the same command inputs with the native executable when supplied.
 - Run `npm run build -- --runtime` in the backend before staging the bootstrap command. This builds the JavaScript API first and then its runtime. If `dist/compiler/platform.mjs` is missing, `command-package.mjs` names this command and stops before creating the destination.
 - **The native command.** `build/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS` to stage that inventory, the Rust platform sources, native tool bindings and the installed library tree from LIBS. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.

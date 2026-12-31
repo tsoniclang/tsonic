@@ -216,10 +216,12 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
       standard.ts             pinned public methods omitted by Rust documentation
-      tool.ts                 what the command needs from the computer: Cargo, rustdoc, states and contents of files
-      tool.mjs                the same functions on Node, only for building
-      probe.rs                direct Cargo products and Rustdoc arguments for native modules
-      tool.rs                 the same functions in the finished command
+      metadata.ts             Cargo manifests, target graph, direct aliases and features
+      request.ts              inspection questions, variants and input traces
+      probe.ts                selected Cargo products and Rustdoc arguments
+      tool.ts                 process execution, environment, file observations and work folders
+      tool.mjs                the same operations on Node for the first build
+      tool.rs                 the same operations in the finished command
       signatures.ts           the form of a type of Rust in Tsonic
     build/                  building with the released compiler
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
