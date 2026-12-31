@@ -80,7 +80,8 @@ export class OutputModule {
         let start: uint32 = 0;
         for (let i: uint32 = 0; i < unitLength(this.path) && i < unitLength(path);) {
             const point = scalarAt(this.path, i);
-            if (point === null || point !== scalarAt(path, i)) {
+            const other = scalarAt(path, i);
+            if (point === null || other === null || point !== other) {
                 break;
             }
             i += unitWidth(point);
@@ -92,10 +93,10 @@ export class OutputModule {
     }
 
     library(specifier: string): string {
-        if (sliceUnits(specifier, 0, 2) === "./") {
+        if ((sliceUnits(specifier, 0, 2) ?? "") === "./") {
             return concat(this.prefix(0), sliceUnits(specifier, 2, unitLength(specifier)) ?? "");
         }
-        return sliceUnits(specifier, 0, 3) === "../" ? concat(this.prefix(0), specifier) : specifier;
+        return (sliceUnits(specifier, 0, 3) ?? "") === "../" ? concat(this.prefix(0), specifier) : specifier;
     }
 }
 

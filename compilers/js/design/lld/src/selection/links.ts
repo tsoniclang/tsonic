@@ -1,7 +1,6 @@
 import { design } from "../../design.js";
 import type { InstanceId, ModuleConstantId } from "@core/storage/key";
 import { type List } from "@platform/list";
-import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { JavaScriptRequest } from "./request.js";
 import type { ModuleId } from "@source/project";
@@ -43,7 +42,6 @@ export class Links {
 
     constructor(
         program: Program,
-        publications: List<Entry>,
         request: JavaScriptRequest,
         layout: Layout,
         modules: owned<OutputModules>,

@@ -195,11 +195,14 @@ export class Frame {
     }
 
     name(this: mut<Frame>, value: ExpressionId, wanted: string): ExpressionId {
-        const row = this.link.tree.expressions.at(value);
-        const saved = is<Reference>(row)
-            ? new Binding(this.link.tree.bindings.at(row.binding).wanted, 2)
-            : new Binding(wanted, 1);
-        return this.store(value, saved);
+        if (this.link.tree.isName(value)) {
+            const row = this.link.tree.expressions.at(value);
+            if (is<Reference>(row)) {
+                const stem = this.link.tree.bindings.at(row.binding).wanted;
+                return this.store(value, new Binding(stem, 2));
+            }
+        }
+        return this.store(value, new Binding(wanted, 1));
     }
 
     saved(this: mut<Frame>, value: ExpressionId, origin: SelectedExpression): ExpressionId {

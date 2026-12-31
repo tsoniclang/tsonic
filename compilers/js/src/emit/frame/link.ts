@@ -424,7 +424,8 @@ export class Link {
             return this.libraryBindings.at(position);
         }
         const home = this.links.modules.at(this.links.modules.position(this.id));
-        const binding = this.use(wanted, new ImportLink(home.library(target.specifier), name));
+        const specifier = home.library(target.specifier);
+        const binding = this.use(wanted, new ImportLink(specifier, name));
         this.libraryBindings.append(binding);
         return binding;
     }

@@ -416,7 +416,8 @@ export class Code {
     private parameters(this: mut<Code>, routine: Routine, rest: boolean): void {
         const mark = this.names.enter();
         for (let i: uint32 = 0; i < routine.parameters.count; i += 1) {
-            this.declare(this.tree.bindings.item(routine.parameters, i));
+            const binding = this.tree.bindings.item(routine.parameters, i);
+            this.declare(binding);
         }
         this.assign(mark);
         this.out.text("(");

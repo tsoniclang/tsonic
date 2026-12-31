@@ -79,7 +79,8 @@ export class Names {
             const base = this.word(wanted);
             this.bases.append(base);
             this.numbers.append(this.next.at(base));
-            this.counts.replace(base, this.counts.at(base) + 1);
+            const count = this.counts.at(base);
+            this.counts.replace(base, count + 1);
             if (
                 row.firstSuffix === null &&
                 this.taken.at(base) === 0 &&
@@ -94,7 +95,8 @@ export class Names {
             if (this.counts.at(base) === 1 && this.taken.at(base) === 0) {
                 const wanted = this.words.key(base);
                 if (bindingName(wanted) && !intrinsicRoot(wanted)) {
-                    this.reserve(this.open.at(i), base);
+                    const id = this.open.at(i);
+                    this.reserve(id, base);
                 }
             }
             this.counts.replace(base, 0);

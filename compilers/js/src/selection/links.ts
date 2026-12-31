@@ -90,7 +90,6 @@ export class Links {
 
     constructor(
         program: Program,
-        publications: List<Entry>,
         request: JavaScriptRequest,
         layout: Layout,
         modules: owned<OutputModules>,
@@ -146,6 +145,7 @@ export class Links {
             const constant = program.constant(constantAt(position));
             appendRow(this.constants, new Home(constant.module, null, false, constant.name));
         }
+        const publications: borrow<List<Entry>> = facts.entries;
         for (let position: uint32 = 0; position < rowCount(publications); position += 1) {
             this.publish(rowAt(publications, position));
         }
