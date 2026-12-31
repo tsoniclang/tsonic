@@ -1,3 +1,4 @@
+import type { CountedLoop } from "@program/targets/selection/counting";
 import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
 import { separateRounds, tested } from "../expressions/separate.js";
 import {
@@ -556,21 +557,14 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     frame.begin();
     const test = node.testAfterBody ? null : loopTest(frame, page, node, label);
     const prepare = frame.end();
+    const counted: borrow<CountedLoop | null> = page.body.statement(id).counted;
+    const counter = counted === null ? null : frame.name(counted.counter);
+    const reads: uint32 = counter === null ? 0 : frame.tree.reads(counter);
     frame.begin();
     writeStatement(frame, page, node.body);
     point(frame, page, node.onContinue);
     const body = frame.end();
-    let counter: Id<Binding> | null = null;
-    if (initial !== null && !node.testAfterBody) {
-        const start: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(initial).kind;
-        if (is<Declare<Use>>(start)) {
-            const name = frame.name(start.binding);
-            const local = page.body.binding(start.binding);
-            if (!local.storage.addressRequired && !local.storage.captured && !frame.tree.mutable(name)) {
-                counter = name;
-            }
-        }
-    }
+    const used = counter !== null && frame.tree.reads(counter) !== reads;
     frame.begin();
     const step = node.step;
     if (step !== null && page.body.statement(step).reachable) {
@@ -582,6 +576,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     const next = frame.end();
     let head = frame.closeLoop(label, prepare, test);
     head.counter = counter;
+    head.counterUsed = used;
     frame.statement(new Repeat(label, body, next, null, head));
     point(frame, page, node.onBreak);
 }

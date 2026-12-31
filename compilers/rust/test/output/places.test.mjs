@@ -21,7 +21,7 @@ test("an update reads the old scalar before the right side and installs only on 
             return n;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /let (_v\d+) = n;\s*n = \1 \+ \(match crate::main::right\(bad\) \{/);
+    assert.match(body, /let (\w+) = n;\s*n = \1 \+ \(match crate::main::right\(bad\) \{/);
     checkClient(project, "assert_eq!(library::sum(true), 7); assert_eq!(library::sum(false), 10);");
 });
 
@@ -83,7 +83,7 @@ test("a scalar update crossing a wait preserves the old value and the failed rou
             return n;
         }`);
     assert.doesNotMatch(body, /&raw mut|\*mut i32/);
-    assert.match(body, /let (_v\d+) = n;[\s\S]*tsonic_runtime::receive!\([\s\S]*\bn = \1 \+ _v\d+;/);
+    assert.match(body, /let (\w+) = n;[\s\S]*tsonic_runtime::receive!\([\s\S]*\bn = \1 \+ \w+;/);
     checkClient(
         project,
         `
@@ -138,9 +138,9 @@ test("text predicates borrow their texts and count both widths", () => {
         project,
         `
         let s = Text::literal("λB😀");
-        assert_eq!(library::measure(&s, &Text::literal("B"))?, 10);
-        assert_eq!(library::measure(&s, &Text::literal(""))?, 10);
-        assert_eq!(library::measure(&s, &Text::literal("C"))?, 0);`,
+        assert_eq!(library::measure(&s, &Text::literal("B")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("C")), 0);`,
     );
 });
 
@@ -421,7 +421,7 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /::compareExchange\(_v\d+, _v\d+, _v\d+\) != 1i32/);
+    assert.match(body, /::compareExchange\(\w+, \w+, \w+\) != 1i32/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 
@@ -631,7 +631,7 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(
         body,
-        /\{ let _released = (part\d+); \};[^]*(_v\d+) = [\w:]+Pair \{ first: \1,[^]*Release::release\(\2\);/,
+        /\{ let _released = (part_\d+); \};[^]*(\w+) = [\w:]+Pair \{ first: \1,[^]*Release::release\(\2\);/,
     );
 });
 

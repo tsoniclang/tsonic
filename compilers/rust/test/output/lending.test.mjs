@@ -30,7 +30,7 @@ ${body}`,
     );
     assert.equal(diagnostic, null);
     return project.files
-        .find(f => f.path.endsWith("m0.rs"))
+        .find(f => f.path === "app/main.rs")
         .text.split(/\n(?=pub fn )/)
         .find(part => part.startsWith("pub fn run("));
 }
@@ -234,11 +234,8 @@ class Rows implements Input {
 function first(items: Input): borrow<string, items> { return items.at(0); }
 export function list(items: Rows): borrow<string, items> { return first(items); }`);
     assert.equal(diagnostic, null);
-    const types = project.files.find(f => f.path === "tsonic_types.rs").text;
-    assert.match(
-        types,
-        /fn call_1<'a>\(&'a self, a0: u32\) -> Result<&'a [^{]*\{ crate::main::Rows::at\(self, a0\) \}/,
-    );
+    const types = project.files.find(f => f.path === "app/main.rs").text;
+    assert.match(types, /fn at<'a>\(&'a self, a0: u32\) -> Result<&'a [^{]*\{ crate::main::Rows::at\(self, a0\) \}/);
     assert.doesNotMatch(types, /unsafe \{/);
 });
 
@@ -254,7 +251,7 @@ test("a raw address of the original pointer accesses no storage", () => {
     const { project, diagnostic } = emit("export function pass(x: mut<int32>): mut<int32> { return x; }");
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
-    assert.match(code, /return (?:x|&mut \*x);/);
+    assert.match(code, /\n    (?:x|&mut \*x)\n\}/);
 });
 
 test("text field claims agree with the spare copy decision", () => {
@@ -471,7 +468,7 @@ function add(a: mut<int32>, b: mut<int32>): void { a = a + b; }
 export function run(p: mut<Pair>): void { add(p.a, p.b); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(text, /::add\(&mut p\.a, (?:&mut p\.b|_v\d+)\)/);
+    assert.match(text, /::add\(&mut p\.a, (?:&mut p\.b|\w+)\)/);
     assert.doesNotMatch(text, /&raw mut/);
 });
 
@@ -481,7 +478,7 @@ class Empty { constructor() {} }
 export function run(): Empty { return new Empty(); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(text, /return crate::tsonic_types::Empty;/);
+    assert.match(text, /\n    crate::main::Empty\n\}/);
     assert.match(project.files.map(file => file.text).join("\n"), /pub struct Empty;/);
     assert.doesNotMatch(text, /Space::|\.read\(\)/);
 });

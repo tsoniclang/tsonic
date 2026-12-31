@@ -6,7 +6,10 @@ import { emit } from "./source.mjs";
 function checked(source, executable = true) {
     const { project, diagnostic } = emit(source, executable);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const types = project.files
+        .filter(file => file.path === "tsonic_types.rs" || file.path === "app/main.rs")
+        .map(file => file.text)
+        .join("\n");
     return { types, project, code: project.files.map(file => file.text).join("\n") };
 }
 
@@ -40,8 +43,8 @@ export function main(): void {
     throw new Error("missed failure");
 }`);
     assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
-    assert.match(types, /fn call_0\(&self\) -> i32;/);
-    assert.match(types, /fn call_1\(&self\) -> Result<i32,/);
+    assert.match(types, /fn read\(&self\) -> i32;/);
+    assert.match(types, /fn fail\(&self\) -> Result<i32,/);
     assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
     run(project);
 });
@@ -77,7 +80,7 @@ export function read(x: Source): int32 { return x.read(); }
 export function run(): int32 { return read(new First()); }`,
         false,
     );
-    assert.match(boundary.types, /fn call_0\(&self\) -> Result<i32,/);
+    assert.match(boundary.types, /fn read\(&self\) -> Result<i32,/);
     const task = checked(
         `
 async function start(): Task<int32> { return 3; }

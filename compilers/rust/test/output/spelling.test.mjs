@@ -251,7 +251,7 @@ test("a long chain of additions compiles", () => {
         lengths.map(n => `export function deep${n}(x: int32): int32 { return x${" + 1".repeat(n)}; }`).join("\n"),
     );
     assert.equal(diagnostic, null);
-    assert.match(project.files.map(file => file.text).join("\n"), /return x \+ 1i32 \+ 1i32;/);
+    assert.match(project.files.map(file => file.text).join("\n"), /\n    x \+ 1i32 \+ 1i32\n\}/);
     runClient(
         project,
         `fn main() {
@@ -279,7 +279,7 @@ export function main(): void {
     const body = project.files.find(file => file.path === "app/main.rs").text;
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.doesNotMatch(root, /#!\[allow\(/);
-    assert.match(body, /let part\d+: i32;\s*let part\d+: i32;/);
+    assert.match(body, /let part_\d+: i32;\s*let part_\d+: i32;/);
     assert.match(body, /let mut ([a-zA-Z_]\w*): [\w:]+Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*return \1;/);
     assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
@@ -291,7 +291,7 @@ test("scalar calls and direct results use their granted expressions", () => {
         export function calc(n: int32): int32 { return triple(n) + triple(n + 1); }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /return \(?\w+ \* 3i32\)?;/);
+    assert.match(body, /\n    \(?\w+ \* 3i32\)?\n\}/);
     assert.match(body, /return .* \+ /);
     assert.equal(body.match(/crate::main::\w+\(/g)?.length, 2);
 });
@@ -338,12 +338,12 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
             return row.stride + row.match;
         }`);
     assert.equal(diagnostic, null);
-    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const types = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pub\(crate\) ts0_stride: \[/);
     assert.match(types, /pub\(crate\) stride: i32/);
     assert.match(types, /pub\(crate\) r#match: i32/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /stride: part\d+, r#match: part\d+/);
+    assert.match(body, /stride: part_\d+, r#match: part_\d+/);
     assert.match(body, /\.r#match/);
 });
 
@@ -365,7 +365,7 @@ test("closed classes share the type namespace with keywords and reserved suffixe
         true,
     );
     assert.equal(diagnostic, null);
-    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const types = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pub struct Cell \{/);
     assert.match(types, /pub struct Cell_3 \{/);
     assert.match(types, /pub struct Cell_2;/);
@@ -457,7 +457,7 @@ export function main(): void {
     assert.match(body, /fn count\(value: i32, value_2: i32\)/);
     assert.match(body, /let mut result = value;/);
     assert.match(body, /let item = match /);
-    assert.match(body, /fn read\(n: i32\) -> i32 \{\s*return n;/);
+    assert.match(body, /fn read\(n: i32\) -> i32 \{\s*n\s*\}/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);

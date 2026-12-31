@@ -404,3 +404,5 @@ The standard library is documented by the installed `rustdoc` too. A missing too
 every crate, the standard library included.
 
 A Rust associated function projected as a constructor has no result annotation in the declaration. Its inputs initialize the instance. Open parameters shared with Self do not by themselves establish result loans on that signature. A method or free function returning Self retains its explicit result and its providers.
+
+A borrowed result anchored in a Copy receiver requires an authored handle contract. Reject automatic projection while still building the complete native binding for an explicit declaration, including the result conversion and generic parameter table.

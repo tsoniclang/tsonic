@@ -153,8 +153,9 @@ export class Traversal implements ImplicitlyCopyable {
     }
 }
 export class LoopHead implements ImplicitlyCopyable {
-    /** [lld] A counter declared by this loop, with no address, capture or update in the body. */
+    /** [lld] The counter from Statement.counted and whether the body itself reads it. */
     counter: Id<Binding> | null;
+    counterUsed: boolean;
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
     readonly outer: boolean;
