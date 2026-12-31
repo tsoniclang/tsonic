@@ -1,4 +1,5 @@
 /** [lld]
+ * Retain the first local spelling per importing module and source declaration, replacing an unrenamed import only with an explicit rename. Index closed imported aliases by type. All queries are optional. A closed alias precedes a nominal fallback. A missing import contributes no name.
  * Owns: `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and
  *   takes ownership of the rows. `findRuntime(instance, module, name)` looks up one installed function in those rows.
  *   Repeated paths to the same instance agree. Absence and distinct answers give null.
@@ -60,7 +61,7 @@ import type { Types } from "../../types/formation/formation.js";
 import { Comments, type SourceComment } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
-/** [lld] An authored name for a closed structural type, with its declaration for file placement. */
+/** [lld] An authored name for a closed class or structural type, with its declaration for file placement. */
 export class AliasName implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly declaration: DeclarationId;
@@ -163,6 +164,20 @@ export class ProgramRows {
         design();
     }
     implicit(type: TypeId): boolean {
+        design();
+    }
+
+    addImport(
+        this: mut<ProgramRows>,
+        from: ModuleId,
+        declaration: Origin | TypeId,
+        text: string,
+        renamed: boolean,
+    ): void {
+        design();
+    }
+
+    imported(from: ModuleId, declaration: Origin | TypeId): string | null {
         design();
     }
 
@@ -352,6 +367,11 @@ export class Program {
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {
         design();
     }
+    /** [lld] The importing file’s chosen name for a selected definition or closed type. Never a runtime key. */
+    importName(from: ModuleId, declaration: Origin | TypeId): string | null {
+        design();
+    }
+
     name(id: DeclarationId): borrow<string, this> {
         design();
     }
