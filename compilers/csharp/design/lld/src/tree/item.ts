@@ -13,7 +13,27 @@ export class Placement {
     }
 }
 
+/** [lld] One authored line without delimiters. Only the writer selects the C# prefix. */
+export class Remark {
+    readonly doc: boolean;
+    readonly text: string;
+    constructor(doc: boolean, text: string) {
+        design();
+    }
+}
+
+/** [lld] Attach leading and trailing lines to the first and last emitted nodes at the selected site. */
+export class Notes {
+    before: Remark[];
+    after: Remark[];
+    constructor() {
+        design();
+    }
+}
+
 export class Struct {
+    notes: Notes;
+    fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
     readonly type: Type;
     attributes: Attribute[];

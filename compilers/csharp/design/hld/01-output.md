@@ -472,3 +472,7 @@ The user supplies the SDK project and links native npm projects by path. Part 7 
 in the manifest. Regenerate after changes. Compile source providers and
 generated files together. A failure in generated code with unchanged
 valid inputs is a defect in this target or its descriptions.
+
+### Source comments
+
+Shared selects the comments that belong to each source site. Keep those of emitted declarations, fields, parameters and statements on the corresponding C# tree nodes. A statement lowered to several statements carries its leading comments once at the beginning and its trailing comments once at the end. Keep commented nodes visible when forming an abbreviated statement or a loop header. The printer writes C# line comments with the surrounding indentation. Use documentation comments at declarations where C# accepts them. Omit tool directives in shared. A comment can never supply a C# directive, change a line mapping or affect an evaluation.

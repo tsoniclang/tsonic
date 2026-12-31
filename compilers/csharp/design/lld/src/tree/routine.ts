@@ -1,3 +1,4 @@
+import type { Notes } from "./item.js";
 import { design } from "../../design.js";
 import type { Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -61,6 +62,11 @@ export class Routine {
     /** [lld] Export symbol named by the selected cname attribute. */
     symbol: string | null;
     sourceModule: uint32;
+    notes: Notes;
+    /** [lld] Indexed by input slot. */
+    inputNotes: Map<uint32, Notes>;
+    /** [lld] Indexed by native statement. Preserve commented nodes through control shaping. */
+    statementNotes: Map<uint32, Notes>;
     /** [lld] Shared application spelling for competing closed methods. Reserve the injected executor among local bindings. */
     application: string;
     caller: string;
