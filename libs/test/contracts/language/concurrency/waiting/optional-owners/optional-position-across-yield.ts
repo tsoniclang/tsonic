@@ -10,7 +10,7 @@ function make(text: string, present: boolean): Position | null {
     if (!present) return null;
     return text.start().next();
 }
-function use(value: owned<Position>): int32 { return (value.code ?? 0) === 98 ? 7 : 2; }
+function use(value: owned<Position>): int32 { return (value.code() ?? 0) === 98 ? 7 : 2; }
 function* read(count: owned<Arc<Atomic<int32>>>, present: owned<boolean>, text: owned<string>): Sequence<int32> {
     const marker = new Token(count.clone());
     const next = make(text, present);
