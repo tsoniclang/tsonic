@@ -903,6 +903,11 @@ edge. The same applies immediately after a guard exits on the opposite
 edge. Do not bring a move ahead of intervening work. Both arms of a binary
 match may take their own payload if each independently meets this rule.
 
+A compound guard exports only payloads the continuation consumes.
+Selecting a nested payload reuses its parent inside the guard. That
+selection does not itself use the parent after the guard. Independent
+reads of either payload still require their bindings.
+
 ### Open storage and read inputs
 
 Follow the original binder through a nominal application, a list and a
@@ -925,6 +930,9 @@ The type of an owned argument, mutable argument or result continues to
 follow its selected representation. Keep indirect signatures, unproved
 representations and public entry points separate. A direct call supplies
 an existing reference or borrows the completed operand at handoff.
+For a direct shared read, omit taking the address of a safe load from
+that same reference. Keep reborrows for deferred activations, mutable
+parameters, conversions and indirect calls.
 
 Within a refined family, quantify exactly the routine and receiver
 parameters that vary among the selected instances. Compare each slot
@@ -933,8 +941,3 @@ concrete throughout the body and its calls. An implementation still
 supplies all the arguments of a shared struct, including fixed ones.
 Separate the owner's and member's binders by their declarations, even
 when the two actual types coincide.
-
-A compound guard exports only payloads the continuation consumes.
-Selecting a nested payload reuses its parent inside the guard. That
-selection does not itself use the parent after the guard. Independent
-reads of either payload still require their bindings.

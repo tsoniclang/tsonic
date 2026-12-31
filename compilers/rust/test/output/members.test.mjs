@@ -239,6 +239,38 @@ test("two domain slots share one marker while the field named marker keeps its s
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
+test("typed indices in optional fields and lists retain their domains alongside a fixed loan", () => {
+    const { project, diagnostic } = emit(`
+        class Key<K> implements Copy {
+            readonly position: uint32;
+            constructor(n: uint32) { this.position = n; }
+        }
+        class History<K> {
+            readonly label: borrow<string, s>;
+            readonly before: Key<K> | null;
+            readonly log: (Key<K> | null)[];
+            constructor(s: string, k: Key<K>) {
+                this.label = s;
+                this.before = k;
+                this.log = [k, null];
+            }
+            count(): uint32 { return this.log.len(); }
+        }
+        export function run(): uint32 {
+            const label = "two";
+            const x = new History<int32>(label, new Key<int32>(4));
+            const y = new History<boolean>(label, new Key<boolean>(6));
+            return x.count() + y.count();
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /struct History<'a, T>/);
+    assert.match(code, /before: Option<Key<T>>/);
+    assert.match(code, /log: Vec<Option<Key<T>>>/);
+    assert.doesNotMatch(code, /History<'a><T>/);
+    runClient(project, "fn main(){assert_eq!(library::run(),4);}");
+});
+
 test("a fixed slot stays concrete at the impl, the method and explicit calls", () => {
     const { project, diagnostic } = emit(`
         class PairKey<A,B> {

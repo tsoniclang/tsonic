@@ -24,6 +24,7 @@ import {
 } from "@program/targets/control/events";
 import type { Activation, Suspension, Use, Location } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/control/select";
+import type { PassingMode } from "@types/rows/type-rows";
 import { kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
@@ -323,6 +324,44 @@ export function prepareInput(
     }
 }
 
+// At a direct shared read the argument has a known reference type.
+// A held or converted operand still needs the established handoff.
+function sharedRead(frame: Frame, value: ExpressionId): ExpressionId {
+    const row = frame.tree.expressionAt(value);
+    if (is<Address>(row) && row.reference && !row.mutable) {
+        const source = frame.tree.expressionAt(row.place);
+        if (is<Load>(source) && source.safe && frame.tree.isReference(source.pointer)) {
+            return source.pointer;
+        }
+    }
+    return value;
+}
+
+// A saved copy may already be the widened parameter. Its home, not
+// the pre-conversion source, determines what needs an address.
+function formalInput(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    delivered: ExpressionId,
+    mode: PassingMode | null,
+    address: boolean,
+    selects: boolean,
+): ExpressionId {
+    if (mode !== null && mode.read()) {
+        const direct = frame.tree.expressionAt(delivered);
+        const native = is<Load>(direct) && frame.tree.isReference(direct.pointer) ? direct.pointer : delivered;
+        return frame.tree.isReference(native) ? native : borrowPlace(frame, page, use, native, true);
+    }
+    if (address && mode !== null && mode.owned()) {
+        return frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered;
+    }
+    if (address && (selects || !is<Lend>(use.access)) && !frame.tree.isReference(delivered)) {
+        return borrowPlace(frame, page, use, delivered, true);
+    }
+    return delivered;
+}
+
 export function handoff(
     frame: mut<Frame>,
     page: Source,
@@ -386,29 +425,22 @@ export function handoff(
         } else if (wanted !== null) {
             const supplied = values.at(i);
             const home = address && lends ? literalHome(frame, page, use) : null;
-            const delivered = home ?? deliverUnion(frame, page, use, supplied, wanted);
-            // The arm out of a lent union is a place, also when the union was lent.
-            const selects =
-                delivered.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
-            // A saved copy may already be the widened parameter. Its home, not
-            // the pre-conversion source, determines what needs an address.
-            const owned = !is<Lend>(use.access);
             const target: borrow<SharedTarget> = call.target.target;
             const mode = is<Id<InstanceKey>>(target) ? page.layout.inputMode(target, i) : null;
-            if (mode !== null && mode.read()) {
-                const direct = frame.tree.expressionAt(delivered);
-                const native = is<Load>(direct) && frame.tree.isReference(direct.pointer) ? direct.pointer : delivered;
-                values.replace(
-                    i,
-                    frame.tree.isReference(native) ? native : borrowPlace(frame, page, use, native, true),
-                );
-            } else if (address && mode !== null && mode.owned()) {
-                values.replace(i, frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered);
-            } else if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
-                values.replace(i, borrowPlace(frame, page, use, delivered, true));
-            } else {
-                values.replace(i, delivered);
-            }
+            const shared =
+                is<Id<InstanceKey>>(target) &&
+                address &&
+                (mode === null || mode.read()) &&
+                !deferred &&
+                use.mode.read() &&
+                use.save === null &&
+                page.body.expression(use.expression).type.same(wanted);
+            const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);
+            const delivered = shared && converted.same(supplied) ? sharedRead(frame, converted) : converted;
+            // The arm out of a lent union is a place, also when the union was lent.
+            const selects =
+                converted.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
+            values.replace(i, formalInput(frame, page, use, delivered, mode, address, selects));
         }
         const grant = jointGrant(page, use);
         if (grant !== null) {

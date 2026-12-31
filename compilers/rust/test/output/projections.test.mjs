@@ -792,5 +792,23 @@ test("a nested guard exports the child alone unless the continuation reads the p
     assert.match(child, /let (\w+) = if let .*&& let .*::Left\(\1\)/);
     assert.match(both, /let \(\w+, \w+\) = if let /);
     assert.doesNotMatch(child + both, /unreachable!\(\)|\.unwrap\(\)/);
-    checkClient(project, "assert_eq!(library::run()?,24);");
+    checkClient(project, "assert_eq!(library::run(),24);");
+});
+
+test("a guarded list supplies its existing reference to immediate read parameters", () => {
+    const { body, project } = example(`
+        function at(rows:int32[], i:uint32):int32 {return rows[i];}
+        function sum(input:int32[]|null):int32 {
+            if(input===null){return 0;}
+            return at(input,0)+at(input,1);
+        }
+        export function run():int32 {
+            const rows:int32[]=[20,22];
+            return sum(rows)+sum(null);
+        }
+    `);
+    const fn = body.match(/fn sum\([^]*?\n\}/)[0];
+    assert.match(fn, /let Some\((\w+)\)[^]*at\(\1, 0u32\)[^]*at\(\1, 1u32\)/);
+    assert.doesNotMatch(fn, /&\*\w+/);
+    checkClient(project, "assert_eq!(library::run()?,42);");
 });
