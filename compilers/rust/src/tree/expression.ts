@@ -436,9 +436,13 @@ export type Expression =
 export class JobValue implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly form: ArrowForm;
-    constructor(value: Id<Expression>, form: ArrowForm) {
+    readonly worker: RoutineName | null;
+    readonly fails: boolean;
+    constructor(value: Id<Expression>, form: ArrowForm, worker: RoutineName | null, fails: boolean) {
         this.value = value;
         this.form = form;
+        this.worker = worker;
+        this.fails = fails;
     }
 }
 

@@ -95,9 +95,9 @@ const approved = [
     ],
     [
         "runtime/sharing/scope.rs",
-        126,
-        "bdc06506ae9bad33d852683b273b9e9a192b079e21e424717c5291fd1658d22e",
-        "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins.",
+        158,
+        "fcba476f412c25f1df74e33281d90a479b665976b7add91226db03b988108408",
+        "Reviewed 2026-12-31, Ada 071 and Claude 049, Rust LLD 2 §14. One-shot job handoff, refusal cleanup and ordered joins.",
     ],
     [
         "runtime/sharing/steps.rs",

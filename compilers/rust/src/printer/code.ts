@@ -56,7 +56,17 @@ import {
 } from "../tree/expression.js";
 import { ArrowForm } from "../tree/type.js";
 import { instructionCast, MachinePrinter } from "./machine.js";
-import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskResult } from "./types.js";
+import {
+    beginTask,
+    closeCall,
+    functionItem,
+    jobCall,
+    jobEnd,
+    jobStart,
+    openCall,
+    printType,
+    taskResult,
+} from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
 import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -682,12 +692,9 @@ function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: 
 }
 
 function jobValue(out: mut<Writer>, tree: Tree, row: JobValue): void {
-    out.text(row.form.exclusive ? "tsonic_runtime::scope::Job::exclusive(" : "tsonic_runtime::scope::Job::new(");
+    jobStart(out, row.worker !== null, row.form.exclusive);
     expression(out, tree, row.value);
-    const call = row.form.pointer ? "job()" : "job.call()";
-    out.text(", |job| ");
-    out.text(row.form.plain ? concat("{ ", concat(call, "; Ok(()) }")) : call);
-    out.text(row.form.pointer ? ", |_| Ok(()))" : ", tsonic_runtime::TryRelease::try_release)");
+    jobCall(out, row);
 }
 
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
@@ -698,7 +705,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         return functionItem(out, row);
     }
     if (row.form.job) {
-        out.text(row.form.exclusive ? "tsonic_runtime::scope::Job::exclusive(" : "tsonic_runtime::scope::Job::new(");
+        jobStart(out, false, row.form.exclusive);
         if (capture === null) {
             out.text("()");
         } else {
