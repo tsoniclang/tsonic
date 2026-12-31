@@ -14,6 +14,25 @@ const forbidden = new Set(
 
 // Validate the entire selection before loading its first module. The pinned
 // seed has Direct entries. A new writer can also pass its builder by location.
+// The pinned compiler writes a flat graph. Subsequent stages can use
+// package folders. Validate before joining to the output or import root.
+export function compilerModule(path) {
+    if (typeof path !== "string" || /[\\:\x00-\x1f\x7f]/u.test(path)) {
+        return false;
+    }
+    if (/^module[0-9]+\.mjs$/.test(path)) {
+        return true;
+    }
+    const parts = path.split("/");
+    return (
+        parts.length > 1 &&
+        parts[0] !== "platform" &&
+        parts.at(-1).length > 4 &&
+        path.endsWith(".mjs") &&
+        parts.every(part => part !== "" && part !== "." && part !== "..")
+    );
+}
+
 export function compilerEntries(rows, locations = false) {
     if (!Array.isArray(rows)) {
         throw Error("Missing compiler entries");
@@ -22,8 +41,7 @@ export function compilerEntries(rows, locations = false) {
     for (const row of rows) {
         const { module, name, parameters, result } = row ?? {};
         if (
-            typeof module !== "string" ||
-            !/^module[0-9]+\.mjs$/.test(module) ||
+            !compilerModule(module) ||
             typeof name !== "string" ||
             !/^[A-Za-z_]\w*$/.test(name) ||
             forbidden.has(name) ||

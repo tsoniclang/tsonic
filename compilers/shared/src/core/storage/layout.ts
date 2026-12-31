@@ -176,12 +176,14 @@ export class InterfaceLayout implements ImplicitlyCopyable {
 
 // A function that an interface asks for.
 export class Requirement implements ImplicitlyCopyable {
+    readonly name: string;
     // The id that a target gave to it, or null.
     readonly external: string | null;
 
     readonly signature: CallSignature;
 
-    constructor(external: string | null, signature: CallSignature) {
+    constructor(name: string, external: string | null, signature: CallSignature) {
+        this.name = name;
         this.external = external;
         this.signature = signature;
     }
