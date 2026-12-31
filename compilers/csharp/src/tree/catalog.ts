@@ -53,6 +53,7 @@ export class Runtime {
     numbers: boolean;
     faults: boolean;
     objects: boolean;
+    readJoin: boolean;
     addresses: boolean;
     small: boolean;
 
@@ -88,6 +89,7 @@ export class Runtime {
         this.numbers = false;
         this.faults = false;
         this.objects = false;
+        this.readJoin = false;
         this.addresses = false;
         this.small = false;
     }

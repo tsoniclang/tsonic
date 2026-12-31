@@ -35,6 +35,8 @@ Read linked shared, command and library documentation to check local paths and a
 Only the complete run invokes `npm run test:self` for `test/self/self.test.mjs`.
 With `TSONIC_SELF=1`, pass the JavaScript-hosted command (`TSONIC_CSHARP_COMMAND`)
 and the Node source package (`TSONIC_NODE_NATIVE`) to `build/native-command.mjs`.
+For each generation pass the emitted `Tsonic.targets`, when present, to the SDK.
+Install its published native images beside the command before running it.
 Require the three identical generations described below and report file, byte and link counts.
 
 ## 2. Groups

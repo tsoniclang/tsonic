@@ -17,6 +17,7 @@
     ["runtime/async/Sequence.cs", 499, "5ae80231e98bc2f2a3449826ad9717c110e55285b6921386e099b0a967e2bde9", "Claude and Ada 53, 57, 107, 110, 114 and 121, and A-3382. Native cursor and close of a protected offer. The asynchronous reader shares the registration of the cursor. Set removed, B-2857."],
     ["runtime/async/Imports.cs", 56, "dcc339693543517d7c540c8959963870340a579f54bb5a9609016a3db24187e2", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/sharing/Entry.cs", 167, "4a7e9497a1291a5d3cddfc145b8da2f6ef5793ba4aac831a8a0b8d434b17218d", "Claude and Ada, 29 December 2026, A-2830"],
+    ["runtime/storage/Ref.cs", 3, "c44c6e9fb76221833bd04694229ad8367281c6f08fee682b867863fdf1f840e1", "Claude and Ada, 31 December 2026, B-2944 and A-3554, scoped read-only reference joins"],
     ["runtime/storage/Pending.cs", 72, "96eedabc97c5bc7ec1916b3c792969f265d436b8d83d9631d9f2d0c19f930aa6", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/async/Native.cs", 102, "c0df26d1f49178e4796651f2ffe11ee57d6c8d2f80a2c523a918ed6036e8349a", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
     ["runtime/async/Wait.cs", 105, "4d123f2ff360a1674bab4bdfe806e6a4256c0bf295dd5cfc1ce2a752cf8f9db3", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],

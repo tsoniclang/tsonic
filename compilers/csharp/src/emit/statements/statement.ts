@@ -88,7 +88,7 @@ import { deliverValue, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm } from "./choices.js";
 import { armType } from "../../layout/shape.js";
-import { observe } from "../expressions/places.js";
+import { addressable, observe } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import {
@@ -286,10 +286,11 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         if (initial === null || initial.save === null || initial.save.position !== node.binding.position) {
             let declaration = new NativeDeclare(home, value, false);
             if (initial !== null && frame.routine.variables[home].mode === "in ") {
-                declaration.materialized =
-                    initial.save === null && source.body.expression(initial.expression).place === null;
+                declaration.materialized = initial.save === null && !addressable(source, initial);
             }
-            frame.emit(move(declaration));
+            if (value !== null || !frame.routine.variables[home].conditional) {
+                frame.emit(move(declaration));
+            }
         }
     }
     completeAt(frame, source, node.complete);
@@ -669,6 +670,8 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
 
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     const value: borrow<Use | null> = node.value;
+    const byRef = !frame.routine.result.refReturn.isEmpty();
+    let branched = false;
     let index: uint32 | null = null;
     if (value !== null) {
         if (source.program.types.kind(source.body.expression(value.expression).type).same(kindNever)) {
@@ -678,12 +681,16 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         }
         const output = source.body.signature.result.type;
         const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
+        const direct = byRef && value.save === null;
+        frame.returnPlace = direct ? value.expression.position : null;
         const evaluated =
             frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan"
                 ? writeUnionLoan(frame, source, value)
                 : frame.routine.result.address && frame.routine.result.refReturn.isEmpty()
                   ? writeStoredLoan(frame, source, value)
                   : writeInto(frame, source, value, target);
+        branched = direct && frame.returnPlace === null;
+        frame.returnPlace = null;
         if (!eventAt(source.body, value.handoff).reachable) {
             finishNever(frame, evaluated);
             return;
@@ -702,9 +709,14 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         }
     }
     const mode = source.body.signature.result.mode;
-    const byRef = !frame.routine.result.refReturn.isEmpty();
     const access = byRef ? (mode.read() ? "in " : "ref ") : "";
     const exit = leaving(frame, source, node, index, access);
+    if (branched) {
+        if (exit.redirected || exit.value === null || index === null || exit.value !== index) {
+            throw new Error("A conditional reference return requires a shared exit");
+        }
+        return;
+    }
     if (exit.redirected) {
         return;
     }

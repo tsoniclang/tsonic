@@ -5,7 +5,7 @@ import { internal } from "../../selection/diagnostic.js";
 import { resultType, scalarInput } from "../../layout/loan.js";
 import { optionalText } from "../../layout/union.js";
 import { delivery } from "./interface.js";
-import type { Alternatives } from "../../layout/view.js";
+import { type Alternatives, dispatchKey } from "../../layout/view.js";
 import { Id } from "@base/identity/id";
 import { Host } from "@program/targets/control/bodies";
 import { rowCount } from "@platform/list";
@@ -62,7 +62,7 @@ export function dispatch(
     let done = new Set<string>();
     for (const request of requests) {
         const slot = request.slot;
-        const key = slot === null ? `D${request.type}` : `I${request.type}_${slot}`;
+        const key = dispatchKey(request.type, slot);
         if (!done.insert(key)) {
             continue;
         }
@@ -89,6 +89,12 @@ function publish(
     }
     if (slot === null) {
         alternatives(layout, choices, row, id);
+    }
+    const key = dispatchKey(id, slot);
+    if (layout.locations.containsKey(key)) {
+        for (const index of layout.locations[key]) {
+            row.kept.insert(index);
+        }
     }
     const imported = slot === null && layout.requests.imported.contains(id);
     row.managed = choices.selected.facts.outside.gives(new Id<TypeRow>(id)) && (tree.hosts.containsKey(id) || imported);

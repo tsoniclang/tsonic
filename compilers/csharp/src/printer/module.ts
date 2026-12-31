@@ -34,7 +34,9 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         (row.inputs.len() === 0 || row.inputs[0] !== receiver)
     ) {
         const local = row.variables[receiver];
-        args.push(local.mode + symbols.spelling(typeName(local.type)) + " " + local.name);
+        args.push(
+            (local.scoped ? "scoped " : "") + local.mode + symbols.spelling(typeName(local.type)) + " " + local.name,
+        );
         names.push(local.mode + local.name);
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
@@ -44,7 +46,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         }
         const slot = row.variables[id];
         const type = symbols.spelling(typeName(slot.type));
-        args.push(`${attributes(row.attributes, i)}${slot.mode}${type} ${slot.name}`);
+        args.push(`${attributes(row.attributes, i)}${slot.scoped ? "scoped " : ""}${slot.mode}${type} ${slot.name}`);
         names.push(slot.mode + slot.name);
     }
     const modifier = !member
@@ -303,26 +305,24 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
     }
     for (const row of tree.dispatches) {
         lines = [];
-        dispatch(symbols, lines, row);
+        dispatch(symbols, lines, row, tree);
         shared = append(parts, shared, lines);
     }
 }
 
-function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
+function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: Tree): void {
     let parameters: string[] = [];
     if (!row.executor.isEmpty()) {
         parameters.push(row.executor + " __executor");
     }
     parameters.push("global::Tsonic.Runtime.Binding target");
     let native: string[] = [];
-    let args: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
         const kept = row.kept.contains(i) && input.mode !== "";
         const type = typeName(input.type);
         parameters.push(kept ? `Loan<${type}> a${i}` : `${input.mode}${type} a${i}`);
         native.push(`${input.mode}a${i}${kept ? ".Value" : ""}`);
-        args.push(kept ? `a${i}` : `${input.mode}a${i}`);
     }
     const output = typeName(row.result);
     const slot = row.slot;
@@ -367,6 +367,16 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
                         ? `target.Consume<${typeName(receiver.type)}>()`
                         : `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
             }
+        }
+        // Dispatch uses the location directly only in arms whose formal holds it.
+        const routine: borrow<Routine> = tree.methods[symbols.rows[method]];
+        const offset = routine.inputs.len() - row.inputs.len();
+        let args: string[] = [];
+        for (let j: uint32 = 0; j < row.inputs.len(); j += 1) {
+            const formal = routine.variables[routine.inputs[offset + j]];
+            const retained = row.kept.contains(j) && !row.inputs[j].mode.isEmpty();
+            const suffix = retained && !formal.type.address ? ".Value" : "";
+            args.push(`${formal.mode}a${j}${suffix}`);
         }
         if (prefix !== "" && args.len() !== 0) {
             prefix += ", ";

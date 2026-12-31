@@ -61,7 +61,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
             return `var ${variable.backing} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${source}));`;
         }
         const byref = value.materialized ? "" : variable.mode === "in " ? "ref readonly " : variable.mode;
-        const prefix = value.usingValue ? "using " : byref;
+        const prefix = value.usingValue ? "using " : variable.scoped ? "scoped " + byref : byref;
         if (initial === null) {
             return `${prefix}${type} ${name};`;
         }

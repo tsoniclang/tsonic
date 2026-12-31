@@ -180,18 +180,26 @@ export class Homes {
                 }
             }
             routine.explicitReceiver = true;
-            const origins = layout.shapes.program.types.binding(signature.result.origins);
-            for (let i: uint32 = 0; i < origins.count(); i += 1) {
-                if (origins.at(i).parameter === null) {
-                    routine.returnsReceiver = true;
-                }
-            }
         }
         for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
             const ref = rowAt(signature.parameters, i);
             const slot = this.local(ref);
             installInput(layout, routine, body, ref, slot);
             routine.inputs.push(slot);
+        }
+        // Parameter origins are numbered independently of the receiver.
+        const origins = layout.shapes.program.types.binding(signature.result.origins);
+        for (let i: uint32 = 0; i < origins.count(); i += 1) {
+            const position = origins.at(i).parameter;
+            if (position === null) {
+                routine.returnsReceiver = true;
+                if (receiver !== null) {
+                    routine.variables[this.local(receiver)].scoped = false;
+                }
+            } else {
+                const slot = this.local(rowAt(signature.parameters, position));
+                routine.variables[slot].scoped = false;
+            }
         }
         for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
             const slot = this.local(rowAt(signature.captures, i));
@@ -352,7 +360,7 @@ export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable 
     );
     local.captured = row.storage.captured;
     local.localStorage = row.mode.owned();
-    local.conditional = row.name === null && row.mode.owned() && row.storage.conditional;
+    local.conditional = (row.name === null || row.declaration !== null) && row.mode.owned() && row.storage.conditional;
     return local;
 }
 
@@ -378,6 +386,8 @@ function installInput(
         copied.captured = current.captured;
         routine.variables[slot] = copied;
     }
+    const byReference = !routine.variables[slot].mode.isEmpty();
+    routine.variables[slot].scoped = byReference && !routine.result.refReturn.isEmpty();
     routine.variables[slot].localStorage = body.binding(id).mode.owned();
 }
 

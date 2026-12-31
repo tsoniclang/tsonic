@@ -172,7 +172,10 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         callOnly(frame, value);
     }
     const input = frame.routine.expressionTypes[value];
-    const keepSlice = input.view && !input.stackOnly && frame.routine.variables[index].type.view;
+    const keepSlice =
+        input.view &&
+        frame.routine.variables[index].type.view &&
+        (!input.stackOnly || !retainedLoan(destination.storage));
     const keepUnion = input.keyword === "global::Tsonic.Runtime.UnionLoan" && frame.routine.variables[index].type.union;
     if ((input.address || keepSlice || keepUnion) && !destination.mode.owned()) {
         const existing = frame.routine.variables[index];
@@ -387,7 +390,16 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     }
     const choice = !named && snapshotChoice(source, kind, row, use);
     const constant = is<Reference>(row) && row.constant && use.mode.read();
-    if (independent || constant || is<CopyValue>(use.access) || (whole === null && !named && (temporary || choice))) {
+    // A consumed value lent for this call is the backing. Its whole
+    // place can name a transfer slot with no separate declaration.
+    const consumed = is<MoveValue>(use.access) && use.mode.read() && use.save === null;
+    if (
+        independent ||
+        constant ||
+        consumed ||
+        is<CopyValue>(use.access) ||
+        (whole === null && !named && (temporary || choice))
+    ) {
         const initial = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Snapshot(", ")"], [value]));
         frame.type = outer;
         return initial;

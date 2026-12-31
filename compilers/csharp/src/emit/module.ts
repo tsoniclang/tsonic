@@ -5,7 +5,10 @@ import { rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey } from "@core/storage/key";
 import type { CSharpOptions } from "../selection/options.js";
-import { Alternatives } from "../layout/view.js";
+import { Alternatives, dispatchKey } from "../layout/view.js";
+import { armType } from "../layout/shape.js";
+import { storedInput } from "../layout/loan.js";
+import { Host } from "@program/targets/control/bodies";
 import { writeBody } from "./body.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { dispatch } from "./types/dispatch.js";
@@ -76,15 +79,32 @@ function entries(program: Program, choices: Alternatives, layout: mut<Layout>, m
     }
     for (const family of choices.functions) {
         for (const supplier of family.value) {
-            layout.detached.insert(supplier);
+            arm(layout, dispatchKey(family.key, null), supplier);
         }
     }
     for (const family of choices.deliveries) {
         for (const index of family.value) {
             const item = program.delivery(new Id<DeliveryKey>(index));
             for (let i: uint32 = 0; i < item.functions.count; i += 1) {
-                layout.detached.insert(facts.bodies.instance(program.at(item.functions, i)));
+                arm(layout, dispatchKey(family.key, i), facts.bodies.instance(program.at(item.functions, i)));
             }
         }
+    }
+}
+
+// A caller supplies one location when at least one selected arm retains it.
+function arm(layout: mut<Layout>, key: string, method: uint32): void {
+    layout.detached.insert(method);
+    const body = layout.shapes.selected.body(method, new Host());
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const id = rowAt(body.signature.parameters, i);
+        const input = body.binding(id);
+        if (input.mode.owned() || !storedInput(body, id, armType(layout.shapes, input.type))) {
+            continue;
+        }
+        if (!layout.locations.containsKey(key)) {
+            layout.locations.set(key, new Set<uint32>());
+        }
+        layout.locations[key].insert(i);
     }
 }

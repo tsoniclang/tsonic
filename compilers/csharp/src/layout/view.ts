@@ -8,6 +8,10 @@ import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { CallSignature } from "@core/storage/signature";
 
+export function dispatchKey(type: uint32, slot: uint32 | null): string {
+    return slot === null ? `D${type}` : `I${type}_${slot}`;
+}
+
 export function descriptorConversion(program: Program, from: TypeId, to: TypeId): boolean {
     const kind = program.types.kind(from);
     return (kind.same(kindCallable) || kind.same(kindInterface)) && kind.same(program.types.kind(to));

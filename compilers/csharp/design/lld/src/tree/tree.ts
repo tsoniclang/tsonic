@@ -19,6 +19,7 @@ export class Dispatch {
     executor: string;
     slot: uint32 | null;
     receivers: Receiver[];
+    /** [lld] Inputs supplied as locations for at least one selected arm. */
     kept: Set<uint32>;
     receiversKept: Set<uint32>;
     readonly id: uint32;
