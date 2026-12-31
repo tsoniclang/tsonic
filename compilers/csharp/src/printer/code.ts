@@ -355,7 +355,12 @@ export function initialAddress(symbols: Symbols, row: Routine, index: uint32): s
 
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
     const site = symbols.site(row, index);
-    return expression(symbols, row, row.expressions[index], site);
+    const item: borrow<Expression> = row.expressions[index];
+    const type = row.expressionTypes[index];
+    if (is<MachineUnit>(item) && type.address && type.refReturn.isEmpty()) {
+        return machine(symbols, row, item, site, true);
+    }
+    return expression(symbols, row, item, site);
 }
 
 function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {

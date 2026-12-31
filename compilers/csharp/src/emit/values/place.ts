@@ -13,6 +13,7 @@ import { absence, armTag } from "../../layout/union.js";
 import {
     type Expression,
     Literal,
+    MachineUnit,
     Reference,
     ArmTest,
     Child,
@@ -176,7 +177,7 @@ function retainProjection(frame: mut<Frame>, slot: uint32): void {
         return;
     }
     const start: borrow<Expression> = frame.routine.expressions[source];
-    if (!(is<Syntax>(start) && start.projection) && !is<FieldAccess>(start)) {
+    if (!(is<Syntax>(start) && start.projection) && !is<FieldAccess>(start) && !blockElement(start)) {
         return;
     }
     const outer = frame.type;
@@ -189,6 +190,10 @@ function retainProjection(frame: mut<Frame>, slot: uint32): void {
         frame.routine.variables[slot].backing = home.name;
         frame.requests.runtime.addresses = true;
     }
+}
+
+function blockElement(value: Expression): boolean {
+    return is<MachineUnit>(value) && value.method.owner === "Block" && value.method.name === "Element";
 }
 
 function originOf(frame: mut<Frame>, value: uint32): Origin | null {
@@ -212,6 +217,13 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
                 return new Origin(frame.add(new Syntax([backing], [])), true, at, index);
             }
             return type.indirect || type.listForm === "array" ? new Origin(at, false, at, index) : null;
+        }
+        if (blockElement(row)) {
+            // The machine operation already owns the evaluated block and index.
+            frame.routine.expressionTypes[at].address = true;
+            frame.routine.expressionTypes[at].refReturn = "";
+            frame.requests.runtime.addresses = true;
+            return new Origin(at, true, at, index);
         }
         if (!is<Syntax>(row) || !row.projection) {
             return null;

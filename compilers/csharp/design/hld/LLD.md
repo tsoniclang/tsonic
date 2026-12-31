@@ -679,3 +679,12 @@ as reads. A change itself is a write. Omit initialization and literal
 writes to a guard with no remaining read. This decision is confined
 to writer-owned booleans. It never removes user computations, cleanup
 edges or ends. Preserve the continue position when omitting a write.
+
+### Retained block elements
+
+A storage block's read or edit selects a place just as an indexed
+projection does. Keep the CLR ref for a confined selection. When a
+field of that element escapes, select the block and the index once at
+the original declaration and keep the resulting indexed loan there.
+A whole retained element uses the same operation. Project the field
+from that loan. No closure may capture the intermediate CLR ref.

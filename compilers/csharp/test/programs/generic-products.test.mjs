@@ -196,3 +196,28 @@ export function main(): void {
     assert.match(build(cwd, write, 1), /FIELD06|ACCESS01/);
     assert.doesNotMatch(code, /static \(\) => ref Label|Label\.value\s*=[^=]/);
 });
+
+test("an indexed block loan retains its selected element when a nested field escapes", () => {
+    const code = run(`class Group {
+    values: Set<string>;
+    constructor() { this.values = new Set<string>(); }
+}
+class Table {
+    rows: Map<uint32, Group>;
+    constructor() { this.rows = new Map<uint32, Group>(); }
+}
+function add(group: mut<Group>, name: string): void { group.values.insert(name); }
+function select(table: mut<Table>, at: uint32): mut<Group, table> {
+    return table.rows[at];
+}
+export function main(): void {
+    let table = new Table();
+    table.rows.set(1, new Group());
+    table.rows.set(2, new Group());
+    add(select(table, 2), "right");
+    if (!table.rows[2].values.contains("right") || table.rows[1].values.contains("right")) {
+        throw new Error("wrong element");
+    }
+}`);
+    assert.doesNotMatch(code, /return (?:global::Tsonic\.Runtime\.)?Loan\.Of\(\(\) => ref \w+\._value\)/);
+});

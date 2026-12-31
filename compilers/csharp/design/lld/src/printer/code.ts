@@ -56,6 +56,7 @@ export function initialAddress(symbols: Symbols, row: Routine, index: uint32): s
     design();
 }
 
+/** [lld] A stored block element address uses the machine indexed loan operation with its original operands. A confined native element stays a ref. */
 export function childCode(symbols: Symbols, row: Routine, index: uint32): string {
     design();
 }
