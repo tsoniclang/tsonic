@@ -392,6 +392,11 @@ class Expressions {
             while (!current.same(root)) {
                 const step = rows.expressions.at(current);
                 const member = step.meaning;
+                // The test observes the carrier. Only its proof uses the remaining alternatives.
+                if (current.same(leaf) && is<View>(member) && !member.payload) {
+                    current = member.base;
+                    continue;
+                }
                 open(frame, step);
                 appendRow(parts, current);
                 if (is<Projection>(member)) {

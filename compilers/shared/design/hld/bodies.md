@@ -99,6 +99,14 @@ A record spread projects each surviving field at its source storage type. Any co
 
 A switch evaluates its subject once. Its ordered keys are boolean tests of that binding. Evaluate even the final exhaustive test when it has effects. A final empty-key arm is the default. For labels sharing the default body, refer to the same child from the miss. Without a default, keep the supplied miss or impossible exit. Put the Test point on the evaluating child. The corresponding Child and Use have that exact decision point. For example, the second key of arm three and its guard have distinct points, even with empty successors. Resolving a compile-time choice keeps only the selected child and any required evaluation of the test. Never discard an effect merely because the result is known.
 
+Test the place that holds the union. Excluding alternatives does not produce
+another value. For a named path the operand of a type test is the original
+read or projection, even after an earlier test ruled out some alternatives.
+Keep that knowledge in the proof. A payload projection, an index evaluation
+or a real conversion still has its own work. A call, assignment or return
+requiring the smaller type keeps its delivery. A separate use of that type
+never changes the operand of the test.
+
 A selected projection of a union payload may name the decision that established
 that alternative. Match the entire stamped decision point and the outcome of
 the test as written. The right child of a conjunction runs on true, that of
