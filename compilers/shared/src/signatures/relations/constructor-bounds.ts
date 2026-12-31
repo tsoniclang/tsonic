@@ -599,7 +599,12 @@ export function checkApplications(
             const selected = new Actuals(null, scope);
             if (
                 consumer !== null &&
-                !selected.checks(headers, owner, null, consumer, syntax.span(application.target), reports)
+                !selected.checks(
+                    headers,
+                    selected.application(owner, null, syntax.span(application.target)),
+                    consumer,
+                    reports,
+                )
             ) {
                 return false;
             }

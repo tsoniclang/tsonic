@@ -20,7 +20,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Headers } from "./completed.js";
 import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import type { Request, Environment } from "../../types/rows/environments.js";
+import type { CheckApplication, Request, Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { Application } from "../inputs/kinds.js";
@@ -42,13 +42,15 @@ export class Actuals implements ImplicitlyCopyable {
         design();
     }
 
+    application(owner: DeclarationId, receiver: TypeId | null, site: Span): CheckApplication {
+        design();
+    }
+
     /** [lld] Close each caller's arguments at the same time as the checked inputs. */
     checkPath(
         headers: mut<Headers>,
         use: Request,
-        owner: DeclarationId,
-        receiver: TypeId | null,
-        site: Span,
+        application: CheckApplication,
         reports: mut<Reports>,
     ): uint32 | null {
         design();
@@ -56,10 +58,8 @@ export class Actuals implements ImplicitlyCopyable {
 
     checks(
         headers: mut<Headers>,
-        owner: DeclarationId,
-        receiver: TypeId | null,
+        application: CheckApplication,
         consumer: DeclarationId,
-        site: Span,
         reports: mut<Reports>,
     ): boolean {
         design();

@@ -19,7 +19,7 @@ import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { writtenCount, requiredCount } from "../../names/bindings/arguments.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { CheckApplication, Request, type Environment } from "../../types/rows/environments.js";
+import { CheckApplication, CalculationSite, Request, type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { type Application, omissions } from "../inputs/kinds.js";
@@ -92,17 +92,20 @@ export class Actuals implements ImplicitlyCopyable {
 
     // Store the selected arguments. A forwarded use still names formals in its
     // caller, so project these at exactly the same time as the check itself.
+    application(owner: DeclarationId, receiver: TypeId | null, site: Span): CheckApplication {
+        const scope = this.callable;
+        const args = scope === null ? noArguments : scope.actuals;
+        return new CheckApplication(owner, receiver, args, site, null);
+    }
+
     checkPath(
         headers: mut<Headers>,
         use: Request,
-        owner: DeclarationId,
-        receiver: TypeId | null,
-        site: Span,
+        application: CheckApplication,
         reports: mut<Reports>,
     ): uint32 | null {
-        const scope = this.callable;
-        const args = scope === null ? noArguments : scope.actuals;
-        let path = headers.editTypes().calculations.through(new CheckApplication(owner, receiver, args, site, null));
+        const site = application.site;
+        let path = headers.editTypes().calculations.through(application);
         if (use.path === null) {
             return path;
         }
@@ -138,12 +141,12 @@ export class Actuals implements ImplicitlyCopyable {
 
     checks(
         headers: mut<Headers>,
-        owner: DeclarationId,
-        receiver: TypeId | null,
+        application: CheckApplication,
         consumer: DeclarationId,
-        site: Span,
         reports: mut<Reports>,
     ): boolean {
+        const owner = application.owner;
+        const site = application.site;
         for (let i: uint32 = 0; ; i += 1) {
             const use = headers.types().calculations.deferred(owner, i);
             if (use === null) {
@@ -156,14 +159,16 @@ export class Actuals implements ImplicitlyCopyable {
             if (term === null) {
                 return false;
             }
-            const path = this.checkPath(headers, use, owner, receiver, site, reports);
+            const path = this.checkPath(headers, use, application, reports);
             if (path === null) {
                 return false;
             }
             if (!headers.types().open(term)) {
                 headers
                     .editTypes()
-                    .calculations.request(new Request(term, use.environment, use.node, site, true, path));
+                    .calculations.request(
+                        new Request(term, use.environment, new CalculationSite(use.node, site), true, path),
+                    );
             } else if (!owner.same(consumer)) {
                 let inputs = new IdList<TypeRow>();
                 for (let slot: uint32 = 0; ; slot += 1) {
@@ -174,7 +179,9 @@ export class Actuals implements ImplicitlyCopyable {
                     inputs.append(parameter);
                 }
                 const context = headers.editTypes().environment(consumer, inputs, null);
-                headers.editTypes().calculations.pattern(new Request(term, context, use.node, site, true, path));
+                headers
+                    .editTypes()
+                    .calculations.pattern(new Request(term, context, new CalculationSite(use.node, site), true, path));
             }
         }
     }
