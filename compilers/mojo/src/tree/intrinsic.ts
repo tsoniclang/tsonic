@@ -42,6 +42,7 @@ export const intrinsicStaticString = new Intrinsic("StaticString");
 export const intrinsicNever = new Intrinsic("Never");
 
 // Names of Mojo's library that every module has.
+export const intrinsicSwap = new Intrinsic("swap");
 export const intrinsicOptional = new Intrinsic("Optional");
 export const intrinsicTuple = new Intrinsic("Tuple");
 export const intrinsicList = new Intrinsic("List");
@@ -84,6 +85,7 @@ export const numberFloat64 = new NumberName("float64");
 // Whether a binding with this name hides the one of Mojo.
 export function intrinsicName(name: string): boolean {
     return (
+        name === "swap" ||
         name === "Writable" ||
         name === "conforms_to" ||
         name === "print" ||

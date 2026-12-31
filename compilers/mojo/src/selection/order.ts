@@ -77,13 +77,14 @@ export class Order {
     // The owner of every field that leaves.
     moves: Uint32Vector;
     movedFields: Uint32Vector;
+    paths: List<ExpressionRef>;
     // Binding, first field (or a whole replacement), order.
     writes: Uint32Vector;
     // Types made from fields, opened by a whole transfer, or supplied as a zero on device.
     assemblies: Uint32Vector;
     transfers: Uint32Vector;
     zeros: Uint32Vector;
-    // Statement, owner, start, direct move, first field.
+    // Statement, owner, start, direct move, first field, selected expression.
     sites: Uint32Vector;
     // Statement, first and last order of each loop.
     loops: Uint32Vector;
@@ -118,6 +119,7 @@ export class Order {
         this.refilled = zeros(count);
         this.moves = new Uint32Vector(0xffff_ffff);
         this.movedFields = new Uint32Vector(0xffff_ffff);
+        this.paths = createList<ExpressionRef>();
         this.writes = new Uint32Vector(0xffff_ffff);
         this.assemblies = new Uint32Vector(0xffff_ffff);
         this.transfers = new Uint32Vector(0xffff_ffff);
@@ -300,6 +302,7 @@ function visit(body: SelectedBody, walk: mut<Order>, id: StatementRef): void {
             walk.sites.append(start);
             walk.sites.append(i < own && walk.whole.at(owner) < start ? 1 : 0);
             walk.sites.append(field);
+            walk.sites.append(i);
         }
     }
 }
@@ -487,13 +490,13 @@ function use(body: SelectedBody, walk: mut<Order>, input: Use): void {
     const place: borrow<Location | null> = row.place;
     if (is<MoveValue>(input.access) && place !== null && is<BindingRef>(place.root)) {
         walk.change(place.root);
-        fieldMove(walk, place, place.root.position);
+        fieldMove(walk, place, place.root.position, input.expression);
     }
     operands(body, walk, input.expression, node);
 }
 
 // A selected alternative consumes its union. Only fields can have intermediate record homes.
-function fieldMove(walk: mut<Order>, place: Location, owner: uint32): void {
+function fieldMove(walk: mut<Order>, place: Location, owner: uint32, expression: ExpressionRef): void {
     let depth = rowCount(place.path);
     if (depth > 0 && is<ArmPath>(rowAt(place.path, depth - 1))) {
         depth -= 1;
@@ -512,6 +515,7 @@ function fieldMove(walk: mut<Order>, place: Location, owner: uint32): void {
             if (i === 0) {
                 walk.moves.append(owner);
                 walk.movedFields.append(step.index);
+                appendRow(walk.paths, expression);
             }
             if (i + 1 < depth) {
                 walk.transfers.append(step.type.position);

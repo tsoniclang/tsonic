@@ -1,3 +1,4 @@
+/** [lld] Reserve swap as the native operation that exchanges two initialized places. */
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 
@@ -39,6 +40,7 @@ export const intrinsicString = new Intrinsic("String");
 export const intrinsicStaticString = new Intrinsic("StaticString");
 export const intrinsicNever = new Intrinsic("Never");
 
+export const intrinsicSwap = new Intrinsic("swap");
 export const intrinsicOptional = new Intrinsic("Optional");
 export const intrinsicTuple = new Intrinsic("Tuple");
 export const intrinsicList = new Intrinsic("List");

@@ -36,7 +36,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Invocation } from "@program/targets/control/bodies";
 import { MoveValue, Path, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
-import { kindArray, kindList } from "@types/domains/domains";
+import { kindArray, kindList, kindString } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall2, newObject } from "../adapters/apply.js";
@@ -657,6 +657,7 @@ function writeInterpolate(
     node: Interpolate<Use>,
 ): ExpressionId | null {
     const way = growsText(reading, frame, id, node);
+    let texts = rowCount(node.parts) === 2;
     let items = new IdList<Expression>();
     if (way !== growsNot) {
         growFrom(reading, frame, id, rowAt(node.parts, 0));
@@ -669,6 +670,7 @@ function writeInterpolate(
         if (way === growsNot) {
             beforeParts(reading, frame, start, node.parts, items);
         }
+        texts = texts && reading.program.types.kind(type).same(kindString);
         const piece = showPart(frame, type, value);
         items.append(way === growsNot ? piece : heldPart(frame, piece));
     }
@@ -684,7 +686,7 @@ function writeInterpolate(
         }
         return grown(frame, way, type, target, calls);
     }
-    return join(frame, items);
+    return join(frame, items, texts);
 }
 
 export function captureValues(reading: Reading, frame: mut<Frame>, node: FunctionValue<Use>): IdList<Expression> {

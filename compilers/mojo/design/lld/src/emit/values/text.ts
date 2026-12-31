@@ -1,3 +1,4 @@
+/** [lld] Use native addition for exactly two text operands, preserving the reads of both operands. Keep the variadic String constructor for all other sequences. */
 /** [lld]
  * Owns: String assembly.
  * Excludes: Finding appends by tracking writes to a local.
@@ -12,7 +13,7 @@ import type { Expression } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] Build the text from the prepared parts with shared formatting. Respect ownership and keep the observed prefix alive. */
-export function join(frame: mut<Frame>, given: IdList<Expression>): ExpressionId {
+export function join(frame: mut<Frame>, given: IdList<Expression>, texts: boolean): ExpressionId {
     design();
 }
 

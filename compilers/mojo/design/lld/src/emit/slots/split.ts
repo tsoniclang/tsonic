@@ -1,3 +1,4 @@
+/** [lld] A direct move splits nested parents before a choice, and a branch-local move can split when the opposite branch needed the whole. Refresh live homes after whole replacement. Where a later whole use prevents a split, a possibly empty optional can exchange with an empty shell. Never open a record with an end hook. */
 /** [lld] Never split an owner with a whole end hook. Bind all siblings before any possibly failing operation. Use the field homes for the selected cleanup in its original order, even when a sibling has been refilled. */
 /** [lld] Consult the same selected order at the split and at the first whole use. */
 /** [lld]
@@ -14,6 +15,21 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
+
+/** [lld] Move a possibly absent optional from an owner that must stay whole. A null result leaves native place selection unchanged. */
+export function leaveEmpty(
+    reading: Reading,
+    frame: mut<Frame>,
+    place: Location,
+    value: ExpressionId,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Restore all split homes from the whole replacement just assigned to the original variable. */
+export function refreshParts(reading: Reading, frame: mut<Frame>, place: Location | null): void {
+    design();
+}
 
 /** [lld] Resolve a checked permanent transfer from a named or freshly saved record, splitting each nested field only as needed. Return its actual final home, or null for an unsplit place. */
 export function splitPath(reading: Reading, frame: mut<Frame>, place: Location): ExpressionId | null {

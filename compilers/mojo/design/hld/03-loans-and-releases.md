@@ -309,6 +309,10 @@ Use individual destinations when at least two fields carry a mutable loan or nee
 
 The split stands before the outermost statement containing the move that no use of the whole record can follow. A use in the same loop counts as a use that follows unless a whole replacement supplies the next iteration. If there is no such enclosing statement, split before the statement that moves the field out. `selection/splits` chooses these sites from `selection/order`. `emit/slots/split` writes them. Each projection of a split record starts at the home of the corresponding field.
 
+A whole replacement of a split variable first assigns the original owner. Unpack its new fields into the same live homes before the next use. Within a branch, a reference to a whole record in the other arm does not prevent unpacking here. Keep a nested field home outside the choice if separate branches can each take one of its fields.
+
+An optional field can leave permanently along one path while another refills it and uses the owner as a whole. Only when that later whole use prevents unpacking, and only for a record with no end hook of its own, move the payload out while leaving the optional empty. For a known present payload use `take()`. For an optional that might be empty, exchange it with an empty optional by `swap`. No payload is constructed. Keep the source refill in its original position.
+
 For example, after the last use of a cursor as a whole, transferring
 its position and reading its number takes this form.
 

@@ -445,3 +445,85 @@ test("fallible arguments finish before guarded owners leave their homes", () => 
         "guarded-argument",
     );
 });
+
+test("a string tested before a branch transfers into a rest array on the selected path", () => {
+    runApplication(
+        `
+        function join(...items: Slice<string>): string { return \`\${items[0]}\${items[1]}\`; }
+        function exists(path: string): boolean { return path === "a.x"; }
+        function select(prefix: string): string {
+            const base = join(prefix, ".");
+            return exists(\`\${base}x\`) ? \`\${base}x\` : join(base, "y");
+        }
+        export function main(): void {
+            if (select("a") !== "a.x" || select("b") !== "b.y") throw new Error("wrong result");
+        }`,
+        "string-rest-transfer",
+    );
+});
+
+test("split homes survive sibling choices and a whole replacement in a loop", () => {
+    runApplication(
+        `
+        class Pair implements Copy {
+            left: string;
+            right: string;
+            constructor(left: string, right: string) { this.left = left; this.right = right; }
+        }
+        class Outer implements Copy {
+            pair: Pair;
+            constructor(pair: Pair) { this.pair = pair; }
+        }
+        function read(pair: Pair): string { return pair.right; }
+        function branch(flag: boolean): string {
+            const pair = new Pair("a", "b");
+            return flag ? read(pair) : pair.left;
+        }
+        function choose(flag: boolean): string {
+            const row = new Outer(new Pair("c", "d"));
+            const a = flag ? row.pair.left : "";
+            const b = flag ? row.pair.right : "";
+            return a + b;
+        }
+        function advance(): string {
+            let pair = new Pair("first", "old");
+            let step = pair.left;
+            while (step === "first") {
+                pair = new Pair("second", "new");
+                step = pair.left;
+            }
+            return pair.right;
+        }
+        export function main(): void {
+            if (branch(true) !== "b" || branch(false) !== "a") throw new Error("branch");
+            if (choose(true) !== "cd" || choose(false) !== "") throw new Error("choice");
+            if (advance() !== "new") throw new Error("replacement");
+        }`,
+        "split-home-replacement",
+    );
+});
+
+test("an optional field can be vacant on an exit and refilled before a whole transfer", () => {
+    runApplication(
+        `
+        class Pair {
+            text: string | null;
+            saved: string;
+            constructor(text: string | null) { this.text = text; this.saved = "a"; }
+        }
+        function send(pair: owned<Pair>): string {
+            if (pair.text !== null) throw new Error("occupied");
+            return pair.saved;
+        }
+        function close(pair: owned<Pair>): string {
+            const text = pair.text;
+            if (text === null) return pair.saved;
+            pair.text = null;
+            return send(move(pair)) + text;
+        }
+        export function main(): void {
+            if (close(new Pair(null)) !== "a" || close(new Pair("b")) !== "ab") throw new Error("wrong");
+        }`,
+        "empty-optional-field",
+    );
+});

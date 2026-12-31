@@ -9,10 +9,16 @@ import type { Order } from "./order.js";
 export class Splits {
     private readonly statements: Uint32Vector;
     private readonly bindings: Uint32Vector;
+    private readonly paths: Uint32Vector;
 
-    constructor(statements: owned<Uint32Vector>, bindings: owned<Uint32Vector>) {
+    constructor(statements: owned<Uint32Vector>, bindings: owned<Uint32Vector>, paths: owned<Uint32Vector>) {
         this.statements = move(statements);
         this.bindings = move(bindings);
+        this.paths = move(paths);
+    }
+    path(row: uint32): uint32 | null {
+        const path = this.paths.at(row);
+        return path === 0xffff_ffff ? null : path;
     }
     count(): uint32 {
         return this.bindings.count();
@@ -66,7 +72,8 @@ export function splitsOf(body: SelectedBody, walk: Order, loose: Loose): Splits 
     }
     let statements = new Uint32Vector(0xffff_ffff);
     let bindings = new Uint32Vector(0xffff_ffff);
-    for (let i: uint32 = 0; i < walk.sites.count(); i += 5) {
+    let paths = new Uint32Vector(0xffff_ffff);
+    for (let i: uint32 = 0; i < walk.sites.count(); i += 6) {
         const owner = walk.sites.at(i + 1);
         if (
             candidate(body, owner, loose) &&
@@ -75,9 +82,10 @@ export function splitsOf(body: SelectedBody, walk: Order, loose: Loose): Splits 
         ) {
             statements.append(walk.sites.at(i));
             bindings.append(owner);
+            paths.append(walk.sites.at(i + 3) !== 0 ? walk.sites.at(i + 5) : 0xffff_ffff);
         }
     }
-    return bindings.count() === 0 ? null : new Splits(move(statements), move(bindings));
+    return bindings.count() === 0 ? null : new Splits(move(statements), move(bindings), move(paths));
 }
 
 // Keep a refilled field in place. A distinct sibling can be refilled in its own local.
@@ -92,7 +100,12 @@ function leaves(walk: Order, owner: uint32, field: uint32, start: uint32): boole
             continue;
         }
         const written = walk.writes.at(i + 1);
-        if (written === field || (written === 0xffff_ffff && !nextIteration(walk, start, at))) {
+        if (
+            written === field ||
+            (written === 0xffff_ffff &&
+                !(at > start && walk.whole.at(owner) < start) &&
+                !nextIteration(walk, start, at))
+        ) {
             return false;
         }
     }

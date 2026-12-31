@@ -1,3 +1,4 @@
+/** [lld] Keep the selected expression of a moved path, including every intermediate field. Distinguish a store of the whole variable from a store into one of its fields. */
 /** [lld] Record one field move for each selected path of owned fields, followed at most by a selected alternative. Request a consuming unpack for each intermediate field type. Record writes to fields separately from whole replacements so a refilled sibling does not suppress a permanent transfer. */
 /** [lld]
  * Owns: One walk over a routine in the order of its source: where owners are declared, used, moved and written, its loops and its jumps.
@@ -26,13 +27,14 @@ export class Order {
     moves: Uint32Vector;
     /** [lld] First field of each move, at the same position as its root in moves. */
     movedFields: Uint32Vector;
+    paths: List<ExpressionRef>;
     /** [lld] Binding, field position or the whole binding sentinel, and order of each store. */
     writes: Uint32Vector;
     // Types made from fields, opened by a whole transfer, or supplied as a zero on device.
     assemblies: Uint32Vector;
     transfers: Uint32Vector;
     zeros: Uint32Vector;
-    /** [lld] Five entries per field move site. Store the statement, binding, first order, whether the statement itself moves the field before another whole use, and the first field position. */
+    /** [lld] Six entries per field move site. Store the statement, binding, first order, whether the statement itself moves the field before another whole use, the first field position and the expression of the move. */
     sites: Uint32Vector;
     /** [lld] Three entries for each loop: statement, first and last number. */
     loops: Uint32Vector;

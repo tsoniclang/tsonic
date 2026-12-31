@@ -1,3 +1,4 @@
+/** [lld] A successful assignment of a whole split record refreshes its field homes before control passes to the next statement. */
 /** [lld] For a direct update without packing, snapshot the old value before a right side that can change it. A scalar expression built from literals and reads alone has no write, call or suspension. A saved scalar can refer to its original register only when the register is a private local unreachable through an address, loan, capture, frame or external storage and the save needs no backing. Otherwise snapshot the old value. */
 /** [lld]
  * Owns: Destructuring, pattern checks, stores, updates and splits as statements.

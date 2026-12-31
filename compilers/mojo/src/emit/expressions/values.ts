@@ -1,4 +1,4 @@
-import { splitPath } from "../slots/split.js";
+import { leaveEmpty, splitPath } from "../slots/split.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import {
@@ -136,6 +136,10 @@ export function projected(
             const place: borrow<Location | null> = reading.body.expression(use.expression).place;
             if (place !== null) {
                 home = splitPath(reading, frame, place);
+                if (home === null) {
+                    const field = projectField(frame, type, part.position, base);
+                    home = leaveEmpty(reading, frame, place, field) ?? field;
+                }
             }
         }
         const value =
