@@ -324,7 +324,9 @@ export function deviceLayouts(assembly: mut<Assembly>): string {
             }
         }
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
-            if (rowAt(body.bindings, j).supplier !== null) return "supplier on host";
+            if (rowAt(body.bindings, j).supplier !== null) {
+                return "supplier on host";
+            }
         }
     }
     let builds: uint32 = 0;
@@ -342,7 +344,9 @@ export function deviceLayouts(assembly: mut<Assembly>): string {
             const row = body.expression(new ExpressionRef(body.owner, j));
             const layout = row.deviceLayout;
             if (is<FunctionValue<Use>>(row.kind) && row.reachable) {
-                if (layout === null || layout !== 0) return "missing construction";
+                if (layout === null || layout !== 0) {
+                    return "missing construction";
+                }
                 builds += 1;
             } else if (layout !== null) {
                 return "layout outside a build";
@@ -352,16 +356,24 @@ export function deviceLayouts(assembly: mut<Assembly>): string {
             const binding = rowAt(body.bindings, j);
             const supplier = binding.supplier;
             if (supplier !== null) {
-                if (supplier.layout !== 0) return "wrong supplier layout";
-                if (binding.declaration !== null) locals += 1;
+                if (supplier.layout !== 0) {
+                    return "wrong supplier layout";
+                }
+                if (binding.declaration !== null) {
+                    locals += 1;
+                }
             }
         }
         for (let j: uint32 = 0; j < rowCount(body.signature.parameters); j += 1) {
-            if (body.binding(rowAt(body.signature.parameters, j)).supplier !== null) inputs += 1;
+            if (body.binding(rowAt(body.signature.parameters, j)).supplier !== null) {
+                inputs += 1;
+            }
         }
         for (let j: uint32 = 0; j < rowCount(body.signature.captures); j += 1) {
             const binding = body.binding(rowAt(body.signature.captures, j));
-            if (binding.supplier !== null) captures += 1;
+            if (binding.supplier !== null) {
+                captures += 1;
+            }
         }
     }
     let trace = createText();
