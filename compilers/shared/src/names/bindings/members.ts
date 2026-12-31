@@ -28,6 +28,7 @@ import {
     type DeclarationId,
     definitionName,
     nameId,
+    omittedAlias,
     spelling,
 } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
@@ -303,12 +304,7 @@ export class Declarations {
         if (hasParts(syntax, name)) {
             return null;
         }
-        // An alias for an omitted input has a declaration for its type, but no name in the module.
-        if (
-            is<TypeAlias>(data) &&
-            syntax.items.placed(definition.position) === null &&
-            syntax.fileOf(definition).parsed.unit().described()
-        ) {
+        if (omittedAlias(syntax, definition)) {
             return null;
         }
         const key = nameId(syntax, name);
