@@ -1,5 +1,5 @@
 import { Store } from "@core/bodies/statements";
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Invocation } from "@program/targets/control/bodies";
 import { eventAt } from "../frame/events.js";
 import { complete, quiet } from "../cleanup/entries.js";
@@ -146,6 +146,16 @@ export function appendRange(
 
 function simpleInstall(frame: Frame, source: Source, point: Point): boolean {
     return quiet(frame, source, point) && eventAt(source.body, point).giveTo === null;
+}
+
+export function independent(frame: Frame, values: List<Stored>): boolean {
+    for (let i: uint32 = 0; i < rowCount(values); i += 1) {
+        const value = rowAt(values, i);
+        if (value.key !== null || !frame.link.tree.scalar(value.value)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // A JS literal evaluates these operands in order without any prefix statements.

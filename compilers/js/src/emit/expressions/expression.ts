@@ -111,9 +111,9 @@ import { active, present, untagged } from "../values/union.js";
 import { buildView } from "../values/view.js";
 import { handoff, holdInputs, invoke, passInputs } from "./calls.js";
 import { closure } from "./closures.js";
-import { appendRange, directList, directObject, installField } from "./construction.js";
+import { appendRange, directList, directObject, independent, installField } from "./construction.js";
 import { replaceable } from "../../layout/model/shape.js";
-import { checkReads, omitted } from "./bounds.js";
+import { checkReads, localIndex, omitted } from "./bounds.js";
 import { inputAt, original, passing } from "./inputs.js";
 import {
     establish,
@@ -300,8 +300,14 @@ export function writeProjection(frame: mut<Frame>, source: Source, use: Use, nod
             value = untagged(frame.link.tree, input, nullable);
         }
     } else if (is<Element<Use>>(part)) {
-        value = frame.saved(value, source.body.expression(node.base.expression));
         const event = eventAt(source.body, part.bounds);
+        const local =
+            (is<CopyValue>(use.access) || takes(frame, use, takesOriginal)) &&
+            quiet(frame, source, part.bounds) &&
+            localIndex(frame, source, event, part.selector);
+        if (!local || !frame.link.tree.isName(value)) {
+            value = frame.saved(value, source.body.expression(node.base.expression));
+        }
         const check: borrow<Fault | BoundCheck | null> = event.check;
         const reading =
             is<Lend>(use.access) &&
@@ -311,8 +317,13 @@ export function writeProjection(frame: mut<Frame>, source: Source, use: Use, nod
             (is<CopyValue>(use.access) || reading || takes(frame, use, takesOriginal)) &&
             (check === null || (is<BoundCheck>(check) && omitted(source, check))) &&
             quiet(frame, source, part.bounds);
-        const given = direct ? writeWhole(frame, source, part.selector) : writeUse(frame, source, part.selector);
+        const given =
+            direct || local ? writeWhole(frame, source, part.selector) : writeUse(frame, source, part.selector);
         let index = load(frame, given);
+        const saved = part.selector.save;
+        if (local && saved !== null) {
+            frame.homes.alias(saved, index, null, index);
+        }
         bounds(frame, source, part.bounds, value);
         const shape = source.layout.shapes.at(type);
         if (is<SliceShape>(shape)) {
@@ -577,7 +588,11 @@ export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node
     } else if (is<ArrayShape>(shape) && !shape.packed && !shape.half && rowCount(node.parts) === shape.length) {
         element = shape.element;
     }
-    if (element !== null && same(source.layout, element) && directList(frame, source, node, element)) {
+    if (
+        element !== null &&
+        (rowCount(node.parts) === 0 || same(source.layout, element)) &&
+        directList(frame, source, node, element)
+    ) {
         return literalList(frame, source, node);
     }
     if (directObject(frame, source, node, type)) {
@@ -952,7 +967,7 @@ function literalObject(frame: mut<Frame>, source: Source, node: Construct<Use>, 
         order.replace(part.position, i);
         sorted = sorted && part.position === i;
     }
-    if (!sorted) {
+    if (!sorted && !independent(frame, values)) {
         holdInputs(frame, values, first);
     }
     let fields = new ObjectFields(type);
