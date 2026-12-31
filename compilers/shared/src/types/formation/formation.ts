@@ -1,3 +1,4 @@
+import { TypeKeys } from "./identities.js";
 import type { HiddenStorage, NativeSlots } from "../../source/facts.js";
 import { BitIndex } from "../../base/identity/bit-index.js";
 import { Arena } from "../../base/identity/arena.js";
@@ -34,9 +35,7 @@ import {
 } from "../domains/domains.js";
 import { Carrier, carrierKind } from "../rows/carrier.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
-import { createNames, internName, type Names } from "../../platform/names.js";
 import { Equations } from "./equations.js";
-import { NumericOperation, NumericConversion } from "../domains/operators.js";
 import type { NumericBits } from "../../platform/bits.js";
 import {
     OriginLayouts,
@@ -60,10 +59,8 @@ import {
     Fields,
     Capability,
     Together,
-    ScalarForm,
     SelectedCall,
     type Predicate,
-    type CalculationOp,
     ClassType,
     ConstructorType,
     EquationHead,
@@ -122,8 +119,7 @@ export class Types {
     private capabilities: PairIndex;
     private conjunctions: PairIndex;
     private alternativesOf: PairIndex;
-    private texts: Names;
-    private prefixes: PairIndex;
+    private keys: TypeKeys;
     private computations: PairIndex;
     private refinements: PairIndex;
     private baseSets: PairIndex;
@@ -166,8 +162,7 @@ export class Types {
         this.capabilities = new PairIndex();
         this.conjunctions = new PairIndex();
         this.alternativesOf = new PairIndex();
-        this.texts = createNames();
-        this.prefixes = new PairIndex();
+        this.keys = new TypeKeys();
         this.computations = new PairIndex();
         this.refinements = new PairIndex();
         this.baseSets = new PairIndex();
@@ -372,56 +367,9 @@ export class Types {
         return this.rows.add(new TypeRow(condition, open, patterned, null));
     }
 
-    // Zero starts a sequence. Its first word distinguishes the four operation forms.
-    private word(this: mut<Types>, prior: uint32, item: uint32): uint32 {
-        const next = this.prefixes.count() + 1;
-        return this.prefixes.insert(prior, item, next) ?? next;
-    }
-
-    private textKey(this: mut<Types>, text: string): uint32 {
-        const key = internName(this.texts, text);
-        if (key === null) {
-            throw new Error("Exhausted text identities");
-        }
-        return key;
-    }
-
-    private operationKey(this: mut<Types>, op: CalculationOp): uint32 {
-        if (is<SelectedCall>(op)) {
-            const start = this.word(0, 0);
-            const target = this.word(start, op.target.position);
-            const receiver = this.word(target, op.self === null ? 0 : op.self.position + 1);
-            const application = this.word(receiver, op.actuals.domain);
-            const path: uint32 = op.selection === null ? 0 : this.textKey(op.selection) + 1;
-            return this.word(application, path);
-        }
-        if (is<NumericOperation>(op)) {
-            const start = this.word(0, 1);
-            const name = this.textKey(op.operator.label);
-            const operation = this.word(start, name);
-            const domain = this.word(operation, op.domain.position);
-            const policy = this.textKey(op.policy.label);
-            return this.word(domain, policy);
-        }
-        if (is<NumericConversion>(op)) {
-            const start = this.word(0, 2);
-            const from = this.word(start, op.from.position);
-            const to = this.word(from, op.to.position);
-            const policy = this.textKey(op.policy.label);
-            return this.word(to, policy);
-        }
-        if (is<ScalarForm>(op)) {
-            const start = this.word(0, 4);
-            const label = this.textKey(op.label);
-            return this.word(start, label);
-        }
-        const start = this.word(0, 3);
-        return this.word(start, op.position);
-    }
-
     refined(this: mut<Types>, base: TypeId, call: SelectedCall, inputs: TypeRange): TypeId {
-        const operation = this.operationKey(call);
-        const key = this.word(operation, inputs.domain);
+        const operation = this.keys.operationKey(call);
+        const key = this.keys.word(operation, inputs.domain);
         const index = this.count();
         const known = this.refinements.insert(key, base.position, index);
         if (known !== null) {
@@ -460,8 +408,8 @@ export class Types {
     }
 
     computation(this: mut<Types>, calculation: StaticCalculation): TypeId {
-        const operation = this.operationKey(calculation.operation);
-        const expression = this.word(operation, calculation.operands.domain);
+        const operation = this.keys.operationKey(calculation.operation);
+        const expression = this.keys.word(operation, calculation.operands.domain);
         const index = this.count();
         const known = this.computations.insert(expression, calculation.domain.position, index);
         if (known !== null) {
@@ -522,7 +470,7 @@ export class Types {
         }
         const domain = this.primitive(kind);
         const payload: NumericBits | string = is<string>(value) ? value : value.bits;
-        const key = is<string>(payload) ? this.textKey(payload) : this.bitPatterns.intern(payload);
+        const key = is<string>(payload) ? this.keys.textKey(payload) : this.bitPatterns.intern(payload);
         const index = this.count();
         const prior = this.constants.insert(domain.position, key, index);
         if (prior !== null) {
@@ -562,9 +510,9 @@ export class Types {
 
     constructorType(this: mut<Types>, owner: DeclarationId, entries: TypeRange, template: TypeId): TypeId {
         const index = this.count();
-        const head = this.word(0, 4);
-        const family = this.word(head, owner.position);
-        const key = this.word(family, entries.domain);
+        const head = this.keys.word(0, 4);
+        const family = this.keys.word(head, owner.position);
+        const key = this.keys.word(family, entries.domain);
         const prior = this.constructors.insert(key, template.position, index);
         if (prior !== null) {
             return new Id<TypeRow>(prior);

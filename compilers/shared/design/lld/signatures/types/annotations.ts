@@ -13,55 +13,17 @@
 
 import { design } from "../../design.js";
 import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { Requests, type BodyAnnotation } from "./requests.js";
+import { SignatureWork, type BodyAnnotation } from "./requests.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import type { Scope, ScopeId, Assumption } from "../../types/formation/bounds.js";
+import type { ScopeId } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Kinds } from "../inputs/kinds.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
-
-class SignatureWork {
-    requests: Requests;
-    items: TypeList;
-    kinds: Kinds;
-
-    constructor() {
-        design();
-    }
-}
-
-/** [lld]
- * At a declaration the written facts already belong to its own formals.
- * Add only unconditional reverse equalities to a child. In a trial put the
- * projected premises and their reverse equalities in that child. A trial
- * cannot change a declaration's layout or publish caller obligations.
- */
-export class Premises {
-    constructor(scope: Scope, trial: boolean) {
-        design();
-    }
-
-    add(
-        this: mut<Premises>,
-        types: mut<Types>,
-        formal: TypeId,
-        fact: Assumption,
-        syntax: Syntax,
-        reports: mut<Reports>,
-    ): boolean {
-        design();
-    }
-
-    finish(this: mut<Premises>, types: mut<Types>): ScopeId | null {
-        design();
-    }
-}
 
 export class SignatureFormation {
     substitutions: Substitutions;
@@ -290,9 +252,17 @@ export class SignatureFormation {
         design();
     }
 
-    // [lld] The innermost declaration view. Null where written facts suffice.
-    // [lld] Record the innermost sealed proof environment for a true-arm occurrence.
-    arm(this: mut<SignatureFormation>, site: NodeId, scope: ScopeId): void {
+    /** [lld] Walk a conditional alias once, sealing the branch assumptions
+     * only over each true arm. Restore the enclosing scope at its false arm.
+     */
+    arms(
+        this: mut<SignatureFormation>,
+        bindings: Bindings,
+        types: mut<Types>,
+        owner: DeclarationId,
+        target: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 
