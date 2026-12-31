@@ -40,9 +40,11 @@ export class ScalarConstant implements ImplicitlyCopyable {
 }
 
 export class TextConstant implements ImplicitlyCopyable {
+    /** [lld] Exact semantic type of this text, including a checked named type. */
+    readonly type: TypeId;
     readonly value: string;
 
-    constructor(value: string) {
+    constructor(type: TypeId, value: string) {
         design();
     }
 }
@@ -103,6 +105,7 @@ export type Constant =
     | CallableConstant;
 export type ConstantId = Id<Constant>;
 
-export function storedType(row: Constant): TypeId | null {
+/** [lld] Every constant carries its type, even when two types have the same payload. */
+export function storedType(row: Constant): TypeId {
     design();
 }

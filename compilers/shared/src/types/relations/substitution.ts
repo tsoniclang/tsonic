@@ -4,6 +4,9 @@ import { modeExact, NumericConversion } from "../domains/operators.js";
 import { StaticInput, ConditionInput, ConstructorInput } from "../formation/bounds.js";
 import {
     Application,
+    Refinement,
+    BaseSet,
+    BaseProjection,
     BoundEntry,
     ConstructorType,
     EquationHead,
@@ -156,8 +159,9 @@ function ready(types: Types, scope: Environment, term: TypeId, reports: mut<Repo
                 work.append(types.argument(parts, i));
             }
         }
-        if (is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
-            const actuals = shape.operation.actuals;
+        const selection = is<Refinement>(shape) ? shape.call : is<StaticCalculation>(shape) ? shape.operation : null;
+        if (is<SelectedCall>(selection)) {
+            const actuals = selection.actuals;
             for (let i: uint32 = 0; i < actuals.count; i += 1) {
                 work.append(types.argument(actuals, i));
             }
@@ -299,6 +303,10 @@ export function assembledType(
     if (is<UnionType>(shape)) {
         return types.union(items, reports, site);
     }
+    if (is<BaseSet>(shape)) {
+        const members = types.list(items);
+        return types.predicate(new BaseSet(members));
+    }
     if (is<RecordType>(shape)) {
         return types.recordOf(shape.names, items);
     }
@@ -346,6 +354,9 @@ export class Images {
         site: Span,
     ): TypeId | null {
         const shape = types.at(type).shape;
+        if (is<BaseProjection>(shape)) {
+            return types.baseOf(mapped(this.cache, scope, shape.subject));
+        }
         if (is<Equal>(shape)) {
             const expected = mapped(this.cache, scope, shape.expected);
             return types.predicate(new Equal(expected));
@@ -380,6 +391,22 @@ export class Images {
             const child = types.argument(parts, index);
             this.items.append(mapped(this.cache, scope, child));
         }
+        if (is<Refinement>(shape)) {
+            const inputs = types.list(this.items);
+            const call = shape.call;
+            const receiver = call.self === null ? null : mapped(this.cache, scope, call.self);
+            this.items.clear();
+            for (let i: uint32 = 0; i < call.actuals.count; i += 1) {
+                this.items.append(mapped(this.cache, scope, types.argument(call.actuals, i)));
+            }
+            const actuals = types.list(this.items);
+            const closed = types.refined(shape.base, new SelectedCall(call.target, receiver, actuals, call.selection), inputs);
+            const origin = types.calculations.origin(type);
+            if (origin !== null) {
+                types.calculations.locate(closed, origin);
+            }
+            return closed;
+        }
         if (is<StaticCalculation>(shape)) {
             const operands = types.list(this.items);
             const op = shape.operation;
@@ -412,7 +439,7 @@ export class Images {
                             receiver === null
                                 ? types.environment(operation.target, this.items, null)
                                 : types.receiverEnvironment(receiver);
-                        types.calculations.blocked = new Request(result, scope, origin, site);
+                        types.calculations.blocked = new Request(result, scope, origin, site, false, null);
                         return null;
                     }
                 }
@@ -815,7 +842,7 @@ export class Substitutions {
         const shape = types.at(type).shape;
         const parts = children(shape);
         const extra = singleChild(shape);
-        const op = is<StaticCalculation>(shape) ? shape.operation : null;
+        const op = is<Refinement>(shape) ? shape.call : is<StaticCalculation>(shape) ? shape.operation : null;
         const actuals = is<SelectedCall>(op) ? op.actuals : noArguments;
         if (parts !== null || extra !== null) {
             const range = parts ?? noArguments;
@@ -988,7 +1015,7 @@ export class Substitutions {
                 ) {
                     const origin = types.calculations.definition(step.target.type, action.owner);
                     if (origin !== null && reports.suspend()) {
-                        types.calculations.blocked = new Request(result, action, origin, site);
+                        types.calculations.blocked = new Request(result, action, origin, site, false, null);
                         return null;
                     }
                 }

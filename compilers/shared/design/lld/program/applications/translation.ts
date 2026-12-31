@@ -6,6 +6,16 @@
  * Replace the optional RequiredSize in Question with the originating Request. Translate the selected
  * call with its closed substitution and original use site. Reuse a successful answer by canonical
  * term, retaining each requester for attribution. Publish no answer on a failed trial.
+ * On a required check use the declaration owning its node. A selected
+ * static member inside an input is a prerequisite, never the owner of
+ * the enclosing check. Question.record supplies the value independently
+ * of the consumer. Question.answered alone does not admit an application.
+ * Translate the checked term of a required call into the ordinary question
+ * body in the projected declaration environment. Materialize the ordered
+ * typed operands exactly once. A type operand uses the existing external
+ * description operation with that closed subject, before the selected call.
+ * Retain the original node for source attribution. Never look up an
+ * overload again when forming a closed question.
  */
 
 import { design } from "../../design.js";
@@ -158,6 +168,18 @@ export class Question implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Select an ordinary read-only boolean call once in its declaration scope.
+ * Publish only the selected term. Inference may ask for a missing result first.
+ */
+export function declareCheck(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    node: NodeId,
+    reports: mut<Reports>,
+): boolean | Unresolved {
+    design();
+}
+
 export function ask(
     bindings: Bindings,
     headers: mut<Headers>,
@@ -195,6 +217,7 @@ export function generated(
     position: uint32,
     reports: mut<Reports>,
     stamps: mut<BodyStamps>,
+    constants: mut<Arena<Constant>>,
 ): List<Body> | null {
     design();
 }

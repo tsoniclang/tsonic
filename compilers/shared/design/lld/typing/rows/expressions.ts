@@ -334,6 +334,23 @@ export class DirectCall implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] An explicit read of the base or checked entry into a Refinement.
+ * Only entry has a refined result. An open read has a BaseProjection
+ * result until substitution. A read of a plain scalar is an identity.
+ */
+export class SuccessfulGuard implements ImplicitlyCopyable {}
+
+export class ScalarView implements ImplicitlyCopyable {
+    /** [lld] The single expression evaluated at this conversion. */
+    readonly operand: ExpressionId;
+    /** [lld] The known calculation, the success edge inside the generated function, or null for an ordinary read or dynamic call. */
+    readonly required: TypeId | SuccessfulGuard | null;
+
+    constructor(operand: ExpressionId, required: TypeId | SuccessfulGuard | null) {
+        design();
+    }
+}
+
 export class Conversion implements ImplicitlyCopyable {
     readonly operation: NumericConversion;
     readonly operand: ExpressionId;
@@ -493,6 +510,7 @@ export type Meaning =
     | FunctionReference
     | ValueCall
     | Conversion
+    | ScalarView
     | UnaryCalculation
     | Calculation
     | OpenCalculation

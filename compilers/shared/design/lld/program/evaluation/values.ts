@@ -1,5 +1,8 @@
 /** [lld]
  * Responsibility: Write materialized values and publish the result rows without private operands
+ * Materialize a checked named scalar with its semantic TypeId and
+ * its exact base payload. Preserve that identity in fields and union
+ * arms. Reading the constant later performs no predicate call.
  */
 
 import { design } from "../../design.js";

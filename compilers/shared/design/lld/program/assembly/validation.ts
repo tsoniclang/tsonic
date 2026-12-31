@@ -38,6 +38,10 @@ export function matchesImplementation(
     design();
 }
 
+/** [lld] A scalar view must be an owned explicit transfer between the
+ * named type and its exact base. Require precisely the original payload
+ * and no absence. Two siblings cannot authorize one another.
+ */
 export function matchesConversion(program: Program, code: Verified, id: OperationId, op: Widen): boolean {
     design();
 }

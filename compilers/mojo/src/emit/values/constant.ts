@@ -229,7 +229,7 @@ export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, 
 
 // A text literal and a module text both have to become a String before the program takes an address.
 export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value: ExpressionId): ExpressionId {
-    if (!frame.link.program.types.kind(type).same(kindString)) {
+    if (!frame.link.program.types.storageKind(type).same(kindString)) {
         throw new Error("A text loan requires a String");
     }
     const form = valueType(frame.link, type);

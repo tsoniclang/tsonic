@@ -120,7 +120,7 @@ export class Execution {
         if (input !== null && !is<string>(value)) {
             this.calls.answers.learn(position, value.bits);
         }
-        const row: Constant = is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
+        const row: Constant = is<string>(value) ? new TextConstant(type, value) : new ScalarConstant(type, value);
         const id = this.rows.constants.add(row);
         this.results.ready.insert(position, 0, id.position);
         return true;

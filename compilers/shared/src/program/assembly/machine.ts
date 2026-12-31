@@ -17,7 +17,7 @@ import {
     listSwap,
 } from "../../core/operations/machine.js";
 import { type Call } from "../../core/operations/call.js";
-import { hasElements, kindList, kindNever, kindSlice, kindString, kindUInt32 } from "../../types/domains/domains.js";
+import { hasElements, kindList, kindNever, kindSlice, kindUInt32 } from "../../types/domains/domains.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type Slot } from "../../core/storage/slot.js";
 import { Id } from "../../base/identity/id.js";
@@ -37,7 +37,7 @@ function validResize(program: Program, body: Body, op: Call, action: Resize, ele
         }
     } else {
         const type = storedType(program.value(fill));
-        if (type === null ? !program.types.kind(element).same(kindString) : !type.same(element)) {
+        if (!type.same(element)) {
             return false;
         }
     }
@@ -149,7 +149,7 @@ export function validAtomicCall(
             }
         } else {
             const actual = storedType(program.value(value));
-            if (actual === null || !actual.same(element)) {
+            if (!actual.same(element)) {
                 return false;
             }
         }

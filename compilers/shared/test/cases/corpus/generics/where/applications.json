@@ -1,0 +1,606 @@
+{
+  "rules": [
+    {
+      "rule": "A where check is required at a concrete application, including an inferred or forwarded static input.",
+      "cases": [
+        {
+          "name": "dimension",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "bad-dimension",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "fft(a)",
+              "start": 337,
+              "end": 343,
+              "reason": "isPowerOfTwo(6) returned false",
+              "related": [
+                {
+                  "at": "where<isPowerOfTwo, N>",
+                  "start": 180,
+                  "end": 202
+                }
+              ],
+              "applications": [
+                {
+                  "name": "fft<6>",
+                  "at": "fft(a)",
+                  "start": 337,
+                  "end": 343
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "forward",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "bad-forward",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "relay<6>(row)",
+              "start": 437,
+              "end": 450,
+              "reason": "isPowerOfTwo(6) returned false",
+              "related": [
+                {
+                  "at": "where<isPowerOfTwo, N>",
+                  "start": 180,
+                  "end": 202
+                }
+              ],
+              "applications": [
+                {
+                  "name": "fft<6>",
+                  "at": "fft<N>(data)",
+                  "start": 330,
+                  "end": 342
+                },
+                {
+                  "name": "relay<6>",
+                  "at": "relay<6>(row)",
+                  "start": 437,
+                  "end": 450
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "erased-default",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "erased-alias",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "Count<5>",
+              "start": 216,
+              "end": 224,
+              "reason": "even(5) returned false",
+              "related": [
+                {
+                  "at": "where<even, N>",
+                  "start": 147,
+                  "end": 161
+                }
+              ],
+              "applications": [
+                {
+                  "name": "Count<5>",
+                  "at": "Count<5>",
+                  "start": 216,
+                  "end": 224
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "erased-bad-default",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "Count",
+              "start": 216,
+              "end": 221,
+              "reason": "even(5) returned false",
+              "related": [
+                {
+                  "at": "where<even, N>",
+                  "start": 147,
+                  "end": 161
+                }
+              ],
+              "applications": [
+                {
+                  "name": "Count<5>",
+                  "at": "Count",
+                  "start": 216,
+                  "end": 221
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alias-marker",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "unused-false",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "closed-constant",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "call<4>()",
+              "start": 225,
+              "end": 234,
+              "reason": "neverAllows() returned false",
+              "related": [
+                {
+                  "at": "where<neverAllows>",
+                  "start": 142,
+                  "end": 160
+                }
+              ],
+              "applications": [
+                {
+                  "name": "call<4>",
+                  "at": "call<4>()",
+                  "start": 225,
+                  "end": 234
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "recursive",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Predicate arguments include the enclosing static parameters and the method parameters in written order.",
+      "cases": [
+        {
+          "name": "transition",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "paid"
+            }
+          ]
+        },
+        {
+          "name": "throw-transition",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "move(draft).go<\"sent\">()",
+              "start": 545,
+              "end": 569,
+              "actual": "Throw",
+              "reason": "An order cannot go from draft to sent",
+              "related": [
+                {
+                  "at": "where<canMove, State, To>",
+                  "start": 317,
+                  "end": 342
+                },
+                {
+                  "at": "throw new Error(\"An order cannot go from…",
+                  "start": 148,
+                  "end": 205
+                }
+              ],
+              "applications": [
+                {
+                  "name": "Order<\"draft\">.go<\"sent\">",
+                  "at": "move(draft).go<\"sent\">()",
+                  "start": 545,
+                  "end": 569
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "false-transition",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "move(draft).go<\"draft\">()",
+              "start": 545,
+              "end": 570,
+              "reason": "canMove(\"draft\", \"draft\") returned false",
+              "related": [
+                {
+                  "at": "where<canMove, State, To>",
+                  "start": 317,
+                  "end": 342
+                }
+              ],
+              "applications": [
+                {
+                  "name": "Order<\"draft\">.go<\"draft\">",
+                  "at": "move(draft).go<\"draft\">()",
+                  "start": 545,
+                  "end": 570
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A rejected conjunct ends the application at that use. An ordinary false value remains legal.",
+      "cases": [
+        {
+          "name": "both-true",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "first-false",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "choose<12>()",
+              "start": 348,
+              "end": 360,
+              "reason": "small(12) returned false",
+              "related": [
+                {
+                  "at": "where<small, N>",
+                  "start": 250,
+                  "end": 265
+                }
+              ],
+              "applications": [
+                {
+                  "name": "choose<12>",
+                  "at": "choose<12>()",
+                  "start": 348,
+                  "end": 360
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "first-throws",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "choose<12>()",
+              "start": 348,
+              "end": 360,
+              "actual": "Throw",
+              "reason": "second check",
+              "related": [
+                {
+                  "at": "where<risky, N>",
+                  "start": 250,
+                  "end": 265
+                },
+                {
+                  "at": "throw new Error(\"second check\");",
+                  "start": 155,
+                  "end": 187
+                }
+              ],
+              "applications": [
+                {
+                  "name": "choose<12>",
+                  "at": "choose<12>()",
+                  "start": 348,
+                  "end": 360
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ordinary-false",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "choose<12>()",
+              "start": 406,
+              "end": 418,
+              "reason": "small(12) returned false",
+              "related": [
+                {
+                  "at": "where<small, N>",
+                  "start": 250,
+                  "end": 265
+                }
+              ],
+              "applications": [
+                {
+                  "name": "choose<12>",
+                  "at": "choose<12>()",
+                  "start": 406,
+                  "end": 418
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An unused declaration still checks the predicate signature. A check does not supply evidence.",
+      "cases": [
+        {
+          "name": "not-boolean",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "where<count, N>",
+              "start": 143,
+              "end": 158
+            }
+          ]
+        },
+        {
+          "name": "missing-input",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "where<same, N>",
+              "start": 160,
+              "end": 174,
+              "expected": 2,
+              "actual": 1,
+              "related": [
+                {
+                  "at": "same",
+                  "start": 58,
+                  "end": 62
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "extra-input",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "where<positive, N, N>",
+              "start": 151,
+              "end": 172,
+              "expected": 1,
+              "actual": 2,
+              "related": [
+                {
+                  "at": "positive",
+                  "start": 58,
+                  "end": 66
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "wrong-domain",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "N",
+              "start": 162,
+              "end": 163,
+              "expected": "String",
+              "actual": "UInt32",
+              "related": [
+                {
+                  "at": "n: string",
+                  "start": 63,
+                  "end": 72
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "hole",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "_",
+              "start": 167,
+              "end": 168
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Static tile and convolution limits run independently of the device.",
+      "cases": [
+        {
+          "name": "slides",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "uneven",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "Convolution<8, 3, 2>",
+              "start": 532,
+              "end": 552,
+              "actual": "Throw",
+              "reason": "Window does not slide evenly",
+              "related": [
+                {
+                  "at": "where<slides, Size, Window, Step>",
+                  "start": 391,
+                  "end": 424
+                },
+                {
+                  "at": "throw new Error(\"Window does not slide e…",
+                  "start": 199,
+                  "end": 247
+                }
+              ],
+              "applications": [
+                {
+                  "name": "Convolution<8, 3, 2>",
+                  "at": "Convolution<8, 3, 2>",
+                  "start": 532,
+                  "end": 552
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "tile",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 256
+            }
+          ]
+        },
+        {
+          "name": "oversize",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "blur<32>()",
+              "start": 489,
+              "end": 499,
+              "reason": "tileFits(32) returned false",
+              "related": [
+                {
+                  "at": "where<tileFits, Side>",
+                  "start": 274,
+                  "end": 295
+                }
+              ],
+              "applications": [
+                {
+                  "name": "blur<32>",
+                  "at": "blur<32>()",
+                  "start": 489,
+                  "end": 499
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

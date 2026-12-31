@@ -6,6 +6,18 @@
  * Excludes: Implicit widening
  * Retain conversions on open scalar choices and check the conversion on every allowed alternative. A
  * choice containing a nonscalar cannot pass by dropping that alternative.
+ * Only the named conversion introduces a refinement. For a known argument
+ * substitute its typed term at every base position and submit one ordinary
+ * required call at the conversion site. Preserve the operation and inputs
+ * until a dependent term closes. A pending answer cannot become a dynamic
+ * check. For an unknown argument retain the selected pattern on the result
+ * type and mark the operation fallible even for a total predicate.
+ * Extraction produces an independent scalar read, never a place, mutable
+ * view or intermediate for a different conversion.
+ * For the resolved base operation require exactly one scalar, refined
+ * value or subject with a proved base condition. Select Types.baseOf at
+ * the operand type. Preserve the single evaluation even when both types
+ * are identical. Both forms of extraction yield the same scalar read.
  */
 
 import { design } from "../../design.js";
@@ -20,13 +32,13 @@ import { type ExpressionId } from "../rows/expressions.js";
 export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly callee: NodeId;
-    readonly target: TypeId;
+    readonly target: TypeId | null;
 
-    constructor(site: NodeId, callee: NodeId, target: TypeId) {
+    constructor(site: NodeId, callee: NodeId, target: TypeId | null) {
         design();
     }
 
-    select(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    select(context: mut<Context>, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         design();
     }
 }

@@ -1,4 +1,4 @@
-import { Complete as Completed } from "../../core/operations/build.js";
+import { Complete as Completed, Widen } from "../../core/operations/build.js";
 import { type Invoked, unary as invokeUnary } from "../frame/invocation.js";
 import { Write } from "../../core/operations/transfer.js";
 import { Handoff as HandoffPhase, type Point, Acquire, Complete, Observe } from "../../core/bodies/structure.js";
@@ -23,6 +23,7 @@ import { pause } from "../frame/occurrences.js";
 import type { Target } from "../../core/operations/call.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
+import { Convert as ConvertPhase } from "../../core/bodies/structure.js";
 import { Origin, roleTransfer, roleWritten } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
@@ -66,6 +67,7 @@ import {
     Calculation,
     Comparison,
     Conversion,
+    ScalarView,
     DefaultObject,
     DirectCall,
     ErrorValue,
@@ -353,7 +355,9 @@ export class Results {
             answer = createError(frame, row, popRow(this.values), op.native);
         } else {
             const value = popRow(this.values);
-            const input = is<Id<Constant>>(value) ? stored(frame, row.node, row.type, value, readPassing).slot : value;
+            const meaning = row.meaning;
+            const source = is<ScalarView>(meaning) ? rows.expressions.at(meaning.operand).type : row.type;
+            const input = is<Id<Constant>>(value) ? stored(frame, row.node, source, value, readPassing).slot : value;
             const output = input === null ? null : frame.temporary(row.type);
             answer = invokeUnary(frame, new Origin(row.node, roleTransfer), op.target, output, input);
         }
@@ -465,6 +469,18 @@ export class Results {
                 this.put(value);
                 return;
             }
+        } else if (is<ScalarView>(op)) {
+            const source = rows.expressions.at(op.operand).type;
+            const incoming = popRow(this.values);
+            if (incoming !== null) {
+                // The operand is already owned. A change of its static view
+                // transfers that value, never a second read from its place.
+                const output = frame.temporary(row.type);
+                const point = frame.builder.point(new ConvertPhase());
+                frame.emitAt(new Origin(row.node, roleTransfer), new Widen(output, source, row.type, incoming), point);
+                value = output;
+                prepared = point;
+            }
         } else if (is<Read>(op)) {
             value = popRow(this.values);
         } else if (is<Comparison | Calculation>(op) || (is<OpenCalculation>(op) && op.right !== null)) {
@@ -521,6 +537,8 @@ export class Results {
                 end(frame, visit, new OpenScalar(op.operation, left, right));
             } else if (is<Negation>(op)) {
                 end(frame, visit, new Negate<Child>(left));
+            } else if (is<ScalarView>(op)) {
+                end(frame, visit, new Cast<Child>(left, null, null));
             } else if (is<Conversion>(op)) {
                 end(frame, visit, new Cast<Child>(left, op.operation, null));
             } else if (is<Shown>(op)) {

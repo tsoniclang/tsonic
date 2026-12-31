@@ -1,4 +1,6 @@
+import { SelectedCall, StaticCalculation } from "../../types/rows/type-rows.js";
 import { roleArgument, roleImplicitCopy } from "../../core/storage/origin.js";
+import type { Request } from "../../types/rows/environments.js";
 import type { PrivateGroup } from "./private.js";
 import { Charge } from "../../diagnostics/charge.js";
 import { issueCODE03, issueCONST02, issueCONST03 } from "../../diagnostics/codes.js";
@@ -8,7 +10,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import { LimitIssue, Usage } from "../../diagnostics/refusal.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { declaredText } from "../../signatures/relations/declared-text.js";
+import { declaredText, failedCheck } from "../../signatures/relations/declared-text.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Account, resourceFrames, resourceSteps, type Shortage } from "../../evaluate/state/account.js";
 import { Machine } from "../../evaluate/state/machine.js";
@@ -19,7 +21,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import { requestWidth } from "../../platform/input.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { EvaluationLimits } from "../../source/limits.js";
-import type { Span } from "../../source/span.js";
+import { type Span, compareSpans } from "../../source/span.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { runningValue } from "../../typing/context/requests.js";
@@ -73,7 +75,7 @@ export function failure(
     }
     for (let i = count; i > 0; i -= 1) {
         const span = syntax.span(trail.at(i - 1).node);
-        if (!span.key().language()) {
+        if (!span.key().language() && (i !== count || depth === 0 || compareSpans(first, span) !== 0)) {
             appendRow(rest, span);
         }
     }
@@ -137,6 +139,27 @@ export function argumentFailure(
     let rest = createList<Span>();
     appendRow(rest, syntax.span(place.node));
     return Finding.compared(new Advice(issueCONST03, null, null, runningValue), site, syntax.span(caller), move(rest));
+}
+
+/* Consume a required answer at its use. A cached false is still a failure. */
+export function acceptsAnswer(bindings: Bindings, headers: Headers, request: Request, reports: mut<Reports>): boolean {
+    if (!request.requireTrue) {
+        return true;
+    }
+    const types = headers.types();
+    const answer = types.calculations.answer(request.term);
+    const shape = types.at(request.term).shape;
+    const related = bindings.syntax().span(request.node);
+    if (answer !== null && is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
+        if (types.satisfied(request.term)) {
+            return true;
+        }
+        const text = failedCheck(bindings, headers, shape.operation.target, shape.operands);
+        reports.report(Finding.hinted(issueCONST03, request.site, related, text));
+    } else {
+        reports.report(Finding.plain(issueCONST03, request.site, related));
+    }
+    return false;
 }
 
 export class Evaluations {

@@ -667,7 +667,7 @@ function writeInterpolate(
         }
         let value = operand(frame, page, child);
         const type = page.body.expression(child.expression).type;
-        const kind = page.program.types.kind(type);
+        const kind = page.program.types.storageKind(type);
         value = shownPart(frame, kind, value, grows === growsNot && child.save === null);
         if (grows !== growsNot) {
             added.append(textPart(frame, value, kind.same(kindString), i + 1 === rowCount(node.parts)));

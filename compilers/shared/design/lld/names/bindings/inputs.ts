@@ -41,6 +41,13 @@ export function takesRest(syntax: Syntax, node: NodeId): boolean {
     design();
 }
 
+/** [lld] Start at the first bound or after the previous atom. Skip grouping
+ * and top-level intersections only, leaving a disjunction as one atom.
+ */
+export function conjunct(syntax: Syntax, start: uint32): NodeId {
+    design();
+}
+
 export function headOf(syntax: Syntax, bound: NodeId): NodeId {
     design();
 }
@@ -124,6 +131,15 @@ export class Inputs {
         design();
     }
     computed(site: NodeId): boolean {
+        design();
+    }
+
+    /** [lld] Record the role of an explicit input independently of the array extent role. */
+    markCheckInput(this: mut<Inputs>, site: NodeId): void {
+        design();
+    }
+
+    checkInput(site: NodeId): boolean {
         design();
     }
 

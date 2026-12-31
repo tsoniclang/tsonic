@@ -117,7 +117,7 @@ export function widen(
     owned: boolean,
     value: ExpressionId,
 ): ExpressionId {
-    if (from.same(result)) {
+    if (frame.link.program.types.representation(from).same(frame.link.program.types.representation(result))) {
         return value;
     }
     const kind = frame.link.program.types.kind(result);

@@ -34,6 +34,12 @@
  * declaration claims. Check overlapping outputs and conformance before publishing claims. Submit
  * pending applications to prove or reduce when their headers become available. Never assume an
  * unfinished claim to prove itself. Report the first invalid dependency at its use.
+ * Schedule each declared check as a signature dependency once its ordinary
+ * bounds are in scope. Give the typing driver the declaration, binder and
+ * written call site. Suspend on missing signatures through HeaderTasks.
+ * Publish the selected boolean term and its site in declaration order,
+ * including for unused declarations. This step never requests its truth.
+ * Separate the check from the bounds handed to conformance and inference.
  */
 
 import { design } from "../../design.js";
@@ -58,6 +64,11 @@ export class HeaderTasks {
         design();
     }
     constructor(syntax: Syntax) {
+        design();
+    }
+
+    /** [lld] Form the scalar and type each unnamed operand before ordinary selection. */
+    prepareRefinement(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         design();
     }
 

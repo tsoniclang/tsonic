@@ -188,7 +188,7 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
         const form = source.meaning;
         const origin = new Origin(arrow.arrow, roleWritten);
         frame.occurrences.expression(frame.builder, origin, source.type);
-        const target = is<Transfer>(form) && !form.moving ? frame.targets.copy(source.type) : null;
+        const target = is<Transfer>(form) && !form.moving ? frame.targets.copy(source.type, false) : null;
         if (target !== null) {
             frame.occurrences.expression(frame.builder, origin, source.type);
         }

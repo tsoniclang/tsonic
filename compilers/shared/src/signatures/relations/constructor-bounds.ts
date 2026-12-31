@@ -40,7 +40,7 @@ import {
     type TypeRange,
     Variable,
 } from "../../types/rows/type-rows.js";
-import { Filled, tuple } from "../contracts/applications.js";
+import { Actuals, Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
@@ -314,6 +314,20 @@ export function admitsMethod(
     // These variables cannot see either set of written obligations.
     const required = headers.editTypes().environment(pair.required, parameters, null);
     const candidate = headers.editTypes().environment(pair.candidate, parameters, null);
+    const left = new Actuals(enclosing, required);
+    const right = new Actuals(null, candidate);
+    for (let index: uint32 = 0; ; index += 1) {
+        const expected = headers.types().calculations.deferred(pair.required, index);
+        const actual = headers.types().calculations.deferred(pair.candidate, index);
+        const a = expected !== null && expected.requireTrue ? left.projectCheck(headers, expected.term, at, reports) : null;
+        const b = actual !== null && actual.requireTrue ? right.projectCheck(headers, actual.term, at, reports) : null;
+        if (a === null && b === null) {
+            break;
+        }
+        if (a === null || b === null || !a.same(b)) {
+            return reports.report(Finding.plain(issueIMPL02, at, syntax.span(bindings.nameNode(pair.required))));
+        }
+    }
     let premises = new Premises(new Scope(pair.required, parent), true);
     for (let i: uint32 = 0; i < count; i += 1) {
         const parameter = headers.editTypes().parameter(pair.required, i);
@@ -579,6 +593,13 @@ export function checkApplications(
         }
         const owner = application.owner;
         const scope = headers.editTypes().environment(owner, args, null);
+        if (application.use() && headers.types().calculations.deferred(owner, 0) !== null) {
+            const consumer = bindings.ownerOf(application.target);
+            const selected = new Actuals(null, scope);
+            if (consumer !== null && !selected.checks(headers, owner, null, consumer, syntax.span(application.target), reports)) {
+                return false;
+            }
+        }
         const end = application.last(syntax);
         for (let i = application.first(); i < args.count(); i += 1) {
             const site = i < end ? application.site(syntax, i) : application.target;

@@ -68,7 +68,7 @@ export function needsClone(program: Program, selection: Selection, places: Graph
         if (!is<Id<TypeRow>>(type) || row.reason !== "Type") {
             continue;
         }
-        const kind = program.types.kind(type);
+        const kind = program.types.storageKind(type);
         if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindAbsence)) {
             continue;
         }

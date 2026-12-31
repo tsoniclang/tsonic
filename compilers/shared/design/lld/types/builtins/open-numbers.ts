@@ -23,7 +23,7 @@ import { NumericConversion, NumericOperation, Relation } from "../domains/operat
 import type { TypeId } from "../rows/type-rows.js";
 import { Scalar } from "../domains/value.js";
 
-export const scalarCount: uint32 = numericTypes + 2;
+export const scalarCount: uint32 = numericTypes + 3;
 
 export function scalarKind(position: uint32): Kind {
     design();

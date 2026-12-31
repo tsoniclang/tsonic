@@ -5,6 +5,18 @@ correct. The frontend validates the calling program. The provider connects
 an exact declaration to an implementation. A backend must still
 meet its own calling convention, lifetime and cost requirements.
 
+## Named values
+
+Native code, raw memory and device code can supply a base value. Only
+[checked construction](VALUES.md#construction-and-extraction) can turn
+it into a named scalar. For example, import a reader returning `uint8`
+and write `Month(read())`. A reader declared to return `Month` is invalid.
+This follows the direction of supply, including a write through a mutable
+input, an argument supplied to a callback and a field in a returned value.
+A closed generic application must meet the same rule. An unsafe block
+cannot satisfy it. Moving an existing checked value through typed storage
+does not create a value from its representation.
+
 ## Input
 
 A function without a body is known by an **id**. Its declaration says what its

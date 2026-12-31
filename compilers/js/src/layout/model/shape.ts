@@ -8,7 +8,6 @@ import {
     Primitive,
     RecordType,
     Signature,
-    type Type,
     type TypeId,
     type TypeRow,
     UnionType,
@@ -184,7 +183,8 @@ export type Shape =
     | ResourceShape
     | UnionShape;
 
-function formOf(type: Type): Form {
+function formOf(types: Types, id: TypeId): Form {
+    const type = types.at(types.representation(id)).shape;
     if (is<Primitive>(type)) {
         return plainForm(type.domain);
     }
@@ -221,7 +221,7 @@ export function width(domain: NumericDomain): uint32 {
 
 function nullable(types: Types, union: TypeId): boolean {
     for (let position: uint32 = 0; position < types.alternativeCount(union); position += 1) {
-        if (formOf(types.at(types.alternative(union, position)).shape).same(formNull)) {
+        if (formOf(types, types.alternative(union, position)).same(formNull)) {
             return true;
         }
     }
@@ -232,9 +232,9 @@ function nullable(types: Types, union: TypeId): boolean {
 function ambiguous(types: Types, union: TypeId): boolean {
     const count = types.alternativeCount(union);
     for (let left: uint32 = 1; left < count; left += 1) {
-        const form = formOf(types.at(types.alternative(union, left)).shape);
+        const form = formOf(types, types.alternative(union, left));
         for (let right: uint32 = 0; right < left; right += 1) {
-            const other = formOf(types.at(types.alternative(union, right)).shape);
+            const other = formOf(types, types.alternative(union, right));
             if (other.same(form)) {
                 return true;
             }
@@ -244,7 +244,7 @@ function ambiguous(types: Types, union: TypeId): boolean {
 }
 
 function bytes(types: Types, element: TypeId): boolean {
-    const subject = types.kind(element).domain();
+    const subject = types.storageKind(element).domain();
     return subject !== null && subject.same(domainUInt8);
 }
 
@@ -274,7 +274,7 @@ function libraryShape(types: Types, type: TypeId, library: Library): Shape {
     if (length === null) {
         throw new Error("Open array length");
     }
-    return new ArrayShape(payload, length, bytes(types, payload), types.kind(payload).same(kindFloat16));
+    return new ArrayShape(payload, length, bytes(types, payload), types.storageKind(payload).same(kindFloat16));
 }
 
 function plainShape(kind: Kind): Shape | null {
@@ -300,7 +300,7 @@ function shapeOf(program: Program, type: TypeId): Shape | null {
     if (row.open || row.patterned) {
         return null;
     }
-    const shape = row.shape;
+    const shape = types.at(types.representation(type)).shape;
     if (is<Primitive>(shape)) {
         return plainShape(shape.domain);
     }
@@ -351,7 +351,7 @@ export class Shapes {
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
             appendRow(this.rows, shapeOf(program, type));
-            appendRow(this.forms, formOf(program.types.at(type).shape));
+            appendRow(this.forms, formOf(program.types, type));
         }
     }
 

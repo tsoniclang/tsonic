@@ -5,7 +5,8 @@ import type { Span } from "../../source/span.js";
 import type { Environment } from "../../types/rows/environments.js";
 import { noArguments, type TypeId, type TypeList, type TypeRange } from "../../types/rows/type-rows.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Actuals, AppliedOperation, appliedRules } from "./applied.js";
+import { Actuals } from "../contracts/applications.js";
+import { AppliedOperation, appliedRules } from "./applied.js";
 import type { Headers } from "../contracts/completed.js";
 import { CallableHeader } from "../types/publication.js";
 
@@ -27,12 +28,16 @@ export class Specialization implements ImplicitlyCopyable {
     }
 
     project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
-        const result = new Actuals(this.enclosing, this.callable).project(headers, template, site, reports);
+        const result = this.scope().project(headers, template, site, reports);
         const locals = this.locals;
         if (locals === null || result === null || !headers.types().open(result)) {
             return result;
         }
         return headers.project(locals, result, reports, site);
+    }
+
+    scope(): Actuals {
+        return new Actuals(this.enclosing, this.callable);
     }
 
     signature(
@@ -58,7 +63,7 @@ export class Specialization implements ImplicitlyCopyable {
             rules,
             template.receiver,
             signature,
-            new Actuals(this.enclosing, this.callable),
+            this.scope(),
         );
         const closed = appliedRules(bindings, headers, operation, site, reports);
         return closed === null

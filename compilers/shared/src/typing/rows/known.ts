@@ -35,6 +35,7 @@ import {
     Choice,
     Comparison,
     Conversion,
+    ScalarView,
     DirectCall,
     type ErrorValue,
     type ExpressionId,
@@ -326,6 +327,9 @@ export class Known {
         if (is<Conversion>(meaning)) {
             return this.standings.at(meaning.operand);
         }
+        if (is<ScalarView>(meaning)) {
+            return this.standings.at(meaning.operand);
+        }
         if (is<Choice>(meaning)) {
             return joined(this.standings.at(meaning.test), this.both(meaning.yes, meaning.no));
         }
@@ -460,6 +464,9 @@ export class Known {
         if (is<UnaryCalculation>(meaning)) {
             const operand = this.value(rows, meaning.operand);
             return is<Scalar>(operand) ? calculate(meaning.operation, operand, null) : null;
+        }
+        if (is<ScalarView>(meaning)) {
+            return this.value(rows, meaning.operand);
         }
         if (is<Conversion>(meaning)) {
             const operand = this.value(rows, meaning.operand);

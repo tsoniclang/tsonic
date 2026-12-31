@@ -34,7 +34,7 @@ function shown(source: Source, type: TypeId | null): RuntimeFunction | null {
 }
 
 export function formatted(frame: mut<Frame>, source: Source, type: TypeId, value: ExpressionId): ExpressionId {
-    if (source.program.types.kind(type).same(kindChar)) {
+    if (source.program.types.storageKind(type).same(kindChar)) {
         return intrinsic1(frame.link.tree, intrinsicFromCodePoint, value);
     }
     const show = shown(source, type);

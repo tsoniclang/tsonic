@@ -62,9 +62,11 @@ export class ValueTarget implements ImplicitlyCopyable {
 
 // Only a template asks for an explicit copy by type. The closed operation is a Copy or an ordinary Call.
 export class CopyTarget implements ImplicitlyCopyable {
+    readonly converting: boolean;
     readonly type: TypeId;
 
-    constructor(type: TypeId) {
+    constructor(type: TypeId, converting: boolean) {
+        this.converting = converting;
         this.type = type;
     }
 }

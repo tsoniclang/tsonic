@@ -1,3 +1,5 @@
+import { checkLiteral } from "../inputs/static.js";
+import { Family, TypeBinder, ConstantValue } from "../../names/declarations/symbol.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
@@ -9,7 +11,7 @@ import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
 import { Assignment } from "../../syntax/nodes/statement.js";
-import { issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
+import { issueKIND03, issueNUM01, issueUNSAFE02 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -40,6 +42,7 @@ import {
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
+import type { CallableHeader } from "../../signatures/types/publication.js";
 import { noArguments, StaticCalculation, StaticValue, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { Subscript } from "../collections/arrays.js";
@@ -355,6 +358,44 @@ class Spine {
         const known = this.calls.typed(node);
         if (known !== null) {
             this.calls.stack.results.append(known);
+        } else if (context.asked && context.bindings.checkInput(node) && context.bindings.hole(node)) {
+            const base = context.headers.typeAt(node);
+            if (base === null) {
+                reports.report(Finding.plain(issueKIND03, syntax.span(node), null));
+                this.calls.stack.results.append(faulty(context, rows, node));
+                return;
+            }
+            this.calls.stack.results.append(rows.expression(node, base, new StaticRead(base, node)));
+        } else if (context.asked && context.bindings.checkInput(node) && context.bindings.pointed(node)) {
+            const family = context.bindings.value(node);
+            const subject = context.headers.typeAt(node);
+            const header = is<Family>(family) ? context.headers.at(family.first) : null;
+            if (subject === null || !is<CallableHeader>(header)) {
+                reports.report(Finding.plain(issueKIND03, syntax.span(node), null));
+                this.calls.stack.results.append(faulty(context, rows, node));
+                return;
+            }
+            // The input has TypeAst at the call. Its term identifies the subject.
+            const result = context.headers.types().resultType(header.signature);
+            this.calls.stack.results.append(rows.expression(node, result, new StaticRead(subject, node)));
+        } else if (context.asked && context.bindings.checkInput(node) && !is<TypeApplication>(data)) {
+            const source = context.bindings.sourceType(node);
+            const constant = context.bindings.inputSource(node);
+            let term: TypeId | null = null;
+            if (is<TypeBinder>(source)) {
+                term = context.headers.typeAt(source.declaration.site);
+            } else if (is<ConstantValue>(constant)) {
+                term = context.headers.term(constant.owner);
+            } else {
+                term = checkLiteral(context, node, request.expected, reports);
+            }
+            const type = term === null ? null : context.headers.types().staticDomain(term);
+            if (term === null || type === null) {
+                reports.report(Finding.plain(issueKIND03, context.bindings.syntax().span(node), null));
+                this.calls.stack.results.append(faulty(context, rows, node));
+            } else {
+                this.calls.stack.results.append(rows.expression(node, type, new StaticRead(term, node)));
+            }
         } else if (writtenNumber(syntax, node) !== null) {
             this.calls.stack.results.append(request.number(context, rows, reports, false));
         } else if (is<Binary>(data)) {
@@ -390,6 +431,11 @@ class Spine {
             if (is<Construct>(data)) {
                 sizes(context, rows, data.target.of(node), reports);
             } else if (is<TypeApplication>(data)) {
+                const role = context.bindings.coreType(data.head.of(node));
+                if (role !== null && role.isWhere()) {
+                    this.calls.call(context, rows, request, data, reports);
+                    return;
+                }
                 if (!context.headers.callInputs(context.bindings, node, reports)) {
                     this.calls.stack.results.append(faulty(context, rows, node));
                     return;
@@ -743,7 +789,7 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         if (!is<Required | StaticRead>(meaning)) {
             rows.expression(node, type, new Required(first, id, false));
         }
-        demand(context, node, term);
+        demand(context, node, term, null);
     }
 }
 

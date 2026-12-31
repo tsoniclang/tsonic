@@ -11,6 +11,11 @@
  * candidates. No expression is evaluated for an omitted receiver.
  * Owns: The steps of a call and of an array literal: what is called, and which inputs wait for it
  * Excludes: Selection of a declaration, operators
+ * Resolve an ordinary call head first. In type conversion position
+ * complete the named alias application, including its own checks. A
+ * Refinement takes one base argument by the usual contextual argument
+ * rules. No value binding, function object or class constructor is made.
+ * The primitive head for extraction must name the exact base.
  */
 
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";

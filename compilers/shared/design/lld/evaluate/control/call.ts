@@ -1,6 +1,10 @@
 /** [lld]
  * Use one target for readiness and invocation. Resolve a paired external after reading a direct or indirect target.
  * Owns: targets, entering and leaving a frame
+ * Type arguments of required calls reach describe through the same
+ * registered description call as an explicit ast query. Resolve a child
+ * only on a queried TypeReference. Charge the same account, including
+ * queries made by helpers. No description value crosses into program data.
  */
 
 import { design } from "../../design.js";

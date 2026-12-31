@@ -22,6 +22,8 @@ import {
     kindTypeConstructor,
     kindUnion,
     kindBoundEntry,
+    kindRefined,
+    kindBaseProjection,
     kindVariable,
     kindWildcard,
 } from "../domains/domains.js";
@@ -248,7 +250,23 @@ export class Either implements ImplicitlyCopyable {
     }
 }
 
-export type Predicate = Equal | Claim | Fields | Capability | Together | Either;
+export class BaseSet implements ImplicitlyCopyable {
+    readonly members: TypeRange;
+
+    constructor(members: TypeRange) {
+        this.members = members;
+    }
+}
+
+export type Predicate = Equal | Claim | Fields | Capability | BaseSet | Together | Either;
+
+export class BaseProjection implements ImplicitlyCopyable {
+    readonly subject: TypeId;
+
+    constructor(subject: TypeId) {
+        this.subject = subject;
+    }
+}
 
 // Index into the remaining entries of the enclosing constructor. Depth zero
 // names the nearest binder. This is never a declaration or an inference variable.
@@ -350,6 +368,18 @@ export class StaticValue implements ImplicitlyCopyable {
     }
 }
 
+export class Refinement implements ImplicitlyCopyable {
+    readonly base: TypeId;
+    readonly call: SelectedCall;
+    readonly inputs: TypeRange;
+
+    constructor(base: TypeId, call: SelectedCall, inputs: TypeRange) {
+        this.base = base;
+        this.call = call;
+        this.inputs = inputs;
+    }
+}
+
 export class ClassType implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly actuals: TypeRange;
@@ -411,6 +441,8 @@ export type Type =
     | ConstructorType
     | StaticValue
     | StaticCalculation
+    | Refinement
+    | BaseProjection
     | ClassType
     | InterfaceType
     | LibraryType
@@ -422,6 +454,12 @@ export type Type =
 
 // The types that a type is made of. The result of a function type is not one of them.
 export function children(shape: Type): TypeRange | null {
+    if (is<Refinement>(shape)) {
+        return shape.inputs;
+    }
+    if (is<BaseSet>(shape)) {
+        return shape.members;
+    }
     if (is<Together | Either>(shape)) {
         return conditionTerms(shape);
     }
@@ -453,6 +491,12 @@ export function children(shape: Type): TypeRange | null {
 }
 
 export function singleChild(shape: Type): TypeId | null {
+    if (is<BaseProjection>(shape)) {
+        return shape.subject;
+    }
+    if (is<Refinement>(shape)) {
+        return shape.call.self;
+    }
     if (is<Signature>(shape)) {
         return shape.result;
     }
@@ -588,6 +632,12 @@ export class TypeRow implements ImplicitlyCopyable {
         }
         if (is<ConstructorType | EquationHead>(shape)) {
             return kindTypeConstructor;
+        }
+        if (is<Refinement>(shape)) {
+            return kindRefined;
+        }
+        if (is<BaseProjection>(shape)) {
+            return kindBaseProjection;
         }
         if (is<StaticValue | StaticCalculation>(shape)) {
             return kindStaticValue;

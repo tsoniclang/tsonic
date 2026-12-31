@@ -315,8 +315,8 @@ export class Relocation {
         return new MemoryOrder(constant.bits.word3);
     }
 
-    copy(type: TypeId): InstanceId | null {
-        const entry = this.copies.lookup(type.position, 0);
+    copy(type: TypeId, converting: boolean): InstanceId | null {
+        const entry = this.copies.lookup(type.position, converting ? 1 : 0);
         if (entry === null) {
             throw new Error("Unresolved explicit copy");
         }
@@ -359,7 +359,7 @@ export class Relocation {
                 const action = op.action;
                 if (is<Resize>(action)) {
                     const clone =
-                        action.clone === null ? this.copy(types.argument(type, 0)) : this.instance(action.clone);
+                        action.clone === null ? this.copy(types.argument(type, 0), false) : this.instance(action.clone);
                     return new MachineTarget(new ListAction(new Resize(clone)), type);
                 }
             }
@@ -395,7 +395,7 @@ export class Relocation {
                 throw new Error("Unresolved static operand");
             }
             const value = types.staticValue(term);
-            return is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
+            return is<string>(value) ? new TextConstant(type, value) : new ScalarConstant(type, value);
         }
         if (is<OpenNumber>(row)) {
             const type = this.type(row.type);

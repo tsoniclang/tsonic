@@ -18,6 +18,17 @@
  * demand each reached operand in the ordinary order. Resume the exact suspended header or application
  * after supply. Distinguish an unfinished inferred type, active calculation cycle, effect refusal and
  * reached fault. Reuse only a completed answer under the same closed inputs and evaluation policy.
+ * Consume each required check in order. Before using a closed term,
+ * settle its typed inputs, including any required type descriptions.
+ * A cached answer skips execution only. On a miss enter the term on the
+ * current dependency path, verify and evaluate the private group, then
+ * supply the fitted boolean and leave the path. Consume a hit and a new
+ * answer identically. For requireTrue a false answer fails the use before
+ * resuming its dependent. An ordinary value consumer may receive false.
+ * On re-entry to an active required term report CONST02 with the cycle.
+ * An ordinary recursive evaluator frame is not a new mandatory request.
+ * Preserve failure on suspension or refusal. No dependent body, alias
+ * result or layout may be published with an outstanding required check.
  */
 
 import { design } from "../../design.js";

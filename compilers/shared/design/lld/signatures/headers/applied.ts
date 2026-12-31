@@ -9,22 +9,9 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type RulesId } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
-import type { Environment } from "../../types/rows/environments.js";
+import type { Actuals } from "../contracts/applications.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
-
-export class Actuals implements ImplicitlyCopyable {
-    readonly enclosing: Environment | null;
-    readonly callable: Environment | null;
-
-    constructor(enclosing: Environment | null, callable: Environment | null) {
-        design();
-    }
-
-    project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
-        design();
-    }
-}
 
 export class AppliedOperation implements ImplicitlyCopyable {
     readonly rules: RulesId;

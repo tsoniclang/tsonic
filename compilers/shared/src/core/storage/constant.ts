@@ -40,9 +40,11 @@ export class ScalarConstant implements ImplicitlyCopyable {
 }
 
 export class TextConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
     readonly value: string;
 
-    constructor(value: string) {
+    constructor(type: TypeId, value: string) {
+        this.type = type;
         this.value = value;
     }
 }
@@ -110,11 +112,10 @@ export type Constant =
     | CallableConstant;
 export type ConstantId = Id<Constant>;
 
-// Only text has an implicit type. Numeric literals carry the type chosen
-// at this use, including after the substitution of an application.
-export function storedType(row: Constant): TypeId | null {
+// Identity belongs to the constant, including a checked string in a union.
+export function storedType(row: Constant): TypeId {
     if (is<TextConstant>(row)) {
-        return null;
+        return row.type;
     }
     if (is<TypeKeyConstant>(row)) {
         return row.type;

@@ -9,6 +9,12 @@
  * For an explicit binary claim require the operator family to be ready and
  * return the projected slot signature to the header driver. Do not compare
  * the method's own binder list with the interface's two operand types.
+ * Pair the ordered checks on a requirement and its supplier after projecting
+ * the enclosing types and pairing the method binders. Compare selected
+ * declarations, receivers, generic arguments and ordered typed operands by
+ * the existing term comparison. Preserve the order of checks even though
+ * ordinary proof conjuncts can commute. Neither evaluate nor infer implication.
+ * Apply the same comparison to inherited and overriding requirements.
  */
 
 import { design } from "../../design.js";

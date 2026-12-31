@@ -16,11 +16,13 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { ConstantValue, LocalValue, ParameterValue } from "../../names/declarations/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type StaticAtom, staticTrueArgument, staticFalseArgument } from "../../syntax/tokens/leaves.js";
+import { TextLiteral } from "../../syntax/nodes/production.js";
 import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { kindBoolean, kindRecord, kindUnion, staticKind } from "../../types/domains/domains.js";
+import { kindString, kindInt32, kindBoolean, kindRecord, kindUnion, staticKind } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
     StaticCalculation,
@@ -333,7 +335,7 @@ class CalculationTerms {
 
 // Queue the use even when another site has already named this term.
 // The evaluation driver decides whether a closed answer can be shared.
-export function demand(context: mut<Context>, node: NodeId, term: TypeId): void {
+export function demand(context: mut<Context>, node: NodeId, term: TypeId, marker: NodeId | null): void {
     const application = context.application;
     const site = context.bindings.syntax().span(node);
     const declaration = context.declaration;
@@ -349,7 +351,7 @@ export function demand(context: mut<Context>, node: NodeId, term: TypeId): void 
         }
     }
     const environment = application ?? types.environment(declaration, argumentsList, null);
-    types.calculations.request(new CalculationRequest(term, environment, node, site));
+    types.calculations.request(new CalculationRequest(term, environment, marker ?? node, site, marker !== null, null));
 }
 
 // Both argument and expression reads use the projected identity.
@@ -366,9 +368,21 @@ export function associated(context: mut<Context>, node: NodeId, term: TypeId, re
     }
     const known = context.headers.types().calculations.answer(projected) ?? projected;
     if (!is<StaticValue>(context.headers.types().at(known).shape)) {
-        demand(context, node, projected);
+        demand(context, node, projected, null);
     }
     return known;
+}
+
+export function checkLiteral(context: mut<Context>, node: NodeId, expected: TypeId | null, reports: mut<Reports>): TypeId | null {
+    const syntax = context.bindings.syntax();
+    if (!isStaticLiteral(syntax, node)) {
+        return null;
+    }
+    const data = syntax.production(node);
+    const bool = is<StaticAtom>(data) && (data.same(staticTrueArgument) || data.same(staticFalseArgument));
+    const fallback = is<TextLiteral>(data) ? kindString : bool ? kindBoolean : kindInt32;
+    const domain = expected ?? context.headers.types().existingPrimitive(fallback);
+    return staticLiteral(syntax, context.headers.editTypes(), node, domain, reports);
 }
 
 export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {
@@ -403,7 +417,7 @@ export function remember(
     const type = rows.locals.at(local).type;
     const term = termOf(context, rows, type, node, id);
     if (term !== null && is<Required>(rows.expressions.at(id).meaning) && context.bindings.inputLocal(node)) {
-        demand(context, rows.expressions.at(id).node, term);
+        demand(context, rows.expressions.at(id).node, term, null);
     }
     if (term === null && !rows.known.settled(id)) {
         return;

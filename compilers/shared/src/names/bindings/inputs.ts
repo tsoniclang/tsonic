@@ -23,7 +23,7 @@ import { receiverNameRole } from "../../syntax/tokens/leaves.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { Entry, FunctionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import { Entry, FunctionType, GroupedType, IntersectionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { beside, nameId, type DeclarationId } from "../declarations/declaration.js";
 import {
@@ -114,6 +114,16 @@ function boundOf(syntax: Syntax, binder: NodeId): NodeId | null {
         return null;
     }
     return syntax.child(binder, data.bounds.first);
+}
+
+// A conjunction occupies a contiguous preorder range. Skip its grouping
+// nodes and resume at subtreeEnd of the returned atom.
+export function conjunct(syntax: Syntax, start: uint32): NodeId {
+    let node = new Id<Node>(start);
+    while (is<IntersectionType | GroupedType>(syntax.production(node))) {
+        node = syntax.child(node, 0);
+    }
+    return node;
 }
 
 export function headOf(syntax: Syntax, bound: NodeId): NodeId {
@@ -215,12 +225,20 @@ export class Inputs {
         if (bound === null) {
             return null;
         }
-        const head = headOf(syntax, bound);
-        if (head.position >= this.types.count()) {
-            return null;
+        const end = syntax.subtreeEnd(bound);
+        for (let next = bound.position; next < end; ) {
+            const atom = conjunct(syntax, next);
+            const head = headOf(syntax, atom);
+            if (head.position >= this.types.count()) {
+                return null;
+            }
+            const type = this.types.at(head);
+            if (is<CoreDeclaration>(type) && type.isComptimeOperation()) {
+                return atom;
+            }
+            next = syntax.subtreeEnd(atom);
         }
-        const type = this.types.at(head);
-        return is<CoreDeclaration>(type) && type.isComptimeOperation() ? bound : null;
+        return null;
     }
 
     staticParameter(syntax: Syntax, owner: DeclarationId, name: NameId): DeclaredType | null {
@@ -315,6 +333,14 @@ export class Inputs {
     }
     computed(site: NodeId): boolean {
         return this.expressions.lookup(site.position, 0) !== null;
+    }
+
+    markCheckInput(this: mut<Inputs>, site: NodeId): void {
+        this.extents.insert(site.position, 1, 0);
+    }
+
+    checkInput(site: NodeId): boolean {
+        return this.extents.lookup(site.position, 1) !== null;
     }
 
     markExtent(this: mut<Inputs>, site: NodeId): void {

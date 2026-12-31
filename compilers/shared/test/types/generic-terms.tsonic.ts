@@ -208,9 +208,9 @@ export function triedRequests(): boolean {
     const a = types.constant("first");
     const b = types.constant("second");
     const env = types.environment(owner, one(a), null);
-    types.calculations.request(new Request(a, env, node, site));
+    types.calculations.request(new Request(a, env, node, site, false));
     const mark = types.calculations.mark();
-    types.calculations.request(new Request(b, env, node, site));
+    types.calculations.request(new Request(b, env, node, site, false));
     const trial = types.calculations.input(node);
     types.calculations.rewind(mark);
     const retained = types.calculations.input(node);
@@ -478,11 +478,11 @@ export function terms(): boolean {
     const explicit = types.computation(new StaticCalculation(cast, operands, domain));
     const again = types.computation(new StaticCalculation(cast, operands, domain));
     const env = types.environment(owner, one(text), null);
-    types.calculations.request(new Request(explicit, env, node, site));
+    types.calculations.request(new Request(explicit, env, node, site, false));
     const mark = types.calculations.mark();
-    types.calculations.request(new Request(exact, env, new Id<Node>(5), site));
+    types.calculations.request(new Request(exact, env, new Id<Node>(5), site, false));
     types.calculations.rewind(mark);
-    types.calculations.request(new Request(again, env, new Id<Node>(7), site));
+    types.calculations.request(new Request(again, env, new Id<Node>(7), site, false));
     const a = types.calculations.next();
     const b = types.calculations.next();
     const zero = types.constant(Scalar.number(domainUInt8, Scalar.typeKey(0).bits));

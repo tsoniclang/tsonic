@@ -1,5 +1,10 @@
 /** [lld]
  * Owns: Transfer, copy, lending, replacement and address stability
+ * A scalar transfer between a refinement and its base keeps distinct
+ * slot types. Lowering can issue it only for the successful result of
+ * a checked construction or the read of an explicit extraction. Use the
+ * ordinary transfer of the selected payload. Borrow never changes between
+ * these types. Equal storage grants no conversion at an arbitrary write.
  */
 
 import { design } from "../../design.js";

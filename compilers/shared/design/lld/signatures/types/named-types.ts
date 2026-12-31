@@ -6,6 +6,12 @@
  * Normalize a pure forwarder only if all and only its own entries pass in order without stronger
  * restrictions, re-arrangement, default change or capture. Preserve fixed arguments and distinct
  * holes. Use declaration identity for every other head. Do not assume a general alias is injective.
+ * For a named scalar use the same read-only boolean call selection as
+ * for a parameter check. The unnamed argument is typed as the base, never
+ * as a literal. Require static terms for the remaining inputs. Diagnose a
+ * required TypeAst here since a description cannot reach a running call.
+ * Form a Refinement. Forwarding aliases return the same id. Preserve any
+ * checks on the alias parameters separately from this pattern.
  */
 
 import { design } from "../../design.js";

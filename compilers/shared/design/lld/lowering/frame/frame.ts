@@ -75,7 +75,7 @@ export class Surroundings {
 
 export interface Targets {
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
-    copy(type: TypeId): InstanceId | CopyTarget | null;
+    copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null;
     resize(list: TypeId): InstanceId | null;
     call(target: Selected, quotes: Quotes | null): Target;
     target(target: Selected): InstanceId | ExternalId;

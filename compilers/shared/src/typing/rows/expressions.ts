@@ -409,6 +409,18 @@ export class DirectCall implements ImplicitlyCopyable {
     }
 }
 
+export class SuccessfulGuard implements ImplicitlyCopyable {}
+
+export class ScalarView implements ImplicitlyCopyable {
+    readonly operand: ExpressionId;
+    readonly required: TypeId | SuccessfulGuard | null;
+
+    constructor(operand: ExpressionId, required: TypeId | SuccessfulGuard | null) {
+        this.operand = operand;
+        this.required = required;
+    }
+}
+
 export class Conversion implements ImplicitlyCopyable {
     readonly operation: NumericConversion;
     readonly operand: ExpressionId;
@@ -596,6 +608,7 @@ export type Meaning =
     | FunctionReference
     | ValueCall
     | Conversion
+    | ScalarView
     | UnaryCalculation
     | Calculation
     | OpenCalculation

@@ -15,7 +15,7 @@ import {
 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Siblings } from "../../syntax/nodes/children.js";
-import { ComputedFunction, Constructor, Parameter, Routine } from "../../syntax/nodes/declaration.js";
+import { ComputedFunction, Constructor, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import {
     ordinaryParameter,
     restParameter,
@@ -39,7 +39,7 @@ import {
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { SlashLiteral } from "../../syntax/nodes/pattern.js";
 import { Parts } from "../../syntax/nodes/parts.js";
-import { Identifier } from "../../syntax/nodes/production.js";
+import { Identifier, TextLiteral } from "../../syntax/nodes/production.js";
 import { Block, CaseTest, ForEach, ForLoop, Handler } from "../../syntax/nodes/statement.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import {
@@ -69,6 +69,7 @@ import { VisibleNames, ungroup, variableName, type Resolution } from "../modules
 import { modeName, takesQuotes } from "../bindings/quoted.js";
 import {
     BinderValue,
+    TypeBinder,
     ClassValue,
     ConstantValue,
     DeclaredType,
@@ -101,6 +102,8 @@ export class Resolver {
     private scopes: TypeScopes;
     private arrows: NodeList;
     private deferred: List<DeferredName>;
+    private checkInputs: NodeList;
+    private predicate: NodeId | null;
     private next: uint32;
     private pendingArrow: NodeId | null;
     private inlineCall: NodeId | null;
@@ -116,10 +119,12 @@ export class Resolver {
         rows: mut<Resolution>,
         reports: mut<Reports>,
     ) {
+        this.predicate = null;
         this.names = new VisibleNames(syntax, declared, links, rows, reports);
         this.scopes = new TypeScopes();
         this.arrows = new IdList<Node>();
         this.deferred = createList<DeferredName>();
+        this.checkInputs = new IdList<Node>();
         this.next = 0;
         this.pendingArrow = null;
         this.inlineCall = null;
@@ -267,6 +272,22 @@ export class Resolver {
         }
         const count = this.names.syntax.childCount(site);
         if (is<CoreDeclaration>(type)) {
+            if (type.isWhere() && count > 1) {
+                // The row for the function is allocated only when the cursor reaches its name.
+                this.predicate = this.names.syntax.child(site, 1);
+                for (let i: uint32 = 2; i < count; i += 1) {
+                    const argument = this.names.syntax.child(site, i);
+                    this.names.rows.inputs.markCheckInput(argument);
+                    const data = this.names.syntax.production(argument);
+                    if (is<Identifier>(data) && this.names.syntax.spelling(argument, data) === "_") {
+                        this.names.rows.inputs.markHole(argument);
+                    } else {
+                        this.candidate(owner, argument, null);
+                        this.checkInputs.append(argument);
+                    }
+                }
+                return true;
+            }
             if ((type.isBorrowAccess() || type.isMutableAccess() || type.isOriginContract()) && count >= 3) {
                 const first = this.names.syntax.child(site, 2);
                 return this.origin(site, first);
@@ -282,7 +303,7 @@ export class Resolver {
 
     // A type binder can head a static member call or a conversion. It is never a
     // stand-alone value. Locals and parameters keep their priority.
-    private value(owner: DeclarationId, site: NodeId): ValueBinding | null {
+    private value(this: mut<Resolver>, owner: DeclarationId, site: NodeId): ValueBinding | null {
         const value = this.names.value(owner, site);
         if (site.position === 0 || is<LocalValue | ParameterValue | BinderValue>(value)) {
             return value;
@@ -307,7 +328,19 @@ export class Resolver {
         }
         const key = nameId(this.names.syntax, site);
         const binder = this.names.rows.inputs.variable(this.names.syntax, owner, key);
-        return binder === null ? value : new BinderValue(binder.declaration.site);
+        if (binder !== null) {
+            return new BinderValue(binder.declaration.site);
+        }
+        if (value === null && call) {
+            const alias = this.names.typeMeaning(owner, site);
+            if (is<DeclaredType>(alias) && is<TypeAlias>(this.names.syntax.production(alias.site))) {
+                // A scalar conversion can require the predicate on a known argument
+                // before the function is translated for the first time.
+                this.names.rows.required.insert(owner.position, 0, 0);
+                return new BinderValue(alias.site);
+            }
+        }
+        return value;
     }
 
     private unknown(this: mut<Resolver>, site: NodeId): boolean {
@@ -322,6 +355,18 @@ export class Resolver {
 
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
         const name = this.names.syntax.nameId(site, data);
+        if (this.predicate !== null && this.predicate.same(site)) {
+            this.predicate = null;
+            const value = this.names.value(owner, site);
+            if (value === null) {
+                return this.unknown(site);
+            }
+            this.names.rows.behind(site, value);
+            return true;
+        }
+        if (this.names.rows.pointed.lookup(site.position, 0) !== null) {
+            return true;
+        }
         const label = this.names.syntax.spelling(site, data);
         if (label === "_" && site.position >= this.patternEnd && this.names.rows.inputs.hole(site)) {
             return true;
@@ -541,6 +586,11 @@ export class Resolver {
             if (is<Family>(target) && target.count() === 1) {
                 const binding = this.names.syntax.definition(target.first.position);
                 const formals = typeParameters(this.names.syntax, binding);
+                this.argumentsOf(owner, site, formals, 0);
+                return;
+            }
+            if (is<BinderValue>(target) && is<TypeAlias>(this.names.syntax.production(target.site))) {
+                const formals = typeParameters(this.names.syntax, target.site);
                 this.argumentsOf(owner, site, formals, 0);
                 return;
             }
@@ -811,6 +861,25 @@ export class Resolver {
         // An import or re-export can carry ast without requesting its graph.
         // Only a use supplies a home for the embedded signatures.
         if (!this.nodes(0, end) || this.names.rows.missingGraph) {
+            return false;
+        }
+        // All binder domains are now visible, even those written after the check.
+        for (let i: uint32 = 0; i < this.checkInputs.count(); i += 1) {
+            const argument = this.checkInputs.at(i);
+            const syntax: borrow<Syntax> = this.names.syntax;
+            const form = syntax.production(argument);
+            const head = is<TypeApplication>(form) ? form.head.of(argument) : argument;
+            const type = this.names.rows.inputs.types.at(head);
+            if (is<TypeBinder>(type) && this.names.rows.inputs.staticBound(syntax, type.declaration.site) !== null) {
+                continue;
+            }
+            if (!is<StaticAtom | NegativeArgument | TextLiteral>(form) &&
+                !this.names.rows.inputs.computed(argument) &&
+                this.names.rows.inputs.source(syntax, argument) === null) {
+                this.names.description(argument);
+            }
+        }
+        if (this.names.rows.missingGraph) {
             return false;
         }
         const place = this.names.rows.language;

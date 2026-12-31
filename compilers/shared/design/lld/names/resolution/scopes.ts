@@ -316,6 +316,10 @@ export class Bindings {
     computedExtent(site: NodeId): boolean {
         design();
     }
+    checkInput(site: NodeId): boolean {
+        design();
+    }
+
     extentArgument(site: NodeId): boolean {
         design();
     }

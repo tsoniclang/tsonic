@@ -24,7 +24,7 @@ import type { ProgramRows } from "../../../src/program/rows/program.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
 import { ModuleKey } from "../../../src/source/project.js";
 import { Span } from "../../../src/source/span.js";
-import { grows, insideAt, kindBlock, kindString } from "../../../src/types/domains/domains.js";
+import { grows, insideAt, kindBlock } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import type { Input, TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { Effects, Escaped } from "../../../src/verify/effects/effects.js";
@@ -63,14 +63,7 @@ class Answers implements Evidence {
     }
 
     constantType(id: ConstantId): TypeId {
-        const type = storedType(this.rows.constants.at(id));
-        if (type !== null) {
-            return type;
-        }
-        if (this.types === null) {
-            throw new Error("A text constant needs the string type");
-        }
-        return this.types.existingPrimitive(kindString);
+        return storedType(this.rows.constants.at(id));
     }
 
     truth(constant: ConstantId): boolean | null {

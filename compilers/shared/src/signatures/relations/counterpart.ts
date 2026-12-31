@@ -21,6 +21,9 @@ import {
     Claim,
     Fields,
     Capability,
+    BaseSet,
+    BaseProjection,
+    Refinement,
     Together,
     Either,
     conditionTerms,
@@ -195,6 +198,9 @@ export class Comparison {
                 result = this.sequence(sides, a.actuals, b.actuals, result);
             }
         }
+        if (is<Refinement>(left) && is<Refinement>(right)) {
+            result = this.sequence(sides, left.call.actuals, right.call.actuals, result);
+        }
         const inputs = children(left);
         const others = children(right);
         return inputs === null || others === null ? result : this.sequence(sides, inputs, others, result);
@@ -347,6 +353,15 @@ export class Comparison {
         }
         if (is<BoundEntry>(left)) {
             return is<BoundEntry>(right) && left.depth === right.depth && left.position === right.position;
+        }
+        if (is<BaseSet>(left)) {
+            return is<BaseSet>(right);
+        }
+        if (is<BaseProjection>(left)) {
+            return is<BaseProjection>(right);
+        }
+        if (is<Refinement>(left)) {
+            return is<Refinement>(right) && this.operation(sides, left.call, right.call);
         }
         if (is<StaticCalculation>(left)) {
             return (

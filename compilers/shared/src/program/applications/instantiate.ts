@@ -467,11 +467,11 @@ class Filling {
             const use = rowAt(copies, i);
             const closed = map.type(use.type);
             const type = use.list ? headers.types().argument(closed, 0) : closed;
-            if (!demand.copy(headers, type, use.origin.node, reports)) {
+            if (!demand.copy(headers, type, use.converting, use.origin.node, reports)) {
                 return false;
             }
-            const target = demand.followed.clones.at(type);
-            map.copies.insert(type.position, 0, target === null ? 0 : target.position + 1);
+            const target = demand.followed.clones.at(type, use.converting);
+            map.copies.insert(type.position, use.converting ? 1 : 0, target === null ? 0 : target.position + 1);
         }
         return true;
     }

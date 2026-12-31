@@ -14,6 +14,7 @@ import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type mut } from "../../platform/core.js";
 import type { ModuleConstant } from "../../syntax/nodes/declaration.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
@@ -57,6 +58,11 @@ export function initializer(
     design();
 }
 
-export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | Unresolved | null {
+export function question(
+    context: mut<Context>,
+    node: NodeId,
+    check: TypeId | null,
+    reports: mut<Reports>,
+): TypedBody | Unresolved | null {
     design();
 }

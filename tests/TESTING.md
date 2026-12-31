@@ -128,6 +128,112 @@ An ordinary division by zero inside a skipped branch must not become a
 compile-time failure through folding. Any optimization must preserve these
 source outcomes.
 
+**C02/C08 — [where checks](../docs/language/GENERICS.md#where-checks).**
+Run accepted programs and compile the paired refusals on JavaScript,
+C#, Rust and Mojo. Inspect the shared requests as well as the output.
+
+- Use a static dimension directly, through a generic caller, a default,
+  a partial constructor and an alias whose result drops the dimension.
+  Check a class and method together with the two order states. Reject a
+  false result and a thrown transition at the caller with the exact
+  inputs, chain and message. Reverse the order of good and bad uses.
+- Vary the marker import and shadow its spelling. Reject an unbound
+  name, missing or extra argument, incompatible domain, non-read formal
+  and nonboolean result in an unused declaration. Compare interface and
+  implementation with renamed binders, then change a function or swap
+  two inputs. Exercise the same pair on an inherited requirement.
+- Verify conjunct order with a failing first check and a throwing second.
+  A discarded overload issues no request. An accepted overload whose
+  check fails cannot fall back. Refuse tests in alternatives and in
+  `has`. Show one evaluation for repeated normalized inputs, two sites
+  and distinct consumers of the same false result. Check a dependency
+  cycle separately from ordinary terminating recursion.
+- Compare a type input with an explicit description of that type,
+  including a closed generic field and a recursive type reference.
+  Check distinct instantiations, an alias and an inferred T. Require
+  ordinary evidence for a cloning operation even after a successful
+  check. Confirm that no description or predicate used only at compile
+  time enters the generated program.
+- For Mojo exercise convolution divisibility with a custom error,
+  a power-of-two tile with at most 256 threads and a computed shared
+  extent, and a packed upload with a separate Plain bound. Keep device
+  limits observable at run time. Run the generic handbook calculations
+  with constructor iteration, recursive extraction, capability branches
+  and a calculated extent on all four hosts.
+
+**C02/C08 — [named scalar types](../docs/language/VALUES.md#named-scalar-types).**
+On each of the four hosts pair accepted and refused cases. Observe the
+selected bodies in addition to their results.
+
+- Compare a duplicate declaration and a forwarded alias with a changed
+  function, fixed argument, input position or base. Exercise a generic
+  range with equivalent closed inputs. Keep distinct arms in a union
+  of the named type and its base. Reject a second predicate, a missing
+  value position, an object base and a required type description.
+- Check integer fit before the predicate, a signed floating zero, a
+  supplementary character, both booleans and immutable text. Compare
+  same-type equality and template output with explicit extraction.
+  Reject cross-type equality, implicit literals, widening, arithmetic,
+  mutable access to the base and implicit passage in either direction.
+- Require a known failure in a literal, immutable local, module constant,
+  explicit comptime request and closed generic use. Accept the matching
+  successes without a dynamic call. Use a field, mutable local, ordinary
+  parameter and ordinary call to require a dynamic check. Keep the
+  operand and predicate counters at one even with repeated `_`. In an
+  untaken dynamic branch both counters stay zero.
+- Force a false result and a thrown error between two argument effects.
+  Assert the exact message, the absence of the later effect, the catch
+  reached and the order of all ends. Fail the operand separately and
+  ensure the predicate never runs. Preserve the predicate's own error.
+  Check a dynamic conversion executed inside a required computation.
+- Copy, clone, return, store and transfer a checked value without
+  another check. Compare layout with its base. Refuse zero fill and
+  Plain even when zero passes. Test incoming native results, writable
+  inputs, callback arguments, nested fields, closed generic deliveries
+  and raw reads against the equivalent base deliveries. On Mojo check
+  device writes and host construction after receiving the base.
+- Fold identical text as plain string and as two different named types.
+  Select all three arms of the same union on each host. Compare with
+  dynamic construction and check that standalone text keeps base layout.
+- Accept an external index that stores a base-bounded parameter and
+  returns only positions. Refuse a concrete named field supplied by
+  native code, a writable named input, an incoming callback argument
+  and an actual native result of that named type.
+- Follow `RefinedType.base` and compare references for an alias, its
+  base and a second refinement. Reject a graph missing the arm or
+  substituting an unrelated reference for the base field.
+
+**C02/C08 — [named keys](../docs/language/VALUES.md#keys-of-named-types)
+and the three forms together.** Run each pair on JavaScript, C#, Rust
+and Mojo with the same observations.
+
+- Insert `Month(1)` in `Map<Month, float64>`, replace its price, then
+  grow, remove and reinsert. Read `entry.key` as Month in insertion
+  order. Repeat with set membership, named strings and booleans.
+  Compare public hashes with the corresponding base under the same
+  seed. Count no predicate call beyond the written constructions.
+  Reject a literal, a typed base, a different refinement, substitution
+  of a map with the base key, and named keys over unsupported bases.
+- Use an independent collection with the public base condition and
+  read. Pass a projected value to a family with one overload per
+  primitive. Reject the same call on K and a return of its computed
+  base as K. Exercise both a singleton and a mixed bound. In a body
+  over an ordinary numeric union allow a zero result, then refuse
+  admission of Month. Keep the old union usable as a value while
+  rejecting a field declared with the new Key condition.
+- Instantiate one generic boolean function with a static integer, a
+  type description and the unnamed integer of a named conversion.
+  Reuse the known answer only for identical closed calls. At a
+  dynamic use evaluate it anew. Compare concrete false messages on
+  both paths and preserve a thrown message. Use two conjuncts beside
+  `K extends Key`, pass `Map<Month, float64>` through a checked T and
+  confirm the key description is the same as `ast<Month>()`. Reverse
+  the conjuncts and assert which failure is observed.
+- Confirm each writer emits an ordinary selected body and base
+  storage with distinct semantic type identities. The JavaScript
+  index returns a row number. Check stored key identity after a
+  collision or growth in the shared bucket implementation.
+
 ## D. Ownership and access
 
 | ID | Required observation | Opposite or edge | Cases |

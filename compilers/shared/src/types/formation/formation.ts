@@ -50,6 +50,9 @@ import { Sequences } from "../rows/sequences.js";
 import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
 import {
     Application,
+    Refinement,
+    BaseSet,
+    BaseProjection,
     BoundEntry,
     conditionTerms,
     Equal,
@@ -122,6 +125,9 @@ export class Types {
     private texts: Names;
     private prefixes: PairIndex;
     private computations: PairIndex;
+    private refinements: PairIndex;
+    private baseSets: PairIndex;
+    private projections: PairIndex;
     private qualified: Contracts;
     private signatures: PairIndex;
     private results: PairIndex;
@@ -163,6 +169,9 @@ export class Types {
         this.texts = createNames();
         this.prefixes = new PairIndex();
         this.computations = new PairIndex();
+        this.refinements = new PairIndex();
+        this.baseSets = new PairIndex();
+        this.projections = new PairIndex();
         this.qualified = new Contracts();
         this.signatures = new PairIndex();
         this.results = new PairIndex();
@@ -332,7 +341,9 @@ export class Types {
         let term: TypeId | null = null;
         let open = false;
         let patterned = false;
-        if (is<Equal>(condition)) {
+        if (is<BaseSet>(condition)) {
+            known = this.baseSets.insert(condition.members.domain, condition.members.count, index);
+        } else if (is<Equal>(condition)) {
             term = condition.expected;
             known = this.equalities.insert(term.position, 0, index);
         } else if (is<Claim>(condition)) {
@@ -408,6 +419,46 @@ export class Types {
         return this.word(start, op.position);
     }
 
+    refined(this: mut<Types>, base: TypeId, call: SelectedCall, inputs: TypeRange): TypeId {
+        const operation = this.operationKey(call);
+        const key = this.word(operation, inputs.domain);
+        const index = this.count();
+        const known = this.refinements.insert(key, base.position, index);
+        if (known !== null) {
+            return new Id<TypeRow>(known);
+        }
+        const open = inputs.open || call.actuals.open || (call.self !== null && this.open(call.self));
+        const pattern = inputs.patterned || call.actuals.patterned || (call.self !== null && this.patterned(call.self));
+        return this.rows.add(new TypeRow(new Refinement(base, call, inputs), open, pattern, null));
+    }
+
+    hasRefinements(): boolean {
+        return this.refinements.count() !== 0;
+    }
+
+    storageKind(id: TypeId): Kind {
+        return this.kind(this.representation(id));
+    }
+
+    representation(id: TypeId): TypeId {
+        const shape = this.at(id).shape;
+        return is<Refinement>(shape) ? shape.base : id;
+    }
+
+    baseOf(this: mut<Types>, subject: TypeId): TypeId {
+        const shape = this.at(subject).shape;
+        if (is<Refinement | BaseProjection>(shape) || !this.open(subject)) {
+            return this.representation(subject);
+        }
+        const index = this.count();
+        const known = this.projections.insert(subject.position, 0, index);
+        if (known !== null) {
+            return new Id<TypeRow>(known);
+        }
+        const pattern = this.patterned(subject);
+        return this.rows.add(new TypeRow(new BaseProjection(subject), true, pattern, null));
+    }
+
     computation(this: mut<Types>, calculation: StaticCalculation): TypeId {
         const operation = this.operationKey(calculation.operation);
         const expression = this.word(operation, calculation.operands.domain);
@@ -436,6 +487,15 @@ export class Types {
             return shape.domain;
         }
         return is<StaticValue>(shape) ? shape.domain : null;
+    }
+
+    satisfied(term: TypeId): boolean {
+        const answer = this.calculations.answer(term);
+        if (answer === null) {
+            return false;
+        }
+        const value = this.staticValue(answer);
+        return !is<string>(value) && (value.booleanValue() ?? false);
     }
 
     staticValue(term: TypeId): Scalar | string {

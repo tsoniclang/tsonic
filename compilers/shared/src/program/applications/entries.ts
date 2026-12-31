@@ -226,7 +226,7 @@ export function publishLayouts(
             continue;
         }
         const type = storedType(value);
-        if (type !== null && !rows.hasEvidence(type)) {
+        if (!rows.hasEvidence(type)) {
             layouts.include(headers, type);
         }
     }

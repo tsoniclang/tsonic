@@ -282,7 +282,7 @@ export class Suppliers {
         const selected = selection.index.call(body, operation, call);
         const actual = argument(code.body.rows, selected, position);
         const type = is<Id<Slot>>(actual) ? code.body.slot(actual).type : storedType(program.value(actual));
-        if (type === null || !selection.contents.functions(type)) {
+        if (!selection.contents.functions(type)) {
             return createList<InputSupplier>();
         }
         const found = this.graph.resolve(program, body, actual, operation);

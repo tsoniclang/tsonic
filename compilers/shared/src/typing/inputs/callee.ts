@@ -228,6 +228,17 @@ export function constructed(
     return projection === null ? null : projection.project(context.headers, type, site, reports);
 }
 
+export function aliasArguments(context: mut<Context>, owner: DeclarationId, supplied: NodeId | null, node: NodeId, reports: mut<Reports>): TypeList | null {
+    const syntax = context.bindings.syntax();
+    const defaults = omissions(syntax, owner);
+    const site = syntax.span(node);
+    let actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(owner, supplied, false).read(context, reports);
+    if (actuals === null || !context.headers.complete(defaults, actuals, reports, site)) {
+        return null;
+    }
+    return move(actuals);
+}
+
 // The class behind the name in `new`. The type is that of the class, or a closed type that says the arguments already.
 export class NamedClass implements ImplicitlyCopyable {
     readonly owner: DeclarationId;

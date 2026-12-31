@@ -1,0 +1,460 @@
+{
+  "rules": [
+    {
+      "rule": "Construct a named scalar only through its selected predicate and read only its exact base.",
+      "cases": [
+        {
+          "name": "literal",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "copy",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "false",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "Month(13)",
+              "start": 199,
+              "end": 208,
+              "reason": "isMonth(13) returned false",
+              "related": [
+                {
+                  "at": "where<isMonth, _>",
+                  "start": 136,
+                  "end": 153
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "local",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "Month(n)",
+              "start": 241,
+              "end": 249,
+              "reason": "isMonth(13) returned false",
+              "related": [
+                {
+                  "at": "where<isMonth, _>",
+                  "start": 136,
+                  "end": 153
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "implicit",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "5",
+              "start": 205,
+              "end": 206,
+              "expected": "Refined",
+              "actual": "Int32",
+              "related": [
+                {
+                  "at": "Month",
+                  "start": 197,
+                  "end": 202
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "implicit-out",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "m",
+              "start": 213,
+              "end": 214,
+              "expected": "UInt8",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "uint8",
+                  "start": 178,
+                  "end": 183
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "different-width",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "Month(1)",
+              "start": 201,
+              "end": 209,
+              "expected": "Numeric",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "uint16",
+                  "start": 194,
+                  "end": 200
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "second-conversion",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "Month(1)",
+              "start": 205,
+              "end": 213,
+              "expected": "UInt8",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "Month",
+                  "start": 199,
+                  "end": 204
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arithmetic",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "m",
+              "start": 213,
+              "end": 214,
+              "expected": "Numeric",
+              "actual": "Refined"
+            }
+          ]
+        },
+        {
+          "name": "comparison",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "1",
+              "start": 208,
+              "end": 209,
+              "expected": "Refined",
+              "actual": "Int32",
+              "related": [
+                {
+                  "at": "Month(1)",
+                  "start": 195,
+                  "end": 203
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "missing-hole",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND03",
+              "at": "where<yes, 1>",
+              "start": 117,
+              "end": 130
+            }
+          ]
+        },
+        {
+          "name": "bad-base",
+          "library": true,
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "uint8[]",
+              "start": 111,
+              "end": 118
+            }
+          ]
+        },
+        {
+          "name": "same",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "different",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "Month(3)",
+              "start": 307,
+              "end": 315,
+              "expected": "Refined",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "Other",
+                  "start": 299,
+                  "end": 304
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "between",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "between-false",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "Between<1, 12>(0)",
+              "start": 294,
+              "end": 311,
+              "reason": "inRange(0, 1, 12) returned false",
+              "related": [
+                {
+                  "at": "where<inRange, _, Low, High>",
+                  "start": 220,
+                  "end": 248
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "between-different",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "Between<1, 12>(5)",
+              "start": 309,
+              "end": 326,
+              "expected": "Refined",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "Between<0, 11>",
+                  "start": 292,
+                  "end": 306
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An ordinary input is evaluated once. False and thrown errors follow ordinary failure paths.",
+      "cases": [
+        {
+          "name": "catch",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": "1"
+            },
+            {
+              "call": "run",
+              "with": [
+                12
+              ],
+              "gives": "12"
+            },
+            {
+              "call": "run",
+              "with": [
+                13
+              ],
+              "gives": "isMonth(13) returned false"
+            }
+          ]
+        },
+        {
+          "name": "thrown",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": "missing"
+            },
+            {
+              "call": "run",
+              "with": [
+                13
+              ],
+              "gives": "checked(13) returned false"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": "3"
+            }
+          ]
+        },
+        {
+          "name": "repeated-hole",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "ordinary-call",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Text constants retain the selected arm independently of equal payloads.",
+      "cases": [
+        {
+          "name": "text-constant",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 123
+            }
+          ]
+        },
+        {
+          "name": "text-dynamic",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "gives": 123
+            }
+          ]
+        },
+        {
+          "name": "text-extraction",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "abc"
+              ],
+              "gives": "abc"
+            }
+          ]
+        },
+        {
+          "name": "boolean",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

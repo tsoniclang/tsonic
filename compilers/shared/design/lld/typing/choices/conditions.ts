@@ -44,7 +44,7 @@ export class ChoiceSite implements ImplicitlyCopyable {
 }
 
 export function equality(
-    context: Context,
+    context: mut<Context>,
     left: TypedExpression,
     right: TypedExpression,
     reports: mut<Reports>,

@@ -3,6 +3,9 @@
  * Excludes: Writing diagnostics
  * Keep the use of a canonical calculation at its own requesting node and span. Do not recover an
  * origin by indexing the first occurrence of an equal term.
+ * Attribute each dynamic conversion call to the expression that
+ * demanded it. In its made body preserve the predicate declaration as
+ * related context. Do not attribute a later use to the first caller.
  */
 
 import { design } from "../../design.js";

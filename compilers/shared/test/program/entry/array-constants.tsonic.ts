@@ -48,7 +48,7 @@ export function filled(change: string): boolean {
     const yes = rows.constants.add(new ScalarConstant(flag, Scalar.logical(true)));
     let value = yes;
     if (change === "text") {
-        value = rows.constants.add(new TextConstant("a"));
+        value = rows.constants.add(new TextConstant(types.primitive(kindString), "a"));
     }
     if (change === "zero") {
         value = rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));
@@ -101,7 +101,7 @@ export function dense(length: uint32, count: uint32, written: uint32, text: bool
     const type = array(types, flag, length);
     let parts = new IdList<Constant>();
     const yes = text
-        ? rows.constants.add(new TextConstant("a"))
+        ? rows.constants.add(new TextConstant(types.primitive(kindString), "a"))
         : rows.constants.add(new ScalarConstant(flag, Scalar.logical(true)));
     const no = rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));
     for (let i: uint32 = 0; i < count; i += 1) {

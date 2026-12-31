@@ -1,6 +1,11 @@
 /** [lld]
  * Owns: Expression children U, bound call targets C and suspension answers W
  * Excludes: Expression recovery from verification steps
+ * A dynamic named conversion is an ordinary Call. A known one becomes
+ * a Literal after its required calculation succeeds. The successful
+ * transfer in the made body and explicit base extraction use Cast with
+ * no numeric change or interface delivery. Keep the distinct source and
+ * result identities. The writer has no condition to reconstruct.
  */
 
 import { design } from "../../design.js";

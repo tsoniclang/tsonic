@@ -171,7 +171,7 @@ export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
 // Use the selected closed payloads for function and interface values.
 // An imported delegate without a closed construction can still own a target.
 export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
-    let value = plainType(shapes.program.types.kind(type));
+    let value = plainType(shapes.program.types.storageKind(type));
     if (value !== null && value.keyword === "global::Tsonic.Runtime.Binding") {
         value.retained = nativeBlock(shapes, type);
     }
@@ -470,7 +470,7 @@ function elementCarrier(shapes: Shapes, id: TypeId): Type | null {
 
 function elementType(shapes: Shapes, type: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
-    const kind = program.types.kind(type);
+    const kind = program.types.storageKind(type);
     if (kind.same(kindNever)) {
         return new Type("byte");
     }

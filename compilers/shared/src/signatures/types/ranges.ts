@@ -4,6 +4,8 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../../platfor
 import { Assumption, ConditionInput } from "../../types/formation/bounds.js";
 import { Equation } from "../../types/formation/equations.js";
 import { parameters as inputRange, headOf, typeParameterCount } from "../../names/bindings/inputs.js";
+import { refinement } from "../inputs/inputs.js";
+import { scalarBase } from "../../types/formation/scalar-choices.js";
 import { fit } from "../../types/formation/static.js";
 import { move, is, type mut, type uint32, type ImplicitlyCopyable, Error } from "../../platform/core.js";
 import { WrittenRange, Preparation, Requests, argumentRole, localRole } from "./requests.js";
@@ -43,6 +45,7 @@ import { Identifier, type Production } from "../../syntax/nodes/production.js";
 import { IdList } from "../../base/identity/list.js";
 import {
     sameTypeId,
+    BaseSet,
     Capability,
     Claim,
     Equal,
@@ -385,6 +388,24 @@ export class Ranges {
         }
         const head = headOf(syntax, node);
         const role = bindings.coreType(head);
+        if (role !== null && role.isBase()) {
+            const subject = syntax.childCount(node) === 2 ? this.annotations.get(syntax.child(node, 1)) : null;
+            if (subject === null) {
+                reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
+                return null;
+            }
+            let members = new IdList<TypeRow>();
+            for (let i: uint32 = 0; i < types.memberCount(subject); i += 1) {
+                const member = types.member(subject, i);
+                if (!scalarBase(types, member)) {
+                    reports.report(Finding.plain(issueKIND01, syntax.span(syntax.child(node, 1)), null));
+                    return null;
+                }
+                members.append(member);
+            }
+            const range = types.list(members);
+            return types.predicate(new BaseSet(range));
+        }
         if (role !== null && role.isCapability() && head.same(node)) {
             return types.predicate(new Capability(role));
         }
@@ -497,7 +518,7 @@ export class Ranges {
             } else {
                 const head = headOf(syntax, site);
                 const core = bindings.coreType(head);
-                if (core !== null && core.isCapability()) {
+                if (core !== null && (core.isCapability() || core.isBase())) {
                     return true;
                 }
                 const source = bindings.sourceType(head);
@@ -946,6 +967,35 @@ export class Ranges {
         let start = end;
         if (is<TypeAlias>(kind)) {
             const target = kind.target.of(definition);
+            const check = refinement(bindings, id);
+            if (check !== null) {
+                const base = syntax.child(target, 0);
+                if (this.annotations.get(base) !== null) {
+                    return true;
+                }
+                const range = new WrittenRange(base.position, syntax.subtreeEnd(base), self, null, null);
+                if (!this.resolveRange(bindings, types, range, reports)) {
+                    return false;
+                }
+                const scalar = this.annotations.get(base);
+                if (scalar === null || !scalarBase(types, scalar)) {
+                    reports.report(Finding.plain(issueKIND01, syntax.span(base), null));
+                    return false;
+                }
+                let holes: uint32 = 0;
+                for (let i: uint32 = 2; i < syntax.childCount(check); i += 1) {
+                    const input = syntax.child(check, i);
+                    if (bindings.hole(input)) {
+                        this.annotations.assign(input, scalar);
+                        holes += 1;
+                    }
+                }
+                if (holes === 0) {
+                    reports.report(Finding.plain(issueKIND03, syntax.span(check), null));
+                    return false;
+                }
+                return true;
+            }
             if (this.predicateAlias(bindings, types, target)) {
                 this.kinds.expectCondition(syntax, target);
             }

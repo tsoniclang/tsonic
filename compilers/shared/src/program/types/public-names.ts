@@ -16,6 +16,7 @@ import {
     ClassType,
     ConstructorType,
     InterfaceType,
+    Refinement,
     StaticValue,
     type TypeId,
     type TypeRow,
@@ -190,6 +191,27 @@ class Codes {
         }
         if (is<ConstructorType>(shape)) {
             code.declaration(program, shape.declaration);
+        }
+        if (is<Refinement>(shape)) {
+            const call = shape.call;
+            this.part(code, shape.base);
+            code.declaration(program, call.target);
+            code.word(call.self === null ? 0 : 1);
+            if (call.self !== null) {
+                this.part(code, call.self);
+            }
+            code.word(call.actuals.count);
+            for (let i: uint32 = 0; i < call.actuals.count; i += 1) {
+                this.part(code, program.types.argument(call.actuals, i));
+            }
+            code.word(call.selection === null ? 0 : 1);
+            if (call.selection !== null) {
+                code.text(call.selection);
+            }
+            code.word(shape.inputs.count);
+            for (let i: uint32 = 0; i < shape.inputs.count; i += 1) {
+                this.part(code, program.types.argument(shape.inputs, i));
+            }
         }
         if (is<StaticValue>(shape)) {
             this.part(code, shape.domain);

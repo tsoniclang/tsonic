@@ -29,6 +29,7 @@ import { type FieldNames, type RecordFields } from "../rows/records.js";
 import { type RecordNames, type StepId } from "../domains/steps.js";
 import {
     ConstructorType,
+    type SelectedCall,
     StaticCalculation,
     TypeRow,
     Variable,
@@ -59,6 +60,11 @@ export class Types {
     at(id: TypeId): borrow<TypeRow, this> {
         design();
     }
+    /** [lld] Use the kind of the representation for physical layout and display only. */
+    storageKind(id: TypeId): Kind {
+        design();
+    }
+
     kind(id: TypeId): Kind {
         design();
     }
@@ -134,6 +140,35 @@ export class Types {
     }
 
     predicate(this: mut<Types>, condition: Predicate): TypeId {
+        design();
+    }
+
+    /** [lld] Intern by base, full selection and ordered typed inputs.
+     * Keep the selection's receiver and actuals in the openness and key.
+     * Never include a source alias, site or supplied run-time value.
+     */
+    refined(this: mut<Types>, base: TypeId, call: SelectedCall, inputs: TypeRange): TypeId {
+        design();
+    }
+
+    /** [lld] Return the direct base of a Refinement and every other id
+     * unchanged. Use for storage and authorized base reads only. Never recurse
+     * through a signature, aggregate, instance key or choice of arms.
+     */
+    hasRefinements(): boolean {
+        design();
+    }
+
+    representation(id: TypeId): TypeId {
+        design();
+    }
+
+    /** [lld] Form the result of an authorized scalar read. Return a primitive
+     * unchanged, use representation for a closed refinement and intern
+     * a projection for an open subject. Reading a projection twice is
+     * identical to reading it once.
+     */
+    baseOf(this: mut<Types>, subject: TypeId): TypeId {
         design();
     }
 

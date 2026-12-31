@@ -1,3 +1,4 @@
+import { IdList } from "../../base/identity/list.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { rowAt, appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { type Span, compareSpans } from "../../source/span.js";
@@ -103,13 +104,36 @@ export class Environments {
     }
 }
 
+// Applications are attached to uses, never to the cached answer.
+// A path starts at the declaration and follows the enclosing caller.
+export class CheckApplication implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly receiver: TypeId | null;
+    readonly inputs: TypeRange;
+    readonly site: Span;
+    readonly caller: uint32 | null;
+
+    constructor(owner: DeclarationId, receiver: TypeId | null, inputs: TypeRange, site: Span, caller: uint32 | null) {
+        this.owner = owner;
+        this.receiver = receiver;
+        this.inputs = inputs;
+        this.site = site;
+        this.caller = caller;
+    }
+}
+
 export class Request implements ImplicitlyCopyable {
     readonly term: TypeId;
     readonly environment: Environment;
     readonly node: NodeId;
     readonly site: Span;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span) {
+    readonly requireTrue: boolean;
+    readonly path: uint32 | null;
+
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean, path: uint32 | null) {
+        this.path = path;
+        this.requireTrue = requireTrue;
         this.term = term;
         this.environment = environment;
         this.node = node;
@@ -121,7 +145,15 @@ export class CalculationMark implements ImplicitlyCopyable {
     readonly requests: uint32;
     readonly fits: uint32;
 
-    constructor(requests: uint32, fits: uint32) {
+    readonly paths: uint32;
+
+    readonly deferred: uint32;
+    readonly origins: uint32;
+
+    constructor(requests: uint32, fits: uint32, paths: uint32, deferred: uint32, origins: uint32) {
+        this.deferred = deferred;
+        this.origins = origins;
+        this.paths = paths;
         this.requests = requests;
         this.fits = fits;
     }
@@ -129,7 +161,9 @@ export class CalculationMark implements ImplicitlyCopyable {
 
 // A request belongs to its use. Only the closed answer belongs to the term.
 export class Calculations {
+    checks: IdList<Node>;
     private pending: List<Request>;
+    private paths: List<CheckApplication>;
     private fits: List<Span>;
     private fitIndex: PairIndex;
     private first: uint32;
@@ -137,13 +171,16 @@ export class Calculations {
     private owners: PairIndex;
     private counts: Uint32Vector;
     private sites: PairIndex;
+    private patterns: PairIndex;
     private answers: PairIndex;
     private origins: PairIndex;
     resolving: boolean;
     blocked: Request | null;
 
     constructor() {
+        this.checks = new IdList<Node>();
         this.pending = createList<Request>();
+        this.paths = createList<CheckApplication>();
         this.fits = createList<Span>();
         this.fitIndex = new PairIndex();
         this.first = 0;
@@ -151,6 +188,7 @@ export class Calculations {
         this.owners = new PairIndex();
         this.counts = new Uint32Vector(0xffff_ffff);
         this.sites = new PairIndex();
+        this.patterns = new PairIndex();
         this.answers = new PairIndex();
         this.origins = new PairIndex();
         this.resolving = false;
@@ -164,6 +202,16 @@ export class Calculations {
     origin(term: TypeId): NodeId | null {
         const position = this.origins.lookup(term.position, 0);
         return position === null ? null : new Id<Node>(position);
+    }
+
+    through(this: mut<Calculations>, step: CheckApplication): uint32 {
+        const position = rowCount(this.paths);
+        appendRow(this.paths, step);
+        return position;
+    }
+
+    path(position: uint32): CheckApplication {
+        return rowAt(this.paths, position);
     }
 
     request(this: mut<Calculations>, use: Request): void {
@@ -187,12 +235,24 @@ export class Calculations {
         return rowAt(this.pending, index);
     }
 
+    pattern(this: mut<Calculations>, use: Request): void {
+        const index = rowCount(this.pending);
+        this.request(use);
+        this.patterns.insert(index, 0, 0);
+        this.defer(index);
+    }
+
     defer(this: mut<Calculations>, index: uint32): void {
         const use = this.at(index);
         const owner = use.environment.owner.position;
-        this.origins.insert(use.term.position, owner + 1, use.node.position);
-        if (this.sites.insert(use.node.position, 0, index) !== null) {
+        // A single alias marker can forward distinct checks to a caller.
+        // Value lookups by initializer remain separate at key zero.
+        const key = use.requireTrue ? use.term.position : use.node.position;
+        if (this.sites.insert(key, use.requireTrue ? owner + 1 : 0, index) !== null) {
             return;
+        }
+        if (!use.requireTrue) {
+            this.origins.insert(use.term.position, owner + 1, use.node.position);
         }
         const next = this.counts.count();
         const row = this.owners.insert(owner, 0, next) ?? next;
@@ -244,15 +304,46 @@ export class Calculations {
     }
 
     mark(): CalculationMark {
-        return new CalculationMark(rowCount(this.pending), rowCount(this.fits));
+        return new CalculationMark(
+            rowCount(this.pending),
+            rowCount(this.fits),
+            rowCount(this.paths),
+            this.deferredUses.count(),
+            this.origins.count(),
+        );
     }
 
     rewind(this: mut<Calculations>, mark: CalculationMark): void {
         if (mark.requests < this.first || mark.requests > rowCount(this.pending) || mark.fits > rowCount(this.fits)) {
             throw new Error("Invalid calculation checkpoint");
         }
+        while (this.deferredUses.count() > mark.deferred) {
+            const owner = this.deferredUses.leftAt(this.deferredUses.count() - 1);
+            const row = this.owners.lookup(owner, 0);
+            if (row === null) {
+                throw new Error("Missing deferred calculation owner");
+            }
+            const count = this.counts.at(row) - 1;
+            if (count === 0) {
+                this.owners.pop();
+                this.counts.pop();
+            } else {
+                this.counts.replace(row, count);
+            }
+            this.sites.pop();
+            this.deferredUses.pop();
+        }
+        while (this.origins.count() > mark.origins) {
+            this.origins.pop();
+        }
+        while (this.patterns.count() !== 0 && this.patterns.leftAt(this.patterns.count() - 1) >= mark.requests) {
+            this.patterns.pop();
+        }
         while (rowCount(this.pending) > mark.requests) {
             popRow(this.pending);
+        }
+        while (rowCount(this.paths) > mark.paths) {
+            popRow(this.paths);
         }
         while (rowCount(this.fits) > mark.fits) {
             this.fitIndex.pop();
@@ -261,12 +352,16 @@ export class Calculations {
     }
 
     next(this: mut<Calculations>): Request | null {
-        if (!this.waiting()) {
-            return null;
+        while (this.waiting()) {
+            const index = this.first;
+            this.first += 1;
+            const use = rowAt(this.pending, index);
+            // A declaration records a call pattern even if it mentions no binder.
+            if (this.patterns.lookup(index, 0) === null) {
+                return use;
+            }
         }
-        const index = this.first;
-        this.first += 1;
-        return rowAt(this.pending, index);
+        return null;
     }
 
     answer(term: TypeId): TypeId | null {

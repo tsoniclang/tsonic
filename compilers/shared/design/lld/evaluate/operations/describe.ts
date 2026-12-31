@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: the objects of a node, from a type or from rows
  * Must not: decide what is permitted
+ * Describe a Refinement as RefinedType using a reference to its base.
+ * Use the original TypeId for the node and for TypeReference equality.
+ * Reading its description never applies the predicate or constructs a
+ * sample. Follow base lazily as for any other reference.
  */
 
 import { design } from "../../design.js";

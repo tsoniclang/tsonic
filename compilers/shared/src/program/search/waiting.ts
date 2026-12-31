@@ -1,7 +1,8 @@
 import { bind } from "../projection/applications.js";
-import { SelectedCall, StaticCalculation, StaticValue } from "../../types/rows/type-rows.js";
+import { SelectedCall, StaticCalculation, StaticValue, type TypeRow } from "../../types/rows/type-rows.js";
 import { Request } from "../../types/rows/environments.js";
-import type { IdList } from "../../base/identity/list.js";
+import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
+import { IdList } from "../../base/identity/list.js";
 import type { Source } from "../applications/translation.js";
 import type { Initializers } from "../templates/initializers.js";
 import { Id } from "../../base/identity/id.js";
@@ -211,7 +212,11 @@ export function waitingIn(
         if (headers.types().calculations.hasDeferred()) {
             const request = missing(bindings, headers, application, reports);
             if (request !== null) {
-                if (bindings.memberAt(bindings.memberSite(request.node) ?? request.node) !== null) {
+                if (
+                    request.requireTrue ||
+                    is<TypeApplication>(bindings.syntax().production(request.node)) ||
+                    bindings.memberAt(bindings.memberSite(request.node) ?? request.node) !== null
+                ) {
                     headers.editTypes().calculations.request(request);
                 } else {
                     appendRow(
@@ -300,22 +305,39 @@ function missing(
         if (use === null) {
             return null;
         }
-        const term = context.project(headers, use.term, application.site, reports);
+        const term = use.requireTrue
+            ? context.scope().projectCheck(headers, use.term, application.site, reports)
+            : context.project(headers, use.term, application.site, reports);
         if (term === null) {
             return null;
+        }
+        if (use.requireTrue) {
+            if (!headers.types().satisfied(term)) {
+                const path = context.scope().checkPath(headers, use, key.declaration(), key.owner, application.site, reports);
+                return path === null ? null : new Request(term, use.environment, use.node, application.site, true, path);
+            }
+            continue;
         }
         if (headers.types().calculations.answer(term) !== null || is<StaticValue>(headers.types().at(term).shape)) {
             continue;
         }
         const shape = headers.types().at(term).shape;
         const op = is<StaticCalculation>(shape) ? shape.operation : null;
+        if (is<SelectedCall>(op) && is<TypeApplication>(bindings.syntax().production(use.node))) {
+            let inputs = new IdList<TypeRow>();
+            for (let j: uint32 = 0; j < op.actuals.count; j += 1) {
+                inputs.append(headers.types().argument(op.actuals, j));
+            }
+            const scope = headers.editTypes().environment(op.target, inputs, op.self);
+            return new Request(term, scope, use.node, application.site, false, null);
+        }
         if (is<SelectedCall>(op) && op.self !== null && bindings.associated(op.target) !== null) {
             const receiver = headers.receiver(op.self, reports, application.site);
             if (receiver === null) {
                 return null;
             }
-            return new Request(term, receiver, use.node, application.site);
+            return new Request(term, receiver, use.node, application.site, use.requireTrue, null);
         }
-        return new Request(term, use.environment, use.node, application.site);
+        return new Request(term, use.environment, use.node, application.site, use.requireTrue, null);
     }
 }

@@ -132,7 +132,7 @@ class Types implements Targets {
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget {
         throw new Error("Unexpected required");
     }
-    copy(type: TypeId): InstanceId | CopyTarget | null {
+    copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null {
         throw new Error("Unexpected copy");
     }
     resize(list: TypeId): InstanceId | null {

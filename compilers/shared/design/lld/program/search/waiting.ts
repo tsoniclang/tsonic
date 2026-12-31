@@ -6,6 +6,14 @@
  * Discard the speculative component projections of a search that
  * requests values. Layout can reuse only projections made with the
  * answers in hand. Preserve the existing wait for text inputs.
+ * Reproject each deferred request at the concrete application using the
+ * same substitution as its signature. Preserve the originating node,
+ * requireTrue and the use's Applied chain. Do not discard a required check
+ * because another site, an alias or an ordinary value query has an answer.
+ * A selected extent learned while checking a header remains a demand
+ * of its generic owner. Resume the selected call with closed arguments
+ * before publishing an array shape.
+ * Pass the concrete site and chain to diagnostics through Progress.applications.
  */
 
 import { design } from "../../design.js";

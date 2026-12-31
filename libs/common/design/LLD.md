@@ -65,7 +65,7 @@ Use the built-in when the language supplies an operation. For a runtime request 
 
 A contract row records the ordered inputs, modes, result, failure, reentry, thread and caller requirements. The type of an input excludes its passing mode. Read and mutable loans end on return unless the result names their origin. Owned inputs move at call entry and are accounted for exactly once on every outcome, including a refused handoff. Only the checked case may transfer an owned value to a retained location. Results are values unless a loan is written explicitly. The contracts use logical typed carriers, never addresses. In this catalogue the binding field identifies a built-in, a target facility, a generated operation or a private host boundary. It gives no exception to the safety rules.
 
-Close the type parameters at each actual use. T in a list can have a failing drop but no finish obligation. A key K is a text, integer or boolean with its defined equality. F and U denote a float and its unsigned word at the same width. Atomic and Mutex have the concurrency contract domains. Work and message types crossing threads meet the send and lifetime rules. Executor, source and registration identities are disjoint. A wake endpoint is shareable and does not contain a frame. A wait event is timeout, wake or readiness carrying the original registration and direction. A refused handoff carries the entire unsent owner. A task outcome is either an owned value or a checked failure.
+Close the type parameters at each actual use. T in a list can have a failing drop but no finish obligation. A key K has a text, integer or boolean base and its [defined equality](#ordered-map-index-and-row-storage). F and U denote a float and its unsigned word at the same width. Atomic and Mutex have the concurrency contract domains. Work and message types crossing threads meet the send and lifetime rules. Executor, source and registration identities are disjoint. A wake endpoint is shareable and does not contain a frame. A wait event is timeout, wake or readiness carrying the original registration and direction. A refused handoff carries the entire unsent owner. A task outcome is either an owned value or a checked failure.
 
 Bind platform leaves under one closed identity. Keep dependencies acyclic including synthesized cleanup, conversion and failure. Never use the collection being implemented as a dependency. Verify each capability against the owning language rule and its observable cases. For errors check the final ownership and cleanup order.
 
@@ -192,6 +192,38 @@ Test independent expected answers at the boundaries and their immediate neighbor
 A common module imports a private operation at its actual point of use by one specifier such as `platform:fs`. Each of platform-csharp, platform-mojo, platform-rust and platform-js has its own single target. Resolve by the existing package and target rules. Only one supplier may cover a requested operation on the selected target. Platform-js supplies the operations needed by the common parts reached from JavaScript. The JavaScript public packages use Node directly where it already supplies their behavior. Use the same logical signature and facts across all suppliers of an operation. Keep one contract as data in common. Check names, parameter order and types, modes, results, thread, failure, retention and reentry. An unavailable target description is a missing binding. Never supply a more permissive external rule, unchecked wrapper or hand-written translation to bypass it.
 
 ## Ordered map index and row storage
+
+In `src/collections/hash.ts` declare `Key` as
+`base<string | boolean | Integers>` using the public name from
+`lang:comptime`. Keep `Integers` as the existing value union. Re-export
+the bound and the public hash through both index implementations and
+`src/collections.ts`. No dependency on a particular package or special
+collection instruction is needed in the compiler.
+
+Use one public `hash<K extends Key>(key: K): uint32` which reads
+`base(key)` and selects the scalar implementations under a separate
+private name. Internal calls between the scalar implementations use
+that name too, so the public generic call cannot select itself.
+Preserve the existing text seed and integer and boolean results. In
+`src/collections/buckets.ts` select `mixed(base(key), this.salt)` for
+the index. Preserve the per-index salt for text. Compare keys of the
+same K directly. Keep the stored hash during growth.
+
+In `src/collections/buckets.js.ts` keep the engine index parameterized
+by K. Its private platform declaration in `libs/platform/js/src/buckets.ts`
+applies the same base condition to its existing scalar choices. Do not
+import common into platform. The engine accepts keys and returns slot
+numbers. The typed row supplies the key to the iterator. Under the
+shared supply rule, the base bound lets the engine read the scalar.
+Its hidden storage retains existing K values. Creating or updating
+the index cannot supply a new K. Retention and escape still follow
+the stored argument. Rust, C# and Mojo retain the shared
+bucket and row implementations.
+
+Keep K on the row, every query and update, and the existing iteration
+loans in `src/collections/cursor.ts`. The map iterates entry records.
+The set iterates keys. Use the ordinary storage of K, including for a
+named key. No second table, validation call or wrapper is introduced.
 
 Order owns the key index and the rows. Each occupied row owns one
 key and one value. The links record the previous and next live rows,

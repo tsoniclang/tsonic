@@ -39,6 +39,9 @@ import {
     SelectedCall,
     type TypeRange,
     StaticCalculation,
+    Refinement,
+    BaseSet,
+    BaseProjection,
     BoundEntry,
     ConstructorType,
     type PassingMode,
@@ -388,6 +391,28 @@ export class TypeWriter<S extends TypeSource> {
             this.record(source, type);
         } else if (kind.same(kindCallable)) {
             this.callable(source, type);
+        } else if (is<Refinement>(shape)) {
+            this.type(source, shape.base);
+            this.text(" & where<");
+            this.text(source.nameOf(shape.call.target));
+            for (let i: uint32 = 0; i < shape.inputs.count; i += 1) {
+                this.text(", ");
+                const input = source.types().argument(shape.inputs, i);
+                if (input.same(shape.base)) {
+                    this.text("_");
+                } else {
+                    this.type(source, input);
+                }
+            }
+            this.text(">");
+        } else if (is<BaseProjection>(shape)) {
+            this.text("base(");
+            this.type(source, shape.subject);
+            this.text(")");
+        } else if (is<BaseSet>(shape)) {
+            this.text("base<");
+            this.terms(source, shape.members, " | ");
+            this.text(">");
         } else if (is<StaticCalculation>(shape)) {
             this.expression(source, shape);
         } else if (is<Equal>(shape)) {

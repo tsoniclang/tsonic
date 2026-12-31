@@ -14,13 +14,13 @@ import { Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from 
 import { CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import { Application } from "../../signatures/headers/specialize.js";
 import { Siblings } from "../../syntax/nodes/children.js";
-import { Routine } from "../../syntax/nodes/declaration.js";
+import { TypeAlias, Routine } from "../../syntax/nodes/declaration.js";
 import { Call, Construct, Member, Spread } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { TypeApplication, ArrayType } from "../../syntax/nodes/type-syntax.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
-import { Kind, scalarDomain } from "../../types/domains/domains.js";
+import { Kind, kindRefined, kindBoolean, kindString, scalarDomain } from "../../types/domains/domains.js";
 import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import { type Collection, zeros } from "../collections/arrays.js";
 import type { SpreadList } from "../collections/spread.js";
@@ -39,6 +39,7 @@ import { type Receiver, requiredHeader } from "../inference/interfaces.js";
 import {
     Callee,
     classNamed,
+    aliasArguments,
     constructed,
     PartialCall,
     WrittenArguments,
@@ -571,6 +572,28 @@ export class Invocation implements ImplicitlyCopyable {
         }
         if (is<BinderValue>(value)) {
             const target = context.headers.typeAt(value.site);
+            if (target !== null && is<TypeAlias>(syntax.production(value.site))) {
+                const owner = context.bindings.ownerOf(value.site);
+                if (owner === null || !context.headers.types().kind(target).same(kindRefined)) {
+                    reports.report(Finding.expected(issueBODY05, syntax.span(name), syntax.span(value.site), "Callable"));
+                    return null;
+                }
+                if (!this.runtimeArity(syntax, callee, 1, reports)) {
+                    return null;
+                }
+                const supplied = this.supplied;
+                const site = syntax.span(this.call);
+                const actuals = aliasArguments(context, owner, supplied, this.call, reports);
+                if (actuals === null) {
+                    return null;
+                }
+                const application = new Application(owner, null).bind(context.headers, actuals, site, reports);
+                if (application === null || !application.scope().checks(context.headers, owner, null, context.declaration, site, reports)) {
+                    return null;
+                }
+                const result = application.project(context.headers, target, site, reports);
+                return result === null ? null : new ScalarCall(this.call, callee, result);
+            }
             const types = context.headers.types();
             if (
                 target === null ||
@@ -605,6 +628,13 @@ export class Invocation implements ImplicitlyCopyable {
             }
             if (!this.arity(syntax, callee, 1, reports)) {
                 return null;
+            }
+            if (value.isBase()) {
+                return new ScalarCall(this.call, callee, null);
+            }
+            if (value.isTextRead() || value.isBooleanRead()) {
+                const kind = value.isTextRead() ? kindString : kindBoolean;
+                return new ScalarCall(this.call, callee, context.headers.types().existingPrimitive(kind));
             }
             if (value.isCharacter()) {
                 return new CharacterCall(this.call);

@@ -117,7 +117,7 @@ export class Bodies {
             const first = demand.arrows.count();
             const key = demand.key(this.pending.count());
             if (key.made()) {
-                const copies = generated(headers, demand, this.pending.count(), reports, this.stamps);
+                const copies = generated(headers, demand, this.pending.count(), reports, this.stamps, constants);
                 if (copies === null) {
                     return false;
                 }

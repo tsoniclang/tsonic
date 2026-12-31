@@ -263,6 +263,10 @@ export class NamedTypes {
         const data = syntax.production(node);
         const application = is<TypeApplication>(data);
         const head = is<TypeApplication>(data) ? data.head.of(node) : node;
+        if (target.isWhere()) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(head), null));
+            return null;
+        }
         if (target.isOnce()) {
             return this.consuming(node, head, types, reports);
         }

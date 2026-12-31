@@ -286,6 +286,9 @@ export function valueSite(context: Context, rows: TypedRows, value: ValueBinding
 export function callableCore(value: CoreDeclaration): boolean {
     return (
         value.isComptimeOperation() ||
+        value.isBase() ||
+        value.isTextRead() ||
+        value.isBooleanRead() ||
         value.isPatternOperation() ||
         value.isMoveOperation() ||
         value.isScalar() ||

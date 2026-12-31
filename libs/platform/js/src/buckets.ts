@@ -1,3 +1,4 @@
+import { base } from "lang:comptime";
 import { attr, native } from "lang:attributes";
 import { Send, Sync } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
@@ -42,7 +43,7 @@ attr(
     },
 );
 export declare class KeyIndex<
-    K extends string | boolean | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128,
+    K extends base<string | boolean | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128>,
 >
     implements Unsafe<Send>, Unsafe<Sync>
 {

@@ -1,3 +1,8 @@
+import type { ExternalKey } from "../../core/storage/key.js";
+import { Refinement, type TypeRow } from "../../types/rows/type-rows.js";
+import { BodyList } from "../rows/body-list.js";
+import { Outside } from "../types/outside.js";
+import { TypeContents } from "../types/type-contents.js";
 import { Id } from "../../base/identity/id.js";
 // A source contract belongs to the written declaration. A binding names a separate reader declaration.
 import { appendNumber } from "../../base/text/digits.js";
@@ -5,6 +10,7 @@ import { issueATTR02, issueEXTERNAL02 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
+import type { Program } from "../rows/program.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { is, move, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
@@ -136,6 +142,32 @@ function install(
     }
     reports.report(Finding.plain(issueATTR02, bindings.syntax().span(request.node), bindings.syntax().span(site)));
     return false;
+}
+
+export function checkSupplies(program: Program, bindings: Bindings, reports: mut<Reports>): boolean {
+    if (!program.types.hasRefinements()) {
+        return true;
+    }
+    const contents = new TypeContents(program);
+    const outside = new Outside(program, new BodyList(program), contents, null);
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const shape = program.types.at(type).shape;
+        if (!is<Refinement>(shape) || !outside.supplies(type)) {
+            continue;
+        }
+        const predicate = bindings.syntax().span(bindings.nameNode(shape.call.target));
+        for (let j: uint32 = 0; j < program.externals(); j += 1) {
+            const external = program.external(new Id<ExternalKey>(j));
+            if (external.signature.result.same(type)) {
+                reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(external.origin.node), predicate));
+                return false;
+            }
+        }
+        reports.report(Finding.plain(issueEXTERNAL02, predicate, null));
+        return false;
+    }
+    return true;
 }
 
 export function admitNative(bindings: mut<Bindings>, list: List<Request>, reports: mut<Reports>): boolean {

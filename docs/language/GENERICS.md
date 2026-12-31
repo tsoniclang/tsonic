@@ -38,6 +38,106 @@ and a parameter with such a bound fit. The body can read, copy and lend these
 fields, and cannot change or move them. `has<{ age: int32 }>(x)` asks the same
 in a body, and each instance has its own answer.
 
+### Where checks
+
+```ts
+import { comptime, where } from "lang:comptime";
+
+function isPowerOfTwo(n: uint32): boolean {
+    return n !== 0 && (n & (n - 1)) === 0;
+}
+
+function fft<N extends comptime<uint32> & where<isPowerOfTwo, N>>(data: float32[N]): float32[N] {
+    // The transform can use N as an ordinary static dimension.
+    return data.clone();
+}
+```
+
+For a check on the value being constructed, see
+[named scalar types](VALUES.md#named-scalar-types). Only that form has
+a value without a name and uses `_` for it.
+
+A `where` on a generic parameter requires a call to return `true` for
+each concrete application. The arguments after the function name are
+the complete argument list. There is no implied first argument. In
+`where<canMove, State, To>` both the enclosing State and the method's To
+are explicit. An ordinary value parameter cannot supply either.
+
+A check may stand alone after `extends` or be joined to other requirements
+by `&`. This applies to the parameters of functions, methods, classes,
+interfaces and type aliases, including interface methods. A parameter
+constrained only by `where` is a type parameter. A static parameter still
+declares its domain with `comptime`. The ordinary rules for names, scope,
+default arguments and kinds apply. A check can name its own parameter.
+
+Resolve the function and check the call at the declaration, even if
+there are no applications. Use ordinary call selection and conversions.
+Each formal needs an explicit input in order. The formals must be read
+parameters and the result must be `boolean`. Use the ordinary syntax for
+[static arguments](#static-arguments-in-types) and types.
+
+- A static argument supplies its typed value. For example,
+  `where<canMove, State, To>` on `Order<"draft">.go<"sent">` asks for
+  `canMove("draft", "sent")`.
+- A type supplies exactly the description of its closed type from
+  [`ast<T>()`](../handbook/compile-time/ast.md), as a `TypeAst` input.
+  The [description vocabulary](LANGUAGE.md#names-of-the-language) must
+  be visible where the check is declared. A caller needs no such import.
+  In `save<T extends where<isFlat, T>>(row: T)`, `isFlat` can inspect
+  T without constructing a T. The body of save still needs an ordinary
+  `Clone` bound to call `row.clone()`. A type description never becomes
+  a value in the running program.
+
+A check is a required computation. It supplies no [evidence](#conditions).
+It cannot occur in a choice of bounds, as a `condition` argument, in
+`has` or as the test of a conditional alias. Never infer an argument
+from a check, use one to establish another or use its outcome to choose
+a declaration. Two overloads cannot differ only in their checks.
+An implementing or overriding method must have the same checks in the
+same order as the requirement after substitution and renaming its
+parameters by position. Compare the selected function and the normalized
+arguments, including their types. Equal results alone do not suffice.
+
+#### When a check runs
+
+After ordinary selection, substitute all arguments of the application,
+including inferred and defaulted arguments. Preserve the checks of a
+selected alias even when its result mentions none of its parameters.
+Forward an open check with its application. A partially applied constructor
+waits for its remaining arguments. Do not ask for an answer on arbitrary
+inputs in the generic definition.
+
+At a concrete use run the checks in parameter order and within each
+parameter in written order. Complete their dependencies first. The
+[mandatory evaluation rules](#mandatory-evaluation) apply even to a use
+in unreachable code. A discarded overload trial creates no use.
+The first failed check rejects that application. It cannot choose a
+different overload or the other arm of a conditional alias.
+
+During one compilation share the answer to a required calculation
+for the same selected closed function and ordered, typed inputs.
+A type input is identified by the closed type it describes. Keep each
+requesting location separate. Ordinary calls, including dynamic
+conversions reached inside a computation, still run on each execution.
+Re-entering an unfinished calculation through a required dependency
+is a cycle. An ordinary recursive call made by the function follows
+the usual evaluation rules.
+
+For every false result, including a [named conversion](VALUES.md#construction-and-extraction),
+use the declaration name, the supplied arguments in parentheses separated
+by a comma and a space, and ` returned false`. Display scalar values in
+their checked domains, quote and escape text and characters, and name
+the described type for a type argument. Use the same spelling during
+compilation and execution. A thrown error keeps its own message.
+
+Report a compile-time failure at the use with the declaration and the
+chain of applications that led to it. For example, if `relay<6>` calls
+`fft<6>`, report
+`isPowerOfTwo(6) returned false` at the use of `relay<6>` and show both
+applications. If `canMove` throws, preserve its message, for example
+`An order cannot go from draft to sent`. For a cycle show the repeated
+request, for example `CONST02` with `ok<4> → fits(4) → ok<4>`.
+
 ### Conditions
 
 `X extends Q` asks whether X meets Q. Use the same question in a parameter
@@ -50,6 +150,7 @@ during substitution.
 | --- | --- |
 | Interface, capability, record | A claim, the capability's derivation or all the public fields |
 | Ordinary type expression, including a parameter of kind type | Equality of normalized types |
+| [`base<U>`](#bounds-on-a-base) | The underlying scalar is one of the members of U |
 | Parameter of kind `condition` | Evidence for that particular predicate and subject |
 | `A & B` | Both proofs, with compatible bindings and suppliers |
 | `A` or `B` written with a vertical bar | At least one proof. A body may use only the guarantees common to all remaining choices. |
@@ -137,6 +238,60 @@ that needs no conversion and has only plain type parameters.
 `boolean`, an index with a bound, a union, a loan and a value with identity
 or cleanup do not satisfy this bound. A body that also copies its argument
 writes `T extends Plain & Clone` or `T extends Plain & Copy`.
+
+### Bounds on a base
+
+```ts
+import { base } from "lang:comptime";
+
+type Small = base<uint8 | uint16>;
+
+function asNumber<K extends Small>(k: K): uint32 {
+    return uint32(base(k));
+}
+```
+
+The condition `base<U>` accepts a scalar in U or a
+[named scalar](VALUES.md#named-scalar-types) with that underlying scalar.
+U names one base or a choice of bases, including through aliases. Use
+numbers, `char`, `boolean` and `string`. A value of a stored union is
+not a single scalar. The condition itself cannot occupy a value position.
+
+`K extends Small` keeps K intact. It permits storage, copying, passing on
+and equality of two values of the same K. It promises neither `Plain`
+nor a default. A literal cannot introduce K. Arithmetic and overload
+selection over the members of U are unavailable on K itself. Ordinary
+`K extends uint8 | uint16` retains its [numeric rules](#bounds-of-numeric-types)
+and excludes any named type over these numbers.
+
+`base(k)` explicitly reads the exact underlying scalar. For a scalar
+itself the result is that scalar. For a named value this is the same
+read as spelling its exact base. For an open K use the same base choice
+at every occurrence of that K. An independent parameter with the same
+bound can choose differently. An operation on the read must work for
+each possible choice. Its result can follow those choices without
+acquiring the identity K. In particular the body above works
+for Month, but `function make<K extends Small>(): K { return 0; }` fails.
+The read neither changes the representation nor exposes a mutable loan.
+
+A [where check](#where-checks) beside this condition on K receives
+the description of K itself. Checking a generic collection likewise
+retains each original type argument.
+
+```ts
+import { Key, Map } from "common:collections";
+import { RefinedType, TypeAst } from "common:ast";
+import { where } from "lang:comptime";
+
+function named(t: TypeAst): boolean { return is<RefinedType>(t); }
+function count<K extends Key & where<named, K>, V>(table: Map<K, V>): uint32 {
+    return table.len();
+}
+```
+
+The map in the [price example](VALUES.md#keys-of-named-types) satisfies
+both requirements. A map with `uint8` keys satisfies Key and fails the
+check with `named(uint8) returned false`.
 
 ### Bounds of numeric types
 
@@ -799,8 +954,8 @@ storage or cleanup for the tree.
 ## Constant expressions
 
 Use **one** definition of optional scalar knowledge for integer overflow,
-shift counts, index validity and distinct fixed elements. After type and
-operation selection the closed set is:
+shift counts, index validity, distinct fixed elements and checked scalar
+construction. After type and operation selection the closed set is:
 
 - Scalar literals, static parameters, module constants and explicit
   `comptime` results in the required domain.
@@ -956,8 +1111,9 @@ type Tile = float32[extent];
 ```
 
 `comptime(expr)` requests a value now. Module constants, fixed extents and
-static value arguments already ask for one. Follow the immutable inputs of
-a request to their initializers. A run-time input cannot supply an answer.
+static value arguments already ask for one. So do checks on closed
+applications and on known inputs to named conversions. Follow the
+immutable inputs of a request to their initializers. A run-time input cannot supply an answer.
 A call elsewhere in a function remains an ordinary call, even with constant
 arguments. Static requests on open
 parameters are recorded, then evaluated for each closed instance before
@@ -991,8 +1147,9 @@ code. Permit local variables, mutation of evaluation-owned state, fresh local
 allocation, loops, recursion and eligible calls. No environmental reads,
 clock, randomness, network, file access, threads, synchronization, foreign
 or unsafe code, suspension, runtime identity import, observable cleanup or
-compiler reflection. A reachable prohibited effect fails; no executing
-arbitrary implementation-language functions. Ordinary nonexecuted branches
+compiler reflection beyond the specified [description operations](LANGUAGE.md#names-of-the-language).
+A reachable prohibited effect fails. Never execute arbitrary
+implementation-language functions. Ordinary nonexecuted branches
 must still type-check. No compile-time branch that removes ill-typed syntax.
 
 When evaluation reaches a call through its declaration or a function value,

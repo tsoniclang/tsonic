@@ -1,8 +1,15 @@
 /** [lld]
  * Responsibility: Translate the value, budget refusal or failure and its origins into the caller's vocabulary
+ * Attribute a false check to the concrete requester. Format the selected
+ * declaration name and ordered typed inputs, using type names for queries
+ * and escaped scalar values for text and characters. Relate the declared
+ * check and the application chain. Preserve a thrown message and the
+ * existing distinction between a prohibited effect, fault and budget.
+ * Do not store a caller-specific finding in the shared term answer.
  */
 
 import { design } from "../../design.js";
+import type { Request } from "../../types/rows/environments.js";
 import type { PrivateGroup } from "./private.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -44,6 +51,11 @@ export function argumentFailure(
     machine: Machine,
     result: Prohibited,
 ): Finding | null {
+    design();
+}
+
+/** [lld] Consume a required answer at its use. A cached false is still a failure. */
+export function acceptsAnswer(bindings: Bindings, headers: Headers, request: Request, reports: mut<Reports>): boolean {
     design();
 }
 

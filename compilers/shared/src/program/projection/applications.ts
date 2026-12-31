@@ -43,7 +43,7 @@ export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: Res
     let types = headers.editTypes();
     let inputs = new ParameterList();
     if (copy !== null) {
-        inputs.append(result, readPassing);
+        inputs.append(types.representation(result), readPassing);
     }
     const binding = copy ?? types.ownedBinding();
     const signature = types.callable(inputs, result, binding);

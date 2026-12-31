@@ -22,6 +22,8 @@ import { Contract, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import {
     kindChar,
+    kindRefined,
+    kindBaseProjection,
     kindApplication,
     kindCallable,
     kindArray,
@@ -210,6 +212,8 @@ class Demand implements ImplicitlyCopyable {
 function free(kind: Kind): boolean {
     return (
         numeric(kind) !== null ||
+        kind.same(kindRefined) ||
+        kind.same(kindBaseProjection) ||
         kind.same(kindBoolean) ||
         kind.same(kindChar) ||
         kind.same(kindString) ||

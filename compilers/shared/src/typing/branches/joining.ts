@@ -63,7 +63,7 @@ export function woven(
     let valid = true;
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value: TypedExpression = rows.expressions.at(parts.at(position));
-        const kind = types.kind(value.type);
+        const kind = types.kind(types.representation(value.type));
         if (is<Faulty>(value.meaning)) {
             valid = false;
         } else if (

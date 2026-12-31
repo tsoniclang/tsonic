@@ -52,20 +52,20 @@ export class ResolvedTargets implements Targets {
         const type = term === null ? null : this.headers.types().staticDomain(term);
         if (term !== null && type !== null) {
             const value = this.headers.types().staticValue(term);
-            return is<string>(value) ? new TextConstant(value) : new ScalarConstant(type, value);
+            return is<string>(value) ? new TextConstant(type, value) : new ScalarConstant(type, value);
         }
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }
 
-    copy(type: TypeId): InstanceId | CopyTarget | null {
-        return this.demand.symbolic ? new CopyTarget(type) : this.demand.followed.clones.at(type);
+    copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null {
+        return this.demand.symbolic ? new CopyTarget(type, converting) : this.demand.followed.clones.at(type, converting);
     }
 
     resize(list: TypeId): InstanceId | null {
         if (this.demand.symbolic) {
             return null;
         }
-        return this.demand.followed.clones.at(this.headers.types().argument(list, 0));
+        return this.demand.followed.clones.at(this.headers.types().argument(list, 0), false);
     }
 
     call(target: Selected, quotes: Quotes | null): Target {

@@ -1,6 +1,10 @@
 /** [lld]
  * Owns: Every choice of the finite parameters of an open call, and the one common signature of the winners
  * Excludes: Ranking within one choice
+ * Compose a matching result column from the exact type varied by
+ * coverage. For base(k) this is the projection of K. Never reconstruct
+ * K from a column of base results, even inside a composite result.
+ * Repeated reads of K vary together. Two independent subjects do not.
  */
 
 import { design } from "../../design.js";

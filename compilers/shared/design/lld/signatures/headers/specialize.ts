@@ -6,6 +6,7 @@
  * origin requirements hold.
  */
 
+import type { Actuals } from "../contracts/applications.js";
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -26,11 +27,34 @@ export class Specialization implements ImplicitlyCopyable {
         design();
     }
 
+    scope(): Actuals {
+        design();
+    }
+
     actuals(): TypeRange {
         design();
     }
 
     project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        design();
+    }
+
+    /** [lld] Substitute the inputs of a selected check but keep the call itself
+     * even when the ordinary substitution of that term would return a cached value.
+     */
+    projectCheck(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        design();
+    }
+
+    /** [lld] Commit required calls for this use only. A partial application
+     * keeps its remaining binders. Forward open operands with their lexical owner. */
+    checks(
+        headers: mut<Headers>,
+        owner: DeclarationId,
+        consumer: DeclarationId,
+        site: Span,
+        reports: mut<Reports>,
+    ): boolean {
         design();
     }
 

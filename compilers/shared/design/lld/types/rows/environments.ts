@@ -6,9 +6,20 @@
  * an answer. An active key is a dependency cycle. A failed trial publishes
  * no request. Replace RequiredSize, site keys, projected sizes and conversions
  * with this one dependency queue for expressions, member constants and types.
+ * Keep declared checks as ordered deferred Request rows by lexical
+ * owner, even for an operand independent of every binder. Declaration
+ * checking alone cannot enqueue these as concrete uses. Project them
+ * at a committed application. Reuse the same owner index and term table.
+ * Request.requireTrue distinguishes checking a result from reading it.
+ * The node points to the original expression or check. Retain each use
+ * site and environment independently, including when the term is known.
+ * Keep open requests by owner and source order. A projected request keeps
+ * its purpose. Rewind requests and all their indexes on a rejected trial.
+ * Only the closed term keys the answer, independently of the requester.
  */
 
-import type { NodeId } from "../../syntax/nodes/node.js";
+import { IdList } from "../../base/identity/list.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { design } from "../../design.js";
 import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -66,13 +77,30 @@ export class Environments {
     }
 }
 
+/** [lld] Retain the chain per use. A cached answer carries no caller identity. */
+export class CheckApplication implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly receiver: TypeId | null;
+    readonly inputs: TypeRange;
+    readonly site: Span;
+    readonly caller: uint32 | null;
+
+    constructor(owner: DeclarationId, receiver: TypeId | null, inputs: TypeRange, site: Span, caller: uint32 | null) {
+        design();
+    }
+}
+
 export class Request implements ImplicitlyCopyable {
     readonly term: TypeId;
     readonly environment: Environment;
     readonly node: NodeId;
     readonly site: Span;
+    /** [lld] A false answer fails this use even when supplied from the term cache. */
+    readonly requireTrue: boolean;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span) {
+    readonly path: uint32 | null;
+
+    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean, path: uint32 | null) {
         design();
     }
 }
@@ -81,13 +109,27 @@ export class CalculationMark implements ImplicitlyCopyable {
     readonly requests: uint32;
     readonly fits: uint32;
 
-    constructor(requests: uint32, fits: uint32) {
+    readonly paths: uint32;
+    readonly deferred: uint32;
+    readonly origins: uint32;
+
+    constructor(requests: uint32, fits: uint32, paths: uint32, deferred: uint32, origins: uint32) {
         design();
     }
 }
 
 export class Calculations {
+    /** [lld] Check sites in declaration order, before any application needs their truth. */
+    checks: IdList<Node>;
     constructor() {
+        design();
+    }
+
+    through(this: mut<Calculations>, step: CheckApplication): uint32 {
+        design();
+    }
+
+    path(position: uint32): CheckApplication {
         design();
     }
 
@@ -122,6 +164,15 @@ export class Calculations {
     at(index: uint32): Request {
         design();
     }
+    /** [lld] Record a declared check without asking for a result until there is a use. */
+    pattern(this: mut<Calculations>, use: Request): void {
+        design();
+    }
+
+    /** [lld] A predicate is identified by consuming owner and projected term.
+     * Keep value requests in a separate space indexed by initializer site.
+     * Roll back registrations, use paths and per-owner counts as one unit.
+     */
     defer(this: mut<Calculations>, index: uint32): void {
         design();
     }

@@ -140,8 +140,14 @@ export class MadePlaces {
     }
 
     // The applications that lead to the text with this place, from the innermost one to the one that a source asks for.
-    applications(span: Span, lines: SourceIndex): List<LocatedApplication> {
+    applications(span: Span, lines: SourceIndex, checks: List<Application> | null): List<LocatedApplication> {
         let result = createList<LocatedApplication>();
+        if (checks !== null) {
+            for (let i: uint32 = 0; i < rowCount(checks); i += 1) {
+                const check = rowAt(checks, i);
+                appendRow(result, new LocatedApplication(check.name, this.locate(check.site, lines)));
+            }
+        }
         if (span.key().text() === null) {
             return move(result);
         }

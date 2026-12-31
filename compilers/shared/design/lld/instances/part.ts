@@ -59,11 +59,12 @@ export class RequirementUse implements ImplicitlyCopyable {
 }
 
 export class CopyUse implements ImplicitlyCopyable {
+    readonly converting: boolean;
     readonly type: TypeId;
     readonly list: boolean;
     readonly origin: Origin;
 
-    constructor(type: TypeId, list: boolean, origin: Origin) {
+    constructor(type: TypeId, list: boolean, converting: boolean, origin: Origin) {
         design();
     }
 }

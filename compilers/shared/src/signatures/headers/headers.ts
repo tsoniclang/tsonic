@@ -82,6 +82,7 @@ import {
     HeaderInputs,
     NeedConstant,
     NeedExpression,
+    refinement,
     NeedHeader,
     Refused,
     type HeaderId,
@@ -123,6 +124,10 @@ export class HeaderTasks {
         this.signatures = new SignatureFormation(syntax.count());
         this.settled = 0;
         this.table = new Types();
+    }
+
+    prepareRefinement(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        return this.signatures.written(bindings, id, this.table, reports);
     }
 
     editFormation(this: mut<HeaderTasks>): mut<SignatureFormation> {
@@ -734,7 +739,15 @@ export class HeaderTasks {
             return this.failed(request, reports);
         }
         if (is<NeedConstant | NeedExpression>(need) && is<ConstantAnswer>(answer)) {
-            if (!this.acceptConstant(bindings, request.site(), answer, reports)) {
+            const check = is<NeedExpression>(need) ? refinement(bindings, need.owner) : null;
+            if (check !== null && check.same(request.site())) {
+                const definition = bindings.definition(answer.declaration);
+                const form = bindings.syntax().production(definition);
+                if (!is<TypeAlias>(form)) {
+                    throw new Error("Expected a scalar alias");
+                }
+                this.signatures.annotations.assign(form.target.of(definition), answer.term);
+            } else if (!this.acceptConstant(bindings, request.site(), answer, reports)) {
                 return this.failed(request, reports);
             }
         }

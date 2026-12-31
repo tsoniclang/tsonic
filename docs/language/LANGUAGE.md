@@ -82,7 +82,8 @@ fixture with the named definitions in scope, not ambient globals.
    initialization. Resolve lexical scopes from inside out. Reject duplicate
    bindings in the same namespace except a valid overload family. A class
    introduces linked type and construction identities. A type alias has no
-   constructor of its own. No declaration merging, monkey patching, global
+   constructor of its own. A [checked scalar conversion](VALUES.md#named-scalar-types)
+   uses the type denoted by a name. No declaration merging, monkey patching, global
    augmentations or implicit conversion between a type and a runtime object.
 6. Compile and diagnose every body in every input module of the selected
    project closure, not just code the first backend will emit. Check generic
@@ -146,17 +147,18 @@ list or claim one of its roles.
 | `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](../../compilers/shared/design/lld/names/declarations/standard.ts), [`wrappingAdd`, `wrappingSubtract`, `wrappingMultiply`, `wrappingNegate`, `wrappingPower`](VALUES.md#explicit-integer-operations) |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](../handbook/compile-time/attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
-| `lang:comptime` | `comptime`, `typefn`, `condition`, `has`, `code` |
+| `lang:comptime` | `comptime`, `typefn`, `condition`, `has`, `code`, `where`, [`base`](GENERICS.md#bounds-on-a-base) |
 | [`lang:ast`](../handbook/compile-time/ast.md) | `ast`, `typeid` |
 | `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free`, `replace` |
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
-A file that uses `ast` must see the types `TypeAst`, `TypeReference` and
+A file that uses `ast` or declares a type input to a [where check](GENERICS.md#where-checks)
+must see the types `TypeAst`, `TypeReference` and
 `FunctionAst` of one module, by an import or through `autoImport`. The compiler
 names no library. `common:prelude` supplies the three.
 
-The table lists the 86 declarations of the language.
+The table lists the 88 declarations of the language.
 `lang:capabilities` also exports the five ordinary [arithmetic interfaces](GENERICS.md#operator-bounds).
 Each is defined using the public `operators` keys. Their names carry no compiler privilege.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
@@ -471,7 +473,7 @@ const a = import("./a.ts");
 | Names and literals | TypeScript identifiers with the letters of Unicode 15.1 (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](../handbook/basics/regular-expressions.md) with the flags `i`, `m` and `s`. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, constructors, methods, static functions including the operator slots, and [constants of the class](../handbook/compile-time/constants.md) `static readonly`. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
 | Interface | Instance methods, [static requirements](GENERICS.md#static-requirements) with `this: void`, [determined outputs](GENERICS.md#determined-outputs) and canonical [operator slots](GENERICS.md#interfaces-of-slots). Only a representable [interface type](GENERICS.md#interface-values) permits dynamic dispatch. |
-| Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](../handbook/types/patterns.md) `{ name: string }`, `Slice<T>` where a loan is, static arguments, ownership and origin positions. [Conditions](GENERICS.md#conditions) admit `&` and `\|`. [Conditional aliases](GENERICS.md#conditional-aliases) can capture a position with `infer`. |
+| Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](../handbook/types/patterns.md) `{ name: string }`, `Slice<T>` where a loan is, static arguments, ownership and origin positions. [Named scalar types](VALUES.md#named-scalar-types) use one `& where<…>` in an alias. [Conditions](GENERICS.md#conditions) admit `&` and `\|`. [Conditional aliases](GENERICS.md#conditional-aliases) can capture a position with `infer`. |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity, except that the last input can [take the remaining arguments](../handbook/functions/rest.md) as an array. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([arrow inputs](../handbook/functions/arrows.md)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]` and records `{ name, size: 1 }`, both also with [parts of another value](../handbook/collections/spread.md) after `...`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
 | Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([destructuring](../handbook/functions/destructuring.md)), assignment, also to several places by a pattern, compound assignment, `++` and `--`, expression, `if`/`else`, `while`, `do`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null`, or over numbers and texts ([the pattern rules](../handbook/types/patterns.md)), `break` and `continue`, also with the label of a loop, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
@@ -512,7 +514,10 @@ semantics and study. No grammar-compliance service in the compiler.
 ### Generic syntax and findings
 
 The [generic rules](GENERICS.md) give the checks behind each form.
-`condition` comes from `lang:comptime`. `out` modifies an interface
+`condition`, [`where`](GENERICS.md#where-checks) and
+[`base`](GENERICS.md#bounds-on-a-base) come from `lang:comptime`.
+As with every language name, an import alias keeps its meaning. An unrelated
+declaration spelled `where` has no special meaning. `out` modifies an interface
 parameter. `infer` binds within the pattern and successful result of a
 conditional alias. Labels in `typefn` are lexical names. The first
 parameter `this: void` on an interface requirement is a receiver marker.

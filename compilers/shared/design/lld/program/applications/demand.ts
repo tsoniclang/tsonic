@@ -5,6 +5,13 @@
  * A symbolic delivery retains its use site if there is no concrete claim yet.
  * A closed delivery requires the actual implementation claim.
  * Excludes: Overload ranking
+ * At a dynamic ScalarView introducing a refinement, reserve a made
+ * instance with the closed
+ * refinement as owner. Its signature reads one base value and returns
+ * the named type by value. All copies of a refinement are representation
+ * copies, so its owner never needs a made clone. Answer the signature
+ * from the owner's actual shape. Reserve before following the predicate
+ * and its dependencies. No dynamic use means no made demand.
  */
 
 import { design } from "../../design.js";
@@ -150,7 +157,7 @@ export class Demand {
         design();
     }
 
-    copy(this: mut<Demand>, headers: Headers, type: TypeId, node: NodeId, reports: mut<Reports>): boolean {
+    copy(this: mut<Demand>, headers: Headers, type: TypeId, converting: boolean, node: NodeId, reports: mut<Reports>): boolean {
         design();
     }
 

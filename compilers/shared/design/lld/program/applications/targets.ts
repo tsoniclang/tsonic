@@ -33,7 +33,7 @@ export class ResolvedTargets implements Targets {
         design();
     }
 
-    copy(type: TypeId): InstanceId | CopyTarget | null {
+    copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null {
         design();
     }
 

@@ -13,7 +13,7 @@ import { Copy, Write } from "../core/operations/transfer.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Calculation, IntegerOverflow } from "../types/domains/arithmetic.js";
-import { kindBoolean, kindString, kindArray, numeric } from "../types/domains/domains.js";
+import { kindUInt32, kindChar, kindBoolean, kindString, kindArray, numeric } from "../types/domains/domains.js";
 import { arithmeticFails, conversionFails, isMinimum, shiftWidth } from "../types/builtins/faults.js";
 import type { Types } from "../types/formation/formation.js";
 import { OpenNumber } from "../types/builtins/open-numbers.js";
@@ -40,11 +40,15 @@ export class InvalidShift {
 
 // The operation of the closed type. The operands are still those of the template.
 export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmetic | Unary | Compare | Convert {
-    const type = map.type(op.operation.type);
+    const type = types.representation(map.type(op.operation.type));
     const right = op.right;
     const form = op.operation.form;
     if (is<Relation>(form) && right !== null) {
         const kind = types.kind(type);
+        if (kind.same(kindChar)) {
+            const domain = types.numericDomain(types.existingPrimitive(kindUInt32));
+            return new Compare(op.result, form, domain, op.left, right);
+        }
         if (kind.same(kindString)) {
             return new Compare(op.result, form, compareText, op.left, right);
         }

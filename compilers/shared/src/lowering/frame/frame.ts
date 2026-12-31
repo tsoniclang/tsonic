@@ -115,7 +115,7 @@ export class Surroundings {
 export interface Targets {
     // `made`: the node is `code<F>(…)`.
     required(node: NodeId, made: boolean): Constant | ConstantId | ModuleConstantId | EvaluationTarget;
-    copy(type: TypeId): InstanceId | CopyTarget | null;
+    copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null;
     resize(list: TypeId): InstanceId | null;
     // A call carries the ordered quotation arguments until specialization.
     call(target: Selected, quotes: Quotes | null): Target;

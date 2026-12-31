@@ -28,7 +28,7 @@ export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNu
         return frame.constants.add(value);
     }
     if (is<string>(value)) {
-        return frame.constants.add(new TextConstant(value));
+        return frame.constants.add(new TextConstant(type, value));
     }
     if (value.kind.same(kindAbsence)) {
         return frame.constants.add(new AbsentConstant(type));

@@ -1,6 +1,9 @@
 /** [lld]
  * Owns: bind and validate the public graph schema at the ast request
  * Must not: provide a private source file
+ * Require RefinedType among the TypeAst alternatives. Bind its base
+ * as a TypeReference in the same graph. Reject an absent arm, duplicate,
+ * wrong field or unrelated reference declaration at graph validation.
  */
 
 import { design } from "../../design.js";

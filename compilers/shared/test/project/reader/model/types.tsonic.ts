@@ -13,7 +13,7 @@ export class TypeReference implements Copy {
     }
 }
 
-export type TypeAst = BasicType | ListType | ArrayType | UnionType | RecordType | ClassType | LaterType;
+export type TypeAst = BasicType | RefinedType | ListType | ArrayType | UnionType | RecordType | ClassType | LaterType;
 
 @reference
 export class BasicType {
@@ -21,6 +21,15 @@ export class BasicType {
 
     private constructor(name: string) {
         this.name = name;
+    }
+}
+
+@reference
+export class RefinedType {
+    readonly base: TypeReference;
+
+    private constructor(base: TypeReference) {
+        this.base = base;
     }
 }
 

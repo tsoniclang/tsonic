@@ -52,6 +52,15 @@
  * Evaluate the observed operand exactly once. Retain its place and substituted predicate on an open
  * Test. Preserve existing control flow and cleanup on both successors. A static method consumes only
  * written arguments and never constructs a receiver.
+ * A ScalarView reads the operand once. Its Widen operation transfers
+ * that owned value at Convert without a second read. For a required check
+ * publish the exact checked input after success, without recomputation
+ * or another predicate call. In a dependent body wait for the application
+ * to supply the answer. Do not change the effects of surrounding operands.
+ * For dynamic entry keep the operand at its source position as the one
+ * input of the demanded conversion call. Do not lift it out of an arm
+ * or duplicate it for repeated input positions. Use the ordinary call
+ * points and failure edge, including cleanup of earlier live operands.
  */
 
 import { design } from "../../design.js";
