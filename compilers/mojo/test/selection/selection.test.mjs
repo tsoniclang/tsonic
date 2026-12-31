@@ -141,7 +141,7 @@ test("a module, another module of the same output spelling and a folder have dis
         .sort();
     assert.deepEqual(
         names,
-        ["a_b/c", "a_bFile", "a_bModule"].map(name => "tsonic_program/app/" + name + ".mojo"),
+        ["a_b/c", "a_b_file", "a_b_module"].map(name => "tsonic_program/app/" + name + ".mojo"),
     );
 });
 
@@ -617,7 +617,7 @@ test("a recursive component cannot embed its own frame", () => {
         }
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.doesNotMatch(text, /Space\[run_frame/);
+    assert.doesNotMatch(text, /Space\[RunFrame/);
 });
 
 test("a constant switch matches the subject directly and retains all labels in source order", () => {
@@ -906,8 +906,8 @@ export function second(): A | B | C | E { return new B(); }`);
     for (const type of anonymous) {
         assert.match(type.name, /^[A-E]Or[A-E]Or[A-E]OrMore(?:_\d+)?$/);
     }
-    assert.match(code, /item_BoxInt32: Optional/);
-    assert.match(code, /item_BoxInt32_\d+: Optional/);
+    assert.match(code, /item_box_int32: Optional/);
+    assert.match(code, /item_box_int32_\d+: Optional/);
     assert.doesNotMatch(code, /\b(?:Union|item|take)_\d+\b/);
 });
 
@@ -926,10 +926,10 @@ test("a file displaced by a package respects authored siblings and re-exports", 
     api.programEntries(program.program).forEach((_, i) => api.selectEntry(options, i));
     const { files } = emit(program, options);
     const outputOf = name => files.find(file => file.path === "tsonic_program/app/" + name + ".mojo")?.text;
-    assert.match(outputOf("astFile"), /^def run\(/m);
-    assert.match(outputOf("astFile"), /^from tsonic_program\.app\.ast\.node import child/m);
+    assert.match(outputOf("ast_file"), /^def run\(/m);
+    assert.match(outputOf("ast_file"), /^from tsonic_program\.app\.ast\.node import child/m);
     assert.match(outputOf("ast/node"), /^def child\(/m);
-    assert.match(outputOf("astModule"), /^def other\(/m);
+    assert.match(outputOf("ast_module"), /^def other\(/m);
 });
 
 test("the authored local imports of a type, constant and function name the selected bindings", () => {
@@ -959,5 +959,27 @@ export function make(value: int32): Cell { return new Cell(value); }`,
     assert.ok(argument);
     if (argument !== "initial") {
         assert.match(code, new RegExp(`var ${argument}(?:: Int32)? = initial\\n`));
+    }
+});
+
+test("a public style collision names both declarations and is absent with source spelling", () => {
+    for (const styled of [true, false]) {
+        const program = checked(`export function userId(): int32 { return 1; }
+export function user_id(): int32 { return 2; }`);
+        const options = api.createOptions();
+        api.programEntries(program.program).forEach((_, index) => api.selectEntry(options, index));
+        if (!styled) {
+            options.styleNames = false;
+        }
+        const { project, diagnostic } = api.emitMojo(program, options);
+        if (styled) {
+            assert.equal(diagnostic?.code, "MOJO_EXPORT");
+            assert.match(diagnostic.message, /\buserId\b/);
+            assert.match(diagnostic.message, /\buser_id\b/);
+            assert.equal(project, null);
+        } else {
+            assert.equal(diagnostic, null);
+            assert.deepEqual(project.manifest.exports.map(entry => entry.symbol).sort(), ["userId", "user_id"]);
+        }
     }
 });

@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { projectsOf } from "../support/emission.mjs";
+import { runOutput } from "../support/output.mjs";
+
+test("imports share a declaration and preserve an explicit rename across a local collision", () => {
+    const moduleOf = (module, text) => ({
+        instance: "app",
+        module,
+        logical: module + ".ts",
+        path: "src/" + module + ".ts",
+        text,
+    });
+    const long = ["first", "second", "third", "fourth"].map(word => word + "DistinctLongExportedName");
+    const names = ["amount", "extra", ...long];
+    const helpers = names.map((word, i) => `export function ${word}(): int32 { return ${i + 1}; }`).join("\n");
+    const entry = `import { amount as base, extra, ${long.join(", ")} } from "./numbers.js";
+function amount(): int32 { return 100; }
+export function main(): void {
+    if (amount() + base() + extra() + ${long.map(name => name + "()").join(" + ")} !== 121) throw new Error("imports");
+}`;
+    const modules = [moduleOf("entry", entry), moduleOf("numbers", helpers)];
+    const { files } = projectsOf({ modules }).projects[0];
+    const code = files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(code.match(/^from tsonic_program\.app\.numbers import /gm)?.length, 1);
+    assert.match(code, /from tsonic_program\.app\.numbers import \(\n/);
+    assert.match(code, /amount as base,/);
+    assert.match(code, /base\(\)/);
+    assert.match(code, /^def amount\(/m);
+    assert.equal(runOutput(files, "grouped-imports"), "");
+});
+
+for (const styled of [true, false]) {
+    test(`the native program uses ${styled ? "default" : "source"} spelling for paths, aliases, fields, methods and locals`, () => {
+        const moduleOf = (module, text) => ({
+            instance: "app",
+            module,
+            logical: module + ".ts",
+            path: "src/" + module + ".ts",
+            text,
+        });
+        const modules = [
+            moduleOf(
+                "entry",
+                `import { server_info as endpoint_data, lastHTTP as readHTTP } from "./netClient";
+export function main(): void {
+    const userId: int32 = 14;
+    const user_id: int32 = 6;
+    const myServer: endpoint_data = readHTTP(userId, user_id);
+    if (myServer.readValue() !== 146 || myServer.httpPort !== 14) throw new Error("names");
+}`,
+            ),
+            moduleOf(
+                "netClient",
+                `export class server_info {
+    httpPort: int32;
+    http_port: int32;
+    constructor(firstPort: int32, secondPort: int32) {
+        this.httpPort = firstPort;
+        this.http_port = secondPort;
+    }
+    readValue(): int32 { return this.httpPort * 10 + this.http_port; }
+}
+export function lastHTTP(firstPort: int32, secondPort: int32): server_info {
+    return new server_info(firstPort, secondPort);
+}`,
+            ),
+        ];
+        const content = styled ? { modules } : { modules, styleNames: false };
+        const { files } = projectsOf(content).projects[0];
+        const target = styled ? "net_client" : "netClient";
+        const entry = files.find(file => file.path.endsWith("/entry.mojo")).text;
+        const code = files.find(file => file.path.endsWith("/" + target + ".mojo")).text;
+        assert.ok(entry.includes("from tsonic_program.app." + target + " import "));
+        assert.ok(entry.includes(styled ? "last_http as read_http" : "lastHTTP as readHTTP"));
+        assert.ok(entry.includes(styled ? "ServerInfo as EndpointData" : "server_info as endpoint_data"));
+        assert.ok(entry.includes(styled ? "my_server.read_value()" : "myServer.readValue()"));
+        assert.ok(code.includes(styled ? "struct ServerInfo" : "struct server_info"));
+        assert.ok(code.includes(styled ? "var http_port_field:" : "var httpPort:"));
+        assert.ok(code.includes("var http_port:"));
+        assert.ok(code.includes(styled ? "first_port:" : "firstPort:"));
+        assert.equal(runOutput(files, "style-" + target), "");
+    });
+}

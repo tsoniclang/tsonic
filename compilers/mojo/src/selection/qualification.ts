@@ -1,3 +1,4 @@
+import type { Spelling } from "./spelling.js";
 import type { TextIndex } from "@base/text/text-index";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
@@ -28,9 +29,20 @@ function exchanged(text: string, old: string, other: string): string {
 }
 
 // A dot separates native components. A backtick cannot occur within a quoted identifier.
-export function pathOf(path: string): string {
-    const plain = exchanged(exchanged(path, ".", "_"), "`", "_");
-    return concat(concat(folder, "."), exchanged(plain, "/", "."));
+export function pathOf(path: string, spelling: Spelling): string {
+    let result = folder;
+    let start: uint32 = 0;
+    while (true) {
+        const end = findUnits(path, "/", start);
+        const component = part(path, start, end ?? unitLength(path));
+        const styled = spelling.value(component);
+        const legal = exchanged(exchanged(styled === "" ? component : styled, ".", "_"), "`", "_");
+        result = concat(concat(result, "."), legal);
+        if (end === null) {
+            return result;
+        }
+        start = end + 1;
+    }
 }
 
 // All folders in a path, from the outermost one.

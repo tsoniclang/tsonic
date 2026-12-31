@@ -1,3 +1,5 @@
+import { pascalCase, snakeCase } from "@base/text/name-style";
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { scalarAt, unitLength } from "@platform/strings";
@@ -47,4 +49,25 @@ export function typeName(authored: string, generated: string): string {
 
 export function initialSuffix(names: Suggestion): uint32 {
     return names.authored(0) === null ? 1 : 2;
+}
+
+// Only the output names pass through here. Data and link names keep their spelling.
+export class Spelling implements ImplicitlyCopyable {
+    readonly enabled: boolean;
+    constructor(enabled: boolean) {
+        this.enabled = enabled;
+    }
+
+    value(text: string): string {
+        return this.enabled ? snakeCase(text) : text;
+    }
+
+    type(text: string): string {
+        return this.enabled ? pascalCase(text) : text;
+    }
+
+    routine(text: string): string {
+        const value = this.value(text);
+        return value === "main" ? "main_entry" : value;
+    }
 }

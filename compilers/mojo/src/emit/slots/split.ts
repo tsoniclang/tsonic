@@ -8,7 +8,7 @@ import { fieldAt, fieldRun } from "../../layout/class.js";
 import { captureIndex } from "../../selection/frames.js";
 import type { Order } from "../../selection/order.js";
 import type { Loose, Splits } from "../../selection/splits.js";
-import { Binding } from "../../tree/binding.js";
+import type { Binding } from "../../tree/binding.js";
 import { type Expression, Receiver, Reference } from "../../tree/expression.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { type ExpressionId, invoke0, method1, reference, take, typeValue, shown } from "../frame/expression.js";
@@ -74,7 +74,7 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
     let places = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const field = fieldAt(frame.link.program, type, i);
-        const binding = frame.link.tree.bindings.add(new Binding(field.name));
+        const binding = frame.link.localName(field.name);
         const place = reference(frame.link.tree, binding);
         if (is<PackedValue>(storedField(frame.link, type, i, place, field.type))) {
             return;
@@ -112,7 +112,7 @@ function loosely(frame: Frame, id: BindingRef, field: uint32 | null): boolean {
 function partKeep(frame: mut<Frame>, field: Field): ExpressionId {
     const form = contentType(frame.link, field.type, field.content);
     const keep = keepType(frame.link, field.type, form);
-    const name = frame.link.tree.bindings.add(new Binding(field.name));
+    const name = frame.link.localName(field.name);
     const make = typeValue(frame.link.tree, keep);
     const empty = invoke0(frame.link.tree, make);
     frame.statement(new Variable(name, keep, empty));

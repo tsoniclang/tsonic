@@ -1,3 +1,4 @@
+/** [lld] Apply value style to each source component first. Retain a ready spelling ahead of transformed competitors, then try the module and file roles through the same style. */
 import type { OrderedPositions } from "@base/order/order";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld] Build the emitted package and relative file from the selected shared path. Reserve all authored paths before naming any displaced file. With a conflicting folder try Module, then File, then number the module name. Resolve Mojo file versus package conflicts once and use the result for both imports and output paths. Native implementation paths keep their source linkage. */

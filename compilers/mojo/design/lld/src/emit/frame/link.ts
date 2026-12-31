@@ -1,3 +1,4 @@
+/** [lld] Preserve the exported symbol. Apply the type convention to imported type aliases and the value convention to imported operations and constants. */
 import type { Origin } from "@core/storage/origin";
 /** [lld]
  * Owns: Module bindings, native dependency requests and source locations.
@@ -66,6 +67,11 @@ export class Link {
 
     /** [lld] Give the following items the source offset of the declaration, or the final position for support without a declaration. */
     begin(this: mut<Link>, origin: Origin | null): void {
+        design();
+    }
+
+    /** [lld] Keep the source name of a local as ownership evidence. Give the target spelling to the scope allocator. */
+    localName(this: mut<Link>, name: string | null): Id<Binding> {
         design();
     }
 

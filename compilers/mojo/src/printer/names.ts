@@ -158,11 +158,12 @@ export class Names {
     }
 
     allocate(this: mut<Names>, tree: Tree): void {
-        for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        for (let pass: uint32 = 0; pass < 3; pass += 1) {
             for (let i: uint32 = 0; i < this.planned.count(); i += 1) {
                 const id = this.planned.at(i);
-                const authored = tree.bindings.at(id).wanted !== null;
-                if (authored === (pass === 0)) {
+                const binding = tree.bindings.at(id);
+                const priority: uint32 = binding.wanted === null ? 2 : binding.wanted === binding.suggestion ? 0 : 1;
+                if (priority === pass) {
                     this.give(id, tree);
                 }
             }
@@ -210,6 +211,10 @@ export class Names {
         let base = this.word(stem);
         if (stem === "self" && this.taken.at(base) !== 0) {
             stem = "_self";
+            base = this.word(stem);
+        }
+        if (binding.wanted !== null && binding.wanted !== binding.suggestion && this.taken.at(base) !== 0) {
+            stem = concat(stem, "_value");
             base = this.word(stem);
         }
         const alternatives = binding.alternatives;

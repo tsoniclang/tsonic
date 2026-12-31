@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldName, needsUnits } from "../../layout/class.js";
+import { fieldAt, needsUnits } from "../../layout/class.js";
 import {
     runtimePacked,
     runtimePackedat,
@@ -59,7 +59,7 @@ export function fieldInput(link: mut<Link>, type: TypeId, position: uint32, valu
         return value;
     }
     const given = packedInput(link, type, position, value);
-    return named(link.tree, fieldName(link.program, type, fieldAt(link.program, type, position).name), given);
+    return named(link.tree, link.names.structs.field(type, fieldAt(link.program, type, position).name), given);
 }
 
 export class PackedValue implements ImplicitlyCopyable {

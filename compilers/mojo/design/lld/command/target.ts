@@ -1,3 +1,4 @@
+/** [lld] Carry Plan.styleNames into the selected Mojo options. The shared command alone reads the setting. */
 /** [lld]
  * Owns: The command contract for Mojo, including the original mutable assembly.
  * Excludes: Constructing a second assembly or issuing body identities in the target.

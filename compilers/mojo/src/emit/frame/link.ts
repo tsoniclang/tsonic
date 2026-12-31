@@ -155,6 +155,14 @@ export class Link {
         this.start = origin === null ? 0xffff_ffff : this.program.site(origin).start;
     }
 
+    localName(this: mut<Link>, name: string | null): Id<Binding> {
+        let binding = new Binding(name);
+        if (name !== null) {
+            binding.suggestion = this.names.spelling.value(name);
+        }
+        return this.tree.bindings.add(binding);
+    }
+
     item(this: mut<Link>, item: Item): void {
         this.starts.append(this.start);
         appendRow(this.items, item);
@@ -163,7 +171,10 @@ export class Link {
     private use(this: mut<Link>, module: string, name: string, declaration: Origin | TypeId | null): Id<Binding> {
         const local =
             this.module === null || declaration === null ? null : this.program.importName(this.module, declaration);
-        const binding = this.tree.bindings.add(local === null ? new Binding(name) : definition(local));
+        const spelling = this.names.spelling;
+        const wanted =
+            local === null ? null : is<Id<TypeRow>>(declaration) ? spelling.type(local) : spelling.value(local);
+        const binding = this.tree.bindings.add(wanted === null ? new Binding(name) : definition(wanted));
         if (module === identityModule) {
             this.tree.usesIdentity = true;
         }

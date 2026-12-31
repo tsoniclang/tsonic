@@ -1,3 +1,4 @@
+import type { Spelling } from "../../selection/spelling.js";
 import { initialSuffix, valueName } from "../../selection/spelling.js";
 import {
     type Cleanup,
@@ -408,7 +409,7 @@ export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id
 }
 
 // Frame fields have one scope across all its steps. All paths use the spelling selected here.
-export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
+export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>, spelling: Spelling): void {
     let names = new TakenNames();
     names.take(0, "base");
     names.take(0, "step");
@@ -433,7 +434,7 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
             continue;
         }
         if (rowAt(body.bindings, i).name !== null) {
-            const chosen = names.suggested(0, field, 2, false);
+            const chosen = names.suggested(0, spelling.value(field), 2, false);
             let home = editRow(storage, i);
             home.field = chosen;
         }
@@ -442,9 +443,9 @@ export function nameFields(body: SelectedBody, cleanup: Cleanup, storage: mut<Li
         const field = rowAt(storage, i).field;
         if (field !== null && rowAt(body.bindings, i).name === null) {
             const choices = rowAt(body.bindings, i).names;
-            let chosen = field;
+            let chosen = spelling.value(field);
             for (let j: uint32 = 1; j < choices.count() && names.has(0, chosen); j += 1) {
-                chosen = valueName(choices, j);
+                chosen = spelling.value(valueName(choices, j));
             }
             chosen = names.suggested(0, chosen, initialSuffix(choices), false);
             let home = editRow(storage, i);

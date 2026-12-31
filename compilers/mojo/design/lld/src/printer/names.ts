@@ -1,3 +1,4 @@
+/** [lld] For a source scope give ready authored spellings precedence over transformed spellings, then assign generated names. If styling collapsed two names, try a value role before a numeric suffix. */
 import type { Tree } from "../tree/tree.js";
 /** [lld] Before allocating each scope, count generated stems and reserve all authored spellings. Take authored bindings first. For a generated binding try the preferred spelling and every stored alternative in order before numbering it from firstSuffix. Skip occupied and reserved words. Release counts and choices with the scope. Use one allocated name at every reference to the binding. */
 import { design } from "../../design.js";

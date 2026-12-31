@@ -1,3 +1,4 @@
+/** [lld] Reserve the selected field names in the scope of the struct. Apply value spelling to authored methods and requirements. */
 import type { RecordUses } from "./constructors.js";
 /** [lld] Reserve a consuming method only when selected operations can unpack this type. */
 /** [lld]

@@ -63,7 +63,7 @@ import { relation } from "../values/number.js";
 import { PackedValue, insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
 import { typedInput } from "../values/union.js";
 import { UnionBase, sharedPlace, armPlace } from "../values/unions.js";
-import { fieldName, fieldAt } from "../../layout/class.js";
+import { fieldAt } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
@@ -397,7 +397,7 @@ export function projectField(frame: mut<Frame>, type: TypeId, position: uint32, 
         const next = insideField(frame.link, type, path, position, field.type);
         return frame.packedValue(next);
     }
-    const name = fieldName(frame.link.program, type, field.name);
+    const name = frame.link.names.structs.field(type, field.name);
     const part = member(frame.link.tree, value, name);
     const stored = storedField(frame.link, type, position, part, field.type);
     return is<PackedValue>(stored) ? frame.packedValue(stored) : stored;

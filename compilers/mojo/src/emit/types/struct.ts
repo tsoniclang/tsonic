@@ -9,7 +9,7 @@ import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, fieldName, identity } from "../../layout/class.js";
+import { fieldAt, fieldRun, identity } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure, runtimePlaceas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -89,7 +89,7 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
         const logical = plan === null ? position : plan.at(position).logical;
         const field: Field = fieldAt(link.program, type, logical);
         const form = storage(link, type, logical) ?? contentType(link, field.type, field.content);
-        const property = link.tree.fields.add(new StructField(fieldName(link.program, type, field.name), form));
+        const property = link.tree.fields.add(new StructField(link.names.structs.field(type, field.name), form));
         rows.append(property);
         const origin = field.origin;
         if (origin === null) {
@@ -137,7 +137,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
         if (!field.content.owned() || !link.layout.releasing.has(inside)) {
             continue;
         }
-        const name = fieldName(link.program, type, field.name);
+        const name = link.names.structs.field(type, field.name);
         endField(link, endings, name, inside, loop);
     }
     const statements = endings.finish(link);
@@ -174,7 +174,7 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
         const form = contentType(link, field.type, field.content);
-        const name = fieldName(link.program, type, field.name);
+        const name = link.names.structs.field(type, field.name);
         const binding = link.tree.bindings.add(new Binding(name));
         inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, binding, form)));
         const place = reference(link.tree, binding);
@@ -204,7 +204,7 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = fieldAt(link.program, type, i);
         const form = contentType(link, row.type, row.content);
-        const place = member(link.tree, object, fieldName(link.program, type, row.name));
+        const place = member(link.tree, object, link.names.structs.field(type, row.name));
         const stored = storedField(link, type, i, place, row.type);
         const value = is<PackedValue>(stored)
             ? stored.value
@@ -212,7 +212,7 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
               ? movedOut(link, row.type, place)
               : place;
         if (separate && separatePart(link, row)) {
-            const binding = link.tree.bindings.add(new Binding(row.name));
+            const binding = link.localName(row.name);
             const optional = link.typeOf1(intrinsicOptional, form);
             inputs.append(link.tree.parameters.add(new Parameter(conventionChange, binding, optional)));
             const target = reference(link.tree, binding);

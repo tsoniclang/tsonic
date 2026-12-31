@@ -121,7 +121,7 @@ export function effects(assembly: mut<Assembly>, expected: uint32): boolean {
     if (is<SelectionIssue>(selection) || rowCount(selection.facts.entries) !== 1) {
         return false;
     }
-    const output = new OutputOrder(assembly.program, selection);
+    const output = new OutputOrder(assembly.program, selection, true);
     if (output.bodies.count() !== expected - 1 || output.externals.count() !== expected + 2) {
         return false;
     }

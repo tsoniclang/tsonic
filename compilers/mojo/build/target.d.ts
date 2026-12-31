@@ -1,4 +1,4 @@
-export type MojoOptions = Handle<"MojoOptions"> & { test: boolean };
+export type MojoOptions = Handle<"MojoOptions"> & { test: boolean; styleNames: boolean };
 
 export type TargetCode = "MOJO_EXPORT" | "MOJO_LINK" | "MOJO_ATTRIBUTE";
 

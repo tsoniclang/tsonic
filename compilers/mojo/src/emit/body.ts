@@ -38,7 +38,7 @@ export function writeBody(
     guardJumps(link, body, storage);
     guardFinalizers(link, body, cleanup, storage);
     if (suspended) {
-        nameFields(body, cleanup, storage);
+        nameFields(body, cleanup, storage, link.names.spelling);
     }
     const reading = new Reading(program, body, move(cleanup));
     const splits = splitsOf(body, link.names.records.order(body), loose);

@@ -1,3 +1,6 @@
+import type { Refusal } from "@program/targets/refusal";
+/** [lld] Reject a new public spelling conflict between distinct declarations of one scope. Source specializations, aliases of imports and support bindings are outside this check. The native entry and private symbols use role words when a name is occupied. */
+import type { Spelling } from "./spelling.js";
 /** [lld] Plan the field operations before allocating constructor and method names. */
 /** [lld]
  * Owns: Native names for selected declarations and variants.
@@ -20,6 +23,7 @@ import { OutputModules } from "./modules.js";
 import { OutputStructs } from "./structs.js";
 
 export class OutputNames {
+    readonly spelling: Spelling;
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
@@ -47,4 +51,9 @@ export class OutputNames {
     constant(id: ModuleConstantId): string {
         design();
     }
+}
+
+/** [lld] Compare authored public names within the defining native scope. Keep the first source spelling and identify both names in the refusal on a style-only conflict. */
+export function checkPublic(program: Program, order: OutputOrder): Refusal | null {
+    design();
 }

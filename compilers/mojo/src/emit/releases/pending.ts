@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { Cleanup } from "@core/storage/layout";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { fieldAt, fieldName, fieldRun } from "../../layout/class.js";
+import { fieldAt, fieldRun } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeTakeOption } from "../../runtime/catalog.js";
@@ -141,7 +141,7 @@ export function pendingFields(link: mut<Link>, type: TypeId): Method {
         if (!field.content.owned() || !link.layout.releasing.requiresPlan(field.type)) {
             continue;
         }
-        const name = fieldName(link.program, type, field.name);
+        const name = link.names.structs.field(type, field.name);
         const part = member(link.tree, value, name);
         const moved = take(link.tree, part);
         push(link, body, pending, field.type, moved);

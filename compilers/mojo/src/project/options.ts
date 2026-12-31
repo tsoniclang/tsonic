@@ -11,11 +11,13 @@ export class MojoOptions {
     entries: List<Choice>;
     links: SuppliedLinks;
     test: boolean;
+    styleNames: boolean;
 
     constructor() {
         this.entries = createList<Choice>();
         this.links = new SuppliedLinks();
         this.test = false;
+        this.styleNames = true;
     }
 
     select(this: mut<MojoOptions>, entry: uint32): void {

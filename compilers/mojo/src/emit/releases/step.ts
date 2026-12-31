@@ -6,7 +6,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { carrierUnsafeCell } from "@types/rows/carrier";
 import { kindArray, kindList, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
+import { fieldAt, fieldRun } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched, onlyArm, tagged } from "../../layout/union.js";
@@ -100,7 +100,7 @@ function drops(step: mut<Step>, statements: mut<IdList<Statement>>): void {
             continue;
         }
         const place = step.place();
-        const inside = member(step.link.tree, place, fieldName(step.link.program, step.type, field.name));
+        const inside = member(step.link.tree, place, step.link.names.structs.field(step.type, field.name));
         step.end(statements, field.type, inside);
     }
 }
@@ -132,7 +132,7 @@ function parts(step: mut<Step>): List<Block> {
         }
         first = false;
         const place = step.place();
-        const inside = member(step.link.tree, place, fieldName(step.link.program, step.type, field.name));
+        const inside = member(step.link.tree, place, step.link.names.structs.field(step.type, field.name));
         step.end(last, type, inside);
     }
     if (last.count() !== 0) {

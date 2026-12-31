@@ -46,8 +46,11 @@ function linkAll(options, program) {
     return used;
 }
 
-function emitted(assembly, positions) {
+function emitted(assembly, positions, styleNames) {
     const options = api.createOptions();
+    if (styleNames !== undefined) {
+        options.styleNames = styleNames;
+    }
     for (const position of positions) {
         api.selectEntry(options, position);
     }
@@ -87,7 +90,7 @@ export function projectsOf(content) {
         throw new Error("A library without an entry is not refused");
     }
     const projects = rounds.map(positions => {
-        const { project, diagnostic } = emitted(assembly, positions);
+        const { project, diagnostic } = emitted(assembly, positions, content.styleNames);
         if (diagnostic !== null) {
             throw new Error(diagnostic.code + " " + diagnostic.message);
         }

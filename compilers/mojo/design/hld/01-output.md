@@ -647,26 +647,6 @@ Before changing the native tree, read the closed type and selected binding. Copy
 
 Shared selects comments for each source site and removes directives. The writer carries their lines on the corresponding declaration, method, field or statement. The first emitted statement receives leading lines and the last receives trailing lines. If a construct emits nothing it has no place for a comment. Reusing a statement reuses its identity and its comments. The printer writes Mojo comment markers at the indentation of the destination. Both ordinary and documentation comments stay outside the executable expressions. A statement with comments keeps its own line when a single-line conditional would hide its comments.
 
-## Authored imports
-
-    from app.numbers import amount as base, Count as Total
-
-The shared program chooses the local name from the importing module and the selected definition or closed type. An explicit rename has priority over an unrenamed import. Ties follow source order. Keep the remote symbol separate from the binding used here. This also holds for directly imported external operations and types. Do not rename the member of a native owner, or change the native module used to link it. Give declarations of the module and authored imports their names before generated bindings. Resolve any remaining conflicts using the same path and scope rules for all imports.
-
-## Declaration order
-
-    from app.format import heading
-
-    def show(value: Row) -> String:
-        return heading(value.name)
-
-    struct Row:
-        var name: String
-
-Declarations of a source file keep their relative order, even when a function refers to a later type. Order by the selected source site within that file, never by the time of the first reference. A group produced by one definition keeps its internal order, including any necessary aliases or operations on a constant. Imports precede the declarations. A blank line separates routines and types from each other and from their neighbours. Generated support without a source home retains its order of construction. Receiver methods follow their source order within the owner.
-
-The name plan receives the spelling of each directory, type, case, function, field, local and constant before resolving collisions. The normal Mojo forms are snake_case for words representing values and PascalCase for types. This includes snake_case union cases, module constants and origin parameters. The project can retain source spellings instead. Keep native bindings and source names exposed as data unchanged. Mojo has no private modifier. Preserve indivisible spellings even when longer than the line limit.
-
 ## Name choices within a scope
 
     var currentRow: Row = readRow()
@@ -685,77 +665,11 @@ The [identifier and keyword reference](https://mojolang.static.modular.com/docs/
 
 One generated program exercises every reserved spelling across files, imports, types, fields, calls and local references. Construct it as output trees so that an input-language keyword can also serve as a target identifier. Compile and execute it with the pinned compiler in the writer's tests.
 
-## Source constructs and their native forms
+## Departures from the generated code rules
 
-The shared writer contract supplies the decisions. Use the following native forms wherever they preserve the checked result, speed, order, identity, failure and ownership. The [writer entry](../lld/src/index.ts) assigns the implementation responsibilities. Count departures against the complete generated compiler and record each by row with its reason. A measured defect remains open until corrected.
+The [shared rules for generated code](../../../shared/design/hld/output.md) govern this writer. The numbers below refer to that document.
 
-| Row | Source | Mojo |
+| Rule | Native constraint | Count and scope |
 |---|---|---|
-| 1 | Directory | Package with the source directory name |
-| 2 | File | Module inside that package |
-| 3 | Library | Top package retaining the package's name and instance |
-| 4 | Class | One struct with its members |
-| 5 | Free function | Module-level def |
-| 6 | Method | Receiver method using self |
-| 7 | Constructor | __init__ with direct field initialization |
-| 8 | File constant | comptime value or stable storage |
-| 9 | Interface requirement | Trait bound |
-| 10 | Type alias | Author's name wherever the type can be named |
-| 11 | Union | Named cases with one active payload |
-| 12 | Nullable type | Optional[T] |
-| 13 | Test followed by use | Test absence or the case and bind its payload once |
-| 14 | Short circuit, choice and coalescing | and, or, not and conditional expressions |
-| 15 | Loop, break and continue | Equivalent range for, otherwise while with the source test and step |
-| 16 | Local | Authored binding |
-| 17 | Argument | Operand directly in the call |
-| 18 | List element | Checked access |
-| 19 | Throw and catch | raise and try/except |
-| 20 | Ordinary end | Destructor at the selected end |
-| 21 | Generic definition | One parametric definition for compatible instances |
-| 22 | Read | Borrowed argument |
-| 23 | Last owned use selected for transfer | ^ on the owned place |
-| 24 | Interpolation | One String expression |
-| 25 | Async function and await | Task with explicit continuation |
-| 26 | Import | One group per module, wrapped for long lists |
-| 27 | Authored name | Preserve it, applying the fixed table for illegal spellings |
-| 28 | Invented name | Noun for its role, number only when words cannot distinguish it |
-| 29 | Number | Exact literal with only the required type information |
-| 30 | Error location | No location, number or placeholder by default |
-| 31 | Comments and blank lines between members | Retain them on surviving members |
-| 32 | Suppressed warnings | None |
-| 33 | Interface value | Closed dispatch |
-| 34 | Switch, type or presence test, pattern | Case test |
-| 35 | Text and numeric cases | Compare the actual values |
-| 36 | Mutable place, reborrow and escaping loan | Mutable or read access with the actual origins |
-| 37 | Owned input, move and explicit copy | Owned value or selected copy |
-| 38 | Function value and captures | Function or captured environment |
-| 39 | Native call and conversion | Bound symbol and its selected ABI |
-| 40 | Generator, yield, delegation and iteration | Iterator and for |
-| 41 | Async iteration, cancellation and close | Resumable owner with close |
-| 42 | Finally, failing or awaited end | Explicit cleanup with pending outcome |
-| 43 | Scoped thread, lock and atomic | Scoped job, guard and ordered atomic |
-| 44 | Where, type evaluation, quotation and comptime | Compile-time evaluation |
-| 45 | Record, fixed array, list and slice | Struct, fixed storage, List and view |
-| 46 | Destructuring, spread and rest | Ordered bindings |
-| 47 | Named scalar, arithmetic, conversion and operator | Typed operation |
-| 48 | Assignment, compound update and increment | Assignment or equivalent selected update |
-| 49 | Reference identity and shared ownership | Selected shared handle |
-| 50 | Overload, static requirement and operator method | Selected overload |
-| 51 | Character, text and slash literal | Scalar, string and selected regex provider |
-| 52 | Entry, export, re-export and type-only import | Public names and imports |
-| 53 | Kernel | Selected provider where supported |
-
-### Conditions on the native forms
-
-- **1–10, 26–28, 50, 52.** Keep different package instances and defining modules distinct. Resolve a real ambiguity, shadow or overload change with the shortest distinguishing source component. Imports never execute source initializers. Materialize an observable constant only once and at the selected time. A replacing receiver names the actual place. Initialize fields in order without placeholders. On failure end only initialized fields.
-- **9–14, 33–35.** An alias changes spelling only. Use the selected public name, then defining module and declaration order for equivalent closed aliases. Preserve a discriminator when representations overlap. An unrepresentable native optional needs an explicit option. Evaluate the subject once and reuse a view within its proven extent. Obtain a new view after invalidation. Keep each lazy operand's preparation on its edge.
-- **15–18, 22–24, 36–38, 46, 48.** A range requires the same start, bound, test, step and overflow behavior throughout. Preserve outer transfers and execute a visible step once on continue. Evaluate operands once in order and check a destination before its right side. Respect explicitly acknowledged unchecked access. Introduce the narrowest binding only for repeated evaluation, observable order or failure, address, lifetime, join, suspension or cleanup. Preserve stable storage for escaping views. Transfer only at the selected use. Copy for value semantics, including owned delivery from a borrowed source, or if the loan cannot be proved. Preserve capture rights and at-most-once invocation.
-- **19–20, 37, 40–42.** Propagate directly only across equivalent cleanup. Preserve the handler, pending transfer and last escaping failure. End bindings and temporaries in reverse binding and acquisition order respectively. Follow the specified reverse field order. End an abandoned result. Preserve partial moves and explicit finish. Use explicit work for failing or suspending ends.
-- **21, 44.** Share a definition only with equivalent representation, passing, dispatch, failure and cleanup and no speed loss. An incompatible instance needs its own definition. Keep only selected constants or residual operations. There is no runtime interpreter for type evaluation.
-- **24–25, 40–43.** Native formatting must preserve conversions, effects and text. A frame is required if native execution changes eager start, first advance, cancellation, suspension, delivery or close. Retain unstarted owners. Close a child before outer cleanup. Wait only on permitted paths. Enforce thread capabilities, join, guards and memory order through the selected provider.
-- **29–32, 39, 47, 51, 53.** Preserve precision, overflow, bits, overload and encoding. Convert a native failure once and preserve its existing origin on rethrow. Compiler diagnostics retain their own locations. Never emulate an unsupported provider. Attach comments without producing directives or changing syntax.
-- **4, 36, 45, 49.** Preserve one object when identity matters and retain each escaping view's backing for its selected lifetime.
-
-### Measured departures
-
-Row 16 has one confirmed incorrect lifetime in the coalescing regression described in [part 3](03-loans-and-releases.md). It requires one initialized home for the conditional owner. Count compiler occurrences independently. The initial compiler measurement of 440,662 project lines had 57,280 individual project import lines (26), 81,595 numbered payload or take names (11, 28) and 3,174 source position strings (30). These counts identify work to check and confer no exception.
+| 41, 45 | A borrowed union view cannot outlive the owner evaluated on the chosen edge. Keep the conditional owner in one initialized home until the view ends, as described in [part 3](03-loans-and-releases.md). | One extra owner home in the coalescing regression. This count is specific to that program. |
+| 20, 29 | Mojo reserves the program entry named `main` and does not accept the selected typed failure there. The entry adapter calls the source routine under its selected name. | One adapter per executable, none for a library. |

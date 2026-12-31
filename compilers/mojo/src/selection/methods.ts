@@ -12,7 +12,7 @@ import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { fieldAt, fieldName, fieldRun, ownStruct } from "../layout/class.js";
+import { fieldAt, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
 import type { OutputStructs } from "./structs.js";
@@ -65,10 +65,10 @@ function subject(program: Program, layout: Layout, id: InstanceId, structs: Outp
     return owner;
 }
 
-function reserveFields(program: Program, names: mut<TakenNames>, type: TypeId): void {
+function reserveFields(program: Program, structs: OutputStructs, names: mut<TakenNames>, type: TypeId): void {
     const count = fieldRun(program, type).count;
     for (let k: uint32 = 0; k < count; k += 1) {
-        names.take(type.position, fieldName(program, type, fieldAt(program, type, k).name));
+        names.take(type.position, structs.field(type, fieldAt(program, type, k).name));
     }
 }
 
@@ -126,11 +126,16 @@ export class Methods {
                 names.take(group, "release");
                 names.take(group, "copy");
                 names.take(group, "Error");
-                reserveFields(program, names, type);
+                reserveFields(program, structs, names, type);
             }
             this.next.replace(i, this.heads.at(group));
             this.heads.replace(group, i + 1);
-            stems.request(group, program.instance(id).name, layout.selected.facts.names.instance(id));
+            stems.request(
+                group,
+                structs.spelling.value(program.instance(id).name),
+                structs.spelling.value(layout.selected.facts.names.instance(id)),
+                program.instance(id).name,
+            );
             appendRow<string | null>(this.names, null);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -141,8 +146,9 @@ export class Methods {
                 const name = stems.choose(
                     names,
                     i,
+                    structs.spelling.value(program.instance(id).name),
+                    structs.spelling.value(layout.selected.facts.names.instance(id)),
                     program.instance(id).name,
-                    layout.selected.facts.names.instance(id),
                 );
                 exchangeRow<string | null>(this.names, at - 1, name);
             }
@@ -152,13 +158,16 @@ export class Methods {
                     this.offsets.replace(i, rowCount(this.requirements));
                     for (let k: uint32 = 0; k < view.requirements.count; k += 1) {
                         const requirement = program.requirement(program.requirementAt(type, k));
-                        appendRow(this.requirements, names.suggested(i, requirement.name, 2, false));
+                        appendRow(
+                            this.requirements,
+                            names.suggested(i, structs.spelling.value(requirement.name), 2, false),
+                        );
                     }
                 }
             }
             if (records.opens(type) && needsTransfer(program, type)) {
                 if (this.heads.at(i) === 0) {
-                    reserveFields(program, names, type);
+                    reserveFields(program, structs, names, type);
                 }
                 appendRow<string | null>(this.transfers, names.free(i, "unpack"));
             } else {

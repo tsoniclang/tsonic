@@ -2,7 +2,7 @@ import { Error, move, type ImplicitlyCopyable, type mut, type uint32 } from "@pl
 import { appendRow, createList, rowAt, rowCount, type List } from "@platform/list";
 import { Member, type SharedField } from "@core/bodies/expressions";
 import type { TypeId } from "@types/rows/type-rows";
-import { fieldAt, fieldName } from "../../layout/class.js";
+import { fieldAt } from "../../layout/class.js";
 import { loanForm } from "../../layout/loan.js";
 import { armTag, onlyArm } from "../../layout/union.js";
 import { Choice } from "../../tree/expression.js";
@@ -56,7 +56,7 @@ function present(field: SharedField): List<Member> {
 function memberAddress(link: mut<Link>, base: UnionBase, type: TypeId, position: uint32): ExpressionId {
     const item = armPlace(link, base, type);
     const row = fieldAt(link.program, type, position);
-    const name = fieldName(link.program, type, row.name);
+    const name = link.names.structs.field(type, row.name);
     const stored = member(link.tree, item, name);
     const representation = heldAs(link, row.type, row.content);
     return exposed(link, stored, representation);

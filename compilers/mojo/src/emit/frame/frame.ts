@@ -26,7 +26,7 @@ import { valueType } from "../types/typing.js";
 import type { PackedValue } from "../values/packed.js";
 import { runtimeUnreached, runtimeBase } from "../../runtime/catalog.js";
 import type { Loose, Splits } from "../../selection/splits.js";
-import { Binding, temporary } from "../../tree/binding.js";
+import { type Binding, temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { receiver, Reference, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -231,12 +231,13 @@ export class Frame {
         return rowAt(this.storage, id.position).arrow;
     }
     proposed(this: mut<Frame>, names: Suggestion): Id<Binding> {
-        let binding = temporary(valueName(names, 0), initialSuffix(names));
+        let binding = temporary(this.link.names.spelling.value(valueName(names, 0)), initialSuffix(names));
         const count = names.count();
         if (count > 1) {
             const start = rowCount(this.link.tree.alternatives);
             for (let i: uint32 = 1; i < count; i += 1) {
-                appendRow(this.link.tree.alternatives, valueName(names, i));
+                const word = this.link.names.spelling.value(valueName(names, i));
+                appendRow(this.link.tree.alternatives, word);
             }
             binding.alternatives = new Run<string>(start, count - 1);
         }
@@ -250,7 +251,7 @@ export class Frame {
             return new Id<Binding>(known - 1);
         }
         const choices = row.names;
-        const name = row.name === null ? this.proposed(choices) : this.link.tree.bindings.add(new Binding(row.name));
+        const name = row.name === null ? this.proposed(choices) : this.link.localName(row.name);
         this.names.replace(id.position, name.position + 1);
         return name;
     }

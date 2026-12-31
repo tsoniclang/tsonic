@@ -91,6 +91,7 @@ export class Mojo implements Target {
         }
         let options = createOptions();
         options.test = plan.test;
+        options.styleNames = plan.styleNames;
         for (const entry of plan.entries) {
             select(assembly.program, entry, options, output);
         }
@@ -102,7 +103,7 @@ export class Mojo implements Target {
             const issue = exportIssue(assembly.program, options.entries, selection);
             return output.refuse(issue.code, issue.message);
         }
-        const order = new OutputOrder(assembly.program, selection);
+        const order = new OutputOrder(assembly.program, selection, options.styleNames);
         supplied(assembly.program, order, options, this.reader, output);
         if (output.refusals.len() > 0) {
             return;

@@ -196,7 +196,7 @@ function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: 
     const form = inputForm(frame.link, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
-    const name = kept ? frame.link.tree.bindings.add(new Binding(row.name)) : frame.name(id);
+    const name = kept ? frame.link.localName(row.name) : frame.name(id);
     const item = frame.link.tree.parameters.add(new Parameter(form.convention, name, form.type));
     inputs.append(item);
     const value = reference(frame.link.tree, name);

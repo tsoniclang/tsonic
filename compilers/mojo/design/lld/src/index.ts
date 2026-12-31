@@ -1,13 +1,13 @@
 /** [lld]
  * Owns: The public Mojo target entry and external inventory.
- * Apply the numbered native forms and their departure conditions in HLD 01 at the owning step.
- * 1–10, 26–28, 32, 50, 52. Selection resolves directory, file, package instance and authored names in scope. Layout and emit/types retain one definition and its methods. Group imported bindings by module after resolving local collisions. The printer consumes the chosen names without suppressions.
- * 11–15, 33–35. Layout chooses one active case. Emit tests the discriminant or source value once. A selected narrowing links an ArmValue read to the full stamped decision and taken edge. Preserve saves, access and projected work. Use a native lazy operator only if preparation remains conditional. Require the shared loop proof before a range.
- * 16–18, 22–24, 36–38, 46, 48. Expression and statement emission retain the selected operand order, access, address, checks and transfers. Keep preceding unfinished effects ahead of later statements. Reserve storage only for the obligations in HLD 01. Use the same ordered inputs for captures, formatting and spreads.
- * 19–20, 30, 40–43. Cleanup and frame emission preserve the pending outcome, end order, failure replacement, child close, cancellation, wait permissions and selected executor. The writer omits runtime locations by default. Preserve the compiler's own diagnostic positions.
- * 21, 44. Accept sharing only with the common representation, dispatch, rights, cleanup, failure and speed proof. Use selected residual computations.
- * 25, 39, 45, 49, 53. Use the selected continuation, provider, ABI, stable backing, object identity and kernel capabilities. Do not infer a second provider or additional rights.
- * 29, 31, 47, 51. Retain exact numeric and text semantics. Print comments on surviving declarations and statements. Preserve member spacing.
+ * Apply the rules in compilers/shared/design/hld/output.md at the owning step.
+ * 1–18, 23, 25, 29. Selection plans names and modules. Apply the shared formatter before reserving names. The linker reads the chosen import. The printer groups references by their module.
+ * 19–22, 24, 26–28, 30, 70–71. Keep receiver methods in their declaring struct and preserve selected call and declaration order.
+ * 31–40. Emit lazy operations on proven edges, reuse selected narrowings and require a shared loop proof for ranges.
+ * 41–56. Retain operand order, access, addresses, checks and transfers, including in captures, formatting and spreads.
+ * 57–61, 64–69. Preserve outcomes, cleanup, suspension, provider and ABI. Keep locations for compiler diagnostics.
+ * 62–63. Require shared equivalence for sharing generic definitions. Keep selected residual computations.
+ * 72–81. Preserve comments and use the printer for native layout. Record measured departures in HLD 01.
  * Excludes: Constructing a second assembly or issuing body identities in the target.
  */
 

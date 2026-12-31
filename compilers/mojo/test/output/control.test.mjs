@@ -88,14 +88,14 @@ export function collect(n: int32): int32 {
 `;
     const { files } = projectsOf({ source, library: true }).projects[0];
     const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.match(entry, /struct score_frame\(Suspended\):/);
+    assert.match(entry, /struct ScoreFrame\(Suspended\):/);
     // The child has no frame. The parent holds its input and the outstanding child task.
     assert.match(
         entry,
         /comptime Executor = Executor\n    var base: Base\[Int32\]\n    var n_2: Int32\n    var first: Keep\[Task\[Int32\]\]\n\n/,
     );
-    assert.doesNotMatch(entry, /seed_frame|_frame\[/);
-    assert.match(entry, /struct generate_frame\(Stepped\):/);
+    assert.doesNotMatch(entry, /SeedFrame|Frame\[/);
+    assert.match(entry, /struct GenerateFrame\(Stepped\):/);
     assert.match(entry, /var values: Keep\[List\[Int32\]\]/);
     assert.doesNotMatch(entry, /Keep\[Pointer\[List\[Int32\]/);
     const out = runOutput(
@@ -527,7 +527,7 @@ export function main(): void {
 `;
     const app = await emitInstalled("text-range", { "main.ts": source });
     const entry = generated(app);
-    assert.equal(entry.match(/fromBytes\(/g)?.length, 3, entry);
+    assert.equal(entry.match(/from_bytes\(/g)?.length, 3, entry);
     assert.doesNotMatch(entry, /unsafe_from_utf8|import (?:sliceto|slicefrom|textfrombytes)\b/);
     const result = limited(await buildInstalled(app, ["-O3"]), []);
     assert.equal(result.code, 0, result.errors);
@@ -626,9 +626,9 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /item_Cell: Optional\[Cell\]/);
-    assert.match(code, /item_Cell: Optional\[Pointer\[Cell, Self.origin_r\]\]/);
-    assert.match(code, /type_of\(Pointer\(to=self\.item_Cell\.value\(\)\)\)\.origin/);
+    assert.match(code, /item_cell: Optional\[Cell\]/);
+    assert.match(code, /item_cell: Optional\[Pointer\[Cell, Self.origin_r\]\]/);
+    assert.match(code, /type_of\(Pointer\(to=self\.item_cell\.value\(\)\)\)\.origin/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(code.match(/xs\.pop\(\)/g)?.length, 3);
     assert.equal(runOutput(files, "union-fields"), "");
@@ -735,8 +735,8 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /item_First: Optional\[First\]/);
-    assert.match(code, /item_Last: Optional\[Last\]/);
+    assert.match(code, /item_first: Optional\[First\]/);
+    assert.match(code, /item_last: Optional\[Last\]/);
     assert.match(code, /deinit_assert_empty\(\)/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(runOutput(files, "planned-alternatives"), "");
@@ -767,7 +767,7 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /item_Branch: Optional\[Branch\]/);
+    assert.match(code, /item_branch: Optional\[Branch\]/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:deferarm|droparm|unionarm)\b/);
     assert.equal(runOutput(files, "union-children"), "");
 });
@@ -1009,31 +1009,4 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     assert.equal(runOutput(files, "native-order"), "");
-});
-
-test("imports share a declaration and preserve an explicit rename across a local collision", () => {
-    const moduleOf = (module, text) => ({
-        instance: "app",
-        module,
-        logical: module + ".ts",
-        path: "src/" + module + ".ts",
-        text,
-    });
-    const long = ["first", "second", "third", "fourth"].map(word => word + "DistinctLongExportedName");
-    const names = ["amount", "extra", ...long];
-    const helpers = names.map((word, i) => `export function ${word}(): int32 { return ${i + 1}; }`).join("\n");
-    const entry = `import { amount as base, extra, ${long.join(", ")} } from "./numbers.js";
-function amount(): int32 { return 100; }
-export function main(): void {
-    if (amount() + base() + extra() + ${long.map(name => name + "()").join(" + ")} !== 121) throw new Error("imports");
-}`;
-    const modules = [moduleOf("entry", entry), moduleOf("numbers", helpers)];
-    const { files } = projectsOf({ modules }).projects[0];
-    const code = files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(code.match(/^from tsonic_program\.app\.numbers import /gm)?.length, 1);
-    assert.match(code, /from tsonic_program\.app\.numbers import \(\n/);
-    assert.match(code, /amount as base,/);
-    assert.match(code, /base\(\)/);
-    assert.match(code, /^def amount\(/m);
-    assert.equal(runOutput(files, "grouped-imports"), "");
 });

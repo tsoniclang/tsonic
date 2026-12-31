@@ -3,7 +3,7 @@ import { move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { Binding, temporary } from "../../tree/binding.js";
+import { type Binding, temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Destructure, Evaluate, Inferred } from "../../tree/statement.js";
@@ -42,7 +42,7 @@ export function bindParts(
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const field = fieldAt(frame.link.program, type, i);
         if (separate && separatePart(frame.link, field)) {
-            const binding = frame.link.tree.bindings.add(new Binding(field.name));
+            const binding = frame.link.localName(field.name);
             const form = contentType(frame.link, field.type, field.content);
             const optional = frame.link.typeOf1(intrinsicOptional, form);
             const make = typeValue(frame.link.tree, optional);

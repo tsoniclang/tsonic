@@ -22,7 +22,7 @@ import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
 import { selectLinks } from "../selection/select.js";
 import { filePath } from "../selection/qualification.js";
-import { OutputNames } from "../selection/names.js";
+import { checkPublic, OutputNames } from "../selection/names.js";
 import type { MojoOptions } from "./options.js";
 import { publicTypes, typesModule } from "../selection/structs.js";
 import { identityFile, MojoFile } from "./files.js";
@@ -148,7 +148,7 @@ export function emitProject(assembly: mut<Assembly>, options: MojoOptions): Mojo
     if (is<SelectionIssue>(selection)) {
         return refused(exportIssue(program, options.entries, selection));
     }
-    const order = new OutputOrder(program, selection);
+    const order = new OutputOrder(program, selection, options.styleNames);
     return emitSelected(program, order, options);
 }
 
@@ -184,6 +184,10 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         return refused(functions);
     }
     const layout = new Layout(program, selection, functions.calls(), order.bodies);
+    const conflict = checkPublic(program, order);
+    if (conflict !== null) {
+        return refused(conflict);
+    }
     const invalid = checkArguments(program, layout, order, options.links);
     if (invalid !== null) {
         return refused(invalid);

@@ -1,3 +1,4 @@
+/** [lld] For authored local bindings and fallback suggestions pass the selected spelling to the native binding. Retain the source stem for scope priority. */
 import type { Suggestion } from "@program/targets/selection/suggestions";
 /** [lld] Use the checked binding name on a declaration and shared suggestion and first suffix on a save. An additional native save without a shared expression takes the name of its function in the native operation. Reuse a direct reference when neither storage nor separate evaluation is required. */
 /** [lld]

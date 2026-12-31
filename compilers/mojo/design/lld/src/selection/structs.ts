@@ -1,3 +1,4 @@
+import type { Spelling } from "./spelling.js";
 /** [lld] Retain declared type names as the prefix and combine generated type components in upper camel case before checking collisions. */
 /** [lld] Read the declaring home and type stem from shared names. Reserve authored names in that module. Declare each structural alias at its chosen home and reexport secondary spellings. Use the common module for a type with no source home. A read companion and all uses refer to the same selected definition. */
 import type { PairIndex } from "@base/identity/pair-index";
@@ -49,7 +50,12 @@ function preferredName(program: Program, codes: TypeNames, type: TypeId): string
     design();
 }
 
+/** [lld] Reserve source-ready field names before transformed names in each closed struct. Store the selected member name under the original type and field key. Native fields remain fixed. */
 export class OutputStructs {
+    field(type: TypeId, name: string): string {
+        design();
+    }
+    readonly spelling: Spelling;
     private armPositions: PairIndex;
     private armWords: List<string>;
     readonly pending: PendingGroups;
