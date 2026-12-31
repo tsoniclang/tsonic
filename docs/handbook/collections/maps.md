@@ -4,6 +4,23 @@ description: "A map associates a key with a value. Use one to look up a price by
 spec: ["VALUES.md", "OWNERSHIP.md", "RESOURCES.md"]
 ---
 
+## Use a named key
+
+A map keeps the exact type of each key. With a [named month](../generics/where.md#name-a-checked-scalar), construct a `Month` for insertion and lookup. Both operations use the same number representation.
+
+```ts {file="months.ts" call="price()" gives="90"}
+import { where } from "lang:comptime";
+
+function isMonth(n: uint8): boolean { return n >= 1 && n <= 12; }
+type Month = uint8 & where<isMonth, _>;
+
+export function price(): int32 {
+    let prices = new Map<Month, int32>();
+    prices.set(Month(1), 90);
+    return prices[Month(1)];
+}
+```
+
 ## Add and find an entry
 
 The first type in `Map<string, int32>` is the key. The second is the value. Write both types when you create an empty map. Calling `set` a second time with the same key replaces the previous price. The count is the number of different keys.

@@ -227,7 +227,7 @@ export class HeaderTasks {
                 return false;
             }
         }
-        return this.collect(bindings, reports) && (this.inputs.count() !== 0 || this.validate(bindings, reports));
+        return this.collect(bindings, reports) && (this.needsEvaluation() || this.validate(bindings, reports));
     }
 
     // The header of a text of `code`, whose names stand for these types and whose signature is the closed function type. It can
@@ -587,6 +587,10 @@ export class HeaderTasks {
     }
     refuseAnswer(this: mut<HeaderTasks>, node: NodeId): void {
         this.rows.refuseAnswer(node);
+    }
+
+    needsEvaluation(): boolean {
+        return this.inputs.count() !== 0 || this.table.calculations.checks.count() !== 0;
     }
 
     taskCount(): uint32 {
