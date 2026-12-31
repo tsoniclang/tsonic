@@ -1,4 +1,6 @@
 /** [lld]
+ * Retain each successful written generic union application with the exact
+ * completed arguments. An omitted alias supplies no name. Do not infer source arguments from a closed union.
  * Require every pattern position even if a parameter has a default. Defer omitted ordinary arguments to completion.
  * In a value position reject an interface requiring static dispatch with SIG05.
  * Data and work: Constructor arguments, built-in and declared type applications from a resolved head

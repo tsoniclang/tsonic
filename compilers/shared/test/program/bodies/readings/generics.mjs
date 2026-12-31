@@ -147,6 +147,7 @@ export function writtenDefinitions(api) {
     cleanupDefinitions(api);
     releaseClasses(api);
     forwardedRule(api);
+    retainedInputs(api);
     boundDefinitions(api);
     unionDefinitions(api);
     frameDefinitions(api);
@@ -271,10 +272,10 @@ function frameDefinitions(api) {
             item: int32;
             constructor(n: int32) { this.item = n; }
         }
-        type Frame<K,V> = Plain | Active<K,V> | Waiting<K,V>;
+        type Frame<K,V> = Plain | Active<V,K> | Waiting<V,K>;
         function readFrame<K,V>(frame: Frame<K,V>): int32 {
             if (is<Plain>(frame)) { return frame.start; }
-            if (is<Active<K,V>>(frame)) { return frame.item; }
+            if (is<Active<V,K>>(frame)) { return frame.item; }
             return frame.item;
         }
         function keep<K,V>(frame: Active<K,V>, flag: boolean): Active<K,V> | null {
@@ -290,7 +291,7 @@ function frameDefinitions(api) {
             const first = new Active<int32,int32>(3);
             const last = new Waiting<boolean,string>(5);
             const second = new Active<boolean,string>(7);
-            const a = readFrame<int32,int32>(first) + readFrame<boolean,string>(last);
+            const a = readFrame<int32,int32>(first) + readFrame<string,boolean>(last);
             const b = present<int32,int32>(keep<int32,int32>(first,false)) + present<boolean,string>(keep<boolean,string>(second,true));
             return forward<int32>(1,a) + forward<boolean>(true,b) + forward<string>("text",2);
         }
@@ -303,6 +304,15 @@ function frameDefinitions(api) {
         .map(({ number, device }) => api.readingBody(selected, number, device));
     for (const name of ["readFrame", "present", "keep", "score", "forward"]) {
         const calls = rows.filter(row => row.definition.name === name);
+        if (name === "readFrame") {
+            for (const row of calls) {
+                const args = api.frameArguments(assembly, selected, row.number);
+                assert.deepEqual(
+                    args,
+                    row.definition.actuals.map(t => t.position),
+                );
+            }
+        }
         assert.equal(calls.length, name === "score" || name === "forward" ? 3 : 2, name);
         assert.equal(new Set(calls.map(row => groups[1 + row.number])).size, 1, name);
     }
@@ -539,4 +549,76 @@ function forwardedRule(api) {
         assert.equal(pair.length, 2);
         assert.equal(groups[pair[0].number + 1], groups[pair[1].number + 1], name);
     }
+}
+
+// One implementation stores a borrow in a field. Its sibling's callers
+// must also preserve their lenders, even across another direct call.
+function retainedInputs(api) {
+    const source = `
+        class Log { value: int32; constructor() { this.value = 0; } }
+        class Holder {
+            saved: mut<Log, log>;
+            constructor(log: mut<Log>) { this.saved = log; }
+        }
+        interface Rule { touch(log: mut<Log>): void; }
+        class Local implements Rule { touch(log: mut<Log>): void { log.value = 1; } }
+        class Kept implements Rule { touch(log: mut<Log>): void { const h = new Holder(log); } }
+        function visit<R extends Rule>(r: R, log: mut<Log>): void { r.touch(log); }
+        function one(log: mut<Log>): void { visit(new Local(), log); }
+        function two(log: mut<Log>): void { visit(new Kept(), log); }
+        function pass<T>(log: mut<Log>): mut<Log, log> { return log; }
+        export function run(a: mut<Log>, b: mut<Log>, c: mut<Log>, d: mut<Log>, spare: mut<Log>): void {
+            one(a);
+            two(b);
+            let x: mut<Log> = pass<int32>(c);
+            x.value = 2;
+            const y = new Holder(pass<boolean>(d));
+            spare.value = 3;
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    const called = name => rows.filter(b => b.definition.name === name);
+    const exact = api.exactRoutines(assembly, selected);
+    const needs = (body, joined = true) => api.familyRequirements(assembly, selected, body.number, joined);
+    for (const name of ["touch", "visit", "pass"]) {
+        const pair = called(name);
+        assert.equal(pair.length, 2, name);
+        if (name !== "touch") {
+            assert.equal(groups[pair[0].number + 1], groups[pair[1].number + 1], name);
+            assert.notEqual(exact[pair[0].number + 1], exact[pair[1].number + 1], name);
+        }
+        for (const body of pair) {
+            assert.deepEqual(needs(body).slice(-2), [true, false], name);
+            if (name === "pass") {
+                assert.deepEqual(needs(body).slice(0, 2), [true, false]);
+            }
+        }
+        const raw = pair.map(b => api.textBinding(b, b.signature.parameters.at(-1).position).storage.storedLoan);
+        assert.deepEqual(
+            pair.map(body => needs(body, false).at(-2)),
+            raw,
+            name,
+        );
+        assert.deepEqual(raw.sort(), [false, true], name);
+    }
+    for (const name of ["one", "two"]) {
+        assert.deepEqual(needs(called(name)[0]).slice(2), [true, false], name);
+    }
+    assert.deepEqual(needs(called("run")[0]).slice(2), [
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+    ]);
 }

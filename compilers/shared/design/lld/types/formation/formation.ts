@@ -43,7 +43,10 @@ import {
 import { Scalar } from "../domains/value.js";
 import { QuotedArguments } from "./quotations.js";
 
+import { UnionAliases } from "./union-aliases.js";
+
 export class Types {
+    unionAliases: UnionAliases;
     bounds: TypeBounds;
     layouts: OriginLayouts;
     quoted: QuotedArguments;

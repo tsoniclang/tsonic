@@ -62,7 +62,7 @@ import { allBindings } from "./projection.tsonic.js";
 // Compare binder identity, including equal actuals supplied at distinct positions.
 export function originalTypes(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, true);
     const id = new Id<InstanceKey>(number);
     const body = selected.body(number, new Host());
     let result = createList<uint32>();
@@ -155,6 +155,69 @@ function representatives(program: Program, groups: Representatives): List<uint32
     return move(result);
 }
 
+function namedParameter(actual: string | null, expected: string): boolean {
+    return actual !== null && actual === expected;
+}
+
+export function frameArguments(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const definitions = new Definitions(assembly.program, selected, true);
+    const body = selected.body(number, new Host());
+    const ref = rowAt(body.signature.parameters, 0);
+    const closed = body.binding(ref).type;
+    const family = definitions.unionBindings(closed);
+    if (
+        family === null ||
+        !namedParameter(family.name, "Frame") ||
+        rowCount(family.parameters) !== 2 ||
+        !namedParameter(rowAt(family.parameters, 0).name, "K") ||
+        !namedParameter(rowAt(family.parameters, 1).name, "V")
+    ) {
+        throw new Error("Missing declared Frame parameters");
+    }
+    const source = definitions.binding(new Id<InstanceKey>(number), ref);
+    if (source === null || rowAt(family.parameters, 0).type.same(rowAt(family.parameters, 1).type)) {
+        throw new Error("Lost independent Frame variables");
+    }
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const actual = family.argument(closed, i);
+        const open = family.argument(source, i);
+        if (actual === null || open === null || !assembly.program.types.open(open)) {
+            throw new Error("Missing Frame substitution");
+        }
+        appendRow(result, actual.position);
+    }
+    return move(result);
+}
+
+export function exactRoutines(assembly: Assembly, selected: Selection): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected, false);
+    const groups = definitions.refine(zeros(program.types.count()), zeros(program.instances()));
+    return representatives(program, groups);
+}
+
+export function familyRequirements(
+    assembly: Assembly,
+    selected: Selection,
+    number: uint32,
+    joined: boolean,
+): List<boolean> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected, joined);
+    const body = selected.body(number, new Host());
+    let result = createList<boolean>();
+    const returned = body.signature.result;
+    appendRow<boolean>(result, definitions.groups.storedLoan(returned));
+    appendRow<boolean>(result, definitions.groups.interfaceLoan(returned));
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const slot = body.binding(rowAt(body.signature.parameters, i));
+        appendRow<boolean>(result, definitions.groups.storedLoan(slot.storage));
+        appendRow<boolean>(result, definitions.groups.interfaceLoan(slot.storage));
+    }
+    return move(result);
+}
+
 export function releaseClasses(
     assembly: Assembly,
     selected: Selection,
@@ -162,7 +225,7 @@ export function releaseClasses(
     distinct: uint32 | null,
 ): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, true);
     let planned = zeros(program.types.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
@@ -191,7 +254,7 @@ export function writtenDefinitions(
     routine: uint32 | null,
 ): List<uint32> {
     const program: borrow<Program> = assembly.program;
-    const definitions = new Definitions(program, selected);
+    const definitions = new Definitions(program, selected, true);
     if (layout === null && routine === null) {
         return representatives(program, definitions.groups);
     }

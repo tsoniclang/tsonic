@@ -3,18 +3,19 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
 import { type InstanceId, InstanceKey, RequirementKey } from "../../core/storage/key.js";
-import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type borrow, type mut, type origins, type owned, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Demand } from "../rows/demand.js";
 import type { TemplateTypes } from "../../core/bodies/body.js";
 import type { Program } from "../rows/program.js";
-import { Host } from "./control/bodies.js";
+import { Host, Result, type Storage } from "./control/bodies.js";
+import { familyLoans } from "./family-loans.js";
 import type { Selection } from "./control/select.js";
-import { arm, unions } from "./unions.js";
+import { arm, SharedUnion } from "./unions.js";
 import { releasePaths } from "./releasing.js";
-import { Comparison } from "./comparison.js";
+import { Comparison, DefinitionScope } from "./comparison.js";
 
 // Unselected rows and rows without a correspondence represent themselves.
 // Positions are visited in increasing order, so the first member is stable.
@@ -135,9 +136,30 @@ class Representatives {
     private readonly types: Uint32Vector;
     private readonly bodies: Uint32Vector;
 
-    constructor(types: owned<Uint32Vector>, bodies: owned<Uint32Vector>) {
+    private readonly raised: PairIndex;
+
+    constructor(types: owned<Uint32Vector>, bodies: owned<Uint32Vector>, raised: owned<PairIndex>) {
+        this.raised = move(raised);
         this.types = move(types);
         this.bodies = move(bodies);
+    }
+
+    private additional(node: uint32 | null, bit: uint32): boolean {
+        return node !== null && this.raised.lookup(node, bit) !== null;
+    }
+
+    storedLoan(place: Storage | Result): boolean {
+        if (is<Result>(place)) {
+            return place.storedLoan || this.additional(place.loanNode, 0);
+        }
+        return place.storedLoan || this.additional(place.loanNode, 0);
+    }
+
+    interfaceLoan(place: Storage | Result): boolean {
+        if (is<Result>(place)) {
+            return place.interfaceLoan || this.additional(place.loanNode, 1);
+        }
+        return place.interfaceLoan || this.additional(place.loanNode, 1);
     }
 
     routine(id: InstanceId): InstanceId {
@@ -149,20 +171,15 @@ class Representatives {
     }
 }
 
-function solve(
-    program: Program,
-    selected: Selection,
-    sources: Uint32Vector,
-    types: owned<Partition>,
-    bodies: owned<Partition>,
-): Representatives {
+function solve(scope: DefinitionScope, types: owned<Partition>, bodies: owned<Partition>): Representatives {
     while (true) {
-        const compare = new Comparison(program, selected, types.groups, bodies.groups, sources);
+        const compare = new Comparison(scope, types.groups, bodies.groups);
         let pass = new Refinement();
         const fields = pass.split(types, compare, true);
         const calls = pass.split(bodies, compare, false);
         if (!pass.changed) {
-            return new Representatives(move(fields), move(calls));
+            const raised = scope.joinLoans ? familyLoans(scope.program, scope.selected, calls) : new PairIndex();
+            return new Representatives(move(fields), move(calls), move(raised));
         }
         types.groups = move(fields);
         bodies.groups = move(calls);
@@ -170,43 +187,33 @@ function solve(
 }
 
 export class Definitions {
-    private readonly program: borrow<Program, program>;
-    private readonly selected: borrow<Selection, selected>;
-    private readonly sources: Uint32Vector;
+    private readonly scope: origins<DefinitionScope, program | selected>;
     readonly groups: Representatives;
 
-    constructor(program: Program, selected: Selection) {
-        this.program = program;
-        this.selected = selected;
-        const sources = unions(program, selected);
-        this.groups = solve(
-            program,
-            selected,
-            sources,
-            layouts(program, selected, sources),
-            candidates(program, selected),
-        );
-        this.sources = move(sources);
+    constructor(program: Program, selected: Selection, joinLoans: boolean) {
+        const scope = new DefinitionScope(program, selected, joinLoans);
+        this.groups = solve(scope, layouts(program, selected, scope.sources), candidates(program, selected));
+        this.scope = move(scope);
     }
 
     result(id: InstanceId): TypeId | null {
-        const open: borrow<TemplateTypes | null> = this.program.instance(id).code.body.rows.template;
+        const open: borrow<TemplateTypes | null> = this.scope.program.instance(id).code.body.rows.template;
         return open === null ? null : open.result;
     }
 
     binding(id: InstanceId, ref: BindingRef): TypeId | null {
-        return this.selected.body(id.position, new Host()).binding(ref).declared;
+        return this.scope.selected.body(id.position, new Host()).binding(ref).declared;
     }
 
     expression(id: InstanceId, ref: ExpressionRef): TypeId | null {
-        this.selected.body(id.position, new Host()).expression(ref);
-        const open: borrow<TemplateTypes | null> = this.program.instance(id).code.body.rows.template;
+        this.scope.selected.body(id.position, new Host()).expression(ref);
+        const open: borrow<TemplateTypes | null> = this.scope.program.instance(id).code.body.rows.template;
         return open === null ? null : open.expressions.at(ref.position);
     }
 
     private target(id: InstanceId, ref: ExpressionRef): InstanceKey | RequirementKey | null {
-        this.selected.body(id.position, new Host()).expression(ref);
-        const open: borrow<TemplateTypes | null> = this.program.instance(id).code.body.rows.template;
+        this.scope.selected.body(id.position, new Host()).expression(ref);
+        const open: borrow<TemplateTypes | null> = this.scope.program.instance(id).code.body.rows.template;
         return open === null ? null : rowAt(open.calls, ref.position);
     }
 
@@ -221,20 +228,28 @@ export class Definitions {
     }
 
     union(type: TypeId): TypeId | null {
-        const source = this.sources.at(type.position);
+        const source = this.scope.sources.at(type.position);
         return source === 0 ? null : new Id<TypeRow>(source - 1);
     }
 
+    unionBindings(type: TypeId): origins<SharedUnion | null, this> {
+        const source = this.union(type);
+        return source === null ? null : new SharedUnion(this.scope.program, source);
+    }
+
     arm(union: TypeId, member: TypeId): TypeId | null {
-        return arm(this.program.types, union, member);
+        return arm(this.scope.program.types, union, member);
     }
 
     releasePaths(planned: Uint32Vector): Uint32Vector {
-        return releasePaths(this.program, this.selected.facts, this.sources, planned);
+        return releasePaths(this.scope.program, this.scope.selected.facts, this.scope.sources, planned);
     }
 
     refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
-        if (layoutKeys.count() !== this.program.types.count() || routineKeys.count() !== this.program.instances()) {
+        if (
+            layoutKeys.count() !== this.scope.program.types.count() ||
+            routineKeys.count() !== this.scope.program.instances()
+        ) {
             throw new Error("Expected one refinement key per type and routine");
         }
         let types = new Partition(layoutKeys.count());
@@ -247,6 +262,6 @@ export class Definitions {
         for (let i: uint32 = 0; i < routineKeys.count(); i += 1) {
             bodies.include(calls, i, this.groups.routine(new Id<InstanceKey>(i)).position, routineKeys.at(i));
         }
-        return solve(this.program, this.selected, this.sources, move(types), move(bodies));
+        return solve(this.scope, move(types), move(bodies));
     }
 }

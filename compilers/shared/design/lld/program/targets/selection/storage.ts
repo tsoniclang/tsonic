@@ -19,7 +19,7 @@
 import { design } from "../../../design.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
 import type { LoanFlow, LoanScope } from "../../loans/flow.js";
 import type { Dispatch } from "./dispatch.js";
@@ -68,7 +68,9 @@ export class LoanNeeds implements ImplicitlyCopyable {
     readonly stored: boolean;
     readonly interfaceLoan: boolean;
 
-    constructor(bits: uint32) {
+    /** [lld] Identity in the selected loan graph, only for joining written families. */
+    readonly node: uint32;
+    constructor(bits: uint32, node: uint32) {
         design();
     }
 }
@@ -209,4 +211,22 @@ export class StorageUses {
  */
 export function storage(program: Program, selected: StorageScope): StorageUses {
     design();
+}
+
+/** [lld]
+ * Connect corresponding loan nodes named by the written partition. Store
+ * only nodes with a correspondence. Spread both requirements between peers
+ * and carry any new mark towards the origins on the selected graph. Stop
+ * at outside. Keep the two bits independent and report only new marks.
+ */
+export class LoanPeers {
+    constructor() {
+        design();
+    }
+    join(this: mut<LoanPeers>, a: uint32 | null, b: uint32 | null): void {
+        design();
+    }
+    close(storage: StorageUses, loans: LoanFlow): PairIndex {
+        design();
+    }
 }

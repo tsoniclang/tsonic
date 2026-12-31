@@ -118,7 +118,9 @@ export class LoanNeeds implements ImplicitlyCopyable {
     readonly stored: boolean;
     readonly interfaceLoan: boolean;
 
-    constructor(bits: uint32) {
+    readonly node: uint32;
+    constructor(bits: uint32, node: uint32) {
+        this.node = node;
         this.stored = (bits & storesLoan) !== 0;
         this.interfaceLoan = (bits & lendsToInterface) !== 0;
     }
@@ -164,7 +166,7 @@ export class StorageUses {
     }
 
     loans(node: uint32): LoanNeeds {
-        return new LoanNeeds(this.locations.at(node));
+        return new LoanNeeds(this.locations.at(node), node);
     }
 
     requiresBacking(node: uint32): boolean {
@@ -858,4 +860,80 @@ export function storage(program: Program, selected: StorageScope): StorageUses {
         locations.replace(i, backing | referents.needs(i));
     }
     return new StorageUses(move(parents), move(marks), move(inputs), move(locations));
+}
+
+// The selected graph can be much larger than the set of shared loans.
+// Give only these nodes an adjacency list. Keep their original numbers
+// for walking incoming edges without copying the selected graph.
+export class LoanPeers {
+    private positions: PairIndex;
+    private peers: Graph;
+
+    constructor() {
+        this.positions = new PairIndex();
+        this.peers = new Graph(0);
+    }
+
+    private position(this: mut<LoanPeers>, node: uint32): uint32 {
+        const index = this.positions.count();
+        const prior = this.positions.insert(node, 0, index);
+        if (prior !== null) {
+            return prior;
+        }
+        this.peers.addNode();
+        return index;
+    }
+
+    join(this: mut<LoanPeers>, a: uint32 | null, b: uint32 | null): void {
+        if (a === null || b === null || a === b) {
+            return;
+        }
+        const x = this.position(a);
+        const y = this.position(b);
+        this.peers.connect(x, y);
+        this.peers.connect(y, x);
+    }
+
+    private raise(storage: StorageUses, loans: LoanFlow, changes: mut<PairIndex>, node: uint32, bit: uint32): void {
+        if (node === loans.nodes.outside) {
+            return;
+        }
+        const prior = storage.loans(node);
+        if (bit === 0 ? !prior.stored : !prior.interfaceLoan) {
+            changes.insert(node, bit, 1);
+        }
+    }
+
+    private spread(storage: StorageUses, loans: LoanFlow, changes: mut<PairIndex>, index: uint32, bit: uint32): void {
+        for (let e = this.peers.first(index); e !== 0; e = this.peers.next(e)) {
+            this.raise(storage, loans, changes, this.positions.leftAt(this.peers.target(e)), bit);
+        }
+    }
+
+    close(storage: StorageUses, loans: LoanFlow): PairIndex {
+        let changes = new PairIndex();
+        for (let i: uint32 = 0; i < this.positions.count(); i += 1) {
+            const prior = storage.loans(this.positions.leftAt(i));
+            if (prior.stored) {
+                this.spread(storage, loans, changes, i, 0);
+            }
+            if (prior.interfaceLoan) {
+                this.spread(storage, loans, changes, i, 1);
+            }
+        }
+        // PairIndex preserves insertion order. An insertion queues a new bit
+        // exactly once even if a loan and a requirement both lead back to it.
+        for (let i: uint32 = 0; i < changes.count(); i += 1) {
+            const node = changes.leftAt(i);
+            const bit = changes.rightAt(i);
+            const index = this.positions.lookup(node, 0);
+            if (index !== null) {
+                this.spread(storage, loans, changes, index, bit);
+            }
+            for (let e = loans.firstTo(node); e !== 0; e = loans.nextTo(e)) {
+                this.raise(storage, loans, changes, loans.edge(e - 1).from, bit);
+            }
+        }
+        return move(changes);
+    }
 }

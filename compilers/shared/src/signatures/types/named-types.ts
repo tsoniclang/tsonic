@@ -2,18 +2,19 @@ import { IdList } from "../../base/identity/list.js";
 import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { wordPayload } from "../inputs/atomic.js";
-import { definitionName } from "../../names/declarations/declaration.js";
+import { definitionName, omittedAlias } from "../../names/declarations/declaration.js";
 import { Entry, Inferred, TypeParameter, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { boundCount, defaultOf, requiredCount, writtenCount } from "../../names/bindings/arguments.js";
 import { typeParameterCount, typeParameters } from "../../names/bindings/inputs.js";
-import { BoundEntry, type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
+import { BoundEntry, UnionUse, type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type DeclaredType, type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import {
     kindChar,
     kindNominal,
+    kindUnion,
     Kind,
     libraryKind,
     scalarDomain,
@@ -563,6 +564,18 @@ export class NamedTypes {
             return null;
         }
         const bound = this.substitutions.bind(types, source.owner, this.items, reports, site);
-        return bound === null ? null : this.substitutions.project(types, bound, template, reports, site);
+        const result = bound === null ? null : this.substitutions.project(types, bound, template, reports, site);
+        if (
+            result !== null &&
+            this.items.count() !== 0 &&
+            types.kind(result).same(kindUnion) &&
+            types.kind(template).same(kindUnion) &&
+            is<TypeAlias>(syntax.production(source.site)) &&
+            !omittedAlias(syntax, source.site)
+        ) {
+            const args = types.list(this.items);
+            types.unionAliases.record(result, new UnionUse(source.owner, template, args));
+        }
+        return result;
     }
 }
