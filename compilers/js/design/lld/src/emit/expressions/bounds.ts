@@ -8,6 +8,11 @@ import type { BindingRef } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
+/** [lld] A scalar index read whose native home is a simple name. No acquiring, converting, observing, measuring or successful check may run extra work. The check can read the same name at the selected position. */
+export function localIndex(frame: Frame, source: Source, event: Event, input: Use): boolean {
+    design();
+}
+
 /** [lld] Read the prepared index and length. Only for an emitted check, bind MeasuredLength from the already evaluated collection at its supplied point. Honor inclusive, Proven, AlwaysCheck and TestOnly. Use Event.site and protect only the fault at Event.failed, after both operands and length handoff. Account for an elided check by its supplied policy. */
 export function checkBound(
     frame: mut<Frame>,

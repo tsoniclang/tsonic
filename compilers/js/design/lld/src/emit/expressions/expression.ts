@@ -57,7 +57,7 @@ export function writeRead(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Read the value of the base and select the part without lending the entire base. Evaluate an element selector once and perform its supplied bounds check. Let a value read or a read loan without a replaceable location consume the selector directly only for a quiet event with no emitted check, including a supplied proof or an omitted test-only check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
+/** [lld] Read the value of the base and select the part without lending the entire base. Evaluate an element selector once and perform its supplied bounds check. Let a value read or a read loan without a replaceable location consume the selector directly only for a quiet event with no emitted check, including a supplied proof or an omitted test-only check. For a copied element or a selection consumed immediately by an enclosing projection or direct store, with a simple local index, bind the saved selector to its native name through the check instead of copying it. Do not mark this name as fixed after the check. Carry fixed and shared field addresses into observation. Load the referent when another projection uses an address-valued field as its base. A terminal Deref of an address-valued field yields its stored pair instead. */
 export function writeProjection(frame: mut<Frame>, source: Source, use: Use, node: Projection<Use>): Stored {
     design();
 }
@@ -137,7 +137,7 @@ export function writeCoalesce(
 }
 
 /** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent acquisition, observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. Adapt each initializer to its destination element or field type. In staged construction initialize the selected receiver with establish first, including a pending home and return that home's value. A save may name the very same receiver. Install each spread source in the group binding once through declare, reusing an identical save, then visit its fields in order. */
-/** [lld] A fixed unpacked non-half array with its exact extent and silent consecutive installers uses the dense literal path, as for a plain list. */
+/** [lld] An empty dense list is independent of the copy of its element. A fixed unpacked non-half array with its exact extent and silent consecutive installers uses the dense literal path, as for a plain list. */
 export function writeConstruct(frame: mut<Frame>, source: Source, use: Use, node: Construct<Use>): Stored {
     design();
 }

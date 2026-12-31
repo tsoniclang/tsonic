@@ -119,7 +119,7 @@ export class Tree {
         design();
     }
 
-    /** [lld] Whether each statement is a marked check or a constant that only reads. */
+    /** [lld] Whether each statement is a marked check or a constant that cannot write, including checked scalar operations. This is a property of success and does not permit moving the arithmetic itself. */
     checksOnly(statements: IdList<Statement>): boolean {
         design();
     }

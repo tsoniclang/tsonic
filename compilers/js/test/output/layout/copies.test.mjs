@@ -49,8 +49,9 @@ test("a union copy stops with an internal error on the excluded arm and copies t
     );
     const text = client.requestCopy(request);
     assert.equal(typeof text, "string", JSON.stringify(text));
-    const at = await store({ files: [{ path: "module.mjs", text }], runtime: ["fault.mjs"] });
-    const { copied } = await import(at("module.mjs"));
+    const path = "project/main.mjs";
+    const at = await store({ files: [{ path, text }], runtime: ["fault.mjs"] });
+    const { copied } = await import(at(path));
     const bad = { tag: client.inputTag(request, 1), value: { items: [1] } };
     assert.throws(() => copied(bad), { message: "Internal error: this member of a union has no copy" });
     const good = { tag: client.inputTag(request, 2), value: { x: 1 } };

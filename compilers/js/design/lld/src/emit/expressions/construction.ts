@@ -1,3 +1,4 @@
+import type { List } from "@platform/list";
 import { design } from "../../../design.js";
 import { AppendRange, type Construct, type Initializer } from "@core/bodies/expressions";
 import { type mut } from "@platform/core";
@@ -28,6 +29,11 @@ export function appendRange(
     part: AppendRange<Use>,
     value: Stored,
 ): void {
+    design();
+}
+
+/** [lld] Reordering already evaluated values into layout order requires no extra saves if every field is a plain scalar combination without a key. */
+export function independent(frame: Frame, values: List<Stored>): boolean {
     design();
 }
 
