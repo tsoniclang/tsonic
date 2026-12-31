@@ -15,6 +15,8 @@ with opaque keys per type and per instance, indexed by program id. Different key
 A split propagates to callers and enclosing layouts. Equal keys never join different groups. The writer
 owns the result. The original groups, program, closed arguments and application sites remain intact.
 Use the original slot, expression, call, result and field types to identify binders at each occurrence.
+A variable in an original type identifies its declaring scope and parameter position. Read both. A
+question left by inference is not a declared parameter and supplies no such correspondence.
 
 Use this interface for JavaScript, C#, Rust and Mojo. Program owns closed
 meaning and all possible routes. Selection owns the reachable subset and

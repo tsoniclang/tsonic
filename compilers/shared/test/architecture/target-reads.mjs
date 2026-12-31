@@ -154,7 +154,7 @@ allow("platform/words", `hashPair`);
 
 allow(
     "types/rows/type-rows",
-    "Type TypeId TypeRow TypeRange Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
+    "Type TypeId TypeRow TypeRange Variable Primitive ClassType InterfaceType Signature RecordType UnionType LibraryType StaticValue PassingMode readPassing mutablePassing ownedPassing sameTypeId",
 );
 allow("types/builtins/open-numbers", "OpenNumber");
 allow("names/declarations/core", "CoreMarker");

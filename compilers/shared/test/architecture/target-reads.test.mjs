@@ -26,6 +26,15 @@ test("writers can split a definition family without reading its proof rows", () 
         import { Definitions, type Representatives } from "@program/targets/definitions";
         import type { Program } from "@program/rows/program";
         import type { Selection } from "@program/targets/control/select";
+        import { Variable } from "@types/rows/type-rows";
+        import { is } from "@platform/core";
+        function binder(program: Program, defs: Definitions, id, ref) {
+            const type = defs.binding(id, ref);
+            if (type === null) return null;
+            const shape = program.types.at(type).shape;
+            if (is<Variable>(shape) && !shape.asked) return [shape.declaration.position, shape.position];
+            return null;
+        }
         function group(program: Program, selected: Selection, layouts, routines, id) {
             const definitions = new Definitions(program, selected);
             const split: Representatives = definitions.refine(layouts, routines);
@@ -33,6 +42,10 @@ test("writers can split a definition family without reading its proof rows", () 
         }
     `);
     assert.throws(() => check('import { Comparison } from "@program/targets/comparison";'));
+    assert.throws(
+        () => check('import { Variable } from "@types/rows/type-rows"; const v = new Variable(d, 0, false);'),
+        /cannot construct Variable/,
+    );
 });
 
 test("writers can style the local spelling of an imported declaration", () => {

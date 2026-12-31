@@ -564,9 +564,13 @@ export function declarationReads(compile, client) {
             assert.equal(locals.length, name === "taken" ? 1 : 2, name);
             for (const d of locals) {
                 const binding = api.bindingAt(body.sample, d.binding);
-                if (name === "escape" && binding.name === "saved") continue;
+                if (name === "escape" && binding.name === "saved") {
+                    continue;
+                }
                 assert.equal(binding.lendInitial, name === "loop" || name === "failed", name + " " + binding.name);
-                if (binding.lendInitial) assert.equal(api.variantAccess(d.initial.access), "CopyValue", name);
+                if (binding.lendInitial) {
+                    assert.equal(api.variantAccess(d.initial.access), "CopyValue", name);
+                }
             }
             if (name === "loop" || name === "failed") {
                 const call = body.named("call").find(x => x.value.inputs[0]?.mode.access.label === "Value");
