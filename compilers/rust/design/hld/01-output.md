@@ -131,6 +131,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         emission.ts             One output using a single selection and its published program.
         exposure.ts             Public type aliases for selected entry signatures.
         manifest.ts             The data of manifest.json.
+        references.ts           Imported names by consuming file and selected declaration.
         start.ts                StartModule for main.rs or lib.rs.
       selection/
         arguments.ts            Native class arguments, release plans and bounds at the use.
@@ -440,8 +441,8 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
   - A local of the author whose first value is replaced before any read has `#[allow(unused_assignments)]` on its declaration, because the language asks for that value. The writer sees it from the order of its own text: the whole store stands under the same branches as the declaration, and the name has no read before it.
   - A name of the author that nothing reads has `#[allow(unused_variables)]` on its declaration, also in a pattern that names several parts and on the item of a loop.
   - Any other unused value or unread write of the author keeps Rust's warning. The test of a program accepts it only by its record in RustFile.authored, as a case does.
-  - Preserve authored names across the crate. Set only the three Rust style lints non_snake_case, non_camel_case_types and non_upper_case_globals once in the crate header. Do not repeat them on members or bindings.
-  - A module constant is written only when a selected body reads it by its name.
+  - With styleNames disabled, keep the author’s casing. Set the three Rust spelling lints non_snake_case, non_camel_case_types and non_upper_case_globals once in the crate header. Do not repeat them on members or bindings.
+  - A named module constant lives in its declaring module. Allocate its spelling in the same value namespace as free functions. Its definition, all references, import aliases and startup record share this spelling. Write it only when a selected body reads it by name. Anonymous promoted literals retain distinct addresses independently of named constants.
   - A constructor ends at the first part that never arrives. The parts after it have no statement. Never declare a field whose installation is unreachable. A separate bitwise field has no storage if no path reads it or reaches assembly. Preserve every effect of its initializer in order, including failure.
   - A route through a finalizer that never completes has no continuation, so it selects no label.
   - A binding is mutable when it is written twice in one round, or written in a deeper loop than its declaration. An arm moved out of an owned union does not change the union. Only an optional place that gives up its contents does.
@@ -516,6 +517,20 @@ An unmeasured row is open.
 
 ## 6. Names
 
+Use Plan.styleNames for the command and RustOptions.styleNames for native
+callers. Both default to true. Before escaping Rust identifiers and resolving
+collisions, use the shared word formatter. Rust modules, functions, methods,
+locals, fields and parameters use snake case. Types, traits and variants use
+upper camel case. Named constants and statics use upper snake case. Import
+aliases take the role of the referenced declaration. A false setting retains
+the written spelling subject to legality and collision resolution.
+Keep the author's spelling in data, reflection, fixed external names and messages.
+For names that meet after formatting, prefer the one already in the target
+style. Private declarations take a distinguishing word. Report two distinct
+public source declarations competing for the same public spelling in one scope.
+A consumer’s import name comes from Program.importName on the selected origin
+or closed type, without changing that declaration's name elsewhere.
+
 A single component spelling serves inline modules, exports, the manifest and
 client references. Replace prohibited characters with underscores and protect
 a leading digit. Strip the package scope marker. Never write decimal code points.
@@ -530,7 +545,7 @@ In printer/statement.ts keep the active failure, the last failed end and the fin
 
 [Section 9](#9-files-of-a-build) defines the public names and the private names of generated files. A caller uses `library::weigh` for the selected function `weigh` and `library::types::Row` for its public record type `Row`. For an ordinary record with a field `grams`, the caller can use `Row::new(41)` and read `*row.get_grams()`. A class with an invariant comes from an exported function. Its fields remain private. Internal numbers remain identity keys only.
 
-Use the Rust 1.98.1 edition 2024 [keywords](https://doc.rust-lang.org/reference/keywords.html) and [raw identifiers](https://doc.rust-lang.org/reference/identifiers.html) as fixed selection data. Ordinary identifiers, including weak keywords outside their contextual use, retain their spelling. Strict and reserved words take the raw prefix. Rust forbids that prefix for self, Self, super, crate and the placeholder underscore. Prefix these with an underscore instead. Reserve the authored alternatives in the same namespace first, so self beside _self becomes _self_2, or the next free spelling. Retain the source directory structure. File components use the module spelling without raw identifier notation or private embedding prefixes. Apply the decision at the Rust declaration and carry that spelling to every reference. Never run a compiler probe when writing a program. Exercise all positions with the pinned compiler in the repository tests.
+Use the Rust 1.98.1 edition 2024 [keywords](https://doc.rust-lang.org/reference/keywords.html) and [raw identifiers](https://doc.rust-lang.org/reference/identifiers.html) as fixed selection data. Ordinary legal identifiers retain the chosen spelling. Strict and reserved words take the raw prefix. Rust forbids that prefix for self, Self, super, crate and the placeholder underscore. Prefix these with an underscore instead. Reserve the authored alternatives in the same namespace first, so self beside _self becomes _self_2, or the next free spelling. Retain the source directory structure. File components use the module spelling without raw identifier notation or private embedding prefixes. Apply the decision at the Rust declaration and carry that spelling to every reference. Never run a compiler probe when writing a program. Exercise all positions with the pinned compiler in the repository tests.
 
 Use the shared source names and origins for every selected item. Reserve authored names in their Rust namespace before assigning generated ones. Preserve case and lexical shadowing when safe. Use the short spelling alone. If several closed applications meet, distinguish them by their argument names before applying the collision rule. In a routine, one generated counter is counter, two are counter_1 and counter_2. Beside an authored count, the next is count_2. Skip reserved and occupied spellings. Use the same path for a declaration, a call, an adapter and a re-export. Reserve the prelude constructors and Clone where the generated calls require them.
 

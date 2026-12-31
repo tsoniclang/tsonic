@@ -107,7 +107,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         selection,
         structs,
         rootNames(aliases, structs, links),
-        options.modulePrefix,
+        options,
     );
     const names = itemNames(program, output, modules);
     const context = new EntryContext(options.test, move(names));

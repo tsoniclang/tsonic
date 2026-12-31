@@ -29,6 +29,11 @@ export function closureName(id: ClosureId): string {
     design();
 }
 
+/** [lld] Apply shared word formatting for Rust types and enum variants before namespace allocation. */
+export function typeWord(source: string, styleNames: boolean): string {
+    design();
+}
+
 /** [lld] Rust 1.98.1, edition 2024. Prefix the five forms which cannot be raw identifiers. Use underscores for unsupported characters and protect generated names. */
 export function publicWord(text: string): string {
     design();

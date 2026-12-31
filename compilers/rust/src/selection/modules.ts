@@ -9,6 +9,7 @@ import type { Selection } from "@program/targets/control/select";
 import type { ModuleId } from "@source/project";
 import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import type { Link } from "./links.js";
+import type { RustOptions } from "./options.js";
 import type { OutputStructs } from "./structs.js";
 import { RustNames, moduleWord } from "./names.js";
 import { concat } from "../platform/format.js";
@@ -181,6 +182,7 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 }
 
 export class OutputModules {
+    readonly styleNames: boolean;
     scopes: TextIndex;
     files: List<OutputModule>;
     private positions: Uint32Vector;
@@ -190,8 +192,10 @@ export class OutputModules {
         selection: Selection,
         structs: OutputStructs,
         roots: owned<RustNames>,
-        prefix: string,
+        options: RustOptions,
     ) {
+        const prefix = options.modulePrefix;
+        this.styleNames = options.styleNames;
         this.files = createList<OutputModule>();
         this.scopes = new TextIndex(0xffff_fff0);
         this.positions = zeros(program.modules());

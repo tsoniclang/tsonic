@@ -1,3 +1,4 @@
+import { pascalCase } from "@base/text/name-style";
 import { numberedName } from "@base/text/digits";
 import { rustUnstable, combiningOrder, pairOffsets, pairTails } from "./identifiers.js";
 import { has, numberAt, rowOf } from "@base/text/scalar-rows";
@@ -86,6 +87,10 @@ function stable(text: string): boolean {
         offset += unitWidth(c);
     }
     return true;
+}
+
+export function typeWord(source: string, styleNames: boolean): string {
+    return styleNames ? pascalCase(source) : source;
 }
 
 // Rust Reference, edition 2024. A raw prefix cannot turn a path
