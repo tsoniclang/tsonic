@@ -39,7 +39,7 @@ list for each `SelectedBody.form`.
 | --- | --- |
 | `Ordinary` or `ConstructorBody` | None for control. A synchronous function returning a job transfers that job. A capture or escaping location can separately need managed backing. |
 | `Task` with `canSuspend` false | No suspended activation. Return a ready owned outcome, preserving a failure before the first wait. |
-| Other `Task` | A native async continuation and its one close owner. Use `Execution<T,Policy>.Attach` with a native `Task<T>` and `Job<T,Policy>` when a separately held job is required. |
+| Other `Task` | A native async continuation and its one close owner. A local async function needs an execution owner only when a child or request needs a gate. An explicit activation already supplies the owner. |
 | `SequenceBody` or `AsyncSequence` | Always retain the lazy request position, including unopened ownership. Select the CLR iterator or gated producer by §§7–8. A producer with no pending asynchronous wait can still owe an unopened close or an offer. |
 
 Only the following items need storage across a real pause. Use the
@@ -114,6 +114,13 @@ an already completed result synchronously. Waiting for such a child
 requires no gate or registration. For a pending child the owner gate preserves the
 `cancellable` opportunity to close. Use the normal awaiter for both
 paths. Keep the original error site.
+A job owns one observation of the CLR task. If the body completes
+without parking, keep the completed task, owner thread and release policy
+directly. Both early faults and successes follow this rule. The first
+pending wait creates the caller's execution, shared by all its subsequent
+waits. Keep explicit activations where fields or native registrations
+require them. A root may need a flow to drive publication or background
+delivery. A direct await or discard of a completed result requires none.
 There is no propagation of ready calls across bodies.
 
 For `f(xs[next()], await step())` a copied value is the value before the

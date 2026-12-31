@@ -298,9 +298,20 @@ The native input modes already exclude every suspended byref. Keep
 the selected storage on the binding. A second list of fields would
 repeat that decision. Both sequence forms keep the request mode and
 read the single unopened close block from `Routine.unopened`.
-The surrounding function creates the runtime Execution and attaches the
-returned CLR task. The local function shares that Execution as caller.
-An explicit activation instead passes itself. A Job hands the child to
+A nonsuspending method builds Job directly from its completed CLR task
+or stored Fault. The local async form captures a value Start, initialized
+with the release policy. Pass it by reference to Job.Wait. Obtain its
+Owner only for a pending child or a cursor gate. Attach the CLR task
+after invoking the local function. A Start without an owner must receive
+a completed task. An explicit activation instead passes itself.
+
+A Job holds either that completed task with owner thread and release
+policy or the sole execution which owns the outcome. Check the thread
+before consuming either. Retire a retained execution before transfer,
+clear the source once and preserve the existing discard rule on both
+paths. Retaining a completed task never schedules it. Materialize a flow
+for background or publication roots when the root needs it.
+A Job hands the child to
 Wait exactly once. The value awaiter samples child readiness once at
 construction. A ready child needs no gate. A pending child keeps one
 gate across copies of the awaiter to register, resume or close this

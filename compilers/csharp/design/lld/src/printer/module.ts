@@ -26,12 +26,12 @@ function checkSites(parts: mut<Part[]>, tree: Tree): void {
     design();
 }
 
-/** [lld] Emit a capture environment as an internal nested partial struct of M0 so methods on receiver structs can construct it. */
+/** [lld] Emit a capture environment as an internal nested partial struct of M0 so methods on receiver structs can construct it. For ReadyTask return a Job with the completed CLR task, including a stored Fault and the result release policy. */
 export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean): Part[] {
     design();
 }
 
-/** [lld] Write a local async function when the runtime execution suffices and no reference will cross a wait. */
+/** [lld] Write a local async function when no explicit activation is required. Capture the result policy in the value Start and attach the returned CLR task after the body starts. Do not allocate the execution at entry. */
 function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     design();
 }
