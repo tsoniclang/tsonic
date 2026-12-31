@@ -86,7 +86,10 @@ async function forNode(write, output) {
 }
 
 // The module of the package in whose place a file of `platform` stands.
-const replaced = new Map([["bytes", "backend/libraries/bytes"]]);
+const replaced = new Map([
+    ["bytes", "backend/libraries/bytes"],
+    ["tool", "backend/libraries/tool"],
+]);
 
 // Replace the host declarations with the Tsonic implementation for Mojo.
 export async function onMojo(sources) {
@@ -97,7 +100,7 @@ export async function onMojo(sources) {
     for (const file of (await readdir(join(root, "host"), { recursive: true })).map(slashed)) {
         const [name, ending] = posix.basename(file).split(/\.(.*)/s),
             path = replaced.get(name) ?? "frontend/platform/" + name;
-        if (ending !== "ts" || shared.has(path + ".ts")) {
+        if (ending !== "ts" || shared.has(path + ".ts") || (name === "tool" && !sources.has(path + ".ts"))) {
             continue;
         }
         if (path !== "frontend/platform/bitcast" && !sources.has(path + ".ts")) {
