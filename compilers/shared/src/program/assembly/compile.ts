@@ -60,6 +60,7 @@ import { AliasName, Assembly, Program, ProgramRows } from "../rows/program.js";
 import { publishClassForms } from "../types/declarations.js";
 import { Rounds } from "./rounds.js";
 import { prepareKernels } from "./kernels.js";
+import { publishComments } from "../applications/comments.js";
 import { lines, sites } from "../applications/sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
@@ -411,6 +412,7 @@ export function compile(
     }
     const offsets = bindings.syntax().offsets();
     const locations = sites(bindings.syntax(), offsets, ready.places, rows.modules);
+    publishComments(bindings.syntax(), locations, rows.comments);
     const attributes = checkedAttributes(bindings, rows, requests.late, reports);
     if (attributes === null || !checkPacking(bindings, tasks, attributes, reports)) {
         return null;
