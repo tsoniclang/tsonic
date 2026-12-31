@@ -12,7 +12,7 @@ import { type Link } from "../../selection/links.js";
 import type { Tree } from "../../tree/tree.js";
 import { Forms } from "../types/typing.js";
 
-/** [lld] Bind one selected provider. Keep native iterator conversion at the declared result, using the same cursor for every request and close. */
+/** [lld] Bind one selected provider. Preserve the closed ArrowForm of a boxed job or worker through printing. Keep native iterator conversion at the declared result, using the same cursor for every request and close. */
 export function foreign(
     tree: mut<Tree>,
     forms: Forms,

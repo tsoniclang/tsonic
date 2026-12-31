@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Expressions and functions.
+ * Bind a job mutably only for a direct call through an exclusive receiver.
+ * Mixed environments hand off their independent closure by value. A boxed
+ * job and a worker use the same receiver and failure facts.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
