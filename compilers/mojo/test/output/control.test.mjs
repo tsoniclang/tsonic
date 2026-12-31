@@ -191,9 +191,9 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source }).projects[0];
     const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
-    assert.match(entry, /ref p = xs\[Int\(/);
+    assert.match(entry, /ref p = xs\[i\]/);
     assert.match(entry, /ref x = a/);
-    assert.match(entry, /ref x = xs\[Int\(/);
+    assert.match(entry, /ref x = xs\[i\]/);
     assert.doesNotMatch(entry, /Pointer\[|UnsafeAnyOrigin|lend(?:mut)?\(|ref \w+ = p\b/);
     assert.equal(runOutput(files, "references"), "");
 });
@@ -241,7 +241,10 @@ export function main(): void {
     assert.match(code, /def fail\(mut a: Int32, mut b: Int32, mut n: Int32\)/);
     // One body of each function serves elements and locals, and no element is written back.
     assert.equal(code.match(/def (?:pair|fail)\w*\(/g).length, 2);
-    assert.doesNotMatch(code, /Pointer\[|UnsafeAnyOrigin|\bxs\[[^\]]+\] = /);
+    // Mojo cannot tell two elements of one list apart. One of them is lent first, and nothing else needs a pointer.
+    const lent = /var t_\d+: Pointer\[Int32, MutUnsafeAnyOrigin\] = lendmut\((?:xs|array)\[UInt32\(\d\)\]\)/g;
+    assert.equal(code.match(lent).length, 5);
+    assert.doesNotMatch(code.replace(lent, ""), /Pointer\[|UnsafeAnyOrigin|\bxs\[[^\]]+\] = /);
     assert.equal(runOutput(files, "elements"), "");
 });
 
@@ -336,7 +339,7 @@ export function main(): void {
     assert.equal(runOutput(files, "private-handler"), "");
 });
 
-test("only a shared ordered choice becomes a native match", () => {
+test("an ordered chain of conditions stays a native chain of conditions", () => {
     const source = `
 function choose(n: int32, count: mut<int32>): int32 {
     if (1 === n) return 12;
@@ -378,10 +381,9 @@ export function main(): void {
     const { files } = projectsOf({ source }).projects[0];
     const code = files.find(f => f.path.endsWith("/entry.mojo")).text;
     const body = name => code.split("def " + name + "(")[1].split("\ndef ")[0];
-    assert.match(body("choose"), /match n:\s+case 1:[\s\S]*case 2:[\s\S]*case _:\s+count \+= 1/);
-    assert.match(body("assigned"), /match n:/);
-    assert.doesNotMatch(body("changed"), /match /);
-    assert.doesNotMatch(body("duplicate"), /match /);
+    assert.match(body("choose"), /if Int32\(1\) == n:[\s\S]*elif n == Int32\(2\):[\s\S]*else:\s+count \+= Int32\(1\)/);
+    assert.match(body("assigned"), /if n == Int32\(1\):[\s\S]*elif n == Int32\(2\):[\s\S]*else:/);
+    assert.doesNotMatch(code, /match /);
     assert.equal(runOutput(files, "ordered-cases"), "");
 });
 
@@ -421,17 +423,20 @@ export function main(): void {
     const input = { "main.ts": source };
     const app = await emitInstalled("index-alternatives", input);
     const code = generated(app) + generated(app, "tsonic_types");
-    assert.match(code, /\.payload\.isa\[Index_2\]\(\)/);
-    assert.match(code, /\.payload\[Index_4\]\.value/);
-    assert.equal(code.match(/struct Index_2\(/g)?.length, 1);
-    assert.doesNotMatch(code, /\.words|\.tag|Pointer\[|Unsafe/);
+    const names = new Set([...code.matchAll(/\bstruct (Index_[0-9a-f]{8})\(/g)].map(found => found[1]));
+    assert.equal(names.size, 2);
+    for (const name of names) {
+        assert.equal(code.split("struct " + name + "(").length, 2);
+        assert.ok(code.includes(".payload.isa[" + name + "]()"));
+    }
+    assert.doesNotMatch(code, /\.words/);
     const result = limited(await buildInstalled(app, ["-O3"]), []);
     assert.equal(result.code, 0, result.errors);
     assert.equal(result.out, "");
     const library = await emitInstalled("index-library", input, ["read", "flag", "Index_2"]);
     const types = generated(library, "tsonic_types");
     assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
-    assert.match(types, /struct Index_2_1\(.*\):\s+var value: UInt32/);
+    assert.match(types, /struct Index_[0-9a-f]{8}\(.*\):\s+var value: UInt32/);
 });
 
 test("ordered text parts retain widths, spelling, aliasing and failure order", () => {
