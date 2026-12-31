@@ -273,7 +273,7 @@ function update(symbols: Symbols, row: Routine, slot: uint32, name: string, inde
         integer &&
         (sign === "+" || sign === "-") &&
         is<Literal>(other) &&
-        other.type.keyword === kind &&
+        other.type.keyword === keyword &&
         other.bits.word2 === 0 &&
         other.bits.word3 === 1
     ) {
