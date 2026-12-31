@@ -776,7 +776,9 @@ test("source modules keep stable paths and call order without line directives", 
     assert.match(main[1], /internal static class main_2\b/);
     assert.match(worker[1], /internal static class worker\b/);
     assert.match(main[1], /worker\.first\(\);/);
-    for (const [, code] of before) assert.doesNotMatch(code, /^\s*#line\b/m);
+    for (const [, code] of before) {
+        assert.doesNotMatch(code, /^\s*#line\b/m);
+    }
     const calls = [...worker[1].matchAll(/^\s*(?:worker\.)?(second|third)\(\);/gm)];
     assert.deepEqual(
         calls.map(call => call[1]),
