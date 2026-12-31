@@ -637,6 +637,13 @@ checkTargetFiles(root, [
             "Two offsets per capture including the full match. Validate each participating boundary in the adapter.",
         tests: "test/contracts/common/patterns.ts and test/contracts/library-classes/pattern/use.ts",
     },
+    {
+        path: "common/src/text/scan.csharp.ts",
+        decision: "Claude and Ada, 31 December 2026, 447f20a152. Use a borrowed suffix for forward one-unit search.",
+        measurements:
+            "Generated to handwritten ratios on Linux x64 fell from 30.7947 to 15.9511 for cuts and from 495.8163 to 1.9585 for largeCut.",
+        tests: "test/contracts/language/text/positions/successive-forward-searches.ts and compilers/csharp/test/command/native.test.mjs",
+    },
     ...["csharp", "js", "mojo", "rust"].map(target => ({
         path: `common/src/text/units.${target}.ts`,
         decision:
