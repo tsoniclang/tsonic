@@ -76,14 +76,14 @@ ${async ? "async " : ""}function work(second: ${async ? "owned<boolean>" : "bool
     }
     return new Other(98);
 }
-export ${async ? "async " : ""}function run(second: boolean): ${async ? "Task<int32[]>" : "int32[]"} {
-    try { const result = ${async ? "await " : ""}work(second); note(88); }
+export ${async ? "async " : ""}function run(way: int32): ${async ? "Task<int32[]>" : "int32[]"} {
+    try { const result = ${async ? "await " : ""}work(way !== 0); note(88); }
     catch (error) { note(99); }
     return notes();
 }`,
             calls: [
-                { call: "run", with: [false], gives: [3, 1, 99] },
-                { call: "run", with: [true], gives: [3, 2, 99] },
+                { call: "run", with: [0], gives: [3, 1, 99] },
+                { call: "run", with: [1], gives: [3, 2, 99] },
             ],
         };
     }
@@ -122,13 +122,13 @@ function* items(take: owned<boolean>): Sequence<int32> {
         if (is<Item | Extra>(b) && take) { a = move(b); }
     }
 }
-export function run(take: boolean): int32[] {
-    for (const n of items(take)) { note(n); }
+export function run(way: int32): int32[] {
+    for (const n of items(way !== 0)) { note(n); }
     return notes();
 }`,
         calls: [
-            { call: "run", with: [false], gives: [2, 1] },
-            { call: "run", with: [true], gives: [1, 2] },
+            { call: "run", with: [0], gives: [2, 1] },
+            { call: "run", with: [1], gives: [1, 2] },
         ],
     };
 
@@ -160,15 +160,17 @@ ${async ? "async " : ""}function work(finishItem: ${async ? "owned<boolean>" : "
         step(failFirst);
     } finally {}
 }
-export ${async ? "async " : ""}function run(finishItem: ${async ? "owned<boolean>" : "boolean"}, failFirst: ${async ? "owned<boolean>" : "boolean"}): ${async ? "Task<int32[]>" : "int32[]"} {
+export ${async ? "async " : ""}function run(way: int32): ${async ? "Task<int32[]>" : "int32[]"} {
+    const finishItem = (way & 2) !== 0;
+    const failFirst = (way & 1) !== 0;
     try { ${call} } catch (error) { if (error.message === "close") note(99); }
     return notes();
 }`,
             calls: [
-                { call: "run", with: [false, false], gives: [3, 2, 99] },
-                { call: "run", with: [false, true], gives: [3, 2, 99] },
-                { call: "run", with: [true, false], gives: [1, 3, 99] },
-                { call: "run", with: [true, true], gives: [1, 3, 99] },
+                { call: "run", with: [0], gives: [3, 2, 99] },
+                { call: "run", with: [1], gives: [3, 2, 99] },
+                { call: "run", with: [2], gives: [1, 3, 99] },
+                { call: "run", with: [3], gives: [1, 3, 99] },
             ],
         };
     }
