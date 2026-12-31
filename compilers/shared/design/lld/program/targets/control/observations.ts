@@ -215,7 +215,7 @@ export class Observations {
      * saved operand. Preserve support, whole backing and activation.
      * For an interface delivery the referent of the child's selected place can be the newly
      * filled home even when the delivery changes its view. Preserve the actual root there.
-     * Publish sourceUnchanged for a CopyValue or final MoveValue delivered by one
+     * Publish sourceUnchanged for a CopyValue delivered by one
      * temporary read loan to a synchronous call. Require localInput,
      * no later retention, and stableRead up to and including the handoff.
      * Consult Homes.delayed at the original acquisition. Suppress the proof

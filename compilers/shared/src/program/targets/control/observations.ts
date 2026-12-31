@@ -901,7 +901,7 @@ export class Observations {
                     }
                 }
                 const storage = this.saved(ref, use, home);
-                stable = is<StableInput>(storage) && is<CopyValue | MoveValue>(action) ? storage : null;
+                stable = is<StableInput>(storage) && is<CopyValue>(action) ? storage : null;
                 save = is<StableInput>(storage) ? null : storage;
             }
         }

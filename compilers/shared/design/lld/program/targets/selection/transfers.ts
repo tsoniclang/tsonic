@@ -53,9 +53,11 @@ export class DelayedReads {
  * extent of dependent loans, captures, selectors, backing and saved places.
  * A plain end imposes no read. A read supplied by a stable loan keeps its
  * source through handoff. For a call reading a temporary loan of a copy,
- * charge every supporting slot of the original read at the recorded handoff.
- * The value itself keeps its chosen acquisition. Never take an owner out
- * from under the grant, including an intervening effective transfer.
+ * require its original place at the recorded handoff even without a
+ * supporting grant. Include every supporting slot and extend each lent
+ * declaration chain to the same point. This rules out a move of the copy
+ * itself and an intervening transfer of an overlapping owner. A disjoint
+ * field can still transfer independently.
  * Compute once for the body and use the same decisions for access and homes.
  * Preserve a proven declaration loan. Its reads may lend or copy, never move.
  */

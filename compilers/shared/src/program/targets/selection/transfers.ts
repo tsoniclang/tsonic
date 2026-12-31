@@ -297,16 +297,10 @@ class Requirements {
                 if (lent !== null) {
                     const needed = points.supporting(new Id<Use>(i));
                     for (let j: uint32 = 0; j < needed.count(); j += 1) {
-                        // A declaration may itself read an earlier lent value.
-                        let source = lent.at(needed.at(j).position);
-                        while (source !== 0) {
-                            const place = new Id<Place>(source - 1);
-                            this.place(code, place, node);
-                            for (let k: uint32 = 0; k < use.until.count; k += 1) {
-                                this.place(code, place, graph.starts + code.at(use.until, k).position);
-                            }
-                            const root = code.body.place(place).root;
-                            source = is<Id<Slot>>(root) ? lent.at(root.position) : 0;
+                        const slot = needed.at(j);
+                        this.declaration(code, lent, slot, node);
+                        for (let k: uint32 = 0; k < use.until.count; k += 1) {
+                            this.declaration(code, lent, slot, graph.starts + code.at(use.until, k).position);
                         }
                     }
                 }
@@ -330,20 +324,26 @@ class Requirements {
             const delayed: uint32 = handoffs === null ? 0 : handoffs.at(id.position);
             const op = code.body.row(id).operation;
             if (is<Copy>(op) && (through !== 0 || delayed !== 0)) {
-                if (through !== 0) {
-                    this.place(code, op.place, through - 1);
-                }
                 const end = (delayed !== 0 ? delayed : through) - 1;
+                // A direct read of owned storage has no supporting grant.
+                // Its exact path must still survive every later argument.
+                this.place(code, op.place, end);
                 const uses = code.uses(id);
                 for (let i: uint32 = 0; i < uses.count; i += 1) {
                     const key = code.at(uses, i);
                     const read = code.use(key);
-                    if (read.support.count === 0 || !read.action.same(useRead)) {
+                    if (!read.action.same(useRead) || (read.support.count === 0 && lent === null)) {
                         continue;
                     }
                     const needed = points.supporting(key);
                     for (let j: uint32 = 0; j < needed.count(); j += 1) {
-                        this.add(needed.at(j), end, null, false);
+                        const slot = needed.at(j);
+                        if (read.support.count !== 0) {
+                            this.add(slot, end, null, false);
+                        }
+                        if (lent !== null) {
+                            this.declaration(code, lent, slot, end);
+                        }
                     }
                 }
             }
@@ -358,6 +358,17 @@ class Requirements {
                     this.add(code.at(saved.indices, j), id.position, null, false);
                 }
             }
+        }
+    }
+
+    // A declaration may itself read an earlier lent value.
+    private declaration(this: mut<Requirements>, code: Verified, lent: Uint32Vector, slot: SlotId, node: uint32): void {
+        let source = lent.at(slot.position);
+        while (source !== 0) {
+            const place = new Id<Place>(source - 1);
+            this.place(code, place, node);
+            const root = code.body.place(place).root;
+            source = is<Id<Slot>>(root) ? lent.at(root.position) : 0;
         }
     }
 

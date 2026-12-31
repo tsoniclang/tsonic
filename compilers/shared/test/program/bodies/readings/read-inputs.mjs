@@ -43,11 +43,11 @@ function stableSources(api) {
             .flatMap(row => row.kind.value.inputs);
         const stable = argumentsOfCalls.filter(input => input.sourceUnchanged);
         if (name === "read") {
-            // Only the last use transfers the field outright. No read needs a copy.
+            // Both reads keep the same field available through the second call.
             const reads = argumentsOfCalls.slice(-3);
             assert.deepEqual(
                 reads.map(input => api.variantAccess(input.access)),
-                ["CopyValue", "CopyValue", "MoveValue"],
+                ["CopyValue", "CopyValue", "CopyValue"],
             );
             assert.deepEqual(
                 reads.map(input => input.sourceUnchanged),
@@ -65,7 +65,7 @@ function stableSources(api) {
             assert.equal(stable.length, 0, name);
         }
         for (const input of stable) {
-            assert.ok(["CopyValue", "MoveValue"].includes(api.variantAccess(input.access)), name);
+            assert.equal(api.variantAccess(input.access), "CopyValue", name);
             assert.equal(input.save, null, name);
         }
     }
@@ -98,13 +98,69 @@ function lastRead(api) {
         );
         assert.deepEqual(
             args.map(arg => api.variantAccess(arg.access)),
-            ["CopyValue", "MoveValue"],
+            ["CopyValue", "CopyValue"],
+            text,
+        );
+        assert.deepEqual(args[0].handoff, args[1].handoff, text);
+        assert.ok(
+            body.rows.expressions[args[0].expression.position].site.start <
+                body.rows.expressions[args[1].expression.position].site.start,
             text,
         );
         for (const input of args) {
             if (input.sourceUnchanged) {
                 assert.equal(input.save, null, text);
+                assert.ok(input.place && input.support.length > 0, text);
+                assert.deepEqual(input.observe.node.value, input.expression, text);
             }
+        }
+    }
+}
+
+function delayedOwners(api) {
+    const header = `
+        type Item = { name: string, other: string };
+        function see(s: string): boolean { return s === "one"; }
+        function consume(i: owned<Item>): boolean { return i.other === "two"; }
+        function consumeText(s: owned<string>): boolean { return s === "two"; }
+        function read(s: string, ok: boolean): boolean { return ok && s === "one"; }
+    `;
+    for (const [label, declaration, value, later, access] of [
+        ["direct", "", "original.name", "consume(original)", "CopyValue"],
+        ["saved", "const saved = original.name;", "saved", "consume(original)", "CopyValue"],
+        ["chain", "const saved = original.name; const again = saved;", "again", "consume(original)", "CopyValue"],
+        ["disjoint", "", "original.name", "consumeText(original.other)", "MoveValue"],
+        ["solo", "", "original.name", null, null],
+        ["owned", "", null, "consume(original)", "MoveValue"],
+    ]) {
+        const result = value === null ? later : later === null ? `see(${value})` : `read(${value}, ${later})`;
+        const source =
+            header + `export function run(original: owned<Item>): boolean { ${declaration} return ${result}; }`;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const calls = body.rows.expressions.filter(e => api.variantExpression(e.kind) === "Call");
+        assert.equal(calls.length, value !== null && later !== null ? 2 : 1, label);
+        const args = n => calls.find(e => e.kind.value.inputs.length === n).kind.value.inputs;
+        if (declaration) {
+            for (const name of value === "again" ? ["saved", "again"] : ["saved"]) {
+                assert.equal(body.bindings.find(b => b.name === name).lendInitial, true, label);
+            }
+        }
+        if (value !== null) {
+            const [first, second] = args(later === null ? 1 : 2);
+            assert.equal(api.variantAccess(first.access), "CopyValue", label);
+            assert.equal(first.sourceUnchanged, true, label);
+            assert.equal(first.save, null, label);
+            assert.ok(first.place && first.support.length > 0, label);
+            assert.deepEqual(first.observe.node.value, first.expression, label);
+            if (second) {
+                assert.deepEqual(first.handoff, second.handoff, label);
+            }
+        }
+        if (later !== null) {
+            const [input] = args(1);
+            assert.equal(api.variantAccess(input.access), access, label);
+            assert.equal(input.sourceUnchanged, false, label);
         }
     }
 }
@@ -215,6 +271,7 @@ function projectedReads(api) {
 
 export function readInputs(api) {
     projectedReads(api);
+    delayedOwners(api);
     argumentNames(api);
     arrayReads(api);
     stableSources(api);
