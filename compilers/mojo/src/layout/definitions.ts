@@ -1,11 +1,11 @@
-import { onlyArm } from "./union.js";
+import { absence, onlyArm } from "./union.js";
 import { plainType } from "./shape.js";
 import { kindStaticValue, kindNominal, kindList } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { is, move, type mut, type origins, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, ConstructorBody } from "@program/targets/control/bodies";
@@ -34,23 +34,42 @@ function routineCounts(groups: Representatives, count: uint32): Uint32Vector {
     return move(sizes);
 }
 
-// A path in the index represents the sequence of native requirements so far.
-// Zero starts a sequence. An unsupported representation gets its own key.
-function step(index: mut<PairIndex>, previous: uint32, part: uint32): uint32 {
-    const next = index.count() + 1;
-    return index.insert(previous, part, next) ?? next;
-}
+// Refine matching positions by both the native bound and the shared release path.
+class Paths {
+    private index: PairIndex;
+    private readonly releases: Uint32Vector;
 
-function argument(program: Program, layout: Layout, type: TypeId): uint32 {
-    if (
-        layout.reads(type) ||
-        layout.changes(type) ||
-        program.types.at(type).open ||
-        program.types.kind(type).same(kindStaticValue)
-    ) {
-        return 0;
+    constructor(program: Program, layout: Layout, source: Definitions) {
+        let planned = zeros(program.types.count());
+        for (let i: uint32 = 0; i < planned.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!program.types.at(type).open && layout.releasing.requiresPlan(type)) {
+                planned.replace(i, 1);
+            }
+        }
+        this.releases = source.releasePaths(planned);
+        this.index = new PairIndex();
     }
-    return plainType(program, type) ? 1 : program.implicit(type) ? 2 : 3;
+
+    // Zero starts a sequence. An unsupported representation gets its own key.
+    step(this: mut<Paths>, previous: uint32, part: uint32): uint32 {
+        const next = this.index.count() + 1;
+        return this.index.insert(previous, part, next) ?? next;
+    }
+
+    argument(this: mut<Paths>, program: Program, layout: Layout, previous: uint32, type: TypeId): uint32 {
+        if (
+            layout.reads(type) ||
+            layout.changes(type) ||
+            program.types.at(type).open ||
+            program.types.kind(type).same(kindStaticValue)
+        ) {
+            return 0;
+        }
+        const bound = this.step(previous, plainType(program, type) ? 1 : program.implicit(type) ? 2 : 3);
+        const path = this.releases.at(type.position);
+        return this.step(bound, path);
+    }
 }
 
 // A fixed position may coincide with an actual. Only retained open positions vary.
@@ -89,7 +108,7 @@ function nativePath(program: Program, layout: Layout, declared: TypeId | null, t
     return true;
 }
 
-function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type: TypeId): uint32 {
+function layoutKey(program: Program, layout: Layout, paths: mut<Paths>, type: TypeId): uint32 {
     if (
         !ownStruct(program, type) ||
         program.packed(type) !== null ||
@@ -107,26 +126,19 @@ function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type
             return 0;
         }
     }
-    let key = step(index, 0, program.implicit(type) || layout.bits.has(type) ? 1 : 2);
-    key = step(index, key, layout.reads(type) ? 1 : 2);
-    key = step(index, key, layout.changes(type) ? 1 : 2);
+    let key = paths.step(0, program.implicit(type) || layout.bits.has(type) ? 1 : 2);
+    key = paths.step(key, layout.reads(type) ? 1 : 2);
+    key = paths.step(key, layout.changes(type) ? 1 : 2);
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
-        const part = argument(program, layout, program.types.argument(type, i));
-        if (part === 0) {
+        key = paths.argument(program, layout, key, program.types.argument(type, i));
+        if (key === 0) {
             return 0;
         }
-        key = step(index, key, part);
     }
     return key;
 }
 
-function routineKey(
-    program: Program,
-    layout: Layout,
-    index: mut<PairIndex>,
-    id: InstanceId,
-    source: Definitions,
-): uint32 {
+function routineKey(program: Program, layout: Layout, paths: mut<Paths>, id: InstanceId, source: Definitions): uint32 {
     const body = layout.selected.body(id.position, new Host());
     const owner = body.definition.owner;
     const count = rowCount(body.definition.actuals);
@@ -152,13 +164,12 @@ function routineKey(
             return 0;
         }
     }
-    let key = step(index, 0, count);
+    let key = paths.step(0, count);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const part = argument(program, layout, rowAt(body.definition.actuals, i));
-        if (part === 0) {
+        key = paths.argument(program, layout, key, rowAt(body.definition.actuals, i));
+        if (key === 0) {
             return 0;
         }
-        key = step(index, key, part);
     }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
@@ -179,13 +190,13 @@ function routineKey(
             ) {
                 return 0;
             }
-            key = step(index, key, 4);
+            key = paths.step(key, 4);
             continue;
         }
         if (!form.same(loanPointer) && !form.same(loanValue)) {
             return 0;
         }
-        key = step(index, key, form.same(loanValue) ? 1 : layout.loans.keeps(row.type) ? 2 : 3);
+        key = paths.step(key, form.same(loanValue) ? 1 : layout.loans.keeps(row.type) ? 2 : 3);
     }
     return key;
 }
@@ -293,7 +304,7 @@ export class Families {
         const calls = routineCounts(source.groups, bodies);
         let layouts = zeros(types);
         let routines = zeros(bodies);
-        let paths = new PairIndex();
+        let paths = new Paths(program, layout, source);
         for (let i: uint32 = 0; i < types; i += 1) {
             const type = new Id<TypeRow>(i);
             if (shapes.at(source.groups.layout(type).position) < 2) {
@@ -333,6 +344,24 @@ export class Families {
         }
         return owner === null ? null : rank(this.layoutsOpen, this.groups.layout(owner).position, position);
     }
+    arm(union: TypeId, member: TypeId): TypeId {
+        const first = this.groups.layout(union);
+        if (first.same(union)) {
+            return member;
+        }
+        const source = this.source.union(union);
+        const key = source === null ? null : this.source.arm(source, member);
+        const arm = key === null ? null : this.source.arm(first, key);
+        if (arm === null) {
+            throw new Error("A shared union requires a unique representative arm");
+        }
+        return arm;
+    }
+
+    tag(program: Program, union: TypeId, member: TypeId): uint32 {
+        return absence(program, member) ? 0 : this.arm(union, member).position + 1;
+    }
+
     member(id: InstanceId, owner: TypeId): boolean {
         const size = this.shapes.at(this.groups.layout(owner).position);
         return size === 1 || this.calls.at(this.groups.routine(id).position) === size;

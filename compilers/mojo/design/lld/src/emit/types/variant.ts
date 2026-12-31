@@ -1,7 +1,8 @@
+/** [lld] Branch on the tag selected for the containing union. A release and a copy must compare the same tag as construction. */
 /** [lld] The statement builder owns the statement it appends. Transfer that statement to the tree. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
-import { type mut } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import { type TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { If } from "../../tree/statement.js";
@@ -9,7 +10,7 @@ import { Type } from "../../tree/type.js";
 import { type ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
-export function armBranch(link: mut<Link>, arm: TypeId, tag: ExpressionId, yes: Block, tail: If | null): If {
+export function armBranch(link: mut<Link>, code: uint32, tag: ExpressionId, yes: Block, tail: If | null): If {
     design();
 }
 

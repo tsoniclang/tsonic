@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
-import { absence, armTag, tagged } from "../../layout/union.js";
+import { absence, tagged } from "../../layout/union.js";
 import { concat } from "../../platform/format.js";
 import { type Expression, Load } from "../../tree/expression.js";
 import { intrinsicPointer } from "../../tree/intrinsic.js";
@@ -29,11 +29,15 @@ export function fieldChoice(link: Link, type: TypeId): boolean {
     return !link.inDevice() && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
 }
 
+function armName(link: Link, union: TypeId, arm: TypeId): string {
+    return link.names.structs.arm(link.names.families.groups.layout(union), link.names.families.arm(union, arm));
+}
+
 export function itemName(link: Link, union: TypeId, arm: TypeId): string {
-    return concat("item_", link.names.structs.arm(union, arm));
+    return concat("item_", armName(link, union, arm));
 }
 export function takeName(link: Link, union: TypeId, arm: TypeId): string {
-    return concat("take_", link.names.structs.arm(union, arm));
+    return concat("take_", armName(link, union, arm));
 }
 
 // The typed pending stack consumes an OwnedPointer. A scheduled step
@@ -86,17 +90,19 @@ export function makeFields(
     item: ExpressionId,
 ): ExpressionId {
     let inputs = new IdList<Expression>();
-    const tag = armTag(link.program, arm);
+    const representative = link.names.families.groups.layout(union);
+    const member = link.names.families.arm(union, arm);
+    const tag = link.names.families.tag(link.program, union, arm);
     inputs.append(integer(link.tree, tag));
-    for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
-        const type = link.program.types.member(union, i);
+    for (let i: uint32 = 0; i < link.program.types.memberCount(representative); i += 1) {
+        const type = link.program.types.member(representative, i);
         if (absence(link.program, type)) {
             continue;
         }
         // A consumed absent owner supplies its None once, to the first empty field.
         if (absence(link.program, arm) && inputs.count() === 1) {
             inputs.append(item);
-        } else if (!arm.same(type)) {
+        } else if (!member.same(type)) {
             inputs.append(link.tree.addExpression(absent));
         } else if (link.tree.form(item).contextual) {
             const width = valueType(link, arm);

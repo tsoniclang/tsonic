@@ -5,7 +5,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { runtimeFailure, runtimeTakeOption } from "../../runtime/catalog.js";
-import { absence, armTag } from "../../layout/union.js";
+import { absence } from "../../layout/union.js";
 import { type Binding, temporary } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
 import { intrinsicNoneType, intrinsicOptional, intrinsicRead, intrinsicUInt32 } from "../../tree/intrinsic.js";
@@ -131,7 +131,7 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
     let body = new IdList<Statement>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
-        const number = armTag(link.program, arm);
+        const number = link.names.families.tag(link.program, type, arm);
         const code = integer(link.tree, number);
         const test = binary(link.tree, operatorEqual, tag, code);
         const owner = take(link.tree, self);
@@ -227,7 +227,7 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, form: Conversi
               : makeFields(link, type, result, arm, value);
         yes.append(link.tree.addStatement(new Return(output)));
         const one = link.tree.block(yes);
-        const number = armTag(link.program, arm);
+        const number = link.names.families.tag(link.program, type, arm);
         const other = integer(link.tree, number);
         const test =
             !read || recordChoice(link, type)

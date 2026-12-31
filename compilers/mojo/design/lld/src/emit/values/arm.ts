@@ -1,3 +1,4 @@
+/** [lld] Use the source union for inspecting a tag and the destination union for constructing one. A raw carrier can only be reused under identical encodings. */
 import { design } from "../../../design.js";
 import { type mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -18,7 +19,7 @@ export function noArm(link: mut<Link>): ExpressionId {
     design();
 }
 
-export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId {
+export function typedNumber(link: mut<Link>, union: TypeId, arm: TypeId): ExpressionId {
     design();
 }
 

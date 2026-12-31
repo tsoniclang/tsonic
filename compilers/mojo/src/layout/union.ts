@@ -36,11 +36,6 @@ export function tagged(program: Program, type: TypeId): boolean {
     return program.types.kind(type).same(kindUnion) && onlyArm(program, type) === null;
 }
 
-// The tag of an arm is the same in every union of the program. Zero is absence.
-export function armTag(program: Program, arm: TypeId): uint32 {
-    return absence(program, arm) ? 0 : arm.position + 1;
-}
-
 // Whether the bits of the union are its whole value: every arm is a scalar or `null`.
 export function scalarUnion(program: Program, type: TypeId): boolean {
     if (!program.types.kind(type).same(kindUnion)) {

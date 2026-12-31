@@ -4,7 +4,7 @@ import { Member, type SharedField } from "@core/bodies/expressions";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt } from "../../layout/class.js";
 import { loanForm } from "../../layout/loan.js";
-import { armTag, onlyArm } from "../../layout/union.js";
+import { onlyArm } from "../../layout/union.js";
 import { Choice } from "../../tree/expression.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { type Frame } from "../frame/frame.js";
@@ -70,7 +70,7 @@ export function holdsArm(link: mut<Link>, base: UnionBase, type: TypeId): Expres
         return testChoice(link, base.type, base.value, type, view);
     }
     const tag = member(link.tree, base.value, "tag");
-    const expected = integer(link.tree, armTag(link.program, type));
+    const expected = integer(link.tree, link.names.families.tag(link.program, base.type, type));
     return binary(link.tree, operatorEqual, tag, expected);
 }
 

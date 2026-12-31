@@ -225,7 +225,8 @@ function arms(step: mut<Step>): IdList<Statement> {
         }
         const tag = member(step.link.tree, union, "tag");
         const yes = step.link.tree.block(one);
-        chain = armBranch(step.link, arm, tag, yes, chain);
+        const code = step.link.names.families.tag(step.link.program, step.type, arm);
+        chain = armBranch(step.link, code, tag, yes, chain);
     }
     if (chain !== null) {
         add(step.link, result, chain);

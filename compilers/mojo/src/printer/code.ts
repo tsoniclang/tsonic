@@ -595,7 +595,8 @@ export class Code {
         }
         if (is<Return>(row)) {
             const value = row.value;
-            return this.simple("return", value === null ? null : this.tree.withTarget(value));
+            const result = value === null ? null : this.tree.withTarget(value);
+            return this.simple("return", result);
         }
         if (is<Raise>(row)) {
             return this.simple("raise", row.value);
@@ -622,9 +623,8 @@ export class Code {
         }
         this.text.out.text(" = ");
         const expected = this.tree.types.at(row.type).name;
-        const givenValue = is<Intrinsic>(expected)
-            ? this.tree.contextual(value, expected.name)
-            : this.tree.withTarget(value);
+        const typed = this.tree.withTarget(value);
+        const givenValue = is<Intrinsic>(expected) ? this.tree.contextual(typed, expected.name) : typed;
         this.expression(givenValue, choiceStrength);
     }
 
@@ -649,7 +649,8 @@ export class Code {
             this.text.out.text(update.operator.text);
         }
         this.text.out.text("= ");
-        this.expression(update === null ? this.tree.withTarget(row.value) : update.right, choiceStrength);
+        const given = update === null ? this.tree.withTarget(row.value) : update.right;
+        this.expression(given, choiceStrength);
     }
 
     private simple(this: mut<Code>, word: string, value: Id<Expression> | null): void {

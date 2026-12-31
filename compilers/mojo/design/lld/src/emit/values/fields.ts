@@ -1,3 +1,4 @@
+/** [lld] Place the representative tag before the matching stored member. Use the same arm correspondence for its name and position. */
 /** [lld]
  * Owns: Closed native sum fields and their read views.
  * Excludes: Selecting source alternatives or rechecking membership tests.

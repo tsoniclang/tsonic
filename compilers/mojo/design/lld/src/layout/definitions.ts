@@ -1,3 +1,4 @@
+/** [lld] Give Definitions.releasePaths the native release classification for each closed actual. Compare the returned class at corresponding argument positions. A native release needs no additional work. A planned release must have one expressible operation and bound for every varying position. */
 /** [lld] Read each selected expression through the body and its declared type through Definitions. Consult the exposed variable and class shapes to match declarations. A writer never reads verified storage rows or template arrays. */
 /** [lld] A reached static requirement needs a corresponding native trait and method, otherwise keep the affected routine separate during refinement. */
 /** [lld] A native class with fixed loan fields can share its type arguments when the members agree on the read and change origins. Match these two requirements separately from the argument capabilities. */
@@ -22,6 +23,14 @@ export class Families {
         design();
     }
     variable(owner: TypeId | null, routine: InstanceId | null, position: uint32): uint32 | null {
+        design();
+    }
+    /** [lld] A singleton layout has its own arm. Otherwise take the checked member to the open witness and from there to the representative, using the shared correspondence in both directions. */
+    arm(union: TypeId, member: TypeId): TypeId {
+        design();
+    }
+    /** [lld] Zero denotes absence. The other tag is one plus the closed arm index in this union's representative. */
+    tag(program: Program, union: TypeId, member: TypeId): uint32 {
         design();
     }
     member(id: InstanceId, owner: TypeId): boolean {

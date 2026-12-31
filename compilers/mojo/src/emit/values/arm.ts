@@ -1,7 +1,7 @@
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { type LoanForm, loanForm, loanPointer, loanMaybe, loanUnion, loanWide } from "../../layout/loan.js";
-import { absence, armTag, dispatched, onlyArm, tagged } from "../../layout/union.js";
+import { absence, dispatched, onlyArm, tagged } from "../../layout/union.js";
 import {
     runtimeLendmaybe,
     runtimeLendmaybebox,
@@ -51,8 +51,8 @@ export function noArm(link: mut<Link>): ExpressionId {
     return invoke0(link.tree, callee);
 }
 
-export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId {
-    return integer(link.tree, armTag(link.program, arm));
+export function typedNumber(link: mut<Link>, union: TypeId, arm: TypeId): ExpressionId {
+    return integer(link.tree, link.names.families.tag(link.program, union, arm));
 }
 
 // The value of an arm out of its union, which is gone afterwards.
@@ -106,7 +106,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
             return inUnion(link, to, parts);
         }
         const type = armType(link, narrow);
-        const tag = typedNumber(link, narrow);
+        const tag = typedNumber(link, from, narrow);
         return applied2(link, runtimeOptionalof, type, parts, tag);
     }
     const only = onlyArm(link.program, from);
@@ -115,7 +115,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
             throw new Error("Expected a tagged union when widening an optional value");
         }
         const type = armType(link, only);
-        const tag = typedNumber(link, only);
+        const tag = typedNumber(link, to, only);
         const parts = applied2(link, runtimeMaybearm, type, value, tag);
         return inUnion(link, to, parts);
     }
@@ -135,7 +135,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         const callee = typeValue(link.tree, union);
         return invoke1(link.tree, callee, inside);
     }
-    const tag = typedNumber(link, from);
+    const tag = typedNumber(link, to, from);
     const parts = applied2(link, runtimeArmof, type, inside, tag);
     return inUnion(link, to, parts);
 }

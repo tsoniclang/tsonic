@@ -1,11 +1,34 @@
 # 2A. Typed alternatives
 
+### Shared definitions
+
+Use the same type parameters on the owner and its read companion, before
+any origins. Choose the first binding that is consistent across all the
+applications in a family.
+
+1. Use the source alias, with its parameter names and order. For example,
+   `Frame<K, V>` has an arm of type `GuardFrame<K, V>`. Its Mojo owner
+   declares `Frame[K, V]` with the required bounds and stores
+   `Optional[GuardFrame[Self.K, Self.V]]` for that arm.
+2. For a union in an open definition, use the parameters that occur in the
+   arms, in declaration order.
+3. If neither binding is consistent, bind each varying payload under the
+   name of its arm, in representative order.
+
+Shared supplies the bindings and arguments of each application. Never
+infer them by comparing closed types. Separate incompatible bounds, origins,
+boxes and release paths. Ambiguous arm correspondence requires separate
+definitions.
+
 ### Names of fields and consuming methods
 
 Allocate a name for each closed arm in the scope of its union. Use the
 type name with its closed arguments and resolve collisions there once.
 The owned struct, its read companion and every projection or cleanup
-use that same entry. The numeric tag still denotes the checked arm.
+use that same entry. Use the [representative tag rule](02-values.md#4-absence-and-unions) for the
+checked arm. Resolve a shared arm through its open declaration and then the
+representative. A conversion that changes the encoding must construct the
+target from the selected payload. Never reinterpret a different set of tags.
 
 ```mojo
 var item_Row: Optional[Row]

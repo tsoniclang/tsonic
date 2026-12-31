@@ -1,6 +1,6 @@
 import { move, type owned } from "@platform/core";
 import { loanForm, loanView, loanWide } from "../../layout/loan.js";
-import { absence, armTag } from "../../layout/union.js";
+import { absence } from "../../layout/union.js";
 import {
     runtimeLoanarm,
     runtimeLoanwide,
@@ -145,23 +145,23 @@ function stored(link: mut<Link>, arm: TypeId, words: ExpressionId): ExpressionId
 }
 
 // Add an arm in front of the remaining alternatives. The printer writes a single if … elif chain.
-export function armBranch(link: mut<Link>, arm: TypeId, tag: ExpressionId, yes: Block, tail: If | null): If {
+export function armBranch(link: mut<Link>, code: uint32, tag: ExpressionId, yes: Block, tail: If | null): If {
     let rest: Block | null = null;
     if (tail !== null) {
         let rows = new IdList<Statement>();
         add(link, rows, tail);
         rest = link.tree.block(rows);
     }
-    const number = integer(link.tree, armTag(link.program, arm));
+    const number = integer(link.tree, code);
     const test = binary(link.tree, operatorEqual, tag, number);
     return new If(test, yes, rest);
 }
 
-function onlyFor(link: mut<Link>, arm: TypeId, tag: ExpressionId, statement: Statement, tail: If | null): If {
+function onlyFor(link: mut<Link>, code: uint32, tag: ExpressionId, statement: Statement, tail: If | null): If {
     let inside = new IdList<Statement>();
     add(link, inside, statement);
     const yes = link.tree.block(inside);
-    return armBranch(link, arm, tag, yes, tail);
+    return armBranch(link, code, tag, yes, tail);
 }
 
 // def lent(self) -> UnionLoan[Read]: the loan of the arm that is there.
@@ -189,7 +189,8 @@ function lending(link: mut<Link>, type: TypeId): Method {
         const inside = loanType(link, arm, false);
         const value = applied2(link, wide ? runtimeWidearm : runtimeArmloan, inside, loan, tag);
         const test = own(link, "tag");
-        chain = onlyFor(link, arm, test, new Return(value), chain);
+        const code = link.names.families.tag(link.program, type, arm);
+        chain = onlyFor(link, code, test, new Return(value), chain);
     }
     if (chain !== null) {
         add(link, statements, chain);
@@ -230,7 +231,8 @@ function copying(link: mut<Link>, type: TypeId, device: boolean): Method {
         const place = stored(link, arm, from);
         const value = method0(link.tree, place, "copy");
         const store = runtimeCall2(link, runtimePutarm, words, value);
-        chain = onlyFor(link, arm, number, new Evaluate(store, true), chain);
+        const code = link.names.families.tag(link.program, type, arm);
+        chain = onlyFor(link, code, number, new Evaluate(store, true), chain);
     }
     if (chain !== null) {
         add(link, statements, chain);
@@ -268,15 +270,16 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
         const inside = loanType(link, arm, false);
         const held = applied(link, wide ? runtimeLoanwide : runtimeLoanarm, inside, loan);
         const pointer = !loanForm(link.program, arm, false).whole;
+        const code = link.names.families.tag(link.program, type, arm);
         if (pointer && link.layout.bitsOnly(arm)) {
             const transfer = runtimeCall2(link, runtimePutbits, words, held);
-            chain = onlyFor(link, arm, number, new Evaluate(transfer, true), chain);
+            chain = onlyFor(link, code, number, new Evaluate(transfer, true), chain);
             continue;
         }
         const place = pointer ? load(link.tree, held, false) : held;
         const value = plainType(link.program, arm) ? place : method0(link.tree, place, "copy");
         const store = runtimeCall2(link, runtimePutarm, words, value);
-        chain = onlyFor(link, arm, number, new Evaluate(store, true), chain);
+        chain = onlyFor(link, code, number, new Evaluate(store, true), chain);
     }
     if (chain !== null) {
         add(link, statements, chain);
@@ -316,7 +319,8 @@ function endingArm(link: mut<Link>, type: TypeId, name: string): Method {
             end = new Evaluate(drop, true);
         }
         const tag = own(link, "tag");
-        chain = onlyFor(link, arm, tag, end, chain);
+        const code = link.names.families.tag(link.program, type, arm);
+        chain = onlyFor(link, code, tag, end, chain);
     }
     if (chain !== null) {
         add(link, statements, chain);

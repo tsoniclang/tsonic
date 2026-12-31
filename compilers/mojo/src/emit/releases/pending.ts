@@ -4,7 +4,7 @@ import { Cleanup } from "@core/storage/layout";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldRun } from "../../layout/class.js";
-import { armTag, tagged } from "../../layout/union.js";
+import { tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeTakeOption } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
@@ -167,7 +167,7 @@ function pendingArm(
     let next = link.tree.block(rest);
     for (let i = link.program.types.memberCount(type); i > 0; i -= 1) {
         const arm = link.program.types.member(type, i - 1);
-        const code = armTag(link.program, arm);
+        const code = link.names.families.tag(link.program, type, arm);
         const number = integer(link.tree, code);
         const test = binary(link.tree, operatorEqual, tag, number);
         const owner = take(link.tree, value);

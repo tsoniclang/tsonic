@@ -7,7 +7,7 @@ import type { KernelLaunch } from "@program/rows/kernels";
 import { type TypeId, ownedPassing, type PassingMode, readPassing } from "@types/rows/type-rows";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import { loanForm } from "../../layout/loan.js";
-import { absence, armTag, onlyArm } from "../../layout/union.js";
+import { absence, onlyArm } from "../../layout/union.js";
 import { runtimeArmof } from "../../runtime/catalog.js";
 import { intrinsicArray, intrinsicOptional } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
@@ -229,7 +229,7 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
         if (absence(link.program, arm)) {
             continue;
         }
-        const number = integer(link.tree, armTag(link.program, arm));
+        const number = integer(link.tree, link.names.families.tag(link.program, type, arm));
         const test =
             tag === null ? testChoice(link, type, value, arm, false) : binary(link.tree, operatorEqual, tag, number);
         const part = selected(link, spot, arm);

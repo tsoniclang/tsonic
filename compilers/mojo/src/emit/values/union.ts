@@ -28,7 +28,7 @@ import type { Reading } from "../frame/source.js";
 import { fieldChoice } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { kindUnion } from "@types/domains/domains";
-import { dispatched, absence, armTag, onlyArm, tagged } from "../../layout/union.js";
+import { dispatched, absence, onlyArm, tagged } from "../../layout/union.js";
 import { loanForm, type LoanForm, loanMaybe, loanUnion, loanValue, loanWide } from "../../layout/loan.js";
 import {
     runtimeArmloan,
@@ -105,9 +105,10 @@ export function test(
     if (count > 1 && !(variant && followed(frame.link.tree, tag))) {
         tag = frame.temporary(tag, variant);
     }
-    let answer = testArm(frame.link, variant ? type : null, tag, first, view);
+    const native = variant ? view : null;
+    let answer = testArm(frame.link, type, tag, first, native);
     for (let i: uint32 = 1; i < count; i += 1) {
-        const next = testArm(frame.link, variant ? type : null, tag, rowAt(node.types, i), view);
+        const next = testArm(frame.link, type, tag, rowAt(node.types, i), native);
         answer = binary(frame.link.tree, operatorOr, answer, next);
     }
     return answer;
@@ -155,17 +156,11 @@ export function presentTest(link: mut<Link>, type: TypeId, value: ExpressionId, 
     return binary(link.tree, operatorNotEqual, tag, zero);
 }
 
-function testArm(
-    link: mut<Link>,
-    variant: TypeId | null,
-    value: ExpressionId,
-    arm: TypeId,
-    view: boolean,
-): ExpressionId {
-    if (variant !== null) {
-        return testChoice(link, variant, value, arm, view);
+function testArm(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId, view: boolean | null): ExpressionId {
+    if (view !== null) {
+        return testChoice(link, union, value, arm, view);
     }
-    const number = integer(link.tree, armTag(link.program, arm));
+    const number = integer(link.tree, link.names.families.tag(link.program, union, arm));
     return binary(link.tree, operatorEqual, value, number);
 }
 
@@ -207,7 +202,7 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
     const wide = wanted.same(loanWide);
     const arm = only ?? from;
     const type = loanType(link, arm, false);
-    const tag = typedNumber(link, arm);
+    const tag = typedNumber(link, to, arm);
     if (only !== null) {
         return applied2(link, wide ? runtimeMaybewide : runtimeMaybeloan, type, value, tag);
     }

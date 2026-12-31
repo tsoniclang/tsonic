@@ -1,5 +1,4 @@
 import { design } from "../../design.js";
-import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { type Kind } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
@@ -21,10 +20,6 @@ export function onlyArm(program: Program, type: TypeId): TypeId | null {
 }
 
 export function tagged(program: Program, type: TypeId): boolean {
-    design();
-}
-
-export function armTag(program: Program, arm: TypeId): uint32 {
     design();
 }
 

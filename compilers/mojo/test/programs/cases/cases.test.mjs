@@ -453,3 +453,84 @@ test("sequence close bypasses enclosing handlers and preserves handlers inside c
     assert.deepEqual(wrong, []);
     assert.equal(ran, 1);
 });
+
+test("generic frame arms keep their identity through lists, loans, moves and widening", async () => {
+    const source = `
+        class Subject { n: int32; constructor() { this.n = 1; } }
+        class State { n: int32; constructor() { this.n = 2; } }
+        class Region { n: int32; constructor() { this.n = 3; } }
+        class Support { n: int32; constructor() { this.n = 4; } }
+        class ScopeFrame { scope: int32; constructor() { this.scope = 5; } }
+        class GuardFrame<K, V> {
+            key: origins<K, key>;
+            state: origins<V, state>;
+            guard: int32;
+            constructor(key: owned<K>, state: owned<V>, guard: int32) {
+                this.key = move(key);
+                this.state = move(state);
+                this.guard = guard;
+            }
+        }
+        class LoopFrame<K, V> {
+            key: origins<K, key>;
+            state: origins<V, state>;
+            loop: int32;
+            constructor(key: owned<K>, state: owned<V>, loop: int32) {
+                this.key = move(key);
+                this.state = move(state);
+                this.loop = loop;
+            }
+        }
+        type Frame<K, V> = ScopeFrame | GuardFrame<K, V> | LoopFrame<K, V>;
+        type Wide<K, V> = Frame<K, V> | int32;
+        function read<K, V>(frame: Frame<K, V>): int32 {
+            if (is<GuardFrame<K, V>>(frame)) return frame.guard;
+            if (is<ScopeFrame>(frame)) return frame.scope * 10;
+            return frame.loop * 100;
+        }
+        function widen<K, V>(frame: owned<Frame<K, V>>): origins<Wide<K, V>, frame> {
+            return move(frame);
+        }
+        function take<K, V>(frame: owned<Wide<K, V>>): int32 {
+            if (is<int32>(frame)) return frame;
+            if (is<LoopFrame<K, V>>(frame)) return frame.loop * 100;
+            if (is<ScopeFrame>(frame)) return frame.scope * 10;
+            return frame.guard;
+        }
+        function exercise<K, V>(guard: owned<GuardFrame<K, V>>, loop: owned<LoopFrame<K, V>>): int32 {
+            let frames: Frame<K, V>[] = [];
+            frames.push(move(guard));
+            frames.push(new ScopeFrame());
+            frames.push(move(loop));
+            let score: int32 = 0;
+            for (const frame of frames) score += read<K, V>(frame);
+            score += take<K, V>(widen<K, V>(frames.remove(0)));
+            score += take<K, V>(widen<K, V>(frames.remove(0)));
+            score += take<K, V>(widen<K, V>(frames.remove(0)));
+            return score + take<K, V>(9);
+        }
+        class Tag<T> {
+            item: origins<T, item>;
+            constructor(item: owned<T>) { this.item = move(item); }
+        }
+        type Pair<T> = Tag<T> | Tag<boolean>;
+        function sameHead<T>(pair: Pair<T>): int32 {
+            if (is<Tag<boolean>>(pair)) return pair.item ? 11 : 13;
+            return 17;
+        }
+        export function run(): int32 {
+            return exercise<Subject, State>(
+                new GuardFrame<Subject, State>(new Subject(), new State(), 1),
+                new LoopFrame<Subject, State>(new Subject(), new State(), 2)
+            ) + exercise<Region, Support>(
+                new GuardFrame<Region, Support>(new Region(), new Support(), 3),
+                new LoopFrame<Region, Support>(new Region(), new Support(), 4)
+            ) + sameHead<int32>(new Tag<int32>(1)) + sameHead<uint32>(new Tag<boolean>(true));
+        }
+    `;
+    const calls = [{ call: "run", with: [], gives: 2 * (251 + 453) + 18 + 17 + 11 }];
+    const content = { source, calls, library: true, accepted: ["run"] };
+    const { ran, wrong } = await runCalls(compiler(), [{ name: "generic frames", content }], { runAll });
+    assert.deepEqual(wrong, []);
+    assert.equal(ran, 1);
+});

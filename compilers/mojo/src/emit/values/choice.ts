@@ -7,7 +7,7 @@ import { kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { operatorEqual, operatorNot } from "../../tree/operator.js";
-import { absence, armTag, scalar, scalarUnion, tagged, wrappedArm, onlyArm } from "../../layout/union.js";
+import { absence, scalar, scalarUnion, tagged, wrappedArm, onlyArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
 import { Choice, Receiver, Subscript, Take, Unary } from "../../tree/expression.js";
 import { type AbsentLiteral, absent } from "../../tree/literal.js";
@@ -293,7 +293,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
             let test = value;
             if (fields && !recordChoice(link, from)) {
                 const tag = member(link.tree, value, "tag");
-                const code = armTag(link.program, arm);
+                const code = link.names.families.tag(link.program, from, arm);
                 const expected = integer(link.tree, code);
                 test = binary(link.tree, operatorEqual, tag, expected);
             } else {
