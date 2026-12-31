@@ -115,12 +115,17 @@ function printItem(code: mut<Code>, tree: Tree, item: Item): void {
         code.text.out.before(tree.declarations.at(binding, false));
     }
     if (is<StructItem>(item)) {
+        const mark = code.text.names.enter();
         code.structure(item);
+        code.text.names.leave(mark);
     } else if (is<FunctionItem>(item)) {
         code.labels(item.routine);
         code.text.out.text("def ");
         code.name(item.binding);
+        const mark = code.text.names.enter();
+        code.variables(item.variables);
         code.routine(item.routine, null, null, item.binding);
+        code.text.names.leave(mark);
     } else if (is<AliasItem>(item)) {
         code.text.out.text("comptime ");
         code.name(item.binding);

@@ -1,3 +1,4 @@
+import type { Families } from "../layout/definitions.js";
 import { TextIndex } from "@base/text/text-index";
 import type { Spelling } from "./spelling.js";
 import { typeName } from "./spelling.js";
@@ -140,7 +141,7 @@ export class OutputStructs {
     // By type: one if the output names it.
     private readonly used: borrow<Uint32Vector, order>;
 
-    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>, families: Families) {
         this.spelling = order.spelling;
         this.rows = createList<StructName>();
         this.fieldKeys = new TextIndex(0xffff_fff0);
@@ -156,7 +157,7 @@ export class OutputStructs {
         let stems = new Stems();
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (emitted(program, order, type)) {
+            if (emitted(program, order, type) && families.groups.layout(type).same(type)) {
                 const module = codes.home(type);
                 const source = preferredName(program, codes, type);
                 const plain = order.spelling.type(source);
@@ -168,6 +169,12 @@ export class OutputStructs {
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             if (!emitted(program, order, type)) {
+                continue;
+            }
+            const first = families.groups.layout(type);
+            if (!first.same(type)) {
+                const row = this.positions.at(first.position);
+                this.positions.replace(position, row);
                 continue;
             }
             const module = codes.home(type);
@@ -251,7 +258,9 @@ export class OutputStructs {
 
     field(type: TypeId, name: string): string {
         const key = this.fieldKeys.lookup(name);
-        const position = key === null ? null : this.fieldPositions.lookup(type.position, key);
+        const index = this.positions.at(type.position);
+        const owner = index === 0 ? type : this.row(index - 1).type;
+        const position = key === null ? null : this.fieldPositions.lookup(owner.position, key);
         return position === null ? name : rowAt(this.fieldWords, position);
     }
 

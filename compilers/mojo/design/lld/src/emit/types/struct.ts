@@ -1,3 +1,4 @@
+/** [lld] Print parameterized fields at their declared positions. Enter the owner parameter scope before fields and leave it after the last method. */
 /** [lld]
  * Owns: Type declarations, consuming methods and requested structural initializers.
  * Data and work: Give an empty reference owner an addressable byte. Initialize the byte in every constructor.

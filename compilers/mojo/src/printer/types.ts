@@ -6,6 +6,7 @@ import { Intrinsic, NumberName } from "../tree/intrinsic.js";
 import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import {
+    VariableName,
     InteriorOrigin,
     Associated,
     TraitPair,
@@ -47,6 +48,11 @@ export class TypePrinter {
         const name = row.name;
         if (is<Id<Binding>>(name)) {
             this.name(name);
+        } else if (is<VariableName>(name)) {
+            if (name.member) {
+                this.out.text("Self.");
+            }
+            this.name(name.binding);
         } else if (is<TraitPair>(name)) {
             this.type(name.first);
             this.out.text(" & ");

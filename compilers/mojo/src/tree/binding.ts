@@ -4,6 +4,7 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 // Ownership depends on wanted, never on the spelling chosen for a save.
 export class Binding implements ImplicitlyCopyable {
     readonly wanted: string | null;
+    constraint: string | null;
     fixed: boolean;
     suggestion: string;
     firstSuffix: uint32;
@@ -14,6 +15,7 @@ export class Binding implements ImplicitlyCopyable {
 
     constructor(wanted: string | null) {
         this.wanted = wanted;
+        this.constraint = null;
         this.fixed = false;
         this.suggestion = wanted === null ? "value" : wanted;
         this.firstSuffix = 1;

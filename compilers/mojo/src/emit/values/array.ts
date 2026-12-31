@@ -1,4 +1,4 @@
-import { valueType } from "../types/typing.js";
+import { declaredType } from "../types/typing.js";
 import { list, typeValue, invoke0, type ExpressionId } from "../frame/expression.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
@@ -16,13 +16,13 @@ function emptyArray(program: Program, type: TypeId): boolean {
     return size !== null && size === 0;
 }
 
-export function filled(frame: mut<Frame>, type: TypeId): ExpressionId {
+export function filled(frame: mut<Frame>, type: TypeId, source: TypeId | null): ExpressionId {
     // Without elements no zero value of the element type is needed.
     if (emptyArray(frame.link.program, type)) {
         const nothing = new IdList<Expression>();
         return list(frame.link.tree, nothing);
     }
-    const form = valueType(frame.link, type);
+    const form = declaredType(frame.link, source, type);
     const callee = typeValue(frame.link.tree, form);
     return invoke0(frame.link.tree, callee);
 }

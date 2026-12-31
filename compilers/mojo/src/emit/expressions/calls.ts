@@ -1,8 +1,9 @@
+import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Literal, Read } from "@core/bodies/expressions";
 import type { Call, ExpressionKind } from "@core/bodies/expressions";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
 import { TextConstant } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey, ClosureKey, ClosureId } from "@core/storage/key";
@@ -11,12 +12,7 @@ import { Error, is } from "@platform/core";
 import type { ImplicitlyCopyable, borrow, uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
 import { Device, Callable, DispatchSlot, Forward } from "@program/targets/control/bodies";
-import type {
-    Target,
-    Submissions,
-    Expression as SelectedExpression,
-    Invocation,
-} from "@program/targets/control/bodies";
+import type { Target, Submissions, Invocation } from "@program/targets/control/bodies";
 import { Immediate, MoveValue, CopyValue, SavedIndex } from "@program/targets/control/events";
 import type { Activation, Use, Suspension, Location } from "@program/targets/control/events";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
@@ -28,9 +24,10 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { cellInput, valueType, contentType } from "../types/typing.js";
+import { cellInput, valueType, declaredType, contentType } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
-import type { Expression } from "../../tree/expression.js";
+import { Specialize, type Expression } from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
 import { Variable } from "../../tree/statement.js";
 
 // The type and the access that a call wants for one input.
@@ -174,8 +171,14 @@ export function prepareCall(
     }
     if (is<Id<InstanceKey>>(target)) {
         const built = frame.link.names.constructors.type(target);
+        const caller = frame.body.id;
+        const id = call.invoke.node;
+        const source =
+            frame.link.variables !== null && is<Id<InstanceKey>>(caller) && is<ExpressionRef>(id)
+                ? frame.link.names.families.source.call(caller, id)
+                : null;
         if (built !== null) {
-            const type = valueType(frame.link, built);
+            const type = declaredType(frame.link, source === null ? null : source.owner, built);
             return typeValue(frame.link.tree, type);
         }
         const method = frame.link.names.methods.name(target);
@@ -183,6 +186,17 @@ export function prepareCall(
             return member(frame.link.tree, values.at(0), method);
         }
         const binding = frame.link.instance(target);
+        if (frame.link.names.families.routine(target)) {
+            const key = frame.link.program.instance(target).application;
+            let argumentsList = new IdList<Type>();
+            for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+                const open = source === null ? null : frame.link.program.types.argument(source.actuals, i);
+                const actual = frame.link.program.at(key.actuals, i);
+                argumentsList.append(declaredType(frame.link, open, actual));
+            }
+            const run = frame.link.tree.types.run(argumentsList);
+            return frame.link.tree.addExpression(new Specialize(binding, run));
+        }
         return reference(frame.link.tree, binding);
     }
     if (is<Id<ClosureKey>>(target)) {

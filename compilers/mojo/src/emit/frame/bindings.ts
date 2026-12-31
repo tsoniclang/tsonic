@@ -23,7 +23,7 @@ import { createList, editRow, appendRow, replaceRow, rowAt, rowCount, type List 
 import { is, move, type borrow, type mut, type uint32, Error } from "@platform/core";
 import { Loose } from "../../selection/splits.js";
 import { fixedLayout } from "../types/fixed.js";
-import { contentType, keepType, storeType, runtime1 } from "../types/typing.js";
+import { declaredContent, keepType, storeType, runtime1 } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef, type Point, type ScopeRef } from "@core/bodies/structure";
 import type { Type } from "../../tree/type.js";
@@ -401,7 +401,7 @@ export function keptType(link: mut<Link>, row: Binding, arrow: ClosureId | null)
 }
 
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
-    const form = contentType(link, row.type, row.mode);
+    const form = declaredContent(link, row.declared, row.type, row.mode);
     if (!guarded) {
         return form;
     }

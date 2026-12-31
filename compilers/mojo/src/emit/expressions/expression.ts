@@ -830,7 +830,7 @@ export function writeConstruct(
         }
         start = count;
     } else if (collection) {
-        const value = filled(frame, type);
+        const value = filled(frame, type, reading.body.binding(node.receiver).declared);
         settle(reading, frame, node.receiver, value);
     }
     for (let i: uint32 = start; i < rowCount(node.parts); i += 1) {
@@ -942,7 +942,7 @@ function extendPlace(
             } else {
                 if (!collected) {
                     collected = true;
-                    const fresh = filled(frame, type);
+                    const fresh = filled(frame, type, reading.body.binding(node.receiver).declared);
                     settle(reading, frame, node.receiver, fresh);
                 }
                 appendRange(reading, frame, node.receiver, part, value);
@@ -993,7 +993,7 @@ function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, ty
             items.append(onward(frame.link, source, item));
         }
     }
-    const fresh = filled(frame, type);
+    const fresh = filled(frame, type, reading.body.binding(node.receiver).declared);
     settle(reading, frame, node.receiver, fresh);
     for (let i: uint32 = 0; i < items.count(); i += 1) {
         const part = rowAt(node.parts, i);

@@ -1,3 +1,4 @@
+/** [lld] Walk the declared type and the closed type together. A variable is identified by declaration and position, never by its substituted value. Specialize a generic class at each use. Keep open types out of the closed cache. */
 /** [lld] Use executor for the implicit executor argument. Retain loop when required by the fixed native frame protocol. */
 /** [lld]
  * Owns: Native types and constrained origins for selected signatures and inputs.
@@ -83,6 +84,20 @@ export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Typ
     design();
 }
 
+export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    design();
+}
+export function declaredContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
+    design();
+}
+export function declaredInput(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    content: PassingMode,
+): SignatureInput {
+    design();
+}
 export function contentType(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
     design();
 }

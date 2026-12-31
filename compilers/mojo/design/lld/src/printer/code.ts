@@ -1,3 +1,6 @@
+import type { Run } from "../tree/run.js";
+/** [lld] A requested blank precedes the leading comments of a surviving statement only after an earlier statement of that same block. */
+/** [lld] Enter type parameters before value parameters, and keep the same bindings throughout the declaration. */
 /** [lld] Render native lazy conjunctions of presence tests on the comparison results. Each Optional is observed without an implicit copy. */
 /** [lld] The native type of a numeric declaration supplies the type of its literal. Omit a redundant construction only for that same type and a scalar literal with no other conversion. Inferred declarations, calls and operands without that context retain required widths and signs. */
 import { design } from "../../design.js";
@@ -19,6 +22,9 @@ export class Code {
         design();
     }
 
+    variables(this: mut<Code>, run: Run<Binding> | null): void {
+        design();
+    }
     declare(this: mut<Code>, binding: Id<Binding>): void {
         design();
     }

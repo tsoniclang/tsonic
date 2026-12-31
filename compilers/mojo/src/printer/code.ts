@@ -2,7 +2,7 @@ import type { Parameter } from "../tree/type.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
+import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Binding } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
 import {
@@ -68,6 +68,27 @@ export class Code {
         this.wrapped = new Uint32Vector(0xffff_ffff);
     }
 
+    variables(this: mut<Code>, run: Run<Binding> | null): void {
+        if (run === null) {
+            return;
+        }
+        this.text.out.text("[");
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            if (i !== 0) {
+                this.text.out.text(", ");
+            }
+            const id = this.tree.bindings.item(run, i);
+            this.declare(id);
+            this.name(id);
+            this.text.out.text(": ");
+            const constraint = this.tree.bindings.at(id).constraint;
+            if (constraint === null) {
+                throw new Error("Missing type parameter constraint");
+            }
+            this.text.intrinsic(constraint);
+        }
+        this.text.out.text("]");
+    }
     declare(this: mut<Code>, binding: Id<Binding>): void {
         this.text.names.give(binding, this.tree);
     }
@@ -354,6 +375,7 @@ export class Code {
         }
         this.text.out.text("struct ");
         this.name(item.binding);
+        this.variables(item.variables);
         structHead(this.text, item.form);
         this.text.out.after(this.tree.declarations.at(item.binding, true));
         this.text.out.depth += 1;
@@ -469,8 +491,11 @@ export class Code {
             if (is<Variable>(row) && row.value === null && !this.tree.used(row.binding)) {
                 continue;
             }
-            empty = false;
             const id = this.tree.statementId(block, position);
+            if (!empty && this.tree.remarks.blank(id)) {
+                this.text.out.text("\n");
+            }
+            empty = false;
             this.text.out.line();
             this.text.out.before(this.tree.remarks.at(id, false));
             this.statement(row);

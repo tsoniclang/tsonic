@@ -1,3 +1,4 @@
+/** [lld] Use the selected receiver binding for the element type of a constructed generic list. */
 /** [lld]
  * Keep a prepared array element in its live temporary. Consume it only in the array literal.
  * Use a scalar choice only when both branch blocks contain exactly the result assignment and there is no suspension.

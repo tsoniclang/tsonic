@@ -1,3 +1,4 @@
+/** [lld] Fixed growth outside a generic constructor uses the selected closed list type. */
 /** [lld]
  * Owns: An existing list or text that takes over the parts of its own replacement.
  * Data and work: Evaluate every added part before exchanging or mutating the previous list. A final call can

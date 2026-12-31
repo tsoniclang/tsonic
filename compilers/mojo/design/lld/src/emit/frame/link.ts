@@ -1,3 +1,5 @@
+import type { Run } from "../../tree/run.js";
+/** [lld] Intern functions and types by their final representative. Keep the actual arguments of individual references separate from that binding. */
 /** [lld] Preserve the exported symbol. Apply the type convention to imported type aliases and the value convention to imported operations and constants. */
 import type { Origin } from "@core/storage/origin";
 /** [lld]
@@ -48,6 +50,9 @@ export class Link {
     readonly program: borrow<Program, program>;
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
+    variables: Run<Binding> | null;
+    genericOwner: TypeId | null;
+    genericRoutine: InstanceId | null;
     inside: boolean;
     /** [lld] The first field that a move takes out of a Keep whose type Mojo ends by itself. `emitModule` refuses the module there with MOJO_MOVE. */
     hole: SourceSite | null;
@@ -66,6 +71,9 @@ export class Link {
     }
 
     /** [lld] Give the following items the source offset of the declaration, or the final position for support without a declaration. */
+    parameters(this: mut<Link>, owner: TypeId | null, routine: InstanceId | null): void {
+        design();
+    }
     begin(this: mut<Link>, origin: Origin | null): void {
         design();
     }

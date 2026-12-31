@@ -37,11 +37,20 @@ import { writeScalarArm, writeUnion } from "./types/variant.js";
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
     link.begin(program.instance(id).origin);
+    const generic = link.names.families.routine(id);
+    if (generic) {
+        link.parameters(null, id);
+    }
     const number = layout.bodies.instance(id);
     const routine = writeBody(link, program, layout.selected, number, new Host());
     const name = link.instance(id);
     attach(link.tree.declarations, program.comments(siteOf(program, program.instance(id).origin)), name, name);
-    link.item(new FunctionItem(name, routine));
+    let item = new FunctionItem(name, routine);
+    item.variables = link.variables;
+    link.item(item);
+    if (generic) {
+        link.parameters(null, null);
+    }
 }
 
 function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId): void {
@@ -181,7 +190,11 @@ export function emitModule(
     }
     for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
         const id = module.functions.at(position);
-        if (names.constructors.type(id) === null && names.methods.name(id) === null) {
+        if (
+            names.families.groups.routine(id).same(id) &&
+            names.constructors.type(id) === null &&
+            names.methods.name(id) === null
+        ) {
             writeFunction(link, program, layout, id);
         }
     }

@@ -1,3 +1,4 @@
+/** [lld] Supply the actuals of each selected generic callee using the call site in its original body. A constructor specializes the struct, not the constructor name. */
 /** [lld]
  * Owns: The native call boundary after child evaluation.
  * Excludes: Choosing suppliers or repeating argument preparation.
@@ -8,7 +9,8 @@ import { IdList } from "@base/identity/list";
 import type { Call } from "@core/bodies/expressions";
 import type { ClosureId } from "@core/storage/key";
 import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
-import type { Expression as SelectedExpression, Invocation } from "@program/targets/control/bodies";
+import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
+import type { Invocation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "../frame/expression.js";

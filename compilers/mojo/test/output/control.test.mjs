@@ -446,9 +446,26 @@ export function main(): void {
     assert.equal(result.code, 0, result.errors);
     assert.equal(result.out, "");
     const library = await emitInstalled("index-library", input, ["read", "flag"]);
-    const libraryTypes = generated(library, "tsonic_types");
-    assert.match(libraryTypes, /struct Uint32OrIndex4OrIndex2\(.*\):\s+var payload: Variant\[UInt32, Index4, Index2\]/);
-    assert.match(generated(library, home), /struct Index[24]\(.*\):\s+var at: UInt32/);
+    const libraryClient = generated(library);
+    const declared = generated(library, home);
+    const alternatives = libraryClient.match(/struct Both\(.*\):\s+var payload: Variant\[([^\]]+)\]/);
+    assert.ok(alternatives);
+    const arms = alternatives[1].split(", ");
+    assert.equal(arms.length, 4);
+    const wanted = new Set(["UInt32", "NoneType"]);
+    for (const extent of ["Index2", "Index4"]) {
+        assert.match(declared, new RegExp("struct " + extent + "\\(.*\\):\\s+var at: UInt32"));
+        const imported = libraryClient.match(/^from tsonic_program\.tsonic\.common\.index import (.*)$/m);
+        assert.ok(imported);
+        const found = imported[1]
+            .split(", ")
+            .map(item => item.split(" as "))
+            .find(([remote]) => remote === extent);
+        assert.ok(found);
+        wanted.add(found[1] ?? found[0]);
+    }
+    assert.equal(wanted.size, 4);
+    assert.deepEqual(new Set(arms), wanted);
 });
 
 test("ordered text parts retain widths, spelling, aliasing and failure order", () => {

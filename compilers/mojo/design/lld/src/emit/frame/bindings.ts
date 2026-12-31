@@ -1,3 +1,4 @@
+/** [lld] For a stored generic value use its declared parameter or applied type with unchanged ownership. */
 import type { Spelling } from "../../selection/spelling.js";
 /** [lld] Use the order already selected for this body when recording saves, jumps and finalizers. */
 /** [lld]

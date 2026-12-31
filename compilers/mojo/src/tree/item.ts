@@ -20,11 +20,13 @@ export class Import implements ImplicitlyCopyable {
 }
 
 export class FunctionItem implements ImplicitlyCopyable {
+    variables: Run<Binding> | null;
     readonly binding: Id<Binding>;
     readonly routine: Routine;
 
     constructor(binding: Id<Binding>, routine: Routine) {
         this.binding = binding;
+        this.variables = null;
         this.routine = routine;
     }
 }
@@ -168,6 +170,7 @@ export class StructLabels implements ImplicitlyCopyable {
 
 // A struct without `__init__` has the constructor that takes every field.
 export class StructItem implements ImplicitlyCopyable {
+    variables: Run<Binding> | null;
     readonly binding: Id<Binding>;
     readonly form: StructForm;
     readonly fields: Run<StructField>;
@@ -185,6 +188,7 @@ export class StructItem implements ImplicitlyCopyable {
         this.binding = binding;
         this.form = form;
         this.fields = fields;
+        this.variables = null;
         this.methods = methods;
     }
 }

@@ -14,7 +14,7 @@ import {
     kindTask,
     kindVoid,
 } from "@types/domains/domains";
-import type { PassingMode, TypeId } from "@types/rows/type-rows";
+import { Variable, type PassingMode, type TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, ownStruct, rawPointer } from "../../layout/class.js";
 import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
@@ -57,6 +57,7 @@ import {
     originChange,
     originRead,
     SignatureInput,
+    VariableName,
     Type,
 } from "../../tree/type.js";
 import { type ExpressionId, invoke0, reference, typeValue } from "../frame/expression.js";
@@ -151,8 +152,84 @@ export function separateParts(link: Link, type: TypeId): boolean {
 }
 
 function structType(link: mut<Link>, type: TypeId): Id<Type> {
+    if (link.names.families.applied(type)) {
+        return specialized(link, null, type);
+    }
     const binding = link.struct(type);
     return withOrigins(link, binding, type);
+}
+
+function specialized(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    const binding = link.struct(type);
+    let inputs = new IdList<Type>();
+    for (let i: uint32 = 0; i < link.program.types.argumentCount(type); i += 1) {
+        const actual = link.program.types.argument(type, i);
+        const declared = source === null ? null : link.program.types.argument(source, i);
+        inputs.append(declaredType(link, declared, actual));
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(binding, run));
+}
+
+// Follow declaration positions. A fixed type may coincide with the first
+// substitution of a type variable, as may two unrelated substitutions.
+export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
+    const scope = link.variables;
+    if (scope === null || source === null || !link.program.types.at(source).open) {
+        return valueType(link, type);
+    }
+    const shape = link.program.types.at(source).shape;
+    if (is<Variable>(shape)) {
+        const owner = link.genericOwner;
+        const routine = link.genericRoutine;
+        const belongs =
+            owner !== null ? link.program.types.nominalOwner(owner).same(shape.declaration) : routine !== null;
+        if (!shape.asked && belongs && shape.position < scope.count) {
+            const binding = link.tree.bindings.item(scope, shape.position);
+            return link.plain(new VariableName(binding, owner !== null));
+        }
+    }
+    if (link.program.types.kind(source).same(kindList)) {
+        const inner = link.program.types.argument(source, 0);
+        const actual = link.program.types.argument(type, 0);
+        const element = declaredType(link, inner, actual);
+        return link.typeOf1(intrinsicList, element);
+    }
+    if (link.names.families.applied(type)) {
+        return specialized(link, source, type);
+    }
+    return valueType(link, type);
+}
+
+export function declaredContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
+    if (link.variables === null || source === null || !link.program.types.at(source).open) {
+        return contentType(link, type, content);
+    }
+    const value = declaredType(link, source, type);
+    if (content.owned() || loanForm(link.program, type, content.mutable()).same(loanValue)) {
+        return value;
+    }
+    return pointerTo(link, value, content.mutable());
+}
+
+export function declaredInput(
+    link: mut<Link>,
+    source: TypeId | null,
+    type: TypeId,
+    content: PassingMode,
+): SignatureInput {
+    if (link.variables === null || source === null || !link.program.types.at(source).open) {
+        return inputForm(link, type, content);
+    }
+    if (cellInput(link, type, content)) {
+        return new SignatureInput(conventionRead, declaredContent(link, source, type, content));
+    }
+    const value = declaredType(link, source, type);
+    if (content.owned()) {
+        return new SignatureInput(conventionOwn, value);
+    }
+    const place = link.layout.loans.keeps(type) && !loanForm(link.program, type, content.mutable()).whole;
+    return new SignatureInput(content.mutable() ? conventionChange : place ? conventionPlace : conventionRead, value);
 }
 
 // §32.3.1. Generated wrappers have the same parameters as the payload.

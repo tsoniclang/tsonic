@@ -1,3 +1,4 @@
+/** [lld] Represent a declared type parameter by its binding in a local scope and its qualification by Self inside its owner. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -129,7 +130,16 @@ export class InteriorOrigin implements ImplicitlyCopyable {
     }
 }
 
+export class VariableName implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly member: boolean;
+    constructor(binding: Id<Binding>, member: boolean) {
+        design();
+    }
+}
+
 export type TypeName =
+    | VariableName
     | InteriorOrigin
     | TraitPair
     | Associated

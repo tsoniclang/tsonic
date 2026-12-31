@@ -322,3 +322,9 @@ A diagnostic, an exact release trace and the count of live blocks cover
 errors the address checker alone can miss, in particular P18 and P32.
 
 Use the common package set in [part 8A](08a-dependencies.md#package-roots). Require a source tree for each package manifest. Exercise the private common root both with and without a manifest.
+
+### Selected rights at union and optional boundaries
+
+- For a read through a narrowed union, check that the next read receives the same borrowed arms. Require a copy for an owned result from the loan.
+- For the installed optional owners in a suspended or stepped frame, check the single selected extraction on delivery to the owned parameter, including text and record payloads. Keep the native close, resume and allocation checks.
+- For an exported union, check the declared alias in its source module. Resolve the distinct index imports there and verify that both extents survive together with the number and absence.

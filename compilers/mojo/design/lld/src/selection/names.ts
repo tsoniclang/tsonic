@@ -1,3 +1,6 @@
+import { Families } from "../layout/definitions.js";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
+/** [lld] Allocate the function name only on the final host representative. Resolve every closed reference through that representative. Keep the exposed layout set with its names. */
 import type { Refusal } from "@program/targets/refusal";
 /** [lld] Reject a new public spelling conflict between distinct declarations of one scope. Source specializations, aliases of imports and support bindings are outside this check. The native entry and private symbols use role words when a name is occupied. */
 import type { Spelling } from "./spelling.js";
@@ -23,6 +26,8 @@ import { OutputModules } from "./modules.js";
 import { OutputStructs } from "./structs.js";
 
 export class OutputNames {
+    readonly families: origins<Families, program | layout>;
+    readonly visible: Uint32Vector;
     readonly spelling: Spelling;
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;

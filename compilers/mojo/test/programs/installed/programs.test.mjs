@@ -22,9 +22,8 @@ function storage(name, text) {
             assert.equal(slots[0][2], arc[2] ?? arc[1], name);
         }
         const slot = "self." + slots[0][1];
-        const moves = type === "shared" || type === "list";
-        assert.equal(frame[0].split("takeoption(" + slot + ".take())").length - 1, moves ? 1 : 0, name);
-        assert.equal(frame[0].split(slot + ".at().value(").length - 1, moves ? 0 : 1, name);
+        assert.equal(frame[0].split("takeoption(" + slot + ".take())").length - 1, 1, name);
+        assert.equal(frame[0].split(slot + ".at().value(").length - 1, 0, name);
     }
     if (name.startsWith("ownership/transfers/spare-text:")) {
         const copy = /\bvar\s+\w+\s*:\s*String\s*=\s*self\.source\.copy\(\)/;

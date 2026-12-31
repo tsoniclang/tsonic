@@ -822,7 +822,10 @@ export function run(text: string): boolean {
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
     assert.match(code, /source\(items\)\.copied\(\)/);
-    assert.match(code, /present\(TokenRead\[.*\]\(prior\.tag, .*\)\.copied\(\)\)/);
+    const check = code.slice(code.indexOf("def check("), code.indexOf("def field("));
+    assert.match(check, /TokenRead\[.*\]\(prior\.tag, prior\.item_a, prior\.item_b\)/);
+    assert.match(check, /return tap\(AOrBOrAbsenceRead\[.*\]\(loan\.tag, loan\.item_a, loan\.item_b\)\)/);
+    assert.doesNotMatch(check, /\.copied\(\)|present\(|prior\^/);
 });
 
 test("a class used through its source constructor and field reads needs no whole-record helpers", () => {

@@ -1,3 +1,5 @@
+import { Families } from "../layout/definitions.js";
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { TypeNames } from "@program/types/public-names";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { TextIndex } from "@base/text/text-index";
@@ -24,12 +26,14 @@ import { Constructors, RecordUses } from "./constructors.js";
 import { FrameNames } from "./frames.js";
 import type { FunctionLinks } from "./links.js";
 import { OutputModules } from "./modules.js";
-import { OutputStructs } from "./structs.js";
+import { OutputStructs, publicTypes } from "./structs.js";
 import { Stems, TakenNames } from "./taken.js";
 
 // The name of each function and constant in its module. They are fixed before the first module is written, because a module
 // imports the others by them. A library function keeps its name ahead of any private method.
 export class OutputNames {
+    readonly families: origins<Families, program | layout>;
+    readonly visible: Uint32Vector;
     readonly spelling: Spelling;
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
@@ -89,7 +93,10 @@ export class OutputNames {
                 exchangeRow<string | null>(this.instances, id.position, name);
             }
         }
-        const structs = new OutputStructs(program, order, layout, names);
+        const visible = publicTypes(program, layout.contents, order.selection.facts.entries);
+        const families = new Families(program, layout, order.types, visible);
+        const structs = new OutputStructs(program, order, layout, names, families);
+        this.visible = move(visible);
         const methods = new Methods(program, layout, structs, records);
         this.records = move(records);
         this.modules = new OutputModules(program, order, structs);
@@ -99,6 +106,7 @@ export class OutputNames {
             const id = new Id<InstanceKey>(position);
             if (
                 !order.selection.facts.index.body(position) ||
+                !families.groups.routine(id).same(id) ||
                 constructors.type(id) !== null ||
                 rowAt(this.instances, position) !== null
             ) {
@@ -130,6 +138,14 @@ export class OutputNames {
             );
             exchangeRow<string | null>(this.instances, id.position, name);
         }
+        for (let position: uint32 = 0; position < program.instances(); position += 1) {
+            const first = families.groups.routine(new Id<InstanceKey>(position));
+            if (first.position !== position) {
+                const name: string | null = rowAt(this.instances, first.position);
+                exchangeRow<string | null>(this.instances, position, name);
+            }
+        }
+        this.families = move(families);
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const row = program.constant(new Id<ModuleConstantKey>(position));
             const wanted = spelling.value(constantName(program, row));

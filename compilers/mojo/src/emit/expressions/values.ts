@@ -304,5 +304,5 @@ export function computedValue(reading: Reading, use: Use): boolean {
 }
 
 export function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
-    return filled(frame, reading.body.expression(id).type);
+    return filled(frame, reading.body.expression(id).type, null);
 }

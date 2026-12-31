@@ -34,6 +34,12 @@ export class Comments<Row> {
         return rowAt(this.groups, position);
     }
 
+    separate(this: mut<Comments<Row>>, owner: Id<Row>): void {
+        this.positions.insert(owner.position, 2, 1);
+    }
+    blank(owner: Id<Row>): boolean {
+        return this.positions.lookup(owner.position, 2) !== null;
+    }
     has(owner: Id<Row>): boolean {
         return this.positions.lookup(owner.position, 0) !== null || this.positions.lookup(owner.position, 1) !== null;
     }

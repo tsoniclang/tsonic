@@ -19,7 +19,7 @@ import { conventionOwn, conventionRead, Outcome, Parameter } from "../tree/type.
 import { load, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, capturedName, captureName } from "./types/environment.js";
 import { needsFrame } from "../selection/frames.js";
-import { whichType, cellInput, inputForm, loopParameter, resultType } from "./types/typing.js";
+import { whichType, cellInput, declaredContent, declaredInput, loopParameter, resultType } from "./types/typing.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -145,12 +145,16 @@ function framedEnvironment(frame: mut<Frame>): ExpressionId {
 
 export function sourceRoutine(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, code: Block): Routine {
     const result = body.signature.result;
+    const key = body.id;
+    const declared =
+        link.variables !== null && is<Id<InstanceKey>>(key) ? link.names.families.source.result(key) : null;
     const output = is<ConstructorBody>(body.form)
         ? null
-        : resultType(link, result.type, result.mode.owned(), result.mode.mutable());
+        : declared !== null && link.program.types.at(declared).open
+          ? declaredContent(link, declared, result.type, result.mode)
+          : resultType(link, result.type, result.mode.owned(), result.mode.mutable());
     const error = body.signature.fails && is<Host>(body.domain) ? link.runtimeType(runtimeFailure) : null;
     const outcome = new Outcome(output, error);
-    const key = body.id;
     if (!is<Id<InstanceKey>>(key) || link.program.attributes.count() === 0) {
         return new Routine(inputs, outcome, code, false, null);
     }
@@ -193,7 +197,7 @@ function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: 
         frame.bind(id, value);
         return value;
     }
-    const form = inputForm(frame.link, row.type, row.mode);
+    const form = declaredInput(frame.link, row.declared, row.type, row.mode);
     const local = rowAt(frame.storage, id.position).field === null;
     const kept = local && row.mode.owned() && frame.kept(id);
     const name = kept ? frame.link.localName(row.name) : frame.name(id);

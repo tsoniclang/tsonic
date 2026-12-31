@@ -147,7 +147,7 @@ export function growTarget(frame: mut<Frame>, way: uint32, type: TypeId): Expres
     if (way !== growsArm) {
         return growing.place;
     }
-    const empty = filled(frame, type);
+    const empty = filled(frame, type, null);
     const taken = runtimeCall2(frame.link, runtimeExchangeplace, growing.place, empty);
     return frame.temporary(taken, false);
 }

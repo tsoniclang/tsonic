@@ -1,3 +1,4 @@
+/** [lld] Emit a host function once at its representative. A generic struct and its constructors form one declaration. Each generic declaration has its own parameter scope. */
 /** [lld]
  * Owns: Produce module trees and collect the declarations requested by those trees.
  * Start the group of each selected type, routine or constant at its origin. Keep synthetic helpers after the authored groups.

@@ -157,7 +157,17 @@ export class InteriorOrigin implements ImplicitlyCopyable {
     }
 }
 
+export class VariableName implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly member: boolean;
+    constructor(binding: Id<Binding>, member: boolean) {
+        this.binding = binding;
+        this.member = member;
+    }
+}
+
 export type TypeName =
+    | VariableName
     | InteriorOrigin
     | TraitPair
     | Associated

@@ -48,7 +48,7 @@ import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
 import {
     changesLoans,
-    contentType,
+    declaredContent,
     loopParameter,
     readsLoans,
     separatePart,
@@ -88,7 +88,7 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
         const plan = link.program.packed(type);
         const logical = plan === null ? position : plan.at(position).logical;
         const field: Field = fieldAt(link.program, type, logical);
-        const form = storage(link, type, logical) ?? contentType(link, field.type, field.content);
+        const form = storage(link, type, logical) ?? declaredContent(link, field.declared, field.type, field.content);
         const property = link.tree.fields.add(new StructField(link.names.structs.field(type, field.name), form));
         rows.append(property);
         const origin = field.origin;
@@ -173,7 +173,7 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
     const self: Id<Type> | null = loans ? valueType(link, type) : null;
     for (let position: uint32 = 0; position < count; position += 1) {
         const field: Field = fieldAt(link.program, type, position);
-        const form = contentType(link, field.type, field.content);
+        const form = declaredContent(link, field.declared, field.type, field.content);
         const name = link.names.structs.field(type, field.name);
         const binding = link.tree.bindings.add(new Binding(name));
         inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, binding, form)));
@@ -203,7 +203,7 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     const count = fieldRun(link.program, type).count;
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = fieldAt(link.program, type, i);
-        const form = contentType(link, row.type, row.content);
+        const form = declaredContent(link, row.declared, row.type, row.content);
         const place = member(link.tree, object, link.names.structs.field(type, row.name));
         const stored = storedField(link, type, i, place, row.type);
         const value = is<PackedValue>(stored)
@@ -248,6 +248,10 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
 // The struct of a class or a record, with its constructors and its release.
 export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
     const binding = link.struct(type);
+    const generic = link.names.families.applied(type);
+    if (generic) {
+        link.parameters(type, null);
+    }
     const declaration = program.classLayout(type);
     if (declaration !== null) {
         attach(link.tree.declarations, program.comments(siteOf(program, declaration.origin)), binding, binding);
@@ -306,7 +310,12 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     const all = link.tree.fields.run(rows);
     const functions = link.tree.methods.run(methods);
     const labels = structLabels(link, type, notes);
-    link.item(new StructItem(binding, form, all, functions, labels));
+    let item = new StructItem(binding, form, all, functions, labels);
+    item.variables = link.variables;
+    link.item(item);
+    if (generic) {
+        link.parameters(null, null);
+    }
 }
 
 function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>): StructLabels | null {

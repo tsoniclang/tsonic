@@ -1,3 +1,5 @@
+import type { Families } from "../layout/definitions.js";
+/** [lld] Give each shared class one row and one field-name plan. Resolve nonrepresentative types through this same row. */
 import type { Spelling } from "./spelling.js";
 /** [lld] Retain declared type names as the prefix and combine generated type components in upper camel case before checking collisions. */
 /** [lld] Read the declaring home and type stem from shared names. Reserve authored names in that module. Declare each structural alias at its chosen home and reexport secondary spellings. Use the common module for a type with no source home. A read companion and all uses refer to the same selected definition. */
@@ -61,7 +63,7 @@ export class OutputStructs {
     readonly pending: PendingGroups;
     private readonly used: borrow<Uint32Vector, order>;
 
-    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>) {
+    constructor(program: Program, order: OutputOrder, layout: Layout, names: mut<TakenNames>, families: Families) {
         design();
     }
 

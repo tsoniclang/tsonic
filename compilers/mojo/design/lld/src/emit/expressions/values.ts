@@ -1,3 +1,4 @@
+/** [lld] For a zero-filled value preserve its original type when a host parameter is in scope. */
 /** [lld] For a narrowing of an implicitly copied read, select the arm through a read even when the place stores an owner. Copy the selected result, without taking the place. */
 /** [lld]
  * Owns: The value of an expression whose operands are already written.

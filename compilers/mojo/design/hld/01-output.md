@@ -2,6 +2,12 @@
 
 [The checked program](../../../shared/design/HLD.md#5-core-program) defines meaning. [The target interface](../../../shared/design/hld/writers.md) supplies target queries. From `Assembly` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
+## Native generic declarations
+
+Rule 62 uses the [shared writer interface](../../../shared/design/hld/writers.md). Start from the host selection once. Refine its representatives by the native storage and passing requirements, including the distinction between a value, a whole view and a pointer. Split an owner when its selected constructors or methods cannot share a native declaration. Public concrete names, native entries and device specializations must keep their selected ABI. The representative chooses the declaration and its module. Each reference supplies its own arguments.
+
+Use the original declared type at each field, binding, call and result to distinguish a parameter from a fixed type. An owned list of elements uses the native list of the parameter. A parameter inside the struct belongs to Self. A function parameter belongs to the function. Preserve the selected copy, transfer or read when forming that value. Do not add open types to the cache for closed native types.
+
 ## 1. Directory structure
 Each folder holds at most 20 direct units. Files sharing a stem, including `.test.mjs` companions, count once. Subfolders have their own counts. The same limit applies to tests, scripts and the native platform. Files have at most 1,050 lines. Prefer 500 and split by subject. Functions have at most five explicit inputs and span at most 120 lines.
 
@@ -123,6 +129,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         class.ts              the struct of a class or a record: fields, traits
         constant.ts            Keep scalar constants in registers only for address-independent reads
         environment.ts         Storage of closed environments from supplied captures
+        definitions.ts         Shared representatives and Mojo representation splits
         layout.ts              Mojo storage and ABI choices using selection.facts.index, contents and outside
         loan.ts                Native pointer, view and independent scalar representation
         pending.ts              storage groups for recursive release traversal
@@ -655,7 +662,7 @@ Shared selects comments for each source site and removes directives. The writer 
     var read_row_result = readRow()
     var entry: RecordCostItem = makeEntry()
 
-Keep authored identifiers unchanged. Assign them before unnamed saves in the same lexical scope. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. A source type stem remains unchanged when adding generic arguments. An anonymous record gets its field words from the shared stem.
+Use the target spelling of each authored identifier, retaining the source spelling when styling is off. Assign authored names before unnamed saves in the same lexical scope. For each save try the shared proposals in order. Use the authored spelling when present and join generated words with underscores. A later proposal wins over a numeric suffix. Suspended frame fields follow the same rule after the frame protocol names have been reserved. Join generated type components in upper camel case. Use the same type style for a closed stem and its descriptive arguments. An anonymous record gets its field words from the shared stem.
 
 ### Keyword spelling and proof
 

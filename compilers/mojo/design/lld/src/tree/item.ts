@@ -1,3 +1,4 @@
+/** [lld] Each generic declaration binds one consecutive run of local type parameters. */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
@@ -18,6 +19,7 @@ export class Import implements ImplicitlyCopyable {
 }
 
 export class FunctionItem implements ImplicitlyCopyable {
+    variables: Run<Binding> | null;
     readonly binding: Id<Binding>;
     readonly routine: Routine;
 
@@ -133,6 +135,7 @@ export class StructLabels implements ImplicitlyCopyable {
 }
 
 export class StructItem implements ImplicitlyCopyable {
+    variables: Run<Binding> | null;
     readonly binding: Id<Binding>;
     readonly form: StructForm;
     readonly fields: Run<StructField>;

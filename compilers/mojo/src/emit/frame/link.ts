@@ -70,6 +70,9 @@ export class Link {
     readonly layout: borrow<Layout, layout>;
     readonly names: borrow<OutputNames, names>;
     // Whether the types belong to a struct, whose fields cannot name a wildcard.
+    variables: Run<Binding> | null;
+    genericOwner: TypeId | null;
+    genericRoutine: InstanceId | null;
     inside: boolean;
     // The first field that leaves a hole in storage that Mojo does not follow.
     hole: SourceSite | null;
@@ -119,6 +122,9 @@ export class Link {
         this.program = program;
         this.layout = layout;
         this.hole = null;
+        this.variables = null;
+        this.genericOwner = null;
+        this.genericRoutine = null;
         this.inside = false;
         this.names = names;
         this.module = is<string>(module) ? null : module;
@@ -149,6 +155,35 @@ export class Link {
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
         this.nothing = this.tree.types.run(new IdList<Type>());
+    }
+
+    parameters(this: mut<Link>, owner: TypeId | null, routine: InstanceId | null): void {
+        this.variables = null;
+        this.genericOwner = owner;
+        this.genericRoutine = routine;
+        if (owner === null && routine === null) {
+            return;
+        }
+        let variables = new IdList<Binding>();
+        if (owner !== null) {
+            for (let i: uint32 = 0; i < this.program.types.argumentCount(owner); i += 1) {
+                const type = this.program.types.argument(owner, i);
+                variables.append(this.variable(type, i));
+            }
+        } else if (routine !== null) {
+            const key = this.program.instance(routine).application;
+            for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
+                const type = this.program.at(key.actuals, i);
+                variables.append(this.variable(type, i));
+            }
+        }
+        this.variables = this.tree.bindings.run(variables);
+    }
+
+    private variable(this: mut<Link>, type: TypeId, index: uint32): Id<Binding> {
+        let binding = new Binding(index === 0 ? "Element" : concat("Element", decimal(index + 1)));
+        binding.constraint = this.program.implicit(type) ? "ImplicitlyCopyable" : "Movable";
+        return this.tree.bindings.add(binding);
     }
 
     begin(this: mut<Link>, origin: Origin | null): void {
@@ -262,7 +297,8 @@ export class Link {
         return binding;
     }
 
-    instance(this: mut<Link>, id: InstanceId): Id<Binding> {
+    instance(this: mut<Link>, target: InstanceId): Id<Binding> {
+        const id = this.names.families.groups.routine(target);
         const known = this.instances.at(id.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);
@@ -400,7 +436,8 @@ export class Link {
     }
 
     // The struct of a type of the program.
-    struct(this: mut<Link>, type: TypeId): Id<Binding> {
+    struct(this: mut<Link>, target: TypeId): Id<Binding> {
+        const type = this.names.families.groups.layout(target);
         const known = this.structs.at(type.position);
         if (known !== 0) {
             return new Id<Binding>(known - 1);
