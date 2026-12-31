@@ -254,8 +254,14 @@ test("a keyword can name both a type and a function, including in references", (
         word === "as" ? words.indexOf("from") : word === "from" ? words.indexOf("as") : i,
     );
     const files = { "default.ts": words.map((_, i) => `export type T${i} = { field${i}: boolean };`).join("\n") };
+    files["default.ts"] += "\nexport function keep(x: T0): T0 { return x; }";
     for (const [i, word] of words.entries()) {
         const type = "T" + other[i];
+        if (i === 0) {
+            files[word + ".ts"] =
+                'import { type T0, keep } from "./default"; export function fn0(x: T0): T0 { return keep(x); }';
+            continue;
+        }
         files[word + ".ts"] = `import type { ${type} } from "./default";
             export function fn${i}(x: ${type}): ${type} { return x; }`;
     }
@@ -266,7 +272,7 @@ test("a keyword can name both a type and a function, including in references", (
         )
         .join("\n");
     const output = compile(files, { names: words });
-    for (const word of words) {
+    for (const word of [...words, "default"]) {
         assert.ok(output.modules.includes("project/" + word + ".mjs"), word);
     }
     const entry = output.manifest.exports[0];

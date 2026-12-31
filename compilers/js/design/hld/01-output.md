@@ -211,7 +211,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 
 The exits of `Protect` are types of their own, so an empty one cannot be expressed.
 
-**Binding identity.** `emit` attaches the authored spelling or an ordered set of names from the shared value origin to each binding. All uses refer to that binding by id. The printer resolves lexical collisions. Loop labels use their own active nesting scope. A labelled loop keeps its source label even if no jump refers to it. The printer keeps generated labels clear of all authored labels, and chooses the target of each jump by identity.
+**Binding identity.** `emit` attaches the authored spelling or an ordered set of names from the shared value origin to each binding. All uses refer to that binding by id. The printer resolves lexical collisions. Loop labels use their own active nesting scope. A labelled loop keeps its source label even if no jump refers to it. The printer reserves legal authored labels, including `eval` and `arguments`. Each active label receives its spelling once at entry. Prefix forbidden words, use `loop` for a generated label, and avoid reserved and active labels. Each jump uses the spelling of its target by identity.
 
 ## 5. Printer
 

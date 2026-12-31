@@ -177,29 +177,64 @@ export function bindingName(text: string): boolean {
     return memberName(text) && escaped(text) === null;
 }
 
-// An exported alias also needs to parse as a type reference. Some contextual words start
-// a type operator, and primitive type names cannot be rebound. Keep globalThis for built-ins.
-export function aliasName(text: string): boolean {
-    return (
-        bindingName(text) &&
-        text !== "as" &&
-        text !== "infer" &&
-        text !== "keyof" &&
-        text !== "readonly" &&
-        text !== "unique" &&
-        text !== "intrinsic" &&
-        text !== "any" &&
-        text !== "bigint" &&
-        text !== "boolean" &&
-        text !== "never" &&
-        text !== "number" &&
-        text !== "object" &&
-        text !== "string" &&
-        text !== "symbol" &&
-        text !== "undefined" &&
-        text !== "unknown" &&
-        text !== "globalThis"
-    );
+export function labelEscape(text: string): string | null {
+    return text === "eval" || text === "arguments" ? null : escaped(text);
+}
+
+// Type names used in the TypeScript declaration module.
+export function aliasEscape(text: string): string | null {
+    if (text === "as") {
+        return "_as";
+    }
+    if (text === "infer") {
+        return "_infer";
+    }
+    if (text === "keyof") {
+        return "_keyof";
+    }
+    if (text === "readonly") {
+        return "_readonly";
+    }
+    if (text === "unique") {
+        return "_unique";
+    }
+    if (text === "intrinsic") {
+        return "_intrinsic";
+    }
+    if (text === "any") {
+        return "_any";
+    }
+    if (text === "bigint") {
+        return "_bigint";
+    }
+    if (text === "boolean") {
+        return "_boolean";
+    }
+    if (text === "never") {
+        return "_never";
+    }
+    if (text === "number") {
+        return "_number";
+    }
+    if (text === "object") {
+        return "_object";
+    }
+    if (text === "string") {
+        return "_string";
+    }
+    if (text === "symbol") {
+        return "_symbol";
+    }
+    if (text === "undefined") {
+        return "_undefined";
+    }
+    if (text === "unknown") {
+        return "_unknown";
+    }
+    if (text === "globalThis") {
+        return "_globalThis";
+    }
+    return escaped(text);
 }
 
 function digit(value: uint32): string {

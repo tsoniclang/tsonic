@@ -3,6 +3,7 @@ import { numberedName } from "@base/text/digits";
 import { TextIndex } from "@base/text/text-index";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Binding, Label } from "../tree/binding.js";
@@ -68,8 +69,18 @@ import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
 import { leftStrength, objectStrength, rightStrength, strength } from "./strength.js";
 import { afterNote, beforeNote, classNote, declarationNote, fieldNote } from "../tree/mark.js";
-import { bindingName, comments, deprecation, memberName, quote } from "./words.js";
+import { comments, deprecation, labelEscape, memberName, quote } from "./words.js";
 import { Writer } from "./writer.js";
+
+class ActiveLabel {
+    readonly id: Id<Label>;
+    readonly name: string;
+
+    constructor(id: Id<Label>, name: string) {
+        this.id = id;
+        this.name = name;
+    }
+}
 
 // Expressions, statements and functions contain each other, so one class prints them.
 export class Code {
@@ -79,7 +90,7 @@ export class Code {
     // The unfinished left operands of all open expressions, outermost first.
     private spine: IdList<Expression>;
     private wrapped: Uint32Vector;
-    private labels: IdList<Label>;
+    private labels: List<ActiveLabel>;
     private authored: TextIndex;
 
     constructor(tree: Tree) {
@@ -88,11 +99,11 @@ export class Code {
         this.out = new Writer(tree.home);
         this.spine = new IdList<Expression>();
         this.wrapped = new Uint32Vector(0xffff_ffff);
-        this.labels = new IdList<Label>();
+        this.labels = createList<ActiveLabel>();
         this.authored = new TextIndex(0xffff_ffff);
         for (let i: uint32 = 0; i < tree.labels.count(); i += 1) {
             const wanted = tree.labels.row(i).wanted;
-            if (wanted !== null && bindingName(wanted)) {
+            if (wanted !== null && memberName(wanted) && labelEscape(wanted) === null) {
                 this.authored.intern(wanted);
             }
         }
@@ -699,27 +710,22 @@ export class Code {
     }
 
     private label(this: mut<Code>, label: Id<Label>): void {
-        let number: uint32 = 1;
-        for (let i: uint32 = 0; i < this.labels.count(); i += 1) {
-            const active = this.labels.at(i);
-            const wanted = this.tree.labels.at(active).wanted;
-            if (wanted !== null && bindingName(wanted)) {
-                if (active.position === label.position) {
-                    return this.out.text(wanted);
-                }
-                continue;
+        for (let i = rowCount(this.labels); i > 0; i -= 1) {
+            const active = rowAt(this.labels, i - 1);
+            if (active.id.position === label.position) {
+                return this.out.text(active.name);
             }
-            let name = number === 1 ? "loop" : numberedName("loop", number);
-            while (this.authored.lookup(name) !== null) {
-                number += 1;
-                name = numberedName("loop", number);
-            }
-            if (active.position === label.position) {
-                return this.out.text(name);
-            }
-            number += 1;
         }
         throw new Error("Jump outside its labelled loop");
+    }
+
+    private taken(name: string): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.labels); i += 1) {
+            if (rowAt(this.labels, i).name === name) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private jump(this: mut<Code>, word: string, label: Id<Label> | null): void {
@@ -735,8 +741,16 @@ export class Code {
         if (label === null) {
             return;
         }
-        this.labels.append(label);
-        this.label(label);
+        const wanted = this.tree.labels.at(label).wanted;
+        const base = wanted !== null && memberName(wanted) ? (labelEscape(wanted) ?? wanted) : "loop";
+        let name = base;
+        let next: uint32 = 2;
+        while (this.taken(name) || ((wanted === null || name !== wanted) && this.authored.lookup(name) !== null)) {
+            name = numberedName(base, next);
+            next += 1;
+        }
+        appendRow(this.labels, new ActiveLabel(label, name));
+        this.out.text(name);
         this.out.text(": ");
     }
 
@@ -838,7 +852,7 @@ export class Code {
         this.block(row.body);
         this.names.leave(mark);
         if (row.label !== null) {
-            this.labels.pop();
+            popRow(this.labels);
         }
     }
 
@@ -884,7 +898,7 @@ export class Code {
         this.block(row.body);
         this.names.leave(mark);
         if (row.label !== null) {
-            this.labels.pop();
+            popRow(this.labels);
         }
     }
 
@@ -896,7 +910,7 @@ export class Code {
         this.expression(row.test, sequenceStrength);
         this.out.text(");");
         if (row.label !== null) {
-            this.labels.pop();
+            popRow(this.labels);
         }
     }
 
@@ -941,7 +955,7 @@ export class Code {
         this.marked(row.label);
         this.block(row.body);
         if (row.label !== null) {
-            this.labels.pop();
+            popRow(this.labels);
         }
     }
 

@@ -32,12 +32,12 @@ import {
     wide,
 } from "../layout/model/shape.js";
 import { concat, decimal } from "../platform/format.js";
-import { aliasName, escaped, memberName, quote } from "../printer/words.js";
+import { aliasEscape, memberName, quote } from "../printer/words.js";
 import { Writer } from "../printer/writer.js";
 
 export function claim(names: mut<TextIndex>, stem: string): uint32 {
     const wordName = memberName(stem) ? stem : "value";
-    const base = aliasName(wordName) ? wordName : (escaped(wordName) ?? concat("_", wordName));
+    const base = aliasEscape(wordName) ?? wordName;
     let name = base;
     let suffix: uint32 = 2;
     while (names.lookup(name) !== null) {
@@ -176,7 +176,7 @@ export class PublicTypes {
             if (!row.root.same(root)) {
                 continue;
             }
-            if (!aliasName(row.name)) {
+            if (!memberName(row.name) || aliasEscape(row.name) !== null) {
                 this.indirect.intern(row.name);
                 const word = claim(reserved, row.name);
                 appendRow(this.spellings, reserved.key(word));

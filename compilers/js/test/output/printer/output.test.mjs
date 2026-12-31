@@ -213,6 +213,25 @@ test("strict module words keep their member and export names in a running progra
     }
 });
 
+test("jumps share the chosen label spelling, including escaped labels and reserved prefixes", async () => {
+    const labels = ["_class", "class", "arguments", "eval", "loop", null].map(wanted => ({ wanted }));
+    let body = labels.map(label => ({ kind: "break", label }));
+    for (const label of labels.slice().reverse()) {
+        body = [{ kind: "group", label, body }];
+    }
+    const fn = name("run");
+    const code = print(api, [
+        { ...routine("function", [], body), binding: fn },
+        { kind: "export", binding: fn, name: "run" },
+    ]);
+    for (const text of ["_class", "_class_2", "arguments", "eval", "loop", "loop_2"]) {
+        assert.ok(code.includes(text + ": "), code);
+        assert.ok(code.includes("break " + text + ";"), code);
+    }
+    const module = await import("data:text/javascript," + encodeURIComponent(code));
+    module.run();
+});
+
 test("a name is free again after its block", () => {
     const block = value => ({
         kind: "group",
