@@ -99,6 +99,12 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where P
     internal readonly Slice<T> Part(uint first, uint end, string? site = null) => Part().Part(first, end, site);
     internal readonly void Exchange(uint first, uint second, string? site = null) => Part().Exchange(first, second, site);
 
+    internal readonly ref T At(uint index, string? site = null)
+    {
+        Bounds.Below(index, count, site);
+        return ref Element(index);
+    }
+
     // The Core Bound has run, or the index is statically valid.
     internal readonly ref T Element(uint index) { return ref data![index]; }
 

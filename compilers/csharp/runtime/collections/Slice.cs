@@ -7,8 +7,11 @@ internal static class Bounds
 {
     internal static void Below(uint index, uint count, string? site = null)
     {
-        if (index >= count) throw Fault.At(Messages.Bounds, site);
+        if (index >= count) Fail(site);
     }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void Fail(string? site) => throw Fault.At(Messages.Bounds, site);
 
     internal static void Through(uint index, uint count, string? site = null)
     {
@@ -32,7 +35,7 @@ internal readonly struct Slice<T>
     internal uint Count() => (uint)range.Length;
     internal ref T Element(uint index) => ref range.Span[(int)index];
 
-    private ref T At(uint index, string? site = null)
+    internal ref T At(uint index, string? site = null)
     {
         Bounds.Below(index, Count(), site);
         return ref Element(index);

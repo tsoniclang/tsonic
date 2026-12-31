@@ -63,7 +63,7 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
     design();
 }
 
-/** [lld] Save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
+/** [lld] A fused At reads its own live count. For separate checks save the extent of the already evaluated collection in the measured home, after the selected index and before comparison. */
 export function measured(frame: mut<Frame>, source: Source, length: MeasuredLength, receiver: uint32): uint32 {
     design();
 }
