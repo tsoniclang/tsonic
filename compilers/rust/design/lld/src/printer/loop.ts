@@ -20,7 +20,7 @@ export function jump(out: mut<Writer>, tree: Tree, row: Jump): void {
     design();
 }
 
-/** [lld] Use the planned index only for a changing collection. Read the same place for its length and element. Bind a generated item by its native name, including a pattern subject with no authored identifier. */
+/** [lld] Write a pre-test with its preparation in the condition. Use the planned index only for a changing collection. Read the same place for its length and element. Bind a generated item by its native name, including a pattern subject with no authored identifier. */
 export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     design();
 }

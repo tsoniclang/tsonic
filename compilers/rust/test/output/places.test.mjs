@@ -989,3 +989,48 @@ test("a single measured read returns the chosen element or reaches its selected 
     `,
     );
 });
+
+test("a loop shares its block with the step only when body locals need no earlier end", () => {
+    const { project, body } = example(`
+        export function direct(n:int32):int32 {
+            let sum:int32=0;
+            for(let i:int32=0;i<=n;i+=1){
+                let term:int32=i+1;
+                sum+=term;
+            }
+            return sum;
+        }
+        export function retained(n:int32):int32 {
+            let sum:int32=0;
+            for(let i:int32=0;i<=n;i+=1){
+                let data:int32[]=[i,1];
+                sum+=data[0]+data[1];
+            }
+            return sum;
+        }
+    `);
+    assert.match(body, /while [^\n]+\{\s*let (?:mut )?term\b/);
+    assert.match(body, /while [^\n]+\{\s*\{\s*(?:let [^;]+;\s*)*let (?:mut )?data\b/);
+    checkClient(project, "assert_eq!(library::direct(3),10); assert_eq!(library::retained(3)?,10);");
+});
+
+test("an existing read reference passes directly through nested calls without losing an authored alias", () => {
+    const { project, body } = example(`
+        class Source {
+            n:int32;
+            constructor(n:int32){ this.n=n; }
+            get(i:int32):int32{ if(i<0) throw new Error("negative"); return i+this.n; }
+        }
+        function read(data:Source, n:int32):int32 {
+            const source:borrow<Source>=data;
+            return source.get(source.get(source.get(n)));
+        }
+        export function run(n:int32):int32 {
+            const data=new Source(3);
+            return read(data,n);
+        }
+    `);
+    assert.match(body, /let source = data;/);
+    assert.doesNotMatch(body, /let source_\d+ = source;/);
+    checkClient(project, "assert_eq!(library::run(2)?,11); assert!(library::run(-1).is_err());");
+});

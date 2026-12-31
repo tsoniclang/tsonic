@@ -158,6 +158,23 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
         return;
     }
     out.text(row.head.test === null ? "loop " : "while ");
+    const test = row.head.test;
+    if (test !== null) {
+        if (row.head.prepare.count !== 0) {
+            out.text("{");
+            out.depth += 1;
+            out.line();
+            const blocks = out.blocks;
+            blocks.sequence(out, tree, row.head.prepare);
+        }
+        expression(out, tree, test);
+        if (row.head.prepare.count !== 0) {
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        }
+        out.text(" ");
+    }
 }
 
 export function stepLabel(out: mut<Writer>, tree: Tree, row: Repeat): void {

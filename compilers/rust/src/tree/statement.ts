@@ -196,6 +196,7 @@ export class LoopHead implements ImplicitlyCopyable {
     name: string | null;
     counter: Id<Binding> | null;
     counterUsed: boolean;
+    scopeBeforeStep: boolean;
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
     readonly outer: boolean;
@@ -205,6 +206,7 @@ export class LoopHead implements ImplicitlyCopyable {
         this.name = null;
         this.counter = null;
         this.counterUsed = false;
+        this.scopeBeforeStep = false;
         this.prepare = prepare;
         this.test = test;
         this.outer = outer;

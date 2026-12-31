@@ -529,6 +529,12 @@ Rules 31, 38–41. A selected narrowing gives the decision and the outcome that 
 
 Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
 
+### Loop scopes and argument saves
+
+Rules 34, 35 and 41. Use the loop's braces for its statements. Before the step keep a separate body scope for a continue target, a native drop, or a name or backing whose extent cannot be shortened. An owned bitwise value without a backing obligation has no native drop. A statement that contains its own nested block does not extend that block's locals to the step. The condition preparation, body and step keep their order and notes.
+
+Rules 41, 43 and 45. An unchanged, already shared native reference can itself carry a selected immediate read. Reuse the very same reference, never its referent, when a save has no storage or end of its own. Preserve any save of a mutable binding, changing loan, owner, conversion, capture or newly formed address. Retain source names. Native bitwise locals with no alias or mutation can carry an unchanged value exactly like an unchanging scalar.
+
 ### Element reads
 
 Rules 51, 52 and 57. At an immediate read with a measured bound, give the native slice and selected unsigned index once to inline `slice::at`. Check representability of the length before the safe lookup, including for zero-sized items. Return the element reference or a zero-sized bounds error. Convert the error into the usual failure at the selected event, implicitly through `?` or explicitly before a local failure route. No language boundary receives the native marker. A proven index remains a native subscript. A split, deferred activation or write still needs its selected check and later location. A source effect that computed a saved index must stay before any later operand.

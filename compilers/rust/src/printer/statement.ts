@@ -395,7 +395,7 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     out.text(";");
 }
 
-export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+function series(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
         if (i !== 0) {
             statementLine(out, tree, rows, i);
@@ -404,7 +404,11 @@ export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
         statement(out, tree, tree.statement(rows, i));
         statementNotes(out, tree, rows, i, true);
     }
+}
+
+export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
     if (rows.count !== 0) {
+        series(out, tree, rows);
         out.line();
     }
 }
@@ -446,29 +450,13 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     opening(out, tree, row);
     const scan = row.traversal;
     if (scan !== null && (scan.cursor !== null || scan.index !== null)) {
-        sequence(out, tree, row.body);
+        series(out, tree, row.body);
         out.depth -= 1;
         out.line();
         out.text("}");
         return;
     }
-    const test = row.head.test;
-    if (test !== null) {
-        if (row.head.prepare.count !== 0) {
-            out.text("{");
-            out.depth += 1;
-            out.line();
-            sequence(out, tree, row.head.prepare);
-        }
-        expression(out, tree, test);
-        if (row.head.prepare.count !== 0) {
-            out.depth -= 1;
-            out.line();
-            out.text("}");
-        }
-        out.text(" ");
-    }
-    const guarded = test === null && row.head.prepare.count !== 0;
+    const guarded = row.head.test === null && row.head.prepare.count !== 0;
     if (!guarded && !row.head.step && row.step.count === 0) {
         return block(out, tree, row.body);
     }
@@ -476,20 +464,22 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     out.depth += 1;
     out.line();
     if (guarded) {
-        sequence(out, tree, row.head.prepare);
+        series(out, tree, row.head.prepare);
         out.line();
     }
     if (row.head.step) {
         stepLabel(out, tree, row);
     }
-    block(out, tree, row.body);
+    if (row.head.step || row.head.scopeBeforeStep) {
+        block(out, tree, row.body);
+    } else {
+        series(out, tree, singleGroup(tree, row.body) ?? row.body);
+    }
     if (row.step.count !== 0) {
-        out.line();
-        if (row.step.count === 1 && is<Store>(tree.statement(row.step, 0))) {
-            statement(out, tree, tree.statement(row.step, 0));
-        } else {
-            block(out, tree, row.step);
+        if (row.head.step || row.body.count !== 0) {
+            out.line();
         }
+        series(out, tree, row.step);
     }
     out.depth -= 1;
     out.line();

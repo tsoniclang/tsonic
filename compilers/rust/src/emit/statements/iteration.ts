@@ -7,6 +7,14 @@ import { depart, proceed } from "../cleanup/entries.js";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import {
     Branch,
+    Declare,
+    Group,
+    Store,
+    Assign,
+    Evaluate,
+    Repeat,
+    Jump,
+    Return,
     Hold,
     Traversal as NativeLoop,
     NextItem,
@@ -14,7 +22,7 @@ import {
     RequestExits,
     exitLoop,
 } from "../../tree/statement.js";
-import { Point, samePoint } from "@core/bodies/structure";
+import { BindingRef, Point, samePoint } from "@core/bodies/structure";
 import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Block } from "../../tree/block.js";
@@ -331,4 +339,42 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
         proceed(frame, page, decision);
     }
     return null;
+}
+
+// Only declarations in this scope can lengthen the life of a value across the step.
+export function scopeBeforeStep(frame: Frame, page: Source, body: Block): boolean {
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        const row = frame.tree.statement(body, i);
+        if (is<Store | Assign | Evaluate | Repeat | Jump | Return>(row)) {
+            continue;
+        }
+        if (is<Branch>(row) && !row.guard) {
+            continue;
+        }
+        if (is<Group>(row)) {
+            if ((!row.scoped || body.count === 1) && scopeBeforeStep(frame, page, row.body)) {
+                return true;
+            }
+            continue;
+        }
+        if (!is<Hold | Declare>(row)) {
+            return true;
+        }
+        const name = is<Hold>(row) ? row.target : row.variable.name;
+        if (name.position < frame.first || name.position - frame.first >= rowCount(frame.storage)) {
+            return true;
+        }
+        const id = new BindingRef(page.body.owner, name.position - frame.first);
+        const local = page.body.binding(id);
+        if (
+            !local.mode.owned() ||
+            local.storage.requiresBacking ||
+            local.storage.captured ||
+            local.storage.suspended ||
+            !page.layout.bitwise(local.type)
+        ) {
+            return true;
+        }
+    }
+    return false;
 }

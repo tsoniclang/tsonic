@@ -6,6 +6,7 @@ import { type borrow, is, type mut } from "@platform/core";
 import type { Invocation, Storage } from "@program/targets/control/bodies";
 import {
     Lend,
+    Immediate,
     type Location,
     MoveValue,
     SelectOnly,
@@ -49,13 +50,61 @@ function carried(frame: Frame, value: ExpressionId): boolean {
     return is<Variable>(owner) && frame.tree.bindings.at(owner.name).capture === null;
 }
 
-// Whether a saved value needs no name of its own, because every read of it can write the expression again.
-export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
-    return stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressionAt(value)) || carried(frame, value);
+// Reading an existing shared reference does not observe the referent a second time.
+export function sharedInput(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
+    if (
+        !is<Lend>(use.access) ||
+        !use.mode.read() ||
+        use.convert !== null ||
+        use.separated !== null ||
+        !is<Immediate>(use.activation)
+    ) {
+        return false;
+    }
+    const variable = frame.tree.expressionAt(value);
+    if (!is<Variable>(variable) || variable.write || variable.take || !frame.tree.isReference(value)) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root) || !frame.name(kind.root).same(variable.name)) {
+        return false;
+    }
+    const source = page.body.binding(kind.root);
+    return (
+        !source.mutable &&
+        !source.storage.captured &&
+        !source.storage.replacesInput &&
+        !source.storage.sharedCell &&
+        frame.lentRead(page, variable.name)
+    );
 }
 
-// A literal absence or a numeric value with no changing address can stand for the save itself.
-function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
+// Whether a saved value needs no name of its own, because every read of it can write the expression again.
+export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
+    if (sharedInput(frame, page, use, value)) {
+        const saved = page.body.binding(temporary);
+        const storage: borrow<Storage> = saved.storage;
+        return (
+            saved.mode.read() &&
+            saved.type.same(page.body.expression(use.expression).type) &&
+            !saved.mutable &&
+            !storage.addressRequired &&
+            !storage.captured &&
+            !storage.suspended &&
+            !storage.conditional &&
+            !storage.requiresBacking &&
+            !storage.escapes
+        );
+    }
+    return (
+        stableScalar(frame, page, use, temporary, value) ||
+        is<Grown>(frame.tree.expressionAt(value)) ||
+        carried(frame, value)
+    );
+}
+
+// A literal absence or a bitwise value with no changing address can stand for the save itself.
+function stableScalar(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
     const saved = page.body.binding(temporary);
     const row = page.body.expression(use.expression);
     const storage: borrow<Storage> = saved.storage;
@@ -75,11 +124,21 @@ function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
         return false;
     }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
-    if (!page.program.types.kind(row.type).numeric()) {
-        return is<Literal>(kind) && absence(page.program, row.type);
-    }
     if (is<Literal>(kind)) {
-        return true;
+        return page.program.types.kind(row.type).numeric() || absence(page.program, row.type);
+    }
+    if (!page.program.types.kind(row.type).numeric()) {
+        const variable = frame.tree.expressionAt(value);
+        if (
+            !is<Variable>(variable) ||
+            variable.write ||
+            variable.take ||
+            frame.tree.isReference(value) ||
+            !page.layout.bitwise(row.type) ||
+            !saved.mode.owned()
+        ) {
+            return false;
+        }
     }
     if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
         return false;

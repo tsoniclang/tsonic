@@ -121,7 +121,16 @@ import { suspend } from "../suspension/resume.js";
 import { terminalAwait } from "../suspension/terminal.js";
 import { discard, ownerValue, save, namedConstant } from "../expressions/places.js";
 import { divides, extendPlace, replace } from "./stores.js";
-import { TraversalInput, close, deliver, loopTest, producerCursor, request, starts } from "./iteration.js";
+import {
+    TraversalInput,
+    close,
+    deliver,
+    loopTest,
+    producerCursor,
+    request,
+    starts,
+    scopeBeforeStep,
+} from "./iteration.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
@@ -571,6 +580,7 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     let head = frame.closeLoop(label, prepare, test);
     head.counter = counter;
     head.counterUsed = used;
+    head.scopeBeforeStep = next.count !== 0 && !head.step && scopeBeforeStep(frame, page, body);
     frame.statement(new Repeat(label, body, next, null, head));
     point(frame, page, node.onBreak);
 }

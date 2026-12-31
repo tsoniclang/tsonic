@@ -7,6 +7,7 @@
  * A range may absorb its initializer only when neither a trailing note nor a leading note on the loop would be lost.
  * A terminating guard introduces its payload in the surrounding block. A normal match introduces it only in the selected arm.
  * Print a single unannotated group inside the enclosing braces. Chain a sole alternative branch when it prints a native if.
+ * Print the loop body in the surrounding loop unless the body ends a value before the step or a label targets its end. Keep statement notes at both boundaries.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

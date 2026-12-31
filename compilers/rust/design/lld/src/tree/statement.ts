@@ -184,6 +184,8 @@ export class LoopHead implements ImplicitlyCopyable {
     /** [lld] The counter from Statement.counted and whether the body itself reads it. */
     counter: Id<Binding> | null;
     counterUsed: boolean;
+    /** [lld] End the native body scope before evaluating the step. Independent of jumps to the step. */
+    scopeBeforeStep: boolean;
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
     readonly outer: boolean;

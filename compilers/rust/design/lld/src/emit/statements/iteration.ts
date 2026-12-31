@@ -5,6 +5,7 @@
 
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
+import type { Block } from "../../tree/block.js";
 import type { Binding } from "../../tree/binding.js";
 import type { Traversal as NativeLoop } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";
@@ -14,6 +15,11 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { Loop, Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+
+/** [lld] Keep the body boundary before the step if a local could require an end or distinct backing there. */
+export function scopeBeforeStep(frame: Frame, page: Source, body: Block): boolean {
+    design();
+}
 
 /** [lld] Pass only the current loop, its source and its optional producer cursor to the next request. */
 export class TraversalInput implements ImplicitlyCopyable {

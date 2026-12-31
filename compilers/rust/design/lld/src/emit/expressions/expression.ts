@@ -7,6 +7,7 @@
  * At a selected payload projection, first check for the binding of the proven edge.
  * Use the input expression as the name origin for each held operand of a deferred call.
  * Delegate a non-changing immediate element use to the native read operation. Keep place selection separate from handoff for writes and delayed activations.
+ * Pass an existing shared reference directly when an earlier deferred argument needs no additional save of it.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 

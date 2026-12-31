@@ -1,3 +1,4 @@
+import { sharedInput } from "../values/held.js";
 import { projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
 import { bound } from "../values/text.js";
@@ -979,7 +980,7 @@ export function prepareCall(
         const literal = !use.literalLoanEscapes && is<Literal>(page.body.expression(use.expression).kind);
         const waits = laterValue || (holdsOwner && use.place === null && !use.mode.mutable());
         if (use.save === null && !literal && waits) {
-            const direct = directInput(frame, call, values, use, value);
+            const direct = sharedInput(frame, page, use, value) || directInput(frame, call, values, use, value);
             const input = direct && !use.mode.mutable() ? value : heldInput(frame, page, use, value);
             if (direct) {
                 values.append(input);
