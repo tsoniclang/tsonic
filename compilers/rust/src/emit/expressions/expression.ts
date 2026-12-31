@@ -50,7 +50,7 @@ import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
 import { continues } from "../cleanup/route.js";
-import { taskBody, heldInput, constantElement, handoff, invoke, ownCircle, pinned } from "./calls.js";
+import { taskBody, directInput, heldInput, constantElement, handoff, invoke, ownCircle, pinned } from "./calls.js";
 import {
     appendRange,
     installField,
@@ -985,7 +985,7 @@ export function prepareCall(
             (!is<Lend>(use.access) || (is<Immediate>(use.activation) && !constantElement(page, use)));
         const literal = !use.literalLoanEscapes && is<Literal>(page.body.expression(use.expression).kind);
         const waits = laterValue || (holdsOwner && use.place === null && !use.mode.mutable());
-        if (use.save === null && !literal && waits) {
+        if (use.save === null && !literal && waits && !directInput(frame, call, values, use, value)) {
             const input = heldInput(frame, page, use, value);
             const name = inputHome(frame.tree, input);
             frame.statement(new Hold(name, input));

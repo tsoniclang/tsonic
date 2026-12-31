@@ -760,6 +760,29 @@ export function below(text: string, limit: uint32): boolean {
     );
 });
 
+test("a deferred method takes independent local and field reads in the call", () => {
+    const { project, diagnostic } = emit(`
+class Total {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+    add(this: mut<Total>, x: int32, y: int32): void { this.n += x + y; }
+}
+function update(out: mut<Total>, delta: int32, other: Total): void {
+    out.add(delta, other.n);
+}
+export function run(): int32 {
+    let out = new Total(1);
+    const other = new Total(4);
+    update(out, 2, other);
+    out.add(out.n, other.n);
+    return out.n;
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(text, /out\.add\(delta, other\.n\)/);
+    checkClient(project, "assert_eq!(library::run(), 18);");
+});
+
 test("a repeated final read through a deferred receiver keeps the earlier place available", () => {
     const { project, diagnostic } = emit(`
 class Row {
