@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selection } from "../bodies/readings.mjs";
+import { checked, selection } from "../bodies/readings.mjs";
 
 function answers(api, source) {
     const chosen = selection(api, { library: true, source }, "run");
@@ -27,6 +27,96 @@ const read = `function read(value: int32 | string): int32 {
 }`;
 
 export function unionTests(client) {
+    test("one exact loan passes through a saved binding and each synthetic save", () => {
+        const api = client();
+        const source =
+            read +
+            `
+            function retain(x: int32 | string): borrow<int32 | string, x> { return x; }
+            export function run(x: owned<int32 | string>): int32 {
+                const saved: borrow<int32 | string> = retain(x);
+                return read(saved);
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const answers = body.bindings.map((_, i) => api.bindingSupply(selected, body, i));
+        const answer = name => answers[body.bindings.findIndex(row => row.name === name)];
+        classes(answer("saved"), "whole");
+        assert.equal(answer("x"), null);
+        const synthetic = answers.filter((value, i) => value !== null && body.bindings[i].name === null);
+        assert.ok(synthetic.length > 0);
+        for (const value of synthetic) {
+            classes(value, "whole");
+        }
+        const retain = api.textBody(selected, "retain", null);
+        const formal = retain.signature.parameters[0];
+        assert.deepEqual(api.bindingSupply(selected, retain, formal.position), api.unionInput(selected, retain, 0));
+        assert.equal(api.bindingSupply(selected, body, body.bindings.length), null);
+    });
+
+    test("the capture and its consumer see the same mix as a forwarded binding", () => {
+        const api = client();
+        const source =
+            read +
+            `
+            function relay(x: int32 | string): int32 {
+                const saved: borrow<int32 | string> = x;
+                const get = (): int32 => read(saved);
+                return get();
+            }
+            export function run(x: owned<int32 | string>, text: string): int32 {
+                return relay(x) + relay(text);
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const relay = api.textBody(selected, "relay", null);
+        const local = relay.bindings.findIndex(row => row.name === "saved");
+        classes(api.bindingSupply(selected, relay, local), "whole", "copied");
+        classes(api.capturedSupply(selected, 0), "whole", "copied");
+        classes(api.unionInput(selected, api.textBody(selected, "read", null), 0), "whole", "copied");
+        assert.equal(api.capturedSupply(selected, 1), null);
+    });
+
+    test("a lent union field shares its exact supplier with the final read", () => {
+        const api = client();
+        const source =
+            read +
+            `
+            class View {
+                value: borrow<int32 | string, value>;
+                count: int32;
+                constructor(value: int32 | string) { this.value = value; this.count = 1; }
+            }
+            export function run(x: owned<int32 | string>): int32 {
+                const v = new View(x);
+                return read(v.value);
+            }
+        `;
+        const assembly = checked(api, { library: true, source });
+        const selected = api.textSelection(assembly, "run");
+        classes(api.fieldSupply(assembly, selected, "View", 0), "whole");
+        assert.equal(api.fieldSupply(assembly, selected, "View", 1), null);
+        classes(api.unionInput(selected, api.textBody(selected, "read", null), 0), "whole");
+    });
+
+    test("a saved input from outside keeps known whole deliveries and the unknown case", () => {
+        const api = client();
+        const source =
+            read +
+            `
+            export function run(x: int32 | string, other: owned<int32 | string>, again: boolean): int32 {
+                if (again) return run(other, 1, false);
+                const saved: borrow<int32 | string> = x;
+                return read(saved);
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const local = body.bindings.findIndex(row => row.name === "saved");
+        classes(api.bindingSupply(selected, body, local), "whole", "unknown");
+    });
+
     test("a whole union follows a borrowed return through the exact forwarding cycle", () => {
         const facts = answers(
             client(),

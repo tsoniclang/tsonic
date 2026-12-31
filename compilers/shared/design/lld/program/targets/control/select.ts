@@ -28,7 +28,13 @@ export type { Demand, Subject, Source } from "../../rows/demand.js";
 export type { DeviceCapture, DeviceEnvironment, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
 
 /** [lld]
- * Owns the set of deliveries reaching a closed union parameter or result.
+ * Owns the set of deliveries reaching every closed read union input, result,
+ * binding, capture and field. Bind a named or synthetic binding to its slot
+ * while publishing its body. Resolve the declared capture order to the same
+ * nodes as the bindings. Resolve fields by their concrete layout identities.
+ * Share one solved answer and lifetime per node across those interfaces.
+ * The identities of whole storage owners supplying a field of any type are
+ * a separate query. They do not classify union conversions.
  * Excludes target layout, address stability, copy cost and dispatch policy.
  *
  * Use the selected host bodies and the existing loan graph. Match a direct
@@ -61,14 +67,29 @@ export class UnionSupply implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Store one answer per selected read parameter and union result. No writer can address the supporting loan nodes. */
+/** [lld] Index the same solved set by each public identity. Loan graph identities remain private. */
 export class UnionSuppliers {
-    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>) {
+    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>, bindings: owned<PairIndex>) {
         design();
     }
 
     /** [lld] The receiver, when present, occupies position zero. Null outside the selected read union inputs. */
     input(body: uint32, position: uint32): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Host body and selected binding position, including a temporary used to hold a loan. */
+    binding(body: uint32, position: uint32): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Closure identity and declared position in its environment. */
+    capture(closure: ClosureId, position: uint32): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Concrete field identity. All three queries return null outside lent unions. */
+    field(id: Id<Field>): UnionSupply | null {
         design();
     }
 
@@ -100,11 +121,13 @@ export class FieldExtraction implements ImplicitlyCopyable {
  * incomplete construction and whole owner destruction. Under a constructor
  * receiver, a nested assembled owner still has its own fields.
  */
-export class FieldExtractions {
+export class StorageObservations {
+    /** [lld] Retain the proven independent callable positions alongside the two field indexes. */
+    readonly independent: PairIndex;
     readonly taken: PairIndex;
     readonly ended: PairIndex;
 
-    constructor(taken: owned<PairIndex>, ended: owned<PairIndex>) {
+    constructor(independent: owned<PairIndex>, taken: owned<PairIndex>, ended: owned<PairIndex>) {
         design();
     }
 }
@@ -129,8 +152,8 @@ export class Selection {
         program: Program,
         facts: owned<Facts>,
         bodies: owned<List<SelectedBody>>,
-        independent: owned<PairIndex>,
-        extractions: owned<FieldExtractions>,
+        storage: owned<StorageObservations>,
+        unions: owned<UnionSuppliers>,
     ) {
         design();
     }

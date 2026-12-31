@@ -100,4 +100,31 @@ export function extractionTests(client) {
         assert.deepEqual(read("run", "p", 0), { taken: true, ended: true, unknown: true });
         assert.deepEqual(read("run", "p", 1), { ...clean, unknown: true });
     });
+    test("a final implicit field transfer counts while an observation of its sibling does not", () => {
+        const read = observe(
+            client(),
+            `
+            class Text { left: string; right: string; constructor() { this.left = "a"; this.right = "b"; } }
+            function use(s: owned<string>): string { return move(s); }
+            export function run(x: owned<Text>): string { const y = x.left; return use(y) + x.right; }
+        `,
+        );
+        assert.deepEqual(read("run", "x", 0), { ...taken, unknown: true });
+        assert.deepEqual(read("run", "x", 1), { ...clean, unknown: true });
+    });
+
+    test("a record initializer can fail after an earlier field has acquired storage", () => {
+        const read = observe(
+            client(),
+            `
+            function next(stop: boolean): int32 { if (stop) throw new Error("stop"); return 2; }
+            export function run(stop: boolean): int32 {
+                const pair: { first: int32[], second: int32 } = { first: [], second: next(stop) };
+                return pair.second;
+            }
+        `,
+        );
+        assert.deepEqual(read("run", "pair", 0), clean);
+        assert.deepEqual(read("run", "pair", 1), clean);
+    });
 }

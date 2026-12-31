@@ -23,7 +23,13 @@ export function supplierReads(check) {
     test("writers can read the selected union suppliers but cannot construct them or follow private nodes", () => {
         const reader = `
             import { type Selection, UnionSupply } from "@program/targets/control/select";
-            function supplies(selection: Selection) {
+            import type { Id } from "@base/identity/id";
+            import type { Field } from "@core/storage/layout";
+            import type { ClosureId } from "@core/storage/key";
+            function supplies(selection: Selection, closure: ClosureId, field: Id<Field>) {
+                selection.unions.binding(0, 2);
+                selection.unions.capture(closure, 0);
+                selection.unions.field(field);
                 const input = selection.unions.input(0, 1);
                 const result = selection.unions.result(0);
                 return input !== null && result !== null && input.whole && !input.unknown &&
