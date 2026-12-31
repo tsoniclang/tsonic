@@ -152,6 +152,13 @@ branches, bind on each incoming edge before its use.
 
 ## 4. Loans that can be missing
 
+For a fixed local read loan of an addressable union in its original
+layout, use a CLR readonly reference when the selected storage facts
+allow the loan to stay in this activation. Require the CLR to verify
+the lifetime. Keep the typed descriptor when storage is retained,
+the loan escapes, crosses suspension or has no direct place. A test
+of a narrowed set of alternatives reads the existing tag directly.
+
 Read union arguments and results carry a typed view. Its
 tag uses the shared arm type number plus one, reserving zero for absence.
 Lend a held union's payload or a single arm's original storage. A read

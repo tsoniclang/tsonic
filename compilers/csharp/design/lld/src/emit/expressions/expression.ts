@@ -234,7 +234,7 @@ function coalescePlace(frame: mut<Frame>, source: Source, node: Coalesce<Use>, r
     design();
 }
 
-/** [lld] Evaluate the source use once before passing its value to unionRead. Use at a borrowed union destination without a prepared operand. */
-export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use): uint32 {
+/** [lld] Evaluate the source use once. At a fixed local declaration of an immediate, addressable read loan in the same union layout, bind a CLR readonly reference. Respect shared storage, escape, capture and suspension facts. Use unionRead for every other destination and preserve any supplied descriptor. */
+export function writeUnionLoan(frame: mut<Frame>, source: Source, use: Use, local: BindingRef | null): uint32 {
     design();
 }

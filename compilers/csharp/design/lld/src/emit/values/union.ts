@@ -5,7 +5,7 @@ import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 
-/** [lld] Use the closed tag, null test or proven discriminant without boxing. */
+/** [lld] Use the closed tag, null test or proven discriminant without boxing. A conversion between tagged layouts preserves the discriminant. For an immediate test, read its operand once without constructing another payload. Keep all prior observations, saves and cleanups. */
 export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
     design();
 }
