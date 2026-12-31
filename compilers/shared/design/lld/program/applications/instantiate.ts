@@ -28,6 +28,7 @@ import { design } from "../../design.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { Projected } from "./pending.js";
 import { Arena } from "../../base/identity/arena.js";
+import type { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
 import { type EvaluationTarget } from "../../core/operations/call.js";
 import { type Constant } from "../../core/storage/constant.js";
@@ -36,7 +37,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { Relocation } from "../../instances/relocate.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
-import { type borrow, type mut } from "../../platform/core.js";
+import { type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
@@ -53,6 +54,21 @@ export class Shared {
     deliveries: Deliveries;
 
     constructor() {
+        design();
+    }
+}
+
+/** [lld]
+ * Pair a demanded application with its destination arena and that arena's literal positions.
+ * Carry the same index of literals through successive requests into the same arena.
+ * Scratch expansions have independent destinations, even for the same demand.
+ */
+export class ApplicationOutput {
+    readonly index: uint32;
+    constants: mut<Arena<Constant>, constants>;
+    literals: mut<PairIndex, literals>;
+
+    constructor(index: uint32, constants: mut<Arena<Constant>>, literals: mut<PairIndex>) {
         design();
     }
 }
@@ -87,13 +103,17 @@ export class Expansion {
      * type map. Keep the callee's origins, return and pause destinations in that body. The caller keeps its
      * handoff and surrounding destinations. A native inline hint creates no copy. Repeating this build creates
      * disjoint local identities even when the same template, types and origins are chosen.
+     * In one output arena, allocate each surviving closed scalar, text or absence literal once
+     * per original template and constant position. Use the principal body's original stamp,
+     * including when selection keeps only part of the template. Never coalesce distinct source
+     * constants by value. Project open types, evaluated terms, type keys, unresolved numbers
+     * and relocated callables separately for each application.
      */
     build(
         this: mut<Expansion>,
         headers: mut<Headers>,
-        key: InstanceKey,
         demand: mut<Demand>,
-        output: mut<Arena<Constant>>,
+        output: mut<ApplicationOutput>,
         reports: mut<Reports>,
     ): Projected | null {
         design();

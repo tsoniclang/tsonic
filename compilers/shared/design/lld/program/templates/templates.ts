@@ -14,7 +14,6 @@ import { Requests } from "./requests.js";
 import { RefusedSource, Sources } from "./sources.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
-import type { BodyOutput } from "../applications/translation.js";
 import { type BodyId, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Range, Template } from "../../instances/template.js";
@@ -24,7 +23,7 @@ import { type borrow, type mut, type owned, type uint32 } from "../../platform/c
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Threads, type ThreadTie } from "../../verify/obligations/threads.js";
 import { Demand } from "../applications/demand.js";
-import { Shared } from "../applications/instantiate.js";
+import { ApplicationOutput, Shared } from "../applications/instantiate.js";
 import { Pending, type Projected } from "../applications/pending.js";
 
 /** [lld] Temporary work for one template group. The completed Proof never holds the project allocator. */
@@ -155,13 +154,16 @@ export class Templates {
         design();
     }
 
-    /** [lld] Use output directly for an ordinary source, or lend its stamps to require then Expansion. */
+    /** [lld]
+     * Use the same arena and stamps for ordinary translation and generic expansion.
+     * Keep the same literal index only while appending to the same output constants.
+     */
     body(
         this: mut<Templates>,
         headers: mut<Headers>,
         demand: mut<Demand>,
-        index: uint32,
-        output: mut<BodyOutput>,
+        output: mut<ApplicationOutput>,
+        stamps: mut<BodyStamps>,
         reports: mut<Reports>,
     ): Projected | RefusedSource | null {
         design();
