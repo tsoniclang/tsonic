@@ -789,7 +789,14 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): Place
                     }
                 }
                 const loan = code.body.row(grant).operation;
-                if (!is<Borrow>(loan) || !loan.access.read() || !loan.place.same(right.backing)) {
+                if (is<Call>(loan)) {
+                    // A returned loan may point inside its supporting owner.
+                    // Keep the holder itself, without replaying its producer.
+                    const result = loan.result;
+                    if (result === null || !code.body.slot(result).content.read()) {
+                        return null;
+                    }
+                } else if (!is<Borrow>(loan) || !loan.access.read() || !loan.place.same(right.backing)) {
                     return null;
                 }
                 // Later reads of this grant do not retain the call's copy.

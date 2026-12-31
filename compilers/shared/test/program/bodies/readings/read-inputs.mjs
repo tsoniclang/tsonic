@@ -218,6 +218,13 @@ function projectedReads(api) {
         class Row { item: Item; constructor(s: string) { this.item = new Item(s); } }
         function check(x: string, y: string): boolean { return x === y; }
         function replace(x: mut<Item>): string { x.text = "b"; return x.text; }
+        function reset(r: mut<Row>): string { r.item = new Item("new"); return r.item.text; }
+        function pick(r: Row): borrow<Item, r> { return r.item; }
+        function either(a: Row, b: Row, yes: boolean): borrow<Item, a | b> {
+            if (yes) return a.item;
+            return b.item;
+        }
+        function at(rows: Item[], i: uint32): borrow<Item, rows> { return rows[i]; }
     `;
     const cases = [
         ["field", "row: Row", "const item: borrow<Item> = row.item;", "check(item.text, item.text)", [true, true]],
@@ -235,6 +242,37 @@ function projectedReads(api) {
             "check(item.text, item.text)",
             [true, true],
         ],
+        ["returned", "row: Row", "const item = pick(row);", "check(item.text, item.text)", [true, true]],
+        [
+            "indexed result",
+            "rows: Item[], i: uint32",
+            "const item = at(rows, i);",
+            "check(item.text, item.text)",
+            [true, true],
+        ],
+        ["owner replaced", "row: mut<Row>", "const item = pick(row);", "check(item.text, reset(row))", [false, false]],
+        [
+            "first owner changes",
+            "a: mut<Row>, b: Row, yes: boolean",
+            "const item = either(a, b, yes);",
+            "check(item.text, replace(a.item))",
+            [false, false],
+        ],
+        [
+            "second owner changes",
+            "a: Row, b: mut<Row>, yes: boolean",
+            "const item = either(a, b, yes);",
+            "check(item.text, replace(b.item))",
+            [false, false],
+        ],
+        ["returned receiver", "row: mut<Row>", "const item = pick(row);", "row.item.set(item.text)", [false]],
+        [
+            "returned later",
+            "row: mut<Row>",
+            "const item = pick(row);",
+            "check(item.text, replace(row.item))",
+            [false, false],
+        ],
         ["receiver", "row: mut<Row>", "const item: borrow<Item> = row.item;", "row.item.set(item.text)", [false]],
         [
             "later",
@@ -249,7 +287,7 @@ function projectedReads(api) {
         const selected = selection(api, { library: true, source }, "run");
         const body = api.textBody(selected, "run", null);
         const calls = body.rows.expressions.filter(
-            e => api.variantExpression(e.kind) === "Call" && e.kind.value.inputs.length === expected.length,
+            e => api.variantExpression(e.kind) === "Call" && source.slice(e.site.start, e.site.end) === result,
         );
         assert.equal(calls.length, 1, name);
         const args = calls[0].kind.value.inputs;
