@@ -282,7 +282,6 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         shape.mjs
         shape.py
       selection/
-        machine.ts            program input for machine tests
         selection.test.mjs    selected entries, paths and links
         machine.test.mjs      closed machine operations
       runtime/                Mojo tests of runtime operations (fixtures)
