@@ -317,7 +317,7 @@ class CalculationTerms {
             if (waiting) {
                 continue;
             }
-            let term: TypeId | null = null;
+            let term: TypeId | null;
             if (op !== null) {
                 const domain = rows.expressions.at(id).type;
                 const operands = context.headers.editTypes().list(argumentsList);
