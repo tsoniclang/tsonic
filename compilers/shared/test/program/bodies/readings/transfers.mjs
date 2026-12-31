@@ -142,6 +142,22 @@ export function optionalTransfers(api) {
             if (is<string>(x)) return x;
             return "";
         }
+        export function field(x: owned<{s:string | int32 | null, v:string}>): string {
+            if (is<string>(x.s)) return x.s;
+            return "";
+        }
+        export function stillUsed(x: owned<string | int32 | null>): string {
+            if (is<string>(x)) {
+                const text = x;
+                if (x === null) return "unexpected";
+                return text;
+            }
+            return "";
+        }
+        export function borrowedWide(x: string | int32 | null): string {
+            if (is<string>(x)) return x;
+            return "";
+        }
         export function repeats(x: owned<string | null>, n: int32): string {
             if (x === null) return "";
             let count = 0;
@@ -168,7 +184,10 @@ export function optionalTransfers(api) {
         ["later", [copy, moved]],
         ["testAgain", [copy]],
         ["other", [moved]],
-        ["wider", [copy]],
+        ["wider", [moved]],
+        ["field", [moved]],
+        ["stillUsed", [copy]],
+        ["borrowedWide", [copy]],
         ["repeats", [copy]],
         ["recover", [copy, moved]],
     ]) {
@@ -223,4 +242,136 @@ export function transferExits(api) {
         copy,
         moved,
     ]);
+}
+
+const choices = `
+    function check(text: string, marker: int32): boolean { return text === "a"; }
+    function fresh(): string { return "new"; }
+    function change(text: mut<string>): int32 { text = "b"; return 1; }
+    function takeText(text: owned<string>): int32 { return 1; }
+`;
+
+function chosen(api, source, name) {
+    const result = selection(api, { library: true, source: choices + source }, name);
+    const body = api.textBody(result, name, null);
+    const pairs = body.rows.expressions.filter(row => api.variantExpression(row.kind) === "Conditional");
+    assert.ok(pairs.length, name);
+    const arms = pairs.flatMap(row => [row.kind.value.yes, row.kind.value.no]);
+    return {
+        body,
+        arms,
+        access: arms.map(use => api.variantAccess(use.access)),
+        loans: body.bindings.filter(b => b.lendInitial).map(b => b.name),
+    };
+}
+
+export function choiceReads(api) {
+    const source = `
+        export function both(yes:boolean, a:string, b:string):boolean { return check(yes ? a : b, 0); }
+        export function nested(yes:boolean, more:boolean, a:string, b:string):boolean {
+            return check(yes ? (more ? a : b) : a, 0);
+        }
+        export function mix(yes:boolean, a:string):boolean { return check(yes ? a : fresh(), 0); }
+        export function changed(yes:boolean, a:mut<string>, b:string):boolean {
+            return check(yes ? a : b, change(a));
+        }
+        export function changedOther(yes:boolean, a:string, b:mut<string>):boolean {
+            return check(yes ? a : b, change(b));
+        }
+        export function returned(yes:boolean, a:string, b:string):string { return yes ? a : b; }
+        export function converted(yes:boolean, a:string):string | null { return yes ? a : null; }
+        export function sibling(yes:boolean, a:owned<string>, b:owned<string>):boolean {
+            return check(yes ? a : b, takeText(a));
+        }
+    `;
+    for (const name of ["both", "nested", "sibling"]) {
+        const { body, arms, access } = chosen(api, source, name);
+        assert.deepEqual(
+            access,
+            arms.map(() => "Lend"),
+            name,
+        );
+        for (const use of arms) {
+            assert.equal(use.mode.access.label, "Read", name);
+        }
+        const call = body.rows.expressions.find(
+            row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === 2,
+        );
+        const first = call.kind.value.inputs[0];
+        assert.equal(api.variantAccess(first.access), "Lend", name);
+        if (name !== "sibling") {
+            assert.equal(first.save, null, name);
+        } else {
+            // The other call can require saving the result of the test.
+            // The saved operand is the selected loan, never an owned snapshot.
+            assert.ok(first.save, name);
+            assert.equal(api.textBinding(body, first.save.position).mode.access.label, "Read", name);
+            const take = body.rows.expressions.find(
+                row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === 1,
+            );
+            assert.equal(api.variantAccess(take.kind.value.inputs[0].access), copy);
+        }
+    }
+    for (const name of ["changed", "changedOther", "returned"]) {
+        assert.deepEqual(chosen(api, source, name).access, [copy, copy], name);
+    }
+    assert.equal(chosen(api, source, "mix").access[0], copy);
+    const converted = chosen(api, source, "converted");
+    const cast = converted.body.rows.expressions.find(
+        row => api.variantExpression(row.kind) === "Cast" && row.kind.value.value.place,
+    );
+    assert.equal(api.variantAccess(cast.kind.value.value.access), copy);
+}
+
+export function choiceDeclarations(api) {
+    const source = `
+        export function fields(yes:boolean, a:{name:string}, b:{name:string}):boolean {
+            const text = yes ? a.name : b.name;
+            return check(text, 0);
+        }
+        export function later(yes:boolean, a:owned<string>, b:owned<string>):boolean {
+            const text = yes ? a : b;
+            const next = text;
+            const left = takeText(a);
+            const right = takeText(b);
+            return check(next, left + right);
+        }
+        export function unstable(yes:boolean, a:mut<string>, b:string):boolean {
+            const text = yes ? a : b;
+            const n = change(a);
+            return check(text, n);
+        }
+        export function second(yes:boolean, a:string, b:mut<string>):boolean {
+            const text = yes ? a : b;
+            const n = change(b);
+            return check(text, n);
+        }
+        export function mixed(yes:boolean, a:string):boolean {
+            const text = yes ? fresh() : a;
+            return check(text, 0);
+        }
+        export function ownedResult(yes:boolean, a:string, b:string):string {
+            const text = yes ? a : b;
+            return text;
+        }
+    `;
+    for (const name of ["fields", "later"]) {
+        const { body, access, loans } = chosen(api, source, name);
+        assert.deepEqual(loans, name === "fields" ? ["text"] : ["text", "next"], name);
+        assert.deepEqual(access, ["Lend", "Lend"], name);
+        if (name === "later") {
+            const calls = body.rows.expressions.filter(
+                row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === 1,
+            );
+            assert.deepEqual(
+                calls.map(row => api.variantAccess(row.kind.value.inputs[0].access)),
+                [copy, copy],
+            );
+        }
+    }
+    for (const name of ["unstable", "second", "mixed", "ownedResult"]) {
+        const { access, loans } = chosen(api, source, name);
+        assert.deepEqual(loans, [], name);
+        assert.ok(!access.includes("Lend"), name);
+    }
 }

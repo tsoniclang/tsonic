@@ -212,7 +212,8 @@ export class Observations {
      * do not identify which value or loan reached the join.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save. Omit that name
-     * only for one immediate, unconverted scalar read proved by Homes,
+     * when both owned arms now lend their selected places through the
+     * consumer, or for one immediate, unconverted scalar read proved by Homes,
      * without a selected base, separation, deferred activation or later
      * saved operand. Preserve support, whole backing and activation.
      * For an interface delivery the referent of the child's selected place can be the newly

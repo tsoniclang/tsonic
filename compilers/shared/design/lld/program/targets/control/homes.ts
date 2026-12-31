@@ -1,6 +1,6 @@
 /** [lld]
  * The home carries its original type when its slot corresponds to a template slot.
- * For a local with one implicit text or value aggregate copy from an input or a named local, follow the
+ * For a local initialized by implicit text or value copies, follow the
  * verified demand through temporary reads. Retain the source only for
  * ordinary fields of value types and observing consumers, including text
  * joins. Check the actual input against all result origins. A synchronous
@@ -31,7 +31,7 @@ import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BindingRef, BodyStamp, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import type { Program, SourceSite } from "../../rows/program.js";
-import type { PlaceId } from "../../../core/storage/place.js";
+
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
@@ -109,8 +109,8 @@ export class SlotState {
      * whole replacement.
      */
     readOnlyInput: boolean;
-    /** [lld] Source place of a candidate loan. Null after any incompatible demand. */
-    initialLoan: PlaceId | null;
+    /** [lld] All candidate source place indices. Reject the whole list on any incompatible demand or ineligible owner. */
+    initialLoan: Uint32Vector | null;
     /** [lld] An explicit owning use can take the root away before a dependent read. */
     consumed: boolean;
     suspended: boolean;

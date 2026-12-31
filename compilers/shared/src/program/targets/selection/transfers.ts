@@ -31,8 +31,6 @@ import type { PointUses } from "../../../core/bodies/uses.js";
 import { Use, slotOf, useChange, useTake, useRead, usePut, type Verified } from "../../../core/bodies/verified.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Call } from "../../../core/operations/call.js";
-import { Join } from "../../../core/operations/build.js";
-import { Compare } from "../../../core/operations/compute.js";
 import { Choose, Loop, Protect, Scope } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
@@ -66,10 +64,13 @@ import {
     type uint32,
 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
-import { kindBoolean, kindChar } from "../../../types/domains/domains.js";
+import { kindBoolean, kindChar, kindUnion } from "../../../types/domains/domains.js";
 import { type Outline, Spot } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
-import { optionalPayload } from "../../types/type-contents.js";
+import { Conditional } from "../../../core/bodies/expressions.js";
+import type { Child } from "../../../core/bodies/links.js";
+import { ExpressionRef } from "../../../core/bodies/structure.js";
+import { ChoiceSources, type DeclarationLoans, installedSlot, Readers } from "./sources.js";
 
 // Index incoming edges. The operation itself denotes acquisition, never
 // completion of a compound operation or successful replacement of a value.
@@ -252,10 +253,10 @@ class Requirement implements ImplicitlyCopyable {
 }
 
 export class DelayedReads {
-    readonly declarations: Uint32Vector | null;
+    readonly declarations: DeclarationLoans | null;
     readonly handoffs: Uint32Vector | null;
 
-    constructor(declarations: owned<Uint32Vector | null>, handoffs: owned<Uint32Vector | null>) {
+    constructor(declarations: owned<DeclarationLoans | null>, handoffs: owned<Uint32Vector | null>) {
         this.declarations = move(declarations);
         this.handoffs = move(handoffs);
     }
@@ -264,11 +265,15 @@ export class DelayedReads {
 class Requirements {
     private heads: Uint32Vector;
     private rows: List<Requirement>;
+    private seen: Uint32Vector;
+    private pending: Uint32Vector;
 
     constructor(code: Verified, graph: Continuations, points: PointUses, direct: Uint32Vector, reads: DelayedReads) {
-        const lent: borrow<Uint32Vector | null> = reads.declarations;
+        const lent: borrow<DeclarationLoans | null> = reads.declarations;
         const handoffs: borrow<Uint32Vector | null> = reads.handoffs;
         this.heads = zeros(code.body.slotCount());
+        this.seen = zeros(lent === null ? 0 : code.body.slotCount());
+        this.pending = new Uint32Vector(code.body.slotCount());
         this.rows = createList<Requirement>();
         for (let i: uint32 = 0; i < code.useCount(); i += 1) {
             const use = code.use(new Id<Use>(i));
@@ -361,14 +366,32 @@ class Requirements {
         }
     }
 
-    // A declaration may itself read an earlier lent value.
-    private declaration(this: mut<Requirements>, code: Verified, lent: Uint32Vector, slot: SlotId, node: uint32): void {
-        let source = lent.at(slot.position);
-        while (source !== 0) {
-            const place = new Id<Place>(source - 1);
-            this.place(code, place, node);
-            const root = code.body.place(place).root;
-            source = is<Id<Slot>>(root) ? lent.at(root.position) : 0;
+    // Two alternatives may themselves borrow the same earlier declaration.
+    private enqueue(this: mut<Requirements>, lent: DeclarationLoans, slot: SlotId, node: uint32): void {
+        if (lent.first(slot) !== 0 && this.seen.at(slot.position) !== node + 1) {
+            this.seen.replace(slot.position, node + 1);
+            this.pending.append(slot.position);
+        }
+    }
+
+    private declaration(
+        this: mut<Requirements>,
+        code: Verified,
+        lent: DeclarationLoans,
+        slot: SlotId,
+        node: uint32,
+    ): void {
+        this.enqueue(lent, slot, node);
+        while (this.pending.count() !== 0) {
+            const at = new Id<Slot>(this.pending.pop());
+            for (let i = lent.first(at); i !== 0; i = lent.next(i)) {
+                const place = new Id<Place>(lent.place(i));
+                this.place(code, place, node);
+                const root = code.body.place(place).root;
+                if (is<Id<Slot>>(root)) {
+                    this.enqueue(lent, root, node);
+                }
+            }
         }
     }
 
@@ -423,8 +446,8 @@ class Requirements {
 
 // Both paths have the same root. Null means disjoint. On overlap,
 // true means that installing path replaces the entire candidate.
-// A payload shares its optional's discriminant and storage. Only an
-// installation of the complete optional can cut off its old demand.
+// A payload shares its union's discriminant and storage. Only an
+// installation of the complete union can cut off its old demand.
 function covers(code: Verified, candidate: Place, path: PlaceId | null, install: boolean): boolean | null {
     if (path === null) {
         return true;
@@ -532,8 +555,15 @@ function independent(program: Program, code: Verified, place: Place): boolean {
         }
         const step = code.body.step(code.body.at(place.steps, i));
         if (is<ArmStep>(step)) {
-            const payload = optionalPayload(program, owner);
-            return i + 1 === place.steps.count && payload !== null && payload.same(step.type);
+            if (i + 1 !== place.steps.count || !program.types.kind(owner).same(kindUnion)) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < program.types.alternativeCount(owner); j += 1) {
+                if (program.types.alternative(owner, j).same(step.type)) {
+                    return true;
+                }
+            }
+            return false;
         }
         if (!is<FieldStep>(step)) {
             return false;
@@ -543,40 +573,60 @@ function independent(program: Program, code: Verified, place: Place): boolean {
     return true;
 }
 
-// Find the unique consuming operation of each result. A text join is
-// specified with owned parts in the proof but only observes their text.
-function readers(code: Verified): Uint32Vector {
-    let counts = zeros(code.body.slotCount());
-    let sites = zeros(code.body.slotCount());
-    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
-        const use = code.use(new Id<Use>(i));
-        const slot = slotOf(code, use.subject);
-        if (slot === null || use.action.same(usePut)) {
+// A borrowed choice still evaluates one arm. Prove every possible
+// acquisition against the same handoff before recording any permission.
+function choiceReads(
+    program: Program,
+    code: Verified,
+    points: PointUses,
+    outline: Outline,
+    sites: Readers,
+): Uint32Vector {
+    let through = zeros(code.body.operationCount());
+    const tree = code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const item = rowAt(tree.expressions, i);
+        if (!is<Conditional<Child>>(item.kind)) {
             continue;
         }
-        const site = use.site;
-        if (!is<Id<OperationRow>>(site)) {
-            const work = code.action(site).work;
-            if (is<RunEnd>(work) && code.release(work.step).plain) {
-                continue;
+        const slot = installedSlot(code, points, item.kind.installs.yes);
+        if (slot === null) {
+            continue;
+        }
+        const direct = sites.direct.at(slot.position);
+        const end = direct !== 0 ? direct : sites.choices.at(slot.position);
+        if (end === 0) {
+            continue;
+        }
+        const handoff = new Id<OperationRow>(end - 1);
+        const sources = new ChoiceSources(code, points, new ExpressionRef(tree.owner, i), slot);
+        let valid = sources.copies.count() !== 0;
+        for (let j: uint32 = 0; valid && j < sources.installs.count(); j += 1) {
+            const op = code.body.row(new Id<OperationRow>(sources.installs.at(j))).operation;
+            valid = is<Write>(op) && is<Id<Slot>>(op.value) && sites.counts.at(op.value.position) === 1;
+        }
+        for (let j: uint32 = 0; valid && j < sources.copies.count(); j += 1) {
+            const id = new Id<OperationRow>(sources.copies.at(j));
+            const op = code.body.row(id).operation;
+            if (!is<Copy>(op) || !implicit(program, code, id, op)) {
+                valid = false;
+                break;
+            }
+            const root = code.body.place(op.place).root;
+            valid =
+                !(is<Id<Slot>>(root) && isTemporary(code.body.slot(root))) &&
+                stableRead(code, outline, id, handoff, points);
+        }
+        if (valid) {
+            for (let j: uint32 = 0; j < sources.copies.count(); j += 1) {
+                through.replace(sources.copies.at(j), end);
+            }
+            for (let j: uint32 = 0; j < sources.installs.count(); j += 1) {
+                through.replace(sources.installs.at(j), end);
             }
         }
-        const n = counts.at(slot.position) + 1;
-        counts.replace(slot.position, n);
-        sites.replace(slot.position, 0);
-        if (n !== 1 || !is<Id<OperationRow>>(site) || use.until.count !== 0) {
-            continue;
-        }
-        const op = code.body.row(site).operation;
-        if (
-            (is<Join>(op) && use.action.same(useTake)) ||
-            (is<Compare>(op) && use.action.same(useRead)) ||
-            (is<Call>(op) && use.access.read() && use.action.same(useTake))
-        ) {
-            sites.replace(slot.position, site.position + 1);
-        }
     }
-    return move(sites);
+    return move(through);
 }
 
 // Solve once per distinct fixed path, even when every load has a
@@ -625,7 +675,7 @@ export class Transfers {
         this.code = code;
         const allOperations = code.body.operationCount();
         let moved = zeros(allOperations);
-        let through = zeros(allOperations);
+        let through = new Uint32Vector(allOperations);
         let candidates = new Uint32Vector(allOperations);
         if (points.valid) {
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
@@ -636,8 +686,9 @@ export class Transfers {
             }
         }
         if (candidates.count() !== 0) {
-            const sites = readers(code);
-            const lent: borrow<Uint32Vector | null> = delayed.declarations;
+            const lent: borrow<DeclarationLoans | null> = delayed.declarations;
+            const sites = new Readers(code, lent);
+            through = choiceReads(program, code, points, outline, sites);
             let heads = zeros(code.body.slotCount());
             let links = zeros(allOperations);
             let slots = new Uint32Vector(code.body.slotCount());
@@ -647,7 +698,10 @@ export class Transfers {
                 if (!is<Copy>(op)) {
                     continue;
                 }
-                const handoff = sites.at(op.result.position);
+                if (through.at(id.position) !== 0) {
+                    continue;
+                }
+                const handoff = sites.direct.at(op.result.position);
                 if (
                     handoff !== 0 &&
                     isTemporary(code.body.slot(op.result)) &&
@@ -660,7 +714,7 @@ export class Transfers {
                 const root = place.root;
                 if (
                     !is<Id<Slot>>(root) ||
-                    (lent !== null && lent.at(root.position) !== 0) ||
+                    (lent !== null && lent.first(root) !== 0) ||
                     !independent(program, code, place)
                 ) {
                     continue;
@@ -688,6 +742,8 @@ export class Transfers {
                     }
                 }
             }
+        } else {
+            through.extend(allOperations);
         }
         this.moved = move(moved);
         this.through = move(through);
@@ -887,30 +943,45 @@ export function stableRead(
             }
         }
     }
-    const first = outline.spot(source);
+    let first = outline.spot(source);
     const last = outline.spot(handoff);
-    if (first.block !== last.block || first.position >= last.position) {
-        return false;
-    }
-    for (let i = first.position + 1; i <= last.position; i += 1) {
-        const by = outline.operation(code.body, new Spot(first.block, i));
-        if (!code.reached(by)) {
-            continue;
-        }
-        const op = code.body.row(by).operation;
-        if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) {
+    while (true) {
+        const joined = first.block === last.block;
+        if (joined && first.position >= last.position) {
             return false;
         }
-        if (is<Id<Use>>(backing)) {
-            const needed = points.supporting(backing);
-            for (let j: uint32 = 0; j < needed.count(); j += 1) {
-                if (!preserved(code, needed.at(j), by)) {
-                    return false;
-                }
+        const limit = joined ? last.position + 1 : outline.size(first.block);
+        for (let i = first.position + 1; i < limit; i += 1) {
+            const by = outline.operation(code.body, new Spot(first.block, i));
+            if (!code.reached(by)) {
+                continue;
             }
-        } else if (!placePreserved(code, copy.place, by)) {
+            const op = code.body.row(by).operation;
+            if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) {
+                return false;
+            }
+            if (is<Id<Use>>(backing)) {
+                const needed = points.supporting(backing);
+                for (let j: uint32 = 0; j < needed.count(); j += 1) {
+                    if (!preserved(code, needed.at(j), by)) {
+                        return false;
+                    }
+                }
+            } else if (!placePreserved(code, copy.place, by)) {
+                return false;
+            }
+        }
+        if (joined) {
+            return true;
+        }
+        const owner = outline.owner(first.block);
+        if (owner === 0) {
             return false;
         }
+        const choice = new Id<OperationRow>(owner - 1);
+        if (!is<Choose>(code.body.row(choice).operation)) {
+            return false;
+        }
+        first = outline.spot(choice);
     }
-    return true;
 }

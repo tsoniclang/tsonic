@@ -24,6 +24,7 @@ import type { Access, Separation } from "./events.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 
 /** [lld]
+ * Publish a proved read of both installations as one conditional loan.
  * Establish the access of a child from its own acquisition and operand
  * uses. Take the named point when present and the observation otherwise.
  * For the base of a transferring view check the operation at the
@@ -213,21 +214,5 @@ export function producedBacking(
     ref: ExpressionRef,
     slot: SlotId | null,
 ): SlotId | null {
-    design();
-}
-
-/** [lld]
- * Resolve an owned constant's implicit copy to an identical text or value aggregate place.
- * Require a named local or input, with one initial target step only for a
- * loan. Permit only ordinary fields of value types after that. The owner
- * must outlive the local. Homes checks changes, uses and the lifetime.
- */
-export function initialSource(
-    program: Program,
-    selected: Facts,
-    code: Verified,
-    makers: Fillers,
-    slot: SlotId,
-): PlaceId | null {
     design();
 }

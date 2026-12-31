@@ -252,6 +252,8 @@ export const portable = [
     "program/targets/selection/suppliers.ts",
     "program/targets/selection/ends.ts",
     "program/targets/selection/ready.ts",
+    "program/targets/selection/sources.ts",
+    "program/targets/selection/initializers.ts",
     "program/targets/selection/transfers.ts",
     "program/targets/selection/stays.ts",
     "program/targets/selection/storage.ts",
