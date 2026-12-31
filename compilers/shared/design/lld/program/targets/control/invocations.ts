@@ -5,12 +5,18 @@
  */
 
 import { design } from "../../../design.js";
+import type { Literal } from "../../../core/bodies/expressions.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { StorageUses } from "../selection/storage.js";
 import type { SelectionIssue } from "../selection/facts.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { Invocation } from "./bodies.js";
 import type { Observations } from "./observations.js";
+
+/** [lld] Expose the checked device literal only on the matching last argument of its invocation. */
+export function deviceText(view: Observations, id: ExpressionRef): Literal | null {
+    design();
+}
 
 /** [lld]
  * Resolve each local retirement input once through its own selected suppliers.

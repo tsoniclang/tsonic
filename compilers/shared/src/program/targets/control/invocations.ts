@@ -3,7 +3,7 @@ import type { Requirement } from "../../../core/storage/layout.js";
 import type { SelectedKernels } from "../selection/demand.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { Id } from "../../../base/identity/id.js";
-import { Call as InvocationNode } from "../../../core/bodies/expressions.js";
+import { Call as InvocationNode, Literal } from "../../../core/bodies/expressions.js";
 import { type Child } from "../../../core/bodies/links.js";
 import { ExpressionRef, Invoke, sameNode } from "../../../core/bodies/structure.js";
 import {
@@ -140,6 +140,31 @@ function slot(view: Observations, position: uint32, required: Id<Requirement>, r
         }
     }
     return new DispatchSlot(position, move(suppliers), result);
+}
+
+// The device checker has already followed the single definition and
+// whole transfers. Only the checked argument receives that identity.
+export function deviceText(view: Observations, id: ExpressionRef): Literal | null {
+    if (!is<Device>(view.domain)) {
+        return null;
+    }
+    const parent = view.points.parent(id);
+    if (!is<ExpressionRef>(parent)) {
+        return null;
+    }
+    const tree = view.code.body.structure();
+    const row = rowAt(tree.expressions, parent.position);
+    if (!is<InvocationNode<Child, ProofTarget>>(row.kind) || view.points.count(row.kind.invoke) !== 1) {
+        return null;
+    }
+    const count = rowCount(row.kind.inputs);
+    if (count === 0 || rowAt(row.kind.inputs, count - 1).expression.position !== id.position) {
+        return null;
+    }
+    const index = view.selected.kernels.devices.at(view.selectedNumber);
+    const device = rowAt(view.program.kernels.devices, index.position);
+    const constant = device.checks.literal(view.points.operation(row.kind.invoke, 0));
+    return constant === null ? null : new Literal(constant, null);
 }
 
 function device(view: Observations, id: OperationId): uint32 | null {
