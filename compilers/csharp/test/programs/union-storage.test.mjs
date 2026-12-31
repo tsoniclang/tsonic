@@ -644,6 +644,7 @@ export function main():void {
 }
 `);
     assert.match(code, /ListBlock<int, PlainItems<int>> values = /);
+    assert.match(code, /\.Adopt\(\[7, 2\]\)/);
 });
 
 test("one read input accepts both a counted buffer and a fixed array", () => {
@@ -795,6 +796,7 @@ export function main(): void {
     const fixed: string[] = ["x", "y"];
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);
+    assert.match(code, /\.Adopt\(\[\]\)/);
     assert.match(code, /describe\(Slice<Text> inputs\)/);
     assert.match(code, /describe\(growing\.Part\(\)\)/);
     assert.match(code, /describe\(new Slice<(?:global::Tsonic\.Runtime\.)?Text>\(@fixed, \(uint\)@fixed\.Length\)\)/);

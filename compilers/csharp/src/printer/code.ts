@@ -71,7 +71,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
                 for (const item of value.items) {
                     elements.push(operand(symbols, row, item));
                 }
-                return `${value.type.keyword}.Adopt(new ${value.type.viewItem}[] { ${elements.join(", ")} })`;
+                return `${value.type.keyword}.Adopt([${elements.join(", ")}])`;
             }
             const policy = symbols.executor.policy(value.type.policy);
             const suffix = policy.isEmpty() ? "" : ", " + policy;
