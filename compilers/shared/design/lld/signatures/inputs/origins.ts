@@ -1,5 +1,8 @@
 /** [lld]
  * Data and work: Eligible source positions, which of them count, complete maps and result bindings
+ *   At each result path, mark a part supplied by a type parameter as
+ *   carried, also for a read or mutable input. The signature determines
+ *   this before substitution. A direct result loan is never such a part.
  * Excludes: inferring an ambiguous source
  */
 

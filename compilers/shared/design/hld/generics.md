@@ -4,6 +4,17 @@ An answer about an open type is usable when it holds for **every legal completio
 of its arguments. For example, `F<X>` and `F<Y>` can coincide even if X and Y
 differ. A constructor that always returns `int32` is enough to show why.
 
+## Origins of a generic result
+
+Resolve the source of each part of an owned result at its declaration.
+A part supplied by a type parameter can carry the input's stored loans.
+It cannot take a new loan of the input's storage. In
+`remove(this: mut<Map<K, U>>): origins<U | null, this>`, removing a
+`View` keeps its backing alive independently of the loan of the map.
+A concrete part with a loan field can also borrow the input itself.
+In a pair containing both parts, the two rules apply separately.
+Substitution expands the positions of each part and preserves its sources.
+
 ## Six decisions
 
 1. **Classify each argument at its declaration.** A parameter accepts a type,

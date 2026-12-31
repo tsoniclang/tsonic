@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Signature origins projected to numbered input and result positions for each instance
+ * Data and work: For an owned result, include the selected stored loans of
+ *   its source. Include the source itself only where the declaration
+ *   permits a new loan. Project these choices separately for each part.
  * Excludes: Body analysis
  */
 
