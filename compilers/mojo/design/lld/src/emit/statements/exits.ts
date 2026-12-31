@@ -74,14 +74,19 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     design();
 }
 
+/** [lld] What a statement leaves with: the point where it leaves, the installation of its result, the value, and whether the value is a constant of the source. A constant needs no variable of its own in front of the ends. */
+export class Leave implements ImplicitlyCopyable {
+    readonly point: Point;
+    readonly install: Point | null;
+    readonly value: ExpressionId | null;
+    readonly constant: boolean;
+    constructor(point: Point, install: Point | null, value: ExpressionId | null, constant: boolean) {
+        design();
+    }
+}
+
 /** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. Commit the selected result Install before Leave, after materializing its payload. This can arm a pending end even when the installation has no release work. Record the supplied left or completed edge at the actual departure. Read leave directly on the exiting statement. For ReturnValue use its install, if present, after preparing the pending result and before departure. Do not scan earlier phases. When an abrupt exit displaces different pending results in a single lexical finalizer, prepare its new payload and installation once, then dispatch the supplied signal by native group. A direct expression cannot remain deferred past those displaced ends. */
-export function leaving(
-    reading: Reading,
-    frame: mut<Frame>,
-    leave: Point,
-    installation: Point | null,
-    value: ExpressionId | null,
-): boolean {
+export function leaving(reading: Reading, frame: mut<Frame>, leave: Leave): boolean {
     design();
 }
 

@@ -92,7 +92,7 @@ Use Binding.mode and storage, the native type, Use.access, activation and suppor
 
 **An addressable place.** Keep a known reference as a reference, including a receiver. Project only from a retained backing with permission to reborrow. A saved selector remains the value from the earlier check, even after an intervening write to its source variable.
 
-**Two readings of one owner in one call.** Where an earlier input lends an owner and a later input saves its content, the save copies. A move would take the value from under the first loan.
+**Two readings of one owner in one call.** `f(a, a)` with two inputs that only read lends `a` twice. Shared says for each input whether its source stays as it is until the call. The writer does not compare the inputs of a call with each other.
 
 **Reading inputs.** CopyValue makes the requested value at observe. MoveValue takes the selected occupant. Lend keeps the grant. SelectOnly preserves coordinates without a load. Bind the reference at activation and use the selected conversion.
 
@@ -269,6 +269,8 @@ A planned value that is still there is a defect of the compiler and stops the pr
 **Flags and storage.** Initialize Region.initial in order on every scope activation. Snapshot Entry.sample before departure and entry changes. Apply each enabled write once with the indicated unless guard. Skip the before list of an inactive end. Save live flags across a pause.
 
 A native catch can see both a failure before a transfer and a bypass after it. When Mojo cannot prove which occupants remain, reserve manual storage for those consumed by the bypass, including any displaced result. This applies to close as well as return, including an end resumed after a finalizer in a consuming entry. Only the checked guards authorize an end.
+
+A native `finally` stands once for all ways that enter it. When some of these ways end an owner behind the finalizer and others leave it to the code after it, the end stands under a test of the way, and Mojo does not follow such a test. The owner is a `Keep`. An owner that every way ends, or that no way ends there, stays an ordinary variable.
 
 Use a variable when Mojo tracks initialization and consumption on every path. Use `Keep` only for the two reasons above. For explicit destruction or a join that needs separate parts of a planned owner, `Space` denotes the typed storage plan in §12. Move it only empty. Its destructor cannot discharge a claim. Install only in empty positions and take only present parts. Finish or transfer each before retiring storage. A plain Release is exactly Storage. Preserve its native work. A NoEnd value such as text or an implicit copy of a nullable native handle uses a self-releasing local or Keep. A tag test never creates an end. Replace occupied, automatically destructible storage by assignment only if no projected end took its contents. Install directly on an empty path. Never invent an end for an implicit copy or infer occupancy separately.
 

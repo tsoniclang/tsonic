@@ -454,6 +454,7 @@ for an immutable loan. Never add a copy operation to a ticket.
 - A call without a result is a statement. A result of the type `NoneType` or `Never` gets no name.
 - A handler that does not read its error is written `except:`.
 - Mojo gives the error of a `try` whose body cannot raise the type `Error` and warns. When nothing in the body can raise, the body is written without the `try`, and the handler is left out. A `finally` around such a body becomes ordinary code behind it, if every way out of the body goes on there. An empty `finally` is left out.
+- A call through a function value can raise in Mojo although this value cannot fail. It stands in a `try` whose handler is `unreached()` if the body itself cannot raise, or if the body holds an owner that Mojo asks to end: such an owner would be left on the way that Mojo sees.
 - Behind a call that never returns, and at the end of a function or a frame step that no way reaches, write `unreached()` where Mojo asks for a result. The last arm of a chain that takes the rest is an `else`.
 - An input with the name of an argument convention, such as `read`, is written in backticks and with its convention: ``imm `read`: T``.
 - An exit out of a `try` with a handler runs the ends that stand outside of that `try` behind it, so that a failure of such an end does not come to this handler. The `try` then stands in a loop with one round, and a number tells which exit was taken. Only an exit with a failing end outside needs this.

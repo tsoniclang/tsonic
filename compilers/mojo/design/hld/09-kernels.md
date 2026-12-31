@@ -75,7 +75,7 @@ outputs. Also verify separate host use, selected features, alias rejection,
 two captured functions, the file and line at a failed wait, and successful
 reuse after the error. Record unavailable hardware separately.
 
-A call of the device is no call of a native host function. The result of `has` and `fail` is written without asking the links for one, and it raises nothing on the host. A function value inside a device body is its environment, also without captures. The native call that takes it gets the struct of `combine.ts`. It has no number of a host dispatch.
+A call of the device is no call of a native host function. The result of `has` and `fail` is written without asking the links for one, and it raises nothing on the host. A function value inside a device body is its environment, also without captures. The native call that takes it gets the struct of `combine.ts`. It has no number of a host dispatch. Shared accepts a call of the host inside a device body only where two tests of the device contradict each other. No device comes there, and the call is `abort()`.
 
 ## Linking and host uses
 

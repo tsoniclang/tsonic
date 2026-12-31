@@ -6,6 +6,7 @@
 import type { Loose } from "../../selection/splits.js";
 import type { Order } from "../../selection/order.js";
 import { design } from "../../../design.js";
+import type { EntryKey } from "@program/targets/control/events";
 import type { Cleanup, Step, StepRef, Work } from "@program/targets/control/cleanup";
 import type { Binding, SelectedBody, Storage } from "@program/targets/control/bodies";
 import type { List } from "@platform/list";
@@ -73,6 +74,22 @@ export function guardFlagged(
 
 /** [lld] Give each owner that a jump across loops leaves, and that Mojo cannot follow there, a Keep. */
 export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, storage: mut<List<Home>>): void {
+    design();
+}
+
+/** [lld] Give each owner that some of the ways through a native finalizer end behind it, and others do not, a Keep. Only for a body that cannot wait. */
+export function guardFinalizers(
+    link: mut<Link>,
+    body: SelectedBody,
+    cleanup: Cleanup,
+    order: Order,
+    storage: mut<List<Home>>,
+): void {
+    design();
+}
+
+/** [lld] Mark the owners that the entries from this one on end, until the destination is reached. */
+function markEntries(cleanup: Cleanup, first: EntryKey, marks: mut<Uint32Vector>): void {
     design();
 }
 

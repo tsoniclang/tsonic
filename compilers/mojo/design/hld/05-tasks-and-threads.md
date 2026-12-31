@@ -62,7 +62,7 @@ Use [part 3A](03a-projections.md) for saved loans.
 
 **Points.** Use the identity of the selected continuation and context. A sole pending child can encode the next entry by its presence. More than one site can require a native discriminator. Numeric ordering of event positions never represents source order.
 
-For `try { return make() } finally { await tick() }`, preserve the pending owner and the waiting context of the selected exit. Restore the delivered value or error exactly once. A locally handled failure in tick keeps the return. A superseding error or cancellation uses the corresponding residual end for the pending value. Closing in a finalizer resumes at its closed entry.
+For `try { return make() } finally { await tick() }`, preserve the pending owner and the waiting context of the selected exit. Restore the delivered value or error exactly once. A locally handled failure in tick keeps the return. A superseding error or cancellation uses the corresponding residual end for the pending value. Closing in a finalizer resumes at its closed entry. A waiting context whose entry has no outcome is never entered, and the finalizer is not written for it.
 
 **The way back.** Enter only the part of the native control containing the saved continuation. Structure guards around the already emitted blocks. When a producer resumes after its offer, continue at the increment, skipping the earlier test and preparation.
 
