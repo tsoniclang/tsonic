@@ -297,10 +297,10 @@ export function functionValue(
 }
 
 // Whether the value comes from a call or a choice and nobody else holds it.
-export function computedValue(reading: Reading, use: Use): boolean {
+export function computedValue(reading: Reading, frame: Frame, use: Use): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
     const made = is<Call<Use, Invocation>>(kind) || is<Conditional<Use>>(kind) || is<Coalesce<Use>>(kind);
-    return made && !readCarrier(reading, use);
+    return made && !readCarrier(reading, frame, use);
 }
 
 export function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {

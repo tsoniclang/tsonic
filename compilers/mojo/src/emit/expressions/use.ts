@@ -1,3 +1,4 @@
+import type { BindingRef } from "@core/bodies/structure";
 import { emptyLiteral } from "./growth.js";
 import { fieldChoice } from "../values/fields.js";
 import { ArmValue, Literal, Projection, Cast, Construct, FunctionValue, Call } from "@core/bodies/expressions";
@@ -12,6 +13,7 @@ import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";
 import {
     deliveredType,
+    deliveredRead,
     readCarrier,
     copiedRead,
     loanBacking,
@@ -80,7 +82,7 @@ export function received(
         let payload = observed;
         if (widens && selects(use)) {
             payload =
-                reading.program.types.kind(node.type).same(kindUnion) && readCarrier(reading, use)
+                reading.program.types.kind(node.type).same(kindUnion) && readCarrier(reading, frame, use)
                     ? copiedRead(reading, frame, node.type, observed, true)
                     : onward(frame.link, node.type, observed);
         }
@@ -126,4 +128,19 @@ export function sameTag(reading: Reading, frame: Frame, use: Use, cast: Cast<Use
         fieldChoice(frame.link, reading.body.expression(use.expression).type) &&
         fieldChoice(frame.link, deliveredType(reading, cast.value))
     );
+}
+
+export function initialOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    use: Use,
+    source: ExpressionId,
+): ExpressionId {
+    const value = received(reading, frame, use, source, false);
+    const local = reading.body.binding(id);
+    if (local.lendInitial && local.mode.owned() && is<Lend>(use.access) && use.mode.read()) {
+        return copiedRead(reading, frame, deliveredType(reading, use), value, deliveredRead(reading, frame, use));
+    }
+    return value;
 }

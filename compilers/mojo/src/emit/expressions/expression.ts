@@ -84,7 +84,7 @@ import {
     settle,
     partName,
 } from "./places.js";
-import { received, sameTag } from "./use.js";
+import { initialOperand, received, sameTag } from "./use.js";
 import {
     writeLiteral,
     writeRead,
@@ -147,7 +147,7 @@ export function initialValue(
         complete(reading, frame, use.observe);
         return null;
     }
-    return received(reading, frame, use, source, false);
+    return initialOperand(reading, frame, id, use, source);
 }
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
@@ -526,7 +526,7 @@ function writeCoalesce(
     const payload = onlyArm(reading.program, type);
     const hasFallback = reading.body.expression(node.fallback.expression).reachable;
     // A call can give a class with a loan in it. Mojo moves that value, and nobody else holds it.
-    const computed = computedValue(reading, node.left);
+    const computed = computedValue(reading, frame, node.left);
     const planned = frame.link.layout.releasing.requiresPlan(type);
     const given =
         computed &&

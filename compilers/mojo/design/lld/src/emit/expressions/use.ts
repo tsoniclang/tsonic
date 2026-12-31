@@ -1,3 +1,5 @@
+import type { BindingRef } from "@core/bodies/structure";
+/** [lld] An initializer with an explicit selected read and proof of a stable source may enter a local read carrier. When the native destination still requires ownership materialize once at the initializer. */
 /** [lld] For a directly delivered empty list the written invocation already supplies the owned result. */
 import type { Cast } from "@core/bodies/expressions";
 /** [lld] When direct growth has queued the installation, retain the place and finish the events without a save. An owning save of a selected read union receives a copy of its payload before widening. */
@@ -31,5 +33,16 @@ export function selects(use: Use): boolean {
 
 /** [lld] For an unsaved test of a read narrowed between two field-based union reads, retain the original tag and visit both handoffs in order. Every other operand uses its selected conversion. */
 export function sameTag(reading: Reading, frame: Frame, use: Use, cast: Cast<Use>): boolean {
+    design();
+}
+
+/** [lld] Observe once. Restore value delivery when an approved read cannot enter this native local. */
+export function initialOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    use: Use,
+    source: ExpressionId,
+): ExpressionId {
     design();
 }

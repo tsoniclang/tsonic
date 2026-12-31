@@ -1,3 +1,4 @@
+/** [lld] Include the frame representation in the decision whether the value is a fresh owner. */
 /** [lld] For a zero-filled value preserve its original type when a host parameter is in scope. */
 /** [lld] For a narrowing of an implicitly copied read, select the arm through a read even when the place stores an owner. Copy the selected result, without taking the place. */
 /** [lld]
@@ -78,7 +79,7 @@ export function functionValue(
 }
 
 /** [lld] Whether nobody else holds the value of an operand. */
-export function computedValue(reading: Reading, use: Use): boolean {
+export function computedValue(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }
 

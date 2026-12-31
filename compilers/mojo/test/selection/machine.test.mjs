@@ -266,3 +266,47 @@ test("borrowed branches deliver the selected owned value and preserve an indexed
         "borrowed-joins",
     );
 });
+
+test("a read-only choice keeps the carrier of an optional and the reference to a record", () => {
+    const source = `
+        class Node implements Copy {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        class Data {
+            node: Node;
+            constructor(node: Node) { this.node = node; }
+        }
+        function get(flag: boolean, a: Node, d: Data): int32 {
+            const root = flag ? a : d.node;
+            return root.n;
+        }
+        function optional(flag: boolean, a: Node | null, b: Node | null): int32 {
+            const both = flag ? a : b;
+            if (both === null) return 0;
+            return both.n;
+        }
+        function read(row: Data | Node): int32 {
+            if (is<Data>(row)) return row.node.n;
+            return row.n;
+        }
+        class Access {
+            private readonly data: borrow<Data, data>;
+            constructor(data: Data) { this.data = data; }
+            amount(): int32 { return read(this.data); }
+        }
+        export function main(): void {
+            const a = new Node(5);
+            const d = new Data(new Node(9));
+            if (get(true, a, d) !== 5 || get(false, a, d) !== 9) throw new Error("record");
+            if (optional(true, a, null) !== 5 || optional(false, a, null) !== 0) throw new Error("option");
+            const access = new Access(d);
+            if (access.amount() !== 9) throw new Error("field");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /ref root = /);
+    assert.match(code, /ref both = /);
+    assert.equal(runOutput(files, "read-choices"), "");
+});

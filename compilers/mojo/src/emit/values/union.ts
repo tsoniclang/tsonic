@@ -1,5 +1,5 @@
 import { convertView } from "./view.js";
-import { Choice } from "../../tree/expression.js";
+import { Choice, Member, Receiver } from "../../tree/expression.js";
 import { temporary } from "../../tree/binding.js";
 import {
     reference,
@@ -329,6 +329,13 @@ export function typedInput(
     let arm = value;
     if (!loanForm(frame.link.program, source, false).whole) {
         arm = holding(frame.link, value, heldRead);
+        const pointer = frame.link.tree.expressions.at(arm);
+        if (is<Member>(pointer) && is<Receiver>(frame.link.tree.expressions.at(pointer.value))) {
+            const form = loanType(frame.link, source, false);
+            const name = frame.link.tree.bindings.add(temporary("loan", 1));
+            frame.statement(new Variable(name, form, arm));
+            arm = reference(frame.link.tree, name);
+        }
     }
     return widenLoan(frame.link, source, target, arm);
 }
