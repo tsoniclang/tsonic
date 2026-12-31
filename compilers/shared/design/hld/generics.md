@@ -7,6 +7,10 @@ differ. A constructor that always returns `int32` is enough to show why.
 ## Origins of a generic result
 
 Resolve the source of each part of an owned result at its declaration.
+This rule concerns a body checked with an arbitrary type parameter.
+A function type may describe a concrete implementation after substitution.
+A native contract can also name the backing for a new view. Neither
+boundary proves that an implementation transfers an unknown value.
 A part supplied by a type parameter can carry the input's stored loans.
 It cannot take a new loan of the input's storage. In
 `remove(this: mut<Map<K, U>>): origins<U | null, this>`, removing a

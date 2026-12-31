@@ -1,8 +1,8 @@
 /** [lld]
  * Owns: Signature origins projected to numbered input and result positions for each instance
- * Data and work: For an owned result, include the selected stored loans of
- *   its source. Include the source itself only where the declaration
- *   permits a new loan. Project these choices separately for each part.
+ * Data and work: Project the stored positions of every carried result part.
+ *   A direct source identifies the input and the walk through its contents.
+ *   Do not add a second promise for each of those contents.
  * Excludes: Body analysis
  */
 

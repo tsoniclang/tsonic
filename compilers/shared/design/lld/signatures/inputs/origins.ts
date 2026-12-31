@@ -1,8 +1,10 @@
 /** [lld]
  * Data and work: Eligible source positions, which of them count, complete maps and result bindings
- *   At each result path, mark a part supplied by a type parameter as
+ *   In a checked generic body mark a part supplied by a type parameter as
  *   carried, also for a read or mutable input. The signature determines
  *   this before substitution. A direct result loan is never such a part.
+ *   Preserve the declared sources of call signatures and external operations
+ *   whose implementations can be specific to an instance.
  * Excludes: inferring an ambiguous source
  */
 
