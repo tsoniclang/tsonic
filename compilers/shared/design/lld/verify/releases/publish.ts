@@ -1,4 +1,6 @@
 /** [lld]
+ * For every joined replacement with both vacancy and presence reserve the subject flag
+ * before building actions. Observe it at the owning start even if the old value has no release.
  * Owns: `Facts` from the journal, with a flag for each subject that a list asks for.
  * Before emitting actions collect roots that live through a pause. For
  * each destination in those roots combine the checked states across all

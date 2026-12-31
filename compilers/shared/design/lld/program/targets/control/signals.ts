@@ -34,8 +34,9 @@ export class SignalOwners {
      * onBreak. A traversal round ends the delivered item at onContinue.
      * Resolve both from the actual crossed scope and its owning loop.
      * The empty back edge has no work and cannot replace either exit.
-     * A protected statement completes at Protected.after. Its enter
-     * point starts the body and cannot also signal normal resumption.
+     * A protected statement completes at Protected.after unless the
+     * same start leaves a lexical sequence. Its fallthrough then owns
+     * the completion. Never use the protected enter point to resume.
      * Resume an offer in the body before completing its traversal round.
      * Refuse ambiguous owners and observable work on ProofOnly.
      * Before resolving a scope exit, refuse a private loan or move with actions
@@ -134,7 +135,10 @@ export function roundEntry(code: Verified, loop: Loop<Child>): Point {
  * its Empty start to the incoming arm by block and arrival context.
  * Preserve its own changes, exits and cleanup before arrival. Only
  * the operation owns the common completion, independent of start order.
- * A separate lexical fallthrough keeps its own signal. Reject two
+ * A separate lexical fallthrough keeps its own signal. Look up the
+ * owner of a completed protection in its arriving context so the
+ * final handler and protected body land on that same lexical exit.
+ * Reject two
  * different empty continuations for the same incoming route.
  * A Next or First entering a private preparation follows the normal
  * completion of the loan or move in the arriving context. A cursor

@@ -216,6 +216,9 @@ export class InstallValue {
     /** [lld] Original installation point. */
     readonly at: Point;
 
+    /** [lld] Occupancy at this replacement start. A guard is sampled before changes when paths disagree. */
+    readonly occupied: boolean | Guard;
+
     /** [lld] The prior state from the write, including on the failed-end continuation. */
     readonly frameOccupancy: FrameOccupancy | null;
 
@@ -224,6 +227,7 @@ export class InstallValue {
         source: BindingRef | ConstantId | null,
         at: Point,
         frameOccupancy: FrameOccupancy | null,
+        occupied: boolean | Guard,
     ) {
         design();
     }

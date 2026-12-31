@@ -236,6 +236,24 @@ Use native waiting or iteration only when start timing, suspension, resumption, 
 
 For `use(first(), await second())`, save the first value before starting the second. On immediate delivery continue once. On suspension carry the first value with its support. Failure or close before handoff ends it in the caller. Success transfers it once. No state machine is a second input language for writers.
 
+### Normal completion of a protected statement
+
+A protected statement completes at its own after point while execution
+stays in the enclosing sequence. If that same completion leaves the sequence,
+the lexical fallthrough owns the transfer, including its cleanup and any
+resumption of a waiting exit. Land a normal exit from either the body or
+the handler at that owner. A handler that ends a finalizer therefore preserves
+the pending return, failure or close. Never dispatch it twice.
+
+### Occupancy at ordinary installation
+
+Each replacement entry gives the occupancy of the exact destination before
+it changes. A live optional holding null is occupied. A moved value is
+vacant even if the place was written earlier. When both reach the same
+replacement start, sample the existing presence guard before changes.
+This fact describes the original state on both installation paths. It
+does not order another end when the cleanup plan already ended the value.
+
 ### Replacement in explicit frame storage
 
 A writer that manages initialized storage in a frame may request the prior
@@ -250,7 +268,7 @@ the place. Use the same subject and flag changes as the release proof. Reserve
 the guard before publishing transfers so it includes earlier moves and
 installations, through loops, failure and suspension.
 
-The ordinary selection exposes no additional guards or changes. An explicit
+The ordinary selection needs no frame guard or frame change. An explicit
 frame request preserves the normal release order and never schedules a second
 end of a value already released by the plan.
 
