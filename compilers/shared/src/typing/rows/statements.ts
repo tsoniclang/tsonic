@@ -245,6 +245,16 @@ export class SwitchChoice implements ImplicitlyCopyable {
     }
 }
 
+export class LoopBody implements ImplicitlyCopyable {
+    readonly statement: StatementId;
+    readonly label: string | null;
+
+    constructor(statement: StatementId, label: string | null) {
+        this.statement = statement;
+        this.label = label;
+    }
+}
+
 export class Loop implements ImplicitlyCopyable {
     readonly label: string | null;
     readonly initializer: StatementId | null;
@@ -257,16 +267,15 @@ export class Loop implements ImplicitlyCopyable {
     constructor(
         initializer: StatementId | null,
         test: ExpressionId | null,
-        body: StatementId,
+        body: LoopBody,
         step: StatementId | null,
         late: boolean,
-        label: string | null,
     ) {
-        this.label = label;
+        this.label = body.label;
         this.late = late;
         this.initializer = initializer;
         this.test = test;
-        this.body = body;
+        this.body = body.statement;
         this.step = step;
     }
 }
@@ -302,19 +311,12 @@ export class Iteration implements ImplicitlyCopyable {
     // The loop owns something whose release can fail.
     readonly holds: boolean;
 
-    constructor(
-        source: ExpressionId,
-        item: LocalId,
-        bound: Bound | null,
-        body: StatementId,
-        holds: boolean,
-        label: string | null,
-    ) {
-        this.label = label;
+    constructor(source: ExpressionId, item: LocalId, bound: Bound | null, body: LoopBody, holds: boolean) {
+        this.label = body.label;
         this.source = source;
         this.item = item;
         this.bound = bound;
-        this.body = body;
+        this.body = body.statement;
         this.holds = holds;
     }
 }
