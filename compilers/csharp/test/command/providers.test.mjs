@@ -760,8 +760,8 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const method = projectedReader(moduleSource(cwd));
     assert.match(method, /left\.Tag is UnionTag\.A\b/);
-    assert.match(method, /ref readonly \w+ left = ref this\.subject;/);
-    assert.match(method, /ref readonly \w+ right = ref other\.subject;/);
+    assert.match(method, /ref readonly \w+ left = ref this\._subject;/);
+    assert.match(method, /ref readonly \w+ right = ref other\._subject;/);
     for (const name of ["left", "right"]) {
         assert.equal([...method.matchAll(new RegExp(String.raw`\b${name}\.Data\.a\b`, "g"))].length, 1, method);
     }

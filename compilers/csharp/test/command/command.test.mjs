@@ -1020,7 +1020,7 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const source = moduleSource(cwd);
-    assert.match(source, /consume\(.*UnionLoan\.From\(/);
+    assert.match(source, /return Consume\(UnionLoan\.From\(valueCell\)\);/);
     assert.doesNotMatch(source, /Loan\.Snapshot\(\(\w+ switch/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });

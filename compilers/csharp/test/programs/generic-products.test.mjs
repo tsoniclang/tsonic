@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { build, project } from "../support/project.mjs";
 import { run } from "../support/generated-program.mjs";
 
 test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
@@ -177,7 +178,7 @@ ${checks}
 });
 
 test("a retained constant uses its single declared cell and preserves read access", () => {
-    const code = run(`type Label = { number: int32 };
+    const source = `type Label = { number: int32 };
 const label: Label = { number: 37 };
 const offset: int32 = 5;
 function number(value: Label | null): int32 {
@@ -186,8 +187,12 @@ function number(value: Label | null): int32 {
 }
 export function main(): void {
     if (number(label) + offset !== 42 || label.number !== 37 || number(label) !== 37) throw new Error("loan");
-}`);
+}`;
+    const code = run(source);
     assert.match(code, /static readonly (?:global::Tsonic\.Runtime\.)?Cell<Label> \w+ = new\(/);
     assert.match(code, /const int Offset = 5;/);
+    const cwd = project({ main: "src/main.ts", targets: ["csharp"] });
+    const write = source.replace("if (number(label)", "label.number = 9; if (number(label)");
+    assert.match(build(cwd, write, 1), /FIELD06|ACCESS01/);
     assert.doesNotMatch(code, /static \(\) => ref Label|Label\.value\s*=[^=]/);
 });

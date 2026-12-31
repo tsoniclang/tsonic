@@ -6,6 +6,7 @@ import {
     type Line,
     type Statement,
     BlockStatement,
+    Declare,
     Break,
     Continue,
     Goto,
@@ -109,6 +110,9 @@ export class Routine {
 
     record(this: mut<Routine>, item: owned<Statement>, site: Line): uint32 {
         const index = this.statements.len();
+        if (is<Declare>(item) && item.initial !== null && !this.variables[item.variable].mode.isEmpty()) {
+            this.variables[item.variable].addressDeclaration = index;
+        }
         this.statements.push(move(item));
         this.sites.push(site);
         return index;
@@ -218,6 +222,7 @@ export class Variable implements ImplicitlyCopyable {
     optional: string;
     readonly mode: string;
     scoped: boolean;
+    addressDeclaration: uint32 | null;
     captured: boolean;
     localStorage: boolean;
     conditional: boolean;
@@ -230,6 +235,7 @@ export class Variable implements ImplicitlyCopyable {
         this.suggestion = "";
         this.fromSource = false;
         this.optional = "";
+        this.addressDeclaration = null;
         this.captured = false;
         this.localStorage = mode.isEmpty();
         this.conditional = false;

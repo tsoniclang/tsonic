@@ -154,6 +154,8 @@ export class Variable implements ImplicitlyCopyable {
     readonly mode: string;
     /** [lld] A by-reference input excluded by the selected by-reference result origins. Declaration only. */
     scoped: boolean;
+    /** [lld] Statement that bound a native ref, for choosing its single descriptor at the binding. Shared scope numbers never index native blocks. */
+    addressDeclaration: uint32 | null;
     captured: boolean;
     /** [lld] A declaration emitted in the routine can host a cell. Never promote an incoming reference or the receiver this way. */
     localStorage: boolean;

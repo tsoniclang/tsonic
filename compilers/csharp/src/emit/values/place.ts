@@ -163,32 +163,31 @@ function retainProjection(frame: mut<Frame>, slot: uint32): void {
     if (home.mode.isEmpty() || !home.backing.isEmpty() || home.type.address || home.captured) {
         return;
     }
-    const nodes = frame.routine.blocks[home.scope].nodes.len();
-    for (let i = nodes; i !== 0; i -= 1) {
-        const id = frame.routine.blocks[home.scope].nodes[i - 1];
-        const node: borrow<Statement> = frame.routine.statements[id];
-        if (!is<Declare>(node) || node.variable !== slot || node.materialized || node.usingValue) {
-            continue;
-        }
-        const source = node.initial;
-        if (source === null) {
-            return;
-        }
-        const start: borrow<Expression> = frame.routine.expressions[source];
-        if (!(is<Syntax>(start) && start.projection) && !is<FieldAccess>(start)) {
-            return;
-        }
-        const outer = frame.type;
-        frame.type = home.type;
-        frame.type.address = true;
-        const descriptor = partLoan(frame, source);
-        frame.type = outer;
-        if (descriptor !== null) {
-            frame.routine.statements[id] = new Declare(slot, descriptor, false);
-            frame.routine.variables[slot].backing = home.name;
-            frame.requests.runtime.addresses = true;
-        }
+    const id = home.addressDeclaration;
+    if (id === null) {
         return;
+    }
+    const node: borrow<Statement> = frame.routine.statements[id];
+    if (!is<Declare>(node) || node.variable !== slot || node.materialized || node.usingValue) {
+        return;
+    }
+    const source = node.initial;
+    if (source === null) {
+        return;
+    }
+    const start: borrow<Expression> = frame.routine.expressions[source];
+    if (!(is<Syntax>(start) && start.projection) && !is<FieldAccess>(start)) {
+        return;
+    }
+    const outer = frame.type;
+    frame.type = home.type;
+    frame.type.address = true;
+    const descriptor = partLoan(frame, source);
+    frame.type = outer;
+    if (descriptor !== null) {
+        frame.routine.statements[id] = new Declare(slot, descriptor, false);
+        frame.routine.variables[slot].backing = home.name;
+        frame.requests.runtime.addresses = true;
     }
 }
 
