@@ -526,6 +526,10 @@ Rules 31, 38–41. A selected narrowing gives the decision and the outcome that 
 
 Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
 
+### Compound tag guards
+
+Rules 31, 40, 43 and 47. A selected narrowing at a lazy conjunction or disjunction may become one Rust pattern when every leaf is a tag or presence test of the identical, stable place. The selected outcome must prove the projected alternative. Any computation, another subject or an effect in the condition retains the whole test. Bind by reference unless shared chose a move. A move from an immutable owner immediately after a guard may take the payload in the pattern when the other arm exits, the original owner has no other pending use and no step intervenes. A prior read binding cannot become a move.
+
 ### Constructor completion
 
 Rules 22, 31, 43, 47, 71–72. Build a record in the order in which its fields were installed. After checking every selected event, an uninterrupted series of first installations followed by completion and return is one Rust literal. A synthetic, unannotated input used once by the adjacent install is the field expression itself. Use its physical field initializer, including packing, and retain the identity byte. Field reads, later writes, conditional storage, a failure during construction, intervening work or a comment attached to a step keep those steps distinct. The separate receiver and field homes remain available to the selected ends along those paths. Field layout order never determines expression order. Wrap long literals at field boundaries after resolving names.

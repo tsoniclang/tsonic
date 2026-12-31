@@ -963,3 +963,57 @@ test("type import aliases cannot hide Result or None", () => {
     assert.doesNotMatch(code, /\bas (Result|None)\b/);
     runClient(project, "fn main(){assert_eq!(library::run(true).unwrap(),42);assert!(library::run(false).is_err());}");
 });
+
+test("compound exclusions share one proven payload and retain other effects", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = {left:uint32,right:uint32};
+        function sum(pair:Pair|string|null):uint32 {
+            if (pair === null || is<string>(pair)) { return 0; }
+            return pair.left + pair.right;
+        }
+        function observed(calls:mut<uint32>):boolean { calls+=1; return false; }
+        function side(pair:Pair|string|null,calls:mut<uint32>):uint32{
+            if (pair===null || observed(calls) || is<string>(pair)) {return 0;}
+            return pair.left;
+        }
+        export function run():uint32{
+            const pair:Pair={left:19,right:23};
+            let calls:uint32=0;
+            const a=sum(pair)+sum(null)+sum("s");
+            const b=side(pair,calls)+side(null,calls);
+            return a+b+calls;
+        }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    const sum = code.split("fn sum(")[1].split("\n}")[0];
+    assert.match(sum, /let Some\(\w+::Pair\((\w+)\)\) = &?pair else \{[\s\S]*?\1\.left \+ \1\.right/);
+    assert.doesNotMatch(sum, /unreachable!|matches!/);
+    assert.match(code, /\|\| observed\(/);
+    runClient(project, "fn main(){assert_eq!(library::run(),62);}");
+});
+
+test("an immediate owned return takes the tested payload in the guard", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = {left:uint32,right:uint32};
+        function choose(ok:boolean):Pair|string {
+            if (ok) {const pair:Pair={left:19,right:23};return pair;}
+            return "missing";
+        }
+        function take(ok:boolean):Pair {
+            const row=choose(ok);
+            if (!is<Pair>(row)) {throw new Error("missing");}
+            return row;
+        }
+        export function run(ok:boolean):uint32 {
+            const pair=take(ok);
+            return pair.left+pair.right;
+        }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    const take = code.split("fn take(")[1].split("\n}")[0];
+    assert.match(take, /let \w+::Pair\((\w+)\) = row else \{[\s\S]*?Ok\(\1\)/);
+    assert.doesNotMatch(take, /unreachable!|matches!|Clone::clone/);
+    runClient(project, "fn main(){assert_eq!(library::run(true).unwrap(),42);assert!(library::run(false).is_err());}");
+});

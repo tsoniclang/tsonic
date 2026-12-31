@@ -206,6 +206,11 @@ export class Frame {
         design();
     }
 
+    /** [lld] A move can bind at the last guard of this block only if the chosen edge is its empty continuation and the subject is the only pending expression. */
+    followsGuard(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
+        design();
+    }
+
     /** [lld] Append to the current native block without moving child effects to the parent. */
     pendingCount(): uint32 {
         design();

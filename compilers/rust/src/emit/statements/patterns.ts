@@ -157,7 +157,14 @@ function testPlace(tree: Tree, test: ExpressionId): ExpressionId | null {
     if (is<Negated>(row)) {
         return testPlace(tree, row.value);
     }
-    if (is<Matches>(row) && !is<boolean>(row.tags) && row.tags.count === 1) {
+    // Shared proves the outcome. Replacing the condition also requires
+    // that every leaf merely inspects this one stable Rust place.
+    if (is<Binary>(row) && (row.operator.text === "||" || row.operator.text === "&&")) {
+        const left = testPlace(tree, row.left);
+        const right = testPlace(tree, row.right);
+        return left !== null && right !== null && samePlace(tree, left, right) ? left : null;
+    }
+    if (is<Matches>(row) && !is<boolean>(row.tags) && row.tags.count !== 0) {
         return row.value;
     }
     if (is<Method>(row) && (row.name === "is_some" || row.name === "is_none")) {
@@ -192,7 +199,6 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
         proof === null ||
         owner.write ||
         use.mode.mutable() ||
-        is<MoveValue>(use.access) ||
         absence(page.program, arm) ||
         page.layout.boxes.has(arm)
     ) {
@@ -207,13 +213,26 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
     if (value === null || !samePlace(frame.tree, value, owner.value)) {
         return null;
     }
+    const moving = is<MoveValue>(use.access);
     const selected = frame.tree.checkedPayload(test);
     if (selected !== null) {
-        if (selected.taken !== proof.taken) {
+        if (moving || !frame.tree.reference(selected.name) || selected.taken !== proof.taken) {
             return null;
         }
         const read = frame.tree.read(selected.name);
         return frame.tree.loanPlace(read);
+    }
+    if (moving) {
+        const place = frame.tree.expressionAt(owner.value);
+        if (
+            owner.loan ||
+            !use.mode.owned() ||
+            !is<Variable>(place) ||
+            !local(frame, page, place.name) ||
+            !frame.followsGuard(test, proof.taken, owner.value)
+        ) {
+            return null;
+        }
     }
     const single = optionalPayload(page.program, owner.type);
     if (single !== null && !single.same(arm)) {
@@ -227,13 +246,13 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
                   armPath(frame.tree, forms, owner.type, arm, owner.loan),
                   nullable(page.program, owner.type),
               );
-    const name = referenceHome(frame.tree, "payload");
-    const address = !owner.loan || !page.layout.pointer(arm, readPassing);
+    const name = moving ? frame.fresh() : referenceHome(frame.tree, "payload");
+    const address = !moving && (!owner.loan || !page.layout.pointer(arm, readPassing));
     const pattern = new CheckedPayload(value, tag, name, address, proof.taken);
     const key = frame.tree.payloads.add(pattern);
     frame.tree.payloadIndex.insert(pos, 0, key.position);
     const read = frame.tree.read(name);
-    return frame.tree.loanPlace(read);
+    return moving ? read : frame.tree.loanPlace(read);
 }
 
 export function projectedArm(

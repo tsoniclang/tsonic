@@ -11,6 +11,7 @@ import {
 } from "@platform/core";
 import {
     Assign,
+    Branch,
     Declare,
     Finish,
     Hold,
@@ -451,6 +452,20 @@ export class Frame {
         return staged;
     }
 
+    followsGuard(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
+        const depth = this.blocks.count();
+        const end = this.pending.count();
+        if (
+            depth === 0 ||
+            end <= this.blocks.at(depth - 1) ||
+            subject.position !== this.settled.at(this.settled.count() - 1) ||
+            this.tree.expressions.count() !== subject.position + 1
+        ) {
+            return false;
+        }
+        const last = this.tree.statementAt(this.pending.at(end - 1));
+        return is<Branch>(last) && last.test.same(test) && last.guard && (taken ? last.yes : last.no).count === 0;
+    }
     pendingCount(): uint32 {
         return this.pending.count();
     }
