@@ -238,6 +238,16 @@
         "timeoutMs": 30000
     },
     {
+        "entry": "common/compression-values.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
+        "entry": "common/state-and-time.ts",
+        "expect": "pass",
+        "timeoutMs": 30000
+    },
+    {
         "entry": "common/thread-jobs.ts",
         "expect": "pass",
         "timeoutMs": 15000,
