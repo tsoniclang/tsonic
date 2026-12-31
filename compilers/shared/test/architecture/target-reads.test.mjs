@@ -23,6 +23,13 @@ test("the bootstrap includes every shared source that a target may import", () =
 
 test("writers can number collisions without importing the producer of suggestions", () => {
     check('import { numberedName } from "@base/text/digits";');
+    const read = `
+        import type { Suggestion } from "@program/targets/selection/suggestions";
+        function read(name: Suggestion) {
+            if (name.count() !== 0) return name.authored(0) ?? name.words(0);
+        }`;
+    check(read);
+    assert.throws(() => check(read.replace("name.count()", "name.firstSuffix")), /unlisted member/);
     assert.throws(() => check('import { bindingName } from "@program/targets/selection/suggestions";'), /unlisted/);
 });
 
