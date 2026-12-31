@@ -127,10 +127,12 @@ export class Variable implements ImplicitlyCopyable {
     type: Type;
     optional: string;
     readonly mode: string;
+    /** [lld] A by-reference input excluded by the selected by-reference result origins. Declaration only. */
+    scoped: boolean;
     captured: boolean;
     /** [lld] A declaration emitted in the routine can host a cell. Never promote an incoming reference or the receiver this way. */
     localStorage: boolean;
-    /** [lld] An anonymous owned temporary with conditional occupancy needs storage visible to its later guarded end. */
+    /** [lld] An owned local with conditional occupancy needs storage visible to its later guarded end. */
     conditional: boolean;
     /** [lld] Native name of the stable Loan for a captured owner that needs a shared cell. Empty for a lexical capture. */
     backing: string;

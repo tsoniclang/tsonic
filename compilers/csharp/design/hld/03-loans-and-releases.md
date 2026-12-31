@@ -150,6 +150,13 @@ argument requires the actual home. In `pair(p.n,p)` save an observed
 value before a mutating call, or pass the original address for a loan.
 The same choice applies to declarations, closures, interfaces and calls.
 
+For a by-reference result, mark a by-reference formal `scoped` in the
+declaration exactly when the closed result origins exclude it. Decide
+this once for the selected method. The call still supplies the original
+place. Dispatch forwards an existing location when any selected arm
+requires it. Each arm passes that location or its referenced value by
+the selected formal's mode, without allocating a second location.
+
 ## 5. Rules for loans
 
 `Immediate` grants the right at observation. `Deferred` names the child
@@ -177,12 +184,22 @@ exchange returns the displaced owner instead of ending it. Returning
 that old value and assigning a new one to an already occupied outer
 variable are independent transfers. See the [broker reading](readings.md#4-retire-the-broker).
 
+A list insertion converts its input to the selected element type just
+like an assignment. A lent iteration item uses the same place as a
+subscript. Neither case copies an owner or boxes a union to perform
+the conversion.
+
 ## 7. Releases
 
 Use [the three projected cases](03a-departures.md) for every scope,
 including empty sequences and loop visits. Explicit managed release
 obligations enter the projection once. Uniform native storage that
 requires no release contributes no binding to it.
+
+Initialize the selected home of a transferred receiver at method entry,
+as for other transferred inputs. An owned local that may be empty has
+definite storage before its guarded end, even if named. Only a live
+occupant with an installed release incurs a call.
 
 ## 8. Releases that fail
 
