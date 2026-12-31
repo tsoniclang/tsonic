@@ -278,3 +278,44 @@ test("concrete lookups survive a local called at and direct raises return the er
         "assert_eq!(library::first(&vec![4],true)?,4);assert!(library::first(&vec![4],false).is_err());assert!(library::first(&vec![],true).is_err());",
     );
 });
+
+test("a closed reader borrows the whole enum through calls and reads the selected field", () => {
+    const { project, body } = example(`
+type Point = {x:int32,y:int32};
+type Missing = {reason:string};
+function total(item:Point|Missing):int32 {
+    return is<Point>(item) ? item.x+item.y : -1;
+}
+function forward(item:Point|Missing):int32 {return total(item);}
+function twice(item:owned<Point|Missing>):int32 {
+    return forward(item)+total(item);
+}
+export function run(take:boolean):int32 {
+    const p:Point={x:3,y:4};
+    const m:Missing={reason:"missing"};
+    if(take) return twice(p);
+    return twice(m);
+}`);
+    assert.match(body, /fn total\(item: &(?:PointOrMissing|MissingOrPoint)\)/);
+    assert.match(body, /fn forward\(item: &(?:PointOrMissing|MissingOrPoint)\)/);
+    assert.match(body, /total\(item\)/);
+    assert.doesNotMatch(body, /(?:PointOrMissing|MissingOrPoint)Loan|Clone::clone|\.clone\(\)/);
+    checkClient(project, "assert_eq!(library::run(true),14);assert_eq!(library::run(false),-2);");
+});
+
+test("an entry with unknown callers and a forwarded loan keep the view", () => {
+    const { body } = example(`
+function inspect(x:int32|string):boolean {return is<int32>(x);}
+export function read(x:int32|string):boolean {return inspect(x);}`);
+    assert.match(body, /fn read\(x: \w+Loan</);
+    assert.match(body, /fn inspect\(x: \w+Loan</);
+});
+
+test("a copied text arm stays lent when forming a complete enum would add a clone", () => {
+    const { body, project } = example(`
+function check(x:int32|string):boolean {return is<string>(x);}
+export function run(x:string):boolean {return check(x);}`);
+    assert.match(body, /fn check\(x: \w+Loan</);
+    assert.doesNotMatch(body, /Clone::clone|\.clone\(\)/);
+    checkClient(project, 'assert!(library::run(&Text::from("s")));');
+});

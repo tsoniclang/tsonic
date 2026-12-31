@@ -40,7 +40,8 @@ test("read a union field directly and preserve an explicit copy", () => {
         const text = caller(`
 function accept(a: A | B): boolean { return is<A>(a); }
 export function run(x: Row): boolean { return accept(${expression}); }`);
-        assert.match(text, /Loan/);
+        assert.match(text, /accept\(&/);
+        assert.doesNotMatch(text, /Loan/);
         assert.equal(text.includes(".clone()"), expression.endsWith(".clone()"));
     }
 });

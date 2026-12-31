@@ -1,3 +1,4 @@
+import type { BindingRef } from "@core/bodies/structure";
 /** [lld]
  * Owns: The body read for one admitted host body.
  * Excludes: Program body tables, substitution and verification pools.
@@ -32,6 +33,10 @@ export class Source {
     readonly body: borrow<SelectedBody, body>;
     /** [lld] Single projection for the chosen Rust storage. */
     readonly cleanup: Cleanup;
+    /** [lld] Map the formal binding to its receiver-first slot for Layout.wholeInput. Locals, closure inputs and other storage retain their own passing conventions. */
+    wholeInput(id: BindingRef): boolean {
+        design();
+    }
     /** [lld] Retain the inputs independently of the mutable native tree. */
     constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
         design();

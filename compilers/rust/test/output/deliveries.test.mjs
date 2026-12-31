@@ -275,8 +275,10 @@ export function main(): void {
     const second = run({ shell: null });
     if (!is<string>(first) || first !== "ok" || !is<boolean>(second) || !second) throw new Error("loan");
 }`);
-    assert.match(code, /fn select\(shell: Option<(?:BooleanOrString|StringOrBoolean)Loan<'_>>/);
-    assert.match(code, /matches!\(shell,/);
+    assert.match(code, /fn select\(shell: &Option<(?:BooleanOrString|StringOrBoolean)>/);
+    assert.match(code, /select\(&settings\.shell, true\)/);
+    assert.match(code, /matches!\(\*shell,/);
+    assert.doesNotMatch(code, /(?:BooleanOrString|StringOrBoolean)Loan/);
     run(project);
 });
 

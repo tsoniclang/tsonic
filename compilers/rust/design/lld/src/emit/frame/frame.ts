@@ -7,6 +7,7 @@
  * Hand the assembled statement to the tree by ownership once any native jump rewrite is complete.
  * Use fieldNames for the individual fields of the receiver, in the same scope as other locals.
  * Combine adjacent error construction and a direct error return in the current block. Preserve the binding across all intervening work and other transfers.
+ * Use a shared reference to the stored enum for a formal supplied as a whole union.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 

@@ -49,6 +49,28 @@ export class Source {
     readonly layout: borrow<Layout, layout>;
     readonly body: borrow<SelectedBody, body>;
     readonly cleanup: Cleanup;
+    wholeInput(id: BindingRef): boolean {
+        const routine = this.body.id;
+        if (!is<Id<InstanceKey>>(routine)) {
+            return false;
+        }
+        const binding = this.body.binding(id);
+        if (!binding.mode.read() || binding.declaration !== null) {
+            return false;
+        }
+        const signature: borrow<Signature> = this.body.signature;
+        const receiver = signature.receiver;
+        if (receiver !== null && receiver.position === id.position) {
+            return this.layout.wholeInput(routine, 0, binding.type);
+        }
+        for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+            if (rowAt(signature.parameters, i).position === id.position) {
+                return this.layout.wholeInput(routine, receiver === null ? i : i + 1, binding.type);
+            }
+        }
+        return false;
+    }
+
     constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
         this.program = program;
         this.layout = layout;

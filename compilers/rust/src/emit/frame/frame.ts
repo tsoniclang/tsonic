@@ -39,7 +39,7 @@ import { Parameter, Type } from "../../tree/type.js";
 import { environmentName } from "../../layout/environment.js";
 import { concat } from "../../platform/format.js";
 import { publicIdentifier, RustNames } from "../../selection/names.js";
-import { Forms, contentType } from "../types/typing.js";
+import { Forms, contentType, valueRow } from "../types/typing.js";
 import type { Source } from "./source.js";
 import type { FinalizeAt, Guard, Location, Use } from "@program/targets/control/events";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
@@ -244,6 +244,13 @@ export class Frame {
         }
         const binding = page.body.binding(id);
         const forms = new Forms(page.program, page.layout);
+        if (page.wholeInput(id)) {
+            const item = valueRow(this.tree, forms, binding.type);
+            if (item === null) {
+                throw new Error("Missing stored Rust union");
+            }
+            return new Type("&", item, null, null);
+        }
         const type = contentType(this.tree, forms, binding.type, localMode(page.layout, binding), false);
         if (type === null) {
             throw new Error("Missing Rust storage type");

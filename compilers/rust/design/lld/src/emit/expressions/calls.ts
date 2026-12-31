@@ -10,6 +10,7 @@
  * Resolve the current body by its instance or closure key before comparing frame circles.
  * At the call, consume an adjacent single-use alias of a plain local or shared address directly. Require the staging slot of this very argument. Respect the same separation from earlier deferred inputs and keep changes, snapshots, and loans requiring a home.
  * Record concrete or open receiver arguments for qualified calls.
+ * Apply the same whole-input convention as the callee. Pass the existing address, borrow the exact enum or form the selected nonescaping temporary. Keep all argument observations and activations at their original positions.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

@@ -262,6 +262,30 @@ export class Layout {
         );
     }
 
+    wholeInput(id: InstanceId, position: uint32, type: TypeId): boolean {
+        if (
+            !this.program.types.kind(type).same(kindUnion) ||
+            optionalPayload(this.program, type) !== null ||
+            this.families.generic(id)
+        ) {
+            return false;
+        }
+        const number = this.selection.facts.bodies.instance(id);
+        const supply = this.selection.unions.input(number, position);
+        if (supply === null || supply.unknown || supply.lent || supply.narrower || supply.escapes) {
+            return false;
+        }
+        // An implicit source copy, for example of text, can still cost a
+        // clone in Rust. Only a plain representation needs no second claim.
+        if (supply.copied && !this.bitwise(type)) {
+            return false;
+        }
+        if (supply.moved && this.releasing.has(type)) {
+            return false;
+        }
+        return supply.whole || supply.moved || supply.copied;
+    }
+
     private orderedEnds: Uint32Vector;
 
     nativeEnd(type: TypeId): boolean {

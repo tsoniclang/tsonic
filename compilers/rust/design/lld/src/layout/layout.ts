@@ -160,6 +160,11 @@ export class Layout {
         design();
     }
 
+    /** [lld] Choose an address of the complete stored enum at a selected formal position. Check every delivery class, the payload copy representation and the lifetime before allowing a temporary. */
+    wholeInput(id: InstanceId, position: uint32, type: TypeId): boolean {
+        design();
+    }
+
     /** [lld] The receiver itself implements Drop with a complete, nonthrowing hook. */
     drops(program: Program, type: TypeId): boolean {
         design();

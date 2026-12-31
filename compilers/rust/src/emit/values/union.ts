@@ -99,6 +99,8 @@ export function readMember(
     value: ExpressionId,
 ): ExpressionId {
     const home = page.body.binding(root);
+    const whole = page.wholeInput(root);
+    const place = whole ? frame.tree.loanPlace(value) : value;
     if (
         page.program.types.kind(type).same(kindUnion) &&
         !page.program.types.kind(home.type).same(kindUnion) &&
@@ -114,9 +116,9 @@ export function readMember(
         page.program.types.kind(type).same(kindUnion) ||
         absence(page.program, type)
     ) {
-        return value;
+        return place;
     }
-    const source = new ArmSource(home.type, value, home.mode.read(), home.mode.mutable());
+    const source = new ArmSource(home.type, place, !whole && home.mode.read(), home.mode.mutable());
     const result = selectArm(frame.tree, new Forms(page.program, page.layout), source, type);
     if (result === null) {
         throw new Error("Missing selected Rust member");
@@ -214,7 +216,7 @@ export function storedView(page: Source, use: Use): boolean {
     }
     if (is<Read>(kind)) {
         const root = kind.root;
-        return is<BindingRef>(root) && localMode(page.layout, page.body.binding(root)).read();
+        return is<BindingRef>(root) && localMode(page.layout, page.body.binding(root)).read() && !page.wholeInput(root);
     }
     if (is<Literal | Wait<Use, Suspension>>(kind)) {
         return false;
