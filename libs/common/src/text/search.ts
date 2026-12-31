@@ -25,15 +25,19 @@ export function endsWith(this: string, part: string): boolean {
 }
 
 export function find(this: string, part: string): Position | null {
-    return find(this, part, first(this));
+    return findAt(this, part, first(this));
 }
 
 export function find(this: string, part: string, from: Position): Position | null {
     from.compare(first(this));
+    return findAt(this, part, from);
+}
+
+function findAt(text: string, part: string, from: Position): Position | null {
     if (part === "") {
         return from;
     }
-    return scan(this, part, from);
+    return scan(text, part, from);
 }
 
 export function findLast(this: string, part: string): Position | null {
