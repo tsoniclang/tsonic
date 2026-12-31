@@ -142,6 +142,7 @@ export class Calculations {
     private owners: PairIndex;
     private counts: Uint32Vector;
     private sites: PairIndex;
+    private patterns: PairIndex;
     private answers: PairIndex;
     private origins: PairIndex;
     resolving: boolean;
@@ -157,6 +158,7 @@ export class Calculations {
         this.owners = new PairIndex();
         this.counts = new Uint32Vector(0xffff_ffff);
         this.sites = new PairIndex();
+        this.patterns = new PairIndex();
         this.answers = new PairIndex();
         this.origins = new PairIndex();
         this.resolving = false;
@@ -193,11 +195,18 @@ export class Calculations {
         return rowAt(this.pending, index);
     }
 
+    pattern(this: mut<Calculations>, use: Request): void {
+        const index = rowCount(this.pending);
+        this.request(use);
+        this.patterns.insert(index, 0, 0);
+        this.defer(index);
+    }
+
     defer(this: mut<Calculations>, index: uint32): void {
         const use = this.at(index);
         const owner = use.environment.owner.position;
         this.origins.insert(use.term.position, owner + 1, use.node.position);
-        if (this.sites.insert(use.node.position, 0, index) !== null) {
+        if (this.sites.insert(use.node.position, use.requireTrue ? owner + 1 : 0, index) !== null) {
             return;
         }
         const next = this.counts.count();
@@ -272,7 +281,7 @@ export class Calculations {
             this.first += 1;
             const use = rowAt(this.pending, index);
             // A declaration records a call pattern even if it mentions no binder.
-            if (!use.requireTrue || this.sites.lookup(use.node.position, 0) !== index) {
+            if (this.patterns.lookup(index, 0) === null) {
                 return use;
             }
         }

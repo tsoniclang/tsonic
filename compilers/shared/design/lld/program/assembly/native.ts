@@ -13,10 +13,15 @@
 
 import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
+import type { Program } from "../rows/program.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Request } from "./requests.js";
+
+export function checkSupplies(program: Program, bindings: Bindings, reports: mut<Reports>): boolean {
+    design();
+}
 
 export function admitNative(bindings: mut<Bindings>, list: List<Request>, reports: mut<Reports>): boolean {
     design();

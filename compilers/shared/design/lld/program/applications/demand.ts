@@ -155,7 +155,7 @@ export class Demand {
         design();
     }
 
-    copy(this: mut<Demand>, headers: Headers, type: TypeId, node: NodeId, reports: mut<Reports>): boolean {
+    copy(this: mut<Demand>, headers: Headers, type: TypeId, converting: boolean, node: NodeId, reports: mut<Reports>): boolean {
         design();
     }
 

@@ -110,9 +110,6 @@ function zeroElement(program: Program, element: TypeId, id: ConstantId): boolean
     const item = program.value(id);
     const type = storedType(item);
     const kind = program.types.kind(element);
-    if (type === null) {
-        return kind.same(kindString) ? false : null;
-    }
     if (!type.same(element)) {
         return null;
     }
@@ -139,7 +136,7 @@ function zeroElement(program: Program, element: TypeId, id: ConstantId): boolean
 function validArray(program: Program, value: AggregateConstant | FilledConstant): boolean {
     const types: borrow<Types> = program.types;
     const type = storedType(value);
-    if (type === null || !types.kind(type).same(kindArray)) {
+    if (!types.kind(type).same(kindArray)) {
         return is<AggregateConstant>(value);
     }
     const element = types.argument(type, 0);
@@ -327,7 +324,7 @@ export function matchesConversion(program: Program, code: Verified, id: Operatio
         if (!row.access.owned()) {
             return false;
         }
-        if (input === null ? !program.types.kind(op.from).same(kindString) : !input.same(op.from)) {
+        if (!input.same(op.from)) {
             return false;
         }
     }
@@ -394,11 +391,7 @@ function validCarrier(program: Program, body: Body, op: Call, target: MachineTar
             return false;
         }
         const type = is<Id<Slot>>(input) ? body.slot(input).type : storedType(program.value(input));
-        if (type === null) {
-            if (!value) {
-                return false;
-            }
-        } else if (
+        if (
             carrier ? !type.same(target.type) : value ? !type.same(element) : !program.types.kind(type).same(kindUInt32)
         ) {
             return false;
@@ -480,11 +473,11 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
             return false;
         }
         if (errorNativeError.same(action.action)) {
-            return actual !== null && types.kind(actual).same(kindNominal);
+            return types.kind(actual).same(kindNominal);
         }
-        return actual === null || types.kind(actual).same(kindString);
+        return types.kind(actual).same(kindString);
     }
-    if (actual === null || !actual.same(type)) {
+    if (!actual.same(type)) {
         return false;
     }
     const unit = action.action;
@@ -592,7 +585,7 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
         if (is<ValueTarget>(target)) {
             const callee = target.callee;
             const type = is<Id<Slot>>(callee) ? body.slot(callee).type : storedType(program.value(callee));
-            if (type === null || !matchesCallable(program, type, signature)) {
+            if (!matchesCallable(program, type, signature)) {
                 return false;
             }
         }
@@ -630,7 +623,7 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
                 if (input.content.mutable()) {
                     return false;
                 }
-                if (actual === null ? !program.types.kind(input.type).same(kindString) : !actual.same(input.type)) {
+                if (!actual.same(input.type)) {
                     return false;
                 }
             }

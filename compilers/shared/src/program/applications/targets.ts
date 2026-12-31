@@ -57,15 +57,15 @@ export class ResolvedTargets implements Targets {
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }
 
-    copy(type: TypeId): InstanceId | CopyTarget | null {
-        return this.demand.symbolic ? new CopyTarget(type) : this.demand.followed.clones.at(type);
+    copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null {
+        return this.demand.symbolic ? new CopyTarget(type, converting) : this.demand.followed.clones.at(type, converting);
     }
 
     resize(list: TypeId): InstanceId | null {
         if (this.demand.symbolic) {
             return null;
         }
-        return this.demand.followed.clones.at(this.headers.types().argument(list, 0));
+        return this.demand.followed.clones.at(this.headers.types().argument(list, 0), false);
     }
 
     call(target: Selected, quotes: Quotes | null): Target {

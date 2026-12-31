@@ -409,11 +409,13 @@ export class DirectCall implements ImplicitlyCopyable {
     }
 }
 
+export class SuccessfulGuard implements ImplicitlyCopyable {}
+
 export class ScalarView implements ImplicitlyCopyable {
     readonly operand: ExpressionId;
-    readonly required: TypeId | null;
+    readonly required: TypeId | SuccessfulGuard | null;
 
-    constructor(operand: ExpressionId, required: TypeId | null) {
+    constructor(operand: ExpressionId, required: TypeId | SuccessfulGuard | null) {
         this.operand = operand;
         this.required = required;
     }

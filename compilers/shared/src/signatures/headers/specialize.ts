@@ -2,7 +2,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { ImplicitlyCopyable, mut } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
-import type { Environment } from "../../types/rows/environments.js";
+import { Request, type Environment } from "../../types/rows/environments.js";
 import { IdList } from "../../base/identity/list.js";
 import { is, type uint32 } from "../../platform/core.js";
 import { noArguments, SelectedCall, StaticCalculation, type TypeRow, type TypeId, type TypeList, type TypeRange } from "../../types/rows/type-rows.js";
@@ -75,6 +75,42 @@ export class Specialization implements ImplicitlyCopyable {
         const target = new SelectedCall(selection.target, self, args, selection.selection);
         const operands = headers.editTypes().list(inputs);
         return headers.editTypes().computation(new StaticCalculation(target, operands, shape.domain));
+    }
+
+    checks(
+        headers: mut<Headers>,
+        owner: DeclarationId,
+        consumer: DeclarationId,
+        site: Span,
+        reports: mut<Reports>,
+    ): boolean {
+        for (let i: uint32 = 0; ; i += 1) {
+            const use = headers.types().calculations.deferred(owner, i);
+            if (use === null) {
+                return true;
+            }
+            if (!use.requireTrue) {
+                continue;
+            }
+            const term = this.projectCheck(headers, use.term, site, reports);
+            if (term === null) {
+                return false;
+            }
+            if (!headers.types().open(term)) {
+                headers.editTypes().calculations.request(new Request(term, use.environment, use.node, site, true));
+            } else if (!owner.same(consumer)) {
+                let inputs = new IdList<TypeRow>();
+                for (let slot: uint32 = 0; ; slot += 1) {
+                    const parameter = headers.types().parameterAt(consumer, slot);
+                    if (parameter === null) {
+                        break;
+                    }
+                    inputs.append(parameter);
+                }
+                const context = headers.editTypes().environment(consumer, inputs, null);
+                headers.editTypes().calculations.pattern(new Request(term, context, use.node, site, true));
+            }
+        }
     }
 
     signature(

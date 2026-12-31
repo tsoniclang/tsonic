@@ -1,0 +1,74 @@
+{
+  "rules": [
+    {
+      "rule": "The original generic programming examples retain their result in required evaluation.",
+      "cases": [
+        {
+          "name": "recursive-type-and-constructor",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 10
+            }
+          ]
+        },
+        {
+          "name": "peel-three-boxes",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 21
+            }
+          ]
+        },
+        {
+          "name": "twice-a-constructor-in-a-loop",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "has-picks-the-branch",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        },
+        {
+          "name": "size-from-a-comptime-result-with-hasky-inside",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

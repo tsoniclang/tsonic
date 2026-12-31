@@ -101,11 +101,13 @@ export class RequirementUse implements ImplicitlyCopyable {
 }
 
 export class CopyUse implements ImplicitlyCopyable {
+    readonly converting: boolean;
     readonly type: TypeId;
     readonly list: boolean;
     readonly origin: Origin;
 
-    constructor(type: TypeId, list: boolean, origin: Origin) {
+    constructor(type: TypeId, list: boolean, converting: boolean, origin: Origin) {
+        this.converting = converting;
         this.type = type;
         this.list = list;
         this.origin = origin;
@@ -172,7 +174,7 @@ export class References {
                     appendRow(this.calls, new DeclaredUse(clone, row.origin, null));
                 }
                 if (is<ListAction>(action) && is<Resize>(action.action) && clone === null) {
-                    appendRow(this.copies, new CopyUse(target.type, true, row.origin));
+                    appendRow(this.copies, new CopyUse(target.type, true, false, row.origin));
                 }
                 if (is<Atomic>(action)) {
                     const atomic = action.action;
@@ -190,7 +192,7 @@ export class References {
             const open = openTarget(target);
             if (is<CopyTarget>(open)) {
                 this.type(open.type);
-                appendRow(this.copies, new CopyUse(open.type, false, row.origin));
+                appendRow(this.copies, new CopyUse(open.type, false, open.converting, row.origin));
             }
             if (is<RequirementTarget>(open)) {
                 this.type(open.signature);

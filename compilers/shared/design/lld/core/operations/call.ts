@@ -42,9 +42,10 @@ export class ValueTarget implements ImplicitlyCopyable {
 }
 
 export class CopyTarget implements ImplicitlyCopyable {
+    readonly converting: boolean;
     readonly type: TypeId;
 
-    constructor(type: TypeId) {
+    constructor(type: TypeId, converting: boolean) {
         design();
     }
 }

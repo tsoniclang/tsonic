@@ -392,10 +392,7 @@ export class Discovery {
 
     private constant(this: mut<Discovery>, context: Context, id: ConstantId, at: UseSite): void {
         const row = context.program.value(id);
-        const type = storedType(row);
-        if (type !== null) {
-            this.put(type, layout, at);
-        }
+        this.put(storedType(row), layout, at);
         if (is<CallableConstant>(row)) {
             const target = row.target;
             if (is<Id<InstanceKey>>(target)) {

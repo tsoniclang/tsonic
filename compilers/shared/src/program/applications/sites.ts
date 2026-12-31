@@ -60,7 +60,6 @@ import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import {
     kindAbsence,
-    kindString,
     kindTask,
     kindNever,
     kindNominal,
@@ -465,7 +464,7 @@ export class BodyEvidence implements Evidence {
     }
 
     constantType(id: ConstantId): TypeId {
-        return storedType(this.constants.at(id)) ?? this.headers.types().existingPrimitive(kindString);
+        return storedType(this.constants.at(id));
     }
 
     truth(constant: ConstantId): boolean | null {

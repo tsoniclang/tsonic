@@ -150,6 +150,10 @@ export class Types {
      * unchanged. Use for storage and authorized base reads only. Never recurse
      * through a signature, aggregate, instance key or choice of arms.
      */
+    hasRefinements(): boolean {
+        design();
+    }
+
     representation(id: TypeId): TypeId {
         design();
     }

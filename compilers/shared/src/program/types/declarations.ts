@@ -1,5 +1,5 @@
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
-import { rowCount } from "../../platform/list.js";
+import { rowAt, rowCount } from "../../platform/list.js";
 import type { Types } from "../../types/formation/formation.js";
 import { kindAbsence, kindNominal, kindUnion, kindVariable } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
@@ -36,7 +36,7 @@ import type { ModuleKey } from "../../source/project.js";
 import type { Arrows } from "../../lowering/expressions/closures.js";
 import { ComputedFunction } from "../../syntax/nodes/declaration.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
-import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { BaseSet, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { constructedType, selectedKey } from "../projection/applications.js";
 import { External, Overload } from "../rows/boundary.js";
@@ -254,8 +254,15 @@ function carries(types: Types, formal: TypeId, parameter: TypeId): boolean {
 
 // A result needs a source of the very same parameter in the declaration.
 function opaqueParameter(types: Types, type: TypeId, signature: TypeId | null, receiver: TypeId | null): boolean {
-    if (!types.kind(type).same(kindVariable) || rowCount(types.bounds.conditions(type)) !== 0) {
+    if (!types.kind(type).same(kindVariable)) {
         return false;
+    }
+    // A base condition permits observation but never supplies a value of the parameter.
+    const facts = types.bounds.conditions(type);
+    for (let i: uint32 = 0; i < rowCount(facts); i += 1) {
+        if (!is<BaseSet>(types.at(rowAt(facts, i).predicate).shape)) {
+            return false;
+        }
     }
     if (signature === null || (receiver !== null && carries(types, receiver, type))) {
         return true;

@@ -228,7 +228,7 @@ function classComparison(context: Context, type: TypeId): PlainSubject | null {
 
 // A type parameter whose bound has only numeric types is its own subject.
 export function equality(
-    context: Context,
+    context: mut<Context>,
     left: TypedExpression,
     right: TypedExpression,
     reports: mut<Reports>,
@@ -242,12 +242,16 @@ export function equality(
     if (second.same(kindVoid)) {
         return invalidOperand(context, right, "Scalar", null, reports);
     }
-    const subject = first.same(kindNever) ? second : first;
-    const domain = numeric(subject);
     const type = first.same(kindNever) ? right.type : left.type;
+    const subject = types.kind(types.representation(type));
+    const domain = numeric(subject);
     const comparison = classComparison(context, type);
-    const open = subject.same(kindVariable) && context.finite(type, false);
-    if (first.same(kindChar) && second.same(kindChar)) {
+    let open = subject.open() && context.finite(type, false);
+    if (!open && subject.same(kindVariable)) {
+        const projected = context.headers.editTypes().baseOf(type);
+        open = context.finite(projected, false);
+    }
+    if (subject.same(kindChar) && left.type.same(right.type)) {
         return domainUInt32;
     }
     if (

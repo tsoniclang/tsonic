@@ -25,19 +25,19 @@ export class Clones {
         this.origins = new PairIndex();
     }
 
-    has(type: TypeId): boolean {
-        return this.answers.lookup(type.position, 0) !== null;
+    has(type: TypeId, converting: boolean): boolean {
+        return this.answers.lookup(type.position, converting ? 1 : 0) !== null;
     }
 
-    record(this: mut<Clones>, type: TypeId, target: InstanceId | null, node: NodeId): void {
-        this.answers.insert(type.position, 0, target === null ? 0 : target.position + 1);
+    record(this: mut<Clones>, type: TypeId, converting: boolean, target: InstanceId | null, node: NodeId): void {
+        this.answers.insert(type.position, converting ? 1 : 0, target === null ? 0 : target.position + 1);
         if (target !== null) {
             this.origins.insert(target.position, 0, node.position);
         }
     }
 
-    at(type: TypeId): InstanceId | null {
-        const entry = this.answers.lookup(type.position, 0);
+    at(type: TypeId, converting: boolean): InstanceId | null {
+        const entry = this.answers.lookup(type.position, converting ? 1 : 0);
         if (entry === null) {
             throw new Error("Unreserved explicit copy");
         }

@@ -338,13 +338,15 @@ export class DirectCall implements ImplicitlyCopyable {
  * Only entry has a refined result. An open read has a BaseProjection
  * result until substitution. A read of a plain scalar is an identity.
  */
+export class SuccessfulGuard implements ImplicitlyCopyable {}
+
 export class ScalarView implements ImplicitlyCopyable {
     /** [lld] The single expression evaluated at this conversion. */
     readonly operand: ExpressionId;
-    /** [lld] Required boolean calculation for a known input, otherwise null. */
-    readonly required: TypeId | null;
+    /** [lld] The known calculation, the success edge inside the generated function, or null for an ordinary read or dynamic call. */
+    readonly required: TypeId | SuccessfulGuard | null;
 
-    constructor(operand: ExpressionId, required: TypeId | null) {
+    constructor(operand: ExpressionId, required: TypeId | SuccessfulGuard | null) {
         design();
     }
 }

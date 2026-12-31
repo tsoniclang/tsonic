@@ -582,7 +582,7 @@ class Lists {
             if (!is<Id<Slot>>(value)) {
                 if (is<Id<InstanceKey>>(target)) {
                     const type = storedType(this.program.value(value));
-                    if (type !== null && this.program.types.kind(type).same(kindList)) {
+                    if (this.program.types.kind(type).same(kindList)) {
                         groups.mark(this.parameter(this.selected.scope.bodies.instance(target), i), unknown);
                     }
                 }

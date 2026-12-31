@@ -89,6 +89,9 @@ export class Application implements ImplicitlyCopyable {
         design();
     }
 
+    use(): boolean {
+        design();
+    }
     first(): uint32 {
         design();
     }

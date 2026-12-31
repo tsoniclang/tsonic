@@ -15,6 +15,7 @@ import {
     kindRecord,
     kindString,
     kindRefined,
+    kindBaseProjection,
     kindUnion,
     kindVoid,
 } from "../domains/domains.js";
@@ -26,7 +27,7 @@ import {
     copyable,
     implicitlyCopyable,
 } from "../../names/declarations/standard.js";
-import { conditionTerms, Capability, Either, Equal, Together, type TypeId, type TypeRow } from "../rows/type-rows.js";
+import { conditionTerms, Capability, BaseSet, Either, Equal, Together, type TypeId, type TypeRow } from "../rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
 
@@ -125,6 +126,9 @@ function direct(types: Types, type: TypeId, right: StorageRight): boolean {
             ? grantsTransfer(types.nominalCapability(type), right.grant)
             : types.bounds.plainClass(types.nominalOwner(type));
     }
+    if (kind.same(kindBaseProjection)) {
+        return true;
+    }
     if (kind.same(kindRefined)) {
         return is<CopyRequirement>(right);
     }
@@ -147,6 +151,9 @@ function carries(
     right: CopyRequirement | PlainCapability | ThreadCapability,
 ): boolean {
     const shape = types.at(predicate).shape;
+    if (is<BaseSet>(shape)) {
+        return !is<PlainCapability>(right);
+    }
     if (is<Capability>(shape)) {
         const meaning = shape.declaration.meaning;
         if (is<ThreadCapability>(right)) {

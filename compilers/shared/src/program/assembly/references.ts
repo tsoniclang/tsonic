@@ -164,7 +164,7 @@ function constantType(program: Program, id: ConstantId, type: TypeId): boolean {
         return false;
     }
     const actual = storedType(program.value(id));
-    return actual === null ? program.types.kind(type).same(kindString) : type.same(actual);
+    return type.same(actual);
 }
 
 function closedType(program: Program, type: TypeId): boolean {
@@ -554,14 +554,14 @@ function validAggregate(program: Program, value: AggregateConstant, id: Constant
 }
 
 export function validConstant(program: Program, value: Constant, id: ConstantId): boolean {
-    if (is<TextConstant>(value)) {
-        return true;
-    }
     const type = storedType(value);
-    if (type === null || type.position >= program.types.count()) {
+    if (type.position >= program.types.count()) {
         return false;
     }
-    const kind = program.types.kind(type);
+    const kind = program.types.kind(program.types.representation(type));
+    if (is<TextConstant>(value)) {
+        return kind.same(kindString);
+    }
     if (is<ScalarConstant>(value)) {
         const domain = numeric(kind);
         const width: uint32 = domain === null ? (kind.same(kindBoolean) ? 1 : 32) : widthOf(domain);

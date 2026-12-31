@@ -1,7 +1,7 @@
 import { BodyStamps } from "../../core/bodies/structure.js";
 import type { EntryPoints } from "../rows/driver.js";
 import { bindProviders } from "../../signatures/relations/providers.js";
-import { admitNative } from "./native.js";
+import { admitNative, checkSupplies } from "./native.js";
 import { bindRequests, requestsOf } from "./requests.js";
 import { validateProgram } from "./validation.js";
 import { packedStorage } from "./packed-addresses.js";
@@ -415,7 +415,7 @@ export function compile(
         return null;
     }
     program.kernels = move(kernels);
-    if (!checkDevices(program, bindings, reports)) {
+    if (!checkSupplies(program, bindings, reports) || !checkDevices(program, bindings, reports)) {
         return null;
     }
     if (!validateProgram(program)) {

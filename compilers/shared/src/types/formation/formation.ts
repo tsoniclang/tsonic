@@ -431,6 +431,10 @@ export class Types {
         return this.rows.add(new TypeRow(new Refinement(base, call, inputs), open, pattern, null));
     }
 
+    hasRefinements(): boolean {
+        return this.refinements.count() !== 0;
+    }
+
     representation(id: TypeId): TypeId {
         const shape = this.at(id).shape;
         return is<Refinement>(shape) ? shape.base : id;

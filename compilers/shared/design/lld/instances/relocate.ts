@@ -164,7 +164,7 @@ export class Relocation {
         design();
     }
 
-    copy(type: TypeId): InstanceId | null {
+    copy(type: TypeId, converting: boolean): InstanceId | null {
         design();
     }
 

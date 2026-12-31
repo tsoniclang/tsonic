@@ -24,15 +24,15 @@ export class Clones {
         design();
     }
 
-    has(type: TypeId): boolean {
+    has(type: TypeId, converting: boolean): boolean {
         design();
     }
 
-    record(this: mut<Clones>, type: TypeId, target: InstanceId | null, node: NodeId): void {
+    record(this: mut<Clones>, type: TypeId, converting: boolean, target: InstanceId | null, node: NodeId): void {
         design();
     }
 
-    at(type: TypeId): InstanceId | null {
+    at(type: TypeId, converting: boolean): InstanceId | null {
         design();
     }
 

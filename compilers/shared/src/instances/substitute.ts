@@ -122,7 +122,7 @@ function call(fields: SharedFields, map: Relocation, op: Call, rows: mut<BodyRow
     }
     if (is<CopyTarget>(target)) {
         const type = map.type(target.type);
-        const clone = map.copy(type);
+        const clone = map.copy(type, target.converting);
         if (clone !== null) {
             return new Call(op.result, clone, op.inputs);
         }

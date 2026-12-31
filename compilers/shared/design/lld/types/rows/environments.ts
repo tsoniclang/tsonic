@@ -137,6 +137,11 @@ export class Calculations {
     at(index: uint32): Request {
         design();
     }
+    /** [lld] Record a declared check without asking for a result until there is a use. */
+    pattern(this: mut<Calculations>, use: Request): void {
+        design();
+    }
+
     defer(this: mut<Calculations>, index: uint32): void {
         design();
     }

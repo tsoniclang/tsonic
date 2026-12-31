@@ -226,6 +226,9 @@ export class Application implements ImplicitlyCopyable {
     }
 
     // The arguments that are written here, from the first to before the last.
+    use(): boolean {
+        return this.slot === null;
+    }
     first(): uint32 {
         return this.slot ?? 0;
     }

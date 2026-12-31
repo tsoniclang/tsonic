@@ -1,8 +1,12 @@
+import { Local } from "../../typing/rows/locals.js";
+import { DeclaredSource } from "../../signatures/relations/declared-text.js";
+import { Specialization } from "../../signatures/headers/specialize.js";
+import { expressionBody } from "../../typing/bodies/fragment.js";
 import { refinement } from "../../signatures/inputs/inputs.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { issueKIND01 } from "../../diagnostics/codes.js";
-import { DirectCall } from "../../typing/rows/expressions.js";
+import { DirectCall, Read, ScalarView, SuccessfulGuard, ErrorValue, type TypedExpression } from "../../typing/rows/expressions.js";
 import { checkedTerm } from "../../typing/inputs/static.js";
 import { checkExpression } from "../../typing/expressions/spine.js";
 import { Request as ExpressionRequest } from "../../typing/choices/operands.js";
@@ -11,9 +15,9 @@ import { fit } from "../../types/formation/static.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
 import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
-import { kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
+import { kindError, kindString, kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import { type TypeId, type TypeRow, SelectedCall, StaticCalculation } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeRow, SelectedCall, StaticCalculation, Refinement, StaticValue, ownedPassing, readPassing } from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -42,14 +46,14 @@ import { kindVoid } from "../../types/domains/domains.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type CalculationMark, Request } from "../../types/rows/environments.js";
 import type { Scalar } from "../../types/domains/value.js";
-import { Return, Sequence } from "../../typing/rows/statements.js";
+import { Branch, Throw, Return, Sequence } from "../../typing/rows/statements.js";
 import { declareQuote, initializer, question } from "../../typing/bodies/fragment.js";
-import { type TypedBody, TypedRows } from "../../typing/rows/body.js";
+import { TypedBody, TypedRows, BodyEnd, BodyResult } from "../../typing/rows/body.js";
 import { ArrowBodies, checkBody } from "../../typing/bodies/check.js";
 import { Context, Unit } from "../../typing/context/context.js";
 import { forwarded } from "../../typing/bodies/forwarding.js";
 import { type Returned, Unresolved } from "../../typing/rows/returned.js";
-import { declaredOwner } from "../../typing/rows/targets.js";
+import { Selected, declaredOwner } from "../../typing/rows/targets.js";
 import { Trials } from "../../typing/context/trials.js";
 import type { Demand } from "./demand.js";
 import { ResolvedTargets } from "./targets.js";
@@ -406,9 +410,7 @@ export function declareCheck(
     }
     let types = context.headers.editTypes();
     const environment = types.environment(owner, inputs, null);
-    const index = types.calculations.mark().requests;
-    types.calculations.request(new Request(term, environment, node, syntax.span(node), true));
-    types.calculations.defer(index);
+    types.calculations.pattern(new Request(term, environment, node, syntax.span(node), true));
     return true;
 }
 
@@ -525,8 +527,81 @@ class Parts implements Components {
     }
 
     target(position: uint32): InstanceId | null {
-        return this.lent(position) ? null : this.demand.followed.clones.at(this.type(position));
+        return this.lent(position) ? null : this.demand.followed.clones.at(this.type(position), false);
     }
+}
+
+// A single immutable parameter supplies every unnamed input, the successful
+// copy and the value shown on failure. Lower this like a written function.
+function conversionBody(
+    bindings: Bindings,
+    headers: mut<Headers>,
+    owner: TypeId,
+    shape: Refinement,
+    node: NodeId,
+    reports: mut<Reports>,
+): TypedBody | null {
+    const predicate = shape.call;
+    const header = headers.at(predicate.target);
+    if (!is<CallableHeader>(header)) {
+        throw new Error("Unselected scalar predicate");
+    }
+    let parameters = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < predicate.actuals.count; i += 1) {
+        parameters.append(headers.types().argument(predicate.actuals, i));
+    }
+    const environment = headers.editTypes().environment(predicate.target, parameters, predicate.self);
+    const applied = new Specialization(null, environment, null).signature(
+        bindings, headers, header, bindings.syntax().span(node), reports,
+    );
+    if (applied === null) {
+        return null;
+    }
+    const error = headers.editTypes().library(kindError, new IdList<TypeRow>());
+    const logical = headers.types().existingPrimitive(kindBoolean);
+    const text = headers.types().existingPrimitive(kindString);
+    const name = new DeclaredSource(bindings, headers, null).nameOf(predicate.target);
+    let rows = new TypedRows();
+    const input = rows.locals.input(new Local(node, null, shape.base, readPassing, false));
+    let argumentsList = new IdList<TypedExpression>();
+    let message = new IdList<TypedExpression>();
+    message.append(rows.expression(node, text, name));
+    message.append(rows.expression(node, text, "("));
+    for (let i: uint32 = 0; i < shape.inputs.count; i += 1) {
+        if (i !== 0) {
+            message.append(rows.expression(node, text, ", "));
+        }
+        const term = headers.types().argument(shape.inputs, i);
+        if (term.same(shape.base)) {
+            argumentsList.append(rows.expression(node, shape.base, new Read(input)));
+            message.append(rows.expression(node, shape.base, new Read(input)));
+        } else {
+            const closed = headers.types().calculations.answer(term) ?? term;
+            const value = headers.types().at(closed).shape;
+            if (!is<StaticValue>(value)) {
+                reports.report(Finding.plain(issueKIND01, bindings.syntax().span(node), null));
+                return null;
+            }
+            argumentsList.append(rows.expression(node, value.domain, headers.types().staticValue(closed)));
+            message.append(rows.expression(node, value.domain, headers.types().staticValue(closed)));
+        }
+    }
+    message.append(rows.expression(node, text, ") returned false"));
+    const target = new Selected(predicate.target, predicate.self, predicate.actuals, applied, null);
+    const call = rows.call(target, null, argumentsList, null, false);
+    const test = rows.expression(node, logical, call);
+    const value = rows.expression(node, shape.base, new Read(input));
+    const success = rows.expression(node, owner, new ScalarView(value, new SuccessfulGuard()));
+    const returnValue = rows.statement(node, new Return(success));
+    const yes = expressionBody(rows, node, returnValue);
+    const join = rows.joining(message);
+    const description = rows.expression(node, text, join);
+    const failure = rows.expression(node, error, new ErrorValue(description, false));
+    const throwValue = rows.statement(node, new Throw(failure));
+    const no = expressionBody(rows, node, throwValue);
+    const branch = rows.statement(node, new Branch(test, yes, no));
+    const root = expressionBody(rows, node, branch);
+    return new TypedBody(move(rows), root, new BodyResult(owner, ownedPassing, false), null, new BodyEnd(false, null, null));
 }
 
 export function components(
@@ -540,6 +615,11 @@ export function components(
         throw new Error("A copy body needs a type");
     }
     const node = demand.followed.clones.origin(position).node;
+    const shape = headers.types().at(owner).shape;
+    if (is<Refinement>(shape)) {
+        const body = conversionBody(demand.bindings, headers, owner, shape, node, reports);
+        return body !== null && demand.calls(headers, shape.call.target, body, reports);
+    }
     const site = demand.span(node);
     const nominal = headers.types().kind(owner).same(kindNominal);
     const count = new Parts(headers, demand, owner).count();
@@ -562,7 +642,7 @@ export function components(
             continue;
         }
         const child = parts.type(i);
-        if (!demand.copy(headers, child, node, reports)) {
+        if (!demand.copy(headers, child, false, node, reports)) {
             return false;
         }
     }
@@ -575,15 +655,26 @@ export function generated(
     position: uint32,
     reports: mut<Reports>,
     stamps: mut<BodyStamps>,
+    constants: mut<Arena<Constant>>,
 ): List<Body> | null {
-    if (!components(headers, demand, position, reports)) {
-        return null;
-    }
     const owner = demand.key(position).owner;
     if (owner === null) {
         throw new Error("A copy body needs a type");
     }
     const origin = demand.followed.clones.origin(position);
+    const shape = headers.types().at(owner).shape;
+    if (is<Refinement>(shape)) {
+        const body = conversionBody(demand.bindings, headers, owner, shape, origin.node, reports);
+        if (body === null) {
+            return null;
+        }
+        const source = new Source(shape.call.target, move(body));
+        let output = new BodyOutput(constants, stamps);
+        return source.translate(headers, demand, output, reports);
+    }
+    if (!components(headers, demand, position, reports)) {
+        return null;
+    }
     const parts = new Parts(headers, demand, owner);
     const logical = headers.types().kind(owner).same(kindUnion) ? headers.types().existingPrimitive(kindBoolean) : null;
     let result = createList<Body>();

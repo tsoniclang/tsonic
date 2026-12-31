@@ -1,4 +1,5 @@
-import { readPassing, mutablePassing, ownedPassing } from "../../types/rows/type-rows.js";
+import { Application } from "../../signatures/headers/specialize.js";
+import { type TypeRow, readPassing, mutablePassing, ownedPassing } from "../../types/rows/type-rows.js";
 import { boundFresh, boundReceiver } from "../../source/facts.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueACCESS02 } from "../../diagnostics/codes.js";
@@ -288,6 +289,17 @@ export class Apply implements ImplicitlyCopyable {
         }
         if (!valid || !new ExternalUse(target.target, invocation).permitted(context, rows, inputs, reports)) {
             return faulty(context, rows, node);
+        }
+        const chosen = target.target;
+        if (!context.tried && !context.asked && context.headers.types().calculations.deferred(chosen.declaration, 0) !== null) {
+            let parameters = new IdList<TypeRow>();
+            for (let i: uint32 = 0; i < chosen.actuals.count; i += 1) {
+                parameters.append(context.headers.types().argument(chosen.actuals, i));
+            }
+            const bound = new Application(chosen.declaration, chosen.owner).bind(context.headers, parameters, site, reports);
+            if (bound === null || !bound.checks(context.headers, chosen.declaration, context.declaration, site, reports)) {
+                return faulty(context, rows, node);
+            }
         }
         const selected = rows.call(target.target, target.receiver, inputs, quotes, invocation.acknowledged());
         const id = rows.expression(node, target.result, selected);

@@ -15,7 +15,7 @@ import { Id } from "../../base/identity/id.js";
 import { type Taken } from "../../core/storage/place.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { kindNever, kindVoid, kindSlice } from "../../types/domains/domains.js";
+import { kindRefined, kindNever, kindVoid, kindSlice } from "../../types/domains/domains.js";
 import {
     mutablePassing,
     ownedPassing,
@@ -46,6 +46,7 @@ import {
     Choice,
     Comparison,
     Conversion,
+    ScalarView,
     DirectCall,
     ErrorValue,
     type ExpressionId,
@@ -228,8 +229,9 @@ class Expressions {
                 return;
             }
         }
-        if (is<Transfer>(op) && !op.moving) {
-            const target = frame.targets.copy(row.type);
+        if ((is<Transfer>(op) && !op.moving) ||
+            (is<ScalarView>(op) && op.required === null && frame.targets.kind(row.type).same(kindRefined))) {
+            const target = frame.targets.copy(row.type, is<ScalarView>(op));
             if (target !== null) {
                 this.push(new CloneInput(visit, target));
                 this.push(Visit.value(op.operand, readPassing));
@@ -273,7 +275,7 @@ class Expressions {
             }
         } else if (is<Comparison>(op)) {
             this.pair(op.left, op.right, compared(op));
-        } else if (is<Conversion>(op)) {
+        } else if (is<Conversion | ScalarView>(op)) {
             this.push(Visit.value(op.operand, ownedPassing));
         } else if (is<UnaryCalculation>(op)) {
             this.push(Visit.value(op.operand, ownedPassing));
@@ -723,6 +725,7 @@ class Expressions {
                     | UnaryCalculation
                     | Negation
                     | Conversion
+                    | ScalarView
                     | Shown
                     | Joining
                     | ArrayValue

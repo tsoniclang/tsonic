@@ -41,6 +41,18 @@ export class Specialization implements ImplicitlyCopyable {
         design();
     }
 
+    /** [lld] Commit required calls for this use only. A partial application
+     * keeps its remaining binders. Forward open operands with their lexical owner. */
+    checks(
+        headers: mut<Headers>,
+        owner: DeclarationId,
+        consumer: DeclarationId,
+        site: Span,
+        reports: mut<Reports>,
+    ): boolean {
+        design();
+    }
+
     signature(
         bindings: Bindings,
         headers: mut<Headers>,

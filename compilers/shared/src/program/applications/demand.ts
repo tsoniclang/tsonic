@@ -1,3 +1,4 @@
+import { kindRefined } from "../../types/domains/domains.js";
 import { Clones, copyKey, requestedCopy } from "./clones.js";
 import { Range } from "../../typing/context/requests.js";
 import { Answers } from "../projection/answers.js";
@@ -54,6 +55,7 @@ import {
     DirectCall,
     FunctionReference,
     Required,
+    ScalarView,
     ResourceCall,
     Shown,
     type TypedExpression,
@@ -293,17 +295,19 @@ export class Demand {
         return root;
     }
 
-    copy(this: mut<Demand>, headers: Headers, type: TypeId, node: NodeId, reports: mut<Reports>): boolean {
-        if (this.symbolic || this.followed.clones.has(type)) {
+    copy(this: mut<Demand>, headers: Headers, type: TypeId, converting: boolean, node: NodeId, reports: mut<Reports>): boolean {
+        if (this.symbolic || this.followed.clones.has(type, converting)) {
             return true;
         }
         const site = this.span(node);
-        const key = copyKey(this.bindings, headers, type, site, reports);
+        const key = converting
+            ? new InstanceKey(null, type, noArguments, null)
+            : copyKey(this.bindings, headers, type, site, reports);
         const id = key === null ? null : this.request(key, site, reports);
         if (reports.stopped() || (key !== null && id === null)) {
             return false;
         }
-        this.followed.clones.record(type, id, node);
+        this.followed.clones.record(type, converting, id, node);
         return true;
     }
 
@@ -611,8 +615,9 @@ export class Demand {
                 }
             }
             const site = this.span(row.node);
-            const copy = requestedCopy(headers, row);
-            if (copy !== null && !this.copy(headers, copy, row.node, reports)) {
+            const converting = is<ScalarView>(meaning) && meaning.required === null && headers.types().kind(row.type).same(kindRefined);
+            const copy = converting ? row.type : requestedCopy(headers, row);
+            if (copy !== null && !this.copy(headers, copy, converting, row.node, reports)) {
                 return false;
             }
             if (is<FunctionReference>(meaning)) {

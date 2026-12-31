@@ -217,6 +217,7 @@ export function generated(
     position: uint32,
     reports: mut<Reports>,
     stamps: mut<BodyStamps>,
+    constants: mut<Arena<Constant>>,
 ): List<Body> | null {
     design();
 }
