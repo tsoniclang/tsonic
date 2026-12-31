@@ -14,6 +14,22 @@ matching the name of a type.
 Storage flags alone never require an end, a wrapper or a field, and a
 plain value without an end stays a plain local.
 
+## Source comments
+
+The [scanner](../lld/syntax/tokens/scan.ts) distinguishes comments from
+literal text. [Program](../lld/program/rows/program.ts) attaches authored
+comments once, in source order, to declarations, fields, parameters and
+statements. Query `program.comments(siteOf(program, origin))` for a
+declaration or its name and `program.comments(statement.site)` for a
+statement. A missing attachment gives an empty list.
+
+[Comments](../lld/program/rows/comments.ts) carry lines of text, whether
+they document the declaration and whether they follow the construct.
+The writer chooses safe native delimiters and indentation at the matching
+construct. Keep documentation with its declaration through selection.
+Tool directives do not transfer. No writer scans source or generated text
+to decide where a comment belongs.
+
 ## Native export identity
 
 A reader may describe the shape of a native export with `declareBinding`. Give a class or function its public name and a unique id. Give each constructor, method or static method its own id, the exported owner name and the number of formal slots in the native implementation. Count defaults and rest as one slot each. Exclude an implicit receiver. Count explicit receiver parameters and hidden formals. A class row has count zero. A function has no owner. Pass these rows in the defining module, owner first.
