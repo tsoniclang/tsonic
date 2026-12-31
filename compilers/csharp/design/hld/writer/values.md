@@ -253,7 +253,10 @@ through a missing payload. For ordinary value alternatives, retain
 the existing value delivery.
 
 A stored field follows its selected native representation. Use
-`fieldStorage` in both the declaration and its client. A managed
+`fieldStorage` in both the declaration and its client. An aggregate
+initializer addresses its receiver in the receiver's native type and
+assigns each field in its declared storage, including a cloned loan.
+A managed
 `Loan<T>` field carries its original location. At initialization
 capture the actual backing, at a `ThroughLoan` follow `Value`,
 and when forwarding preserve the descriptor. A scalar copy and

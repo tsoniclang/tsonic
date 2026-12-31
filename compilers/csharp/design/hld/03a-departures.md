@@ -156,8 +156,10 @@ For example, in a function that catches the error from
 `try { return mark(); } finally { throw new Error("x"); }` and returns
 an integer, `mark()` may produce text. When the leave has no
 `Outcomes.delivered`, evaluate the operand in its own type and keep
-its pending owner through cleanup. No conversion to the caller's
-result is due. A void method can use an empty return. If the pending
+its pending owner through cleanup. If the checked departure installs an
+owned payload, deliver the operand into that binding's type. For example,
+an arm installed in a pending union needs its tag even if the finalizer
+always throws. The caller's inferred result supplies no conversion here. A void method can use an empty return. If the pending
 operand cannot serve as a native return, branch out of the protected
 scopes to one unreachable end of the routine. CLR runs the intervening
 finalizers on the way out. Their failure prevents arrival. Do not raise
