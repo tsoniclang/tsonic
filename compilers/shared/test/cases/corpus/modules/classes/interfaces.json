@@ -152,6 +152,26 @@
           "invalid": { "code": "IN10", "instance": "sys", "module": "lib", "field": "EXTERNAL02", "item": "I.next" }
         },
           {
+          "name": "receiver-is-not-the-requested-lender", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
+          "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
+          "libraries": [{
+            "instance": "sys", "module": "lib", "native": "Lib", "content": "1",
+            "items": [
+              { "id": "Src", "name": "Src", "text": "export interface Src<T>", "facts": {}, "members": [{ "id": "Src.0", "text": "next(fallback: string): borrow<string, fallback>;", "facts": {} }, { "id": "Src.1", "text": "name(): borrow<string, this>;", "facts": {} }] },
+              {
+                "id": "It", "name": "It", "text": "export declare class It<T> implements Src<T>", "facts": { "category": "owner", "release": "platform", "sendable": "if", "types": [{ "takes": "any" }] },
+                "members": [
+                  { "id": "I.x", "text": "private x: T[];", "facts": {} },
+                  { "id": "I.new", "text": "constructor();", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
+                  { "id": "I.next", "text": "next(fallback: string): borrow<string, this>;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }], "receiver": { "escapes": "result" } } },
+                  { "id": "I.name", "text": "name(): borrow<string, this>;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } } }
+                ]
+              }
+            ]
+          }],
+          "invalid": { "code": "IN10", "instance": "sys", "module": "lib", "field": "IMPL02", "item": "I.next" }
+        },
+          {
           "name": "with-a-function", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "lib", ["sys", "lib"]]], "library": true,
           "libraries": [{
