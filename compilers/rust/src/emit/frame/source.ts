@@ -66,7 +66,12 @@ export class Source {
         }
         if (binding.declaration !== null) {
             const supply = this.layout.selection.unions.binding(this.body.number, id.position);
-            return !this.layout.families.generic(routine) && this.layout.wholeUnion(binding.type, supply, false);
+            const declared = binding.declared;
+            const closed = declared !== null && !this.program.types.open(declared);
+            return (
+                (closed || !this.layout.families.generic(routine)) &&
+                this.layout.wholeUnion(binding.type, supply, false)
+            );
         }
         const signature: borrow<Signature> = this.body.signature;
         const receiver = signature.receiver;

@@ -3,6 +3,7 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * A planned field operation on a generic container must also have the bound on its stored element.
  * Substitute the referent of a parameter field under its original address and preserve the lifetime of that address, including after other loan fields.
  * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.
  * For each retained parameter attach the selected bounds with arguments substituted in this routine. Within a trait definition substitute by the open contract argument positions.

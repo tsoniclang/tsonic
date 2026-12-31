@@ -202,6 +202,46 @@ export class Layout {
         }
     }
 
+    // A static trait method has one native signature across all its implementations.
+    private joinInputs(this: mut<Layout>): void {
+        const witnesses = this.families.bounds.witnesses;
+        if (rowCount(witnesses) === 0) {
+            return;
+        }
+        const host = new Host();
+        let retained = new PairIndex();
+        let blocked = new PairIndex();
+        for (let pass: uint32 = 0; pass < 2; pass += 1) {
+            for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
+                const row = rowAt(witnesses, i);
+                const member = row.requirement.member.position;
+                const number = this.selection.facts.bodies.instance(row.target);
+                const signature: borrow<Signature> = this.selection.body(number, host).signature;
+                for (let j: uint32 = 0; j < rowCount(signature.parameters); j += 1) {
+                    const slot = rowAt(signature.parameters, j).position;
+                    if (pass === 0 && !this.valueBinding(number, slot)) {
+                        retained.insert(member, j, 1);
+                    } else if (pass === 1 && retained.lookup(member, j) !== null) {
+                        blocked.insert(number, slot, 1);
+                    }
+                }
+            }
+        }
+        if (blocked.count() === 0) {
+            return;
+        }
+        let joined = new PairIndex();
+        for (let i: uint32 = 0; i < this.inputForms.count(); i += 1) {
+            const number = this.inputForms.leftAt(i);
+            const slot = this.inputForms.rightAt(i);
+            const mode = this.inputForms.valueAt(i);
+            if (mode !== 1 || blocked.lookup(number, slot) === null) {
+                joined.insert(number, slot, mode);
+            }
+        }
+        this.inputForms = move(joined);
+    }
+
     carriesLoan(type: TypeId): boolean {
         return this.selection.facts.contents.containsLoan(type);
     }
@@ -504,6 +544,7 @@ export class Layout {
         this.inputForms = new PairIndex();
         this.storedAddresses(program, storage);
         this.planInputs(program);
+        this.joinInputs();
     }
 
     // A read part is a source loan even when its representation is a

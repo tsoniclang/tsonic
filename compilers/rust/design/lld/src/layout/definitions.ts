@@ -44,6 +44,10 @@ export class Families {
     stored(program: Program, type: TypeId, position: uint32): boolean {
         design();
     }
+    /** [lld] Does a physical end explicitly release a field which contains this binder? */
+    orderedStorage(program: Program, type: TypeId, position: uint32): boolean {
+        design();
+    }
     /** [lld] A fresh field name only for applied layouts with missing parameters. */
     marker(program: Program, fields: FieldNames, type: TypeId): string | null {
         design();

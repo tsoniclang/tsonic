@@ -561,3 +561,34 @@ test("a tagged alias binds parameters distributed across arms with no common nom
     assert.match(code, /Right\((?:[\w:]+::)?Right<U>\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),0);}");
 });
+
+test("static witnesses share compact arguments and lift only the infallible implementation", () => {
+    const { project, diagnostic } = emit(`
+        import { Copy } from "lang:capabilities";
+        class Key implements Copy {
+            readonly value:int32;
+            constructor(value:int32){this.value=value;}
+        }
+        interface Query { find(key:Key):int32; }
+        class PlainQuery implements Query {
+            find(key:Key):int32 {return key.value;}
+        }
+        class CheckedQuery implements Query {
+            find(key:Key):int32 {
+                if(key.value<0){throw new Error("missing");}
+                return key.value;
+            }
+        }
+        function ask<Q extends Query>(query:Q, key:Key):int32 {return query.find(key);}
+        export function run():int32 {
+            const a=new PlainQuery();
+            const b=new CheckedQuery();
+            const n=ask(a,new Key(40))+ask(b,new Key(2));
+            try {return ask(b,new Key(-1));} catch (error) {return n;}
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /fn find\(&self, a0: Key\) -> Result<i32,/);
+    runClient(project, "fn main(){assert_eq!(library::run().unwrap(),42);}");
+});

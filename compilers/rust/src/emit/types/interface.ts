@@ -48,7 +48,8 @@ function method(
     let inputs = new IdList<Type>();
     for (let i: uint32 = 1; i < signature.inputs.count; i += 1) {
         const input = forms.program.input(forms.program.at(signature.inputs, i));
-        const type = contentType(tree, forms, input.type, input.content, false);
+        const planned = is<Witness>(key) ? forms.layout.inputMode(key.target, i) : null;
+        const type = contentType(tree, forms, input.type, planned ?? input.content, false);
         if (type === null) {
             return null;
         }
@@ -63,19 +64,15 @@ function method(
         const lent = lentType(tree, applied, lending, lending.input(i));
         inputs.append(tree.types.add(lent));
     }
-    let plain = false;
-    let receives = false;
-    let name = "";
-    if (is<Witness>(key)) {
-        const number = forms.layout.selection.facts.bodies.instance(key.target);
-        plain = !forms.layout.selection.body(number, new Host()).signature.fails;
-        receives = bodyExecutor(forms.layout.selection, number);
-        name = requirementName(forms.program.name(key.requirement.member));
-    } else {
-        plain = forms.layout.plainMethod(forms.program, key);
-        receives = forms.layout.requirementExecutor(key);
-        name = requirementName(forms.program.requirement(key).name);
-    }
+    const plain = is<Witness>(key)
+        ? !forms.layout.families.bounds.fails(key.requirement)
+        : forms.layout.plainMethod(forms.program, key);
+    const receives = is<Witness>(key)
+        ? bodyExecutor(forms.layout.selection, forms.layout.selection.facts.bodies.instance(key.target))
+        : forms.layout.requirementExecutor(key);
+    const name = requirementName(
+        is<Witness>(key) ? forms.program.name(key.requirement.member) : forms.program.requirement(key).name,
+    );
     if (receives) {
         const executor = executorReference(tree, forms.layout);
         if (executor === null) {

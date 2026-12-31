@@ -775,7 +775,8 @@ function application(
                 const receiver = page.program.types.at(key.owner).shape;
                 if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, receiver) !== null) {
                     const method = requirementName(page.program.name(key.member));
-                    return frame.expression(new Dispatch(method, args, fails ? true : null));
+                    const fallible = page.layout.families.bounds.fails(key);
+                    return frame.expression(new Dispatch(method, args, fallible ? fails : null));
                 }
             }
         }
@@ -783,7 +784,7 @@ function application(
         invocationRow.unit = page.program.types
             .kind(page.program.instance(destination).signature.result)
             .same(kindVoid);
-        if (invocationRow.item.owner !== null && !invocationRow.item.method) {
+        if (invocationRow.item.owner !== null && !invocationRow.item.directMethod(true)) {
             invocationRow.ownerActuals = ownerTypes(frame.tree, page, call.invoke, destination, args);
         }
         invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination, args);

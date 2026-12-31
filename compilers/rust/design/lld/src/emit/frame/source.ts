@@ -1,5 +1,6 @@
 import type { BindingRef } from "@core/bodies/structure";
 /** [lld]
+ * Whole loans for a closed local union depend on the supplied places even inside a shared routine.
  * Owns: The body read for one admitted host body.
  * Excludes: Program body tables, substitution and verification pools.
  */

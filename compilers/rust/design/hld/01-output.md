@@ -979,6 +979,21 @@ Refine the group if the selected methods require different conventions,
 if a witness is missing or if the bound cannot express the exact
 operation. A selected dynamic call retains its dynamic interface.
 
+The static bound, all of its implementations and every call agree on
+one input convention per member. Pass a compact read by value only if
+all witnesses do. Any witness that can fail requires a result on the
+trait method. Lift an infallible implementation at this boundary and
+unwrap a statically infallible invocation at its call. The trait adds
+no failure to the selected routine. A receiver-qualified call that
+cannot use dot syntax keeps the owner arguments required to select a
+specialized implementation.
+
+A local with a closed declared union in a generic body can retain its
+whole loan under the same supply proof as a concrete body. Do not
+apply this to a varying union. A release that calls through a container
+requires its element's release implementation even where the same
+element would have native destruction as a separate local.
+
 ### Release paths of generic definitions
 
 Classify Rust storage before refining definitions. A value with no

@@ -31,9 +31,8 @@ function parameter(index: uint32): Type {
 
 // Only an actual call to the explicit end trait requires a bound. Native
 // destruction is available at every Rust type and imposes no requirement.
-function endBound(layout: Layout, type: TypeId): string | null {
-    const operation = layout.families.ends.operation(type);
-    if (operation === 0) {
+function endBound(layout: Layout, type: TypeId, ordered: boolean): string | null {
+    if (!layout.ends(type) || (!ordered && layout.nativeEnd(type))) {
         return null;
     }
     const name = layout.releasing.throws(type) ? "tsonic_runtime::TryRelease" : "tsonic_runtime::Release";
@@ -46,11 +45,10 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
     let slots = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
         let slot = parameter(i);
-        if (
-            !forms.layout.nativeEnd(owner) &&
-            (forms.program.types.kind(owner).same(kindUnion) || forms.layout.families.stored(forms.program, owner, i))
-        ) {
-            slot.requirement = endBound(forms.layout, forms.layout.families.argument(forms.program, owner, owner, i));
+        const ordered = forms.layout.families.orderedStorage(forms.program, owner, i);
+        if (ordered || forms.program.types.kind(owner).same(kindUnion)) {
+            const argument = forms.layout.families.argument(forms.program, owner, owner, i);
+            slot.requirement = endBound(forms.layout, argument, ordered);
         }
         slots.append(tree.types.add(slot));
     }
@@ -65,7 +63,7 @@ function endOfParameter(page: Source, id: InstanceId, position: uint32): string 
         owner !== null && position < width
             ? page.program.types.argument(owner, position)
             : page.program.at(app.actuals, position - width);
-    return endBound(page.layout, type);
+    return endBound(page.layout, type, false);
 }
 
 function bounds(tree: mut<Tree>, page: Source, position: uint32): Run<Type> | null {

@@ -447,6 +447,14 @@ export class Families {
     }
 
     stored(program: Program, type: TypeId, position: uint32): boolean {
+        return this.storage(program, type, position, false);
+    }
+
+    orderedStorage(program: Program, type: TypeId, position: uint32): boolean {
+        return this.storage(program, type, position, true);
+    }
+
+    private storage(program: Program, type: TypeId, position: uint32, ordered: boolean): boolean {
         const layout = program.classLayout(type);
         if (layout === null) {
             return false;
@@ -454,6 +462,9 @@ export class Families {
         for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
             const field = program.field(program.at(layout.fields, j));
             const open = field.declared;
+            if (ordered && (!field.content.owned() || this.ends.operation(field.type) === 0)) {
+                continue;
+            }
             if (open !== null && mentions(program, open, type, position)) {
                 return true;
             }

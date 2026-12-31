@@ -67,6 +67,10 @@ export class Bounds {
     ) {
         design();
     }
+    /** [lld] A member needs a result if any selected implementation can fail. */
+    fails(key: RequirementKey): boolean {
+        design();
+    }
     /** [lld] The index of the first witness of the static trait that includes this member. */
     group(index: uint32): uint32 {
         design();

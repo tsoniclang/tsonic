@@ -1,4 +1,5 @@
 /** [lld]
+ * A statically dispatched call reads the member failure convention. Use qualified owner arguments whenever receiver notation is unavailable.
  * Consult the final family storage proof when eliminating a saved operand. A stored loan in any application rules out the substitution.
  * A direct mutable borrow marks the variable as written. This records access to the referent and is compatible with reborrowing it. Forbid taking the reference itself.
  * Complete the handoff after every formal has its final argument. Only then consider adjacent inputs and add the caller executor.

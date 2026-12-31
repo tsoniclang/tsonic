@@ -1,5 +1,6 @@
 import type { Families } from "./definitions.js";
 /** [lld]
+ * Intersect compact value inputs across the selected implementations of a static member.
  * A field behind a direct parameter reference consumes its own address name only. Count all the interior names on the concrete target of a specialized field.
  * Use the precomputed end plan for native and explicit cleanup, including local calls and implementations. Resolve executor spelling only here after names have been assigned.
  * Borrow the release plan used to select the layout representatives. Never infer a release from reachability alone.
