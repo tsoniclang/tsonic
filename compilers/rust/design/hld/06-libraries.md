@@ -144,7 +144,7 @@ A failed question is asked again.
 
 The tool returns the bytes of a file or the sorted entry names of a
 directory in UTF-8 separated by zero bytes. The command uses
-`common:hash/sha256` and lowercase hexadecimal for all content identities.
+SHA-256 through the public `common:hash/digest` and lowercase hexadecimal for all content identities.
 Within one reader, reuse the digest for a path only with the same
 nonempty state, including device, file number, size and both times.
 An absent path has the distinct answer `absent`. A recent change
