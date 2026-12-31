@@ -9,7 +9,7 @@ import type { Field } from "../../../core/storage/layout.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { LentField } from "../../loans/place.js";
+import type { LentField } from "../../loans/flow.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "./facts.js";
 

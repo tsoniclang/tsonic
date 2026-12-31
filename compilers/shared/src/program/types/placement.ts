@@ -22,7 +22,7 @@ import {
 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { Placing } from "../../verify/state/evidence.js";
+import { Placing, PlacingPath } from "../../verify/state/evidence.js";
 
 // Shared storage, and what still runs. It can be there after every loan.
 export function lastingKind(kind: Kind): boolean {
@@ -214,12 +214,12 @@ export function placingOf(bindings: Bindings, headers: Headers, outer: TypeId, s
             }
             const type = headers.component(part.type, id);
             if (type === null) {
-                return new Placing(true, true, true, true, true, work);
+                return new Placing(true, true, true, new PlacingPath(true, true), work);
             }
             // What a loan refers to is somewhere else.
             const own = field.access.value();
             appendRow(pending, new Part(type, own && lasting, own, !own || part.behind, part.interior));
         }
     }
-    return new Placing(holds, lasts, nested, behind, interior, work);
+    return new Placing(holds, lasts, nested, new PlacingPath(behind, interior), work);
 }

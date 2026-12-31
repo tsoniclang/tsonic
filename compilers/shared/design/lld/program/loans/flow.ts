@@ -12,6 +12,10 @@ import { BodyList } from "../rows/body-list.js";
 import { LoanNodes } from "./nodes.js";
 import type { LoanEdge } from "./table.js";
 import type { Program } from "../rows/program.js";
+import type { BodyRows } from "../../core/bodies/body.js";
+import type { PlaceId } from "../../core/storage/place.js";
+export { type LentField } from "./place.js";
+import type { LentField } from "./place.js";
 
 export class LoanScope {
     readonly bodies: borrow<BodyList, bodies>;
@@ -27,6 +31,11 @@ export class LoanFlow {
     readonly nodes: LoanNodes;
 
     constructor(program: Program, scope: BodyList | LoanScope) {
+        design();
+    }
+
+    /** [lld] Return only the last owned field of this exact place and its closed owner type. */
+    terminalField(program: Program, body: uint32, rows: BodyRows, place: PlaceId): LentField | null {
         design();
     }
 

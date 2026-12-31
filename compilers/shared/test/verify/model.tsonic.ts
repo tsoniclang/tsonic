@@ -52,6 +52,7 @@ import {
     LoanPosition,
     OriginPromise,
     Placing,
+    PlacingPath,
 } from "../../src/verify/state/evidence.js";
 
 // What a test says about its types: their fields and loans, and what a signature promises.
@@ -451,7 +452,7 @@ export class Answers implements Evidence, SourceIndex {
                 lasts = true;
             }
         }
-        return new Placing(holds, lasts, nested, behind, false, 1);
+        return new Placing(holds, lasts, nested, new PlacingPath(behind, false), 1);
     }
 
     inputCount(type: TypeId): uint32 {

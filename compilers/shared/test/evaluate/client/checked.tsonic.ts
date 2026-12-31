@@ -37,6 +37,7 @@ import {
     type LoanPosition,
     type OriginPromise,
     Placing,
+    PlacingPath,
 } from "../../../src/verify/state/evidence.js";
 import { Handover } from "../../../src/verify/releases/handover.js";
 import { Demands, instanceOwner } from "../../../src/verify/places/demands.js";
@@ -217,7 +218,7 @@ class Answers implements Evidence {
     }
     // Without loans in a value nobody asks for the places in it.
     placing(outer: TypeId, seen: TypeId | null): Placing {
-        return new Placing(true, true, true, true, false, 1);
+        return new Placing(true, true, true, new PlacingPath(true, false), 1);
     }
     private known(): borrow<Types, this> {
         const types: borrow<Types | null> = this.types;

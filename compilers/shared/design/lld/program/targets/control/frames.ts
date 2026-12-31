@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Prove when a producer frame can use local storage
+ * Owns: Prove when a producer frame can use local storage and publish its ordered deliveries.
  * The containment graph includes each reached wait whose task expression
  * is a call to a known local task body. Use the checked child and call
  * target independently of immediate completion and placement, including
@@ -14,6 +14,16 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import { type uint32 } from "../../../platform/core.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
+
+import type { Frame } from "../../../core/bodies/release.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import type { List } from "../../../platform/list.js";
+import type { Delivery } from "./events.js";
+
+/** [lld] Translate a verified frame's deliveries in their original order for resumption. */
+export function frameDeliveries(code: Verified, frame: Frame): List<Delivery> {
+    design();
+}
 
 export function nativeWalks(program: Program, bodies: BodyList, body: uint32): Uint32Vector {
     design();

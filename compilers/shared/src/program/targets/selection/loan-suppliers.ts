@@ -2,14 +2,13 @@ import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../core/bodies/body.js";
 import type { LoanNodes } from "../../loans/nodes.js";
-import type { LoanFlow } from "../../loans/flow.js";
+import type { LentField, LoanFlow } from "../../loans/flow.js";
 import type { InstanceKey, ModuleConstantId } from "../../../core/storage/key.js";
 import type { Field } from "../../../core/storage/layout.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeRow } from "../../../types/rows/type-rows.js";
-import { type LentField, LoanPlaces } from "../../loans/place.js";
 import type { LoanEdge } from "../../loans/table.js";
 import type { Program } from "../../rows/program.js";
 import type { Facts } from "./facts.js";
@@ -93,8 +92,7 @@ function sourceOf(program: Program, selected: Facts, edge: LoanEdge, result: mut
     } else if (lent.steps === 0) {
         return true;
     } else {
-        const places = new LoanPlaces(program, selected.loans.nodes, rows, lent.body);
-        const field = places.terminalField(lent.place);
+        const field = selected.loans.terminalField(program, lent.body, rows, lent.place);
         if (field === null) {
             result.projected = true;
         } else {

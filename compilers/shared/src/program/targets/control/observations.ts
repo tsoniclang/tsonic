@@ -17,14 +17,7 @@ import {
 } from "../../../core/bodies/expressions.js";
 import { filled, Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type Child, type Pause, OpenScalar, OpenQuotation } from "../../../core/bodies/links.js";
-import {
-    Install,
-    type Frame,
-    frameError,
-    frameExhausted,
-    frameRequest,
-    type Support as ProofSupport,
-} from "../../../core/bodies/release.js";
+import { Install, type Frame, type Support as ProofSupport } from "../../../core/bodies/release.js";
 import { Choose, Cursor, Evaluate, type StatementKind, Traversal } from "../../../core/bodies/statements.js";
 import {
     Acquire,
@@ -83,11 +76,8 @@ import {
     Backing,
     type Component,
     CopyValue,
-    type Delivery,
     Deferred,
     Deref,
-    ErrorDelivery,
-    ExhaustedDelivery,
     Separation,
     FieldPath,
     Immediate,
@@ -98,7 +88,6 @@ import {
     MoveValue,
     Operand,
     PendingValues,
-    RequestDelivery,
     Resumption,
     SavedIndex,
     SelectOnly,
@@ -107,8 +96,8 @@ import {
     Use as ChildUse,
     StableInput,
     UsePoints,
-    ValueDelivery,
 } from "./events.js";
+import { frameDeliveries } from "./frames.js";
 import {
     beforeSavedOperand,
     observationEffect,
@@ -159,23 +148,6 @@ function addLive(rows: mut<List<BindingRef>>, marks: mut<Uint32Vector>, id: Bind
         marks.replace(id.position, 1);
         appendRow(rows, id);
     }
-}
-
-function deliveries(code: Verified, frame: Frame): List<Delivery> {
-    let rows = createList<Delivery>();
-    for (let i: uint32 = 0; i < frame.deliveries.count; i += 1) {
-        const kind = code.delivery(code.at(frame.deliveries, i)).kind;
-        if (kind.same(frameRequest)) {
-            appendRow<Delivery>(rows, new RequestDelivery());
-        } else if (kind.same(frameError)) {
-            appendRow<Delivery>(rows, new ErrorDelivery());
-        } else if (kind.same(frameExhausted)) {
-            appendRow<Delivery>(rows, new ExhaustedDelivery());
-        } else {
-            appendRow<Delivery>(rows, new ValueDelivery());
-        }
-    }
-    return move(rows);
 }
 
 function insertion(target: Target): boolean {
@@ -558,7 +530,7 @@ export class Observations {
             }
         }
         const values = new PendingValues(pending, offer);
-        return new Resumption(values, context, move(live), move(support), deliveries(this.code, frame));
+        return new Resumption(values, context, move(live), move(support), frameDeliveries(this.code, frame));
     }
 
     private local(id: ExpressionRef): ExpressionRef {

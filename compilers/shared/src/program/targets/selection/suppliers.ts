@@ -2,7 +2,6 @@ import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros } from "../../../base/identity/uint32-vector.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { optionalPayload } from "../../types/type-contents.js";
-import { LoanPlaces } from "../../loans/place.js";
 import { kindCallable } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Body } from "../../../core/bodies/body.js";
@@ -122,13 +121,12 @@ export class Suppliers {
                     result.insert(body + 1, i, 1);
                 }
             }
-            const places = new LoanPlaces(program, selection.loans.nodes, owner.rows, body);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const write = owner.row(id).operation;
                 if (!is<Write>(write) || !callable(program, owner.place(write.place).type)) {
                     continue;
                 }
-                const field = places.terminalField(write.place);
+                const field = selection.loans.terminalField(program, body, owner.rows, write.place);
                 if (field === null || !program.field(field.field).frozen || selection.outside.gives(field.owner)) {
                     continue;
                 }

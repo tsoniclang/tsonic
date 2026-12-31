@@ -364,6 +364,7 @@ export const portable = [
     "program/search/waiting.ts",
     "program/search/walk.ts",
     "program/search/group-tokens.ts",
+    "program/search/function-sources.ts",
     "program/search/workers.ts",
     "project/check.ts",
     "project/collection.ts",

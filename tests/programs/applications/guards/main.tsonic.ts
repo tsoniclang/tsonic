@@ -80,6 +80,37 @@ function consume(guard: mut<MutexGuard<Data>>): int32 {
     return 0;
 }
 
+class View {
+    n: borrow<int32, n>;
+    constructor(n: int32) {
+        this.n = n;
+    }
+}
+
+class Stored<T> {
+    rows: origins<T[], initial>;
+    constructor(initial: owned<T>) {
+        this.rows = [move(initial)];
+    }
+    remove(this: mut<Stored<T>>): origins<T | null, this> {
+        return this.rows.remove(0);
+    }
+}
+
+function releaseGuard(guard: owned<MutexGuard<Stored<View>>>): void {}
+
+// The removed view borrows n and remains readable after the grant ends.
+function removedItem(n: int32): int32 {
+    const gate = new Mutex<Stored<View>>(new Stored<View>(new View(n)));
+    let guard = gate.lock();
+    const item = guard.value.remove();
+    if (item === null) {
+        throw new Error("missing stored item");
+    }
+    releaseGuard(move(guard));
+    return item.n;
+}
+
 function blocked(gate: Mutex<Data>): boolean {
     try {
         const second = gate.lock();
@@ -112,6 +143,9 @@ function scalar(): void {
 
 export function main(): void {
     sharedSlot();
+    if (removedItem(23) !== 23) {
+        throw new Error("removed item lost its backing");
+    }
     const boxGate = new Mutex<Box<int32>>(new Box<int32>(42));
     print(`extracted ${extract(boxGate)}`);
     try {
@@ -120,8 +154,14 @@ export function main(): void {
         if (e.message !== "empty") {
             throw move(e);
         }
-        const check = boxGate.lock();
+        let check = boxGate.lock();
         print(check.value.slot === null ? "slot empty" : "slot full");
+        check.value.slot = { value: 16 };
+        let held: mut<Box<int32>> = check.value;
+        held.slot = { value: 17 };
+    }
+    if (extract(boxGate) !== 17) {
+        throw new Error("guarded assignment lost");
     }
     scalar();
     const gate = new Mutex<Data>(new Data(new Item(() => 17)));

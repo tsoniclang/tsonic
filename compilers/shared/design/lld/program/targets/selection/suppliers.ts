@@ -51,7 +51,7 @@ export class Suppliers {
      * Return only positive proofs. Index host inputs by (body + 1,
      * position including receiver), fields by (0, Field id). Query the
      * graph for the incoming formal, before any reassignment. For each
-     * frozen owned callable class field use LoanPlaces.terminalField at
+     * frozen owned callable class field use LoanFlow.terminalField at
      * every reached installation. Require at least one installation, no
      * outside supply of the owner and no missing or unsafe alternative.
      * Use original closed identities after generic application. A named

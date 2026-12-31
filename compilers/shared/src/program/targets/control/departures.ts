@@ -1043,9 +1043,7 @@ function fieldsAt(view: Observations, at: Point, rows: mut<List<Location>>): uin
             appendRow<Component>(path, new FieldPath(cut.field.position, cut.field.type));
             appendRow(rows, new Location(view.binding(cut.root), move(path)));
         }
-        if (pass === 0) {
-            releaseFrom = rowCount(rows);
-        }
+        releaseFrom = pass === 0 ? rowCount(rows) : releaseFrom;
     }
     return releaseFrom;
 }

@@ -130,6 +130,7 @@ function outer(points: Points, edge: uint32, stack: uint32, waits: mut<PairIndex
 // Search only the current installation. A boundary applies before its
 // operation. Reaching it again from its own entry means a repeated cut.
 class Before {
+    readonly site: Span;
     readonly operations: PairIndex;
     // Entry is zero. Other sources name the installing operation plus one.
     readonly origins: PairIndex;
@@ -143,6 +144,7 @@ class Before {
         reports: mut<Reports>,
         site: Span,
     ) {
+        this.site = site;
         const points: borrow<Points> = holder.points;
         let pending = new PairIndex();
         let waits = new PairIndex();
@@ -199,6 +201,21 @@ class Before {
         const installation = is<EndPoint>(start) ? start.installation : null;
         this.escaped = installation === null ? origins.count() !== 0 : origins.lookup(installation, 0) !== null;
         this.origins = move(origins);
+    }
+
+    // A read confined to one arm does not supply the common end. The
+    // boundary must be on every incoming path of this installation.
+    supplied(holder: Holder, cuts: Arena<FieldCut>, end: EndPoint, field: uint32, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < cuts.count(); i += 1) {
+            const cut = cuts.at(new Id<FieldCut>(i));
+            if (cut.field.position === field) {
+                const path = new Before(holder, end, cut.boundary, reports, this.site);
+                if (path.dominates() || reports.stopped()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     dominates(): boolean {
@@ -322,13 +339,12 @@ class Query {
         access: OperationId | EndPoint,
         field: FieldStep,
         prior: Before,
-        site: Span,
         reports: mut<Reports>,
     ) {
         this.holder = holder;
         this.access = access;
         this.field = field;
-        this.site = site;
+        this.site = prior.site;
         let conflicts = new PairIndex();
         let fields = new PairIndex();
         for (let i: uint32 = 0; i < holder.conflicts.count(); i += 1) {
@@ -336,7 +352,7 @@ class Query {
             const broken = holder.conflicts.rightAt(i);
             if (broken !== field.position && prior.operations.lookup(by, 0) !== null) {
                 if (is<EndPoint>(access) && access.installation !== null) {
-                    const sources = new Before(holder, new Id<OperationRow>(by), null, reports, site);
+                    const sources = new Before(holder, new Id<OperationRow>(by), null, reports, prior.site);
                     if (reports.stopped()) {
                         break;
                     }
@@ -431,28 +447,6 @@ class Query {
     }
 }
 
-// A read confined to one arm does not supply the common end. The
-// boundary must be on every incoming path of this installation.
-function supplied(
-    holder: Holder,
-    cuts: Arena<FieldCut>,
-    end: EndPoint,
-    field: uint32,
-    reports: mut<Reports>,
-    site: Span,
-): boolean {
-    for (let i: uint32 = 0; i < cuts.count(); i += 1) {
-        const cut = cuts.at(new Id<FieldCut>(i));
-        if (cut.field.position === field) {
-            const path = new Before(holder, end, cut.boundary, reports, site);
-            if (path.dominates() || reports.stopped()) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
 // A safe common cut already lists every read it dominates. Publish it
 // instead of extracting the field again along a narrower continuation.
 // All proposals here belong to this holder. A new installation stops Before.
@@ -536,11 +530,11 @@ function releaseFields(ledger: Ledger, holder: Holder, cuts: mut<Arena<FieldCut>
                 if (
                     !field.content.owned() ||
                     ledger.evidence.duty(field.type).same(dutyNothing) ||
-                    supplied(holder, cuts, end, j, reports, site)
+                    prior.supplied(holder, cuts, end, j, reports)
                 ) {
                     continue;
                 }
-                const query = new Query(holder, end, new FieldStep(j, field.type), prior, site, reports);
+                const query = new Query(holder, end, new FieldStep(j, field.type), prior, reports);
                 const by = query.first();
                 if (by !== null) {
                     const cut = query.choose(by, reports);
@@ -569,7 +563,7 @@ function solve(
         }
         const site = ledger.evidence.place(ledger.body.row(read.at).origin);
         const prior = new Before(holder, read.at, null, reports, site);
-        const query = new Query(holder, read.at, part, prior, site, reports);
+        const query = new Query(holder, read.at, part, prior, reports);
         if (reports.stopped()) {
             return false;
         }
