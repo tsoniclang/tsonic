@@ -75,6 +75,10 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     if (is<Return>(value)) {
         const index = value.value;
         if (index === null) {
+            const receiver = row.receiver;
+            if (row.constructs && row.explicitReceiver && receiver !== null) {
+                return `return ${symbols.slots[receiver]};`;
+            }
             return is<ReadyTask | AsyncTask>(row.execution) ? "return default;" : "return;";
         }
         return (value.byRef ? "return ref " : "return ") + directCode(symbols, row, index) + ";";

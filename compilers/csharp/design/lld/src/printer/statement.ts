@@ -17,6 +17,7 @@ export function extent(symbols: Symbols, slot: uint32): string {
 /** [lld] A backing on a byref local names an evaluated loan descriptor. Only a backed owner creates a new Cell. A labelled C# loop transfer uses goto. The control writer places the named break destination after the loop and the continue destination before its advance or test. For a conditional temporary distinguish the initial empty declaration from assignment at the original evaluation site. When the temporary needs a backing cell, reserve only the descriptor. Allocate each new cell at the actual initialization. */
 /** [lld] Omit an integer literal conversion only for an identical typed destination accepting the constant implicitly. Leave a selected conversion on an argument or arithmetic operand. */
 /** [lld] Compose for headers from the same native declarations and stores used in blocks. An identity-preserving scalar update of an unprojected local may use a compound operator or unit advance. Spell the native iteration type for ordinary scalar foreach items. Preserve inferred representation or ref readonly where required. */
+/** [lld] Return the assembled receiver on a successful bare return in a static constructor factory. */
 export function statement(symbols: Symbols, row: Routine, value: Statement): string {
     design();
 }

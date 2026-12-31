@@ -198,7 +198,8 @@ export function main(): void {
 });
 
 test("an indexed block loan retains its selected element when a nested field escapes", () => {
-    const code = run(`class Group {
+    const code = run(`import { Map, Set } from "common:collections";
+class Group {
     values: Set<string>;
     constructor() { this.values = new Set<string>(); }
 }
@@ -220,4 +221,21 @@ export function main(): void {
     }
 }`);
     assert.doesNotMatch(code, /return (?:global::Tsonic\.Runtime\.)?Loan\.Of\(\(\) => ref \w+\._value\)/);
+});
+
+test("a constructor returns its receiver on early and final successful exits", () => {
+    run(`class Choice {
+    value: int32;
+    constructor(stop: boolean) {
+        this.value = 17;
+        if (stop) return;
+        this.value = 42;
+        return;
+    }
+}
+export function main(): void {
+    const a = new Choice(true);
+    const b = new Choice(false);
+    if (a.value !== 17 || b.value !== 42) throw new Error("constructor return");
+}`);
 });

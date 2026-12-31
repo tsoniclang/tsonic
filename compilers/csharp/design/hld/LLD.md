@@ -688,3 +688,11 @@ field of that element escapes, select the block and the index once at
 the original declaration and keep the resulting indexed loan there.
 A whole retained element uses the same operation. Project the field
 from that loan. No closure may capture the intermediate CLR ref.
+
+### Constructor exits
+
+A constructor written as a static factory returns its initialized
+receiver on every successful exit. Preserve explicit exits, including
+a final bare return, after the selected cleanup. Supply a fallthrough
+return only when the body can fall through. An instance constructor
+keeps the native bare return form. A failing exit never returns a value.

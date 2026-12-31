@@ -123,6 +123,7 @@ function render(
 }
 
 /** [lld] Insert a requested continue destination immediately before a step and otherwise at the body end. */
+/** [lld] Keep the final return of a factory because it delivers the assembled receiver. */
 function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uint32): void {
     design();
 }

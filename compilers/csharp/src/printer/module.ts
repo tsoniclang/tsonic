@@ -158,7 +158,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     }
     transferHelper(lines, row);
     control(symbols, lines, row, "        ", tree);
-    if (row.constructs && row.explicitReceiver && receiver !== null) {
+    if (row.constructs && row.explicitReceiver && receiver !== null && !row.blocks[0].departs) {
         lines.push(`        return ${symbols.slots[receiver]};`);
     }
     lines.push("    }");

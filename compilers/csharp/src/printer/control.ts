@@ -398,7 +398,13 @@ function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uin
     const label = row.blocks[block].advance;
     const at = row.blocks[block].advanceAt ?? nodes.len();
     let i = nodes.len();
-    if (block === 0 && i !== 0 && is<Direct>(row.execution) && row.result.keyword === "void") {
+    if (
+        block === 0 &&
+        i !== 0 &&
+        is<Direct>(row.execution) &&
+        row.result.keyword === "void" &&
+        !(row.constructs && row.explicitReceiver)
+    ) {
         const last = nodes[i - 1];
         const end: borrow<Statement> = row.statements[last];
         if (is<Return>(end) && end.value === null && !row.statementNotes.containsKey(last)) {
