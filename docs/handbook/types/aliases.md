@@ -21,7 +21,7 @@ export function postage(): int32 {
 }
 ```
 
-An alias documents a unit. It cannot stop someone passing a count of stamps in place of a price. Use different [classes](classes.md) if you need the compiler to keep two units apart.
+An alias documents a unit. It cannot stop someone passing a count of stamps in place of a price. To keep two units apart, give each unit a [checked scalar type](../generics/where.md#name-a-checked-scalar) with its own check, or use different [classes](classes.md).
 
 ## Reuse a record
 
