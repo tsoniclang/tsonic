@@ -105,7 +105,7 @@ export function callbacks(symbols: Symbols, groups: mut<string[][]>, tree: Tree,
                 }
             }
             let lines: string[] = [];
-            receive(lines, call, false, callers);
+            receive(symbols, lines, call, false, callers);
             groups.push(move(lines));
         }
     }
@@ -122,7 +122,7 @@ export function callbacks(symbols: Symbols, groups: mut<string[][]>, tree: Tree,
                 input.mode = arg.mode;
                 call.inputs.push(input);
             }
-            receive(body, call, row.slot !== null, callers);
+            receive(symbols, body, call, row.slot !== null, callers);
             groups.push(move(body));
         }
         if (row.slot !== null && row.slot !== 0) {
@@ -159,7 +159,13 @@ export function callbacks(symbols: Symbols, groups: mut<string[][]>, tree: Tree,
     }
 }
 
-function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean, callers: Map<uint32, string>): void {
+function receive(
+    symbols: Symbols,
+    lines: mut<string[]>,
+    call: DelegateCall,
+    consumes: boolean,
+    callers: Map<uint32, string>,
+): void {
     let signature: string[] = [];
     const executor = callers.get(call.id);
     if (executor !== null && call.inputs.len() !== 0) {

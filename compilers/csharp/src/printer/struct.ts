@@ -137,7 +137,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
         for (const field of item.fields) {
             types.push(typeName(field));
         }
-        unionMembers(lines, item.type.keyword, item.tags, item.names, types, true);
+        unionMembers(lines, item.type.keyword, item.tags, item.names, types);
     }
     materialize(lines, item, true);
     if (item.fields.len() === 1) {
@@ -341,17 +341,17 @@ export function unionMembers(
     lines: mut<string[]>,
     name: string,
     tags: uint32[],
-    names: string[],
+    names: string[] | null,
     fields: string[],
-    nested: boolean,
 ): void {
-    const prefix = nested ? "Data." : "this.";
+    const prefix = names === null ? "this." : "Data.";
     let cases: string[] = [];
     for (let i: uint32 = 0; i < tags.len(); i += 1) {
         const tag = tags[i];
         const type = fields[i];
-        const slot = `${prefix}${names[i]}`;
-        const set = nested ? `Data = new Payload { ${names[i]} = value }` : `${slot} = value`;
+        const field = names === null ? `a${tag}` : names[i];
+        const slot = prefix + field;
+        const set = names !== null ? `Data = new Payload { ${field} = value }` : `${slot} = value`;
         const check = type === "string" ? "global::System.ArgumentNullException.ThrowIfNull(value); " : "";
         lines.push(`    public ${name}(${type} value) { ${check}Tag = ${tag}U; ${set}; }`);
         lines.push(

@@ -48,7 +48,7 @@ export class Symbols {
     }
 
     /** [lld] Resolve a payload by its selected tag using the field names recorded on the union declarations. Zero has no field. */
-    arm(tag: uint32): string {
+    arm(armIndex: uint32): string {
         design();
     }
 

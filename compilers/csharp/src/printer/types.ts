@@ -51,8 +51,6 @@ export class Symbols {
         this.scope = new Set<string>();
         this.nullable = new Set<uint32>();
         let cellFields = new Map<string, Set<uint32>>();
-        let payloads = new Map<uint32, string>();
-        payloads.set(0, "");
         let products = new Map<uint32, string>();
         let fields = new Map<string, string[]>();
         for (const type of types) {
@@ -66,9 +64,6 @@ export class Symbols {
                 cellFields.set(type.type.keyword, move(backed));
             }
             products.set(type.id, type.type.keyword);
-            for (let i: uint32 = 0; i < type.tags.len(); i += 1) {
-                payloads.set(type.tags[i], type.names[i]);
-            }
             let members: string[] = [];
             for (const name of type.names) {
                 members.push(name);
@@ -77,7 +72,7 @@ export class Symbols {
         }
         this.cellFields = move(cellFields);
         this.products = move(products);
-        this.payloads = move(payloads);
+        this.payloads = payloadFields(types);
         this.fields = move(fields);
         let constructors = new Map<uint32, string>();
         let members = new Set<uint32>();
@@ -182,8 +177,8 @@ export class Symbols {
         }
     }
 
-    arm(tag: uint32): string {
-        return this.payloads[tag];
+    arm(armIndex: uint32): string {
+        return this.payloads[armIndex];
     }
 
     support(name: string): string {
@@ -418,4 +413,15 @@ function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
         scopes.set(owner.key, move(scope));
     }
     return move(scopes);
+}
+
+function payloadFields(types: Struct[]): Map<uint32, string> {
+    let fields = new Map<uint32, string>();
+    fields.set(0, "");
+    for (const type of types) {
+        for (let i: uint32 = 0; i < type.tags.len(); i += 1) {
+            fields.set(type.tags[i], type.names[i]);
+        }
+    }
+    return move(fields);
 }

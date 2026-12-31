@@ -15,12 +15,10 @@ function publicUnion(api: mut<string[]>, shape: Projection): void {
     api.push(`public struct ${name}${contract} {`);
     api.push("    internal uint Tag;");
     let types: string[] = [];
-    let fields: string[] = [];
     for (let i: uint32 = 0; i < shape.fields.len(); i += 1) {
         const field = shape.fields[i].native;
         const tag = shape.tags[i];
         types.push(field);
-        fields.push(`a${tag}`);
         api.push(`    internal ${field} a${tag};`);
         if (!shape.unionPattern) {
             api.push(
@@ -33,7 +31,7 @@ function publicUnion(api: mut<string[]>, shape: Projection): void {
         }
     }
     if (shape.unionPattern) {
-        unionMembers(api, name, shape.tags, fields, types, false);
+        unionMembers(api, name, shape.tags, null, types);
     }
     api.push("}");
 }

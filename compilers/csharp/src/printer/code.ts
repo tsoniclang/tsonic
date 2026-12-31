@@ -437,28 +437,12 @@ export function tagged(fieldName: string, type: Type, armIndex: uint32, value: s
 }
 
 function widening(symbols: Symbols, row: Routine, data: Widening): string {
-    return convert(
-        symbols,
-        operand(symbols, row, data.source),
-        data.destination,
-        data.tags,
-        false,
-        symbols.patternLocal,
-    );
+    return convert(symbols, operand(symbols, row, data.source), data.destination, data.tags);
 }
 
-function convert(
-    symbols: Symbols,
-    source: string,
-    type: Type | null,
-    tags: uint32[],
-    nullable: boolean,
-    local: string,
-): string {
+function convert(symbols: Symbols, source: string, type: Type | null, tags: uint32[]): string {
+    const local = symbols.patternLocal;
     let arms: string[] = [];
-    if (nullable && type !== null) {
-        arms.push(`null => default(${type.keyword})`);
-    }
     for (const armIndex of tags) {
         const item = armIndex === 0 ? "(byte)0" : `${local}.Data.${symbols.arm(armIndex)}`;
         const value = type === null ? item : tagged(symbols.arm(armIndex), type, armIndex, item);
@@ -856,7 +840,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
             ? item
             : value.tags.len() === 0
               ? tagged(symbols.arm(value.armIndex), value.type, value.armIndex, item)
-              : convert(symbols, item, value.type, value.tags, false, symbols.patternLocal);
+              : convert(symbols, item, value.type, value.tags);
         return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
     }
     const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
@@ -866,7 +850,7 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
         ? item
         : value.tags.len() === 0
           ? tagged(symbols.arm(value.armIndex), value.type, value.armIndex, item)
-          : convert(symbols, item, value.type, value.tags, false, symbols.patternLocal);
+          : convert(symbols, item, value.type, value.tags);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
 }
 
