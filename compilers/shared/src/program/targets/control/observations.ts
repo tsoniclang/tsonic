@@ -41,7 +41,7 @@ import { Advance, Element, Scalar } from "../../../core/operations/control.js";
 import type { OperationRow } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
-import type { ClosureKey } from "../../../core/storage/key.js";
+import type { BodyId, ClosureKey } from "../../../core/storage/key.js";
 import {
     ArmStep,
     ElementStep,
@@ -420,10 +420,10 @@ export class Observations {
             }
             written = local.name;
         }
+        const maker = this.makers.source(slot);
+        const source: Id<OperationRow> | BodyId = maker === null ? this.selected.bodies.identity(this.number) : maker;
         const value: string | Suggestion =
-            written === null
-                ? bindingName(this.program, this.code, this.makers, slot, this.selected.bodies.identity(this.number))
-                : written;
+            written === null ? bindingName(this.program, this.code, this.points, slot, source) : written;
         return new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
     }
 

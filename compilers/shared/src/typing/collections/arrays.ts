@@ -8,6 +8,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { maskedIndex } from "../../types/domains/operators.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import {
     kindChar,
@@ -29,13 +30,33 @@ import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
-import { Element, type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
+import { Calculation, Element, type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
 import { Rights } from "../rows/field-rows.js";
 import { Destination, term } from "../places/findings.js";
 import { rights } from "../places/places.js";
 import { resolvedType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
+
+function constantWord(rows: TypedRows, operand: ExpressionId): uint32 | null {
+    // Only a literal is guaranteed to remain a constant operand in the closed body.
+    const mask = rows.expressions.at(operand).meaning;
+    return is<Scalar>(mask) && mask.kind.same(kindUInt32) ? mask.bits.word3 : null;
+}
+
+function maskedBelow(rows: TypedRows, index: ExpressionId, size: uint32): boolean {
+    const op = rows.expressions.at(index).meaning;
+    return (
+        is<Calculation>(op) &&
+        maskedIndex(
+            op.operation.operator,
+            op.operation.domain,
+            constantWord(rows, op.left),
+            constantWord(rows, op.right),
+            size,
+        )
+    );
+}
 
 // The value as a component of what is made here. Null after a finding.
 export function stored(
@@ -292,7 +313,8 @@ export class Subscript implements ImplicitlyCopyable {
         }
         const writable = rights(context, rows, left).writable;
         const access = new Rights(left.node, ownedPassing, writable, false);
-        const bound = known !== null && size !== null ? null : growing ? left.type : extent;
+        const safe = size !== null && (known !== null || (domain.same(kindUInt32) && maskedBelow(rows, index, size)));
+        const bound = safe ? null : growing ? left.type : extent;
         const element = new Element(base, index, known, bound, access);
         const type = types.argument(left.type, 0);
         const id = rows.expression(this.node, type, element);
