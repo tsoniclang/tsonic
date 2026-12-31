@@ -105,7 +105,7 @@ test("native compiler dependencies", async context => {
     await nativeCommand(folder, runtime, libs);
     const { selfBuildSources } = await import("@tsonic/host/build");
     const shared = await selfBuildSources("utf8");
-    assert.equal(shared.size, 5);
+    assert.equal(shared.size, 6);
     const sources = await nativeSources();
     for (const [path, body] of shared) {
         const file = join(folder, "src", path);

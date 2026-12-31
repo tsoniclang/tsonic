@@ -64,7 +64,7 @@ export class Part<U> {
 
 export class Destructure<U> {
     readonly source: origins<U, source>;
-    readonly parts: List<Part<U>>;
+    readonly parts: origins<List<Part<U>>, parts>;
     readonly complete: Point;
 
     readonly count: BindingRef | null;
@@ -263,7 +263,7 @@ export class ArmRoute implements ImplicitlyCopyable {
 }
 
 export class Arm<U> {
-    readonly keys: List<U>;
+    readonly keys: origins<List<U>, keys>;
     readonly constants: List<ConstantId> | null;
     readonly labelPoints: List<Point> | null;
     readonly decision: Point | null;
@@ -288,7 +288,7 @@ export class Arm<U> {
 
 export class Choose<U> {
     readonly subject: origins<U, subject>;
-    readonly arms: List<Arm<U>>;
+    readonly arms: origins<List<Arm<U>>, arms>;
     readonly miss: StatementRef | null;
 
     constructor(subject: owned<U>, arms: owned<List<Arm<U>>>, miss: StatementRef | null) {

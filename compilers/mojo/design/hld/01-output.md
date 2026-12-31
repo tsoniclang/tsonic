@@ -236,7 +236,6 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
       choice.ts               one of two values
       core.ts                 failures of the compiler itself
       input.ts                the bytes of a file
-      list.ts                 a list with rows
       names.ts                numbers for texts
       unicode.ts              building a text
       utf8.ts                 a text from bytes
