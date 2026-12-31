@@ -406,3 +406,11 @@ client and the provider's shared cases with the same public surface.
 parent of a runner's clients. The selected backend, platform, common and
 tested packages share one lookup root. A source package symlink changes the
 base directory of its own imports and can select another nominal declaration.
+
+For reference library coverage, compile the JavaScript entry with its target
+contracts and the shared API and declaration reader as host roots in one
+client. Supply `javaScriptSlots()` from this build to `collect` for each
+application. Resolve the selected frontend before changing the working
+directory to the JavaScript package. Keep a single set of declaration
+identities for both the reader and the application checker. Pass the checked
+assembly’s `program` to `clientUses`.

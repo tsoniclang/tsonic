@@ -228,7 +228,13 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
 // Bounded jobs enter ordinary dispatch. Copy the read binding only for the
 // dynamic call. Transfer an owned binding at start, after the provider has
 // reserved a place for the join. Until then the adapter still owns it.
-function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: mut<string[]>): boolean {
+function capability(
+    input: Transport,
+    i: uint32,
+    caller: string,
+    inputs: mut<string[]>,
+    before: mut<string[]>,
+): boolean {
     const form = input.conversion;
     const callback = input.callback;
     if (callback === null) {
@@ -237,7 +243,7 @@ function capability(input: Transport, i: uint32, inputs: mut<string[]>, before: 
     if (form === "Fresh") {
         before.push(`var read${i} = a${i};`);
         before.push(
-            `global::System.Action<${input.native}>? body${i} = token => D${callback}(read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
+            `global::System.Action<${input.native}>? body${i} = token => D${callback}(${caller}read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
         );
         inputs.push(`new global::Tsonic.Native.ScopeBody<${input.native}>(ref body${i})`);
         return true;
@@ -264,14 +270,16 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
     }
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         const input = row.inputs[i];
-        if (capability(input, i, inputs, before)) {
+        const callback = input.callback;
+        const needed = callback !== null && symbols.executor.callback(callback);
+        const caller = needed ? "__executor, " : "";
+        if (capability(input, i, caller, inputs, before)) {
             continue;
         }
         if (input.conversion === "Fields") {
             inputs.push(i === 0 && row.access === "instance" ? `fields${i}` : `ref fields${i}`);
             continue;
         }
-        const callback = input.callback;
         if (callback !== null && !input.entry.isEmpty()) {
             const prefix = input.retained ? "" : "using ";
             const binding = input.retained ? `a${i}.Take()` : `a${i}`;
@@ -284,8 +292,6 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
             inputs.push(`new ${input.native}(cb${i}.Invoke)`);
             continue;
         }
-        const needed = callback !== null && symbols.executor.callback(callback);
-        const caller = needed ? "__executor, " : "";
         if (callback !== null && input.conversion === "Delegates") {
             before.push(`var calls${i} = new ${input.native}[Capacity.Length(a${i}.Count())];`);
             before.push(
