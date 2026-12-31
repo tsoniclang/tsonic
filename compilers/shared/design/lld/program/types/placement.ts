@@ -7,6 +7,9 @@
  *   Test the place itself and every declared field, including private loans, against all
  *   possible instances of the request. Unknown loan types, parameterized native sources
  *   and incomplete external evidence still admit every hidden placement.
+ *   In the same traversal record whether a path to the requested type passes
+ *   through the contents of UnsafeCell. Distinguish that path in the visited set.
+ *   Keep it possible for unknown storage. A read loan alone grants no mutation.
  * Excludes: Regions and loans
  */
 
