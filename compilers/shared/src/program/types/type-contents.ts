@@ -12,6 +12,10 @@ import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import {
+    kindString,
+    kindChar,
+    kindBoolean,
+    kindNominal,
     kindBlock,
     kindUnsafeCell,
     kindWord,
@@ -140,6 +144,7 @@ class Parts {
     functions: Uint32Vector;
     interfaces: Uint32Vector;
     restricted: Uint32Vector;
+    indirect: Uint32Vector;
 
     constructor(count: uint32) {
         this.rows = createList<TypeEdge>();
@@ -154,6 +159,7 @@ class Parts {
         this.functions = zeros(count);
         this.interfaces = zeros(count);
         this.restricted = zeros(count);
+        this.indirect = zeros(count);
     }
 
     add(this: mut<Parts>, type: TypeId, edge: TypeEdge): void {
@@ -226,6 +232,23 @@ class Parts {
 
     describe(this: mut<Parts>, program: Program, type: TypeId): void {
         const kind = program.types.kind(type);
+        const layout: borrow<ClassLayout | null> = program.classLayout(type);
+        const plain =
+            kind.numeric() ||
+            kind.same(kindBoolean) ||
+            kind.same(kindChar) ||
+            kind.same(kindString) ||
+            kind.same(kindAbsence) ||
+            kind.same(kindUnion) ||
+            kind.same(kindRecord) ||
+            (kind.same(kindNominal) &&
+                layout !== null &&
+                !layout.form.reference &&
+                layout.form.category === null &&
+                layout.form.external === null);
+        if (!plain) {
+            this.indirect.replace(type.position, 1);
+        }
         if (kind.same(kindCallable)) {
             this.functions.replace(type.position, 1);
             for (let i: uint32 = 0; i < program.types.parameterCount(type); i += 1) {
@@ -295,12 +318,18 @@ class Parts {
         }
     }
 
-    close(this: mut<Parts>): void {
+    close(this: mut<Parts>, circles: Circles): void {
+        for (let i: uint32 = 0; i < this.indirect.count(); i += 1) {
+            if (circles.of(i) !== null) {
+                this.indirect.replace(i, 1);
+            }
+        }
         this.named.spread(this.reads);
         this.named.spread(this.changes);
         this.owned.spread(this.functions);
         this.owned.spread(this.interfaces);
         this.owned.spread(this.restricted);
+        this.owned.spread(this.indirect);
     }
 }
 
@@ -410,9 +439,10 @@ export class TypeContents {
             }
         }
         parts.hidden(program);
-        parts.close();
+        const circles = new Circles(parts.owned);
+        parts.close(circles);
         this.duties = new Duties(program, parts);
-        this.circles = new Circles(parts.owned);
+        this.circles = move(circles);
         this.found = move(parts);
     }
 
@@ -434,6 +464,15 @@ export class TypeContents {
     }
     containsLoan(type: TypeId): boolean {
         return this.reads(type) || this.changes(type);
+    }
+    valueOnly(type: TypeId): boolean {
+        return (
+            this.found.indirect.at(type.position) === 0 &&
+            !this.containsLoan(type) &&
+            !this.directDuty(type) &&
+            !this.finish(type) &&
+            !this.hasExplicitHook(type)
+        );
     }
     functions(type: TypeId): boolean {
         return this.found.functions.at(type.position) !== 0;

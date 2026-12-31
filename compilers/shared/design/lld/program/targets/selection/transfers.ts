@@ -1,5 +1,5 @@
 /** [lld]
- * For each read supported by a lent declaration, include its original place
+ * For each read supported by a lent declaration, include every source place in its declaration chain
  * in the same demand at the operation and any extended handoff. Never choose
  * an implicit move from the lent binding itself.
  * Owns: Decide which implicit acquisitions can take an owned place at selection.

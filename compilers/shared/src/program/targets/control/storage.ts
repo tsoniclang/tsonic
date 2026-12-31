@@ -49,7 +49,7 @@ import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
 import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
-import { kindString } from "../../../types/domains/domains.js";
+import { kindString, kindRecord, kindUnion, kindNominal } from "../../../types/domains/domains.js";
 import {
     constantSlot,
     SlotUse,
@@ -914,14 +914,24 @@ export function separated(code: Verified, points: PointUses, ref: ExpressionRef)
     return null;
 }
 
-export function initialSource(program: Program, code: Verified, makers: Fillers, slot: SlotId): PlaceId | null {
+export function initialSource(
+    program: Program,
+    selected: Facts,
+    code: Verified,
+    makers: Fillers,
+    slot: SlotId,
+): PlaceId | null {
     const local = code.body.slot(slot);
     const role = local.role;
+    if (!is<SlotUse>(role) || !role.same(constantSlot) || !local.content.owned()) {
+        return null;
+    }
+    const kind = program.types.kind(local.type);
     if (
-        !is<SlotUse>(role) ||
-        !role.same(constantSlot) ||
-        !local.content.owned() ||
-        !program.types.kind(local.type).same(kindString)
+        !kind.same(kindString) &&
+        (!(kind.same(kindRecord) || kind.same(kindUnion) || kind.same(kindNominal)) ||
+            !selected.contents.valueOnly(local.type) ||
+            selected.hasDuty(local.type))
     ) {
         return null;
     }

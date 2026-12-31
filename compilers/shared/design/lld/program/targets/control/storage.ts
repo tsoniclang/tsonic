@@ -202,11 +202,17 @@ export function producedBacking(
 }
 
 /** [lld]
- * Resolve an owned constant's implicit copy to an identical text place.
+ * Resolve an owned constant's implicit copy to an identical text or value aggregate place.
  * Require a named local or input, with one initial target step only for a
  * loan. Permit only ordinary fields of value types after that. The owner
  * must outlive the local. Homes checks changes, uses and the lifetime.
  */
-export function initialSource(program: Program, code: Verified, makers: Fillers, slot: SlotId): PlaceId | null {
+export function initialSource(
+    program: Program,
+    selected: Facts,
+    code: Verified,
+    makers: Fillers,
+    slot: SlotId,
+): PlaceId | null {
     design();
 }

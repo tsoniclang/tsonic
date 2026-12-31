@@ -1,9 +1,10 @@
 /** [lld]
- * For a local with one implicit text copy from an input or a named local, follow the
+ * For a local with one implicit text or value aggregate copy from an input or a named local, follow the
  * verified demand through temporary reads. Retain the source only for
  * ordinary fields of value types and observing consumers, including text
  * joins. Check the actual input against all result origins. A synchronous
- * read can copy its scalar without retaining the caller's address. Keep
+ * read can copy its value without retaining the caller's address.
+ * An independent scalar projected from a value has its own life. Keep
  * the stronger input proof separate. Exclude transferred roots, shared
  * indirection, short-lived producers and undocumented lifetime extensions.
  * Publish permission at the declaration only. This is not an input fact.

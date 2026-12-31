@@ -461,6 +461,49 @@ export function declarationReads(compile, client) {
         assert.deepEqual(subjects(select("field"), "Projection"), [whole, whole]);
     });
 
+    test("value-only records and union arms can keep a single read of the original", () => {
+        const api = client();
+        const select = compile(`
+            class Tag implements Copy { text: string; constructor(t: string) { this.text = t; } }
+            class Box { tag: Tag; constructor(t: string) { this.tag = new Tag(t); } }
+            @reference class Ref {}
+            class Pair implements Copy { ref: Ref; constructor(ref: Ref) { this.ref = ref; } }
+            function matches(t: Tag): boolean { return t.text === "name"; }
+            export function field(input: Box): boolean {
+                const saved = input.tag;
+                return matches(saved);
+            }
+            export function chain(input: Box): boolean {
+                const saved = input.tag;
+                const next = saved;
+                return matches(next);
+            }
+            export function option(input: Tag | null): boolean {
+                const saved = input;
+                return saved === null;
+            }
+            export function indirect(input: Pair, r: Ref): boolean {
+                const saved = input;
+                return saved.ref === r;
+            }
+            export function returned(input: Box): Tag {
+                const saved = input.tag;
+                return saved;
+            }
+        `);
+        for (const name of ["field", "chain", "option", "indirect", "returned"]) {
+            const body = select(name);
+            for (const row of body.named("declare")) {
+                const binding = api.bindingAt(body.sample, row.value.binding);
+                const loan = ["field", "chain", "option"].includes(name);
+                assert.equal(binding.lendInitial, loan, name + " " + binding.name);
+                if (loan) {
+                    assert.equal(api.variantAccess(row.value.initial.access), "CopyValue", name);
+                }
+            }
+        }
+    });
+
     test("a local loan keeps the original place through its last observation", () => {
         const api = client();
         const select = compile(`

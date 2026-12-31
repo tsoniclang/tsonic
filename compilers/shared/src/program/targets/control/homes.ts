@@ -493,7 +493,7 @@ function detached(program: Program, code: Verified, source: SlotId, input: SlotI
     return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
 }
 
-function textRead(program: Program, selected: Facts, number: uint32, use: Use): boolean {
+function observesValue(program: Program, selected: Facts, number: uint32, use: Use): boolean {
     const site = use.site;
     if (!is<Id<OperationRow>>(site) || !use.action.same(useTake) || use.until.count !== 0) {
         return false;
@@ -527,7 +527,7 @@ class StorageFacts {
             state.written = selected.loans.changed(node) || selected.loans.replaced(node);
             state.stable = points.valid && !state.written;
             if (state.stable) {
-                state.initialLoan = initialSource(program, code, makers, slot);
+                state.initialLoan = initialSource(program, selected, code, makers, slot);
             }
             appendRow(states, move(state));
         }
@@ -583,7 +583,8 @@ class StorageFacts {
                     }
                     if (
                         state.initialLoan !== null &&
-                        !textRead(program, selected, number, use) &&
+                        !observesValue(program, selected, number, use) &&
+                        !(source !== null && detached(program, code, source, slot)) &&
                         !observation(program, selected, number, makers, use)
                     ) {
                         state.initialLoan = null;

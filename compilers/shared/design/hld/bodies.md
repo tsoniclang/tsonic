@@ -85,12 +85,16 @@ declaration, independently of how the function received its inputs. It does
 not permit a move or change any later access. The writer may always keep
 the selected copy.
 
-Shared proves this for a constant text binding initialized from an input,
+Shared proves this for constant text and implicitly copied value aggregates
+with no stored loan, indirection or release. Check all fields and union arms,
+including those hidden behind another value. Take the source from an input,
 receiver or named local, directly or through ordinary fields of a value.
 The source must remain available and unchanged throughout the loan.
 Include the source place in the demands of the new binding on every exit.
-A text join and an immediate synchronous read that cannot carry the
-argument out observe the text. A copy made by the callee is independent. An owned delivery, an explicit copy at
+A text join and a synchronous read that cannot carry the
+argument out are observations. A copy made by the callee is independent.
+A separate scalar copied from the aggregate no longer needs the aggregate.
+Follow dependent declarations back to their original source. An owned delivery, an explicit copy at
 initialization, access by identity, a change, capture, escape, suspension,
 a required move or an uncertain source prevents the loan. Choose transfers
 only after this proof. No final read may transfer a borrowed local. No reference

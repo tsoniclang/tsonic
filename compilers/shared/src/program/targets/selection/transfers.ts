@@ -283,13 +283,16 @@ class Requirements {
                 if (lent !== null) {
                     const needed = points.supporting(new Id<Use>(i));
                     for (let j: uint32 = 0; j < needed.count(); j += 1) {
-                        const source = lent.at(needed.at(j).position);
-                        if (source !== 0) {
+                        // A declaration may itself read an earlier lent value.
+                        let source = lent.at(needed.at(j).position);
+                        while (source !== 0) {
                             const place = new Id<Place>(source - 1);
                             this.place(code, place, node);
                             for (let k: uint32 = 0; k < use.until.count; k += 1) {
                                 this.place(code, place, graph.starts + code.at(use.until, k).position);
                             }
+                            const root = code.body.place(place).root;
+                            source = is<Id<Slot>>(root) ? lent.at(root.position) : 0;
                         }
                     }
                 }
