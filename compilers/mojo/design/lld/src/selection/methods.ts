@@ -1,3 +1,4 @@
+/** [lld] A method sharing its own independent arguments outside the owner has a module definition. Use the same selected receiver as the first formal. No receiver is duplicated. */
 /** [lld] A loan carrier inside a field depends on the origin of Self, just like a nested owner with origin parameters. A shared abstract mutable origin also merges independent mutable fields. Retain their closed receiver and signature at module scope. A single direct pointer and independent shared pointers still admit a method. */
 import type { Families } from "../layout/definitions.js";
 /** [lld] Place a method on a generic owner only if it has one body for the whole owner group. Keep a narrower specialization as a function with its receiver input. */

@@ -359,8 +359,9 @@ export function prepareCall(
                     argumentsList.append(declaredType(frame.link, open, actual));
                 }
             }
+            const offset: uint32 = owner === null ? 0 : frame.link.program.types.argumentCount(owner);
             for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
-                if (frame.link.names.families.variable(null, target, i) === null) {
+                if (frame.link.names.families.variable(owner, target, offset + i) === null) {
                     continue;
                 }
                 const open = source === null ? null : frame.link.program.types.argument(source.actuals, i);

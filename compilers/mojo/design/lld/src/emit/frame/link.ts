@@ -1,3 +1,4 @@
+/** [lld] For a free generic method allocate the varying owner variables followed by the varying method variables. Count original owner positions before projecting the method variables. */
 /** [lld] Allocate parameters in original declaration order for exactly the positions varying in this family. Keep the positions of a free method independent of its owner layout. */
 import type { owned } from "@platform/core";
 /** [lld] An item or plain type name delivered for storage moves into its destination without a borrowed whole-union conversion. */

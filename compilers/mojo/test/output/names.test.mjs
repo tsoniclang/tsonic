@@ -187,3 +187,38 @@ test("nested generic names preserve each parameter through optional fields, call
     assert.match(code, /var values: List\[Optional\[Id\[/);
     assert.equal(runOutput(files, "nested-nominal"), "");
 });
+
+test("an independent method keeps its type parameter distinct from its owner's first parameter", () => {
+    const source = `
+        import { Copy } from "lang:capabilities";
+        class Key<T> implements Copy {
+            readonly n: uint32;
+            constructor(n: uint32) { this.n = n; }
+        }
+        class Pair<K,V> {
+            left: Key<K>;
+            right: Key<V>;
+            constructor(left: Key<K>, right: Key<V>) { this.left = left; this.right = right; }
+        }
+        class Start<K> {
+            key: Key<K>;
+            constructor(key: Key<K>) { this.key = key; }
+            pair<V>(right: Key<V>): Pair<K,V> { return new Pair<K,V>(this.key, right); }
+        }
+        export function main(): void {
+            const a = new Key<int32>(7);
+            const b = new Key<boolean>(13);
+            const x = new Start<int32>(a);
+            const y = new Start<boolean>(b);
+            if (x.pair(a).right.n !== 7 || x.pair(b).right.n !== 13 ||
+                y.pair(a).left.n !== 13 || y.pair(b).right.n !== 13) throw new Error("parameters");
+        }
+    `;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(file => file.text).join("\n");
+    assert.match(
+        code,
+        /def pair\[Element: .*Element2: .*\].*Start\[Element\].*Key\[Element2\].*Pair\[Element, Element2\]/,
+    );
+    assert.equal(runOutput(files, "method-parameters"), "");
+});

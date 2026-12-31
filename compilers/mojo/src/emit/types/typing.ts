@@ -190,13 +190,18 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
     if (is<Variable>(shape)) {
         const owner = link.genericOwner;
         const routine = link.genericRoutine;
-        let belongs = routine !== null;
+        let position = shape.position;
         if (owner !== null) {
             const subject = link.program.types.at(owner).shape;
-            belongs = is<ClassType>(subject) && subject.declaration.same(shape.declaration);
+            if (!is<ClassType>(subject) || !subject.declaration.same(shape.declaration)) {
+                if (routine === null) {
+                    return valueType(link, type);
+                }
+                position += link.program.types.argumentCount(owner);
+            }
         }
-        const index = link.names.families.variable(owner, routine, shape.position);
-        if (!shape.asked && belongs && index !== null) {
+        const index = link.names.families.variable(owner, routine, position);
+        if (!shape.asked && index !== null) {
             const binding = link.tree.bindings.item(scope, index);
             return link.plain(new VariableName(binding, owner !== null && routine === null));
         }

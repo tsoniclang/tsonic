@@ -144,7 +144,8 @@ export class Methods {
                 !program.kernels.deviceOnly(i) &&
                 layout.selected.facts.kernels.hostInstance(i) === null;
             const type = eligible ? subject(program, layout, id, structs) : null;
-            if (type === null || !families.member(id, type)) {
+            const independent = program.instance(id).application.actuals.count !== 0 && families.routine(id);
+            if (type === null || independent || !families.member(id, type)) {
                 appendRow<string | null>(this.names, null);
                 continue;
             }

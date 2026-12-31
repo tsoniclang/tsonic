@@ -128,8 +128,14 @@ function routineKey(
     const body = layout.selected.body(id.position, new Host());
     const owner = body.definition.owner;
     const count = rowCount(body.definition.actuals);
-    if (owner === null ? count === 0 : count !== 0) {
+    if (owner === null && count === 0) {
         return 0;
+    }
+    if (owner !== null && count !== 0) {
+        const receiver = body.signature.receiver;
+        if (is<ConstructorBody>(body.form) || (receiver !== null && body.binding(receiver).storage.partial)) {
+            return 0;
+        }
     }
     if (!nativePath(program, layout, source.result(id), body.signature.result.type)) {
         return 0;
@@ -246,11 +252,11 @@ function varyingRoutines(program: Program, groups: Representatives): PairIndex {
                     result.insert(first.position, j, 1);
                 }
             }
-        } else {
-            for (let j: uint32 = 0; j < current.actuals.count; j += 1) {
-                if (!program.at(current.actuals, j).same(program.at(other.actuals, j))) {
-                    result.insert(first.position, j, 1);
-                }
+        }
+        const offset: uint32 = owner === null ? 0 : program.types.argumentCount(owner);
+        for (let j: uint32 = 0; j < current.actuals.count; j += 1) {
+            if (!program.at(current.actuals, j).same(program.at(other.actuals, j))) {
+                result.insert(first.position, offset + j, 1);
             }
         }
     }
