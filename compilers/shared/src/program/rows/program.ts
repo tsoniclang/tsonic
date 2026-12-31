@@ -132,6 +132,8 @@ export class ProgramRows {
     private importAliases: PairIndex;
     private spellings: List<LocalSpelling>;
     private names: List<string>;
+    private parameterNames: List<string>;
+    private parameterPositions: PairIndex;
     private declarations: List<Origin | null>;
 
     constructor() {
@@ -176,6 +178,8 @@ export class ProgramRows {
         this.importAliases = new PairIndex();
         this.spellings = createList<LocalSpelling>();
         this.names = createList<string>();
+        this.parameterNames = createList<string>();
+        this.parameterPositions = new PairIndex();
         this.declarations = createList<Origin | null>();
     }
 
@@ -321,6 +325,17 @@ export class ProgramRows {
             ? this.importOrigins.lookup(from.position, declaration.node.position)
             : this.importAliases.lookup(from.position, declaration.position);
         return position === null ? null : rowAt(this.spellings, position);
+    }
+
+    addParameter(this: mut<ProgramRows>, type: TypeId, name: string): void {
+        if (this.parameterPositions.insert(type.position, 0, rowCount(this.parameterNames)) === null) {
+            appendRow(this.parameterNames, name);
+        }
+    }
+
+    parameterName(type: TypeId): string | null {
+        const index = this.parameterPositions.lookup(type.position, 0);
+        return index === null ? null : rowAt(this.parameterNames, index);
     }
 
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {

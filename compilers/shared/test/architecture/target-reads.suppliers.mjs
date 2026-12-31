@@ -2,6 +2,27 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function supplierReads(check) {
+    test("writers can split a definition without using a private loan bit", () => {
+        const main = `
+            import type { Representatives } from "@program/targets/definitions";
+            import type { Storage, Result } from "@program/targets/control/bodies";
+            declare const groups: Representatives;
+            declare const s: Storage;
+            declare const r: Result;
+        `;
+        check(main + "groups.storedLoan(s); groups.interfaceLoan(r);");
+        for (const expr of [
+            "s.storedLoan",
+            "s.interfaceLoan",
+            "s.loanNode",
+            "r.storedLoan",
+            "r.interfaceLoan",
+            "r.loanNode",
+        ]) {
+            assert.throws(() => check(main + expr + ";"), /unlisted member (Storage|Result)\./);
+        }
+    });
+
     test("a writer can ask for whole field suppliers without walking the loan graph", () => {
         const reader = `
         import type { Id } from "@base/identity/id";

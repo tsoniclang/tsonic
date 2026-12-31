@@ -1,3 +1,4 @@
+import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
@@ -5,11 +6,11 @@ import type { TemplateTypes, Body } from "../../core/bodies/body.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Demand } from "../rows/demand.js";
 import type { InstanceKey } from "../../core/storage/key.js";
-import { is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
-import { rowAt, rowCount, type List } from "../../platform/list.js";
+import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindAbsence, kindUnion, kindList, kindNominal, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRow, UnionUse } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import type { Selection } from "./control/select.js";
 
@@ -178,4 +179,160 @@ export function unions(program: Program, selected: Selection): Uint32Vector {
         }
     }
     return images.origins();
+}
+
+export class UnionParameter implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly name: string | null;
+
+    constructor(type: TypeId, name: string | null) {
+        this.type = type;
+        this.name = name;
+    }
+}
+
+// Match only positions that the union comparison can relate. This is
+// structural projection, with no solving of conditional or computed types.
+function argumentsOf(types: Types, pattern: TypeId, image: TypeId, bindings: mut<PairIndex>): boolean {
+    if (!types.open(pattern)) {
+        return pattern.same(image);
+    }
+    const kind = types.kind(pattern);
+    if (kind.same(kindVariable)) {
+        const prior = bindings.insert(pattern.position, 0, image.position);
+        return prior === null || prior === image.position;
+    }
+    if (!kind.same(types.kind(image))) {
+        return false;
+    }
+    if (kind.same(kindUnion)) {
+        const count = types.memberCount(pattern);
+        if (count !== types.memberCount(image)) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const member = types.member(pattern, i);
+            const target = arm(types, image, member);
+            if (target === null) {
+                return false;
+            }
+            const back = arm(types, pattern, target);
+            if (back === null || !back.same(member) || !argumentsOf(types, member, target, bindings)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    if (kind.same(kindNominal)) {
+        if (!types.nominalOwner(pattern).same(types.nominalOwner(image))) {
+            return false;
+        }
+    } else if (!kind.same(kindList)) {
+        return false;
+    }
+    if (types.argumentCount(pattern) !== types.argumentCount(image)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < types.argumentCount(pattern); i += 1) {
+        if (!argumentsOf(types, types.argument(pattern, i), types.argument(image, i), bindings)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function declared(types: Types, source: TypeId): UnionUse | null {
+    const use = types.unionAliases.application(source);
+    if (use === null) {
+        return null;
+    }
+    let bindings = new PairIndex();
+    if (!argumentsOf(types, use.template, source, bindings) || bindings.count() !== use.actuals.count) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < use.actuals.count; i += 1) {
+        const variable = types.parameterAt(use.declaration, i);
+        const value = variable === null ? null : bindings.lookup(variable.position, 0);
+        if (value === null || value !== types.argument(use.actuals, i).position) {
+            return null;
+        }
+    }
+    return use;
+}
+
+// The order in which a variable occurs in arms is independent of the
+// order in which its owner declared it.
+function variables(types: Types, source: TypeId): IdList<TypeRow> {
+    let positions = new IdList<TypeRow>();
+    let bindings = new PairIndex();
+    if (!argumentsOf(types, source, source, bindings)) {
+        return move(positions);
+    }
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const type = new Id<TypeRow>(bindings.leftAt(i));
+        const current = types.variable(type);
+        let index = positions.count();
+        positions.append(type);
+        while (index !== 0) {
+            const before = positions.at(index - 1);
+            const other = types.variable(before);
+            if (
+                other.declaration.same(current.declaration)
+                    ? other.position < current.position
+                    : other.declaration.position < current.declaration.position
+            ) {
+                break;
+            }
+            positions.replace(index, before);
+            index -= 1;
+        }
+        positions.replace(index, type);
+    }
+    return move(positions);
+}
+
+export class SharedUnion {
+    readonly source: TypeId;
+    readonly name: string | null;
+    readonly parameters: List<UnionParameter>;
+    private readonly types: borrow<Types, program>;
+    private readonly pattern: TypeId;
+
+    constructor(program: Program, source: TypeId) {
+        this.types = program.types;
+        this.source = source;
+        let parameters = createList<UnionParameter>();
+        const usage = declared(program.types, source);
+        if (usage !== null) {
+            this.name = program.name(usage.declaration);
+            this.pattern = usage.template;
+            for (let i: uint32 = 0; i < usage.actuals.count; i += 1) {
+                const type = program.types.parameterAt(usage.declaration, i);
+                if (type !== null) {
+                    appendRow(parameters, new UnionParameter(type, program.rows.parameterName(type)));
+                }
+            }
+        } else {
+            this.name = null;
+            this.pattern = source;
+            const used = variables(program.types, source);
+            for (let i: uint32 = 0; i < used.count(); i += 1) {
+                const type = used.at(i);
+                appendRow(parameters, new UnionParameter(type, program.rows.parameterName(type)));
+            }
+        }
+        this.parameters = move(parameters);
+    }
+
+    argument(image: TypeId, position: uint32): TypeId | null {
+        if (position >= rowCount(this.parameters)) {
+            return null;
+        }
+        let bindings = new PairIndex();
+        if (!argumentsOf(this.types, this.pattern, image, bindings)) {
+            return null;
+        }
+        const actual = bindings.lookup(rowAt(this.parameters, position).type.position, 0);
+        return actual === null ? null : new Id<TypeRow>(actual);
+    }
 }

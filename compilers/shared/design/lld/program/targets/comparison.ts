@@ -14,6 +14,13 @@
  * each substitution. Retain nominal and union layout groups at every depth.
  * A type argument having a release obligation is not an action. Compare the
  * selected cleanup and keep explicit finishing protocols separate.
+ * In joined mode omit stored and borrowed-interface requirements from
+ * equality. Join them once per solved partition in familyLoans. In exact
+ * mode require both requirements to agree on corresponding bindings,
+ * results and selected requirement signatures including the receiver.
+ * A different loan convention on a witness splits its generic callers.
+ * Keep every capture,
+ * suspension, backing and escape comparison exact.
  * The read-only input proof grants a shortcut at a direct call of that
  * selected instance only. It does not change the written callee. Compare
  * every selected handoff, including a changed operand save, independently.
@@ -33,6 +40,7 @@
  * resumption frames concrete when their original obligations cannot be reconstructed.
  * A changed operand save or a different exit is enough to retain a concrete copy.
  */
+import type { borrow } from "../../platform/core.js";
 import { design } from "../../design.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Program } from "../rows/program.js";
@@ -40,14 +48,23 @@ import type { Selection } from "./control/select.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
+/** [lld]
+ * Fix the selected program, source correspondence and loan policy once.
+ * A refinement may only change the two partitions compared under this scope.
+ */
+export class DefinitionScope {
+    readonly program: borrow<Program, program>;
+    readonly selected: borrow<Selection, selected>;
+    readonly sources: Uint32Vector;
+    readonly joinLoans: boolean;
+
+    constructor(program: Program, selected: Selection, joinLoans: boolean) {
+        design();
+    }
+}
+
 export class Comparison {
-    constructor(
-        program: Program,
-        selected: Selection,
-        layouts: Uint32Vector,
-        routines: Uint32Vector,
-        unions: Uint32Vector,
-    ) {
+    constructor(scope: DefinitionScope, layouts: Uint32Vector, routines: Uint32Vector) {
         design();
     }
     layout(first: TypeId, second: TypeId): boolean {

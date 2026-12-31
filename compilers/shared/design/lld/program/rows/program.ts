@@ -193,6 +193,13 @@ export class ProgramRows {
         design();
     }
 
+    /** [lld] Keep parameter spellings by their declared type variable, independently of concrete arguments. */
+    addParameter(this: mut<ProgramRows>, type: TypeId, name: string): void {
+        design();
+    }
+    parameterName(type: TypeId): string | null {
+        design();
+    }
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
         design();
     }
