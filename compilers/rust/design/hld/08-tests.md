@@ -357,7 +357,7 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 | `same(a.x, a.y)` and a change of two fields | direct references for the granted arguments, including closed instances, preserve a retained sibling |
 | a wait, union arm or checked subscript in an update | preserve the backing, saved selection, close path and exact error on failure |
 | `f<K>` after narrowing `T \| K \| null` | the closed payload compiles, the input is read once, and the previous internal error cannot recur |
-| `Choice` and `Choice_Loan` in one export | build the generated library and an external caller using the manifest names |
+| `Choice` and `ChoiceLoan` in one export | build the generated library and an external caller using the manifest names |
 | `if(c)take(move(x))` and `try{return x}finally{fail()}` | unchanged route on skipped work, guard read before clear, exactly one end on both transfer and loss |
 | `const [x,,z,...tail]=move(xs)` | instrument committed fields, missing positions, holes, tail, reverse disposal and allocation counts at lengths 0, 1, 2, 3 and 5 |
 | `try{x=fresh()}catch(e){read(x)}` | old value on input error, replacement on old-end error, no second drop |

@@ -141,6 +141,8 @@ class Active implements ImplicitlyCopyable {
 }
 
 class Group {
+    private readonly bound: NodeId;
+    private readonly renamed: boolean;
     private edges: List<Edge>;
     private state: Waiting | Active | Failed | Resolved;
     answer: Targets;
@@ -151,7 +153,9 @@ class Group {
     // The last one that gives another declaration.
     private other: NodeId | null;
 
-    constructor(syntax: Syntax, answer: Targets) {
+    constructor(syntax: Syntax, answer: Targets, request: Asked) {
+        this.bound = request.bound;
+        this.renamed = !request.bound.same(request.requested);
         this.edges = createList<Edge>();
         this.state = new Waiting();
         this.answer = answer;
@@ -198,8 +202,12 @@ class Group {
         this.state = new Active(0, null);
     }
 
+    imported(): ImportedName {
+        return new ImportedName(this.bound, this.renamed, this.answer);
+    }
+
     first(): NodeId {
-        return rowAt(this.edges, 0).asked.bound;
+        return this.bound;
     }
 
     // The top group advances after each answered edge and finishes only at the end.
@@ -362,6 +370,18 @@ export class MissingMember implements ImplicitlyCopyable {
     }
 }
 
+export class ImportedName implements ImplicitlyCopyable {
+    readonly local: NodeId;
+    readonly renamed: boolean;
+    readonly targets: Targets;
+
+    constructor(local: NodeId, renamed: boolean, targets: Targets) {
+        this.local = local;
+        this.renamed = renamed;
+        this.targets = targets;
+    }
+}
+
 export class Links {
     private imports: PairIndex;
     private exports: PairIndex;
@@ -484,7 +504,7 @@ export class Links {
                 }
                 const edge = new Edge(syntax, Asked.link(syntax, node, typed), source, remote);
                 const name = nameId(syntax, edge.asked.bound);
-                this.add(edge, name, exporting, new Group(syntax, heads.direct(syntax, name, exporting)));
+                this.add(edge, name, exporting, new Group(syntax, heads.direct(syntax, name, exporting), edge.asked));
             }
         }
         // Each list with a path consumes one path, even if none of its names is needed.
@@ -500,7 +520,7 @@ export class Links {
             const site = new Id<Node>(file.start + row.site);
             const asked = new Asked(site, site, file.parsed.rows.words.key(row.word), null, row.typeOnly);
             const edge = new Edge(syntax, asked, new Id<SyntaxFile>(row.source), true);
-            this.add(edge, name, true, new Group(syntax, new Targets(null, null)));
+            this.add(edge, name, true, new Group(syntax, new Targets(null, null), asked));
         }
     }
 
@@ -768,6 +788,13 @@ export class Links {
     type(heads: Heads, name: NameId): TypeTarget | null {
         const position = this.group(name, false);
         return position === null ? heads.namedType(name) : rowAt(this.groups, position).answer.type;
+    }
+
+    importCount(): uint32 {
+        return this.imports.count();
+    }
+    importAt(position: uint32): ImportedName {
+        return rowAt(this.groups, this.imports.valueAt(position)).imported();
     }
 
     importedValue(name: NameId): ValueBinding | null {

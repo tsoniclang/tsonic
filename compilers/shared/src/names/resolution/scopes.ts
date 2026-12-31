@@ -28,7 +28,7 @@ import { type Declaration, type DeclarationId, exported, nameId, spelling } from
 import { hasParts } from "../declarations/destructuring.js";
 import { astName, stateLanguage } from "../declarations/language.js";
 import { parameters, takesRest, typeParameterCount } from "../bindings/inputs.js";
-import { Links, MissingMember } from "../modules/links.js";
+import { type ImportedName, Links, MissingMember } from "../modules/links.js";
 import { Declarations, type OperatorGroup } from "../bindings/members.js";
 import { Resolution } from "../modules/resolution.js";
 import { Associations } from "./class-constants.js";
@@ -234,6 +234,13 @@ export class Bindings {
     publishedName(id: DeclarationId): string {
         const placed = this.tree.items.placed(this.definition(id).position);
         return placed === null ? spelling(this.tree, this.nameNode(id)) : this.tree.items.at(placed).name;
+    }
+
+    importCount(): uint32 {
+        return this.symbols.importCount();
+    }
+    importAt(position: uint32): ImportedName {
+        return this.symbols.importAt(position);
     }
 
     importedValue(site: NodeId): ValueBinding | null {
