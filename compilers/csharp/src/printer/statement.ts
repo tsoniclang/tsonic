@@ -2,9 +2,9 @@ import { initializer } from "./numbers.js";
 import type { Expression } from "../tree/expression.js";
 import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
-import { Reference, Literal, FieldAccess, Binary, Child, type Operand } from "../tree/expression.js";
+import { Reference, Literal, FieldAccess, Binary, Child, Invoke, type Operand } from "../tree/expression.js";
 import { typeName } from "./types.js";
-import { referenceCode, childCode, directCode, declarationCode, initialAddress } from "./code.js";
+import { referenceCode, childCode, directCode, declarationCode, initialAddress, invocation } from "./code.js";
 import {
     Declare,
     Evaluate,
@@ -40,23 +40,28 @@ export function extent(symbols: Symbols, slot: uint32): string {
     return symbols.slots[slot] + (home !== null && home === "list" ? ".Count" : ".Length");
 }
 
-export function statement(symbols: Symbols, row: Routine, value: Statement): string {
+function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: string, indent: string | null): string {
+    const item: borrow<Expression> = row.expressions[index];
+    return is<Invoke>(item) ? invocation(symbols, row, item, lead, indent) : directCode(symbols, row, index);
+}
+
+export function statement(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
     if (is<Declare | Evaluate | Assign>(value)) {
-        return component(symbols, row, value) + ";";
+        return component(symbols, row, value, indent) + ";";
     }
     if (is<If>(value)) {
-        return `if (${directCode(symbols, row, value.condition)})`;
+        return `if (${lineValue(symbols, row, value.condition, "if (", indent)})`;
     }
     if (is<While>(value)) {
-        return value.after ? "do" : `while (${directCode(symbols, row, value.condition)})`;
+        return value.after ? "do" : `while (${lineValue(symbols, row, value.condition, "while (", indent)})`;
     }
     if (is<For>(value)) {
         const initial = value.initial;
         const condition = value.condition;
         const advance = value.advance;
-        const first = initial === null ? "" : component(symbols, row, row.statements[initial]);
+        const first = initial === null ? "" : component(symbols, row, row.statements[initial], null);
         const test = condition === null ? "" : directCode(symbols, row, condition);
-        const step = advance === null ? "" : component(symbols, row, row.statements[advance]);
+        const step = advance === null ? "" : component(symbols, row, row.statements[advance], null);
         return `for (${first}; ${test}; ${step})`;
     }
     if (is<ForEach>(value)) {
@@ -81,7 +86,8 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
             }
             return is<ReadyTask | AsyncTask>(row.execution) ? "return default;" : "return;";
         }
-        return (value.byRef ? "return ref " : "return ") + directCode(symbols, row, index) + ";";
+        const lead = value.byRef ? "return ref " : "return ";
+        return lead + lineValue(symbols, row, index, lead, indent) + ";";
     }
     if (is<Raise>(value)) {
         const failure = value.failure;
@@ -172,7 +178,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     return collect(symbols, call, value.collect);
 }
 
-function component(symbols: Symbols, row: Routine, value: Statement): string {
+function component(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
     if (is<Declare>(value)) {
         const variable = row.variables[value.variable];
         const type = symbols.spelling(typeName(variable.type));
@@ -216,22 +222,27 @@ function component(symbols: Symbols, row: Routine, value: Statement): string {
             return `${prefix}${type} ${name}`;
         }
         const item: borrow<Expression> = row.expressions[initial];
-        const source = !byref.isEmpty()
-            ? directCode(symbols, row, initial)
-            : is<Literal>(item)
-              ? initializer(item, symbols, type)
-              : declarationCode(symbols, row, initial, type);
         const bind = byref.isEmpty() ? "" : "ref ";
-        return `${prefix}${type} ${name} = ${bind}${source}`;
+        const lead = `${prefix}${type} ${name} = ${bind}`;
+        const source =
+            !byref.isEmpty() || is<Invoke>(item)
+                ? lineValue(symbols, row, initial, lead, indent)
+                : is<Literal>(item)
+                  ? initializer(item, symbols, type)
+                  : declarationCode(symbols, row, initial, type);
+        return lead + source;
     }
     if (is<Evaluate>(value)) {
-        const text = childCode(symbols, row, value.value);
         const node: borrow<Expression> = row.expressions[value.value];
+        const text = is<Invoke>(node)
+            ? invocation(symbols, row, node, "", indent)
+            : childCode(symbols, row, value.value);
         return (is<Reference | Literal>(node) ? "_ = " : "") + text;
     }
     if (is<Assign>(value)) {
         const left = childCode(symbols, row, value.target);
-        const right = directCode(symbols, row, value.value);
+        const lead = `${left} ${value.operator} `;
+        const right = lineValue(symbols, row, value.value, lead, indent);
         const target: borrow<Expression> = row.expressions[value.target];
         const type = row.expressionTypes[value.target];
         if (type.cell && type.address && is<FieldAccess>(target)) {
@@ -243,7 +254,7 @@ function component(symbols: Symbols, row: Routine, value: Statement): string {
                 return change;
             }
         }
-        return `${left} ${value.operator} ${right}`;
+        return lead + right;
     }
     throw new Error("Invalid C# statement component");
 }

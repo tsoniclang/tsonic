@@ -18,6 +18,12 @@ export function extent(symbols: Symbols, slot: uint32): string {
 /** [lld] Omit an integer literal conversion only for an identical typed destination accepting the constant implicitly. Leave a selected conversion on an argument or arithmetic operand. */
 /** [lld] Compose for headers from the same native declarations and stores used in blocks. An identity-preserving scalar update of an unprojected local may use a compound operator or unit advance. Spell the native iteration type for ordinary scalar foreach items. Preserve inferred representation or ref readonly where required. */
 /** [lld] Return the assembled receiver on a successful bare return in a static constructor factory. */
-export function statement(symbols: Symbols, row: Routine, value: Statement): string {
+/** [lld] Pass the statement indentation and its actual lead to a call at the expression root. Use null indentation for a candidate compact block or a clause in a for header. */
+export function statement(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
+    design();
+}
+
+/** [lld] Keep the original direct expression for a noncall. Format a root call with its enclosing prefix and one closing delimiter. */
+function lineValue(symbols: Symbols, row: Routine, index: uint32, lead: string, indent: string | null): string {
     design();
 }

@@ -34,7 +34,7 @@ import {
     Continue,
     Goto,
 } from "../tree/statement.js";
-import { childCode } from "./code.js";
+import { childCode, parameterList } from "./code.js";
 import { statement } from "./statement.js";
 import { Direct, GatedBody, IteratorBody, type Execution } from "../tree/routine.js";
 import type { Routine, Block, Variable } from "../tree/routine.js";
@@ -303,7 +303,7 @@ function render(
             symbols.enter(nested);
             current = nested.method;
             leading(lines, nested.notes, prefix, false);
-            lines.push(prefix + localHeader(symbols, nested));
+            lines.push(localHeader(symbols, nested, prefix));
             braces(stack, nested, prefix, 0);
             continue;
         }
@@ -330,7 +330,7 @@ function render(
             if (!map.root.isEmpty() && mapped(row, value)) {
                 map.place(lines, row.sites[id]);
             }
-            lines.push(prefix + statement(symbols, row, value));
+            lines.push(prefix + statement(symbols, row, value, prefix));
         }
         if (is<If>(value)) {
             const other = value.no;
@@ -465,7 +465,7 @@ function cases(stack: mut<Piece[]>, symbols: Symbols, row: Routine, prefix: stri
     stack.push(new Piece(prefix, "{", null));
 }
 
-function localHeader(symbols: Symbols, row: Routine): string {
+function localHeader(symbols: Symbols, row: Routine, indent: string): string {
     let args: string[] = [];
     for (const index of row.inputs) {
         const slot = row.variables[index];
@@ -473,7 +473,8 @@ function localHeader(symbols: Symbols, row: Routine): string {
         args.push(`${slot.scoped ? "scoped " : ""}${slot.mode}${name} ${slot.name}`);
     }
     const result = symbols.spelling(typeName(row.result));
-    return `${result} ${row.authored}(${args.join(", ")})`;
+    const head = `${indent}${result} ${row.authored}`;
+    return head + parameterList(head, args, "", indent);
 }
 
 function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | null {
@@ -497,7 +498,7 @@ function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | nu
             return null;
         }
     }
-    const text = statement(symbols, row, first);
+    const text = statement(symbols, row, first, null);
     return nodes.len() === 1 ? "{ " + text + " }" : "{ " + text + " throw; }";
 }
 

@@ -88,10 +88,10 @@ export function main(): void {
     assert.match(code, /Rows<T, TItems> Empty<T, TItems>\(\)/);
     assert.match(code, /return new Rows<T, TItems>\(\);/);
     assert.match(code, /uint Count<T, TItems>\(in Rows<T, TItems> rows\)/);
-    assert.match(code, /void Append<T, TItems>\(ref Rows<T, TItems> rows, T item\)/);
+    assert.match(code, /void Append<T, TItems>\(\n {8}ref Rows<T, TItems> rows,\n {8}T item\)/);
     // A read of a scalar returns the value, even when its source is borrowed.
     assert.doesNotMatch(code, /ref readonly (?:T|int|bool) (?:First|At)/);
-    assert.match(code, /T At<T, TItems>\(in Rows<T, TItems> rows, uint position\)/);
+    assert.match(code, /T At<T, TItems>\(\n {8}in Rows<T, TItems> rows,\n {8}uint position\)/);
     assert.match(code, /return rows\._data\.At\(/);
 });
 
@@ -117,8 +117,14 @@ export function main(): void {
         throw new Error("items");
     }
 }`);
-    assert.match(code, /ref readonly T GetEntry\w*<T, TItems>\(in ItemsBox<T, TItems> box,/);
-    assert.match(code, /ref T EditEntry\w*<T, TItems>\(ref ItemsBox<T, TItems> box,/);
+    assert.match(
+        code,
+        /ref readonly T GetEntry\w*<T, TItems>\(\n {8}in ItemsBox<T, TItems> box,\n {8}uint at\) where T : struct where TItems : struct, Items<T>/,
+    );
+    assert.match(
+        code,
+        /ref T EditEntry\w*<T, TItems>\(\n {8}ref ItemsBox<T, TItems> box,\n {8}uint at\) where T : struct where TItems : struct, Items<T>/,
+    );
     const edit = code.match(/ref T EditEntry\w*<T, TItems>\([^]*?\n    \}/)?.[0];
     assert.ok(edit, "missing generic edit");
     assert.match(edit, /(?:return ref|ref T \w+ = ref) box\._items\.At\(/);
@@ -470,5 +476,24 @@ export function main(): void {
     assert.match(
         code,
         /internal static int AddContributions\(\n {8}int northernContribution,\n {8}int southernContribution,\n {8}int easternContribution,\n {8}int westernContribution\)/,
+    );
+});
+
+test("a wide call breaks at actual arguments and keeps the nested call intact", () => {
+    const code = run(`function next(value: int32): int32 { return value + 1; }
+function sum(left: int32, middle: int32, right: int32): int32 { return left + middle + right; }
+function total(
+    firstContributionIncludingAdjustments: int32,
+    secondContributionIncludingAdjustments: int32,
+    thirdContributionIncludingAdjustments: int32,
+): int32 {
+    return sum(firstContributionIncludingAdjustments, next(secondContributionIncludingAdjustments), thirdContributionIncludingAdjustments);
+}
+export function main(): void {
+    if (total(1, 2, 3) !== 7) throw new Error("wrong sum");
+}`);
+    assert.match(
+        code,
+        /return Sum\(\n {12}firstContributionIncludingAdjustments,\n {12}Next\(secondContributionIncludingAdjustments\),\n {12}thirdContributionIncludingAdjustments\);/,
     );
 });

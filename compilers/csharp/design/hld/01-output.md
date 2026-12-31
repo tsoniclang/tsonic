@@ -348,6 +348,12 @@ each formal on its own continuation line. Keep modifiers, attributes
 and type arguments with their formal, and constraints and constructor
 initializers after the closing parenthesis. Use the same layout for a
 generated helper signature. Preserve line comments as hard breaks.
+Use the same parameter boundaries for a local function and for a call
+that supplies a declaration, assignment, condition, return or standalone
+statement. Include indentation, the enclosing statement and any task
+retention suffix when deciding whether it fits. Render a nested operand
+with its original precedence and evaluation order. A compact block
+candidate stays flat until the block printer decides whether it fits.
 In a public union value switch, put each alternative and the fallback
 on its own line in tag order.
 

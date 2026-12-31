@@ -57,7 +57,7 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
     design();
 }
 
-/** [lld] Measure the indented declaration with its suffix. Break at parameter boundaries if it exceeds 120 columns or contains a parameter comment. Never split an attribute, type or comment. */
+/** [lld] Pass the indented signature and complete suffix to parameterList. Keep each attribute, type and comment attached to its input. */
 function methodHeader(head: string, inputs: string[], tail: string): string {
     design();
 }

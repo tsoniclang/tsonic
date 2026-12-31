@@ -232,7 +232,16 @@ function argumentText(symbols: Symbols, row: Routine, value: Invoke, i: uint32):
     return mode === "loan" ? `${symbols.support("Loan")}.Snapshot(${text})` : mode + text;
 }
 
-export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
+export function parameterList(head: string, inputs: string[], tail: string, indent: string): string {
+    const joined = inputs.join(", ");
+    if (inputs.len() === 0 || (!joined.contains("\n") && (head + "(" + joined + ")" + tail).characterCount() <= 120)) {
+        return "(" + joined + ")";
+    }
+    const next = "\n" + indent + "    ";
+    return "(" + next + inputs.join("," + next) + ")";
+}
+
+export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: string, indent: string | null): string {
     if (value.native && value.modes.len() !== 0 && value.modes[0] === "project") {
         const owner = operand(symbols, row, value.arguments[0]);
         return `${symbols.support("Loan")}.From(${owner}, CompilerServices.N${value.method})`;
@@ -276,11 +285,11 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
                   : !value.direct
                     ? `CompilerServices.D${value.method}`
                     : `${symbols.qualified(value.method)}`;
-    const call = `${name}${symbols.spelling(value.typeArguments)}(${args.join(", ")})`;
-    if (value.retainsTask) {
-        return `${call}.Retain(${symbols.admission()})`;
-    }
-    return call;
+    const head = name + symbols.spelling(value.typeArguments);
+    const tail = value.retainsTask ? `.Retain(${symbols.admission()})` : "";
+    const inputs =
+        indent === null ? "(" + args.join(", ") + ")" : parameterList(indent + lead + head, args, tail + ";", indent);
+    return head + inputs + tail;
 }
 
 export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site: string, kept: boolean): string {
@@ -507,7 +516,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return binaryExpression(symbols, row, value, false, false);
     }
     if (is<Invoke>(value)) {
-        return invocation(symbols, row, value);
+        return invocation(symbols, row, value, "", null);
     }
     throw new Error("Invalid C# expression");
 }

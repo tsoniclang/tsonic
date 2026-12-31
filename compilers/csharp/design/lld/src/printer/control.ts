@@ -129,7 +129,7 @@ function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uin
 }
 
 /** [lld] Print a nested signature and schedule its own block on the same printer stack. Keep the parent's variable names for captures. */
-function localHeader(symbols: Symbols, row: Routine): string {
+function localHeader(symbols: Symbols, row: Routine, indent: string): string {
     design();
 }
 

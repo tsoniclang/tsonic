@@ -31,7 +31,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
 
 /** [lld] Pass a projected receiver to Loan.From with the byref adapter as its projection. Other calls invoke the selected method directly. Append the selected static worker method, when present, after all written adapter arguments. */
 /** [lld] An extension call evaluates the same first argument with the selected loan conversion, then the remaining arguments. All indirect entries retain the original static signature. */
-export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
+export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: string, indent: string | null): string {
     design();
 }
 
@@ -118,5 +118,10 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
 
 /** [lld] Test the tag once. For a negated single arm use is not. Preserve grouped alternatives and the polarity of a CLR nullable test. The whole test only needs parentheses where its enclosing expression does not already group it. */
 function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean, grouped: boolean): string {
+    design();
+}
+
+/** [lld] Print a parenthesized list from individual arguments. Count the supplied surrounding text, including indentation and the suffix, before deciding to break after the opening delimiter and each comma. Indent continuation lines one level beyond the opening statement. */
+export function parameterList(head: string, inputs: string[], tail: string, indent: string): string {
     design();
 }

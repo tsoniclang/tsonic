@@ -10,7 +10,7 @@ import { activation } from "./runtime/async.js";
 import { quoted } from "./machine/words.js";
 import { attributes, automatic } from "./attribute.js";
 import { work, policy } from "./runtime/work.js";
-import { operand } from "./code.js";
+import { operand, parameterList } from "./code.js";
 import { type Routine, Direct, ReadyTask, IteratorBody, GatedBody } from "../tree/routine.js";
 import { Symbols, typeName } from "./types.js";
 import { adapter } from "./native.js";
@@ -492,12 +492,7 @@ function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tr
 }
 
 function methodHeader(head: string, inputs: string[], tail: string): string {
-    const joined = inputs.join(", ");
-    const line = head + "(" + joined + ")" + tail;
-    if (inputs.len() === 0 || (!joined.contains("\n") && line.characterCount() <= 120)) {
-        return line;
-    }
-    return head + "(\n        " + inputs.join(",\n        ") + ")" + tail;
+    return head + parameterList(head, inputs, tail, "    ") + tail;
 }
 
 function parameter(argument: string, note: Notes | null): string {
