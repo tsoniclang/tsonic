@@ -213,8 +213,17 @@ remains reusable when its full key still matches.
    constants, external links and closed code. For each body start at its
    root block and follow typed children. Use the attached transfers and
    [scoped cleanup](bodies.md#5-one-cleanup-per-scope) for handlers,
-   replacements, failed ends, close and residual work. Preserve the same
-   exits and first-fault locations through native representation choices.
+   replacements, failed ends, close and residual work. Preserve the first
+   failing operation and the same exits through native representation choices.
+
+Keep all locations in the compiler. Each writer makes one decision about
+emitting source locations, off by default. With it off, emit no source
+directives, location comments, site numbers, paths or location tables for
+runtime faults. Pass no placeholder location. Keep each required check at
+the operation it protects, in the same expression when the target permits
+it. A native check suffices only with the same failure and translation.
+Preserve error identity, message, handler and cleanup. Neither authored data
+nor the compiler's own diagnostics depend on this decision.
 
 Shared dispatch supplies every selected function and interface delivery that can reach each type, following reached conversions in their forward direction. Keep the original supplier identity across any number of conversions. Visit each supplier and destination pair once, including on converging paths and cycles. Use `facts.dispatch.callable(i)` for each link below `count()` to obtain the callable type and its selected body number or external identity. Skip other destinations. Use `deliveryId(i)` and `deliveryType(i)` below `deliveryCount()` for each original delivery and the interface view that can receive it. This includes views without methods. For every method shared links its implementation to the corresponding requirement of each view.
 
@@ -329,7 +338,7 @@ and order arguments are absent from the operand run.
 | ListAction | Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve, Resize. Only Resize has `action.clone`, the optional selected instance. Compare the other methods with constants such as `listPush`. Len includes arrays and slices. Swap also accepts their writable views. Reserve consumes an additional count. |
 | SliceAction | Part, PartToChange. The two Halves obligations use the existing two-destination Split operation, with its actual read or change rights. Never return a hidden pair. |
 | ScalarUnit | CharCode, Code8, Code16, FromCode. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
-| ErrorAction | Error, NativeError, Message. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. Message reads the error of the target and gives a new owned string. Its type is Error, the error is its one read input, and it cannot fail. |
+| ErrorAction | Error, NativeError, Message. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim. Keep the original site in the compiler. Message reads the error of the target and gives a new owned string. Its type is Error, the error is its one read input, and it cannot fail. |
 | ReplaceValue | Swap whole values and their carried origins without intermediate cleanup or failure. No overlapping read of the replacement after transfer. |
 
 The [machine operations](../lld/core/operations/machine.ts) define
