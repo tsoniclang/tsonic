@@ -18,6 +18,8 @@ export class LocalName implements ImplicitlyCopyable {
 }
 
 export class Binding implements ImplicitlyCopyable {
+    /** [lld] The incoming value moves to a local whose carried lifetimes are inferred in the body. */
+    rebound: boolean;
     readonly wanted: string | null;
     readonly local: LocalName | null;
 
