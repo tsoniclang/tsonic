@@ -37,7 +37,7 @@ export function depart(
     design();
 }
 
-/** [lld] Take a completed path from the selected event exactly once, including a projected NoWork with changes. ContinueHere has no entry. In a finalizer that several ways enter, record the event for every group: with `passes` when each way goes on with the next text, otherwise with one choice by splitSignal. */
+/** [lld] Take a completed path from the selected event exactly once, including a projected NoWork with changes. ContinueHere has no entry. In a finalizer that several ways enter, record the event for every group: with `passes` when each way goes on with the next text, otherwise with one choice by splitSignal. This includes local statement completions. A path that enters a nested finalizer selects the inner route corresponding to the currently waiting outer route. */
 export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
     design();
 }
