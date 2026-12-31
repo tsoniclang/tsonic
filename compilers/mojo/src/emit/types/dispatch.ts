@@ -117,6 +117,9 @@ const givesNothing = new GivenResult(1);
 
 const givesNever = new GivenResult(2);
 
+// The entry of a function that is called once and that its native owner ends.
+const keptName = "call_kept";
+
 // One function with a branch for each number. It has the inputs that the program gives, without the object.
 class Dispatch {
     link: mut<Link>;
@@ -198,7 +201,15 @@ class Dispatch {
     }
 
     // Local numbers have been tested. The remaining supplier entered from a native client.
-    incoming(this: mut<Dispatch>, type: TypeId, name: string, consume: boolean, gives: GivenResult): void {
+    // A function that is called once ends the record behind it after the call. An owned method ends it itself.
+    incoming(
+        this: mut<Dispatch>,
+        type: TypeId,
+        name: string,
+        consume: boolean,
+        ends: boolean,
+        gives: GivenResult,
+    ): void {
         const object = this.part(objectName);
         const record = nativeReceiver(this.link, type, object, consume, this.statements);
         let inputs = new IdList<Expression>();
@@ -211,7 +222,24 @@ class Dispatch {
         this.passes(inputs, count);
         const entry = member(this.link.tree, record, name);
         const call = invoke(this.link.tree, entry, inputs);
-        this.forward(call, gives);
+        if (!ends) {
+            this.forward(call, gives);
+            return;
+        }
+        let work = new IdList<Statement>();
+        work.append(this.link.tree.addStatement(gives.same(givesValue) ? new Return(call) : new Evaluate(call, true)));
+        let given = new IdList<Expression>();
+        given.append(member(this.link.tree, record, "context"));
+        if (loop !== null && this.link.layout.releaseLooped(type)) {
+            given.append(loop);
+        }
+        const release = member(this.link.tree, record, releaseName);
+        const end = invoke(this.link.tree, release, given);
+        let last = new IdList<Statement>();
+        last.append(this.link.tree.addStatement(new Evaluate(end, true)));
+        const body = this.link.tree.block(work);
+        const after = this.link.tree.block(last);
+        this.statements.append(this.link.tree.addStatement(new Protect(body, null, after)));
     }
 
     // For a type without a function in the output: there is no value to call.
@@ -363,7 +391,10 @@ function endEnvironment(dispatch: mut<Dispatch>, target: ClosureId, environment:
 }
 
 // The selected suppliers determine whether this call can raise.
-function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
+// The entry of a function type. `call` consumes a function that is called once, `call_kept` leaves its environment to `release`.
+function calling(link: mut<Link>, type: TypeId, name: string): Method {
+    const launch = name === launchName;
+    const consumes = name !== keptName && link.program.callableOnce(type);
     const access = link.program.types.resultBinding(type).access;
     const given = link.program.types.resultType(type);
     const owned = access.value();
@@ -396,7 +427,7 @@ function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
             const closure = program.closure(target);
             const captures = captureCount(dispatch.link, target);
             const count = closure.signature.inputs.count;
-            const consumed = captures !== 0 && program.callableOnce(type) && !suspends(dispatch.link, target);
+            const consumed = captures !== 0 && consumes && !suspends(dispatch.link, target);
             let environment: Id<Binding> | null = null;
             if (consumed) {
                 environment = dispatch.link.tree.bindings.add(new Binding("environment"));
@@ -441,12 +472,12 @@ function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
         dispatch.calls(row, !incoming && position + 1 === rowCount(rows), value, gives);
     }
     if (incoming) {
-        dispatch.incoming(type, "call", false, gives);
+        dispatch.incoming(type, "call", consumes, consumes, gives);
     } else if (rowCount(rows) === 0) {
         dispatch.nothing();
     }
     const fails = dispatch.link.layout.selected.facts.failures.value(type);
-    return dispatch.finish(launch ? launchName : "call", conventionRead, result, fails);
+    return dispatch.finish(name, conventionRead, result, fails);
 }
 
 // The object of an interface value as the receiver of a function.
@@ -510,7 +541,7 @@ function requiring(link: mut<Link>, type: TypeId, position: uint32, signature: C
     if (incoming) {
         const first = dispatch.link.program.at(signature.inputs, 0);
         const consume = dispatch.link.program.input(first).content.owned();
-        dispatch.incoming(type, memberName(position), consume, gives);
+        dispatch.incoming(type, memberName(position), consume, false, gives);
     } else if (rowCount(rows) === 0) {
         dispatch.nothing();
     }
@@ -585,7 +616,7 @@ function callbackMethod(link: mut<Link>, type: TypeId, owned: boolean, fresh: bo
     const fn = dispatch.part("f");
     giveLoop(dispatch, inputs, dispatch.link.layout.valueLooped(type));
     dispatch.passes(inputs, count);
-    const callee = member(dispatch.link.tree, fn, "call");
+    const callee = member(dispatch.link.tree, fn, owned && dispatch.link.program.callableOnce(type) ? keptName : "call");
     const value = invoke(dispatch.link.tree, callee, inputs);
     dispatch.forward(value, gives);
     return dispatch.finish("invoke", conventionRead, result, true);
@@ -673,6 +704,20 @@ function dispatchFields(
     }
 }
 
+// Whether native code owns a value of this type that is called once.
+function keepsOnce(link: Link, type: TypeId): boolean {
+    if (!link.program.callableOnce(type)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(link.names.functions.edges); i += 1) {
+        const edge: Edge = link.names.functions.edge(i);
+        if (edge.type === type.position && edge.owned) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // The struct of a function type or of an interface: a number that says which function or class it is, and its object.
 export function writeDispatch(link: mut<Link>, type: TypeId): void {
     const seen = link.program.interfaceLayout(type);
@@ -683,11 +728,15 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
     dispatchFields(link, type, fields, receivers, count === null);
     let methods = new IdList<Method>();
     if (count === null) {
-        const method = calling(link, type, false);
+        const method = calling(link, type, "call");
         methods.append(link.tree.methods.add(method));
         if (link.layout.launched(type)) {
-            const own = calling(link, type, true);
+            const own = calling(link, type, launchName);
             methods.append(link.tree.methods.add(own));
+        }
+        if (keepsOnce(link, type)) {
+            const kept = calling(link, type, keptName);
+            methods.append(link.tree.methods.add(kept));
         }
     } else {
         for (let position: uint32 = 0; position < count; position += 1) {

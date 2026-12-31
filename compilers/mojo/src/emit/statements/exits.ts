@@ -223,6 +223,20 @@ function callStatement(call: ExpressionId, stops: boolean): Statement {
     return new Evaluate(call, true);
 }
 
+// How the result of a call arrives: as a value, a loan or a change.
+function givenMode(reading: Reading, call: Invocation): PassingMode {
+    const signature = call.signature;
+    const target: borrow<Target> = call.target;
+    if (is<MachineTarget>(target)) {
+        return projection(target) ?? ownedPassing;
+    }
+    if (is<CallSignature>(signature)) {
+        return signature.content;
+    }
+    const access = reading.program.types.resultBinding(signature).access;
+    return access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
+}
+
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -243,15 +257,7 @@ export function callResult(
     // One instance of a generic function can give less than the type of its caller names.
     const type = is<CallSignature>(signature) ? signature.result : expression.type;
     const target: borrow<Target> = call.target.target;
-    let mode = ownedPassing;
-    if (is<MachineTarget>(target)) {
-        mode = projection(target) ?? ownedPassing;
-    } else if (is<CallSignature>(signature)) {
-        mode = signature.content;
-    } else {
-        const access = reading.program.types.resultBinding(signature).access;
-        mode = access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
-    }
+    const mode = givenMode(reading, call.target);
     const held = heldAs(frame.link, type, mode);
     const kind = frame.link.program.types.kind(type);
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);

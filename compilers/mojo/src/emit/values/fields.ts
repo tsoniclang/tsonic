@@ -137,8 +137,11 @@ export function optionalFields(link: mut<Link>, from: TypeId, to: TypeId, value:
     }
     const none = link.tree.addExpression(absent);
     const there = binary(link.tree, operatorIsNot, value, none);
-    const present = integer(link.tree, armTag(link.program, arm));
-    const missing = integer(link.tree, 0);
+    const number = integer(link.tree, armTag(link.program, arm));
+    const zero = integer(link.tree, 0);
+    // Mojo gives a choice between two bare numbers the type `Int`.
+    const present = plainInvoke(link, intrinsicUInt32, number);
+    const missing = plainInvoke(link, intrinsicUInt32, zero);
     let inputs = new IdList<Expression>();
     const tag = link.tree.addExpression(new Choice(there, present, missing));
     inputs.append(tag);

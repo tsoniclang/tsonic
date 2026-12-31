@@ -83,7 +83,9 @@ function perform(
     statements: mut<IdList<Statement>>,
 ): void {
     const place = field(link, "operation");
-    const action = link.layout.releasing.requiresPlan(operation)
+    // The call of a function that is called once ends its captures itself.
+    const ends = link.layout.releasing.requiresPlan(operation) && !link.program.callableOnce(operation);
+    const action = ends
         ? takenField(link, operation, place, statements)
         : place;
     const call = method0(link.tree, action, link.layout.launched(operation) ? launchName : "call");
@@ -102,7 +104,7 @@ function perform(
     add(link, body, new Return(success));
 
     let cleanup = new IdList<Statement>();
-    if (link.layout.releasing.requiresPlan(operation)) {
+    if (ends) {
         const release = fieldEnding(link, operation, action, null);
         add(link, cleanup, release);
     }
