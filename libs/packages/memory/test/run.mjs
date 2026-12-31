@@ -29,7 +29,9 @@ const refusals =
               threads: ["SEND01", "SEND01"],
           };
 
-if (!native) installJavaScript(work, root);
+if (!native) {
+    installJavaScript(work, root);
+}
 
 function javascript(cwd) {
     const cli = process.env.TSONIC_JS;

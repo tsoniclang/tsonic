@@ -224,7 +224,9 @@ async function check(name, folder, endpoint) {
 mkdirSync(join(provider, ".temp"), { recursive: true });
 const work = mkdtempSync(join(provider, ".temp/run-")),
     failed = [];
-if (!driver) installJavaScript(work, root, resolve(root, "../../js/js"));
+if (!driver) {
+    installJavaScript(work, root, resolve(root, "../../js/js"));
+}
 let next = 0;
 async function worker() {
     while (next < names.length) {

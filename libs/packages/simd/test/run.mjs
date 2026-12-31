@@ -131,7 +131,9 @@ async function run(target, name) {
 }
 
 for (const target of selected.length ? [selected[0].slice(2)] : ["js", "mojo"]) {
-    if (target === "js") installJavaScript(join(work, target), root);
+    if (target === "js") {
+        installJavaScript(join(work, target), root);
+    }
     for (const name of cost ? ["cost"] : ["values", "lanes", "access", "whole"]) {
         await run(target, name);
     }
