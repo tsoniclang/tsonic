@@ -55,7 +55,24 @@ export function unchangedSource(
     points: PointUses,
     selected: Facts,
     number: uint32,
-    source: Child | SlotId,
+    source: Child,
+): boolean {
+    design();
+}
+
+/** [lld]
+ * For an element request use the nearest verified loop around the advance.
+ * Limit the change query to that loop only for a direct read of a local
+ * owner whose storage does not escape or suspend. Keep the bidirectional
+ * loan walk including aliases, callees and cleanup. With no local proof
+ * keep the whole-program test.
+ */
+export function unchangedElements(
+    code: Verified,
+    outline: Outline,
+    selected: Facts,
+    number: uint32,
+    request: OperationId,
 ): boolean {
     design();
 }
