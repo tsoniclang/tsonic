@@ -155,7 +155,10 @@ branches, bind on each incoming edge before its use.
 For a fixed local read loan of an addressable union in its original
 layout, use a CLR readonly reference when the selected storage facts
 allow the loan to stay in this activation. Require the CLR to verify
-the lifetime. Keep the typed descriptor when storage is retained,
+the lifetime. Fields and elements that supply a CLR reference follow
+the same rule. Bind the element after evaluating its index and checking
+the bound once. A by-value indexer supplies no location.
+Keep the typed descriptor when storage is retained,
 the loan escapes, crosses suspension or has no direct place. A test
 of a narrowed set of alternatives reads the existing tag directly.
 
