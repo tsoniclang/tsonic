@@ -190,7 +190,12 @@ export class LoanContents {
     addApplied(this: mut<LoanContents>, owner: DeclarationId): boolean {
         design();
     }
-    addParameter(this: mut<LoanContents>, owner: DeclarationId, slot: uint32): boolean {
+    addParameter(this: mut<LoanContents>, owner: DeclarationId, slot: uint32, hidden: boolean): boolean {
+        design();
+    }
+
+    /** [lld] This class directly retains the parameter behind its native boundary. */
+    hidden(owner: DeclarationId, slot: uint32): boolean {
         design();
     }
 

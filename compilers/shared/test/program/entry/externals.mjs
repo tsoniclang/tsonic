@@ -124,3 +124,44 @@ export function pairedTests(client) {
         );
     });
 }
+
+export function hiddenStorageTests(compile) {
+    const owner = { category: "owner", release: "platform" };
+    const whole = { thread: "any", requires: "nothing", reenters: true };
+    const input = { keeps: true, accepts: "native", calls: ["during", "foreign", "later"], escapes: "result" };
+    const entry = `import { Builder } from "./native.ts";
+        export function run(n: int32): void {
+            const a = new Builder();
+            move(a).spawn(move((): int32 => n));
+            const b = new Builder();
+            move(b).spawn(move((): boolean => n !== 0));
+        }`;
+    const named = storage => [
+        { name: "Handle", facts: { ...owner, types: [{ takes: "any", storage }] } },
+        { name: "Builder", facts: owner },
+        { name: "Builder.constructor", facts: { ...whole, fails: false } },
+        { name: "Builder.spawn", facts: { ...whole, fails: true, types: [{ takes: "any" }], inputs: [input] } },
+    ];
+    const native = `import { Send } from "lang:capabilities";
+        export declare class Handle<T> {}
+        export declare class Builder {
+            constructor();
+            spawn<T extends Send>(this: owned<Builder>, f: owned<() => T>): origins<Handle<T>, f>;
+        }`;
+    for (const storage of ["stored", "pending", "exposed", "absent"]) {
+        test("hidden storage and callback result origins for " + storage, () => {
+            const held = storage === "stored" || storage === "pending";
+            compile(entry, { native, named: named(storage), refused: held ? [] : ["ORIGIN01"] });
+        });
+    }
+    test("hidden storage follows a nested alias through an opaque container", () => {
+        const text = native
+            .replace("export declare class Builder", "type Nested<T> = Handle<T>[]; export declare class Builder")
+            .replace("origins<Handle<T>", "origins<Nested<T>");
+        compile(entry, { native: text, named: named("stored") });
+    });
+    test("hidden storage loses a loanless scalar argument even under an open method", () => {
+        const text = native.replace("origins<Handle<T>", "origins<Handle<uint32>");
+        compile(entry, { native: text, named: named("stored"), refused: ["ORIGIN01"] });
+    });
+}

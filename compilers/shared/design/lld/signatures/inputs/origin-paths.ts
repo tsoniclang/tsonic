@@ -1,4 +1,7 @@
 /** [lld]
+ * A hidden held parameter contributes an opaque subtree at the class itself.
+ * Use its slot in the class layout and its actual or default at a use. Preserve
+ * the path to the containing class. A constructor names only declared fields.
  * Data and work: Discover loan leaves in ordered stored paths and actuals
  * Index record field names and their written positions before any bound or alias
  * reads a record. Derive class loan paths only after binder conditions establish

@@ -10,6 +10,8 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { HiddenStorage } from "../../source/facts.js";
+import { externalClass } from "../../syntax/nodes/production.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, Field, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
@@ -345,7 +347,9 @@ class Discovery {
             const known = !meeting.applied && typeSource(binder).owner.same(owner);
             this.note(
                 owner,
-                known ? layouts.contents.addParameter(owner, binder.position) : layouts.contents.addApplied(owner),
+                known
+                    ? layouts.contents.addParameter(owner, binder.position, false)
+                    : layouts.contents.addApplied(owner),
             );
         } else {
             const target = meeting.owner;
@@ -388,6 +392,29 @@ export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>,
         const id = bindings.declarationAt(position);
         const node = bindings.definition(id);
         const data = syntax.production(node);
+        if (externalClass(data)) {
+            const place = syntax.items.placed(node.position);
+            const list = typeParameters(syntax, node);
+            if (place !== null && list !== null) {
+                const item = syntax.items.at(place);
+                if (!reports.admitWork(chargeHeaders, item.count(), syntax.span(node))) {
+                    return false;
+                }
+                for (let i: uint32 = 0; i < item.count(); i += 1) {
+                    const row = item.at(i);
+                    const slot = row.position;
+                    const fact = row.fact;
+                    if (
+                        is<HiddenStorage>(fact) &&
+                        fact.holds() &&
+                        slot < syntax.childCount(list) &&
+                        !layouts.loanless(id, slot)
+                    ) {
+                        layouts.contents.addParameter(id, slot, true);
+                    }
+                }
+            }
+        }
         if (is<TypeAlias>(data)) {
             discovery.visit(new Site(id, data.target.of(node), 0));
         }
