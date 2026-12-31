@@ -55,6 +55,7 @@ import {
     Vector,
 } from "../tree/expression.js";
 import { ArrowForm } from "../tree/type.js";
+import { ScalarUnit, scalarCharCode } from "@core/operations/machine";
 import { MachinePrinter } from "./machine.js";
 import { beginTask, closeCall, functionItem, jobEnd, openCall, printType, taskResult } from "./types.js";
 import { addressEnd, addressStart, runtimeExpression } from "./runtime.js";
@@ -319,6 +320,7 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32
         return out.text(numberText(row, row.type.name !== "f64" && row.type.name !== "f32"));
     }
     const grouped =
+        (is<Instruction>(row) && is<ScalarUnit>(row.operation) && scalarCharCode.same(row.operation.action)) ||
         is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
         (is<Extract>(row) && row.consume) ||
         (is<Binary>(row) && !row.operator.method && row.operator.level() < level);

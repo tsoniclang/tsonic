@@ -246,11 +246,10 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             return takeArm(frame, page, use, value);
         }
     }
-    const saveAt = use.save;
     if (
         is<CopyValue>(use.access) &&
         use.mode.read() &&
-        (saveAt === null || page.body.binding(saveAt).mode.read()) &&
+        use.save === null &&
         page.layout.pointer(expression.type, use.mode)
     ) {
         if (readAddress(frame, page, use, value)) {
@@ -354,6 +353,11 @@ export function finishUse(
     const lends = lentArm || (is<Lend>(use.access) && is<Immediate>(use.activation));
     if (temporary !== null) {
         const saved = page.body.binding(temporary);
+        if (is<CopyValue | MoveValue>(use.access) && page.layout.pointer(saved.type, saved.mode)) {
+            // The call borrows this snapshot only after the remaining arguments have run.
+            const name = frame.name(temporary);
+            frame.tree.markSnapshot(name);
+        }
         const saveOwner =
             lends &&
             saved.mode.owned() &&

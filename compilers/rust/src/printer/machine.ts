@@ -388,11 +388,11 @@ export class MachinePrinter {
             quote(out, row.place);
             return out.text(propagate ? "))?" : "))");
         }
-        out.text(scalarCharCode.same(a) ? "((" : "match (");
+        out.text(scalarCharCode.same(a) ? "(" : "match (");
         this.input(out, tree, row, 0);
         out.text(")");
         if (scalarCharCode.same(a)) {
-            out.text(" as u32)");
+            out.text(" as u32");
         } else {
             narrow(out, scalarCode8.same(a), row.place, propagate);
         }

@@ -7,7 +7,6 @@ import { Assign } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, valueType } from "../types/typing.js";
 import { type TypeId, readPassing } from "@types/rows/type-rows";
-import { readAddress } from "../expressions/places.js";
 import { ArmSource } from "./arm.js";
 import { convertUnion, storedView } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -86,15 +85,6 @@ export function lentFallback(
     return storedView(page, node.fallback) ? value : namedArm(frame, page, fallback, value, true);
 }
 
-function armReference(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
-    return (
-        frame.tree.isReference(value) ||
-        (use.mode.read() &&
-            page.layout.pointer(page.body.expression(use.expression).type, use.mode) &&
-            readAddress(frame, page, use, value))
-    );
-}
-
 // Both arms have one form: a loan as soon as one of them is a loan.
 export function sameForm(
     frame: mut<Frame>,
@@ -107,8 +97,8 @@ export function sameForm(
     if (first === null) {
         throw new Error("Missing first arm of a choice");
     }
-    const lent = armReference(frame, page, node.yes, first);
-    if (lent === armReference(frame, page, node.no, arms.no) || !arrives(page, node.yes) || !arrives(page, node.no)) {
+    const lent = frame.tree.isReference(first);
+    if (lent === frame.tree.isReference(arms.no) || !arrives(page, node.yes) || !arrives(page, node.no)) {
         return frame.expression(arms);
     }
     const yes = lent ? first : lentArm(frame, page, type, first);

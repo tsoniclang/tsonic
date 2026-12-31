@@ -526,3 +526,11 @@ attempt to weaken the lint fails the check.
 ### Recursive async functions
 
 A Rust future contains the futures that it awaits. When caller and callee have the same Selection.frameCircle, the call is written `Box::pin(down(n - 1)).await`. Every other direct call stays in the frame of its caller.
+
+### Stored jobs in a scope
+
+Test a local captured through a choice of two jobs and transferred to
+the worker group that joins inside the loan. The stored function has
+the scoped parameter type. Separately exercise a stored job with an
+independent Send guarantee and no local captures. A scoped invocation
+cannot justify an independent Send claim on a borrowed environment.

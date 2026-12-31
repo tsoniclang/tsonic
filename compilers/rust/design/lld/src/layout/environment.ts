@@ -61,7 +61,7 @@ export class Environments {
     token(this: mut<Environments>, type: TypeId): void {
         design();
     }
-    /** [lld] Check the supplied token type against scoped worker groups. */
+    /** [lld] Check the supplied token type against scoped worker groups. Test a stored scoped job with borrowed captures separately from an independent Send job. */
     group(type: TypeId): boolean {
         design();
     }

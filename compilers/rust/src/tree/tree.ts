@@ -347,6 +347,7 @@ export class Tree {
     }
 
     private references: Uint32Vector;
+    private returnedAddresses: Uint32Vector;
     private receivers: Uint32Vector;
 
     markReceiver(this: mut<Tree>, id: Id<Binding>): void {
@@ -358,12 +359,26 @@ export class Tree {
         return id.position < this.receivers.count() && this.receivers.at(id.position) !== 0;
     }
 
+    referenceResult(this: mut<Tree>, id: Id<Expression>): void {
+        this.returnedAddresses.extend(id.position + 1);
+        this.returnedAddresses.replace(id.position, 1);
+    }
+
+    markSnapshot(this: mut<Tree>, id: Id<Binding>): void {
+        if (id.position < this.references.count()) {
+            this.references.replace(id.position, 0);
+        }
+    }
+
     markReference(this: mut<Tree>, id: Id<Binding>): void {
         this.references.extend(id.position + 1);
         this.references.replace(id.position, 1);
     }
 
     isReference(value: Id<Expression>): boolean {
+        if (value.position < this.returnedAddresses.count() && this.returnedAddresses.at(value.position) !== 0) {
+            return true;
+        }
         const row = this.expressionAt(value);
         if (is<Address>(row)) {
             return row.reference;
@@ -408,6 +423,7 @@ export class Tree {
         this.readCounts = new Uint32Vector(0xffff_ffff);
         this.unreadStarts = new PairIndex();
         this.references = new Uint32Vector(0xffff_ffff);
+        this.returnedAddresses = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
         this.constants = new PairIndex();
         this.publicNames = new Rows<PublicName>();

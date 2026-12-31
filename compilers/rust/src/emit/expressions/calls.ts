@@ -51,7 +51,7 @@ export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: Expr
     const source = frame.tree.expressionAt(value);
     if (is<Variable>(source) && frame.lentChange(page, source.name) && !use.mode.owned()) {
         const place = frame.tree.dereference(value);
-        return frame.expression(new Address(place, use.mode.mutable(), true));
+        return borrowPlace(frame, page, use, place, true);
     }
     const lent = is<Lend>(use.access) ? use.mode.read() && use.place !== null : is<CopyValue>(use.access);
     const type = page.body.expression(use.expression).type;

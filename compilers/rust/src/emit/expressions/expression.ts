@@ -229,7 +229,11 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return callable === null ? null : afterValue(frame, page, callable, node.complete);
     }
     if (is<Call<Use, Invocation>>(node)) {
-        return writeCall(frame, page, use, node, false);
+        const result = writeCall(frame, page, use, node, false);
+        if (result !== null && readAddress(frame, page, use, result)) {
+            frame.tree.referenceResult(result);
+        }
+        return result;
     }
     if (is<Start<Use>>(node)) {
         return writeStart(frame, page, id, node);

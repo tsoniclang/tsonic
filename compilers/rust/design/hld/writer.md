@@ -601,3 +601,13 @@ Exercise these rules with saved mutable inputs used again in a loop,
 a converted nullable argument and a tagged argument each evaluated before
 a later effect, optional calls returning loans, and comparisons on scalar
 codes. Require the generated client to compile and preserve evaluation order.
+
+A native address belongs to the produced Rust expression. Carry the
+actual reference form of a call result through an arm and a block tail.
+A saved copy used by a reading parameter remains an owned snapshot
+until handoff. Record that representation at its binding even when the
+parameter uses a reference. Use the original loan at a widening only
+when the source expression actually produces that loan. A reading
+parameter or a type that can be lent is insufficient evidence.
+Group scalar code casts at native operator boundaries that require it.
+A plain assignment or argument needs no enclosing parentheses.

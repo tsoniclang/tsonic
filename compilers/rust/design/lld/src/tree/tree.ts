@@ -167,6 +167,16 @@ export class Tree {
         design();
     }
 
+    /** [lld] Record the native address returned by a call, including a checked result. */
+    referenceResult(this: mut<Tree>, id: Id<Expression>): void {
+        design();
+    }
+
+    /** [lld] A copied input uses independent storage even for a parameter passed by reference. */
+    markSnapshot(this: mut<Tree>, id: Id<Binding>): void {
+        design();
+    }
+
     markReference(this: mut<Tree>, id: Id<Binding>): void {
         design();
     }

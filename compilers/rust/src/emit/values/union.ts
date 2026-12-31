@@ -7,6 +7,7 @@ import {
     Element,
     type ExpressionKind,
     Field,
+    SharedField,
     Literal,
     Projection,
     Read,
@@ -16,7 +17,7 @@ import {
 } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
-import { Lend, type Suspension, type Use } from "@program/targets/control/events";
+import { MoveValue, type Suspension, type Use } from "@program/targets/control/events";
 import { type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
 import type { Source } from "../frame/source.js";
 import type { Program } from "@program/rows/program";
@@ -35,6 +36,10 @@ import {
     Method,
     Optional,
     Remap,
+    Fallible,
+    Invoke,
+    TailValue,
+    IfValue,
     Variable,
     VariantPath,
 } from "../../tree/expression.js";
@@ -163,10 +168,13 @@ export function widen(
         return supplied(frame, type, target, value);
     }
     const loan = storedView(page, row.value);
+    const origin = page.body.expression(row.value.expression);
     const copySource =
-        !consumer.mode.read() &&
-        is<Lend>(row.value.access) &&
+        consumer.mode.owned() &&
+        !is<MoveValue>(row.value.access) &&
         !loan &&
+        is<Projection<Use> | Read>(origin.kind) &&
+        !is<Cloned>(frame.tree.expressionAt(value)) &&
         page.program.types.kind(type).same(kindUnion) &&
         page.program.implicit(type) &&
         !page.layout.bitwise(type);
@@ -216,6 +224,18 @@ export function storedView(page: Source, use: Use): boolean {
             const fields = page.program.fieldsOf(base);
             if (fields !== null) {
                 return page.program.field(page.program.at(fields, kind.part.position)).content.read();
+            }
+        }
+        if (is<SharedField>(kind.part)) {
+            // A common field is stored in each possible owner. Its mode is
+            // independent of the borrow of the enclosing enumeration.
+            for (let i: uint32 = 0; i < rowCount(kind.part.members); i += 1) {
+                const member = rowAt(kind.part.members, i);
+                const index = member.field;
+                const fields = page.program.fieldsOf(member.type);
+                if (index !== null && fields !== null) {
+                    return page.program.field(page.program.at(fields, index)).content.read();
+                }
             }
         }
         if (is<Element<Use>>(kind.part)) {
@@ -307,7 +327,7 @@ export function convertUnion(
     if (!page.program.types.kind(source.type).same(kindUnion)) {
         if (!read) {
             const borrowed =
-                (source.loan || frame.tree.isReference(source.value)) &&
+                frame.tree.isReference(source.value) &&
                 page.layout.pointer(source.type, readPassing) &&
                 page.program.implicit(source.type) &&
                 !is<Cloned>(frame.tree.expressionAt(source.value));
@@ -315,11 +335,14 @@ export function convertUnion(
             const value = borrowed ? frame.expression(new Cloned(place)) : place;
             return pack(frame.tree, forms, target, source.type, value);
         }
-        const lent = page.layout.pointer(source.type, readPassing) && !source.loan;
-        const value =
-            lent && !frame.tree.isReference(source.value)
-                ? frame.expression(new Address(source.value, false, true))
-                : source.value;
+        const lent = page.layout.pointer(source.type, readPassing) && !frame.tree.isReference(source.value);
+        let payload = source.value;
+        if (lent && is<Cloned>(frame.tree.expressionAt(payload))) {
+            const owner = frame.fresh();
+            frame.statement(new Hold(owner, payload));
+            payload = frame.tree.read(owner);
+        }
+        const value = lent ? frame.expression(new Address(payload, false, true)) : payload;
         if (optionalPayload(page.program, target) !== null) {
             return frame.expression(new Optional(value));
         }
@@ -347,7 +370,7 @@ export function convertUnion(
     let maps = new IdList<Mapping>();
     let partial = false;
     let origin = source.value;
-    if (reference && is<Cloned>(frame.tree.expressionAt(origin))) {
+    if (reference && is<Cloned | Invoke | Fallible | TailValue | IfValue>(frame.tree.expressionAt(origin))) {
         // The loans of the arms last as long as the copy that they refer to.
         const home = frame.fresh();
         frame.statement(new Hold(home, origin));

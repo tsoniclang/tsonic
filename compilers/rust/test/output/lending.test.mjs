@@ -405,7 +405,9 @@ test("both self appends read the old text twice", () => {
 export function twice(s: string): string { let result = s; ${update}; return result; }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        assert.match(text, /let ts0_parts = \([^;]*&result\),\);/);
+        const snapshot = text.match(/let (_v\d+) = core::clone::Clone::clone\(&result\);/);
+        assert.ok(snapshot, text);
+        assert.ok(text.includes(`let ts0_parts = (${snapshot[1]},&result,);`), text);
         checkClient(project, 'assert_eq!(library::twice(&Text::from("aλ")).as_str(), "aλaλ");');
     }
 });
@@ -728,7 +730,7 @@ function maybe(items: string[]): string | null {
 export function run(): string {
     const a = new Row(null, "a");
     const b = new Row("b", null);
-    const items = ["c", "d"];
+    const items: string[] = ["c", "d"];
     return choose(a, b) + choose(b, a) + choose(b, b) + word(items, true) + word(items, false) + (maybe(items) ?? "-");
 }`);
     assert.equal(diagnostic, null);
