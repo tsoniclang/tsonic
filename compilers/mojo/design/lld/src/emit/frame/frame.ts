@@ -34,7 +34,7 @@ export class Home {
     /** [lld] Native storage type, absent for an elided name. */
     readonly type: Id<Type> | null;
     /** [lld] Field in the typed activation when storage crosses a pause. */
-    readonly field: uint32 | null;
+    field: string | null;
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
     /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
@@ -44,7 +44,7 @@ export class Home {
     /** [lld] Record only native choices. The selected binding retains its own rights. */
     constructor(
         type: Id<Type> | null,
-        field: uint32 | null,
+        field: string | null,
         explicitEnd: boolean,
         guarded: boolean,
         arrow: ClosureId | null,

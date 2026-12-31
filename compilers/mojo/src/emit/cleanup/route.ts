@@ -33,7 +33,7 @@ import { joinParts } from "../slots/split.js";
 import { valueType } from "../types/typing.js";
 import { runtimeReadyTask, runtimeFailedTask, runtimeStepends } from "../../runtime/catalog.js";
 import { needsFrame } from "../../selection/frames.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorOr } from "../../tree/operator.js";
 import { Evaluate, Assign, Return, Raise as Throw, jumpBreak, jumpContinue } from "../../tree/statement.js";
@@ -170,7 +170,7 @@ export function loopJump(frame: mut<Frame>, loop: StatementRef, again: boolean):
 }
 
 export function openLoop(frame: mut<Frame>, loop: StatementRef): void {
-    const signal = frame.link.tree.bindings.add(new Binding(null));
+    const signal = frame.link.tree.bindings.add(temporary("signal", 1));
     appendRow(frame.loops, new LoopBoundary(loop, signal));
     frame.begin();
 }

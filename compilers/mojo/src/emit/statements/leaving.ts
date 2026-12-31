@@ -23,7 +23,7 @@ import { ReturnSlot, type Frame } from "../frame/frame.js";
 import { holding, heldAs } from "../frame/held.js";
 import { finishStep } from "../cleanup/route.js";
 import { typedInput } from "../values/union.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import { valueType } from "../types/typing.js";
 import { required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type mut } from "@platform/core";
@@ -115,7 +115,7 @@ export function returnSlot(
     ) {
         return null;
     }
-    const name = frame.link.tree.bindings.add(new Binding(null));
+    const name = frame.link.tree.bindings.add(temporary("result", 1));
     const type = valueType(frame.link, result.type);
     frame.statement(new Variable(name, type, null));
     return new ReturnSlot(reference(frame.link.tree, name), count === 1 ? null : id);

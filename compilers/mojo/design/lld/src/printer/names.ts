@@ -40,6 +40,14 @@ export class Names {
         design();
     }
 
+    plan(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
+        design();
+    }
+
+    allocate(this: mut<Names>, bindings: Rows<Binding>): void {
+        design();
+    }
+
     give(this: mut<Names>, id: Id<Binding>, bindings: Rows<Binding>): void {
         design();
     }

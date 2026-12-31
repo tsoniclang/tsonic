@@ -3,7 +3,7 @@ import { move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { Binding } from "../../tree/binding.js";
+import { type Binding, temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import { Destructure, Inferred } from "../../tree/statement.js";
 import { projectField } from "../expressions/places.js";
@@ -28,7 +28,7 @@ export function ownedParts(frame: mut<Frame>, type: TypeId, object: ExpressionId
     } else {
         let bindings = new IdList<Binding>();
         for (let i: uint32 = 0; i < count; i += 1) {
-            const binding = frame.link.tree.bindings.add(new Binding(null));
+            const binding = frame.link.tree.bindings.add(temporary("part", 1));
             bindings.append(binding);
             places.append(reference(frame.link.tree, binding));
         }

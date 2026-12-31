@@ -30,11 +30,15 @@ export class TakenNames {
     // The wanted name, or the first one with a number that is free there.
     free(this: mut<TakenNames>, place: uint32, preferred: string): string {
         const wanted = preferred === "" ? "generated" : preferred;
-        if (this.take(place, wanted)) {
+        return this.suggested(place, wanted, 1, false);
+    }
+
+    suggested(this: mut<TakenNames>, place: uint32, wanted: string, firstSuffix: uint32, multiple: boolean): string {
+        if (!multiple && this.take(place, wanted)) {
             return wanted;
         }
         const stem = concat(wanted, "_");
-        let number: uint32 = 1;
+        let number = firstSuffix;
         let name = concat(stem, decimal(number));
         while (!this.take(place, name)) {
             number += 1;

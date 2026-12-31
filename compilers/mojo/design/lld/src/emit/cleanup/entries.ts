@@ -34,11 +34,6 @@ export function projectCleanup(body: SelectedBody, retained: List<BindingRef>, t
     design();
 }
 
-/** [lld] Name the Boolean field with the published scope and guard coordinates. */
-export function flagField(scope: uint32, position: uint32): string {
-    design();
-}
-
 /** [lld] Allocate each projected flag once per activation. Use initial values at routine entry, including regions with no sequence. A suspended routine keeps the bits in its frame across calls to step. A null Region.enter means routine initialization. Use InitialFlag.initialRead at the declaration for a routine flag. The producer accounts for multiple entry paths of a finalizer when deciding whether the initial value must be written. A false initialRead leaves only a typed declaration. At a fresh lexical entry write only flags with initialRead, preserving all later assignments and uses. */
 export function initializeFlags(reading: Reading, frame: mut<Frame>, suspended: boolean): void {
     design();

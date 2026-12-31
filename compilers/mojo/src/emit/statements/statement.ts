@@ -100,7 +100,7 @@ import {
     waitsFor,
 } from "../values/guard.js";
 import { needsFrame } from "../../selection/frames.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import { Block } from "../../tree/block.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { operatorOr, operatorEqual } from "../../tree/operator.js";
@@ -724,7 +724,7 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     const surrounds = frame.mark() !== first;
     let name: Id<Binding> | null = null;
     if (surrounds && error === null) {
-        name = frame.link.tree.bindings.add(new Binding(null));
+        name = frame.link.tree.bindings.add(temporary("error", 1));
     }
     let received = false;
     if (error !== null) {
@@ -851,7 +851,7 @@ function protectedStep(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     }
     const enter = eventAt(reading.body, suite.enter);
     const exit = eventAt(reading.body, suite.fallthrough);
-    const tag = frame.link.tree.bindings.add(new Binding(null));
+    const tag = frame.link.tree.bindings.add(temporary("tag", 1));
     const selected = reference(frame.link.tree, tag);
     const route = new FinalRoute(finalizer, id, selected);
     if (!reading.body.canSuspend || !is<Outcomes>(enter.outcomes)) {

@@ -17,4 +17,9 @@ export class TakenNames {
     free(this: mut<TakenNames>, place: uint32, preferred: string): string {
         design();
     }
+
+    /** [lld] Number competing generated names from firstSuffix. Skip names reserved ahead of the allocation. */
+    suggested(this: mut<TakenNames>, place: uint32, wanted: string, firstSuffix: uint32, multiple: boolean): string {
+        design();
+    }
 }

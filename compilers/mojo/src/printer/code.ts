@@ -240,7 +240,6 @@ export class Code {
     }
 
     private parameter(this: mut<Code>, row: Parameter): void {
-        this.declare(row.binding);
         // Mojo takes the word for a convention also in backticks, unless another convention stands before it.
         if (row.convention.text === "" && conventionWord(this.text.names.of(row.binding))) {
             this.text.out.text("imm ");
@@ -282,6 +281,11 @@ export class Code {
                 this.text.type(type);
             }
         }
+        for (let i: uint32 = 0; i < routine.parameters.count; i += 1) {
+            const parameter = this.tree.parameters.at(this.tree.parameters.item(routine.parameters, i));
+            this.text.names.plan(parameter.binding, this.tree.bindings);
+        }
+        this.text.names.allocate(this.tree.bindings);
         for (let position: uint32 = 0; position < routine.parameters.count; position += 1) {
             if (position !== 0 || method !== null) {
                 this.text.out.text(", ");
@@ -423,18 +427,22 @@ export class Code {
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
             if (is<Variable>(row)) {
-                this.declare(row.binding);
+                if (row.value === null && !this.tree.used(row.binding)) {
+                    continue;
+                }
+                this.text.names.plan(row.binding, this.tree.bindings);
             } else if (is<Capturing>(row)) {
-                this.declare(row.binding);
+                this.text.names.plan(row.binding, this.tree.bindings);
             } else if (is<Inferred>(row)) {
-                this.declare(row.binding);
+                this.text.names.plan(row.binding, this.tree.bindings);
             } else if (is<Destructure>(row)) {
                 for (let i: uint32 = 0; i < row.bindings.count; i += 1) {
                     const binding = this.tree.bindings.item(row.bindings, i);
-                    this.declare(binding);
+                    this.text.names.plan(binding, this.tree.bindings);
                 }
             }
         }
+        this.text.names.allocate(this.tree.bindings);
         let empty = true;
         for (let position: uint32 = 0; position < block.count; position += 1) {
             const row = this.tree.statement(block, position);
@@ -553,6 +561,19 @@ export class Code {
             return;
         }
         this.text.out.text(" = ");
+        // The declaration supplies the scalar type. Keep real conversions and inferred widths.
+        const call = this.tree.expressions.at(value);
+        if (is<Invoke>(call) && call.inputs.count === 1) {
+            const expected = this.tree.types.at(row.type).name;
+            const callee = this.tree.expressions.at(call.callee);
+            if (is<Intrinsic>(expected) && is<Intrinsic>(callee) && expected.name === callee.name) {
+                const argument = this.tree.expressions.item(call.inputs, 0);
+                const literal = this.tree.expressions.at(argument);
+                if (is<IntegerLiteral | FloatLiteral>(literal)) {
+                    return this.expression(argument, choiceStrength);
+                }
+            }
+        }
         this.expression(value, choiceStrength);
     }
 

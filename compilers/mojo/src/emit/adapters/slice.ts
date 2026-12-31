@@ -9,7 +9,7 @@ import { settle } from "../expressions/places.js";
 import type { Split } from "@core/bodies/statements";
 import type { mut } from "@platform/core";
 import { runtimeFirstpart, runtimePartbounds, runtimeSafepart } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import { Inferred } from "../../tree/statement.js";
 import { type ExpressionId, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -20,7 +20,7 @@ import { counted, viewed } from "./view.js";
 // Keep the span once, with its original access. Only the count and
 // endpoints enter the check. Both endpoints are zero on failure.
 function keepView(frame: mut<Frame>, value: ExpressionId): ExpressionId {
-    const binding = frame.link.tree.bindings.add(new Binding(null));
+    const binding = frame.link.tree.bindings.add(temporary("view", 1));
     frame.statement(new Inferred(binding, value, false));
     return reference(frame.link.tree, binding);
 }

@@ -67,7 +67,7 @@ import type { Callable } from "../../selection/callables.js";
 import { needsFrame } from "../../selection/frames.js";
 import { ArchiveLink, RuntimeLink } from "../../selection/links.js";
 import type { Edge } from "../../selection/links.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
@@ -144,7 +144,7 @@ class Dispatch {
     }
 
     takes(this: mut<Dispatch>, type: TypeId, content: PassingMode, token: boolean): void {
-        const binding = this.link.tree.bindings.add(new Binding(null));
+        const binding = this.link.tree.bindings.add(temporary("argument", 1));
         const form = inputForm(this.link, type, content);
         const mode = token ? conventionRead : form.convention;
         this.parameters.append(this.link.tree.parameters.add(new Parameter(mode, binding, form.type)));

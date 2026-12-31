@@ -4,7 +4,7 @@ import { type mut, Error, type borrow, is } from "@platform/core";
 import type { Use, Suspension } from "@program/targets/control/events";
 import { kindNever, kindVoid } from "@types/domains/domains";
 import type { PassingMode } from "@types/rows/type-rows";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { type Frame } from "../frame/frame.js";
@@ -40,7 +40,7 @@ export function joinPlace(
         return null;
     }
     const form = contentType(frame.link, type, access);
-    const name = frame.link.tree.bindings.add(new Binding(null));
+    const name = frame.link.tree.bindings.add(temporary("result", 1));
     if (pauses(frame, id)) {
         const keep = runtime1(frame.link, runtimeKeep, form);
         const make = typeValue(frame.link.tree, keep);

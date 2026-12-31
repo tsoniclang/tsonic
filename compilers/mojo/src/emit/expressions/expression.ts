@@ -107,7 +107,7 @@ import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { tagged, onlyArm } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Subscript } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -983,7 +983,7 @@ function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>,
         }
         const source = deliveredType(reading, part.value);
         const item = typedInput(frame, source, element, true, value);
-        const name = frame.link.tree.bindings.add(new Binding(null));
+        const name = frame.link.tree.bindings.add(temporary("item", 1));
         frame.statement(new Variable(name, form, item));
         const place = reference(frame.link.tree, name);
         items.append(movedOut(frame.link, element, place));
