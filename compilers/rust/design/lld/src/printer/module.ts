@@ -14,16 +14,13 @@ import type { Tree } from "../tree/tree.js";
 /** [lld] Retain only the header, metadata and typed fragments until the appended definitions are known. */
 export class Draft {
     readonly prefix: string;
+    /** [lld] The header fixes the module identity. Collect the printed items and authored marks before finalizing its use lines. */
+    body: Parts;
+    variants: List<RustVariant>;
+    statics: List<string>;
+    authored: List<Authored>;
 
-    constructor(
-        prefix: string,
-        path: string,
-        header: string,
-        body: owned<Parts>,
-        variants: owned<List<RustVariant>>,
-        statics: owned<List<string>>,
-        authored: owned<List<Authored>>,
-    ) {
+    constructor(prefix: string, path: string, header: string) {
         design();
     }
 

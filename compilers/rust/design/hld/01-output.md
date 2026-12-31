@@ -58,6 +58,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           exits.ts                Rust transfers out of lexical constructs and through a saved finalizer.
           finalizers.ts           Errors that leave a finalizer, waits that suspend it and returns that pass through it.
           iteration.ts            Native phases of a traversal, including the close edge.
+          patterns.ts             Borrowed optional patterns in true branches.
           statement.ts            The single recursive dispatcher for selected statements.
           stores.ts               The replacement cut and the single installation into a prepared place.
         suspension/
@@ -111,6 +112,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         module.ts               The use lines and the order of the items.
         names.ts                Names of bindings, lifetimes, global values and variant patterns.
         numbers.ts              Numeric literals.
+        imports.ts              Rust item paths, scope conflicts and use declarations.
         parts.ts                Binding patterns for records and sequences.
         runtime.ts              Closed runtime operation expression.
         statement.ts            Rust statements and typed transfers to enclosing labels.

@@ -75,6 +75,8 @@ import {
     type Statement,
     Store,
 } from "../tree/statement.js";
+import type { Binding } from "../tree/binding.js";
+import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
@@ -874,6 +876,32 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
     out.text("}");
 }
 
+function presentPattern(out: mut<Writer>, tree: Tree, names: Run<Binding>): void {
+    out.text("if let ");
+    for (let side: uint32 = 0; side < 2; side += 1) {
+        if (side === 1) {
+            out.text(" = ");
+        }
+        if (names.count > 1) {
+            out.text("(");
+        }
+        for (let i: uint32 = 0; i < names.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            out.text(side === 0 ? "Some(" : "&");
+            out.text(binding(tree, tree.bindings.item(names, i)));
+            if (side === 0) {
+                out.text(")");
+            }
+        }
+        if (names.count > 1) {
+            out.text(")");
+        }
+    }
+    out.text(" ");
+}
+
 function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     if (is<Choice>(row)) {
         out.text("'choice");
@@ -886,7 +914,10 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
         return block(out, tree, test.bits.word3 === 0 ? row.no : row.yes);
     }
     const inverse = row.yes.count === 0 && row.no.count !== 0;
-    if (inverse || !testedPattern(out, tree, row.test)) {
+    const present = row.present;
+    if (!inverse && present !== null) {
+        presentPattern(out, tree, present);
+    } else if (inverse || !testedPattern(out, tree, row.test)) {
         out.text(inverse ? "if !(" : "if ");
         expression(out, tree, row.test);
         out.text(inverse ? ") " : " ");

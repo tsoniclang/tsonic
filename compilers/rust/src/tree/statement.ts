@@ -131,11 +131,13 @@ export class Choice implements ImplicitlyCopyable {
 }
 
 export class Branch implements ImplicitlyCopyable {
+    present: Run<Binding> | null;
     readonly test: Id<Expression>;
     readonly yes: Block;
     readonly no: Block;
 
     constructor(test: Id<Expression>, yes: Block, no: Block) {
+        this.present = null;
         this.test = test;
         this.yes = yes;
         this.no = no;

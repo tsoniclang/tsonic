@@ -1,5 +1,6 @@
 /** [lld]
  * Omit the declaration of a separate constructor field with no storage demand.
+ * Print one present home as a borrowed Some pattern and multiple homes as an ordered tuple of borrowed patterns. Leave the unrefined branch outside their scope.
  * Owns: Rust statements and typed transfers to enclosing labels.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

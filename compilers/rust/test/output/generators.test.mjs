@@ -187,8 +187,10 @@ export function retry(n: int32): int32 {
     assert.match(code, /async fn produce_f\d+\(/);
     // The request and response are still at Start. No user finally
     // runs there, so their failure destinations need a structural check.
-    const retry = code.slice(code.indexOf("if let Err(ts0_error) = tsonic_runtime::TryRelease"));
-    const end = "tsonic_runtime::TryRelease::try_release";
+    const first = code.search(/if let Err\(ts0_error\) = (?:tsonic_runtime::)?TryRelease::try_release/);
+    assert.notEqual(first, -1);
+    const retry = code.slice(first);
+    const end = "TryRelease::try_release";
     const response = retry.slice(0, retry.indexOf(end, retry.indexOf(end) + 1));
     assert.match(response, /break 'catch\d+ ts0_error;/);
     const request = retry.slice(response.length, retry.indexOf("break 'step"));

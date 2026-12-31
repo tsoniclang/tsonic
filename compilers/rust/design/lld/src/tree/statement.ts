@@ -126,6 +126,8 @@ export class Choice implements ImplicitlyCopyable {
 }
 
 export class Branch implements ImplicitlyCopyable {
+    /** [lld] The immutable option homes borrowed as Some patterns on entry to the true arm, in operand order. */
+    present: Run<Binding> | null;
     readonly test: Id<Expression>;
     readonly yes: Block;
     readonly no: Block;
