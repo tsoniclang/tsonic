@@ -1,6 +1,6 @@
 import { binding, origin } from "./names.js";
 import { is, type mut } from "@platform/core";
-import { decimal } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 import { type Hold, type Jump, type Repeat, Store } from "../tree/statement.js";
 import { inferredInteger } from "./numbers.js";
 import { Literal } from "../tree/literal.js";
@@ -9,19 +9,15 @@ import type { Tree } from "../tree/tree.js";
 import { expression } from "./code.js";
 import type { Writer } from "./writer.js";
 
-function outer(out: mut<Writer>, row: Repeat): void {
+function outer(out: mut<Writer>, tree: Tree, row: Repeat): void {
     const name = row.head.name;
     if (name !== null) {
-        if (!row.head.outer) {
-            out.text("#[allow(unused_labels)]");
-            out.line();
-        }
         out.text("'");
         out.text(name);
         out.text(": ");
     } else if (row.head.outer) {
-        out.text("'outer");
-        out.text(decimal(row.label));
+        out.text("'");
+        out.text(tree.destination(concat("outer", decimal(row.label))));
         out.text(": ");
     }
 }
@@ -50,7 +46,7 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
         out.text("#[allow(unused_variables)]");
         out.line();
     }
-    outer(out, row);
+    outer(out, tree, row);
     out.text("for ");
     origin(out, tree, counter, true, true);
     out.text(binding(tree, counter));
@@ -68,16 +64,18 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
     return true;
 }
 
-export function jump(out: mut<Writer>, row: Jump): void {
+export function jump(out: mut<Writer>, tree: Tree, row: Jump): void {
     const name = row.name;
     if (name !== null) {
         out.text(row.target === "break" ? "break '" : "continue '");
         return out.text(name);
     }
-    out.text(row.target);
-    if (row.target !== "break" && row.target !== "continue") {
-        out.text(decimal(row.label));
+    if (row.target === "break" || row.target === "continue") {
+        return out.text(row.target);
     }
+    out.text(row.target === "continue 'outer" ? "continue '" : "break '");
+    const stem = row.target === "break 'step" ? "step" : "outer";
+    out.text(tree.destination(concat(stem, decimal(row.label))));
 }
 
 export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
@@ -89,7 +87,7 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
         out.text(" = 0usize;");
         out.line();
     }
-    outer(out, row);
+    outer(out, tree, row);
     if (scan !== null) {
         const index = scan.index;
         const item =
@@ -158,8 +156,8 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     out.text(row.head.test === null ? "loop " : "while ");
 }
 
-export function stepLabel(out: mut<Writer>, row: Repeat): void {
-    out.text("'step");
-    out.text(decimal(row.label));
+export function stepLabel(out: mut<Writer>, tree: Tree, row: Repeat): void {
+    out.text("'");
+    out.text(tree.destination(concat("step", decimal(row.label))));
     out.text(": ");
 }

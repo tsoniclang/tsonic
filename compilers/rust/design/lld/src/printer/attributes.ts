@@ -17,3 +17,8 @@ export function attributes(out: mut<Writer>, tree: Tree, rows: Run<Mark> | null,
 export function exportName(out: mut<Writer>, symbol: string): void {
     design();
 }
+
+/** [lld] Emit one source comment line at a time, preserving its position outside attributes and executable code. */
+export function comments(out: mut<Writer>, tree: Tree, lines: Run<string> | null): void {
+    design();
+}

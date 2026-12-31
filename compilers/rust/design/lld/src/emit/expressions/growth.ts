@@ -58,7 +58,7 @@ export function growList(
 }
 
 /** [lld] Hold one evaluated part until all parts are ready: a loan for a text, a value that prints itself for the other types. The
- * final part may lend its own place, since nothing is evaluated after it. Called by the interpolation in source order. */
+ * reference already supplied for a text needs no extra address. The final part may lend its own place, since nothing is evaluated after it. Called by the interpolation in source order. */
 export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, final: boolean): ExpressionId {
     design();
 }

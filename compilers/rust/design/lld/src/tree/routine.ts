@@ -54,6 +54,9 @@ export class Routine implements ImplicitlyCopyable {
     /** [lld] The outer part of a task using borrowed caller inputs, with a separate continuation in body. */
     prefix: Block | null;
     /** [lld] Return the already completed delivery when the prefix leaves early. */
+    /** [lld] Lines attached to the declaration before Rust attributes and after its closing body. */
+    leading: Run<string> | null;
+    trailing: Run<string> | null;
     prefixExits: boolean;
     /** [lld] The body never waits and borrows an input, so it runs at the call and the task holds only the delivery. Set by
      * sealRoutine and read by the printer of routines. */

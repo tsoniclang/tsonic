@@ -308,6 +308,24 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         this.labels -= 1;
     }
+    unhold(this: mut<Frame>, name: Id<Binding>): ExpressionId | null {
+        const count = this.pending.count();
+        if (this.blocks.count() === 0 || count <= this.blocks.at(this.blocks.count() - 1)) {
+            return null;
+        }
+        const last = this.tree.statementAt(this.pending.at(count - 1));
+        if (
+            !is<Hold>(last) ||
+            !last.target.same(name) ||
+            last.authored ||
+            last.annotation !== null ||
+            last.variant !== null
+        ) {
+            return null;
+        }
+        this.pending.truncate(count - 1);
+        return last.value;
+    }
     private activeName(label: uint32): string | null {
         for (let depth = this.loops.count(); depth > 0; depth -= 1) {
             if (this.loops.at(depth - 1) === label) {
@@ -356,7 +374,11 @@ export class Frame {
             throw new Error("Unbalanced Rust loop");
         }
         let head = new LoopHead(prepare, test, this.exits.at(label) !== 0, this.continues.at(label) > 1);
-        head.name = rowAt(this.loopNames, this.loops.count());
+        const name = rowAt(this.loopNames, this.loops.count());
+        if (head.outer && name !== null) {
+            head.name = name;
+            this.tree.reserveLabel(name);
+        }
         return head;
     }
     cross(this: mut<Frame>, at: StatementRef | Point): void {
@@ -439,7 +461,7 @@ export class Frame {
             const direct = this.continues.at(label) === 0;
             const inside = depth !== 0 && this.labelsAtLoop.at(depth - 1) === this.labels;
             const name = this.activeName(label);
-            if (name === null && direct && inside && this.loops.at(depth - 1) === label) {
+            if ((stop || direct) && inside && this.loops.at(depth - 1) === label) {
                 this.pending.append(this.tree.addStatement(localJump(label, stop), depth));
                 return;
             }

@@ -3,7 +3,7 @@ import { AsyncSequence, SequenceBody, Task, nativeSignal, signalFailed } from "@
 import { kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
-import { Address, Builtin, type Expression, Fallible, Method, TextValue } from "../../tree/expression.js";
+import { Address, Variable, Builtin, type Expression, Fallible, Method, TextValue } from "../../tree/expression.js";
 import { Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
@@ -28,6 +28,35 @@ import {
 } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
+
+export function selector(frame: mut<Frame>, page: Source, use: Use, event: Event, index: ExpressionId): ExpressionId {
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    const saved = use.save;
+    const variable = frame.tree.expressionAt(index);
+    if (
+        saved === null ||
+        !is<Variable>(variable) ||
+        !variable.name.same(frame.name(saved)) ||
+        (check !== null && (!is<BoundCheck>(check) || !is<Proven>(check.policy))) ||
+        use.convert !== null
+    ) {
+        return index;
+    }
+    const slot = page.body.binding(saved);
+    if (
+        slot.mutable ||
+        slot.storage.addressRequired ||
+        slot.storage.captured ||
+        slot.storage.escapes ||
+        slot.storage.suspended ||
+        slot.storage.requiresBacking ||
+        slot.storage.conditional ||
+        !page.program.types.kind(slot.type).numeric()
+    ) {
+        return index;
+    }
+    return frame.unhold(variable.name) ?? index;
+}
 
 export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
     const check: borrow<Fault | BoundCheck | null> = event.check;

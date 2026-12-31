@@ -205,7 +205,8 @@ export class RustNames {
     }
 
     occupy(this: mut<RustNames>, scope: string, name: string): void {
-        if (this.used.intern(concat(scope, concat("::", name))) === null) {
+        const word = startsAt(name, 0, "r#") ? (sliceUnits(name, 2, unitLength(name)) ?? name) : name;
+        if (this.used.intern(concat(scope, concat("::", word))) === null) {
             throw new Error("Rust name limit");
         }
     }

@@ -69,6 +69,7 @@ export class RustNames {
         design();
     }
 
+    /** [lld] Reserve the spelling in the Rust namespace, where a raw identifier and its ordinary spelling name the same item. */
     occupy(this: mut<RustNames>, scope: string, name: string): void {
         design();
     }

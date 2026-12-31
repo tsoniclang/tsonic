@@ -559,7 +559,7 @@ test("one Rust 2024 client uses all keyword modules, types, functions, fields an
             ": " +
             name +
             " }\n" +
-            "    pub fn " +
+            "    pub const fn " +
             name +
             "(" +
             name +
@@ -578,7 +578,9 @@ test("one Rust 2024 client uses all keyword modules, types, functions, fields an
             ";\n" +
             "        " +
             name +
-            "\n    }\n}\n";
+            "\n    }\n    const _: i32 = " +
+            name +
+            "(9);\n}\n";
     }
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
@@ -619,8 +621,8 @@ test("authored labels survive nested transfer and preserve the counter step", ()
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /'again: (?:loop|while|for)/);
-    assert.match(body, /'inner: (?:loop|while)/);
+    assert.doesNotMatch(body, /'inner:|unused_labels/);
     assert.match(body, /break 'again;/);
-    assert.match(body, /break 'inner;/);
+    assert.match(body, /break;/);
     runClient(project, "fn main() { assert_eq!(library::skip(6), 2); }");
 });

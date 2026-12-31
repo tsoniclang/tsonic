@@ -16,7 +16,7 @@ export function rangeHead(out: mut<Writer>, tree: Tree, initial: Hold, row: Repe
 }
 
 /** [lld] Refer to the label assigned to the target identity. A continue via the step block retains its own destination. */
-export function jump(out: mut<Writer>, row: Jump): void {
+export function jump(out: mut<Writer>, tree: Tree, row: Jump): void {
     design();
 }
 
@@ -25,6 +25,6 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     design();
 }
 
-export function stepLabel(out: mut<Writer>, row: Repeat): void {
+export function stepLabel(out: mut<Writer>, tree: Tree, row: Repeat): void {
     design();
 }

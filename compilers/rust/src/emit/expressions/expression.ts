@@ -60,6 +60,7 @@ import {
     arrives,
     openList,
     buildsAll,
+    gatherArray,
 } from "./construction.js";
 import {
     growsAt,
@@ -93,7 +94,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { callerLoan } from "../frame/source.js";
 import type { Source } from "../frame/source.js";
-import { bound as checkBound } from "../operations/list.js";
+import { bound as checkBound, selector } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { captureSlot } from "../types/environment.js";
 import { Forms } from "../types/typing.js";
@@ -303,7 +304,10 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
     const event = eventAt(page.body, part.bounds);
     checkBound(frame, page, event, value);
     proceed(frame, page, part.bounds);
-    return indexedPlace(frame, value, index, fixed);
+    const direct =
+        is<CopyValue>(use.access) || (is<Lend>(use.access) && is<Immediate>(use.activation) && use.mode.read());
+    const selected = direct ? selector(frame, page, part.selector, event, index) : index;
+    return indexedPlace(frame, value, selected, fixed);
 }
 
 function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node: TypeTest<Use>): ExpressionId | null {
@@ -631,6 +635,9 @@ function writeConstruct(frame: mut<Frame>, page: Source, id: ExpressionRef, node
                 installField(frame, page, node.receiver, field, installed);
             }
         }
+    }
+    if (complete && kind.same(kindArray)) {
+        gatherArray(frame, page, node);
     }
     const result = completeReceiver(frame, page, node.receiver);
     proceed(frame, page, node.complete);

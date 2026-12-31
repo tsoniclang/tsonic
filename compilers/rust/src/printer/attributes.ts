@@ -52,3 +52,13 @@ export function exportName(out: mut<Writer>, symbol: string): void {
     out.text(")]");
     out.line();
 }
+
+export function comments(out: mut<Writer>, tree: Tree, lines: Run<string> | null): void {
+    if (lines === null) {
+        return;
+    }
+    for (let i: uint32 = 0; i < lines.count; i += 1) {
+        out.text(tree.comments.at(tree.comments.item(lines, i)));
+        out.line();
+    }
+}

@@ -161,7 +161,10 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         design();
     }
-    /** [lld] Enter one loop in this routine. Its direct form accepts an unlabelled continue. */
+    /** [lld] Take the last plain generated hold for this exact home within the current block. Only the immediate single consumer may request it. No effect, annotation, variant, or user declaration can be crossed. */
+    unhold(this: mut<Frame>, name: Id<Binding>): ExpressionId | null {
+        design();
+    }
     /** [lld] Select a Rust label for the active loop identity. The current stack keeps the spelling until every nested body and exit has been emitted. */
     openLoop(this: mut<Frame>, label: uint32, direct: boolean, source: string | null): void {
         design();

@@ -214,6 +214,9 @@ export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, 
     if (is<TextValue>(row)) {
         return frame.expression(new TextValue(row.text, false));
     }
+    if (text && frame.tree.isReference(value)) {
+        return value;
+    }
     if (is<Cloned>(row) && text && final) {
         return frame.expression(new Address(row.value, false, false));
     }

@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Literal, Read } from "@core/bodies/expressions";
-import type { Call, ExpressionKind } from "@core/bodies/expressions";
+import { Call, Literal, Read } from "@core/bodies/expressions";
+import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
 import type { ClosureId, ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
@@ -187,6 +187,18 @@ export function handoff(
     }
     proceed(frame, page, call.handoff);
     const destination: borrow<SharedTarget> = call.target.target;
+    if (
+        values.count() === 1 &&
+        is<Id<InstanceKey>>(destination) &&
+        !is<Id<TypeRow>>(signature) &&
+        !lends &&
+        page.program.types.kind(signature.result).numeric() &&
+        call.bounds === null
+    ) {
+        const use: borrow<Use> = receiver === null ? rowAt(call.inputs, 0) : receiver;
+        const direct = adjacentInput(frame, page, use, values.at(0));
+        values.replace(0, direct);
+    }
     const needsCaller = is<Id<ExternalKey>>(destination)
         ? externalExecutor(page.program, page.layout.selection, destination)
         : call.target.requiresExecutor;
@@ -194,6 +206,58 @@ export function handoff(
         const owns = taskBody(frame, page, call) !== null;
         callerArgument(frame.tree, values, owns);
     }
+}
+
+// The only consumer takes the value here. Never cross a statement or
+// borrow a temporary beyond this Rust expression.
+function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const saved = use.save;
+    if (
+        saved === null ||
+        use.convert !== null ||
+        use.mode.mutable() ||
+        rowAt(frame.storage, saved.position).explicitEnd ||
+        rowAt(frame.storage, saved.position).guardedLoan
+    ) {
+        return value;
+    }
+    const row = page.body.binding(saved);
+    if (
+        row.mutable ||
+        row.storage.escapes ||
+        row.storage.suspended ||
+        row.storage.captured ||
+        row.storage.conditional ||
+        row.storage.requiresBacking ||
+        row.storage.storedLoan
+    ) {
+        return value;
+    }
+    const argument = frame.tree.expressionAt(value);
+    const source = is<Address>(argument) ? frame.tree.expressionAt(argument.place) : argument;
+    if (!is<Variable>(source) || !source.name.same(frame.name(saved)) || source.write) {
+        return value;
+    }
+    if (is<Address>(argument)) {
+        if (
+            argument.mutable ||
+            !row.mode.owned() ||
+            !is<Call<Use, Invocation>>(page.body.expression(use.expression).kind)
+        ) {
+            return value;
+        }
+        const input = frame.unhold(source.name);
+        return input === null ? value : borrowPlace(frame, page, use, input, argument.reference);
+    }
+    if (
+        is<CopyValue | Lend>(use.access) &&
+        page.program.types.kind(row.type).numeric() &&
+        !row.storage.addressRequired &&
+        !frame.tree.isReference(value)
+    ) {
+        return frame.unhold(source.name) ?? value;
+    }
+    return value;
 }
 
 class CallForm implements ImplicitlyCopyable {

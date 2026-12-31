@@ -18,6 +18,7 @@ import { callerParameter } from "../layout/driver.js";
 import { environmentName } from "../layout/environment.js";
 import type { Layout } from "../layout/layout.js";
 import { Lending } from "../layout/origins.js";
+import type { Run } from "../tree/run.js";
 import { concat } from "../platform/format.js";
 import { internal } from "../selection/diagnostic.js";
 import { closureName } from "../selection/names.js";
@@ -109,6 +110,10 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
+    if (is<Id<InstanceKey>>(id)) {
+        item.leading = declarationNotes(frame, page, false);
+        item.trailing = declarationNotes(frame, page, true);
+    }
     item.outlives = scoped;
     item.prefix = frame.prefix;
     item.prefixExits = frame.prefixExits;
@@ -166,4 +171,20 @@ function bodyLending(page: Source, signature: Signature, result: TypeId, origins
         inputs.append(page.body.binding(rowAt(signature.parameters, i)).type);
     }
     return new Lending(page.layout, result, origins, inputs, receiver !== null);
+}
+
+function declarationNotes(frame: mut<Frame>, page: Source, trailing: boolean): Run<string> | null {
+    const group = page.program.comments(page.body.definition.site);
+    let lines = new IdList<string>();
+    for (let i: uint32 = 0; i < rowCount(group); i += 1) {
+        const note = rowAt(group, i);
+        if (note.trailing === trailing) {
+            const prefix = note.doc && !trailing ? "/// " : "// ";
+            for (let j: uint32 = 0; j < rowCount(note.lines); j += 1) {
+                const text = rowAt(note.lines, j);
+                lines.append(frame.tree.comments.add(concat(prefix, text)));
+            }
+        }
+    }
+    return lines.count() === 0 ? null : frame.tree.comments.run(lines);
 }

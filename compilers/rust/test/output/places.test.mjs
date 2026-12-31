@@ -925,3 +925,21 @@ test("an optional condition never speculates a failing right operand", () => {
         "assert_eq!(library::skipped(None).unwrap(), 0); assert!(library::skipped(Some(1)).is_err());",
     );
 });
+
+test("a joint fixed literal and its proven read stay in order with a later checked read", () => {
+    const { body, project } = example(`
+        // Read the two selected numbers.
+        export function pair(i: uint32): int32 {
+            const values: int32[4] = [7, 11, 13, 17];
+            const next = values[i & 3];
+            return next + values[i];
+        }
+        export function through(i: uint32): int32 {
+            try { return pair(i); } catch (e) { return -1; }
+        }`);
+    assert.match(body, /\/\/ Read the two selected numbers\./);
+    assert.match(body, /let values = \[7(?:i32)?, 11(?:i32)?, 13(?:i32)?, 17(?:i32)?\];/);
+    assert.match(body, /values\[\(i & 3\) as usize\]/);
+    assert.match(body, /\bcheck/);
+    checkClient(project, "assert_eq!(library::through(3), 34); assert_eq!(library::through(4), -1);");
+});

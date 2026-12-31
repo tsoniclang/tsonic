@@ -12,7 +12,7 @@ import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
 import { enumeration } from "./enum.js";
-import { attributes, exportName } from "./attributes.js";
+import { attributes, comments, exportName } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
 import {
@@ -96,6 +96,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.depth += 1;
         out.line();
     }
+    comments(out, tree, row.leading);
     functionSpelling(out, row.item.name);
     if (row.effects.callsSelf) {
         out.text("#[allow(unconditional_recursion)]");
@@ -184,6 +185,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     if (row.hasExecutor) {
         out.endExecutor();
+    }
+    if (row.trailing !== null) {
+        out.line();
+        comments(out, tree, row.trailing);
     }
     out.callerName = "executor";
     if (symbol !== null) {

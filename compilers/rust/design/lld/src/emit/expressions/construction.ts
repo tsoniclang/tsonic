@@ -28,6 +28,11 @@ export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean
     design();
 }
 
+/** [lld] Before a completed fixed receiver is read, substitute its consecutive unsaved plain parts in reverse stack order. All initializations run once in original order in the array. Stop at the first separate save, duty, different position or statement. */
+export function gatherArray(frame: mut<Frame>, page: Source, node: Construct<Use>): void {
+    design();
+}
+
 /** [lld] Install at the selected position and phase. Publish this duty only when the field has been acquired. */
 export function installField(
     frame: mut<Frame>,

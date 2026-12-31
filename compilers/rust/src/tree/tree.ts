@@ -51,7 +51,9 @@ import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMet
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { is, type mut, type uint32 } from "@platform/core";
+import { TextIndex } from "@base/text/text-index";
+import { concat } from "../platform/format.js";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
 import { Rows } from "./rows.js";
@@ -76,6 +78,16 @@ export class Tree {
     storage: Rows<StoredField>;
     fields: Rows<string>;
     parents: Rows<string>;
+    comments: Rows<string>;
+    private labels: TextIndex;
+    reserveLabel(this: mut<Tree>, name: string): void {
+        if (this.labels.intern(name) === null) {
+            throw new Error("Rust label limit");
+        }
+    }
+    destination(word: string): string {
+        return this.labels.lookup(word) === null ? word : concat("ts0_", word);
+    }
     attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
@@ -452,6 +464,8 @@ export class Tree {
         this.storage = new Rows<StoredField>();
         this.fields = new Rows<string>();
         this.parents = new Rows<string>();
+        this.labels = new TextIndex(0xffff_fff0);
+        this.comments = new Rows<string>();
         this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();

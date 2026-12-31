@@ -50,6 +50,16 @@ export class Tree {
     storage: Rows<StoredField>;
     fields: Rows<string>;
     parents: Rows<string>;
+    /** [lld] Original lines with the appropriate Rust line or documentation delimiter. */
+    comments: Rows<string>;
+    /** [lld] Record an authored label separately from value identifiers to keep implicit destinations disjoint. */
+    reserveLabel(this: mut<Tree>, name: string): void {
+        design();
+    }
+    /** [lld] Use the reserved Rust prefix only when the generated destination would shadow an authored label. */
+    destination(word: string): string {
+        design();
+    }
     attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;

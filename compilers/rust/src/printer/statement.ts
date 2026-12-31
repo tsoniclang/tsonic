@@ -379,7 +379,7 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Repeat>(row)) {
         return repeat(out, tree, row);
     } else if (is<Jump>(row)) {
-        jump(out, row);
+        jump(out, tree, row);
     }
     out.text(";");
 }
@@ -462,7 +462,7 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
         out.line();
     }
     if (row.head.step) {
-        stepLabel(out, row);
+        stepLabel(out, tree, row);
     }
     block(out, tree, row.body);
     if (row.step.count !== 0) {
