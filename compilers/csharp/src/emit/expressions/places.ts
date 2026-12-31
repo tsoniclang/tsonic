@@ -439,6 +439,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         return initial;
     }
     let declaration = new Declare(index, initial, false);
+    declaration.savedOperand = use.save !== null;
     const address = addressable(source, use);
     declaration.materialized = !address && frame.routine.variables[index].mode === "in ";
     if (

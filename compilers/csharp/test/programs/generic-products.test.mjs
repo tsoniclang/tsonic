@@ -862,19 +862,24 @@ export function main(): void {
     assert.match(code, /Update\(ref value,/);
 });
 
-test("a nonescaping read accepts a whole union and a copied argument without a descriptor", () => {
+test("a nonescaping read distinguishes a whole union from a lent payload", () => {
     const code = run(`class Other { n: int32; constructor(n: int32) { this.n = n; } }
 type Either = int32 | Other;
 function read(item: Either): int32 {
     if (is<Other>(item)) return item.n;
     return item;
 }
+function mixed(item: Either): int32 {
+    if (is<Other>(item)) return item.n;
+    return item;
+}
 export function main(): void {
-    const x: Either = new Other(7);
-    if (read(x) + read(4) !== 11) throw new Error("read");
+    let x: Either = new Other(7);
+    if (read(x) + mixed(x) + mixed(4) !== 18) throw new Error("read");
 }`);
     assert.match(code, /int Read\(in Either item\)/);
     assert.doesNotMatch(code, /Read\(UnionLoan/);
+    assert.match(code, /int Mixed\((?:in )?UnionLoan item\)/);
 });
 
 test("a read widens only sources with payloads of at most sixteen bytes", () => {

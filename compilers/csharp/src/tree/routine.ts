@@ -50,7 +50,7 @@ export function stableAliases(row: Routine): Map<uint32, uint32> {
         const slot = row.variables[item.variable];
         if (
             slot.mode !== "ref " ||
-            slot.fromSource ||
+            (slot.fromSource && !item.savedOperand) ||
             slot.captured ||
             !slot.backing.isEmpty() ||
             slot.type.address ||

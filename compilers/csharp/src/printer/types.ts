@@ -843,7 +843,7 @@ function supportDirectives(modules: SourceFiles): string {
         if (declared !== null) {
             support.declared.set(product.key, declared);
         }
-        if (product.value !== "Tsonic.Generated" && (declared !== null || hosts.contains(identifierKey(product.key)))) {
+        if (declared !== null || (product.value !== "Tsonic.Generated" && hosts.contains(identifierKey(product.key)))) {
             support.products.set(product.key, product.value);
             support.aliases.set(product.key, product.key);
         }

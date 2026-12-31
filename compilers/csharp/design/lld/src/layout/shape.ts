@@ -34,6 +34,8 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
     design();
 }
 
+/** [lld] Keep the unqualified stem of repeated products available for namespace-local declarations. A private key for a concrete homonym cannot occupy that stem in support code. */
+/** [lld] Pick each named union home before its unnamed or optional carrier gets a private key. */
 /** [lld] Retain a shared nominal family only for compatible placement, fields and selected member definitions. Resolve each paired element and policy only after allocating aggregate names. Partition the candidates by the selected constructor group. Non-uniform native storage and receiver sets stay concrete without splitting compatible siblings. */
 /** [lld] Join native instance surfaces by selected declaration and shared group. Preserve constructor presence and reject conflicting selected method groups. A phantom actual can be any selectable value layout independent of field spelling. */
 /** [lld] Refine the native product keys through shared field dependencies before naming. Keep a dependent nominal only with a representable family for every nested application. */

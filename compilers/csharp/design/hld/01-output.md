@@ -783,3 +783,16 @@ an explicit source alias. For ambiguous imports use a distinguishing
 namespace component or qualification. Use the same name resolution for
 constructors, type arguments, policies and storage members. Emit aliases
 against declarations, never against a different file's local spelling.
+
+## Saved operands and declaration identity
+
+A selected operand can carry its source's suggested name without declaring
+that name. A saved writable reference to a stable local uses that local
+directly when both addresses remain identical and neither binding is
+reassigned by reference. Preserve authored declarations and comments.
+
+Use separate internal keys for homonyms in different namespaces. A support
+file can see a declaration from the root namespace and one from a library
+at the same time. Import each displaced key from its declaring namespace,
+including the root, so the spelling of the first declaration cannot capture
+the second.

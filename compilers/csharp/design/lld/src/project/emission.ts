@@ -59,7 +59,7 @@ function safePath(path: string): string {
     design();
 }
 
-/** [lld] Collect reached files including type-only homes. Reserve directory namespaces, authored products and free host stems before allocating Module names. Disambiguate with the nearest parent word before numbering. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
+/** [lld] Collect reached files including type-only homes. Reserve directory namespaces, authored products and free host stems before allocating Functions names. Give the first free declaration in each namespace its unqualified stem. Disambiguate with the nearest parent word before numbering. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
 /** [lld] Assign an instance method emitted in the product declaration to the product file before planning any import. Extension and free calls remain in the declaring file. */
 function sourceFiles(
     tree: mut<Tree>,

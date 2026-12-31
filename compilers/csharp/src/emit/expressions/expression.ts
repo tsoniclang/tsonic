@@ -107,6 +107,7 @@ import { suspend } from "../suspension/resume.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { MachineTarget } from "@core/operations/machine";
 import { CallSignature } from "@core/storage/signature";
+import type { Representatives } from "@program/targets/definitions";
 import type { Selection } from "@program/targets/control/select";
 import { listHome, bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
@@ -231,10 +232,8 @@ export function writeTarget(
     const previous = frame.resultHome;
     const saved = use.save;
     frame.storedResult = stored;
-    if (
-        saved !== null &&
-        retainedLoan(source.layout.shapes.table.definitions.groups, source.body.binding(saved).storage)
-    ) {
+    const groups: borrow<Representatives> = source.layout.shapes.table.definitions.groups;
+    if (saved !== null && retainedLoan(groups, source.body.binding(saved).storage)) {
         const home = frame.routine.variables[frame.homes.local(saved)];
         frame.storedResult = new StoredResult(home.type.keyword === "global::Tsonic.Runtime.UnionLoan");
     }
@@ -762,8 +761,7 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
         : source.program.types.parameterType(signature, index);
     const number = argumentBody(source, node);
     if (number !== null) {
-        const selection: borrow<Selection> = source.layout.shapes.selected;
-        const body = selection.body(number, new Host());
+        const body = source.layout.shapes.selected.body(number, new Host());
         const receiver = body.signature.receiver;
         const id =
             listed && index === 0 && receiver !== null

@@ -20,6 +20,8 @@ export class Declare {
     readonly usingValue: boolean;
     /** [lld] An input temporary without a source address owns the materialization instead of binding ref readonly to an rvalue. */
     materialized: boolean;
+    /** [lld] A temporary selected by Use.save can inherit an authored suggestion without declaring the source binding. */
+    savedOperand: boolean;
     /** [lld] Permission from the selected local only. Check the final address before binding the reference. */
     lendInitial: boolean;
     constructor(variable: uint32, initial: uint32 | null, usingValue: boolean) {

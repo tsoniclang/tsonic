@@ -185,6 +185,24 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
     return value;
 }
 
+function unionHomes(program: Program, selected: Selection): Map<uint32, TypeId> {
+    let aliases = new Map<uint32, TypeId>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (
+            !program.types.open(type) &&
+            program.types.kind(type).same(kindUnion) &&
+            selected.facts.names.home(type) !== null
+        ) {
+            const group = program.types.withoutAbsence(type);
+            if (group.same(type) || !aliases.containsKey(group.position)) {
+                aliases.set(group.position, type);
+            }
+        }
+    }
+    return move(aliases);
+}
+
 export function prepareShapes(
     program: Program,
     selected: Selection,
@@ -211,20 +229,7 @@ export function prepareShapes(
     let used = new Set<string>();
     let products: TypeId[] = [];
     let carriers: TypeId[] = [];
-    let aliases = new Map<uint32, TypeId>();
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        if (
-            !program.types.open(type) &&
-            program.types.kind(type).same(kindUnion) &&
-            selected.facts.names.home(type) !== null
-        ) {
-            const group = program.types.withoutAbsence(type);
-            if (group.same(type) || !aliases.containsKey(group.position)) {
-                aliases.set(group.position, type);
-            }
-        }
-    }
+    const aliases = unionHomes(program, selected);
     let stems = new Set<string>();
     let repeated = new Set<string>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -269,7 +274,12 @@ export function prepareShapes(
         }
         const chosen = aliases.get(type.position) ?? type;
         const plain = selected.facts.names.plainType(chosen);
-        const name = repeated.contains(className(title(plain, styleNames))) ? selected.facts.names.type(chosen) : plain;
+        const stem = className(title(plain, styleNames));
+        const ambiguous = repeated.contains(stem);
+        if (ambiguous) {
+            used.insert(stem);
+        }
+        const name = ambiguous ? selected.facts.names.type(chosen) : plain;
         aggregates.push(calculate(shapes, type, productName(title(name, styleNames), used)));
         indices.replace(type.position, aggregates.len());
     }

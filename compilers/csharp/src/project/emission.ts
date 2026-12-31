@@ -450,7 +450,6 @@ function methodHomes(tree: mut<Tree>, declarations: Map<string, uint32>, modules
 function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: TypeNames, style: boolean): Set<string> {
     let occupied = new Set<string>();
     let owners = new Map<uint32, string>();
-    let repeated = new Set<string>();
     let choices = new Map<uint32, string>();
     for (const item of types) {
         const home = files.homes.get(item.id);
@@ -468,12 +467,7 @@ function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: Type
         }
         const plain = className(title(naming.plainType(new Id<TypeRow>(item.id)), style));
         if (key !== plain && !reservedProduct(plain)) {
-            const name = base + identifierKey(plain);
-            if (repeated.insert(name)) {
-                choices.set(item.id, plain);
-            } else {
-                occupied.insert(name);
-            }
+            choices.set(item.id, plain);
         }
     }
     for (const item of types) {
