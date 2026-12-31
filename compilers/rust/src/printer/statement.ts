@@ -1,3 +1,4 @@
+import { singleGroup, alternative } from "./condition.js";
 import { statementLine, statementNotes } from "./attributes.js";
 import {
     CaughtValue,
@@ -103,6 +104,10 @@ export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: bo
 }
 
 function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail: boolean): void {
+    const group = singleGroup(tree, body);
+    if (group !== null) {
+        return contents(out, tree, group, unit, tail);
+    }
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
@@ -911,11 +916,7 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
         }
         out.text(" ");
         block(out, tree, chosen);
-        if (other.count !== 0) {
-            out.text(" else ");
-            block(out, tree, other);
-        }
-        return;
+        return otherwise(out, tree, other);
     }
     const inverse = row.yes.count === 0 && row.no.count !== 0;
     const present = row.present;
@@ -930,11 +931,19 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
         return block(out, tree, row.no);
     }
     block(out, tree, row.yes);
-    if (row.no.count === 0) {
+    otherwise(out, tree, row.no);
+}
+
+function otherwise(out: mut<Writer>, tree: Tree, body: Block): void {
+    if (body.count === 0) {
         return;
     }
     out.text(" else ");
-    block(out, tree, row.no);
+    const next = alternative(tree, body);
+    if (next === null) {
+        return block(out, tree, body);
+    }
+    branch(out, tree, next);
 }
 
 function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {

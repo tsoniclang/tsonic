@@ -1,3 +1,4 @@
+import { referenceHome } from "../frame/bindings.js";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { MoveValue, type Use } from "@program/targets/control/events";
 import { type ArmSource, armPath, selectArm } from "../values/arm.js";
@@ -17,7 +18,7 @@ import type { Fault } from "@types/domains/operators";
 import { BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
 import type { Frame, ExpressionId } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Binding } from "../../tree/binding.js";
+import type { Binding } from "../../tree/binding.js";
 import type { Run } from "../../tree/run.js";
 import type { Tree } from "../../tree/tree.js";
 import { Binary, type Expression, Matches, Method, Negated, Payload, Variable } from "../../tree/expression.js";
@@ -226,9 +227,8 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
                   armPath(frame.tree, forms, owner.type, arm, owner.loan),
                   nullable(page.program, owner.type),
               );
-    const name = frame.tree.bindings.add(new Binding(null, "payload", false, null));
+    const name = referenceHome(frame.tree, "payload");
     const address = !owner.loan || !page.layout.pointer(arm, readPassing);
-    frame.tree.markReference(name);
     const pattern = new CheckedPayload(value, tag, name, address, proof.taken);
     const key = frame.tree.payloads.add(pattern);
     frame.tree.payloadIndex.insert(pos, 0, key.position);

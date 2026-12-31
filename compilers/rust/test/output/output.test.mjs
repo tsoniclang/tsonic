@@ -279,8 +279,9 @@ test("a tagged scalar and text union has named Rust payloads", () => {
     assert.doesNotMatch(code, /Union_\d+|\w+_[a-f\d]{8}\b/);
     assert.match(code, /Int32\(i32\)/);
     assert.match(code, /String\(Text\)/);
-    assert.match(code, /if let [\w:]+::Int32\(_\) = \w+ \{/);
-    assert.match(code, /=> payload/);
+    assert.match(code, /if let [\w:]+::Int32\((\w+)\) = &x \{\s+return \*\1;/);
+    assert.doesNotMatch(code, /unreachable!\(\)/);
+    checkClient(project, "assert_eq!(library::run(43), 42);");
 });
 
 test("widening a nullable union maps every source payload once", () => {
@@ -784,4 +785,24 @@ test("two Rust cases named by the same class use their distinguishing source dir
     assert.match(code, /Either::LeftFrame\(/);
     assert.match(code, /Either::RightFrame\(/);
     assert.doesNotMatch(code, /Either::Frame_\d+/);
+});
+
+test("a sole local scope keeps the routine tail and chained alternatives", () => {
+    const { project, diagnostic } = emit(`
+        export function run(n: int32): int32 {
+            {
+                const input = n + 1;
+                if (input < 0) { return -1; }
+                else if (input === 0) { return 0; }
+                else { return input; }
+            }
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /fn run\([^)]*\) -> i32 \{\s+let input/);
+    assert.match(code, /\} else if /);
+    checkClient(
+        project,
+        "assert_eq!(library::run(-2), -1); assert_eq!(library::run(-1), 0); assert_eq!(library::run(5), 6);",
+    );
 });

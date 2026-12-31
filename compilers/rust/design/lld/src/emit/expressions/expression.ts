@@ -5,6 +5,7 @@
  * Coalescing to a read of a payload converts an owned optional into its read view before the match.
  * Mark a saved fallback owner before entering its arm. Preserve acquire and installation events.
  * At a selected payload projection, first check for the binding of the proven edge.
+ * Use the input expression as the name origin for each held operand of a deferred call.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 

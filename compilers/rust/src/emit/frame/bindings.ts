@@ -241,3 +241,9 @@ export function inputHome(tree: mut<Tree>, value: Id<Expression>): Id<Name> {
     }
     return name;
 }
+
+export function referenceHome(tree: mut<Tree>, hint: string): Id<Name> {
+    const name = tree.bindings.add(new Name(null, hint, false, null));
+    tree.markReference(name);
+    return name;
+}

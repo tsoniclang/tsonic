@@ -993,6 +993,7 @@ export function prepareCall(
                 values.append(input);
             } else {
                 const name = inputHome(frame.tree, input);
+                frame.origins.add(name, use.expression);
                 frame.statement(new Hold(name, input));
                 values.append(frame.tree.read(name));
             }

@@ -87,3 +87,8 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
 export function inputHome(tree: mut<Tree>, value: Id<Expression>): Id<Name> {
     design();
 }
+
+/** [lld] Establish a pattern binding that always carries a Rust reference. Keep the hint separate from the assigned name. */
+export function referenceHome(tree: mut<Tree>, hint: string): Id<Name> {
+    design();
+}
