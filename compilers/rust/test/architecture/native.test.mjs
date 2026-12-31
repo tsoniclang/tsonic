@@ -149,9 +149,9 @@ const approved = [
     ],
     [
         "runtime/text/text.rs",
-        275,
-        "e8e719f2a79e39b8485cc7378499fb5f07fd45d45a614bba55cdf7d47d1d1447",
-        "Claude 550 and 2026-12-30, Ada A-2927 and A-3337, Rust LLD 8. Render integers in their own signed or unsigned domain. Append at a place that gives its text.",
+        271,
+        "c4efd7784f4275568af02896e223760f80ab180ae4f1cd525f502589ed7d91fd",
+        "Ada and Juno 118, 31 December 2026, Claude B-3060 and B-3061. Check a range against its current view once and share its backing text.",
     ],
     [
         "runtime/text/words.rs",
