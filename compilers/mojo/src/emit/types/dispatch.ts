@@ -27,7 +27,6 @@ import {
     runtimeFailure,
     runtimeKnown,
     runtimeKnownview,
-    runtimeLendmut,
     runtimeTakeobject,
     runtimeUnreached,
 } from "../../runtime/catalog.js";
@@ -60,7 +59,7 @@ import {
     Variable,
 } from "../../tree/statement.js";
 import { Parameter, type Convention, conventionEnd, conventionRead, Outcome, type Type } from "../../tree/type.js";
-import { applied, applied2, runtimeCall } from "../adapters/apply.js";
+import { applied, applied2 } from "../adapters/apply.js";
 import { movedOut } from "../slots/moved.js";
 import { ending, structForm } from "../releases/ending.js";
 import { borrowsExecutor, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
@@ -79,7 +78,7 @@ import {
     text,
 } from "../frame/expression.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
-import { heldRead, holding } from "../frame/frame.js";
+import { heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { receiverFields, readSubject } from "./receiver.js";
 import {
@@ -405,7 +404,7 @@ function calling(link: mut<Link>, type: TypeId, launch: boolean): Method {
             if (consumed) {
                 environment = dispatch.link.tree.bindings.add(new Binding("environment"));
                 const held = reference(dispatch.link.tree, environment);
-                inputs.append(runtimeCall(dispatch.link, runtimeLendmut, held));
+                inputs.append(holding(dispatch.link, held, heldChange));
             } else if (captures !== 0) {
                 const object = dispatch.part(objectName);
                 const form = environmentType(dispatch.link, target);

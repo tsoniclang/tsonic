@@ -931,15 +931,15 @@ function testStore(frame: mut<Frame>, page: Source, id: StatementRef, node: Stor
     const previous = node.previous;
     if (previous !== null) {
         point(frame, page, previous.old);
-    }
-    if (previous !== null && growsOld(frame, page, node) === growsNot) {
-        const old = page.body.binding(previous.saved);
-        const observed = page.layout.pointer(old.type, old.mode)
-            ? frame.expression(new Address(place, old.mode.mutable(), true))
-            : page.layout.bitwise(old.type)
-              ? place
-              : frame.expression(new Cloned(place));
-        save(frame, page, previous.saved, observed);
+        if (growsOld(frame, page, node) === growsNot) {
+            const old = page.body.binding(previous.saved);
+            const observed = page.layout.pointer(old.type, old.mode)
+                ? frame.expression(new Address(place, old.mode.mutable(), true))
+                : page.layout.bitwise(old.type)
+                  ? place
+                  : frame.expression(new Cloned(place));
+            save(frame, page, previous.saved, observed);
+        }
     }
     const value = operand(frame, page, node.value);
     frame.growing = null;
