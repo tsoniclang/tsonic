@@ -421,7 +421,11 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
     }
     let candidates = new Set<uint32>();
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
-        if (tree.methods[i].constructs && tree.methods[i].method < program.instances()) {
+        if (
+            tree.methods[i].constructs &&
+            !tree.methods[i].explicitReceiver &&
+            tree.methods[i].method < program.instances()
+        ) {
             constructorInputs(program, selected, table, tree.methods[i]);
         }
         const row: borrow<Routine> = tree.methods[i];

@@ -587,7 +587,7 @@ function declareIn(scopes: mut<Map<string, Set<string>>>, space: string, name: s
 
 function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], names: TypeNames, style: boolean): void {
     let indices = new Map<string, uint32>();
-    let hosts = new Map<string, Set<string>>();
+    let exports = new Map<string, Set<string>>();
     let scopes = new Map<string, Set<string>>();
     declareIn(scopes, "Tsonic", "Runtime");
     declareIn(scopes, "Tsonic", "Platform");
@@ -597,11 +597,12 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
     }
     for (const product of symbols.modules.products) {
         declareIn(scopes, product.value, product.key);
+        declareIn(exports, product.value, product.key);
     }
     for (const file of symbols.modules.owners) {
         const space = symbols.modules.spaces[file.key];
         declareIn(scopes, space, file.value);
-        declareIn(hosts, space, file.value);
+        declareIn(exports, space, file.value);
         let parent = "";
         for (const word of space.split(".")) {
             declareIn(scopes, parent, word);
@@ -620,8 +621,9 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
             }
         }
         let taken = new Set<string>();
+        symbols.imports[id].usingNames.insert("Tsonic.Generated");
         for (const imported of symbols.imports[id].usingNames) {
-            const owners: borrow<Set<string> | null> = hosts.get(imported);
+            const owners: borrow<Set<string> | null> = exports.get(imported);
             if (owners !== null) {
                 for (const name of owners) {
                     taken.insert(identifierKey(name));
@@ -632,8 +634,16 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
             taken.insert(name);
         }
         let productKeys: string[] = [];
+        let ambiguousMembers: string[] = [];
         for (const binding of symbols.imports[id].bindings) {
-            taken.insert(identifierKey(binding.key));
+            const key = identifierKey(binding.key);
+            if (taken.contains(key)) {
+                ambiguousMembers.push(binding.key);
+            }
+            taken.insert(key);
+        }
+        for (const key of ambiguousMembers) {
+            symbols.imports[id].bind(key, "");
         }
         for (const item of symbols.imports[id].products) {
             taken.insert(identifierKey(item.key));
@@ -684,6 +694,7 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
             }
             const local = distinct(alias, taken);
             symbols.imports[id].aliases.set(key, local);
+            symbols.imports[id].visible.insert(identifierKey(local));
         }
     }
 }

@@ -102,7 +102,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
             const field = value.indices.len() === 0 ? i : value.indices[i];
             items.push(`${symbols.field(value.type.keyword, field)} = ${operand(symbols, row, value.items[i])}`);
         }
-        return `new ${value.type.keyword} { ${items.join(", ")} }`;
+        return `new ${symbols.spelling(value.type.keyword)} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) {
         return numberText(value, symbols);
@@ -113,7 +113,9 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
     if (value.arm !== null && !value.scalarArm) {
         return `${symbols.support("UnionLoan")}.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
     }
-    const base = value.constant ? symbols.constant(value.slot) : symbols.slots[value.slot];
+    const cell =
+        value.constant && symbols.constantCells.contains(value.slot) && symbols.constantOwners.containsKey(value.slot);
+    const base = value.constant ? symbols.constant(value.slot) + (cell ? ".value" : "") : symbols.slots[value.slot];
     if (!value.constant && symbols.nullable.contains(value.slot) && value.fields.len() !== 0) {
         return base + ".GetValueOrDefault()";
     }
@@ -186,7 +188,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     }
     const materialize = value.materialize;
     if (materialize !== null) {
-        return `${symbols.spelling(symbols.product(materialize))}.Read(${name})`;
+        return `${symbols.qualifier(symbols.product(materialize))}.Read(${name})`;
     }
     if (native && value.fields.len() === 0) {
         return name;
@@ -356,23 +358,30 @@ export function childCode(symbols: Symbols, row: Routine, index: uint32): string
     return expression(symbols, row, row.expressions[index], site);
 }
 
+function syntaxCode(symbols: Symbols, row: Routine, value: Syntax): string {
+    if (value.transfer && !row.transfer.isEmpty()) {
+        const source = value.children[0];
+        const type = row.expressionTypes[source];
+        if (!type.parameter.isEmpty() && !type.parameter.contains("<")) {
+            return `${row.transfer}(ref ${childCode(symbols, row, source)})`;
+        }
+    }
+    let text = value.qualifier.isEmpty() ? value.parts[0] : symbols.qualifier(value.qualifier) + value.parts[0];
+    for (let i: uint32 = 0; i < value.children.len(); i += 1) {
+        text += childCode(symbols, row, value.children[i]) + value.parts[i + 1];
+    }
+    if (!value.typeArgument.isEmpty()) {
+        text += "<" + symbols.spelling(value.typeArgument) + ">()";
+    }
+    return text;
+}
+
 export function expression(symbols: Symbols, row: Routine, value: Expression, site: string): string {
     if (is<Child>(value)) {
         return childCode(symbols, row, value.index);
     }
     if (is<Syntax>(value)) {
-        if (value.transfer && !row.transfer.isEmpty()) {
-            const source = value.children[0];
-            const type = row.expressionTypes[source];
-            if (!type.parameter.isEmpty() && !type.parameter.contains("<")) {
-                return `${row.transfer}(ref ${childCode(symbols, row, source)})`;
-            }
-        }
-        let text = value.parts[0];
-        for (let i: uint32 = 0; i < value.children.len(); i += 1) {
-            text += childCode(symbols, row, value.children[i]) + value.parts[i + 1];
-        }
-        return text;
+        return syntaxCode(symbols, row, value);
     }
     if (is<FieldAccess>(value)) {
         const receiver = childCode(symbols, row, value.receiver);

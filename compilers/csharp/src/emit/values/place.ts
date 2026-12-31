@@ -1,3 +1,4 @@
+import { Declare, type Statement } from "../../tree/statement.js";
 import { fieldStorage } from "../types/struct.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -83,7 +84,9 @@ export function armOf(frame: mut<Frame>, source: Source, receiver: uint32, arm: 
     if (owner.keyword === "global::Tsonic.Runtime.UnionLoan") {
         const spelling = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
         const method = type.scalar ? "Read" : "As";
-        return frame.add(placeStep(["", `.${method}<${spelling}>()`], [receiver]));
+        let projection = placeStep(["", "." + method], [receiver]);
+        projection.typeArgument = spelling;
+        return frame.add(move(projection));
     }
     const tag = armTag(source.program, arm);
     return frame.add(placeStep(["", `.Data.${source.layout.shapes.table.payloads[tag]}`], [receiver]));
@@ -153,6 +156,42 @@ class Origin implements ImplicitlyCopyable {
     }
 }
 
+// A ref temporary cannot be captured. Select the descriptor at the same
+// declaration, so the receiver and any index are still evaluated once.
+function retainProjection(frame: mut<Frame>, slot: uint32): void {
+    const home = frame.routine.variables[slot];
+    if (home.mode.isEmpty() || !home.backing.isEmpty() || home.type.address || home.captured) {
+        return;
+    }
+    const nodes = frame.routine.blocks[home.scope].nodes.len();
+    for (let i = nodes; i !== 0; i -= 1) {
+        const id = frame.routine.blocks[home.scope].nodes[i - 1];
+        const node: borrow<Statement> = frame.routine.statements[id];
+        if (!is<Declare>(node) || node.variable !== slot || node.materialized || node.usingValue) {
+            continue;
+        }
+        const source = node.initial;
+        if (source === null) {
+            return;
+        }
+        const start: borrow<Expression> = frame.routine.expressions[source];
+        if (!(is<Syntax>(start) && start.projection) && !is<FieldAccess>(start)) {
+            return;
+        }
+        const outer = frame.type;
+        frame.type = home.type;
+        frame.type.address = true;
+        const descriptor = partLoan(frame, source);
+        frame.type = outer;
+        if (descriptor !== null) {
+            frame.routine.statements[id] = new Declare(slot, descriptor, false);
+            frame.routine.variables[slot].backing = home.name;
+            frame.requests.runtime.addresses = true;
+        }
+        return;
+    }
+}
+
 function originOf(frame: mut<Frame>, value: uint32): Origin | null {
     let at = value;
     let index: uint32 | null = null;
@@ -167,6 +206,7 @@ function originOf(frame: mut<Frame>, value: uint32): Origin | null {
             if (row.constant || row.fields.len() !== 0) {
                 return null;
             }
+            retainProjection(frame, slot);
             const type = frame.routine.variables[slot].type;
             const backing = frame.routine.variables[slot].backing;
             if (!backing.isEmpty()) {
@@ -225,6 +265,8 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
     if (!is<Syntax>(row)) {
         return value;
     }
+    const typeArgument = row.typeArgument;
+    const qualifier = row.qualifier;
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.parts.len(); i += 1) {
         parts.push(row.parts[i]);
@@ -238,7 +280,10 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
         children.push(rebased(frame, child, origin));
     }
     frame.type = frame.routine.expressionTypes[value];
-    return frame.add(new Syntax(move(parts), move(children)));
+    let step = new Syntax(move(parts), move(children));
+    step.typeArgument = typeArgument;
+    step.qualifier = qualifier;
+    return frame.add(move(step));
 }
 
 // A static lambda gets the owner of the place as its argument, so the loan costs one object and no environment.

@@ -29,6 +29,7 @@ import {
     Conditional as NativeConditional,
     Aggregate,
     Syntax,
+    readUnion,
     type Expression,
     Invoke,
     Reference,
@@ -130,7 +131,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
             return armOf(frame, source, item, supplied);
         }
         frame.type = owner;
-        return frame.add(new Syntax([owner.keyword + ".Read(", ")"], [item]));
+        return frame.add(readUnion(owner.keyword, item));
     }
     if (use.sourceUnchanged && use.mode.read()) {
         return item;

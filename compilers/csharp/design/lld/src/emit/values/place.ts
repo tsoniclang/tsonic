@@ -34,6 +34,7 @@ export function sharedField(frame: mut<Frame>, source: Source, receiver: uint32,
 /** [lld] The stored loan of a place without a captured variable (HLD 03, "The place of a loan"). Follow field accesses and marked projection steps to their owner using the receiver type and index operand. Do not parse text. Return the owner's own loan for its whole place, Loan.Field for a part of a loan, Loan.From for a part behind a handle and Loan.Index where one index is not a constant. Return null for a choice, a second index or an owner that is a plain value. */
 /** [lld] A whole cell field passes its existing cell to Loan.Of. Preserve ordinary static projections for all other parts. */
 /** [lld] Use ordinaryLoan for an existing borrowed cell, also at the root of a field or index projection. A stable owned field supplies its physical cell directly. */
+/** [lld] Promote an earlier confined projection to its descriptor at the declaration when a nested field must be retained. A projection never captures a CLR ref local or reevaluates an owner. */
 export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     design();
 }

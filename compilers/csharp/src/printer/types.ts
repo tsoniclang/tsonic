@@ -1,7 +1,7 @@
-import { Invoke, Reference, FieldAccess, type Expression } from "../tree/expression.js";
+import { Invoke, Reference, FieldAccess, type Operand, type Expression } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
-import { Declare, ForEach, For, While, If, Try, type Statement } from "../tree/statement.js";
+import { Declare, ForEach, For, While, If, Try, Switch, BlockStatement, type Statement } from "../tree/statement.js";
 import type { Member } from "../tree/expression.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct, distinct, identifierKey, initial, reserveStorage, suffixed } from "../tree/item.js";
@@ -51,6 +51,7 @@ export class Symbols {
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
+    constantCells: Set<uint32>;
     constantOwners: Map<uint32, string>;
     supportImports: string;
 
@@ -162,6 +163,7 @@ export class Symbols {
         this.defaults = ["value = default!"];
         this.constants = new Map<uint32, string>();
         this.constantOwners = new Map<uint32, string>();
+        this.constantCells = new Set<uint32>();
         this.supportImports = "";
         this.defineConstants(tree, scopes);
         this.installTypes(types);
@@ -392,9 +394,29 @@ export class Symbols {
             const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
                 if (is<Reference>(expression) && expression.constant) {
+                    if (expression.lend || (expression.arm !== null && !expression.scalarArm)) {
+                        this.constantCells.insert(expression.slot);
+                    }
                     const source = this.constantOwners.get(expression.slot);
                     if (source !== null && source !== current) {
                         files[id].usingClasses.insert(source);
+                    }
+                }
+                if (is<Invoke>(expression)) {
+                    for (let i: uint32 = 0; i < expression.arguments.len(); i += 1) {
+                        const arg: borrow<Operand> = expression.arguments[i];
+                        if (
+                            is<Reference>(arg) &&
+                            arg.constant &&
+                            i < expression.modes.len() &&
+                            expression.modes[i] === "loan"
+                        ) {
+                            this.constantCells.insert(arg.slot);
+                            const home = this.constantOwners.get(arg.slot);
+                            if (home !== null && home !== current) {
+                                files[id].usingClasses.insert(home);
+                            }
+                        }
                     }
                 }
                 if (
@@ -428,6 +450,21 @@ export class Symbols {
             }
         }
         this.imports = move(files);
+    }
+
+    qualifier(type: string): string {
+        const name = this.spelling(type);
+        const active = this.active;
+        const owner = this.modules.products.get(type);
+        if (
+            active !== null &&
+            owner !== null &&
+            name === type &&
+            (this.scope.contains(identifierKey(name)) || this.imports[active].bindings.containsKey(name))
+        ) {
+            return "global::" + owner + "." + name;
+        }
+        return name;
     }
 
     constant(id: uint32): string {
@@ -698,23 +735,50 @@ function localNames(symbols: Symbols, row: Routine, visible: Set<uint32>, reserv
     spaces.push(new LocalSpace(0));
     let positions = new Map<uint32, uint32>();
     let assigned = new Set<uint32>();
-    for (let i: uint32 = 0; i < row.blocks.len(); i += 1) {
-        const parent = positions.get(row.blocks[i].parent) ?? 0;
-        const space = positions.get(i) ?? parent;
-        positions.set(i, space);
+    let queue: uint32[] = [0];
+    positions.set(0, 0);
+    for (let cursor: uint32 = 0; cursor < queue.len(); cursor += 1) {
+        const i = queue[cursor];
+        const space = positions[i];
         for (const id of row.blocks[i].nodes) {
             const node: borrow<Statement> = row.statements[id];
             if (is<If>(node)) {
+                queue.push(node.yes);
                 positions.set(node.yes, spaces.len());
                 spaces.push(new LocalSpace(space));
                 const other = node.no;
                 if (other !== null) {
+                    queue.push(other);
                     positions.set(other, spaces.len());
                     spaces.push(new LocalSpace(space));
                 }
             } else if (is<While | For | ForEach>(node)) {
+                queue.push(node.body);
                 positions.set(node.body, spaces.len());
                 spaces.push(new LocalSpace(space));
+            } else if (is<BlockStatement>(node)) {
+                queue.push(node.block);
+                positions.set(node.block, space);
+            } else if (is<Switch>(node)) {
+                const section = spaces.len();
+                spaces.push(new LocalSpace(space));
+                for (const arm of node.arms) {
+                    queue.push(arm.body);
+                    positions.set(arm.body, section);
+                }
+            } else if (is<Try>(node)) {
+                let edges: (uint32 | null)[] = [node.body, node.handler, node.finalizer, node.closing];
+                const reader = node.reader;
+                if (reader !== null) {
+                    edges.push(reader.selector);
+                    edges.push(reader.continuation);
+                }
+                for (const target of edges) {
+                    if (target !== null) {
+                        queue.push(target);
+                        positions.set(target, space);
+                    }
+                }
             } else if (is<Declare>(node) && visible.contains(node.variable) && assigned.insert(node.variable)) {
                 spaces[space].slots.push(node.variable);
                 const initial = node.initial;

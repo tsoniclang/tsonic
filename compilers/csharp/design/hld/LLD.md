@@ -643,3 +643,30 @@ of the declaring statement, including the phase. Stop at the first
 unproved lifetime. An inactive, conditional or differently phased end
 stays explicit. Preserve the original behavior for failing ends and
 for any successor requiring explicit work after a deferred end.
+
+For file lookup collect the declarations in each namespace once. A
+namespace import exposes its types and static classes, even those that
+the file does not mention. It does not import child namespaces. Include
+the implicit generated namespace. Use those names and the enclosing
+namespace chain when shortening any runtime type or static import.
+Keep type operands of projection and materialization separate from the
+operation until the printer selects the file spelling. A type used as
+the receiver of a static method must also survive expression lookup.
+
+A constant used as the root of a retained descriptor needs one stable
+address. Choose a static readonly cell as the declaration itself. Read
+its field for ordinary uses and lend that same cell for retained uses.
+Never take a writable reference to a readonly field or make a second
+home for a loan. Plain constants retain their ordinary representation.
+
+Follow emitted block edges for local declaration spaces. A condition
+expanded into a loop shares the loop body scope, regardless of where
+its instructions were assembled. A static factory outside a generic
+product has no enclosing product parameters and uses closed inputs.
+
+A confined projection can supply a ref local. When a subsequent
+projection must instead escape through a descriptor, select the owner's
+loan at the original declaration. Keep the index and owner evaluations
+there. A static projection consumes that descriptor, never the ref
+local itself. Do this only for a declaration whose direct projection
+has a stable origin. Never replay a call to recover an address.

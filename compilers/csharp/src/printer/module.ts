@@ -234,7 +234,10 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         if (parts[position].lines.len() !== 0) {
             parts[position].lines.push("");
         }
-        if (
+        if (symbols.constantCells.contains(item.id)) {
+            const cell = symbols.support("Cell");
+            parts[position].lines.push(`    internal static readonly ${cell}<${type}> ${name} = new(${value});`);
+        } else if (
             item.type.scalar &&
             (type === "int" ||
                 type === "uint" ||

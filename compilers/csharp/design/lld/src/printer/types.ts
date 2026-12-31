@@ -54,6 +54,8 @@ export class Symbols {
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
+    /** [lld] Module declarations whose selected consumers require the actual location. */
+    constantCells: Set<uint32>;
     constantOwners: Map<uint32, string>;
     supportImports: string;
 
@@ -113,6 +115,11 @@ export class Symbols {
     }
 
     /** [lld] Resolve the constant in the scope that actually owns its storage. */
+    /** [lld] Resolve a type used as an expression against the active instance and imported methods too. */
+    qualifier(type: string): string {
+        design();
+    }
+    /** [lld] Resolve a declaration name. The consumer selects the cell or the stored value. */
     constant(id: uint32): string {
         design();
     }
@@ -128,6 +135,7 @@ export class Symbols {
     /** [lld] Name required saves by suggestion and actual multiplicity in this function. Use the implicit parameter spelling of this routine, including when re-entering after a lexical declaration. */
     /** [lld] Keep a generated name only when unique in the declaration space. Try preferred C# alternatives before numbering equal names. Names for implicit copies come from the closed owner. Count caught error bindings as declarations before allocating the catch temporary. */
     /** [lld] Reserve fixed names first. Allocate the surviving declarations by native block, respecting enclosing scopes and permitting reuse in sibling branches. */
+    /** [lld] Plan declaration spaces from the reachable native tree. Discard assembly blocks that contributed only a prefix. */
     enter(this: mut<Symbols>, row: Routine): void {
         design();
     }

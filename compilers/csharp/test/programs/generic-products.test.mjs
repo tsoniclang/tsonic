@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { run } from "../support/generated-program.mjs";
 
 test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
@@ -117,4 +119,67 @@ export function main(): void {
     assert.match(code, /ref readonly T GetEntry\w*<T, TItems>\(in ItemsBox<T, TItems> box,/);
     assert.match(code, /ref T EditEntry\w*<T, TItems>\(ref ItemsBox<T, TItems> box,/);
     assert.match(code, /int GetEntry\w*\(in ItemsBox<int, PlainItems<int>> box,/);
+});
+
+test("imported products shadow the runtime even when only their neighbour is named", () => {
+    const runtime = join(import.meta.dirname, "../../runtime");
+    const names = new Set();
+    for (const path of readdirSync(runtime, { recursive: true })) {
+        if (!path.endsWith(".cs")) continue;
+        const source = readFileSync(join(runtime, path), "utf8");
+        if (!source.includes("namespace Tsonic.Runtime;")) continue;
+        for (const declaration of source.matchAll(
+            /^(?:internal|public) [^\n]*?\b(?:class|struct|interface|enum|delegate (?:ref )?\w+) (\w+)/gm,
+        )) {
+            names.add(declaration[1]);
+        }
+    }
+    const all = [...names].sort();
+    for (const name of ["Fault", "Text", "Cell", "Binding", "Loan"]) assert.ok(names.has(name), name);
+    const models = all.map(name => `class ${name} { n: int32; constructor() { this.n = 1; } }`).join("\n");
+    const checks = all.map(name => `    total += new ${name}().n;`).join("\n");
+    const code = run(
+        `import { Anchor } from "./data/types.js";
+function positive(x: int32): string {
+    if (x < 0) throw new Error("negative");
+    return "yes";
+}
+export function main(): void {
+    const a = new Anchor();
+    if (a.count() !== ${all.length}) throw new Error("count");
+    try { positive(-1); } catch { return; }
+    throw new Error("not caught");
+}`,
+        false,
+        undefined,
+        {
+            "data/types.ts": `${models}
+export class Anchor {
+    count(): int32 {
+        let total: int32 = 0;
+${checks}
+        return total;
+    }
+}`,
+        },
+    );
+    assert.match(code, /catch \(global::Tsonic\.Runtime\.Fault\b/);
+    assert.match(code, /global::Tsonic\.Runtime\.Text\.Literal/);
+    for (const name of all) assert.ok(code.includes("struct " + name), name);
+});
+
+test("a retained constant uses its single declared cell and preserves read access", () => {
+    const code = run(`type Label = { number: int32 };
+const label: Label = { number: 37 };
+const offset: int32 = 5;
+function number(value: Label | null): int32 {
+    if (value === null) return 0;
+    return value.number;
+}
+export function main(): void {
+    if (number(label) + offset !== 42 || label.number !== 37 || number(label) !== 37) throw new Error("loan");
+}`);
+    assert.match(code, /static readonly (?:global::Tsonic\.Runtime\.)?Cell<Label> \w+ = new\(/);
+    assert.match(code, /const int Offset = 5;/);
+    assert.doesNotMatch(code, /static \(\) => ref Label|Label\.value\s*=[^=]/);
 });

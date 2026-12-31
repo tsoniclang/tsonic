@@ -11,6 +11,7 @@ import {
     Literal,
     TextLiteral,
     Syntax,
+    readUnion,
     ArmTest,
     Child,
     DefaultValue,
@@ -85,7 +86,7 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
         const previous = frame.type;
         frame.type = armType(source.layout.shapes, to);
         frame.variants.push(to);
-        const loaded = frame.add(new Syntax([frame.type.keyword + ".Read(", ")"], [value]));
+        const loaded = frame.add(readUnion(frame.type.keyword, value));
         frame.type = previous;
         return loaded;
     }
@@ -210,7 +211,7 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
     if (frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan") {
         frame.variants.push(selected);
         frame.type = armType(source.layout.shapes, selected);
-        input = frame.add(new Syntax([frame.type.keyword + ".Read(", ")"], [value]));
+        input = frame.add(readUnion(frame.type.keyword, value));
         frame.type = type;
     }
     let arms = new Widening(new Child(input), type);

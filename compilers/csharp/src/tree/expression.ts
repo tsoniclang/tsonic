@@ -217,16 +217,26 @@ export class MachineUnit {
 }
 
 export class Syntax {
+    typeArgument: string;
+    qualifier: string;
     transfer: boolean;
     readonly parts: string[];
     readonly children: uint32[];
     projection: boolean;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        this.typeArgument = "";
+        this.qualifier = "";
         this.transfer = false;
         this.projection = false;
         this.parts = move(parts);
         this.children = move(children);
     }
+}
+
+export function readUnion(keyword: string, source: uint32): Syntax {
+    let value = new Syntax([".Read(", ")"], [source]);
+    value.qualifier = keyword;
+    return move(value);
 }
 
 export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {

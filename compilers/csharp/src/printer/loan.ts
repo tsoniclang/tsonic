@@ -5,7 +5,9 @@ import { typeName, type Symbols } from "./types.js";
 // boundary. Inline fields follow the actual slot of their surviving owner.
 export function retainedPlace(symbols: Symbols, value: Reference): string {
     let place = value.constant
-        ? `global::Tsonic.Runtime.Loan.Of(static () => ref ${symbols.constant(value.slot)})`
+        ? symbols.constantOwners.containsKey(value.slot)
+            ? `${symbols.support("Loan")}.Of(${symbols.constant(value.slot)})`
+            : `global::Tsonic.Runtime.Loan.Of(static () => ref ${symbols.constant(value.slot)})`
         : symbols.backing[value.slot].isEmpty()
           ? `loan${value.slot}`
           : symbols.backing[value.slot];

@@ -35,6 +35,7 @@ export function machine(symbols: Symbols, row: Routine, value: MachineUnit, site
 }
 
 /** [lld] Render composed native operands by index in the supplied routine, parenthesizing by precedence and associativity. A local task passes the nullable execution by reference on a job wait and creates it on demand for a cursor gate. An explicit activation supplies itself. A closure environment is nested in CompilerServices. Qualify its type for both initialization and the Binding policy in a method emitted on its receiver struct. */
+/** [lld] Compose syntax operands at the use site. Apply expression lookup to static receivers and type lookup to generic arguments before printing the call. */
 export function expression(symbols: Symbols, row: Routine, value: Expression, site: string): string {
     design();
 }

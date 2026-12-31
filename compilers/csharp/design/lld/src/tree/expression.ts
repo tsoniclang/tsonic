@@ -176,6 +176,9 @@ export class MachineUnit {
 
 /** [lld] Native member access, index, conversion or call. Spelling fragments alternate with child indices. No statement or shared row is stored here. */
 export class Syntax {
+    /** [lld] Apply the file spelling to a projection type argument or to a static call receiver only when the file and routine are known. */
+    typeArgument: string;
+    qualifier: string;
     transfer: boolean;
     readonly parts: string[];
     readonly children: uint32[];
@@ -187,6 +190,10 @@ export class Syntax {
 }
 
 /** [lld] Mark a location projection at construction. Its first operand supplies the base. */
+export function readUnion(keyword: string, source: uint32): Syntax {
+    design();
+}
+
 export function placeStep(parts: owned<string[]>, children: owned<uint32[]>): Syntax {
     design();
 }
