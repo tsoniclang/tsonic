@@ -393,7 +393,10 @@ export function handoff(
             // A saved copy may already be the widened parameter. Its home, not
             // the pre-conversion source, determines what needs an address.
             const owned = !is<Lend>(use.access);
-            if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
+            const target: borrow<SharedTarget> = call.target.target;
+            if (address && is<Id<InstanceKey>>(target) && page.layout.valueInput(target, i)) {
+                values.replace(i, frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered);
+            } else if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
                 values.replace(i, borrowPlace(frame, page, use, delivered, true));
             } else {
                 values.replace(i, delivered);

@@ -6,7 +6,8 @@ import type { Branch } from "../tree/statement.js";
  * Distinguish an unannotated single group or alternative from a block with its own comments, work or terminating guard.
  * Print each selected union mapping as one match arm, grouped with the other arms when the match needs more than one line.
  * A proven conditional uses one match with a binding on the selected alternative and a fallback for the other expression.
- * Print both established variants for a paired conditional. Keep the wildcard for a single established outcome.
+ * Print both established variants for a paired conditional. Use None opposite Some and a wildcard for other unpaired variants.
+ * For a borrowed optional place and a direct boolean field of its established binding, use as_ref().is_some_and when absence yields false. Do not move work or control into a closure.
  * Render each required test at its position and any prior binding before a later condition using it. A guard yields only bindings used on the continuation.
  * Reference each mapping by the same name used in its source pattern.
  * Keep the enclosing block around an alternative which prints as a two-arm match.

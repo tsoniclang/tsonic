@@ -1,4 +1,5 @@
 /** [lld]
+ * At a root held by value omit only the first dereference of its source loan.
  * Owns: Prepared Rust lvalues and observations.
  * A saved mutable reference is a reborrow when the binding is another loan.
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.

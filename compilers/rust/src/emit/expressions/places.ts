@@ -159,6 +159,7 @@ export function selectPlace(
             const fixed = page.program.types.kind(type).same(kindArray);
             result = indexedPlace(frame, result, index, fixed);
         } else if (is<Deref>(part)) {
+            if (i === 0 && is<BindingRef>(root) && page.layout.valueBinding(page.body.number, root.position)) continue;
             if (previousReference || frame.tree.isReference(result) || page.layout.pointer(type, readPassing)) {
                 result = frame.expression(new Load(result, true));
             }

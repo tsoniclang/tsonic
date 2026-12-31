@@ -1,8 +1,8 @@
 import { concat } from "../platform/format.js";
-import { type Remap, Load, Binary } from "../tree/expression.js";
+import { type Remap, Load, Binary, Field, Variable, Truth } from "../tree/expression.js";
 import { binding, pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
 import type { Block } from "../tree/block.js";
-import { Branch, Group, type ConditionChain } from "../tree/statement.js";
+import { Branch, Group, type CheckedPayload, type ConditionChain } from "../tree/statement.js";
 import { Literal } from "../tree/literal.js";
 import { is, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -23,6 +23,32 @@ export function patternInput(out: mut<Writer>, tree: Tree, value: Id<Expression>
     }
     out.text("&");
     return value;
+}
+
+// A closure can read the selected field. A block or call may also have
+// an exit belonging to the surrounding function, so keep those in a match.
+function optionalPredicate(
+    tree: Tree,
+    payload: CheckedPayload,
+    present: Id<Expression>,
+    absent: Id<Expression>,
+): Id<Expression> | null {
+    if (payload.tag !== null || !tree.reference(payload.name)) return null;
+    const fallback = tree.expressionAt(absent);
+    if (
+        !(is<Truth>(fallback) && !fallback.value) &&
+        !(is<Literal>(fallback) && fallback.type.name === "bool" && fallback.bits.word3 === 0)
+    )
+        return null;
+    const field = tree.expressionAt(present);
+    if (!is<Field>(field) || field.storage !== "direct") return null;
+    const base = tree.expressionAt(field.object);
+    const name = is<Load>(base) && base.safe ? tree.expressionAt(base.pointer) : base;
+    if (!is<Variable>(name) || !name.name.same(payload.name)) return null;
+    const subject = tree.expressionAt(payload.value);
+    const place = is<Load>(subject) && subject.safe ? subject.pointer : payload.value;
+    const receiver = tree.expressionAt(place);
+    return is<Variable>(receiver) || is<Field>(receiver) ? place : null;
 }
 
 export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean, render: Print): void {
@@ -59,6 +85,18 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
         }
         const payload = tree.checkedPayload(row.test);
         if (payload !== null) {
+            const other = tree.otherPayload(row.test);
+            const present = payload.taken ? yes : row.no;
+            const absent = payload.taken ? row.no : yes;
+            const receiver = other === null ? optionalPredicate(tree, payload, present, absent) : null;
+            if (receiver !== null) {
+                render(out, tree, receiver, true);
+                out.text(".as_ref().is_some_and(|");
+                out.text(binding(tree, payload.name));
+                out.text("| ");
+                render(out, tree, present, propagate);
+                return out.text(")");
+            }
             out.text("match ");
             const subject = patternInput(out, tree, payload.value, payload.byReference);
             render(out, tree, subject, true);
@@ -67,17 +105,16 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
             out.line();
             payloadBinding(out, tree, payload);
             out.text(" => ");
-            render(out, tree, payload.taken ? yes : row.no, propagate);
+            render(out, tree, present, propagate);
             out.text(",");
             out.line();
-            const other = tree.otherPayload(row.test);
             if (other === null) {
-                out.text("_");
+                out.text(payload.tag === null ? "None" : "_");
             } else {
                 payloadBinding(out, tree, other);
             }
             out.text(" => ");
-            render(out, tree, payload.taken ? row.no : yes, propagate);
+            render(out, tree, absent, propagate);
             out.text(",");
             out.depth -= 1;
             out.line();

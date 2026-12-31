@@ -2,6 +2,7 @@ import type { Suggestion } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
+ * A small read passed by value has a value home. Do not mark it as a native reference.
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
  * Assign names to read synthetic bindings before reserving a spelling for an unreferenced staging slot. A removed hold takes no name.
  * Preserve ordered candidates for a synthetic projection until assigning the surviving locals.

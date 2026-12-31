@@ -96,6 +96,16 @@ export class Layout {
         design();
     }
 
+    /** [lld] Select a small read once per concrete parameter of a direct internal body. Exclude receivers, entries, indirect or generic families, address needs, stored loans, suspension and result origins. */
+    valueBinding(body: uint32, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Read the binding decision at a direct call, accounting for the receiver ordinal. */
+    valueInput(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+
     carriesLoan(type: TypeId): boolean {
         design();
     }

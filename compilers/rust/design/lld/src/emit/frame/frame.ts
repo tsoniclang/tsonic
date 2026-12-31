@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the formal layout for the held mode and the type of a read passed by value.
  * Owns: The native routine, current block and named joins under construction.
  * Use positions in the pending output block to identify a surviving statement range.
  * Use each binding’s open type origin inside a shared body.

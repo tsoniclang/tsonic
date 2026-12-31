@@ -1,4 +1,5 @@
 /** [lld]
+ * Deliver a small value at the selected handoff by reading its evaluated address once, after required saves.
  * Owns: The native call boundary after child evaluation.
  * At handoff use saved operand types before taking addresses. Keep deferred selections at their activation.
  * The call takes an unsaved direct local or direct field without a hold when its native base is independent of preceding deferred places. Preserve the base through checks, owner separations and retained borrows.

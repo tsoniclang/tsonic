@@ -565,3 +565,46 @@ export function run(text:string):boolean{
     assert.doesNotMatch(code, /words: (?:&)?Vec<Word<'_>>/);
     checkClient(project, 'assert!(library::run(&Text::from("word"))?);');
 });
+
+test("a borrowed optional predicate reads its field only on presence and keeps other fallbacks", () => {
+    const { body, project } = example(`
+        type Flag={once:boolean};
+        function active(x:Flag|null):boolean {return x!==null ? x.once : false;}
+        function otherwise(x:Flag|null):boolean {return x===null ? true : x.once;}
+        export function run():boolean {
+            const f:Flag={once:true};
+            const g:Flag={once:false};
+            return active(f) && !active(g) && !active(null) && otherwise(null) && !otherwise(g);
+        }
+    `);
+    assert.match(body, /\.as_ref\(\)\.is_some_and\(\|(\w+)\| \1\.once\)/);
+    assert.match(body, /None => true/);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("private reads of small Copy records use values unless their address escapes", () => {
+    const { body, project } = example(`
+        import { Copy } from "lang:capabilities";
+        class Key implements Copy {
+            readonly position:uint32;
+            constructor(n:uint32){this.position=n;}
+        }
+        class Wide implements Copy {
+            readonly a:uint64; readonly b:uint64; readonly c:uint64;
+            constructor(n:uint64){this.a=n;this.b=n;this.c=n;}
+        }
+        function at(key:Key):uint32{return key.position;}
+        function borrowed(key:Key):borrow<Key,key>{return key;}
+        function first(wide:Wide):uint64{return wide.a;}
+        export function run(n:uint32):uint32{
+            const key=new Key(n);
+            const wide=new Wide(1);
+            if(first(wide)!==1){return 0;}
+            return at(borrowed(key));
+        }
+    `);
+    assert.match(body, /fn at\(key: Key\)/);
+    assert.match(body, /fn borrowed[^\n]*\(key: &[^)]*Key\) -> &/);
+    assert.match(body, /fn first\(wide: &Wide\)/);
+    checkClient(project, "assert_eq!(library::run(7),7);");
+});

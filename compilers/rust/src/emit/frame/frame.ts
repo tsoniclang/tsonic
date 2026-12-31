@@ -61,7 +61,7 @@ import { Id } from "@base/identity/id";
 import { Address, Element, type Expression, Field, Load, Optional, Truth, Variable } from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import { SeparatedFields } from "./separated.js";
-import type { PassingMode } from "@types/rows/type-rows";
+import { type PassingMode, ownedPassing } from "@types/rows/type-rows";
 
 export type ExpressionId = Id<Expression>;
 
@@ -189,6 +189,7 @@ export class Frame {
     private heldMode(page: Source, name: Id<Binding>): PassingMode | null {
         const index = name.position - this.first;
         const named = name.position >= this.first && index < rowCount(this.storage);
+        if (named && page.layout.valueBinding(page.body.number, index)) return ownedPassing;
         return named ? localMode(page.layout, rowAt(page.body.bindings, index)) : null;
     }
     // Whether the checked program holds a shared loan at this name.
@@ -254,9 +255,12 @@ export class Frame {
         }
         const binding = page.body.binding(id);
         const forms = new Forms(page.program, page.layout);
+        const mode = page.layout.valueBinding(page.body.number, id.position)
+            ? ownedPassing
+            : localMode(page.layout, binding);
         const type = this.wholeBinding(page, id)
             ? wholeType(this.tree, forms, binding.type)
-            : contentType(this.tree, forms, binding.type, localMode(page.layout, binding), false);
+            : contentType(this.tree, forms, binding.type, mode, false);
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }

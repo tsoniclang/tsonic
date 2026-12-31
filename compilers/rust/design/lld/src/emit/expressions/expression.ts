@@ -1,4 +1,5 @@
 /** [lld]
+ * Project through a small value parameter directly when it already denotes the local value.
  * Owns: Typed expression recursion and the consumption of each operand at its use.
  * Project a separated field from its slot and take the slot only on a selected move.
  * Record a reference returned by a field projection or call at its production.

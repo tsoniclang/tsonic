@@ -21,3 +21,8 @@ export function pointer(program: Program, type: TypeId, mode: PassingMode): bool
 export function viewAddress(program: Program, type: TypeId): boolean {
     design();
 }
+
+/** [lld] Bound the native footprint of an aggregate made of Rust scalars, fixed arrays and ordinary value fields. Include padding, reject unknown or custom representations and stop above sixteen bytes. The caller establishes bitwise copyability and absence of stored loans. */
+export function smallValue(program: Program, type: TypeId): boolean {
+    design();
+}

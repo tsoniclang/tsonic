@@ -248,7 +248,7 @@ export function homes(
             row.mode.owned() &&
             layout.lifetime(row.type);
         const home = tree.bindings.add(target);
-        if (layout.pointer(row.type, localMode(layout, row))) {
+        if (!layout.valueBinding(body.number, i) && layout.pointer(row.type, localMode(layout, row))) {
             tree.markReference(home);
         }
         appendRow(result, new Home(explicitEnd, optional && member === null && layout.lifetime(row.type)));

@@ -890,3 +890,9 @@ binds a tested payload takes precedence over a second test or extraction.
 A condition of a statement and a condition producing a value follow the same
 rules. A binding introduced by a pattern is local to its successful arm. Keep
 ownership, mutable uses, whole-value reads and transfers on their selected paths.
+
+An optional value tested for a boolean field is a predicate when absence
+gives false. Print a borrowed predicate on the tested place. Only the direct
+field read moves into the closure. Leave preparations, transfers, failures
+and nonlocal control in their own arms. An explicit match on an optional
+value names the absent arm with `None`.

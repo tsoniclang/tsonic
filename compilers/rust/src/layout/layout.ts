@@ -1,9 +1,11 @@
 import type { Families } from "./definitions.js";
 import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection, UnionSupply } from "@program/targets/control/select";
-import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
+import type { ClosureId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
-import { pointer } from "./loan.js";
+import { pointer, smallValue } from "./loan.js";
+import type { Facts } from "@program/targets/selection/facts";
+import { Host, type Signature, type Storage } from "@program/targets/control/bodies";
 import type { Boxes } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
@@ -38,7 +40,7 @@ import {
     kindUnion,
     steps,
 } from "@types/domains/domains";
-import { type PassingMode, type TypeId, type TypeRow, readPassing } from "@types/rows/type-rows";
+import { type PassingMode, type TypeId, type TypeRow, Variable, readPassing } from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
@@ -132,6 +134,64 @@ export class Layout {
     readonly families: borrow<Families, context>;
     bitwise(type: TypeId): boolean {
         return this.families.bitwise(type);
+    }
+
+    private values: PairIndex;
+
+    valueBinding(body: uint32, position: uint32): boolean {
+        return this.values.lookup(body, position) !== null;
+    }
+
+    valueInput(id: InstanceId, position: uint32): boolean {
+        const number = this.selection.facts.bodies.instance(id);
+        if (!this.selection.facts.index.body(number)) return false;
+        const signature: borrow<Signature> = this.selection.body(number, new Host()).signature;
+        const offset: uint32 = signature.receiver === null ? 0 : 1;
+        if (position < offset || position - offset >= rowCount(signature.parameters)) return false;
+        return this.valueBinding(number, rowAt(signature.parameters, position - offset).position);
+    }
+
+    private planValues(this: mut<Layout>, program: Program): void {
+        const host = new Host();
+        const facts: borrow<Facts> = this.selection.facts;
+        for (let i: uint32 = 0; i < program.instances(); i += 1) {
+            const id = new Id<InstanceKey>(i);
+            const number = facts.bodies.instance(id);
+            if (
+                !facts.index.body(number) ||
+                facts.index.entry(id) ||
+                facts.indirectCaller(number) ||
+                this.families.generic(id)
+            )
+                continue;
+            const body = this.selection.body(number, host);
+            if (body.canSuspend) continue;
+            const origins = program.types.binding(body.signature.result.origins);
+            const receiver = body.signature.receiver !== null;
+            for (let j: uint32 = 0; j < rowCount(body.signature.parameters); j += 1) {
+                const ref = rowAt(body.signature.parameters, j);
+                const input = body.binding(ref);
+                const open = input.declared;
+                if (open !== null && is<Variable>(program.types.at(open).shape)) continue;
+                const storage: borrow<Storage> = input.storage;
+                if (
+                    !input.mode.read() ||
+                    !this.pointer(input.type, input.mode) ||
+                    !this.bitwise(input.type) ||
+                    !program.implicit(input.type) ||
+                    this.carriesLoan(input.type) ||
+                    storage.addressRequired ||
+                    storage.suspended ||
+                    storage.captured ||
+                    storage.requiresBacking ||
+                    storage.escapes
+                )
+                    continue;
+                if (!origins.namesInput(receiver, receiver ? j + 1 : j) && smallValue(program, input.type)) {
+                    this.values.insert(number, ref.position, 1);
+                }
+            }
+        }
     }
 
     carriesLoan(type: TypeId): boolean {
@@ -629,7 +689,9 @@ export class Layout {
         this.lifetimes = zeros(program.types.count());
         this.walks = new PairIndex();
         this.orderedEnds = zeros(program.types.count());
+        this.values = new PairIndex();
         this.storedAddresses(program, storage);
+        this.planValues(program);
         this.planEnds(program);
     }
 

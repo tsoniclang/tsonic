@@ -624,3 +624,22 @@ loop binding. Both a native iterator and a cursor over changing storage
 deliver the reference to the element itself when the binding borrows
 the complete enumeration. Only a binding represented by a view needs
 a conversion at the top of the loop. Neither delivery copies the element.
+
+### Small values read by direct calls
+
+A synchronous internal routine can receive a read of a concrete Rust
+`Copy` record or fixed array by value when its native representation is
+known to fit in 16 bytes. The layout decision belongs to the formal.
+Use it for the parameter, its local place and every direct handoff.
+Evaluate and save the source at the selected points. At handoff a
+reference to the value supplies one bitwise read. A subsequent use
+that needs a loan takes a reference to the local value.
+
+Keep the address where it is observable, where an origin in the result
+names the input, or when the backing must survive the call. Keep the
+receiver convention, external and public signatures, dispatch through
+a trait or function value, and shared generic signatures. An unknown
+size, identity, custom representation or stored loan prevents this
+choice. The rule changes neither the selected access nor a source
+obligation. Test both sides of the size bound, a returned loan, a
+generic call, a trait method and a saved operand.
