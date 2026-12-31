@@ -783,6 +783,27 @@ export function run(): int32 {
     checkClient(project, "assert_eq!(library::run(), 18);");
 });
 
+test("a deferred receiver reads an immutable file constant without a temporary", () => {
+    const { diagnostic, project } = emit(`
+const reason = "absent";
+class Report {
+    present: boolean;
+    constructor() { this.present = false; }
+    record(this: mut<Report>, text: string): boolean {
+        this.present = text === reason;
+        return this.present;
+    }
+}
+export function run(): boolean {
+    let report = new Report();
+    return report.record(reason);
+}`);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(row => row.path === "app/main.rs").text;
+    assert.match(text, /report\.record\(&[\w:]+\)/);
+    checkClient(project, "assert!(library::run());");
+});
+
 test("a repeated final read through a deferred receiver keeps the earlier place available", () => {
     const { project, diagnostic } = emit(`
 class Row {
