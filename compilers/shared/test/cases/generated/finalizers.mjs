@@ -117,9 +117,91 @@ export ${wait ? "async " : ""}function run(mode: int32, handle: int32, first: in
     };
 }
 
+// Run each loop on both early close and ordinary exhaustion. The offer
+// that was suspended at close does not resume after the finalizer.
+function closingLoop(name, body, events) {
+    return {
+        name,
+        boundary: true,
+        source: `${prelude}
+function* items(): Sequence<int32> {
+    try { yield 1; yield 2; }
+    finally {
+        ${body}
+        record(99);
+    }
+}
+export function run(stop: int32): int32[] {
+    for (const item of items()) {
+        record(item * 100);
+        if (item === stop) break;
+    }
+    return notes();
+}`,
+        calls: [
+            { call: "run", with: [1], gives: [100, ...events, 99] },
+            { call: "run", with: [0], gives: [100, 200, ...events, 99] },
+        ],
+    };
+}
+
+function* closingLoops() {
+    for (const action of ["continue", "break"]) {
+        yield closingLoop(
+            `${action} through an inner finally during sequence cleanup`,
+            `for (let i: int32 = 0; i < 3; i += 1) {
+            try {
+                if (i === 1) { ${action}; }
+                record(i + 10);
+            } finally { record(i + 20); }
+            record(i + 30);
+        }`,
+            action === "continue" ? [10, 20, 30, 21, 12, 22, 32] : [10, 20, 30, 21],
+        );
+    }
+    yield closingLoop(
+        "labelled continue through two finalizers during sequence cleanup",
+        `outer: for (let i: int32 = 0; i < 2; i += 1) {
+            for (let j: int32 = 0; j < 2; j += 1) {
+                try {
+                    try { if (j === 0) { continue outer; } }
+                    finally { record(i + 40); }
+                } finally { record(i + 50); }
+                record(60);
+            }
+            record(61);
+        }`,
+        [40, 50, 41, 51],
+    );
+    yield closingLoop(
+        "continue with an owner and a local catch during sequence cleanup",
+        `for (let i: int32 = 0; i < 2; i += 1) {
+            const held = new Item(70 + i);
+            try {
+                try {
+                    if (i === 0) { throw new Error("x"); }
+                    continue;
+                } finally { record(80 + i); }
+            } catch { record(90 + i); continue; }
+        }`,
+        [80, 90, 70, 81, 71],
+    );
+    yield closingLoop(
+        "return inside a function called during sequence cleanup",
+        `const f = (n: int32): int32 => {
+            try { if (n === 1) { return 5; } return 6; }
+            finally { record(7); }
+        };
+        record(f(1));
+        record(f(2));`,
+        [7, 5, 7, 6],
+    );
+}
+
 function* programs() {
     yield paths(false);
     yield paths(true);
+    yield* closingLoops();
     yield {
         name: "a return from try or catch crosses one shared finalizer before fallible cleanup",
         boundary: true,
