@@ -100,6 +100,7 @@ export class Frame {
         if (
             pending !== null &&
             is<Declare>(item) &&
+            item.initial !== null &&
             item.initial === pending &&
             !item.usingValue &&
             !item.materialized &&

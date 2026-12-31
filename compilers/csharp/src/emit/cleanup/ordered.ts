@@ -277,7 +277,11 @@ function physical(frame: Frame, source: Source, node: Sequence, ref: GeneralRef)
     }
     for (let i: uint32 = 0; i < rowCount(source.cleanup.entries); i += 1) {
         const entry = rowAt(source.cleanup.entries, i);
-        if (entry.scope === null || entry.scope.position !== node.scope.position) {
+        const here = entry.scope !== null && entry.scope.position === node.scope.position;
+        if (is<StepRef>(entry.start) && (entry.start.plan.position === ref.position) !== here) {
+            return new Intervals();
+        }
+        if (!here) {
             continue;
         }
         if (
@@ -285,7 +289,7 @@ function physical(frame: Frame, source: Source, node: Sequence, ref: GeneralRef)
             entry.onFailure !== null ||
             rowCount(entry.sample) !== 0 ||
             rowCount(entry.changes) !== 0 ||
-            (is<StepRef>(entry.start) && entry.start.plan.position !== ref.position)
+            is<OrderedStart>(entry.start)
         ) {
             return new Intervals();
         }

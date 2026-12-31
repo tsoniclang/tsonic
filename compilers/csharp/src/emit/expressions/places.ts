@@ -1,3 +1,4 @@
+import type { Storage } from "@program/targets/control/bodies";
 import {
     type Frame,
     callOnly,
@@ -107,7 +108,7 @@ function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         return null;
     }
     const binding = source.body.binding(saved);
-    const storage = binding.storage;
+    const storage: borrow<Storage> = binding.storage;
     if (
         binding.name !== null ||
         binding.declaration !== null ||
