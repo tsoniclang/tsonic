@@ -254,7 +254,7 @@ function list(
         const union = source.body.expression(node).type;
         if (source.layout.shapes.encloses(union, shape.element)) {
             const item = frame.link.invoke(helper, parts);
-            const present = inUnion(frame.link.tree, source.layout, union, shape.element, item);
+            const present = inUnion(frame.link, source.layout, union, shape.element, item);
             const count = member(frame.link.tree, first, "length");
             const empty = nothing(frame.link.tree);
             return frame.link.tree.addExpression(new Choice(count, present, empty));

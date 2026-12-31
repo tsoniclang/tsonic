@@ -149,7 +149,7 @@ Use a private class only if ordinary construction and all transfers preserve its
 
 ### Union tests
 
-Use the form of each closed arm in [part 2](02-values.md#4-absence-and-unions). For `int32 | null` test against null. For `string | int32` use `typeof`. For an object alongside null and a third kind, exclude null before testing for an object. Keep tags for collisions such as two numbers, two bigint types, two objects or two callable types. A narrower or wider view uses the conversion of part 2. Never choose a different form from the current value alone.
+Use the form of each closed arm in [part 2](02-values.md#4-absence-and-unions). For `int32 | null` test against null. For `string | int32` use `typeof`. For an object alongside null and a third kind, exclude null before testing for an object. Keep tags for collisions such as two numbers, two bigint types, two objects or two callable types. For an overlapping arm declare one named tag constant per using module. Test and construct with this name, including at library boundaries, in copies and in releases. Keep the tag value assigned by the closed layout for all modules and workers. The binding is private and adds no case object or allocation. A narrower or wider view uses the conversion of part 2. Never choose a different form from the current value alone.
 
 ## 5. Fixed arrays
 

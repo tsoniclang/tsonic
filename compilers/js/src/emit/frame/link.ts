@@ -41,9 +41,9 @@ import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Reference } from "../../tree/expression.js";
 import { afterNote, beforeNote, Comment, Mark } from "../../tree/mark.js";
-import { Import, type ModuleItem } from "../../tree/module.js";
+import { ConstantItem, Import, type ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
-import { invoke, reference } from "./expression.js";
+import { integer, invoke, reference } from "./expression.js";
 
 // Remember the requesting item itself. Several instances can share a source span.
 type ItemId = InstanceId | ModuleConstantId;
@@ -161,6 +161,7 @@ export class Link {
     private problemSite: SourceSite | null;
     private instances: Known;
     private constants: Known;
+    private tags: Known;
     private externals: Known;
     private guards: Known;
     // By class of plain data.
@@ -201,6 +202,7 @@ export class Link {
         this.problemSite = null;
         this.instances = new Known();
         this.constants = new Known();
+        this.tags = new Known();
         this.externals = new Known();
         this.guards = new Known();
         this.objects = new Known();
@@ -348,6 +350,23 @@ export class Link {
 
     nativeError(this: mut<Link>, input: Id<Expression>): Id<Expression> {
         return this.invoke1(runtimeErrorFrom, input);
+    }
+
+    // All modules use the same discriminator for an arm, independent of the union it occurs in.
+    tag(this: mut<Link>, arm: TypeId, number: uint32): Id<Expression> {
+        if (number === 0) {
+            throw new Error("The type is not an arm of a union");
+        }
+        const known = this.tags.at(number);
+        if (known !== null) {
+            return reference(this.tree, known);
+        }
+        const name = this.helper("case", arm);
+        const binding = this.declare(name, 1);
+        this.tags.add(number, binding);
+        const value = integer(this.tree, number);
+        this.item(new ConstantItem(binding, value));
+        return reference(this.tree, binding);
     }
 
     requestClosure(this: mut<Link>, site: owned<ClosureSite>): void {

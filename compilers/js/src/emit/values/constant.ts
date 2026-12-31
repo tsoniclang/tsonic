@@ -163,7 +163,7 @@ function part(link: mut<Link>, program: Program, layout: Layout, id: ConstantId,
                 throw new Error("Expected a unique active constant arm");
             }
             const item = part(link, program, layout, program.at(constant.components, 0), depth + 1);
-            return inUnion(link.tree, layout, constant.type, arm, item);
+            return inUnion(link, layout, constant.type, arm, item);
         }
         return aggregate(link, program, layout, constant, depth + 1);
     }

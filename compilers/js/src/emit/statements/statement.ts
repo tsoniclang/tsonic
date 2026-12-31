@@ -552,6 +552,8 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
         frame.effect(given.value);
         return guarded(frame, source, node);
     }
+    const enclosing = frame.breakTarget;
+    frame.breakTarget = null;
     const miss = node.miss;
     const other = miss === null ? null : block(frame, source, miss);
     let next: Id<Case> | null = null;
@@ -572,6 +574,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
             next = frame.link.tree.cases.add(new Case(key, j === count ? body : null, next));
         }
     }
+    frame.breakTarget = enclosing;
     if (next === null) {
         frame.effect(given.value);
         if (other !== null) {
@@ -960,8 +963,14 @@ export function loopBody(
     body: StatementRef,
     onContinue: Point,
 ): void {
+    const outerBreak = frame.breakTarget;
+    const outerContinue = frame.continueTarget;
+    frame.breakTarget = id;
+    frame.continueTarget = id;
     frame.enter();
     writeStatement(frame, source, body);
+    frame.breakTarget = outerBreak;
+    frame.continueTarget = outerContinue;
     complete(frame, source, onContinue);
     const items = frame.leave();
     const step = usedLabel(frame, id, true, null);

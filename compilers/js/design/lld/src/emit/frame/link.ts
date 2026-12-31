@@ -119,6 +119,11 @@ export class Link {
         design();
     }
 
+    /** [lld] One named private binding per used nonzero layout tag. Retain the established numeric ABI. */
+    tag(this: mut<Link>, arm: TypeId, number: uint32): Id<Expression> {
+        design();
+    }
+
     /** [lld] Queue the native function expression at its actual creation site after all capture observations. */
     requestClosure(this: mut<Link>, site: owned<ClosureSite>): void {
         design();

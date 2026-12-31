@@ -74,6 +74,8 @@ export class Frame {
     closing: Id<Binding> | null;
     selectors: PairIndex;
     limits: Uint32Vector;
+    breakTarget: StatementRef | null;
+    continueTarget: StatementRef | null;
     labels: PairIndex;
     // Loops with the step in the header.
     steps: PairIndex;
@@ -116,6 +118,8 @@ export class Frame {
         this.closing = null;
         this.selectors = new PairIndex();
         this.limits = move(limits);
+        this.breakTarget = null;
+        this.continueTarget = null;
         this.labels = new PairIndex();
         this.steps = new PairIndex();
         this.direct = new PairIndex();

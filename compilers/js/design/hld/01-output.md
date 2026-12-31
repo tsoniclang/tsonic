@@ -69,6 +69,12 @@ Follow these rows throughout selection, layout, emission and printing. The [low-
 | 52 | entry, export, re-export, type-only import | named exports, erase type-only edge |
 | 53 | kernel | selected provider where supported |
 
+### Names and ordinary expressions
+
+Rows N1, N2 and N7–N12 use directory and file words to distinguish actual conflicts. Library exports follow the package and file layout. Retain legal paths and replace a forbidden character with an underscore where an identifier is required. Preserve authored type names in generated identifiers, the local import spelling, constants and case names. For example a source import of size as measure calls measure. Test the case of ObjectValue by name.
+
+Rows F1–F9 use the receiver at a call and avoid a second local name or a second check for a proven fact. Preserve boolean and lazy conditions. Build a record in one expression where order permits it. Use null and direct reads unless an address is required. Retain source parameter types in declarations. Avoid redundant parentheses, suffixes and conversions. Omit fault locations by default.
+
 ### Permitted departures
 
 - **1–6, 26–28, 50, 52**. Keep package instances distinct. An import cannot run a source initializer. Use the fixed spelling table for an illegal name. Only a real ambiguity, shadowing, foreign receiver or change of selection justifies qualification. Choose the shortest distinguishing component of the source path. Wrap long import groups.

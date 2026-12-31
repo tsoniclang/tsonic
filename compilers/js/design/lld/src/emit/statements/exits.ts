@@ -14,7 +14,7 @@ export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<La
     design();
 }
 
-/** [lld] Read the target of a continue directly. Exit its body through the selected step, post-test or explicit continuation work when present. Otherwise continue the native loop. A break targets the loop exit. */
+/** [lld] Read the target of a continue directly. Exit its body through the selected step, post-test or explicit continuation work when present. Otherwise continue the native loop. A break targets the loop exit. Omit the label for the nearest native destination unless breaking past explicit exhaustion work. */
 export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again: boolean): void {
     design();
 }

@@ -18,6 +18,12 @@ Apply the [JavaScript column and its permitted departures](01-output.md#source-f
 
 For each group compare the generated compiler to the source and record the count and reason for each departure. Verify byte equality on self-compilation.
 
+## Checked cases and transfers
+
+Use Link to intern each referenced case binding by the numeric discriminator already assigned by layout. Bind its case name once and refer to it by id. Leave null and native tests untagged. Use the shared narrowing edge only for proven reads of an unchanged subject. Observe each original use, including access, conversion and end. A test cannot supply a saved place after invalidation.
+
+Save and restore the native loop and break destinations when entering a loop body. A native switch masks only the break destination. A break across required exhaustion and a continue that runs a step block retain their specific destination. Never use a label as a substitute for cleanup.
+
 ## Command bootstrap
 
 Stage the command libraries with `installCommand` beside the first compiler,

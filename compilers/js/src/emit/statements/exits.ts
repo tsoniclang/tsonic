@@ -26,20 +26,21 @@ export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<La
 }
 
 export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again: boolean): void {
+    const row = source.body.statement(id);
+    const exhaustion =
+        is<Traversal<Use, Suspension, ItemDelivery>>(row.kind) && exhaustionWork(frame, source, row.kind);
     if (again) {
-        const row = source.body.statement(id);
         // The step in the header follows a native continue.
         const stepped = frame.steps.lookup(id.position, 0) !== null;
-        if (
-            (is<Loop<Use>>(row.kind) && (row.kind.step !== null || row.kind.testAfterBody) && !stepped) ||
-            (is<Traversal<Use, Suspension, ItemDelivery>>(row.kind) && exhaustionWork(frame, source, row.kind))
-        ) {
+        if ((is<Loop<Use>>(row.kind) && (row.kind.step !== null || row.kind.testAfterBody) && !stepped) || exhaustion) {
             const step = label(frame, id, true);
             frame.statement(new Break(step));
             return;
         }
     }
-    const target = label(frame, id, false);
+    const nearest = again ? frame.continueTarget : frame.breakTarget;
+    const direct = nearest !== null && nearest.position === id.position && !exhaustion;
+    const target = direct ? null : label(frame, id, false);
     frame.statement(again ? new Continue(target) : new Break(target));
 }
 

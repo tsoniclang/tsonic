@@ -1,3 +1,4 @@
+import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
@@ -10,7 +11,7 @@ export function present(tree: mut<Tree>, value: ExpressionId): ExpressionId {
     design();
 }
 
-export function active(tree: mut<Tree>, layout: Layout, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
+export function active(link: mut<Link>, layout: Layout, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
     design();
 }
 
@@ -24,7 +25,7 @@ export function untagged(tree: mut<Tree>, value: ExpressionId, nullable: boolean
 }
 
 export function inUnion(
-    tree: mut<Tree>,
+    link: mut<Link>,
     layout: Layout,
     union: TypeId,
     arm: TypeId,
@@ -34,6 +35,6 @@ export function inUnion(
 }
 
 /** [lld] Change the representation of the selected arms, preserving null and payload identity. */
-export function widen(tree: mut<Tree>, source: Source, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+export function widen(link: mut<Link>, source: Source, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     design();
 }

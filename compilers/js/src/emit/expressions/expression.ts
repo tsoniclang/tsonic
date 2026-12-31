@@ -388,7 +388,7 @@ export function writeTypeTest(frame: mut<Frame>, source: Source, id: ExpressionR
             if (!union) {
                 return new Stored(frame.link.tree.addExpression(new TruthLiteral(true)), null);
             }
-            const test = active(frame.link.tree, source.layout, type, value, arm);
+            const test = active(frame.link, source.layout, type, value, arm);
             result = result === null ? test : binary(frame.link.tree, operatorOr, result, test);
             break;
         }

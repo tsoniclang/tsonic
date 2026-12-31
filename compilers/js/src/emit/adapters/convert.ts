@@ -414,7 +414,7 @@ function selected(link: mut<Link>, types: Closed, union: TypeId, arm: TypeId, va
         return typed(link, types, arm, value);
     }
     const tag = member(link.tree, value, "tag");
-    const wanted = integer(link.tree, types.layout.tags.at(arm));
+    const wanted = link.tag(arm, types.layout.tags.at(arm));
     return binary(link.tree, operatorEqual, tag, wanted);
 }
 
@@ -439,7 +439,7 @@ function untested(types: Closed, union: TypeId): TypeId {
 // A value of one type of a union. What the program gets has a tag if the union has tags.
 function carried(link: mut<Link>, types: Closed, way: Passage, union: TypeId, value: ExpressionId): ExpressionId {
     const result = converted(link, types, way, value);
-    return way.taking ? inUnion(link.tree, types.layout, union, way.type, result) : result;
+    return way.taking ? inUnion(link, types.layout, union, way.type, result) : result;
 }
 
 // typeof value === "string" ? textFrom(value) : value

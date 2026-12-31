@@ -15,7 +15,7 @@ import { plainRoutine, Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Closed } from "../frame/closed.js";
 import { writeConstant } from "../values/constant.js";
-import { type ExpressionId, integer, member, reference } from "../frame/expression.js";
+import { type ExpressionId, member, reference } from "../frame/expression.js";
 import { writeLibrary, writeObject, writeRecord } from "./library.js";
 import type { Link } from "../frame/link.js";
 import { writeView } from "./table.js";
@@ -45,7 +45,7 @@ function copyFields(
 
 function taggedCopy(link: mut<Link>, layout: Layout, arm: TypeId, value: ExpressionId): ExpressionId {
     let fields = new IdList<FieldValue>();
-    const tag = integer(link.tree, layout.tags.at(arm));
+    const tag = link.tag(arm, layout.tags.at(arm));
     fields.append(link.tree.fields.add(new FieldValue("tag", tag)));
     const old = member(link.tree, value, "value");
     const next = copied(link, layout, arm, old);
@@ -56,7 +56,7 @@ function taggedCopy(link: mut<Link>, layout: Layout, arm: TypeId, value: Express
 
 // An arm whose value is its own copy needs no test, because the union never changes: a write replaces it.
 function copyArm(link: mut<Link>, layout: Layout, union: TypeId, arm: TypeId, value: ExpressionId): Id<Statement> {
-    const test = active(link.tree, layout, union, value, arm);
+    const test = active(link, layout, union, value, arm);
     const next = layout.shapes.tagged(union) ? taggedCopy(link, layout, arm, value) : copied(link, layout, arm, value);
     let yes = new IdList<Statement>();
     yes.append(link.tree.addStatement(new Return(next)));
@@ -66,7 +66,7 @@ function copyArm(link: mut<Link>, layout: Layout, union: TypeId, arm: TypeId, va
 
 // The program copies a union with such an arm only where a test has excluded it.
 function refuseArm(link: mut<Link>, layout: Layout, union: TypeId, arm: TypeId, value: ExpressionId): Id<Statement> {
-    const test = active(link.tree, layout, union, value, arm);
+    const test = active(link, layout, union, value, arm);
     const stop = link.invoke(runtimeUncopied, new IdList<Expression>());
     let yes = new IdList<Statement>();
     yes.append(link.tree.addStatement(new Evaluate(stop)));

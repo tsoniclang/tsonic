@@ -67,6 +67,9 @@ export class Frame {
     selectors: PairIndex;
     /** [lld] Per scope, first ordered end handled by an open native finally, initially the end count. Ineligible scopes have no native suffix. loopLimit marks a scope whose one end the native loop writes. */
     limits: Uint32Vector;
+    /** [lld] Native destinations, null outside a loop or for a break inside a switch. */
+    breakTarget: StatementRef | null;
+    continueTarget: StatementRef | null;
     labels: PairIndex;
     /** [lld] Loops whose header has the step, so that a native continue runs it. */
     steps: PairIndex;

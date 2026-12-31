@@ -152,7 +152,7 @@ export function represented(frame: mut<Frame>, source: Source, from: TypeId, tar
         return value;
     }
     const input = widensByArm(source.layout, from, target) ? frame.keep(value.value, "value") : value.value;
-    return new Stored(widen(frame.link.tree, source, from, target, input), null);
+    return new Stored(widen(frame.link, source, from, target, input), null);
 }
 
 export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {

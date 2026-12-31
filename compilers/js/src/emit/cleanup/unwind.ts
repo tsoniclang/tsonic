@@ -219,7 +219,7 @@ function releaseUnion(
         if (!types.layout.releasing.has(arm)) {
             continue;
         }
-        const test = active(link.tree, types.layout, type, value, arm);
+        const test = active(link, types.layout, type, value, arm);
         const inside = types.layout.shapes.tagged(type) ? member(link.tree, value, "value") : value;
         const call = releaseArm(link, types, type, new Part(arm, inside), work);
         const statement = when(link.tree, test, call);
