@@ -53,9 +53,9 @@ const approved = [
     ],
     [
         "runtime/lib.rs",
-        71,
-        "d1d20548a45ca4626fe2268b543d13b13e6a4405bec65e497a65e7f8d8c4ea7e",
-        "Claude 592 and 2026-12-30, Ada A-2962 and A-3300, Rust LLD 3 §11 and §15, 5 §17. Export the typed walk and OwnedWith.",
+        74,
+        "0b4643e48f6df90a9863b6129520382a3ee220b92fcda74e3e4b90b291c5e6bd",
+        "Claude 592 and 2026-12-31, Ada A-2962, A-3300 and 2026-12-31, Rust LLD 3 §11 and §15, 5 §17. Export the typed walk and OwnedWith.",
     ],
     [
         "runtime/numbers/number.rs",
@@ -113,9 +113,9 @@ const approved = [
     ],
     [
         "runtime/storage/native.rs",
-        100,
-        "2e2480805b073ff4b747ae83e5d8435bbf9f76051e69bc770d50789626fdd371",
-        "Claude B-2885, Ada A-3480, Rust HLD 6A §6 and 8. Lend a list of foreign owners as a slice of the foreign type.",
+        101,
+        "bbda9a5704c1e551cbd3028c906b7daac5f20a6701c46cb07df26dbde7180bd3",
+        "Claude B-2885 and 2026-12-31, Ada A-3480 and 2026-12-31, Rust HLD 6A §6 and 8. Lend a list of foreign owners as a slice of the foreign type.",
     ],
     [
         "runtime/storage/machine.rs",
