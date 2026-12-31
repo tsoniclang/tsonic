@@ -70,13 +70,14 @@ export class Position implements Copy {
 
     offset(text: string, utf16: boolean): uint32 {
         this.check(text);
-        if (utf16 === usesUtf16()) {
-            return this.index;
-        }
+        return utf16 === usesUtf16() ? this.index : this.convertOffset(utf16);
+    }
+
+    private convertOffset(utf16: boolean): uint32 {
         let count: uint32 = 0;
         let index: uint32 = 0;
         while (index < this.index) {
-            const code = scalarAt(text, index);
+            const code = scalarAt(this.text, index);
             if (code === null) {
                 throw new Error("Invalid scalar boundary");
             }

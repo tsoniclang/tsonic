@@ -17,6 +17,7 @@ public static class Text
 
     public static int compareScalars(ReadOnlySpan<char> a, ReadOnlySpan<char> b)
     {
+        if (a == b) return 0;
         int at = a.CommonPrefixLength(b);
         if (at == a.Length || at == b.Length) return a.Length.CompareTo(b.Length);
         if (char.IsHighSurrogate(a[at]) != char.IsHighSurrogate(b[at]))

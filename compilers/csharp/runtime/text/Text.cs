@@ -30,7 +30,10 @@ internal partial struct Text
     };
 
     internal static bool Equal(Text first, Text second) =>
-        first.units == second.units && first.Data.SequenceEqual(second.Data);
+        first.units == second.units &&
+        (first.units == 0 ||
+         (ReferenceEquals(first.backing, second.backing) && first.first == second.first) ||
+         first.Data.SequenceEqual(second.Data));
 
     private static Text Allocate(ulong length, out Span<char> destination, ulong reserve = 0)
     {
