@@ -12,7 +12,6 @@ const { addFrame } = await import(
     new URL("../test/program/entry/executor.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 let client, invoke, runtime, directory;
-const site = ["machine", { packageInstance: "app", source: "fixture.ts" }, 9, 14];
 
 before(async () => {
     client = await compileClient("test/support/machine.ts", {
@@ -156,7 +155,7 @@ test("list growth preserves a completed prefix and failure while cutting retires
     assert.deepEqual(list, [2, 3, 5, 6]);
     list.splice(2, 1);
     const { exchange } = await runtime("slice.mjs");
-    exchange(list, 0, 3, 0, 2, ...site);
+    exchange(list, 0, 3, 0, 2, "machine");
     assert.deepEqual(list, [6, 3, 2]);
     invoke(30)(list, 40);
     assert.equal(list.length, 3);
@@ -218,30 +217,30 @@ test("nested and empty slices retain the original storage and check both bounds"
     );
 });
 
-test("scalar conversions preserve their original fault site", () => {
+test("scalar conversions retain the failing operation", () => {
     for (const [index, last, bad] of [
         [35, 127, 128],
         [36, 65535, 65536],
         [37, 0x10ffff, 0x110000],
     ]) {
-        assert.equal(invoke(index)(last, ...site), last);
-        assert.throws(() => invoke(index)(bad, ...site), { category: "ConversionRange", source: "fixture.ts" });
+        assert.equal(invoke(index)(last, "machine"), last);
+        assert.throws(() => invoke(index)(bad, "machine"), { category: "ConversionRange", operation: "machine" });
     }
-    assert.throws(() => invoke(37)(0xd800, ...site), { category: "ConversionRange" });
+    assert.throws(() => invoke(37)(0xd800, "machine"), { category: "ConversionRange" });
 });
 
-test("error conversion keeps the original exception, location and one claim", async () => {
+test("error conversion keeps the original exception and one claim", async () => {
     const { claimFailure } = await runtime("fault.mjs");
     const { errorFrom } = await runtime("library.mjs");
     const Failure = invoke(38);
-    const local = new Failure("local", "here");
+    const local = new Failure("local");
     assert.equal(local.code, null);
     const external = Object.assign(new Error("native"), { code: 17 });
-    const error = errorFrom(external, "origin");
+    const error = errorFrom(external);
     assert.equal(error.cause, external);
     assert.equal(error.code, 17);
-    assert.equal(errorFrom(error, "again"), error);
-    assert.equal(error.place, "origin");
+    assert.equal(errorFrom(error), error);
+    assert.equal("place" in error, false);
     const held = { error };
     assert.equal(claimFailure(held, "error"), true);
     assert.equal(claimFailure(held, "error"), false);

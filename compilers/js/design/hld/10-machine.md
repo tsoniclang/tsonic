@@ -90,10 +90,10 @@ element. `Resize` has an optional selected clone id. A missing clone
 on growth denotes a representation copy. Give each committed element
 its own release duty immediately.
 
-A character is a scalar number. Range faults carry the original site.
+A character is a scalar number. Range faults carry the operation name.
 Reject a surrogate, a value above the Unicode maximum or a scalar that
 does not fit the requested single unit. `ErrorAction.Error` constructs an Error from the owned message.
-`NativeError` captures host identity and original site once. `Message`
+`NativeError` captures host identity and the supplied payload once. `Message`
 reads one Error and returns owned immutable text without a failure edge.
 Preserve the same claim through a rethrow.
 

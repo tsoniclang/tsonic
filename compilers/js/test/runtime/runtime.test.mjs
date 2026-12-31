@@ -66,30 +66,24 @@ test("the catalog lists every function and every import of the files", async () 
     }
 });
 
-test("a fault carries its category, operation and place, and the text of the language", async () => {
-    const site = { packageInstance: "project", source: "main.ts" };
+test("a fault carries its category, operation and the text of the language", async () => {
     const texts = {};
     for (const [name, fail] of Object.entries(fault)) {
         if (["uncopied", "Failure", "raiseFailure", "claimFailure", "character", "code8", "code16"].includes(name)) {
             continue;
         }
         assert.throws(
-            () => fail("Operation", site, 4, 9),
+            () => fail("Operation"),
             error => {
                 assert.ok(error instanceof fault.Failure && error instanceof Error, name);
                 assert.deepEqual(
                     { ...error },
                     {
-                        place: "main.ts@4",
                         code: null,
                         kind: null,
                         offered: false,
                         category: error.category,
                         operation: "Operation",
-                        packageInstance: "project",
-                        source: "main.ts",
-                        start: 4,
-                        end: 9,
                     },
                 );
                 assert.equal(errorFrom(error), error);

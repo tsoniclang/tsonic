@@ -4,7 +4,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { type ImplicitlyCopyable, type mut } from "@platform/core";
 import { type Expression } from "../../tree/expression.js";
 import { type ExpressionId } from "../frame/expression.js";
-import type { FaultSite, Frame } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 import { type Source } from "../frame/source.js";
 
 export function countOf(frame: mut<Frame>, source: Source, type: TypeId, value: ExpressionId): ExpressionId {
@@ -16,11 +16,11 @@ export class Whole implements ImplicitlyCopyable {
         design();
     }
 
-    check(frame: mut<Frame>, from: ExpressionId, to: ExpressionId, site: FaultSite): void {
+    check(frame: mut<Frame>, from: ExpressionId, to: ExpressionId, faultName: string): void {
         design();
     }
 
-    exchange(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): ExpressionId | null {
+    exchange(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, faultName: string): ExpressionId | null {
         design();
     }
 
@@ -45,7 +45,7 @@ export class Whole implements ImplicitlyCopyable {
 export function sliceOf(
     frame: mut<Frame>,
     source: Source,
-    site: FaultSite,
+    faultName: string,
     type: TypeId,
     inputs: IdList<Expression>,
 ): ExpressionId {

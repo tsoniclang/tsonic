@@ -14,8 +14,6 @@ const { halves, shortestText } = await import(
     new URL("../test/cases/shortest.mjs", import.meta.resolve("@tsonic/host/build"))
 );
 
-const site = { packageInstance: "project", source: "main.ts" },
-    at = ["Operation", site, 1, 2];
 const numbers = seed => {
     const source = random(seed);
     return count => source.below(count);
@@ -27,7 +25,7 @@ const fails = (category, call) =>
             error instanceof Failure &&
             error.category === category &&
             error.operation === "Operation" &&
-            error.end === 2,
+            !("end" in error),
     );
 
 test("a list of bytes does what an array of numbers does", () => {
@@ -114,8 +112,8 @@ test("bytes for a library are a copy in a plain Uint8Array", () => {
 
 test("equal exchange indices are checked and cause no writes", () => {
     const data = Object.freeze([3, 4]);
-    exchange(data, 1, 1, 0, 0, ...at);
-    fails("Bounds", () => exchange(data, 1, 1, 1, 1, ...at));
+    exchange(data, 1, 1, 0, 0, "Operation");
+    fails("Bounds", () => exchange(data, 1, 1, 1, 1, "Operation"));
 });
 
 test("a reversed part reports order even with out-of-range endpoints", () => {
@@ -125,13 +123,13 @@ test("a reversed part reports order even with out-of-range endpoints", () => {
         [4, 4],
         [2, 3],
     ]) {
-        checkPart(4, from, to, ...at);
+        checkPart(4, from, to, "Operation");
     }
     for (const [from, to] of [
         [0, 5],
         [5, 5],
     ]) {
-        fails("Bounds", () => checkPart(4, from, to, ...at));
+        fails("Bounds", () => checkPart(4, from, to, "Operation"));
     }
     for (const [from, to] of [
         [3, 2],
@@ -139,7 +137,7 @@ test("a reversed part reports order even with out-of-range endpoints", () => {
         [6, 5],
         [5, 4],
     ]) {
-        fails("Order", () => checkPart(4, from, to, ...at));
+        fails("Order", () => checkPart(4, from, to, "Operation"));
     }
 });
 

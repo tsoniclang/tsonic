@@ -456,17 +456,20 @@ test("unchanged generic native calls share a guard and function values keep thei
         assert.throws(() => api.both(4, "fail"), /bad sample/);
     `,
     );
+    // Only concrete declarations can be named as function values. Both exports bind the same JS provider.
     const values = foreign(
-        source +
-            `
-        export function numbers(): (sample: int32, offset: int32) => int32 { return measure<int32>; }
-        export function texts(): (sample: string, offset: int32) => int32 { return measure<string>; }
+        `
+        import { numberOf, textOf } from "./foreign.js";
+        export function numbers(): (sample: int32, offset: int32) => int32 { return numberOf; }
+        export function texts(): (sample: string, offset: int32) => int32 { return textOf; }
     `,
-        ["both", "numbers", "texts"],
-        declarations,
-        { native },
+        ["numbers", "texts"],
+        [
+            { ...declarations[0], declaration: "numberOf(sample: int32, offset: int32): int32" },
+            { ...declarations[0], declaration: "textOf(sample: string, offset: int32): int32" },
+        ],
+        { native: native + "\nexport { measure as numberOf, measure as textOf };" },
     );
-    assert.equal(guards(values).length, 2);
     exercise(
         values,
         `

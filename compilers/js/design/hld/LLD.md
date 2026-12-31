@@ -234,7 +234,9 @@ Conditional, ShortCircuit and Coalesce own their own ArmInstalls. Select by the 
 
 At a plain Coalesce, evaluate the left operand and its presence decision once. A non-null Coalesce.acquire names the present payload’s acquisition. On the present path retain the tested value across explicit acquisition work and complete that point before delivery. When the decision always selects the present path, do the same work directly. The fallback path evaluates its own operand and never runs the present acquisition. Keep native ?? when the acquisition and both result installations are silent and the fallback needs no statements. Nested operations each use their own point and any supplied operand save.
 
-A checked arithmetic operation carries its own name. At a scalar or update use NumericOperation.operator.label for FaultSite.operation and the event’s site for its location. A division by zero in either form reports Divide. The fault category, position and operation must survive propagation through a native finalizer.
+A checked arithmetic operation carries its own name. Use NumericOperation.operator.label at a scalar or update. A division by zero in either form reports Divide. The fault category, message and operation must survive propagation through a native finalizer.
+
+Frame.appendOperation writes only the operation for a language check. Keep the event site on the compiler side. Link.nativeError passes just the exception and ErrorAction.Error just the message. Preserve the provider’s own details at failure.host. Native receipt returns an existing Failure unchanged, including its claim and cause. A required index check stays at the corresponding access. Use a single expression for an ordinary checked read when there is no intervening work or address to convey. Keep the original failure route and sequence for a place, assignment or separate acquisition.
 
 At a type test the selected matching set can be empty after specialization. An alternative of type never also has no inhabitants. Evaluate the subject once, omit never from the disjunction and yield false if nothing can match. Never apply a nullable representation’s presence test to never.
 

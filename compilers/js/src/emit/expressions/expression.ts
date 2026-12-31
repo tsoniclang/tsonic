@@ -34,6 +34,7 @@ import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
 import {
     BoundCheck,
+    MeasuredLength,
     CopyValue,
     Deref,
     Lend,
@@ -82,12 +83,12 @@ import { BindingRef, type ExpressionRef, type Point, samePoint } from "@core/bod
 import { Error, type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { Address, Stored } from "../frame/address.js";
 import { ObjectFields, content, emptyObject, fieldAddress, fieldRow, held } from "../values/place.js";
-import { FaultSite, type Frame } from "../frame/frame.js";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { appendRow, createList, popRow, rowAt, rowCount } from "@platform/list";
 import { ArrayShape, ListShape, SliceShape, UnionShape } from "../../layout/model/shape.js";
-import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
+import { runtimeAt, runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { same } from "../values/copy.js";
 import { Choice, type Expression, Spread } from "../../tree/expression.js";
@@ -313,10 +314,31 @@ export function writeProjection(frame: mut<Frame>, source: Source, use: Use, nod
             is<Lend>(use.access) &&
             use.mode.read() &&
             !replaceable(source.program.types, source.body.expression(id).type, use.mode.local());
-        const direct =
+        const shape = source.layout.shapes.at(type);
+        const contents =
             (is<CopyValue>(use.access) || reading || takes(frame, use, takesOriginal)) &&
-            (check === null || (is<BoundCheck>(check) && omitted(source, check))) &&
             quiet(frame, source, part.bounds);
+        if (
+            contents &&
+            is<ListShape>(shape) &&
+            !shape.packed &&
+            event.reachable &&
+            is<BoundCheck>(check) &&
+            !check.inclusive &&
+            !omitted(source, check) &&
+            is<MeasuredLength>(check.length) &&
+            quiet(frame, source, check.length.at) &&
+            !explicitWork(frame, source, event, failed)
+        ) {
+            const selected = writeWhole(frame, source, part.selector);
+            let inputs = new IdList<Expression>();
+            inputs.append(value);
+            inputs.append(load(frame, selected));
+            complete(frame, source, check.length.at);
+            nativeStep(frame, source, event, failed);
+            return new Stored(frame.link.invoke(runtimeAt, inputs), null);
+        }
+        const direct = contents && (check === null || (is<BoundCheck>(check) && omitted(source, check)));
         const given =
             direct || local ? writeWhole(frame, source, part.selector) : writeUse(frame, source, part.selector);
         let index = load(frame, given);
@@ -325,7 +347,6 @@ export function writeProjection(frame: mut<Frame>, source: Source, use: Use, nod
             frame.homes.alias(saved, index, null, index);
         }
         bounds(frame, source, part.bounds, value);
-        const shape = source.layout.shapes.at(type);
         if (is<SliceShape>(shape)) {
             const start = member(frame.link.tree, value, "start");
             index = binary(frame.link.tree, operatorAdd, start, index);
@@ -389,7 +410,7 @@ export function writeCast(
             const outside = explicitWork(frame, source, check, failed);
             const raw = outside ? frame.saved(input.value, source.body.expression(node.value.expression)) : input.value;
             frame.enter();
-            const value = convert(frame, numeric, raw, new FaultSite("Convert", check.site));
+            const value = convert(frame, numeric, raw, "Convert");
             result = protectedOperation(frame, source, check, new Stored(value, null), false);
         }
     } else if (delivery !== null) {
@@ -443,7 +464,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
                     : args.at(0);
                 const b = outside ? frame.saved(args.at(1), source.body.expression(right.expression)) : args.at(1);
                 frame.enter();
-                const site = new FaultSite(operation.operation.operator.label, check.site);
+                const site = operation.operation.operator.label;
                 const raw = arithmetic(frame, operation.operation, a, b, site);
                 value = protectedOperation(frame, source, check, new Stored(raw, null), false).value;
             }

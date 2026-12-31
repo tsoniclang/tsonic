@@ -114,16 +114,8 @@ export class Link {
         design();
     }
 
-    failurePlace(this: mut<Link>): Id<Expression> {
-        design();
-    }
-
+    /** [lld] Translate the exception alone, preserving identity and provider data. */
     nativeError(this: mut<Link>, input: Id<Expression>): Id<Expression> {
-        design();
-    }
-
-    /** [lld] Identify the source module of the actual fault, even across a borrowed mark. */
-    site(this: mut<Link>, origin: SourceSite): Id<Binding> {
         design();
     }
 

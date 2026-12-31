@@ -2,7 +2,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Binding } from "../../tree/binding.js";
@@ -30,16 +30,6 @@ import { TruthLiteral } from "../../tree/literal.js";
 import type { Program, SourceSite } from "@program/rows/program";
 import { type Homes, fromOrigin } from "./bindings.js";
 import type { TypeId } from "@types/rows/type-rows";
-
-export class FaultSite implements ImplicitlyCopyable {
-    readonly operation: string;
-    readonly site: SourceSite;
-
-    constructor(operation: string, site: SourceSite) {
-        this.operation = operation;
-        this.site = site;
-    }
-}
 
 // try { … } catch (error) { throw errorFrom(error); }
 export function receipt(link: mut<Link>, body: Block): Protect {
@@ -382,8 +372,8 @@ export class Frame {
     }
 
     // A failed check cannot return to the next operation, even if the helper is not inlined.
-    fault(this: mut<Frame>, test: ExpressionId, failure: RuntimeFunction, site: FaultSite): void {
-        const call = this.failure(failure, site);
+    fault(this: mut<Frame>, test: ExpressionId, failure: RuntimeFunction, operation: string): void {
+        const call = this.failure(failure, operation);
         let yes = new IdList<Statement>();
         yes.append(this.link.tree.addStatement(new Evaluate(call)));
         const block = this.link.tree.block(yes);
@@ -392,18 +382,14 @@ export class Frame {
         this.include(id);
     }
 
-    private failure(this: mut<Frame>, failure: RuntimeFunction, site: FaultSite): ExpressionId {
+    private failure(this: mut<Frame>, failure: RuntimeFunction, operation: string): ExpressionId {
         let inputs = new IdList<Expression>();
-        this.locate(inputs, site);
+        this.appendOperation(inputs, operation);
         return this.link.invoke(failure, inputs);
     }
 
-    // Adds what a runtime function needs to report a failure: operation, site, start, end.
-    locate(this: mut<Frame>, inputs: mut<IdList<Expression>>, site: FaultSite): void {
-        const module = this.link.site(site.site);
-        inputs.append(text(this.link.tree, site.operation));
-        inputs.append(reference(this.link.tree, module));
-        inputs.append(integer(this.link.tree, site.site.start));
-        inputs.append(integer(this.link.tree, site.site.end));
+    // The operation identifies the check. The source site stays in the compiler.
+    appendOperation(this: mut<Frame>, inputs: mut<IdList<Expression>>, operation: string): void {
+        inputs.append(text(this.link.tree, operation));
     }
 }

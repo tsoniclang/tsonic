@@ -295,7 +295,7 @@ relative to the output root. Neither physical source paths nor module numbers na
 
 Reserve P24 public names first. Keep the first exported spelling for internal imports from the defining module. Assign private cross-module names to functions then constants in program order. Qualify a class constant as `Math_PI`. For a private conflict or `then` add a suffix such as `size_2`.
 
-`site`, the constant with package and path for faults, exists if the module contains a check.
+Keep event sites in the compiler for diagnostics and source mapping. Fault arguments in generated JavaScript contain just the operation name. Omit all compiler-added source locations and placeholders. A provider’s own failure details remain its data.
 
 ## 7. Runtime
 

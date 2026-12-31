@@ -8,7 +8,7 @@ import { type mut } from "@platform/core";
 import { type BinaryOperator } from "../../tree/operator.js";
 import type { Tree } from "../../tree/tree.js";
 import { type ExpressionId } from "../frame/expression.js";
-import type { FaultSite, Frame } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 
 export function signed(domain: NumericDomain): boolean {
     design();
@@ -40,7 +40,7 @@ export function arithmetic(
     operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
-    site: FaultSite | null,
+    faultName: string | null,
 ): ExpressionId {
     design();
 }
@@ -56,7 +56,7 @@ export function convert(
     frame: mut<Frame>,
     conversion: NumericConversion,
     value: ExpressionId,
-    site: FaultSite | null,
+    faultName: string | null,
 ): ExpressionId {
     design();
 }

@@ -1,5 +1,4 @@
 import { IdList } from "@base/identity/list";
-import { SourceSite } from "@program/rows/program";
 import { Homes } from "../../src/emit/frame/bindings.js";
 import { nativeLimits } from "../../src/emit/cleanup/ordered.js";
 import { routineSource } from "../../src/emit/module.js";
@@ -35,7 +34,7 @@ import {
 import { convertingTo, NumericConversion, NumericOperation } from "@types/domains/operators";
 import { Error, is, move, type mut, type origins } from "@platform/core";
 import { reference } from "../../src/emit/frame/expression.js";
-import { FaultSite, Frame } from "../../src/emit/frame/frame.js";
+import { Frame } from "../../src/emit/frame/frame.js";
 import { Link } from "../../src/emit/frame/link.js";
 import { arithmetic, convert, single } from "../../src/emit/values/number.js";
 import { Shapes } from "../../src/layout/model/shape.js";
@@ -50,7 +49,7 @@ import { OutputModules } from "../../src/selection/modules.js";
 import type { JavaScriptRequest } from "../../src/selection/request.js";
 
 // The module comes from an accepted source. Exercise the three expression emitters
-// directly so that provision of a fault site is independent of range analysis.
+// directly so that inclusion of a check is independent of range analysis.
 export function links(request: JavaScriptRequest): Links {
     const modules = new OutputModules(request.program, request.selection);
     const functions = new FunctionLinks(
@@ -180,8 +179,7 @@ function publishNumber(
     frame.link.tree.settle(right);
     const first = reference(frame.link.tree, left);
     const second = reference(frame.link.tree, right);
-    const site = new SourceSite("app", "src/main.ts", 3, 7);
-    const fault = mode === "sure" ? null : new FaultSite(operation, site);
+    const fault = mode === "sure" ? null : operation;
     if (is<NumericConversion>(rule)) {
         const value = convert(frame, rule, first, fault);
         frame.statement(new Return(value));

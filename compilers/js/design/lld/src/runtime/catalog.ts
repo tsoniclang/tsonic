@@ -94,6 +94,7 @@ export const runtimePlainBytes = new RuntimeFunction(bytesFile, "plainBytes");
 export const runtimeTakeBytes = new RuntimeFunction(bytesFile, "takeBytes");
 export const runtimeViewOf = new RuntimeFunction(bytesFile, "viewOf");
 export const runtimePartOf = new RuntimeFunction(sliceFile, "partOf");
+export const runtimeAt = new RuntimeFunction(sliceFile, "at");
 export const runtimeCheckPart = new RuntimeFunction(sliceFile, "checkPart");
 export const runtimeExchange = new RuntimeFunction(sliceFile, "exchange");
 export const runtimeElementsOf = new RuntimeFunction(sliceFile, "elementsOf");

@@ -1,12 +1,20 @@
 import { bounds, order } from "./fault.mjs";
 
+// The index is an unsigned integer. Read the list length after evaluating both arguments.
+export function at(values, index) {
+    if (index >= values.length) {
+        bounds("Index");
+    }
+    return values[index];
+}
+
 // The part from `from` up to and without `to` of `count` elements.
-export function checkPart(count, from, to, operation, site, start, end) {
+export function checkPart(count, from, to, operation) {
     if (from > to) {
-        order(operation, site, start, end);
+        order(operation);
     }
     if (to > count) {
-        bounds(operation, site, start, end);
+        bounds(operation);
     }
 }
 
@@ -16,9 +24,9 @@ export function partOf(data) {
 }
 
 // Two elements of the part change places.
-export function exchange(data, start, count, first, second, operation, site, from, to) {
+export function exchange(data, start, count, first, second, operation) {
     if (first >= count || second >= count) {
-        bounds(operation, site, from, to);
+        bounds(operation);
     }
     if (first === second) {
         return;

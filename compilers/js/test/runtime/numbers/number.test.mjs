@@ -143,7 +143,7 @@ function run(name, ...inputs) {
     } catch (error) {
         assert.deepEqual(
             [error.start, error.end, error.source, error.packageInstance],
-            [3, 7, "src/main.ts", "app"],
+            [undefined, undefined, undefined, undefined],
             name + ": " + error.stack,
         );
         return error.category;

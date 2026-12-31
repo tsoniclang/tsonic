@@ -9,7 +9,7 @@ export function textFrom(value) {
 }
 
 // Snapshot the provider's message once, at delivery.
-export function errorFrom(value, place = "") {
+export function errorFrom(value) {
     let code = null;
     try {
         if (value instanceof Failure) {
@@ -30,7 +30,7 @@ export function errorFrom(value, place = "") {
     } catch {
         // The library failed while providing the text.
     }
-    return new Failure(text, place, { cause: value }, code);
+    return new Failure(text, { cause: value }, code);
 }
 
 // The function `made` stands for `value`, and with it for what `value` owns.

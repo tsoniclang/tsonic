@@ -100,7 +100,7 @@ import {
     reference,
     unary,
 } from "../frame/expression.js";
-import type { FaultSite, Frame } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 
 export function signed(domain: NumericDomain): boolean {
     return signedInteger(domain);
@@ -193,24 +193,24 @@ export function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId
 }
 
 // The operand of a check. The other operand was computed before it, so it gets its name first.
-function divisor(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, site: FaultSite | null): void {
-    if (site === null) {
+function divisor(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, faultName: string | null): void {
+    if (faultName === null) {
         return;
     }
     const zero = wide(domain)
         ? frame.link.tree.addExpression(new WideLiteral(0, 0, false))
         : integer(frame.link.tree, 0);
     const test = binary(frame.link.tree, operatorEqual, value, zero);
-    frame.fault(test, runtimeDivisor, site);
+    frame.fault(test, runtimeDivisor, faultName);
 }
 
-function count(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, site: FaultSite | null): void {
-    if (site === null) {
+function count(frame: mut<Frame>, domain: NumericDomain, value: ExpressionId, faultName: string | null): void {
+    if (faultName === null) {
         return;
     }
     const bits = integer(frame.link.tree, width(domain));
     const test = binary(frame.link.tree, operatorGreaterEqual, value, bits);
-    frame.fault(test, runtimeShift, site);
+    frame.fault(test, runtimeShift, faultName);
 }
 
 function divide(
@@ -218,15 +218,15 @@ function divide(
     operation: NumericOperation,
     first: ExpressionId,
     second: ExpressionId,
-    site: FaultSite | null,
+    faultName: string | null,
 ): ExpressionId {
     const domain = operation.domain;
     const left =
-        site === null || (frame.link.tree.inert(first) && frame.link.tree.scalar(second))
+        faultName === null || (frame.link.tree.inert(first) && frame.link.tree.scalar(second))
             ? first
             : frame.keep(first, "left");
-    const right = site === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
-    divisor(frame, domain, right, site);
+    const right = faultName === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
+    divisor(frame, domain, right, faultName);
     const value = binary(frame.link.tree, symbol(operation.operator), left, right);
     // The remainder of a negative number can be -0. Everything else is an integer of the type.
     if (operation.operator.same(opRemainder)) {
@@ -263,15 +263,15 @@ function shifted(
     operation: NumericOperation,
     first: ExpressionId,
     second: ExpressionId,
-    site: FaultSite | null,
+    faultName: string | null,
 ): ExpressionId {
     const domain = operation.domain;
     const left =
-        site === null || (frame.link.tree.inert(first) && frame.link.tree.scalar(second))
+        faultName === null || (frame.link.tree.inert(first) && frame.link.tree.scalar(second))
             ? first
             : frame.keep(first, "left");
-    const right = site === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
-    count(frame, domain, right, site);
+    const right = faultName === null || frame.link.tree.inert(second) ? second : frame.keep(second, "right");
+    count(frame, domain, right, faultName);
     const large = wide(domain);
     const amount = large ? intrinsic1(frame.link.tree, intrinsicBigInt, right) : right;
     if (operation.operator.same(opShiftRight)) {
@@ -362,13 +362,13 @@ function lowMask(tree: Tree, value: ExpressionId): boolean {
     return mask !== null && mask < 0x80000000;
 }
 
-// The result of an operation with two operands. `site` is null if it cannot fail. Its checks become statements of the frame.
+// The result of an operation with two operands. `faultName` is null if it cannot fail. Its checks become statements of the frame.
 export function arithmetic(
     frame: mut<Frame>,
     operation: NumericOperation,
     left: ExpressionId,
     right: ExpressionId,
-    site: FaultSite | null,
+    faultName: string | null,
 ): ExpressionId {
     const domain = operation.domain;
     const operator = operation.operator;
@@ -383,10 +383,10 @@ export function arithmetic(
         return domain.same(domainFloat32) ? intrinsic1(frame.link.tree, intrinsicFround, value) : value;
     }
     if (shift(operator)) {
-        return shifted(frame, operation, left, right, site);
+        return shifted(frame, operation, left, right, faultName);
     }
     if (operator.same(opDivide) || operator.same(opRemainder)) {
-        return divide(frame, operation, left, right, site);
+        return divide(frame, operation, left, right, faultName);
     }
     if (operator.same(opPower)) {
         return raised(frame, operation, left, right);
@@ -458,20 +458,20 @@ function power(tree: mut<Tree>, exponent: uint32, negative: boolean): Expression
     return tree.addExpression(new FloatLiteral(high, 0, false));
 }
 
-function truncate(frame: mut<Frame>, to: NumericDomain, value: ExpressionId, site: FaultSite | null): ExpressionId {
+function truncate(frame: mut<Frame>, to: NumericDomain, value: ExpressionId, faultName: string | null): ExpressionId {
     const whole = intrinsic1(frame.link.tree, intrinsicTrunc, value);
     if (!wide(to)) {
         const exact = zeroSign(frame.link.tree, whole);
-        if (site === null) {
+        if (faultName === null) {
             return exact;
         }
         const kept = frame.keep(exact, "exact");
         const wrapped = wrap(frame.link.tree, to, kept);
         const differs = binary(frame.link.tree, operatorNotEqual, kept, wrapped);
-        frame.fault(differs, runtimeConversion, site);
+        frame.fault(differs, runtimeConversion, faultName);
         return kept;
     }
-    if (site === null) {
+    if (faultName === null) {
         return intrinsic1(frame.link.tree, intrinsicBigInt, whole);
     }
     const kept = frame.keep(whole, "whole");
@@ -483,7 +483,7 @@ function truncate(frame: mut<Frame>, to: NumericDomain, value: ExpressionId, sit
     const inside = binary(frame.link.tree, operatorAnd, above, below);
     // Written with `!` because every comparison with NaN is false.
     const outside = unary(frame.link.tree, operatorNot, inside);
-    frame.fault(outside, runtimeConversion, site);
+    frame.fault(outside, runtimeConversion, faultName);
     return intrinsic1(frame.link.tree, intrinsicBigInt, kept);
 }
 
@@ -497,7 +497,7 @@ export function convert(
     frame: mut<Frame>,
     conversion: NumericConversion,
     value: ExpressionId,
-    site: FaultSite | null,
+    faultName: string | null,
 ): ExpressionId {
     const from = conversion.from;
     const to = conversion.to;
@@ -508,7 +508,7 @@ export function convert(
         return toFloat(frame, from, to, value);
     }
     if (floating(from)) {
-        return truncate(frame, to, value, site);
+        return truncate(frame, to, value, faultName);
     }
     if (wide(from) && !wide(to)) {
         const kept = lowBits(frame.link.tree, to, value);

@@ -32,17 +32,16 @@ import type { Module } from "@program/rows/boundary";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { ModuleId, ModuleKey } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { concat, decimal } from "../../platform/format.js";
+import { concat } from "../../platform/format.js";
 import { runtimeErrorFrom, type RuntimeFile, type RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
 import { accessNamed, needsAdapter, places, provided, type LibraryExport } from "../../selection/library.js";
 import { constantName, ImportLink, type Links } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, FieldValue, ObjectBuild, Reference } from "../../tree/expression.js";
-import { TextLiteral } from "../../tree/literal.js";
+import { type Expression, Reference } from "../../tree/expression.js";
 import { afterNote, beforeNote, Comment, Mark } from "../../tree/mark.js";
-import { ConstantItem, Import, type ModuleItem } from "../../tree/module.js";
+import { Import, type ModuleItem } from "../../tree/module.js";
 import { Tree } from "../../tree/tree.js";
 import { invoke, reference } from "./expression.js";
 
@@ -156,8 +155,6 @@ export class Link {
     // The exports of libraries and native files, each imported once.
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
-    private sources: TextIndex;
-    private sites: IdList<Binding>;
     private closures: List<ClosureSite>;
     private writing: ClosureSite | null;
     private delivery: Refusal | null;
@@ -198,8 +195,6 @@ export class Link {
         this.runtimeBindings = new IdList<Binding>();
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
-        this.sources = new TextIndex(0xffff_fff0);
-        this.sites = new IdList<Binding>();
         this.closures = createList<ClosureSite>();
         this.writing = null;
         this.delivery = null;
@@ -351,43 +346,8 @@ export class Link {
         return this.invoke(needed, inputs);
     }
 
-    failurePlace(this: mut<Link>): Id<Expression> {
-        const mark = this.tree.markAt(this.tree.current);
-        let place = this.module.name;
-        if (mark !== null) {
-            const line = concat(concat(mark.module, ":"), decimal(mark.line + 1));
-            place = concat(concat(line, ":"), decimal(mark.column + 1));
-        }
-        return this.tree.addExpression(new TextLiteral(place));
-    }
-
     nativeError(this: mut<Link>, input: Id<Expression>): Id<Expression> {
-        let inputs = new IdList<Expression>();
-        inputs.append(input);
-        inputs.append(this.failurePlace());
-        return this.invoke(runtimeErrorFrom, inputs);
-    }
-
-    // The package and the source path, for the failures of the language.
-    site(this: mut<Link>, origin: SourceSite): Id<Binding> {
-        const index = this.sources.intern(concat(concat(origin.instance, "\n"), origin.source));
-        if (index === null) {
-            throw new Error("Too many fault sources");
-        }
-        if (index < this.sites.count()) {
-            return this.sites.at(index);
-        }
-        const binding = this.declare("site", 1);
-        this.sites.append(binding);
-        let fields = new IdList<FieldValue>();
-        const packageInstance = this.tree.addExpression(new TextLiteral(origin.instance));
-        fields.append(this.tree.fields.add(new FieldValue("packageInstance", packageInstance)));
-        const source = this.tree.addExpression(new TextLiteral(origin.source));
-        fields.append(this.tree.fields.add(new FieldValue("source", source)));
-        const run = this.tree.fields.run(fields);
-        const value: Id<Expression> = this.tree.addExpression(new ObjectBuild(run));
-        this.item(new ConstantItem(binding, value));
-        return binding;
+        return this.invoke1(runtimeErrorFrom, input);
     }
 
     requestClosure(this: mut<Link>, site: owned<ClosureSite>): void {

@@ -13,7 +13,7 @@ import {
 } from "../../tree/operator.js";
 import { Evaluate, If } from "../../tree/statement.js";
 import { binary, type ExpressionId, integer, member, object } from "../frame/expression.js";
-import type { FaultSite, Frame } from "../frame/frame.js";
+import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
 // The number of elements of an array, a list or a slice.
@@ -50,12 +50,12 @@ export class Whole implements ImplicitlyCopyable {
     }
 
     // Fails if a part from one position up to the other is not inside.
-    check(frame: mut<Frame>, from: ExpressionId, to: ExpressionId, site: FaultSite): void {
+    check(frame: mut<Frame>, from: ExpressionId, to: ExpressionId, faultName: string): void {
         let inputs = new IdList<Expression>();
         inputs.append(this.count);
         inputs.append(from);
         inputs.append(to);
-        frame.locate(inputs, site);
+        frame.appendOperation(inputs, faultName);
         const checked = frame.link.invoke(runtimeCheckPart, inputs);
         const id = frame.link.tree.addStatement(new Evaluate(checked));
         frame.link.tree.check(id);
@@ -66,11 +66,11 @@ export class Whole implements ImplicitlyCopyable {
         return frame.link.tree.isName(value) || frame.link.tree.repeatable(value);
     }
 
-    private swap(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): void {
+    private swap(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, faultName: string): void {
         const left = binary(frame.link.tree, operatorGreaterEqual, first, this.count);
         const right = binary(frame.link.tree, operatorGreaterEqual, second, this.count);
         const outside = binary(frame.link.tree, operatorOr, left, right);
-        frame.fault(outside, runtimeBounds, site);
+        frame.fault(outside, runtimeBounds, faultName);
         const distinct = binary(frame.link.tree, operatorNotEqual, first, second);
         frame.enter();
         const a = frame.link.tree.addExpression(new Element(this.data, first));
@@ -86,14 +86,14 @@ export class Whole implements ImplicitlyCopyable {
     }
 
     // Two elements change places. Fails if one of them is not there.
-    exchange(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, site: FaultSite): ExpressionId | null {
+    exchange(frame: mut<Frame>, first: ExpressionId, second: ExpressionId, faultName: string): ExpressionId | null {
         if (
             this.start === null &&
             frame.link.tree.isName(this.data) &&
             this.plain(frame, first) &&
             this.plain(frame, second)
         ) {
-            this.swap(frame, first, second, site);
+            this.swap(frame, first, second, faultName);
             return null;
         }
         const start = this.start ?? integer(frame.link.tree, 0);
@@ -103,7 +103,7 @@ export class Whole implements ImplicitlyCopyable {
         inputs.append(this.count);
         inputs.append(first);
         inputs.append(second);
-        frame.locate(inputs, site);
+        frame.appendOperation(inputs, faultName);
         return frame.link.invoke(runtimeExchange, inputs);
     }
 
@@ -140,7 +140,7 @@ export class Whole implements ImplicitlyCopyable {
 export function sliceOf(
     frame: mut<Frame>,
     source: Source,
-    site: FaultSite,
+    faultName: string,
     type: TypeId,
     inputs: IdList<Expression>,
 ): ExpressionId {
@@ -155,9 +155,9 @@ export function sliceOf(
     const from = inputs.at(1);
     if (inputs.count() === 2) {
         const zero = integer(frame.link.tree, 0);
-        whole.check(frame, zero, from, site);
+        whole.check(frame, zero, from, faultName);
         return whole.after(frame, from, null);
     }
-    whole.check(frame, from, inputs.at(2), site);
+    whole.check(frame, from, inputs.at(2), faultName);
     return whole.after(frame, from, inputs.at(2));
 }

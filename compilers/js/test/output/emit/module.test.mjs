@@ -262,9 +262,11 @@ test("long expressions around closures in closures do not add up", async () => {
     assert.equal(calls, 383 * 90);
 });
 
-test("bounds and division by zero share one named import and keep their separate failure sites", async () => {
+test("a checked list read and division keep their separate errors without runtime sites", async () => {
     const { text, api } = await run("export function read(xs:int32[],i:uint32):int32 {return 2 / xs[i]}");
-    assert.match(text, /^import \{ bounds, divisor \} from "\.\.\/runtime\/fault\.mjs";/);
+    assert.match(text, /\bat\(xs, i\)/);
+    assert.match(text, /divisor\("Divide"\)/);
+    assert.doesNotMatch(text, /\bsite\b|main\.ts[:@]|packageInstance/);
     assert.equal(text.match(/from "\.\.\/runtime\/fault\.mjs"/g).length, 1);
     assert.equal(api.read([1], 0), 2);
     assert.throws(() => api.read([], 0), { category: "Bounds" });

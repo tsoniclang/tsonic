@@ -3,7 +3,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
+import { type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Binding } from "../../tree/binding.js";
@@ -29,17 +29,6 @@ export class LiveFlag {
 
     /** [lld] Start as unused. */
     constructor(id: Id<Binding>, initial: boolean | null) {
-        design();
-    }
-}
-
-export class FaultSite implements ImplicitlyCopyable {
-    readonly operation: string;
-    /** [lld] Use SourceSite.instance, source, start and exclusive end from the event, including a foreign module. */
-    readonly site: SourceSite;
-
-    /** [lld] Supply the native fault spelling and preserve the original site. */
-    constructor(operation: string, site: SourceSite) {
         design();
     }
 }
@@ -208,11 +197,11 @@ export class Frame {
         design();
     }
 
-    fault(this: mut<Frame>, test: ExpressionId, failure: RuntimeFunction, site: FaultSite): void {
+    fault(this: mut<Frame>, test: ExpressionId, failure: RuntimeFunction, operation: string): void {
         design();
     }
 
-    locate(this: mut<Frame>, inputs: mut<IdList<Expression>>, site: FaultSite): void {
+    appendOperation(this: mut<Frame>, inputs: mut<IdList<Expression>>, operation: string): void {
         design();
     }
 }

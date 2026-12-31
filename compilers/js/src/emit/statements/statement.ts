@@ -48,7 +48,7 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import { type Frame, FaultSite } from "../frame/frame.js";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -473,7 +473,7 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
         frame.include(right.at(i));
     }
     const operand = protects ? frame.keep(input.value, "right") : input.value;
-    const site = point.check === null ? null : new FaultSite(node.operation.operator.label, point.site);
+    const site = point.check === null ? null : node.operation.operator.label;
     frame.enter();
     const operation = arithmetic(frame, node.operation, old, operand, site);
     const value = protectedOperation(frame, source, point, new Stored(operation, null), false).value;
@@ -493,7 +493,7 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     if (begin.reachable && canFail(begin)) {
         frame.enter();
         const zero = integer(frame.link.tree, 0);
-        whole.check(frame, zero, at, new FaultSite("Split", begin.site));
+        whole.check(frame, zero, at, "Split");
         const check = frame.leave();
         const body = frame.link.tree.block(check);
         protectedWork(frame, source, body, begin, null);

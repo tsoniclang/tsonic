@@ -20,7 +20,7 @@ import type { ConstantId } from "@core/storage/constant";
 import { BindingRef } from "@core/bodies/structure";
 import { runtimeBounds } from "../../runtime/catalog.js";
 import { operatorGreater, operatorGreaterEqual } from "../../tree/operator.js";
-import { FaultSite, type Frame } from "../frame/frame.js";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { coordinate } from "../values/place.js";
 
@@ -98,7 +98,7 @@ export function checkBound(
     }
     frame.enter();
     const outside = binary(frame.link.tree, check.inclusive ? operatorGreater : operatorGreaterEqual, index, length);
-    frame.fault(outside, runtimeBounds, new FaultSite("Index", event.site));
+    frame.fault(outside, runtimeBounds, "Index");
     const checkItems = frame.leave();
     const body = frame.link.tree.block(checkItems);
     protectedWork(frame, source, body, event, null);

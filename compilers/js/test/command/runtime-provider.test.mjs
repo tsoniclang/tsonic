@@ -148,7 +148,7 @@ export declare function value(): void;`,
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /JS_PROVIDER.*foreign archive/s);
 });
 
-test("native conversion captures code before text and preserves the first place and claim", async () => {
+test("native conversion captures code before text and preserves the first claim without inventing a place", async () => {
     const { errorFrom } = await import("../../dist/runtime/library.mjs");
     const { claimFailure } = await import("../../dist/runtime/fault.mjs");
     const native = new Error();
@@ -166,10 +166,10 @@ test("native conversion captures code before text and preserves the first place 
             },
         },
     });
-    const failure = errorFrom(native, "main.ts:2:5");
+    const failure = errorFrom(native);
     assert.equal(failure.message, "missing\ufffd");
-    assert.equal(errorFrom(failure, "other.ts:7:1"), failure);
-    assert.equal(failure.place, "main.ts:2:5");
+    assert.equal(errorFrom(failure), failure);
+    assert.equal("place" in failure, false);
     assert.equal(failure.code, "ENOENT");
     assert.equal(failure.cause, native);
     assert.equal(claimFailure({ failure }, "failure"), true);

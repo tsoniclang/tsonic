@@ -225,13 +225,13 @@ For Split evaluate the boundary once. Deliver the two views with their prescribe
 
 ## 11. Errors
 
-Apply [language errors](#language-errors). Throw the same Error subclass for a check and for `ErrorAction.Error`. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to the language fault rules. Keep origin and span outside the message. `if (i >= n) bounds(op, site, start, end)` gives exactly “The index is out of range”.
+Apply [language errors](#language-errors). Throw the same Error subclass for a check and for `ErrorAction.Error`. Name the class Error so Node prints the P0 error line. `fault.mjs` maps every check to the language fault rules. Keep the origin and span in the compiler. `if (i >= n) bounds(op)` gives exactly “The index is out of range”.
 
 Capture a foreign error at synchronous receipt or the delivering `await` (part 5). `errorFrom` returns a Failure unchanged. Otherwise take the provider text with `toWellFormed()` once and make a new Failure. Never retain a mutable foreign message as the record. Preserve delivered errors through callbacks, ends and rethrows. `ErrorAction.Message` reads only message.
 
 ### Language errors
 
-An in-place check invokes its throwing fault helper once. For example `if (i >= xs.length) bounds("Index", site, start, end)`. Keep `throw e` for a value, including a saved final failure. Retain handler selection, foreign conversion, source attribution, unread-result loss and the order of ends in [part 4](04-functions.md#11-errors). A later failing end replaces the earlier failure.
+An in-place check invokes its throwing fault helper once. For example `if (i >= xs.length) bounds("Index")`. Keep `throw e` for a value, including a saved final failure. Retain handler selection, foreign conversion, unread-result loss and the order of ends in [part 4](04-functions.md#11-errors). A later failing end replaces the earlier failure.
 
 ## 12. Numbers
 
