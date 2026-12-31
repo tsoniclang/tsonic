@@ -255,7 +255,11 @@ export function prepareShapes(
         if (families.containsKey(type.position)) {
             const primary = families[type.position].primary;
             if (!names.containsKey(primary)) {
-                const name = selected.facts.names.plainType(type);
+                const shape = program.types.at(type).shape;
+                if (!is<ClassType>(shape)) {
+                    throw new Error("Expected a class declaration for a generic product");
+                }
+                const name = program.rows.nameOfDeclaration(shape.declaration);
                 names.set(primary, productName(title(name, styleNames), used));
             }
             const stem = names[primary];

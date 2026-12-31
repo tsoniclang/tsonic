@@ -39,6 +39,7 @@ export class Notes {
 }
 
 export class Struct {
+    familyHome: uint32 | null;
     definition: string;
     constraints: string;
     duplicate: boolean;
@@ -57,6 +58,7 @@ export class Struct {
     unionPattern: boolean;
 
     constructor(type: Type) {
+        this.familyHome = null;
         this.definition = type.keyword;
         this.constraints = "";
         this.duplicate = false;

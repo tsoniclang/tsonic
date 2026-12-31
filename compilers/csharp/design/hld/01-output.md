@@ -733,3 +733,12 @@ operations remain the responsibility of the selected item policy. Only
 join compatible path sequences subject to the existing physical, calling
 and bound checks. Pass each remaining split through shared refinement so
 nested layouts and callers respect it.
+
+### Nominal owner of a shared application
+
+A generic record has the name and source module of the class declaration
+that owns its type parameters. A local alias for one closed application
+does not own the shared declaration. Resolve that home once for the
+declaration and for every reference, including an open reference in a
+routine signature or nested field. A separate concrete application may
+keep the name of its closed alias.

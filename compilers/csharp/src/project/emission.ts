@@ -464,11 +464,12 @@ function sourceFiles(
         reserved.insert(name);
     }
     for (const item of types) {
-        const home = naming.home(new Id<TypeRow>(item.id));
+        const fallback = naming.home(new Id<TypeRow>(item.id));
+        const home = item.familyHome ?? (fallback === null ? null : fallback.position);
         if (home !== null) {
-            homes.set(item.id, home.position);
-            declarations.set(item.type.keyword, home.position);
-            modules.insert(home.position);
+            homes.set(item.id, home);
+            declarations.set(item.type.keyword, home);
+            modules.insert(home);
         }
     }
     methodHomes(tree, declarations, modules);

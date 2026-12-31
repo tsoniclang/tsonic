@@ -41,6 +41,10 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         names.insert(payload.keyword);
         const family = layout.shapes.table.products.get(id.position);
         if (family !== null) {
+            if (source === null) {
+                throw new Error("Missing class layout for generic declaration");
+            }
+            declaration.familyHome = program.site(source.origin).module.position;
             names.insert(family.stem);
             declaration.definition = family.stem + family.parameters(true);
             declaration.constraints = family.constraints();

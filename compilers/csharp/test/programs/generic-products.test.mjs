@@ -779,3 +779,32 @@ export function main(): void {
     assert.equal([...code.matchAll(/internal struct Rows\w*<T, TItems>/g)].length, 2);
     assert.equal([...code.matchAll(/uint Count\w*<T, TItems>\(/g)].length, 2);
 });
+
+test("a generic class keeps its declaration module across aliases of different applications", () => {
+    const code = run(
+        `import { first } from "./left/alias.js";
+import { second } from "./right/alias.js";
+import type { Key } from "./domain/key.js";
+function read<T>(value: Key<T>): uint32 { return value.index; }
+export function main(): void {
+    if (read(first()) !== 1 || read(second()) !== 2) throw new Error("home");
+}`,
+        false,
+        undefined,
+        {
+            "domain/key.ts": `export class Key<T> {
+    index: uint32;
+    constructor(at: uint32) { this.index = at; }
+}`,
+            "left/alias.ts": `import { Key } from "../domain/key.js";
+export type First = Key<boolean>;
+export function first(): First { return new Key<boolean>(1); }`,
+            "right/alias.ts": `import { Key } from "../domain/key.js";
+export type Second = Key<int32>;
+export function second(): Second { return new Key<int32>(2); }`,
+        },
+    );
+    assert.match(code, /namespace Domain;[^]*?internal struct Key<T>/);
+    assert.match(code, /uint Read<T>\(in Key<T> value\)/);
+    assert.doesNotMatch(code, /struct (First|Second)</);
+});

@@ -33,6 +33,8 @@ export class Notes {
 }
 
 export class Struct {
+    /** [lld] The original class module for a shared definition. Otherwise use the closed application home. */
+    familyHome: uint32 | null;
     definition: string;
     constraints: string;
     duplicate: boolean;
