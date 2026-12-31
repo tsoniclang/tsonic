@@ -176,8 +176,8 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /\bfrom\(data, 0u32,/);
-    assert.match(code, /\bfrom_mut\(&mut \*data, /);
+    assert.match(code, /\bfrom\(data, 0(?:u32)?\)\?/);
+    assert.match(code, /\bfrom_mut\(&mut \*data, 0(?:u32)?\)\?/);
 });
 
 test("an immediate update stays on the parameter and an immediate call borrows the local", () => {
@@ -438,7 +438,8 @@ export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
         loaded.map(match => match[2]),
         ["1", "2", "3"],
     );
-    assert.ok(text.includes("::combine(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
+    const [receiver, second, third] = loaded.map(match => match[1]);
+    assert.ok(text.includes(receiver + ".combine(&" + second + ", &" + third + ")"), text);
 });
 
 test("a narrowed absence widens to a reading input with a different payload", async () => {
