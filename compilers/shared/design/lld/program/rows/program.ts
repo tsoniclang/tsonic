@@ -57,6 +57,7 @@ import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
+import { Comments, type SourceComment } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 /** [lld] An authored name for a closed structural type, with its declaration for file placement. */
@@ -76,6 +77,7 @@ export class ProgramRows {
     // BodyList numbers tied to the program thread by the completed verification.
     programThread: Uint32Vector;
     modules: Table<ModuleKey, Module>;
+    comments: Comments;
     instances: Table<InstanceKey, Instance>;
     closures: Table<ClosureKey, Closure>;
     deliveries: Table<DeliveryKey, Delivery>;
@@ -390,6 +392,11 @@ export class Program {
     }
 
     validOrigin(origin: Origin): boolean {
+        design();
+    }
+
+    /** [lld] Read the ordered source comments at this exact site, or an empty list. */
+    comments(site: SourceSite): borrow<List<SourceComment>, this> {
         design();
     }
 

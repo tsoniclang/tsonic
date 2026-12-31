@@ -664,3 +664,63 @@ test("a store requires its recorded destination and rejects a different place fr
         row.destination = { position: other };
     });
 });
+
+function commentsAt(program, source, text, instance = "app", module = "entry.ts") {
+    const start = source.indexOf(text);
+    assert.ok(start >= 0, text);
+    return client.sourceComments(program, instance, module, start, start + text.length)
+        .map(({ doc, trailing, lines }) => [doc, trailing, [...lines]]);
+}
+
+test("source comments follow declarations, their names, parameters and statements", () => {
+    const source = [
+        "/**",
+        " * Find 🌍",
+        " *",
+        " *   Keep indentation.",
+        " */",
+        "export function locate(",
+        "    /// Coordinate",
+        "    coord: int32",
+        "): int32 {",
+        "    // Computed here",
+        "    return coord; // Result",
+        "}",
+    ].join("\r\n");
+    const program = candidate(source);
+    const docs = [[true, false, ["Find 🌍", "", "  Keep indentation."]]];
+    assert.deepEqual(commentsAt(program, source, "locate"), docs);
+    assert.deepEqual(commentsAt(program, source, source.slice(source.indexOf("export"))), docs);
+    assert.deepEqual(commentsAt(program, source, "coord"), [[true, false, ["Coordinate"]]]);
+    assert.deepEqual(commentsAt(program, source, "return coord;"), [
+        [false, false, ["Computed here"]],
+        [false, true, ["Result"]],
+    ]);
+    assert.deepEqual(commentsAt(program, source, "locat"), []);
+    assert.deepEqual(commentsAt(program, source, "locate", "other"), []);
+    assert.deepEqual(commentsAt(program, source, "locate", "app", "other.ts"), []);
+});
+
+test("source comments keep field documentation and ordinary comments in order", () => {
+    const source = "// First\n/** Second */\nexport class Point {\n  /** Distance */\n  distance: int32;\n  constructor() { this.distance = 0; }\n}";
+    const program = candidate(source);
+    assert.deepEqual(commentsAt(program, source, "Point"), [[false, false, ["First"]], [true, false, ["Second"]]]);
+    assert.deepEqual(commentsAt(program, source, "distance"), [[true, false, ["Distance"]]]);
+});
+
+test("source comments ignore directives and strings and survive speculative parsing once", () => {
+    const source = [
+        "// @ts-ignore",
+        "// prettier-ignore",
+        "export function label(): string { return '// hidden'; }",
+        "export function compare(x: int32, y: int32): boolean {",
+        "    return x < /* one */ y && y > 0;",
+        "}",
+        "//# sourceMappingURL=skip",
+    ].join("\n");
+    const program = candidate(source);
+    assert.deepEqual(commentsAt(program, source, "label"), []);
+    assert.deepEqual(commentsAt(program, source, "return '// hidden';"), []);
+    assert.deepEqual(commentsAt(program, source, "compare"), []);
+    assert.deepEqual(commentsAt(program, source, "return x < /* one */ y && y > 0;"), [[false, true, ["one"]]]);
+});

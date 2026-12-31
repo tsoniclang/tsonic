@@ -65,6 +65,7 @@ class Parser {
 
     parse(this: owned<Parser>, unit: owned<UnitSource>, reports: mut<Reports>): FileTree | null {
         let builder = new SyntaxBuilder();
+        this.scanner.comments = createList<Span>();
         if (reports.inspecting) {
             this.scanner.lexemes = createList<Lexeme>();
         }
@@ -87,6 +88,10 @@ class Parser {
             return null;
         }
         let tree = builder.finish(move(unit), complete, reports);
+        if (tree !== null) {
+            tree.comments = move(this.scanner.comments);
+            this.scanner.comments = null;
+        }
         if (tree !== null && reports.inspecting) {
             this.scanner.finishTokens();
             tree.lexemes = move(this.scanner.lexemes);

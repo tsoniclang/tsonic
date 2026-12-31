@@ -9,9 +9,10 @@ import { ScopeMark } from "../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../src/core/storage/origin.js";
 import { Definition } from "../../src/core/storage/signature.js";
 import { Slot, temporarySlot } from "../../src/core/storage/slot.js";
-import { move } from "../../src/platform/core.js";
-import { createList } from "../../src/platform/list.js";
-import type { Program } from "../../src/program/rows/program.js";
+import { type borrow, move, type uint32 } from "../../src/platform/core.js";
+import { createList, type List } from "../../src/platform/list.js";
+import type { SourceComment } from "../../src/program/rows/comments.js";
+import { type Program, SourceSite } from "../../src/program/rows/program.js";
 import { validateProgram } from "../../src/program/assembly/validation.js";
 import { External, Overload } from "../../src/program/rows/boundary.js";
 import { ExternalRules, InputRules, type ParameterRule, type PlaceRule } from "../../src/source/external.js";
@@ -63,4 +64,14 @@ export function publishedOperand(quote: boolean): boolean {
 
 export function valid(program: Program): boolean {
     return validateProgram(program);
+}
+
+export function sourceComments(
+    program: Program,
+    instance: string,
+    source: string,
+    start: uint32,
+    end: uint32,
+): borrow<List<SourceComment>, program> {
+    return program.comments(new SourceSite(instance, source, start, end));
 }
