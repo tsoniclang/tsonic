@@ -330,6 +330,7 @@ function opaquePositions(
                 opaque.replace(0, 1);
             }
         } else {
+            // A constructor returns the container. Only a delivery of the element requires a source.
             result = owner.type;
         }
     }
@@ -338,7 +339,8 @@ function opaquePositions(
             opaque.replace(i, 1);
         }
     }
-    if (transport(headers, result, signature, receiver)) {
+    const constructs = key.owner !== null && !contract.receiver;
+    if (transport(headers, result, constructs ? null : signature, receiver)) {
         opaque.replace(count, 1);
     }
     return move(opaque);
