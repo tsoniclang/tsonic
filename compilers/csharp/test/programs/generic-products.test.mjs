@@ -260,3 +260,35 @@ export function main(): void {
     assert.match(code, /return new Rows<T, TItems>\(\);/);
     assert.doesNotMatch(code, /static Rows<[^\n]+> Constructor/);
 });
+
+test("unchanged arguments reach their calls directly while mutable values keep their evaluation order", () => {
+    const code = run(`const Limit: int32 = 20;
+function stable(n: int32): int32 { return n + 1; }
+function preserve(input: int32): int32 { return stable(input) + stable(Limit); }
+function change(counter: mut<int32>): int32 { counter += 1; return counter; }
+function combine(first: int32, last: int32): int32 { return first * 10 + last; }
+export function main(): void {
+    let counter: int32 = 4;
+    if (preserve(3) !== 25 || combine(counter, change(counter)) !== 45) throw new Error("input order");
+}`);
+    const body = code.match(/internal static int Preserve\(int input\)[\s\S]*?\n    \}/)?.[0];
+    assert.ok(body, "missing reader");
+    assert.match(body, /Stable\(input\)/);
+    assert.doesNotMatch(body, /= (?:input|Limit);/);
+});
+
+test("a runtime type hidden by a source namespace uses one short unambiguous import", () => {
+    const code = run(
+        `import { label } from "./text/labels";
+function read(value: string): string { return value + "!"; }
+export function main(): void {
+    if (read(label()) !== "row!") throw new Error("runtime alias");
+}`,
+        false,
+        undefined,
+        { "text/labels.ts": 'export function label(): string { return "row"; }' },
+    );
+    assert.match(code, /using Runtime = global::Tsonic\.Runtime;/);
+    assert.match(code, /Runtime\.Text Read\(Runtime\.Text value\)/);
+    assert.doesNotMatch(code, /global::Tsonic\.Runtime\.Text Read/);
+});

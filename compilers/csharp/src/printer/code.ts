@@ -67,46 +67,58 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
         return childCode(symbols, row, value.index);
     }
     if (is<TextLiteral>(value)) {
-        return `${symbols.support("Text")}.Literal(${quoted(value.value)})`;
+        return textLiteral(symbols, value);
     }
     if (is<Aggregate>(value)) {
-        const extent = value.extent;
-        if (extent !== null) {
-            if (denseArray(value, extent)) {
-                let elements: string[] = [];
-                for (const item of value.items) {
-                    elements.push(operand(symbols, row, item));
-                }
-                const method = value.type.inlineStorage.isEmpty() ? "Adopt" : "Create";
-                const block = value.parameter.isEmpty() ? value.type.keyword : value.parameter;
-                return `${symbols.spelling(block)}.${method}([${elements.join(", ")}])`;
-            }
-            const policy = symbols.executor.policy(value.type.policy);
-            const suffix = policy.isEmpty() ? "" : ", " + policy;
-            const init = value.fill
-                ? `Filled(${extent}U, ${operand(symbols, row, value.items[0])}${suffix})`
-                : `Create(${extent}U)`;
-            let parts: string[] = [`${symbols.spelling(value.type.keyword)}.${init}`];
-            const start: uint32 = value.fill ? 1 : 0;
-            for (let i: uint32 = 0; i < value.indices.len(); i += 1) {
-                parts.push(`.Initial(${value.indices[i]}U, ${operand(symbols, row, value.items[i + start])}${suffix})`);
-            }
-            return parts.join("");
-        }
-        const armIndex = value.armIndex;
-        if (armIndex !== null) {
-            return tagged(symbols, value.type, armIndex, operand(symbols, row, value.items[0]));
-        }
-        let items: string[] = [];
-        for (let i: uint32 = 0; i < value.items.len(); i += 1) {
-            const field = value.indices.len() === 0 ? i : value.indices[i];
-            items.push(`${symbols.field(value.type.keyword, field)} = ${operand(symbols, row, value.items[i])}`);
-        }
-        return `new ${symbols.spelling(value.type.keyword)} { ${items.join(", ")} }`;
+        return aggregateCode(symbols, row, value);
     }
-    if (!is<Reference>(value)) {
-        return numberText(value, symbols);
+    if (is<Reference>(value)) {
+        return referenceCode(symbols, row, value);
     }
+    return numberText(value, symbols);
+}
+
+function textLiteral(symbols: Symbols, value: TextLiteral): string {
+    return `${symbols.support("Text")}.Literal(${quoted(value.value)})`;
+}
+
+function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate): string {
+    const extent = value.extent;
+    if (extent !== null) {
+        if (denseArray(value, extent)) {
+            let elements: string[] = [];
+            for (const item of value.items) {
+                elements.push(operand(symbols, row, item));
+            }
+            const method = value.type.inlineStorage.isEmpty() ? "Adopt" : "Create";
+            const block = value.parameter.isEmpty() ? value.type.keyword : value.parameter;
+            return `${symbols.spelling(block)}.${method}([${elements.join(", ")}])`;
+        }
+        const policy = symbols.executor.policy(value.type.policy);
+        const suffix = policy.isEmpty() ? "" : ", " + policy;
+        const init = value.fill
+            ? `Filled(${extent}U, ${operand(symbols, row, value.items[0])}${suffix})`
+            : `Create(${extent}U)`;
+        let parts: string[] = [`${symbols.spelling(value.type.keyword)}.${init}`];
+        const start: uint32 = value.fill ? 1 : 0;
+        for (let i: uint32 = 0; i < value.indices.len(); i += 1) {
+            parts.push(`.Initial(${value.indices[i]}U, ${operand(symbols, row, value.items[i + start])}${suffix})`);
+        }
+        return parts.join("");
+    }
+    const armIndex = value.armIndex;
+    if (armIndex !== null) {
+        return tagged(symbols, value.type, armIndex, operand(symbols, row, value.items[0]));
+    }
+    let items: string[] = [];
+    for (let i: uint32 = 0; i < value.items.len(); i += 1) {
+        const field = value.indices.len() === 0 ? i : value.indices[i];
+        items.push(`${symbols.field(value.type.keyword, field)} = ${operand(symbols, row, value.items[i])}`);
+    }
+    return `new ${symbols.spelling(value.type.keyword)} { ${items.join(", ")} }`;
+}
+
+export function referenceCode(symbols: Symbols, row: Routine | null, value: Reference): string {
     if (value.lend) {
         return `${symbols.support("UnionLoan")}.From(${retainedPlace(symbols, value)})`;
     }
@@ -206,15 +218,14 @@ function argumentText(symbols: Symbols, row: Routine, value: Invoke, i: uint32):
         const array = symbols.slots[arg.slot];
         return `new(${array}, (uint)${array}.Length)`;
     }
+    if (mode === "loan" && is<Reference>(arg)) {
+        return retainedPlace(symbols, arg);
+    }
+    const text = operand(symbols, row, arg);
     if (mode === "readList") {
-        return operand(symbols, row, arg) + ".Part()";
+        return text + ".Part()";
     }
-    if (mode !== "loan") {
-        return mode + operand(symbols, row, arg);
-    }
-    return is<Reference>(arg)
-        ? retainedPlace(symbols, arg)
-        : `${symbols.support("Loan")}.Snapshot(${operand(symbols, row, arg)})`;
+    return mode === "loan" ? `${symbols.support("Loan")}.Snapshot(${text})` : mode + text;
 }
 
 export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
@@ -428,7 +439,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return environment(symbols, row, value);
     }
     if (is<TextLiteral>(value)) {
-        return operand(symbols, row, value);
+        return textLiteral(symbols, value);
     }
     if (is<TextCall>(value)) {
         return runtimeExpression(
@@ -451,7 +462,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return widening(symbols, row, value);
     }
     if (is<Aggregate>(value)) {
-        return operand(symbols, row, value);
+        return aggregateCode(symbols, row, value);
     }
     if (is<Allocate>(value)) {
         const name = value.type.keyword;
@@ -467,7 +478,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return value.keyword.isEmpty() ? "default" : "default(" + symbols.spelling(value.keyword) + ")";
     }
     if (is<Reference>(value)) {
-        return operand(symbols, row, value);
+        return referenceCode(symbols, row, value);
     }
     if (is<Literal>(value)) {
         return numberText(value, symbols);

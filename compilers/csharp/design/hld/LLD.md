@@ -816,3 +816,13 @@ use intrinsic scalar spellings. They need no product or support imports.
 The unit verifier must reject added directives and nullable warning
 suppression. Derive a release stem for a structural union from its
 alternatives, using the same bounded carrier rule as its storage.
+
+### Operand projections
+
+A printer receiving a known literal, aggregate or reference prints the
+projected value through the renderer of that case. Operand dispatch and
+expression dispatch use the same renderers. A release already carries a
+reference. It takes the same reference renderer directly. Never assemble
+a second union to test a case already established by the caller. A call
+argument is read once as its whole operand unless a selected place mode
+requires a retained reference.

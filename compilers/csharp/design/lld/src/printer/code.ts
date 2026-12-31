@@ -20,6 +20,11 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
     design();
 }
 
+/** [lld] A proven reference and a release place share this renderer without conversion to a wider operand. Keep cell, arm, loan, nullable and field selection intact. */
+export function referenceCode(symbols: Symbols, row: Routine | null, value: Reference): string {
+    design();
+}
+
 export function projection(symbols: Symbols, row: Routine | null, base: string, value: Reference): string {
     design();
 }

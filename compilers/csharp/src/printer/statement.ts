@@ -4,7 +4,7 @@ import { withCaller } from "./runtime/executor.js";
 import { ReadyTask, AsyncTask } from "../tree/routine.js";
 import { Reference, Literal, FieldAccess, Binary, Child, type Operand } from "../tree/expression.js";
 import { typeName } from "./types.js";
-import { operand, childCode, directCode, declarationCode, initialAddress } from "./code.js";
+import { referenceCode, childCode, directCode, declarationCode, initialAddress } from "./code.js";
 import {
     Declare,
     Evaluate,
@@ -120,7 +120,7 @@ function collect(symbols: Symbols, call: string, enabled: boolean): string {
 }
 
 function release(symbols: Symbols, value: ReleaseValue): string {
-    const place = operand(symbols, null, value.place);
+    const place = referenceCode(symbols, null, value.place);
     if (value.block) {
         return place + ".Free();";
     }
