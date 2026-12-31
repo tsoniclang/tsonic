@@ -179,7 +179,7 @@ export class Frame {
 
     annotate(this: mut<Frame>, program: Program, site: SourceSite, start: uint32): void {
         const end = this.statements.count();
-        if (end > start && rowCount(program.comments(site)) !== 0) {
+        if (end > start && rowCount(program.comments(site).items) !== 0) {
             attach(this.link.tree, program, site, beforeNote, this.statements.at(start).position);
             attach(this.link.tree, program, site, afterNote, this.statements.at(end - 1).position);
         }

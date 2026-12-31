@@ -248,7 +248,7 @@ allow(
     OrderedEnd Ordered General Region Cleanup NativeGroup`,
 );
 
-allow("program/rows/comments", "SourceComment");
+allow("program/rows/comments", "SourceComment CommentGroup");
 allow("program/rows/program", "Assembly Program SourceSite");
 allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
@@ -292,6 +292,7 @@ const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present stored pending")],
     ["program/rows/program.Refusal", words("code message site related")],
+    ["program/rows/comments.CommentGroup", words("blankBefore items")],
     ["program/rows/comments.SourceComment", words("doc trailing lines")],
     ["program/rows/program.SourceSite", words("source instance start end")],
     ["program/rows/demand.Demand", words("subject reason origin home source body")],

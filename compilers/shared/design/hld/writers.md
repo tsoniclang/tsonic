@@ -21,7 +21,16 @@ literal text. [Program](../lld/program/rows/program.ts) attaches authored
 comments once, in source order, to declarations, fields, parameters and
 statements. Query `program.comments(siteOf(program, origin))` for a
 declaration or its name and `program.comments(statement.site)` for a
-statement. A missing attachment gives an empty list.
+statement. The borrowed group has ordered `items` and `blankBefore`. Missing
+sites share one empty group. Keep a site only for comments or an authored
+gap. Inside a block preserve one blank before a surviving statement and
+its leading comments when a blank line precedes the first leading comment
+or, in its absence, the statement. Treat CRLF as one break. A gap alone is
+enough even in a file without comments. Never take blank lines from the
+interior of comments or literals. Emit the gap only when another statement
+precedes it in this block. Attach the group once, leading on the first
+emitted statement and trailing on the last. Omit erased sites. Member and
+function separation is independent of these gaps.
 
 [Comments](../lld/program/rows/comments.ts) carry lines of text, whether
 they document the declaration and whether they follow the construct.

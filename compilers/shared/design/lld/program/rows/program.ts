@@ -58,7 +58,7 @@ import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Comments, type SourceComment } from "./comments.js";
+import { Comments, type CommentGroup } from "./comments.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 /** [lld] An authored name for a closed class or structural type, with its declaration for file placement. */
@@ -415,8 +415,8 @@ export class Program {
         design();
     }
 
-    /** [lld] Read the ordered source comments at this exact site, or an empty list. */
-    comments(site: SourceSite): borrow<List<SourceComment>, this> {
+    /** [lld] Read the source gap and ordered comments at this exact site, or the shared empty group. */
+    comments(site: SourceSite): borrow<CommentGroup, this> {
         design();
     }
 
