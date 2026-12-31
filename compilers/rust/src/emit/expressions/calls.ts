@@ -22,6 +22,7 @@ import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import { jobAt } from "../operations/job.js";
 import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
@@ -144,7 +145,10 @@ export function handoff(
             wanted = input.type;
             address = page.layout.pointer(input.type, input.content);
         }
-        if (wanted !== null) {
+        const job = i < offset ? null : jobAt(frame, page, call, i - offset, values.at(i));
+        if (job !== null) {
+            values.replace(i, job);
+        } else if (wanted !== null) {
             const supplied = values.at(i);
             const home = address && lends ? literalHome(frame, page, use) : null;
             const delivered = home ?? deliverUnion(frame, page, use, supplied, wanted);

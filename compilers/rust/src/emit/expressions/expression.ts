@@ -92,7 +92,6 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { callerLoan } from "../frame/source.js";
 import type { Source } from "../frame/source.js";
-import { jobAt } from "../operations/job.js";
 import { bound as checkBound } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { captureSlot } from "../types/environment.js";
@@ -975,10 +974,9 @@ export function prepareCall(
             const input = heldInput(frame, page, use, value);
             const name = inputHome(frame.tree, input);
             frame.statement(new Hold(name, input));
-            const observed = frame.tree.read(name);
-            values.append(jobAt(frame, page, call, i, observed));
+            values.append(frame.tree.read(name));
         } else {
-            values.append(jobAt(frame, page, call, i, value));
+            values.append(value);
         }
         if (is<MoveValue>(use.access) && use.save !== null) {
             holdsOwner = true;

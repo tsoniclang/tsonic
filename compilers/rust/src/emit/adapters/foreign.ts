@@ -3,7 +3,8 @@ import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
 import { callerParameter, externalExecutor } from "../../layout/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
-import { boundFresh, boundReceiver } from "@source/external";
+import { receiverJob } from "../operations/job.js";
+import { boundFresh } from "@source/external";
 import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
 import { signatureLending } from "../../layout/origins.js";
@@ -133,7 +134,7 @@ export function foreign(
     rows.append(tree.addStatement(new Return(call, fails, false), 0));
     const body = tree.block(rows);
     let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null));
-    routine.scoped = receiverJob(program, id);
+    routine.scoped = scopedBridge(program, id);
     tree.items.add(routine);
     return null;
 }
@@ -212,13 +213,12 @@ function resultConversion(result: string): string | null {
     return !constant && element === "string" ? "copy-string" : element;
 }
 
-function receiverJob(program: Program, id: ExternalId): boolean {
+function scopedBridge(program: Program, id: ExternalId): boolean {
     const row = program.external(id);
     if (!row.signature.receiver || row.signature.inputs.count !== 2) {
         return false;
     }
-    const bound = row.rules.input(1).bound;
-    return bound !== null && bound.same(boundReceiver);
+    return receiverJob(program, id, 1);
 }
 
 function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<Expression> {
@@ -304,7 +304,7 @@ function argumentsOf(
             argumentsList.append(tree.expressions.add(new Variable(binding)));
             continue;
         }
-        const scoped = receiverJob(program, id);
+        const scoped = scopedBridge(program, id);
         const bare =
             scoped && i === 0
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
