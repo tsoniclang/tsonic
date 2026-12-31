@@ -9,8 +9,10 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
-import { Call, type EvaluationTarget, type RequirementTarget } from "../../core/operations/call.js";
-import type { Body } from "../../core/bodies/body.js";
+import { Call as InvocationNode, type ExpressionKind } from "../../core/bodies/expressions.js";
+import type { Child, ExpressionRow, Pause, OpenScalar, OpenQuotation } from "../../core/bodies/links.js";
+import { Call, type Target, type EvaluationTarget, type RequirementTarget } from "../../core/operations/call.js";
+import type { Body, TemplateTypes } from "../../core/bodies/body.js";
 import { CallableConstant, type Constant, ScalarConstant } from "../../core/storage/constant.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import {
@@ -515,6 +517,22 @@ class Filling {
         this.answers(application.key, demand, map, output);
     }
 
+    private origins(source: Body, closed: mut<Body>): void {
+        const expressions: borrow<List<ExpressionRow>> = source.structure().expressions;
+        let template: mut<TemplateTypes | null> = closed.rows.template;
+        if (template === null) {
+            return;
+        }
+        for (let i: uint32 = 0; i < rowCount(expressions); i += 1) {
+            const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+                expressions,
+                i,
+            ).kind;
+            const key = is<InvocationNode<Child, Target>>(kind) ? kind.target : null;
+            appendRow(template.calls, is<Id<InstanceKey>>(key) ? this.shared.applications.at(key) : null);
+        }
+    }
+
     // Null after a finding or if the work is refused.
     bodies(
         headers: mut<Headers>,
@@ -539,7 +557,9 @@ class Filling {
                 const shapes = new ClosedShapes(demand.bindings, headers);
                 let selected = new Ways();
                 const fields = new SharedFields(headers.types(), shapes);
-                appendRow(bodies, substitute(fields, this.part.code(i), map, selected, stamps));
+                let closed = substitute(fields, this.part.code(i), map, selected, stamps);
+                this.origins(body, closed);
+                appendRow(bodies, move(closed));
                 appendRow(ways, move(selected));
             } else {
                 valid = false;

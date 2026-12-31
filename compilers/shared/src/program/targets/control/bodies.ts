@@ -506,6 +506,7 @@ export class Storage {
 }
 
 export class Binding {
+    readonly declared: TypeId | null;
     readonly lendInitial: boolean;
     readonly suggestion: string;
     readonly firstSuffix: uint32;
@@ -521,6 +522,7 @@ export class Binding {
     readonly supplier: DeviceSupplier | null;
 
     constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
+        this.declared = source.declared;
         this.lendInitial = source.lendInitial;
         this.site = source.site;
         this.declaration = source.declaration;
@@ -670,6 +672,10 @@ export class SelectedBody {
             throw new Error("Binding reference outside this selected body");
         }
         return rowAt(this.bindings, id.position);
+    }
+
+    sameCleanup(other: SelectedBody): boolean {
+        return this.rows.cleanup.equivalent(other.rows.cleanup);
     }
 
     cleanup(retained: List<BindingRef>, through: Uint32Vector | null): Cleanup {

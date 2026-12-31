@@ -1,3 +1,4 @@
+import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { Suggestion } from "../selection/suggestions.js";
 import { DelayedReads, type Transfers } from "../selection/transfers.js";
@@ -93,6 +94,7 @@ import { Outline } from "../../rows/outline.js";
 import { endedSlot, initialSource, readHandoffs, requiresSave } from "./storage.js";
 
 export class DeclarationSite implements ImplicitlyCopyable {
+    declared: TypeId | null;
     lendInitial: boolean;
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
@@ -108,6 +110,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
         supplier: DeviceSupplier | null,
     ) {
         this.lendInitial = false;
+        this.declared = null;
         this.supplier = supplier;
         this.site = site;
         this.declaration = declaration;

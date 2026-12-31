@@ -11,7 +11,7 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Change, Departure, EntryKey, Event, FrameOccupancy, Guard, Location } from "./events.js";
+import type { Component, Change, Departure, EntryKey, Event, FrameOccupancy, Guard, Location } from "./events.js";
 
 /** [lld] Propagate this incoming failure unchanged. No local work or transfer handling is required. */
 export class PassOn implements ImplicitlyCopyable {}
@@ -536,6 +536,11 @@ export function sameGuard(a: Guard | null, b: Guard | null): boolean {
     design();
 }
 
+/** [lld] Compare the source instance, file and complete span across local body stamps. */
+export function sameSite(a: SourceSite, b: SourceSite): boolean {
+    design();
+}
+
 /** [lld] Compare end work, origin, changes and fallibility. An installation is separate work. */
 export function sameEnd(a: Action, b: Action): boolean {
     design();
@@ -556,5 +561,20 @@ export function compatible(left: Departure, right: Departure, skip: uint32): boo
  * residual ends beyond ResumeWaiting. Distinct ends need distinct groups.
  */
 export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean {
+    design();
+}
+
+/** [lld] Compare local positions only within a proven correspondence between two instances of one template. A projected field or index derives its type from the corresponding root. */
+export function components(a: List<Component>, b: List<Component>): boolean {
+    design();
+}
+export function points(a: Point | null, b: Point | null): boolean {
+    design();
+}
+export function location(a: Location | null, b: Location | null): boolean {
+    design();
+}
+/** [lld] Compare region positions, direct installations, guard-free exits and failure destinations. Decline end work and chains of actions. */
+export function simpleCleanup(a: Cleanup, b: Cleanup): boolean {
     design();
 }

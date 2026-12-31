@@ -2,6 +2,22 @@
 
 [Typed bodies](bodies.md) · [Internal Program rows](../lld/program/rows/program.ts) · [Queries and selection](../lld/program/targets/control/select.ts) · [Source contracts](../../test/cases/public-contracts.test.mjs)
 
+## Boundary between shared and a writer
+
+Shared states what follows from the program, including who can change a value, how long it lives and
+which instances have equivalent selected operations. These are permissions. A writer decides whether
+and how to use a permission. Keeping the checked concrete operation is always valid. Shared makes no
+cost or speed decision. Representation, bounds and expressibility enter as data supplied by the writer.
+
+Under [rule 62](output.md), Definitions.groups reports equivalent instances from the selection alone.
+A writer may use one, several or all definitions in each group. To express its own splits, call refine
+with opaque keys per type and per instance, indexed by program id. Different keys split members.
+A split propagates to callers and enclosing layouts. Equal keys never join different groups. The writer
+owns the result. The original groups, program, closed arguments and application sites remain intact.
+Use the original slot, expression, call, result and field types to identify binders at each occurrence.
+A variable in an original type identifies its declaring scope and parameter position. Read both. A
+question left by inference is not a declared parameter and supplies no such correspondence.
+
 Use this interface for JavaScript, C#, Rust and Mojo. Program owns closed
 meaning and all possible routes. Selection owns the reachable subset and
 its precise failure and storage answers. The writer owns layout, native

@@ -1,4 +1,5 @@
 /** [lld]
+ * For each declared field retain its unsubstituted type. A structural record has no enclosing generic declaration. Its field has no such origin.
  * Owns: `ClassLayout`, `ClassForm`, `RecordLayout`, `InterfaceLayout`, `Requirement`, `Field`, `Cleanup` and its parts
  * Excludes: sizes and representation
  */
@@ -28,16 +29,18 @@ export function laidOut(kind: Kind): boolean {
 }
 
 export class FieldDeclaration implements ImplicitlyCopyable {
+    readonly declared: TypeId;
     readonly origin: Origin;
     readonly frozen: boolean;
     readonly restricted: boolean;
 
-    constructor(origin: Origin, frozen: boolean, restricted: boolean) {
+    constructor(origin: Origin, declared: TypeId, frozen: boolean, restricted: boolean) {
         design();
     }
 }
 
 export class Field implements ImplicitlyCopyable {
+    readonly declared: TypeId | null;
     readonly origin: Origin | null;
     /** [lld] The step of this field on the way to a loan, as `ResultBinding.field` gives it. A target finds with it which field of a
      * closed type an input lends to. */

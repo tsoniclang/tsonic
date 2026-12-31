@@ -1,3 +1,4 @@
+import type { TemplateTypes } from "../../../core/bodies/body.js";
 import { bindingName, Suggestion } from "../selection/suggestions.js";
 import { Transfers } from "../selection/transfers.js";
 import type { StorageUses } from "../selection/storage.js";
@@ -417,6 +418,10 @@ export class Observations {
             written === null ? bindingName(this.program, this.code, this.points, slot, source) : written;
         let sourceSite = new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
         sourceSite.lendInitial = declaration !== null && this.homes.lendInitial(slot);
+        const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
+        // Verification appends the error slot and any extra place homes after substitution.
+        sourceSite.declared =
+            open === null || slot.position >= open.slots.count() ? null : open.slots.at(slot.position);
         return sourceSite;
     }
 

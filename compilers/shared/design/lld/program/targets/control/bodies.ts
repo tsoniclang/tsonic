@@ -696,6 +696,7 @@ export class Storage {
 /** [lld] A named or generated value shared by its uses. */
 export class Binding {
     /** [lld] Permit a read loan at this declaration in place of the implicit initializer copy. */
+    readonly declared: TypeId | null;
     readonly lendInitial: boolean;
     /** [lld] A native writer can retain this value under this preferred name if it needs storage. */
     readonly suggestion: string;
@@ -864,6 +865,11 @@ export class SelectedBody {
 
     /** [lld] Read the binding through its last support, end or resumption. */
     binding(id: BindingRef): borrow<Binding, this> {
+        design();
+    }
+
+    /** [lld] Compare all unprojected cleanup entries, including empty exits and direct installations. Reject unaccounted work. */
+    sameCleanup(other: SelectedBody): boolean {
         design();
     }
 

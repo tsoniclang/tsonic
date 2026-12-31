@@ -45,11 +45,13 @@ export function laidOut(kind: Kind): boolean {
 
 // A record has no declaration. Its fields are public and writable.
 export class FieldDeclaration implements ImplicitlyCopyable {
+    readonly declared: TypeId;
     readonly origin: Origin;
     readonly frozen: boolean;
     readonly restricted: boolean;
 
-    constructor(origin: Origin, frozen: boolean, restricted: boolean) {
+    constructor(origin: Origin, declared: TypeId, frozen: boolean, restricted: boolean) {
+        this.declared = declared;
         this.origin = origin;
         this.frozen = frozen;
         this.restricted = restricted;
@@ -57,6 +59,7 @@ export class FieldDeclaration implements ImplicitlyCopyable {
 }
 
 export class Field implements ImplicitlyCopyable {
+    readonly declared: TypeId | null;
     // Null for a field of a record, which has no declaration.
     readonly origin: Origin | null;
     // As `ResultBinding.field` names it.
@@ -70,6 +73,7 @@ export class Field implements ImplicitlyCopyable {
     readonly restricted: boolean;
 
     constructor(declaration: FieldDeclaration | null, step: StepId, name: string, type: TypeId, content: PassingMode) {
+        this.declared = declaration === null ? null : declaration.declared;
         this.origin = declaration === null ? null : declaration.origin;
         this.step = step;
         this.name = name;

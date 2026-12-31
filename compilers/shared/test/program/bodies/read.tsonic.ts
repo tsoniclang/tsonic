@@ -1,7 +1,14 @@
+import { Definitions, type Representatives } from "../../../src/program/targets/definitions.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { CallableLink, Dispatch } from "../../../src/program/targets/selection/dispatch.js";
 import { Id } from "../../../src/base/identity/id.js";
-import type { ClosureKey, ExternalKey, InstanceId, ModuleConstantId } from "../../../src/core/storage/key.js";
+import type {
+    ClosureKey,
+    ExternalKey,
+    InstanceId,
+    InstanceKey,
+    ModuleConstantId,
+} from "../../../src/core/storage/key.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
@@ -49,6 +56,86 @@ import {
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
 import { allBindings } from "./projection.tsonic.js";
+
+// Compare binder identity, including equal actuals supplied at distinct positions.
+export function originalTypes(assembly: Assembly, selected: Selection, number: uint32): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected);
+    const id = new Id<InstanceKey>(number);
+    const body = selected.body(number, new Host());
+    let result = createList<uint32>();
+    const owner = body.definition.owner;
+    if (owner !== null) {
+        const layout = program.classLayout(owner);
+        if (layout !== null) {
+            for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+                const field = program.field(program.at(layout.fields, i));
+                const declared = field.declared;
+                if (declared !== null) {
+                    appendRow(result, declared.position);
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        const type = definitions.binding(id, rowAt(body.signature.parameters, i));
+        if (type !== null) {
+            appendRow(result, type.position);
+        }
+    }
+    const returned = definitions.result(id);
+    if (returned !== null) {
+        appendRow(result, returned.position);
+    }
+    const tree = program.instance(id).code.body.structure();
+    for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+        const ref = new ExpressionRef(body.owner, i);
+        const call = definitions.call(id, ref);
+        if (call !== null && call.actuals.count !== 0) {
+            const type = definitions.expression(id, ref);
+            if (type !== null) {
+                appendRow(result, type.position);
+            }
+            appendRow(result, program.types.argument(call.actuals, 0).position);
+        }
+    }
+    return move(result);
+}
+
+function representatives(program: Program, groups: Representatives): List<uint32> {
+    let result = createList<uint32>();
+    appendRow(result, program.instances());
+    for (let i: uint32 = 0; i < program.instances(); i += 1) {
+        appendRow(result, groups.routine(new Id<InstanceKey>(i)).position);
+    }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        appendRow(result, groups.layout(new Id<TypeRow>(i)).position);
+    }
+    return move(result);
+}
+
+export function writtenDefinitions(
+    assembly: Assembly,
+    selected: Selection,
+    layout: uint32 | null,
+    routine: uint32 | null,
+): List<uint32> {
+    const program: borrow<Program> = assembly.program;
+    const definitions = new Definitions(program, selected);
+    if (layout === null && routine === null) {
+        return representatives(program, definitions.groups);
+    }
+    let fields = zeros(program.types.count());
+    let calls = zeros(program.instances());
+    if (layout !== null) {
+        fields.replace(layout, 1);
+    }
+    if (routine !== null) {
+        calls.replace(routine, 1);
+    }
+    const refined = definitions.refine(fields, calls);
+    return representatives(program, refined);
+}
 
 // Choose the actual library root, which can differ from the function under test.
 export function textSelection(assembly: mut<Assembly>, root: string | null): Selection {
