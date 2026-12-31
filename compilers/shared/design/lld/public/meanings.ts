@@ -48,10 +48,21 @@ export class OriginRow {
     }
 }
 
+export class ConditionRow {
+    readonly name: string;
+    inputs: List<uint32>;
+
+    constructor(name: string) {
+        design();
+    }
+}
+
 export class TypeInfoRow {
     readonly form: string;
     readonly text: string;
     declaration: uint32 | null;
+    base: uint32 | null;
+    conditions: List<ConditionRow>;
     parts: List<uint32>;
     modes: List<string>;
     resultAccess: string | null;
@@ -84,6 +95,8 @@ export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32
     design();
 }
 
+// [lld] Read the scalar base and predicate from the checked refinement.
+// Keep fixed inputs in order and omit each occurrence of the base value.
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
     design();
 }
