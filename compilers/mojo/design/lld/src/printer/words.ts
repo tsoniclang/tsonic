@@ -7,10 +7,12 @@ export function conventionWord(text: string): boolean {
     design();
 }
 
+/** [lld] Use the fixed Mojo language and convention rules. A contextual convention remains an ordinary identifier outside its argument position. A separate input convention disambiguates it there. */
 export function plain(text: string): boolean {
     design();
 }
 
+/** [lld] Preserve the allocated word and apply its fixed lexical escape everywhere it is spelled, including each module component, imported name, field and reference. There is no compiler query. */
 export function identifier(out: mut<Writer>, text: string): void {
     design();
 }
