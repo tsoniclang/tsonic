@@ -212,6 +212,7 @@ export const sources = [
     "program/targets/selection/failures.ts",
     "program/targets/selection/dispatch.ts",
     "program/targets/selection/invocations.ts",
+    "program/targets/selection/counting.ts",
     "program/targets/selection/cycles.ts",
     "program/targets/selection/jobs.ts",
     "program/targets/selection/suggestions.ts",

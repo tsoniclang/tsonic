@@ -3,6 +3,7 @@
  * Excludes: Operation ids, a second call graph or target-specific control recovery
  */
 
+import type { CountedLoop } from "../selection/counting.js";
 import type { Suggestion } from "../selection/suggestions.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { design } from "../../../design.js";
@@ -360,6 +361,8 @@ export class Invocation {
 
 /** [lld] The selected statement and the events it owns. */
 export class Statement {
+    /** [lld] Optional native range proof. Null on other statements. */
+    readonly counted: CountedLoop | null;
     /** [lld] Original source or requesting site. */
     readonly site: SourceSite;
     /** [lld] Named statement children with attached uses. */
@@ -374,6 +377,7 @@ export class Statement {
         kind: owned<StatementKind<Use, Suspension, ItemDelivery>>,
         events: owned<List<Event>>,
         reachable: boolean,
+        counted: CountedLoop | null,
     ) {
         design();
     }

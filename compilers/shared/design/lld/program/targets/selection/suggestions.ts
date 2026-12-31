@@ -7,6 +7,7 @@ import { design } from "../../../design.js";
 import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
 import type { Program } from "../../rows/program.js";
 import type { Verified } from "../../../core/bodies/verified.js";
+import type { BodyId } from "../../../core/storage/key.js";
 import type { Fillers } from "../../../core/bodies/fillers.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { SlotId } from "../../../core/storage/slot.js";
@@ -24,7 +25,13 @@ export function expressionName(program: Program, code: Verified, id: ExpressionR
     design();
 }
 
-/** [lld] For an unnamed binding use its producer, then the role of the slot. */
-export function bindingName(program: Program, code: Verified, makers: Fillers, slot: SlotId): Suggestion {
+/** [lld] Use value for the implicit predicate input. For other unnamed bindings use their producer or role. */
+export function bindingName(
+    program: Program,
+    code: Verified,
+    makers: Fillers,
+    slot: SlotId,
+    identity: BodyId,
+): Suggestion {
     design();
 }
