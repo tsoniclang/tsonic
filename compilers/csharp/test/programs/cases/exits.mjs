@@ -57,6 +57,82 @@ export ${async ? "async " : ""}function run(): ${async ? "Task<int32[]>" : "int3
 
 export function* exitCases() {
     for (const async of [false, true]) {
+        yield {
+            name: "displaced " + (async ? "task" : "ordinary") + " result owns its union arm",
+            boundary: true,
+            source: `${prelude}
+class Other {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Other>): void { note(this.id); }
+}
+${async ? "async " : ""}function work(second: ${async ? "owned<boolean>" : "boolean"}): ${async ? "Task<Item | Other>" : "Item | Other"} {
+    try {
+        if (second) return new Other(2);
+        return new Item(1, false);
+    } finally {
+        note(3);
+        throw new Error("replace");
+    }
+    return new Other(98);
+}
+export ${async ? "async " : ""}function run(second: boolean): ${async ? "Task<int32[]>" : "int32[]"} {
+    try { const result = ${async ? "await " : ""}work(second); note(88); }
+    catch (error) { note(99); }
+    return notes();
+}`,
+            calls: [
+                { call: "run", with: [false], gives: [3, 1, 99] },
+                { call: "run", with: [true], gives: [3, 2, 99] },
+            ],
+        };
+    }
+
+    yield {
+        name: "a derived clone preserves the borrowed field and releases its owner once",
+        boundary: true,
+        source: `${prelude}
+class View implements Clone {
+    readonly item: borrow<Item, item>;
+    constructor(item: Item) { this.item = item; }
+}
+function copy<T extends Clone>(value: T): T { return value.clone(); }
+export function run(): int32[] {
+    {
+        const item = new Item(7, false);
+        const view = new View(item);
+        const second = copy<View>(view);
+        note(second.item.id + 1);
+    }
+    return notes();
+}`,
+        calls: [{ call: "run", gives: [8, 7] }],
+    };
+
+    yield {
+        name: "a refined move in a generator finalizer hands off its owner before cleanup",
+        boundary: true,
+        source: `${prelude}
+class Extra { id: int32; constructor(id: int32) { this.id = id; } }
+type Owner = Item | Extra | null;
+function* items(take: owned<boolean>): Sequence<int32> {
+    let a: Owner = new Item(1, false);
+    let b: Owner = new Item(2, false);
+    try { return; } finally {
+        if (is<Item | Extra>(b) && take) { a = move(b); }
+    }
+}
+export function run(take: boolean): int32[] {
+    for (const n of items(take)) { note(n); }
+    return notes();
+}`,
+        calls: [
+            { call: "run", with: [false], gives: [2, 1] },
+            { call: "run", with: [true], gives: [1, 2] },
+        ],
+    };
+
+    for (const async of [false, true]) {
         const call = async ? "await work(finishItem, failFirst);" : "work(finishItem, failFirst);";
         yield {
             name: "throwing ordered end selects outer cleanup on " + (async ? "task" : "ordinary") + " exit",

@@ -28,7 +28,15 @@ import {
     Scalars,
     Cursor,
 } from "@core/bodies/statements";
-import { type Use, type Suspension, type ItemDelivery, BoundCheck } from "@program/targets/control/events";
+import {
+    type Use,
+    type Suspension,
+    type ItemDelivery,
+    BoundCheck,
+    type Outcome,
+    Path,
+    ReturnResult,
+} from "@program/targets/control/events";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { declareGuards, completeAt, completedAt } from "../cleanup/entries.js";
 import { SequenceBody, type Invocation, signalFailed, Task, AsyncSequence } from "@program/targets/control/bodies";
@@ -671,13 +679,26 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
             exit.at(0).delivered === null;
         const direct = !displaced && byRef && value.save === null;
         frame.returnPlace = direct ? value.expression.position : null;
-        const evaluated = displaced
-            ? writeUse(frame, source, value)
-            : frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan"
-              ? writeUnionLoan(frame, source, value, null)
-              : frame.routine.result.address && frame.routine.result.refReturn.isEmpty()
-                ? writeStoredLoan(frame, source, value)
-                : writeInto(frame, source, value, target);
+        let evaluated: uint32;
+        if (displaced) {
+            const outcome: borrow<Outcome | null> = exit.at(0).left;
+            if (is<Path>(outcome)) {
+                const pending = outcome.transfer.pending;
+                const saved = pending.payload;
+                evaluated =
+                    saved !== null && is<ReturnResult>(pending.reason) && pending.mode.owned()
+                        ? writeInto(frame, source, value, source.body.binding(saved).type)
+                        : writeUse(frame, source, value);
+            } else {
+                evaluated = writeUse(frame, source, value);
+            }
+        } else if (frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan") {
+            evaluated = writeUnionLoan(frame, source, value, null);
+        } else if (frame.routine.result.address && frame.routine.result.refReturn.isEmpty()) {
+            evaluated = writeStoredLoan(frame, source, value);
+        } else {
+            evaluated = writeInto(frame, source, value, target);
+        }
         branched = direct && frame.returnPlace === null;
         frame.returnPlace = null;
         if (!eventAt(source.body, value.handoff).reachable) {
