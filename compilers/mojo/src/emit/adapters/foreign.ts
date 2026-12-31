@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ExternalId } from "@core/storage/key";
+import type { ExternalId, InstanceId } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { mut, uint32 } from "@platform/core";
 import { boundReceiver } from "@source/external";
@@ -98,6 +98,7 @@ function calling(
     loop: ExpressionId | null,
     id: ExternalId,
     given: IdList<Expression>,
+    scopedWorker: InstanceId | null,
 ): ExpressionId {
     const row = link.names.functions.at(id);
     let inputs = new IdList<Expression>();
@@ -117,7 +118,7 @@ function calling(
             // Fresh jobs already include launch. An entry receives the executor
             // from its native receiver at invocation, never from this call.
             if (executor.fresh) {
-                inputs.append(boundedWorker(link, id, type, value, position));
+                inputs.append(boundedWorker(link, id, type, value, position, null));
             } else {
                 inputs.append(receiverEntry(link, id, type, value, position));
             }
@@ -126,7 +127,7 @@ function calling(
         const grant = rule.bound;
         const conversion = link.names.functions.conversion(row, position);
         if ((grant !== null && grant.same(boundReceiver)) || conversion === convertTransfer) {
-            inputs.append(boundedWorker(link, id, type, value, position));
+            inputs.append(boundedWorker(link, id, type, value, position, scopedWorker));
             continue;
         }
         const edge = link.names.functions.wrapper(id, position);
@@ -165,6 +166,7 @@ export function foreignCall(
     caller: ExpressionId | null,
     id: ExternalId,
     given: IdList<Expression>,
+    scopedWorker: InstanceId | null,
 ): ExpressionId {
     const loop = callerExecutor(link.program.external(id).rules.effects.needsExecutor, caller);
     const binding = link.names.functions.binding(id);
@@ -174,7 +176,7 @@ export function foreignCall(
     if (is<RuntimeLink>(binding)) {
         return runtimeExpression(link, id, binding.role, given, loop);
     }
-    const value = calling(link, caller, loop, id, given);
+    const value = calling(link, caller, loop, id, given, scopedWorker);
     const row = link.names.functions.at(id);
     const signature = link.program.external(id).signature;
     if (link.program.types.kind(signature.result).same(kindSequence)) {

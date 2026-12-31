@@ -1,6 +1,6 @@
 import { design } from "../../../design.js";
 import { IdList } from "@base/identity/list";
-import type { ExternalId } from "@core/storage/key";
+import type { ExternalId, InstanceId } from "@core/storage/key";
 import type { mut, uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "../frame/expression.js";
@@ -15,11 +15,13 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     design();
 }
 
+/** [lld] Keep the receiver call and its evaluated inputs. Forward the selected worker entry only for a bounded receiver transfer. */
 export function foreignCall(
     link: mut<Link>,
     caller: ExpressionId | null,
     id: ExternalId,
     given: IdList<Expression>,
+    scopedWorker: InstanceId | null,
 ): ExpressionId {
     design();
 }

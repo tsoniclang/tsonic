@@ -210,6 +210,17 @@ every registered worker joins, including on body failure. Use the first
 worker failure in registration order before resuming the body exit.
 Only the checked caller ends the scope body.
 
+For a receiver-bound job the shared selection names any private entry
+in `Invocation.scopedWorker`. Pass the original job and its origins to the
+receiver. The transfer for a selected entry consumes the job on the worker
+thread and passes it once to that entry. It owns invocation and release on
+success and failure. If the receiver refuses the job before entry, the
+unstarted transfer still owns its cleanup. With no selected entry use the
+direct, executor-free dispatch even when other jobs of that callable type
+need an executor. Keep both forms distinct in the module's transfer types.
+Do not retain a submitting executor, test demand again or change the
+receiver's native signature.
+
 Thread and process slots are package-owned. Preserve the selected native ownership and failure protocol. End the executor before retiring its thread. A pool job ending does not retire thread storage. At true thread exit reject new claims, consume initialized cells in reverse publication order and keep the last failure before handing the outcome to a joiner or reporting it. Retained process roots must remain live for detached readers.
 
 ## 11. An entry that waits
