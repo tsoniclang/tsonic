@@ -227,7 +227,8 @@ export function frameStores(api) {
                     ...plan.generals.flatMap(plan => plan.steps.flatMap(step => step.value.before ?? [])),
                     ...plan.regions.flatMap(region => region?.form.value.ends?.flatMap(end => end.before) ?? []),
                 ];
-                if (!explicit || expected !== "guard") {
+                if (expected !== "guard") {
+                    assert.equal(install.occupied, expected === "occupied", code);
                     // A retained physical end can independently need a guard.
                     if (projection === api.textCleanup) {
                         assert.deepEqual(initial, [], code);
@@ -235,8 +236,13 @@ export function frameStores(api) {
                     }
                     continue;
                 }
+                const saved = install.occupied;
+                if (explicit) {
+                    assert.deepEqual(saved, prior.value, code);
+                }
                 const same = guard =>
-                    guard.position === prior.value.position && guard.scope.position === prior.value.scope.position;
+                    guard.position === saved.position && guard.scope.position === saved.scope.position;
+                assert.ok(plan.entries[key.position].sample.some(same), code);
                 const flags = initial.filter(item => same(item.guard));
                 assert.equal(flags.length, 1, code);
                 assert.equal(flags[0].value, true, code);

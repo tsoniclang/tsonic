@@ -10,6 +10,7 @@ import {
     ByFlag,
     EndRemaining,
     FailedEnd,
+    Conditional,
     CallerError,
     IfReady,
     Install as Write,
@@ -124,14 +125,19 @@ function ending(request: Request, value: owned<Location>, type: TypeId): EndValu
     return new EndValue(move(value), type, is<Duty>(end) ? end.hook : null, false, mayWait);
 }
 
-function install(view: Observations, row: Write): InstallValue {
+function install(view: Observations, row: Write, id: StartId): InstallValue {
     const point = view.code.body.structure().link(row.write).point;
     const at = view.point(point);
+    const prior = view.code.replaced(id);
+    const occupied: boolean | Guard = is<Conditional>(prior)
+        ? bit(view.code, view.owner, prior.flag)
+        : is<Occupied>(prior);
     return new InstallValue(
         view.location(view.points.destination(row.place)),
         view.installSource(row),
         at,
         view.selected.explicitFrames ? frameOccupancy(view.code, view.owner, view.points, point) : null,
+        occupied,
     );
 }
 
@@ -266,7 +272,7 @@ class Installations {
         if (action !== 0) {
             const work = view.code.action(new Id<ProofAction>(action - 1)).work;
             if (is<Write>(work)) {
-                return install(view, work);
+                return install(view, work, id);
             }
         }
         return null;
@@ -758,6 +764,18 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
             const next: Arrive | EntryKey = after === null ? new Arrive() : after;
             const route = new EntryRoute(part.key, part.scope, start === null ? new NoWork() : start, next, error);
             const value = j === 0 ? installs.value(view, id) : null;
+            if (value !== null && is<Guard>(value.occupied)) {
+                const guard = value.occupied;
+                let seen = false;
+                for (let k: uint32 = 0; k < rowCount(read); k += 1) {
+                    if (rowAt(read, k).position === guard.position) {
+                        seen = true;
+                    }
+                }
+                if (!seen) {
+                    appendRow(read, guard);
+                }
+            }
             // Every reference to this start enters at its first key, even
             // for a direct arrival, a failed end or a saved continuation.
             const changes = j === first ? before(exits, id) : createList<Change>();

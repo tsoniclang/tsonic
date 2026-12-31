@@ -456,7 +456,13 @@ export function chain(serial: uint32, index: uint32, cycle: boolean): boolean {
     appendRow(entries, new Entry(b, createList<Guard>(), createList<Change>(), null, null));
     const at = new Point(new StatementRef(owner, 0), 0);
     const binding = new BindingRef(owner, 0);
-    const value = new InstallValue(new Location(binding, createList<Component>()), new BindingRef(owner, 1), at, null);
+    const value = new InstallValue(
+        new Location(binding, createList<Component>()),
+        new BindingRef(owner, 1),
+        at,
+        null,
+        true,
+    );
     appendRow(entries, new Entry(c, createList<Guard>(), createList<Change>(), null, move(value)));
     let regions = createList<Region | null>();
     appendRow<Region | null>(

@@ -122,7 +122,7 @@ function installation(value: InstallValue | null): InstallValue | null {
     if (value === null) {
         return null;
     }
-    return new InstallValue(location(value.destination), value.source, value.at, value.frameOccupancy);
+    return new InstallValue(location(value.destination), value.source, value.at, value.frameOccupancy, value.occupied);
 }
 
 class Retention {
@@ -543,6 +543,9 @@ function required(all: Cleanup, plans: List<Layout>, keep: Retention | null): Gu
         const entry = rowAt(all.entries, i);
         guards.dependencies(entry.changes);
         const install: borrow<InstallValue | null> = entry.install;
+        if (install !== null && is<Guard>(install.occupied)) {
+            guards.test(install.occupied, true);
+        }
         if (install !== null && is<Guard>(install.frameOccupancy)) {
             guards.test(install.frameOccupancy, true);
         }
