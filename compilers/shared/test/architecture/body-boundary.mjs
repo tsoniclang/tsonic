@@ -28,16 +28,7 @@ const hidden = new Set([
     "program/search/function-sources",
     "program/rows/order",
 ]);
-const privateNames = new Set([
-    "OperationId",
-    "SlotId",
-    "BlockId",
-    "Verified",
-    "BodyRows",
-    "VerifiedPool",
-    "ReadPool",
-    "SlotSpace",
-]);
+const privateNames = new Set(["OperationId", "SlotId", "BlockId", "Verified", "BodyRows", "VerifiedPool", "SlotSpace"]);
 const queries = new Map([
     ["program/targets/control/select.Selection", ["body"]],
     ["program/targets/control/bodies.SelectedBody", ["statement", "expression", "binding", "cleanup"]],

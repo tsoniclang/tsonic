@@ -53,7 +53,7 @@ allow(
     kindTask kindSequence kindAsyncSequence kindError
     kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
-    produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
+    produces insideAt scalarDomain libraryKind convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`,
 );
 allow("types/domains/integers", "whole");

@@ -5,7 +5,7 @@ import { Table } from "../../base/identity/table.js";
 import { issueBIND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Siblings } from "../../syntax/nodes/children.js";
 import {
@@ -123,14 +123,25 @@ function boundOf(syntax: Syntax, binder: NodeId): NodeId | null {
     return syntax.child(binder, data.bounds.first);
 }
 
-// A conjunction occupies a contiguous preorder range. Skip its grouping
-// nodes and resume at subtreeEnd of the returned atom.
-export function conjunct(syntax: Syntax, start: uint32): NodeId {
-    let node = new Id<Node>(start);
-    while (is<IntersectionType | GroupedType>(syntax.production(node))) {
-        node = syntax.child(node, 0);
+// Resume at the end of the atom. Grouping around a whole conjunction
+// belongs to none of its individual terms.
+export class Conjunct implements ImplicitlyCopyable {
+    readonly atom: NodeId;
+    readonly written: NodeId;
+
+    constructor(syntax: Syntax, start: uint32) {
+        let node = new Id<Node>(start);
+        let written = node;
+        while (is<IntersectionType | GroupedType>(syntax.production(node))) {
+            const split = is<IntersectionType>(syntax.production(node));
+            node = syntax.child(node, 0);
+            if (split) {
+                written = node;
+            }
+        }
+        this.atom = node;
+        this.written = written;
     }
-    return node;
 }
 
 export function headOf(syntax: Syntax, bound: NodeId): NodeId {
@@ -234,7 +245,7 @@ export class Inputs {
         }
         const end = syntax.subtreeEnd(bound);
         for (let next = bound.position; next < end;) {
-            const atom = conjunct(syntax, next);
+            const atom = new Conjunct(syntax, next).atom;
             const head = headOf(syntax, atom);
             if (head.position >= this.types.count()) {
                 return null;

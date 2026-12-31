@@ -5,14 +5,7 @@ import { expressionBody, predicateTerm } from "../../typing/bodies/fragment.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { issueKIND01 } from "../../diagnostics/codes.js";
-import {
-    DirectCall,
-    Read,
-    ScalarView,
-    SuccessfulGuard,
-    ErrorValue,
-    type TypedExpression,
-} from "../../typing/rows/expressions.js";
+import { Read, ScalarView, SuccessfulGuard, ErrorValue, type TypedExpression } from "../../typing/rows/expressions.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { fit } from "../../types/formation/static.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";

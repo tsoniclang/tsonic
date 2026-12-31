@@ -235,6 +235,7 @@ import {
     Possible,
     Replace,
     FirstStore,
+    Conditional,
     Occupied,
     Action,
     type ActionId,
@@ -284,7 +285,20 @@ export function stores(program: Program): string {
                 continue;
             }
             const prior = code.replaced(start);
-            appendText(result, is<FirstStore>(prior) ? "F" : is<Occupied>(prior) ? "O" : "C");
+            if (is<Conditional>(prior)) {
+                const flag = code.flag(prior.flag);
+                if (
+                    flag.start ||
+                    flag.changes.count === 0 ||
+                    !is<Occupied>(code.replacement(prior.yes)) ||
+                    !is<FirstStore>(code.replacement(prior.no))
+                ) {
+                    return "invalid conditional replacement";
+                }
+                appendText(result, "C");
+            } else {
+                appendText(result, is<FirstStore>(prior) ? "F" : "O");
+            }
         }
     }
     return finishText(result);

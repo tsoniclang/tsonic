@@ -191,7 +191,7 @@ export function view(builder: mut<Builder>): uint32 {
 }
 
 export function field(builder: mut<Builder>, name: string, type: uint32, mode: uint32): void {
-    const declaration = new FieldDeclaration(origin(), false, false);
+    const declaration = new FieldDeclaration(origin(), typeAt(type), false, false);
     builder.fields.append(
         builder.rows.fields.add(
             new Field(declaration, declaredStep(new Id<Declaration>(0)), name, typeAt(type), passing(mode)),

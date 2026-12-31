@@ -1,4 +1,6 @@
 /** [lld]
+ * At publication retain the answers needed for closed terms. Release all trial,
+ * request and path state, including the source offsets in host text units.
  * Data and work: Substitution environments keyed by owner, self and ordered actuals
  * Excludes: lexical scopes
  * Queue uses of a calculation separately from the answer for a normalized
@@ -23,7 +25,7 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { design } from "../../design.js";
 import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
+import type { ImplicitlyCopyable, mut, owned, uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRange } from "./type-rows.js";
 
 export class Environment implements ImplicitlyCopyable {
@@ -139,6 +141,11 @@ export class CalculationMark implements ImplicitlyCopyable {
 }
 
 export class Calculations {
+    /** [lld] Transfer the closed answer index after the last evaluation. */
+    publish(this: owned<Calculations>, target: mut<Calculations>): void {
+        design();
+    }
+
     /** [lld] Check sites in declaration order, before any application needs their truth. */
     checks: IdList<Node>;
     constructor() {

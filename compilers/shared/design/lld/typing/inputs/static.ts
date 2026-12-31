@@ -1,4 +1,6 @@
 /** [lld]
+ * On resolving an annotation, check its resumed applications in this trial with
+ * the ordinary signature relation before exposing the type or committing a proof.
  * A refused declaration or unresolved input does not cause another
  * constant failure. An independently incompatible written domain
  * still fails with KIND03 at the input, related to its binder.

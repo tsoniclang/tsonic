@@ -1,3 +1,4 @@
+import { rowCount } from "../../platform/list.js";
 import { Choices } from "./choices.js";
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { ConditionInput } from "../../types/formation/bounds.js";
@@ -508,6 +509,7 @@ export class Ranges {
             return true;
         }
         const first = this.requests.inputs.count();
+        const start = rowCount(this.kinds.applications);
         let preparation = new Preparation(bindings, this.annotations, this.kinds);
         if (!preparation.prepare(written, types, this.requests.inputs, reports)) {
             return false;
@@ -516,7 +518,7 @@ export class Ranges {
         if (count === 0) {
             return this.form(bindings, types, written, reports);
         }
-        this.requests.delay(written, first, count);
+        this.requests.delay(written, first, count, this.kinds.applications, start);
         return true;
     }
 

@@ -1,4 +1,6 @@
 /** [lld]
+ * For equal operands, every scalar choice must be numeric, except that addition
+ * also admits text. A boolean or character never supplies an arithmetic slot.
  * Owns: indexed declared claims of nominal types and candidate signatures for slots.
  * Collect declarations once. Retain their template, ordered actuals and source. Never
  * enter a binder as a class claim. Instantiate groups under the requested receiver.

@@ -217,7 +217,7 @@ function heldRows(types: mut<Types>, t: TicketTypes, damaged: boolean): ProgramR
     rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart, ProgramPool>(0, 0)));
     const field = rows.fields.add(
         new Field(
-            new FieldDeclaration(site(21), false, false),
+            new FieldDeclaration(site(21), ticket, false, false),
             declaredStep(new Id<Declaration>(2)),
             "ticket",
             ticket,

@@ -5,6 +5,7 @@ import {
     Action,
     type ActionId,
     ByFlag,
+    Conditional,
     EndRemaining,
     FirstStore,
     Flag,
@@ -211,6 +212,18 @@ class Expected {
         this.suffix = zeros(code.actionCount());
         this.flags = zeros(code.flagCount());
         this.starts = zeros(code.startCount());
+        // A replacement observes its old occupant before installation even
+        // when the cleanup actions themselves have no need of that flag.
+        for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+            const id = new Id<Start>(i);
+            if (!is<Replace>(code.start(id).site) || !is<Possible>(code.answer(id))) {
+                continue;
+            }
+            const prior = code.replaced(id);
+            if (is<Conditional>(prior)) {
+                this.flags.replace(prior.flag.position, 1);
+            }
+        }
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             if (visible(program, code, list, new Id<Action>(i))) {
                 this.work.replace(i, 1);
