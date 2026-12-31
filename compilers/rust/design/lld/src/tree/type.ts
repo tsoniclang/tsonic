@@ -1,5 +1,6 @@
 import type { Run } from "./run.js";
 /** [lld]
+ * A type parameter carries the static traits required by this routine, including transitively required bounds.
  * Owns: Rust value types, interned by closed type per tree.
  * Keep ordered type arguments on an applied type.
  * Excludes: Source semantics or an executable copy of shared instructions.
@@ -42,6 +43,7 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
+    bounds: Run<Type> | null;
     actuals: Run<Type> | null;
     requirement: string | null;
     /** [lld] How many lifetimes the named type has. 0 without a loan. */

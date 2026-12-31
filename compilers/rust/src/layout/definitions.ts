@@ -1,4 +1,8 @@
-import { type FieldNames, fieldName } from "./class.js";
+import { Bounds, slotOf, staticCall } from "./bounds.js";
+import { Releasing } from "@program/targets/releasing";
+import { kindTask, steps } from "@types/domains/domains";
+import type { TypeContents } from "@program/types/type-contents";
+import { type FieldNames, fieldName, nativeOwner } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
 import { tagged } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -7,7 +11,7 @@ import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, type origins, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody } from "@program/targets/control/bodies";
@@ -108,20 +112,41 @@ function anchorOf(program: Program, open: TypeId): TypeId | null {
     return anchor;
 }
 
-function supportedChoice(
-    program: Program,
-    selection: Selection,
-    source: Definitions,
-    type: TypeId,
-    boxes: Boxes,
-): boolean {
+function physicalEnds(program: Program, selection: Selection, boxes: Boxes): origins<Releasing, selection> {
+    let native = zeros(program.types.count());
+    const contents: borrow<TypeContents> = selection.facts.contents;
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        const kind = program.types.kind(type);
+        // A copied platform handle has native destruction. It does not
+        // acquire the release trait of an owned resource by being external.
+        const resource = nativeOwner(program, type);
+        const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
+        // A type parameter can put a copied handle and enclosing records
+        // in a group without any corresponding recursive Rust storage.
+        const indirect = kind.same(kindList) || kind.same(kindCallable) || boxes.has(type);
+        if (
+            resource ||
+            (indirect && contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
+            kind.same(kindTask) ||
+            steps(kind) ||
+            kind.same(kindInterface) ||
+            callable
+        ) {
+            native.replace(i, 1);
+        }
+    }
+    return new Releasing(program, selection.facts, native);
+}
+
+function supportedChoice(program: Program, source: Definitions, type: TypeId, boxes: Boxes): boolean {
     const open = source.union(type);
-    if (open === null || anchorOf(program, open) === null || selection.facts.index.release(type)) {
+    if (open === null || anchorOf(program, open) === null) {
         return false;
     }
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
         const child = program.types.member(type, i);
-        if (boxes.has(child) || selection.facts.index.release(child)) {
+        if (boxes.has(child)) {
             return false;
         }
     }
@@ -217,7 +242,8 @@ function convention(
     // Select only representable operations before dependent groups are solved.
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
-        if (source.requirement(id, ref) !== null) {
+        const requirement = source.requirement(id, ref);
+        if (requirement !== null && !staticCall(program, requirement)) {
             return id.position;
         }
         const shape = source.expression(id, ref);
@@ -252,7 +278,7 @@ function convention(
         if (!row.mode.owned() && distinctAccess(program, selection, row.type, row.mode.read())) {
             return id.position;
         }
-        const uniform = row.mode.read() && formal(body, i);
+        const uniform = row.mode.read() && (formal(body, i) || row.declaration === null);
         if (
             uniform &&
             (body.canSuspend ||
@@ -338,6 +364,8 @@ function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: st
 }
 
 export class Families {
+    readonly releasing: origins<Releasing, selection>;
+    readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
     readonly groups: Representatives;
     readonly boxes: Boxes;
@@ -349,6 +377,7 @@ export class Families {
     constructor(program: Program, selection: Selection, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         const places = placesOf(program, selection.facts.contents);
         const boxes = new Boxes(places);
+        const releasing = physicalEnds(program, selection, boxes);
         const clones = needsClone(program, selection, places, boxes);
         const initial = layoutCounts(source.groups, program.types.count(), types);
         let layouts = zeros(program.types.count());
@@ -360,11 +389,12 @@ export class Families {
             }
             if (
                 i < exposed ||
+                (releasing.has(type) && selection.facts.index.release(type)) ||
                 boxes.has(type) ||
                 program.implicit(type) !== program.implicit(first) ||
                 clones.at(type.position) !== clones.at(first.position) ||
                 !(tagged(program, type)
-                    ? supportedChoice(program, selection, source, type, boxes)
+                    ? supportedChoice(program, source, type, boxes)
                     : supported(program, selection, source, type))
             ) {
                 layouts.replace(type.position, type.position + 1);
@@ -374,7 +404,10 @@ export class Families {
         this.source = source;
         this.layouts = layoutCounts(groups, program.types.count(), types);
         this.routines = routineCounts(groups, program.instances());
-        this.positions = variation(program, groups);
+        const positions = variation(program, groups);
+        this.bounds = new Bounds(program, selection, source, groups, positions);
+        this.positions = move(positions);
+        this.releasing = move(releasing);
         this.clones = move(clones);
         this.boxes = move(boxes);
         this.groups = move(groups);
@@ -437,14 +470,7 @@ export class Families {
         if (shape.asked) {
             return null;
         }
-        const owner = program.instance(id).application.owner;
-        let slot = shape.position;
-        if (owner !== null) {
-            const nominal = program.types.at(owner).shape;
-            if (!is<ClassType>(nominal) || !shape.declaration.same(nominal.declaration)) {
-                slot += program.types.argumentCount(owner);
-            }
-        }
+        const slot = slotOf(program, id, shape);
         return this.varying(id, slot) ? slot : null;
     }
 

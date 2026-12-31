@@ -26,7 +26,7 @@ import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
-import { trait } from "./interface.js";
+import { staticTraits, trait } from "./interface.js";
 import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
@@ -67,6 +67,9 @@ function declarations(
     modules: mut<OutputModules>,
 ): Refusal | null {
     const typesOf = new Forms(program, forms);
+    if (!staticTraits(tree, typesOf)) {
+        return internal("static interface requirement", null);
+    }
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindInterface)) {

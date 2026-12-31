@@ -444,7 +444,13 @@ export function convertUnion(
             frame.statement(new Hold(owner, payload));
             payload = frame.tree.read(owner);
         }
-        const value = lent ? frame.expression(new Address(payload, false, true)) : payload;
+        const item = frame.tree.expressionAt(payload);
+        const changing =
+            (is<Variable>(item) && frame.lentChange(page, item.name)) || (is<Address>(item) && item.mutable);
+        if (changing) {
+            payload = frame.tree.dereference(payload);
+        }
+        const value = lent || changing ? frame.expression(new Address(payload, false, true)) : payload;
         if (optionalPayload(page.program, target) !== null) {
             return frame.expression(new Optional(value));
         }

@@ -1,4 +1,5 @@
 /** [lld]
+ * Store the claimed names of static contracts in their selection order.
  * Owns: The struct of a class or a record: fields, what is derived.
  * Allow multiple type positions to name the same generic declaration.
  * Excludes: Inferring source obligations from uses or walking a body.
@@ -14,6 +15,7 @@ import type { UnionNames } from "./union.js";
 
 export class StructNames {
     unions: UnionNames;
+    contracts: List<string>;
     constructor(count: uint32) {
         design();
     }

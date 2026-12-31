@@ -1,5 +1,6 @@
 import type { Families } from "./definitions.js";
 /** [lld]
+ * Borrow the release plan used to select the layout representatives. Never infer a release from reachability alone.
  * Only a retained read binder changes its input mode. A fixed argument follows the selected concrete representation.
  * One input plan chooses an owned small value, a shared generic reference or the natural mode. The same row controls the frame and direct handoff.
  * Owns: Native forms for selected types, loans and ends.
@@ -23,7 +24,7 @@ import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames } from "./class.js";
 import { type List } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { type borrow, type ImplicitlyCopyable, type mut, type origins, type owned, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { Environments } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
 import { type PassingMode, type TypeId } from "@types/rows/type-rows";
@@ -222,7 +223,7 @@ export class Layout {
         design();
     }
     /** [lld] Native representation of selected release groups and their effects. */
-    readonly releasing: origins<Releasing, selection>;
+    readonly releasing: borrow<Releasing, context>;
     /** The other union with the same enum, with or without `null`. The type itself without one. */
     partner(type: TypeId): TypeId {
         design();

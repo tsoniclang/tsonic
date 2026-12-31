@@ -1,4 +1,8 @@
+import type { Releasing } from "@program/targets/releasing";
+import type { origins } from "@platform/core";
 /** [lld]
+ * Build the target physical release plan once before refinement. Separate a layout when its closed end is active. The same plan drives all later calls and cleanup. Unnamed, saved direct reads use the uniform parameter convention.
+ * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
  * Use the selected union family for a tagged layout only when its arm types have one complete type argument list. Separate unrepresentable lifetime, owner, release and cleanup forms. Resolve the anchor by the selected arm correspondence.
  * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. Refine for a borrowed parameter field, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications.
  * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
@@ -17,7 +21,11 @@ import type { TypeId, TypeRow, Variable } from "@types/rows/type-rows";
 import type { FieldNames } from "./class.js";
 import type { Boxes } from "./box.js";
 
+import type { Bounds } from "./bounds.js";
+
 export class Families {
+    readonly releasing: origins<Releasing, selection>;
+    readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
     readonly groups: Representatives;
     readonly boxes: Boxes;

@@ -14,16 +14,7 @@ import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
-import {
-    type borrow,
-    type ImplicitlyCopyable,
-    is,
-    move,
-    type mut,
-    type origins,
-    type owned,
-    type uint32,
-} from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
@@ -38,7 +29,6 @@ import {
     kindSequence,
     kindTask,
     kindUnion,
-    steps,
 } from "@types/domains/domains";
 import {
     type PassingMode,
@@ -50,7 +40,7 @@ import {
 } from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
-import { Releasing } from "@program/targets/releasing";
+import type { Releasing } from "@program/targets/releasing";
 import { Rows } from "../tree/rows.js";
 import type { RoutineName } from "../tree/routine.js";
 import { absence } from "./union.js";
@@ -603,7 +593,7 @@ export class Layout {
         row.recursive = row.group !== null;
         return row;
     }
-    readonly releasing: origins<Releasing, selection>;
+    readonly releasing: borrow<Releasing, context>;
     private partners: Uint32Vector;
     /** The other union with the same enum, with or without `null`. The type itself without one. */
     partner(type: TypeId): TypeId {
@@ -669,7 +659,6 @@ export class Layout {
         }
         storage.spread(loans);
         let local = zeros(program.types.count());
-        let native = zeros(program.types.count());
         let partners = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
@@ -680,8 +669,6 @@ export class Layout {
             }
         }
         this.partners = move(partners);
-        // Unlock and make a last-owner transition at the exact planned edge,
-        // including when the payload has no hook of its own.
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
             const kind = program.types.kind(type);
@@ -691,27 +678,10 @@ export class Layout {
             if (kind.same(kindSlice) || (row !== null && row.form.external !== null && loans.at(i) !== 0)) {
                 local.replace(i, 1);
             }
-            // A copied platform handle has native destruction. It does not
-            // acquire the release trait of an owned resource by being external.
-            const resource = nativeOwner(program, type);
-            const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
-            // A type parameter can put a copied handle and enclosing records
-            // in a group without any corresponding recursive Rust storage.
-            const indirect = kind.same(kindList) || kind.same(kindCallable) || this.boxes.has(type);
-            if (
-                resource ||
-                (indirect && contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
-                kind.same(kindTask) ||
-                steps(kind) ||
-                kind.same(kindInterface) ||
-                callable
-            ) {
-                native.replace(i, 1);
-            }
         }
         storage.spread(local);
         this.local = move(local);
-        this.releasing = new Releasing(program, selection.facts, native);
+        this.releasing = context.families.releasing;
         this.environments = new Environments(program, selection, loans, storage);
         this.program = program;
         this.selection = selection;

@@ -3,6 +3,7 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * For each retained parameter attach the selected bounds with arguments substituted in this routine. Within a trait definition substitute by the open contract argument positions.
  * Reconstruct open enum arguments from a corresponding nominal arm that supplies the full binder sequence. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
  * Filter the routine parameters by variation after refinement. Use the original slot for its name and bounds. In a partially specialized impl retain the entire application with its fixed arguments. Use the same slots for inference and explicit call arguments.
  * Substitute the declared open application through lists and a unique optional payload. Preserve the loan and lifetime of the occurrence. Match binders by declaration and position. Only retained shapes determine implicit call arguments.
@@ -78,5 +79,15 @@ export function callTypes(
 
 /** [lld] Choose method lookup on concrete value representations with a reserved Clone name. Keep an explicit trait for generic bodies, native wrappers and indirect function storage. */
 export function cloneValue(page: Source, type: TypeId, value: Id<Expression>): Cloned {
+    design();
+}
+
+/** [lld] Apply the method signature with the argument names of the open contract. Retain the passing mode of the selected witness. */
+export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, open: TypeId, closed: TypeId): Type {
+    design();
+}
+
+/** [lld] Retain the original address or optional wrapper around an applied generic type. */
+export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     design();
 }

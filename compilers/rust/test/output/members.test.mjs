@@ -334,3 +334,41 @@ test("selected tagged families retain their binders through nested storage and r
     assert.match(types, /Finish\((?:[\w:]+::)?Finish<T, U>\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),0);}");
 });
+
+test("a constrained receiver dispatches to both witnesses through one static method", () => {
+    const { project, diagnostic } = emit(`
+        interface Rule { score(n:int32):int32; }
+        class First implements Rule { score(n:int32):int32 {return n;} }
+        class Second implements Rule { score(n:int32):int32 {return n+2;} }
+        function ask<R extends Rule>(r:R,n:int32):int32 {return r.score(n);}
+        function forward<R extends Rule>(r:R,n:int32):int32 {return ask<R>(r,n);}
+        export function run():int32 {return forward(new First(),10)+forward(new Second(),30);}
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/fn ask\w*[(<]/g)?.length, 1);
+    assert.equal(code.match(/fn forward\w*[(<]/g)?.length, 1);
+    assert.match(code, /trait Rule\b/);
+    assert.match(code, /impl Rule for (?:[\w:]+::)?First\b/);
+    assert.match(code, /impl Rule for (?:[\w:]+::)?Second\b/);
+    assert.doesNotMatch(code, /dyn Rule/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("saving shared optional input reborrows a changing address", () => {
+    const { project, diagnostic } = emit(`
+        class Value { n:int32; constructor(n:int32) { this.n=n; } }
+        function get(x: Value|null, add:int32): int32 {
+            if(x===null) return add;
+            return x.n+add;
+        }
+        function two(x:mut<Value>):int32 {
+            const a=get(x,1);
+            x.n+=1;
+            return get(x,a);
+        }
+        export function run():int32 {let value = new Value(20); return two(value);}
+    `);
+    assert.equal(diagnostic, null);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

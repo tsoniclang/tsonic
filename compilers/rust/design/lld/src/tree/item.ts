@@ -1,4 +1,5 @@
 /** [lld]
+ * A static trait stores the declaration parameters or the implementation arguments. Only a dynamic trait has an object release entry.
  * The owned and loan enums share their binder list. A missing list preserves a concrete enum.
  * Owns: Items of a module: use, struct, enum, trait, impl, function, constant, static.
  * Keep declared type parameters on the generic struct.
@@ -363,14 +364,15 @@ export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
     readonly methods: Run<TraitMethod>;
-    readonly end: TraitEnd;
+    parameters: Run<Type> | null;
+    readonly end: TraitEnd | null;
     parents: Run<string> | null;
 
     send: boolean;
     sync: boolean;
     /** [lld] A release implementation for a loan-carrying trait object accepts every object lifetime. */
     lifetime: boolean;
-    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd | null) {
         design();
     }
 }

@@ -14,7 +14,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { sliceUnits } from "@platform/strings";
 import type { Use } from "@program/targets/control/events";
 import { kindArray, kindList, kindNominal, kindString, kindUnion } from "@types/domains/domains";
-import { Variable, type TypeId } from "@types/rows/type-rows";
+import { Variable, InterfaceType, type TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Run } from "../../tree/run.js";
@@ -26,6 +26,42 @@ import { Forms, valueType } from "./typing.js";
 function parameter(index: uint32): Type {
     const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
     return new Type(letter === null ? concat("T", decimal(index)) : letter, null, null, null);
+}
+
+function bounds(tree: mut<Tree>, page: Source, position: uint32): Run<Type> | null {
+    const id = page.body.id;
+    if (!is<Id<InstanceKey>>(id)) {
+        return null;
+    }
+    let rows = new IdList<Type>();
+    const forms = new Forms(page.program, page.layout);
+    for (let i: uint32 = 0; i < rowCount(page.layout.families.bounds.clauses); i += 1) {
+        const bound = rowAt(page.layout.families.bounds.clauses, i);
+        if (!bound.routine.same(id) || position !== bound.slot) {
+            continue;
+        }
+        const witness = rowAt(page.layout.families.bounds.witnesses, bound.witness);
+        const head = page.program.types.at(witness.requirement.contract).shape;
+        if (!is<InterfaceType>(head)) {
+            throw new Error("Missing interface of Rust bound");
+        }
+        const name = rowAt(page.layout.structs.contracts, bound.witness);
+        const path = concat("crate::tsonic_types::", name);
+        tree.usage.name(path);
+        let type = new Type(path, null, null, null);
+        if (head.actuals.count !== 0) {
+            let args = new IdList<Type>();
+            for (let j: uint32 = 0; j < head.actuals.count; j += 1) {
+                const term = rowAt(page.layout.families.bounds.arguments, bound.first + j);
+                const slot = term.slot;
+                const item = slot === null ? argument(tree, forms, null, null, term.type) : parameter(slot);
+                args.append(tree.types.add(item));
+            }
+            type.actuals = tree.types.run(args);
+        }
+        rows.append(tree.types.add(type));
+    }
+    return rows.count() === 0 ? null : tree.types.run(rows);
 }
 
 function parameters(
@@ -47,6 +83,9 @@ function parameters(
             }
         }
         let slot = parameter(offset + i);
+        if (page !== null) {
+            slot.bounds = bounds(tree, page, offset + i);
+        }
         if (requirements !== null) {
             if (requirements.lookup(offset + i, 1) !== null) {
                 slot.requirement = "Copy";
@@ -73,11 +112,42 @@ function receiver(page: Source, id: InstanceId): TypeId | null {
     return owner !== null && page.layout.families.applied(owner) ? owner : null;
 }
 
-function argument(tree: mut<Tree>, forms: Forms, scope: InstanceId | null, open: TypeId | null, id: TypeId): Type {
+function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: Variable, open: TypeId): uint32 | null {
+    if (scope === null) {
+        return shape.position;
+    }
+    if (is<Id<InstanceKey>>(scope)) {
+        return forms.layout.families.binder(forms.program, scope, shape);
+    }
+    const contract = forms.program.types.at(scope).shape;
+    if (is<InterfaceType>(contract)) {
+        if (shape.declaration.same(contract.declaration)) {
+            return shape.position;
+        }
+        for (let i: uint32 = 0; i < contract.actuals.count; i += 1) {
+            if (open.same(forms.program.types.argument(contract.actuals, i))) {
+                return i;
+            }
+        }
+    }
+    throw new Error("Missing parameter of Rust contract");
+}
+
+export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, open: TypeId, closed: TypeId): Type {
+    return argument(tree, forms, contract, open, closed);
+}
+
+function argument(
+    tree: mut<Tree>,
+    forms: Forms,
+    scope: InstanceId | TypeId | null,
+    open: TypeId | null,
+    id: TypeId,
+): Type {
     if (open !== null) {
         const shape = forms.program.types.at(open).shape;
         if (is<Variable>(shape) && !shape.asked) {
-            const slot = scope === null ? shape.position : forms.layout.families.binder(forms.program, scope, shape);
+            const slot = parameterSlot(forms, scope, shape, open);
             if (slot !== null) {
                 return parameter(slot);
             }
@@ -131,7 +201,7 @@ function argument(tree: mut<Tree>, forms: Forms, scope: InstanceId | null, open:
 function typeArguments(
     tree: mut<Tree>,
     forms: Forms,
-    scope: InstanceId | null,
+    scope: InstanceId | TypeId | null,
     open: TypeId | null,
     id: TypeId,
 ): Run<Type> {
@@ -170,7 +240,7 @@ export function routineStorage(tree: mut<Tree>, page: Source, open: TypeId | nul
     return wrapped(tree, storage, value);
 }
 
-function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
+export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
     const source = storage.inner;
     const child = value.inner;
     if (storage.name === "Option" && value.name === "Option" && source !== null && child !== null) {

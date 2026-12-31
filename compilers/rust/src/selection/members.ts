@@ -3,7 +3,7 @@ import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
 import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { appendRow, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import { StructNames } from "../layout/class.js";
@@ -13,7 +13,7 @@ import { absence, tagged, UnionNames } from "../layout/union.js";
 import { AsyncSequence, ConstructorBody, type Form, Host, SequenceBody } from "@program/targets/control/bodies";
 import type { Selected } from "./exports.js";
 import { kindCallable, kindInterface, kindRecord, labelOf } from "@types/domains/domains";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { InterfaceType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { ConstantNames, ItemNames, RoutineNames } from "../layout/layout.js";
 import { findUnits, sliceUnits, unitLength } from "@platform/strings";
 import { appendText, createText, finishText } from "@platform/unicode";
@@ -293,6 +293,21 @@ export function structNames(
         }
     }
     names.unions = nameUnions(program, selected, style, words, families);
+    for (let i: uint32 = 0; i < rowCount(families.bounds.witnesses); i += 1) {
+        const first = families.bounds.group(i);
+        if (first !== i) {
+            const prior: string = rowAt(names.contracts, first);
+            appendRow(names.contracts, prior);
+            continue;
+        }
+        const key = rowAt(families.bounds.witnesses, i).requirement;
+        const head = program.types.at(key.contract).shape;
+        if (!is<InterfaceType>(head)) {
+            throw new Error("Missing Rust contract head");
+        }
+        const word = typeWord(program.name(head.declaration), style);
+        appendRow(names.contracts, words.claim("tsonic_types", word));
+    }
     for (let i: uint32 = 0; i < selected.structs.types.count(); i += 1) {
         const type = selected.structs.types.at(i);
         if (tagged(program, type) && families.applied(type)) {

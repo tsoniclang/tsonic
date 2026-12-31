@@ -49,6 +49,7 @@ export class ArrowForm implements ImplicitlyCopyable {
 }
 
 export class Type implements ImplicitlyCopyable {
+    bounds: Run<Type> | null;
     actuals: Run<Type> | null;
     requirement: string | null;
     // How many lifetimes the named type has.
@@ -76,6 +77,7 @@ export class Type implements ImplicitlyCopyable {
 
     constructor(name: string, inner: Id<Type> | null, extent: uint32 | null, second: Id<Type> | null) {
         this.actuals = null;
+        this.bounds = null;
         this.requirement = null;
         this.lifetimes = 0;
         this.address = true;

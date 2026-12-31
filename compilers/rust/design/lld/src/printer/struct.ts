@@ -1,4 +1,5 @@
 /** [lld]
+ * Apply trait arguments at an implementation and declare binders at its definition. A static trait has no boxed release or boxed receiver.
  * An applied owner declares its fixed lifetimes before its type parameters. Copy and Clone on generic structures require only their stored fields. Keep the existing operations for type-only typed indices.
  * Owns: Structs, traits and their impl blocks.
  * Declare the parameters of an applied struct at the definition.

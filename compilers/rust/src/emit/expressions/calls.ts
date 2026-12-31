@@ -1,10 +1,11 @@
+import { Variable as TypeVariable } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 import { callTypes, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Call, Literal, Read } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { MachineTarget } from "@core/operations/machine";
 import type { ClosureId, ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import type { CallSignature } from "@core/storage/signature";
@@ -736,6 +737,17 @@ function application(
         const own = page.body.id;
         if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
             frame.recurse();
+        }
+        const point = call.invoke.node;
+        if (is<Id<InstanceKey>>(own) && is<ExpressionRef>(point) && page.layout.families.generic(own)) {
+            const key = page.layout.families.source.requirement(own, point);
+            if (key !== null) {
+                const receiver = page.program.types.at(key.owner).shape;
+                if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, receiver) !== null) {
+                    const method = requirementName(page.program.name(key.member));
+                    return frame.expression(new Dispatch(method, args, fails ? true : null));
+                }
+            }
         }
         let invocationRow = new Invoke(page.layout.routines.at(destination), args, fails);
         invocationRow.unit = page.program.types

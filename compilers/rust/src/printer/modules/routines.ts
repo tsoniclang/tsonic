@@ -99,6 +99,7 @@ export class Routines {
 }
 
 function adapters(out: mut<Writer>, tree: Tree, row: Routine, symbol: string | null): void {
+    routineBounds(out, tree, row);
     if (row.effects.yields) {
         producerBody(out, tree, row);
     }
@@ -151,6 +152,30 @@ function routineLifetimes(tree: Tree, row: Routine): string {
         }
     }
     return typeParameters(tree, row.parameters, result, true);
+}
+
+function routineBounds(out: mut<Writer>, tree: Tree, row: Routine): void {
+    let first = true;
+    for (let pass: uint32 = 0; pass < 2; pass += 1) {
+        const args = pass === 0 ? row.ownerParameters : row.parameters;
+        if (args === null) {
+            continue;
+        }
+        for (let i: uint32 = 0; i < args.count; i += 1) {
+            const slot = tree.types.at(tree.types.item(args, i));
+            const bounds = slot.bounds;
+            if (bounds === null) {
+                continue;
+            }
+            out.text(first ? " where " : ", ");
+            first = false;
+            out.text(slot.name);
+            for (let j: uint32 = 0; j < bounds.count; j += 1) {
+                out.text(j === 0 ? ": " : " + ");
+                printType(out, tree, tree.types.at(tree.types.item(bounds, j)));
+            }
+        }
+    }
 }
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {
@@ -233,6 +258,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {
     if (prefix !== null || row.ready) {
         out.text("> + 'static + use<>");
     }
+    routineBounds(out, tree, row);
     if (row.effects.yields) {
         producer(out, tree, row);
     } else {

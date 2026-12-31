@@ -20,12 +20,22 @@ import {
     type Struct,
     type ThreadImplementation,
     type Trait,
+    type TraitEnd,
 } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
 import { lifetimePrefix, lifetimeArguments } from "./names.js";
-import { closeCall, generics, openCall, inputType, printType, renderType, typeParameters } from "./types.js";
+import {
+    argumentsOf,
+    closeCall,
+    generics,
+    openCall,
+    inputType,
+    printType,
+    renderType,
+    typeParameters,
+} from "./types.js";
 import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -384,7 +394,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     out.text(item.name);
     out.text(generics(item.result));
     if (item.receiver === "owned") {
-        out.text("(self: Box<Self>");
+        out.text(row.end === null ? "(self" : "(self: Box<Self>");
     } else {
         out.text(item.borrowsSelf ? "(&'a " : "(&");
         out.text(item.receiver === "mut" ? "mut self" : "self");
@@ -428,7 +438,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         openCall(out, call.effect);
     }
     out.path(call.path);
-    out.text(item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
+    out.text(row.end !== null && item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
     for (let n: uint32 = 0; n < call.count; n += 1) {
         out.text(", a");
         out.text(decimal(n));
@@ -448,6 +458,14 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     const type = row.concrete;
     out.text(type === null ? "pub trait " : "impl ");
     out.text(row.name);
+    const args = row.parameters;
+    if (args !== null) {
+        if (type === null) {
+            out.text(typeParameters(tree, args, "", true));
+        } else {
+            argumentsOf(out, tree, args, "");
+        }
+    }
     if (row.send) {
         out.text(": Send");
     }
@@ -470,28 +488,35 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     for (let i: uint32 = 0; i < row.methods.count; i += 1) {
         method(out, tree, row, i, false);
     }
+    const end = row.end;
+    if (end === null) {
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+        return;
+    }
     out.line();
-    interfaceEnd(out, row);
+    interfaceEnd(out, row, end);
 }
 
-function interfaceEnd(out: mut<Writer>, row: Trait): void {
+function interfaceEnd(out: mut<Writer>, row: Trait, end: TraitEnd): void {
     const type = row.concrete;
-    const executor = row.end.executor;
+    const executor = end.executor;
     out.text("fn end(self: Box<Self>");
-    if (row.end.walk) {
+    if (end.walk) {
         out.text(
-            type === null || row.end.visit || row.end.forwards
+            type === null || end.visit || end.forwards
                 ? ", steps: &mut tsonic_runtime::Steps"
                 : ", _: &mut tsonic_runtime::Steps",
         );
         out.text("<");
-        out.path(queueName(row.end.group));
+        out.path(queueName(end.group));
         if (executor !== null) {
             out.text(concat(", &", executor));
         }
         out.text(">");
     } else if (executor !== null) {
-        out.text(row.end.forwards || type === null ? ", executor: &" : ", _: &");
+        out.text(end.forwards || type === null ? ", executor: &" : ", _: &");
         out.text(executor);
     }
     out.text(") -> Result<(), ");
@@ -499,22 +524,22 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     out.text(">");
     if (type === null) {
         out.text(";");
-    } else if (row.end.visit) {
+    } else if (end.visit) {
         out.text(" { ");
         out.path("tsonic_runtime::Step::step");
         out.text("(*self, steps) }");
-    } else if (!row.end.releases) {
+    } else if (!end.releases) {
         out.text(" { Ok(()) }");
     } else {
         out.text(" { ");
-        endCall(out, row.end.fails, row.end.forwards);
+        endCall(out, end.fails, end.forwards);
         out.text("*self");
-        if (row.end.walk && row.end.forwards) {
+        if (end.walk && end.forwards) {
             out.text(", steps.executor())");
         } else {
-            endTail(out, row.end.forwards);
+            endTail(out, end.forwards);
         }
-        out.text(row.end.fails ? " }" : "; Ok(()) }");
+        out.text(end.fails ? " }" : "; Ok(()) }");
     }
     out.depth -= 1;
     out.line();
@@ -523,20 +548,20 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         return;
     }
     const name = concat("Box<dyn ", concat(row.name, row.lifetime ? " + '_>" : ">"));
-    if (row.end.walk) {
-        header(out, new StepOwner(name, 0, false), row.end.fails, executor, row.end.group);
+    if (end.walk) {
+        header(out, new StepOwner(name, 0, false), end.fails, executor, end.group);
         out.text(row.name);
         out.text("::end(self, ");
         out.steps();
         out.text(")");
         endStep(out);
     } else {
-        releaseHeader(out, name, new ReleaseForm(row.end.fails, executor, false, true));
+        releaseHeader(out, name, new ReleaseForm(end.fails, executor, false, true));
         out.text(" ");
         out.text(row.name);
         out.text("::end(self");
         endTail(out, executor !== null);
-        if (!row.end.fails) {
+        if (!end.fails) {
             out.text('.expect("infallible interface release")');
         }
         out.text(" } }");

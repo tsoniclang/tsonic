@@ -1,4 +1,5 @@
 /** [lld]
+ * A witnessed call on an abstract receiver uses its trait method with the same argument evaluation, effects and borrowing already selected for the concrete call.
  * Resolve the formal representation after delivery. In particular use the saved value as the source of an owned read, and the selected place as the source of a reference.
  * A direct shared read of the same type can hand off the existing reference underlying a safe load. Require an immediate read and a shared address. Retain all conversions and deferred reborrows.
  * For an open read input use its reference directly or take the address of the completed operand. Keep prior evaluation and staging unchanged.

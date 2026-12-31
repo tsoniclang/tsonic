@@ -449,13 +449,15 @@ export class Trait implements ImplicitlyCopyable {
     readonly name: string;
     readonly concrete: Type | null;
     readonly methods: Run<TraitMethod>;
-    readonly end: TraitEnd;
+    parameters: Run<Type> | null;
+    readonly end: TraitEnd | null;
     parents: Run<string> | null;
 
     send: boolean;
     sync: boolean;
     lifetime: boolean;
-    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd) {
+    constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd | null) {
+        this.parameters = null;
         this.parents = null;
         this.lifetime = false;
         this.send = false;
