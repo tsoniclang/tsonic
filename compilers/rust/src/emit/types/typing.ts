@@ -28,7 +28,7 @@ import {
 } from "@types/domains/domains";
 import { type PassingMode, type TypeId, readPassing } from "@types/rows/type-rows";
 import { nativeOwner, pointerClass } from "../../layout/class.js";
-import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
+import { nullable, tagged } from "../../layout/union.js";
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
@@ -147,7 +147,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return arrow;
     }
     if (tagged(program, id)) {
-        const path = unionPath(program, id);
+        const path = forms.layout.structs.unions.path(program, id, false);
         tree.usage.name(path);
         let choice = new Type(path, null, null, null);
         choice.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
@@ -211,10 +211,12 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
         const only = optionalPayload(forms.program, id);
         if (only === null) {
-            tree.usage.name(loanPath(forms.program, id));
+            tree.usage.name(forms.layout.structs.unions.path(forms.program, id, true));
         }
         let payload =
-            only === null ? new Type(loanPath(forms.program, id), null, null, null) : lentArm(tree, forms, only);
+            only === null
+                ? new Type(forms.layout.structs.unions.path(forms.program, id, true), null, null, null)
+                : lentArm(tree, forms, only);
         if (payload !== null && only === null) {
             payload.lifetimes = carriesAddress(forms, id) ? 1 : 0;
         }

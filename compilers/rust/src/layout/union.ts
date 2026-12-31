@@ -1,9 +1,10 @@
 import { optionalPayload } from "@program/types/type-contents";
-import type { uint32 } from "@platform/core";
-import { concat, decimal } from "../platform/format.js";
+import { Error, type mut, type uint32 } from "@platform/core";
+import { PairIndex } from "@base/identity/pair-index";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import { concat } from "../platform/format.js";
 import type { Program } from "@program/rows/program";
-import type { TypeNames } from "@program/types/public-names";
-import { kindAbsence, kindUnion, labelOf } from "@types/domains/domains";
+import { kindAbsence, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function absence(program: Program, type: TypeId): boolean {
@@ -23,21 +24,49 @@ export function nullable(program: Program, type: TypeId): boolean {
     return false;
 }
 
-// A union and the same union with null have one enum.
-export function unionName(program: Program, type: TypeId): string {
-    return concat("Union_", decimal(program.types.withoutAbsence(type).position));
-}
-export function unionPath(program: Program, type: TypeId): string {
-    return concat("crate::tsonic_types::", unionName(program, type));
-}
+// Within a canonical union, slots 0 and 1 are its two types. Each remaining slot names a payload.
+export class UnionNames {
+    private positions: PairIndex;
+    private words: List<string>;
 
-export function partName(program: Program, names: TypeNames, type: TypeId): string {
-    return concat(labelOf(program.types.kind(type)), concat("_", names.code(type)));
-}
+    constructor() {
+        this.positions = new PairIndex();
+        this.words = createList<string>();
+    }
 
-export function loanName(program: Program, type: TypeId): string {
-    return concat(unionName(program, type), "_Loan");
-}
-export function loanPath(program: Program, type: TypeId): string {
-    return concat("crate::tsonic_types::", loanName(program, type));
+    private put(this: mut<UnionNames>, root: TypeId, slot: uint32, name: string): void {
+        if (this.positions.insert(root.position, slot, rowCount(this.words)) !== null) {
+            throw new Error("Duplicate Rust union name");
+        }
+        appendRow(this.words, name);
+    }
+
+    define(this: mut<UnionNames>, root: TypeId, name: string, loan: string): void {
+        this.put(root, 0, name);
+        this.put(root, 1, loan);
+    }
+
+    add(this: mut<UnionNames>, root: TypeId, arm: TypeId, name: string): void {
+        this.put(root, arm.position + 2, name);
+    }
+
+    private get(program: Program, union: TypeId, slot: uint32): string {
+        const index = this.positions.lookup(program.types.withoutAbsence(union).position, slot);
+        if (index === null) {
+            throw new Error("Missing Rust union name");
+        }
+        return rowAt(this.words, index);
+    }
+
+    name(program: Program, union: TypeId, loan: boolean): string {
+        return this.get(program, union, loan ? 1 : 0);
+    }
+
+    path(program: Program, union: TypeId, loan: boolean): string {
+        return concat("crate::tsonic_types::", this.name(program, union, loan));
+    }
+
+    variant(program: Program, union: TypeId, arm: TypeId): string {
+        return this.get(program, union, arm.position + 2);
+    }
 }

@@ -4,7 +4,7 @@ import type { mut, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { absence, partName, loanName, unionName } from "../../layout/union.js";
+import { absence } from "../../layout/union.js";
 import { CopyForm, Enumeration, LoanEnum, Variant } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Forms, armType, carriesAddress, lentArm } from "./typing.js";
@@ -31,7 +31,7 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (lent === null) {
             return false;
         }
-        const name = partName(program, layout.selection.facts.names, arm);
+        const name = layout.structs.unions.variant(program, union, arm);
         loans.append(tree.variants.add(new Variant(name, lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
         const release = layout.ends(arm);
@@ -52,11 +52,11 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     }
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
-    let loan = new LoanEnum(loanName(program, union), borrowed);
+    let loan = new LoanEnum(layout.structs.unions.name(program, union, true), borrowed);
     loan.lifetime = carriesAddress(forms, union);
     tree.items.add(loan);
     let enumeration = new Enumeration(
-        unionName(program, union),
+        layout.structs.unions.name(program, union, false),
         run,
         new CopyForm(program.implicit(union), layout.bitwise(union)),
         releases,

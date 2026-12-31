@@ -9,7 +9,10 @@ import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 
+import type { UnionNames } from "./union.js";
+
 export class StructNames {
+    unions: UnionNames;
     constructor(count: uint32) {
         design();
     }

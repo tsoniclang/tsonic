@@ -275,10 +275,11 @@ test("a tagged scalar and text union has named Rust payloads", () => {
         export function run(n: int32): int32 { return value(n) + value("empty"); }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /pub enum Union_\d+/);
-    assert.match(code, /Int32_1adaaabc\(i32\)/);
-    assert.match(code, /String_1027a409\(Text\)/);
-    assert.match(code, /if let [\w:]+::Int32_1adaaabc\(_\) = \w+ \{/);
+    assert.match(code, /pub enum (?:Int32OrString|StringOrInt32)/);
+    assert.doesNotMatch(code, /Union_\d+|\w+_[a-f\d]{8}\b/);
+    assert.match(code, /Int32\(i32\)/);
+    assert.match(code, /String\(Text\)/);
+    assert.match(code, /if let [\w:]+::Int32\(_\) = \w+ \{/);
     assert.match(code, /=> payload/);
 });
 
@@ -288,7 +289,7 @@ test("widening a nullable union maps every source payload once", () => {
         export function run(n: int32): boolean { return mixed(n) !== null; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Some\(payload\) => Some\(Union_\d+::Int32_1adaaabc\(payload\)\)/);
+    assert.match(code, /Some\(payload\) => Some\((?:Int32OrString|StringOrInt32)::Int32\(payload\)\)/);
     assert.match(code, /None => None/);
 });
 
@@ -679,4 +680,22 @@ test("a later checked operand cannot run before an earlier effect or failure", (
             assert_eq!(log, [1, 2]);
         }`,
     );
+});
+
+test("a named Rust enum and its loan serve nullable and required uses", () => {
+    const { project, diagnostic } = emit(`
+        class Square { side: int32; constructor(n: int32) { this.side = n; } }
+        type Shape = Square | string;
+        function optional(x: Shape | null): boolean { return x !== null; }
+        function required(x: Shape): boolean { return optional(x); }
+        function make(n: int32): Shape { return new Square(n); }
+        export function run(n: int32): boolean { return required(make(n)) && !optional(null); }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/pub enum Shape\b/g)?.length, 1);
+    assert.equal(code.match(/pub enum ShapeLoan\b/g)?.length, 1);
+    assert.match(code, /Option<ShapeLoan<'_>>/);
+    assert.match(code, /Shape::Square\(/);
+    assert.match(code, /ShapeLoan::Square\(/);
+    assert.doesNotMatch(code, /Union_\d+|Nominal_[a-f\d]{8}/);
 });
