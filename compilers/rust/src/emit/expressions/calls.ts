@@ -42,7 +42,9 @@ import {
     Address,
     Builtin,
     Dispatch,
+    Field,
     Indirect,
+    Load,
     Invoke,
     Variable,
     Chosen,
@@ -50,10 +52,60 @@ import {
     Optional,
     TailValue,
 } from "../../tree/expression.js";
+import type { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
 import { Hold, Store } from "../../tree/statement.js";
 import { ArrowForm } from "../../tree/type.js";
+
+// Only plain Rust places can be observed at the call without running work.
+function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Binding> | null {
+    const row = frame.tree.expressionAt(value);
+    if (is<Address>(row)) {
+        return directBase(frame, row.place, changing);
+    }
+    if (is<Load>(row) && (row.safe || frame.tree.isReference(row.pointer))) {
+        return directBase(frame, row.pointer, changing);
+    }
+    if (is<Field>(row) && row.storage === "direct") {
+        return directBase(frame, row.object, changing);
+    }
+    if (!is<Variable>(row) || row.take || (!changing && row.write) || frame.tree.mixed(row.name)) {
+        return null;
+    }
+    const slot = frame.tree.bindings.at(row.name);
+    return slot.manual || slot.capture !== null || slot.redirected || slot.parts !== null ? null : row.name;
+}
+
+// Earlier deferred operands take their references at handoff. In Rust the
+// first such reference can prevent reading the place for a later argument.
+export function directInput(
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    use: Use,
+    value: ExpressionId,
+): boolean {
+    if (!is<CopyValue | Lend>(use.access) || use.mode.mutable() || use.convert !== null || use.separated !== null) {
+        return false;
+    }
+    const base = directBase(frame, value, false);
+    if (base === null) {
+        return false;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        if (is<Deferred>(prior.activation)) {
+            const other = directBase(frame, values.at(i), prior.mode.mutable());
+            if (other === null || base.same(other)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 // A union has no pointer form, so its read input still names the place of the
 // owner here. Holding it takes the address. The view of its arm follows at the handoff.

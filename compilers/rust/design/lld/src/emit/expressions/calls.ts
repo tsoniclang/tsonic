@@ -7,6 +7,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { Call } from "@core/bodies/expressions";
 import type { ClosureId } from "@core/storage/key";
@@ -15,6 +16,7 @@ import type { Invocation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
+import type { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 
 /** [lld] Exercise the specified simultaneous or deferred rights at their cuts. For a direct receiver-bound job keep its prepared operand.
@@ -46,6 +48,22 @@ function directClosure(frame: Frame, page: Source, call: Call<Use, Invocation>):
 
 /** [lld] Return the selected body number only when the called Rust item itself produces a future. Use it for executor ownership and payload release. */
 export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>): uint32 | null {
+    design();
+}
+
+/** [lld] Identify a native local behind an ordinary field path and safe references. Exclude storage with its own access protocol and expressions that perform work. A deferred changing place may carry a write mark on its root. A read may not. No spelling comparison. */
+function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Binding> | null {
+    design();
+}
+
+/** [lld] Leave an unsaved read or copy in the call only when no preceding deferred operand needs the same native base. Retain computed inputs and selected conversions, separations and loan backing at their preparation point. */
+export function directInput(
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    use: Use,
+    value: ExpressionId,
+): boolean {
     design();
 }
 
