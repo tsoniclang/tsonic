@@ -1,4 +1,6 @@
 /** [lld]
+ * When translating a payload path for a place or support, record the same
+ * step in the retained template prefix. A later step has no such identity.
  * Verifier-only slots appended after substitution have no original position. They require identical closed types.
  * Attach the original type at the slot to home mapping, including compiler temporaries.
  * Bind the values and storage of a single closed body in its selected domain.

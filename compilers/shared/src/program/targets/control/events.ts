@@ -43,9 +43,11 @@ export class SavedIndex implements ImplicitlyCopyable {
 
 export class ArmPath implements ImplicitlyCopyable {
     readonly type: TypeId;
+    readonly templateStep: uint32 | null;
 
-    constructor(type: TypeId) {
+    constructor(type: TypeId, templateStep: uint32 | null) {
         this.type = type;
+        this.templateStep = templateStep;
     }
 }
 

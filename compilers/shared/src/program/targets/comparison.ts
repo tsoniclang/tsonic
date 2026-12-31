@@ -597,17 +597,31 @@ export class Comparison {
 
     private cast(open: TemplateTypes, i: uint32, x: Cast<Use>, y: Cast<Use>): boolean {
         // A delivery has its own interface witness. There is no open witness row.
-        if (
-            x.delivery !== null ||
-            y.delivery !== null ||
-            !uses(x.value, y.value) ||
-            !this.fixed(open, x.value) ||
-            this.program.types.open(open.expressions.at(i))
-        ) {
+        if (x.delivery !== null || y.delivery !== null || !uses(x.value, y.value)) {
             return false;
         }
         const l = x.numeric;
         const r = y.numeric;
+        const types: borrow<Types> = this.program.types;
+        const dest = open.expressions.at(i);
+        if (types.open(dest) || !this.fixed(open, x.value)) {
+            const operand = open.expressions.at(x.value.expression.position);
+            const kind = types.kind(operand);
+            if (
+                l !== null ||
+                r !== null ||
+                !types.kind(dest).same(kindUnion) ||
+                (!kind.same(kindAbsence) && !kind.same(kindNominal))
+            ) {
+                return false;
+            }
+            for (let j: uint32 = 0; j < types.memberCount(dest); j += 1) {
+                if (types.member(dest, j).same(operand)) {
+                    return true;
+                }
+            }
+            return false;
+        }
         return l === null
             ? r === null
             : r !== null && l.from.same(r.from) && l.to.same(r.to) && l.policy.same(r.policy);

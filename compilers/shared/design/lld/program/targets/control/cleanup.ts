@@ -567,7 +567,7 @@ export function sameResidual(all: Cleanup, left: uint32, right: uint32): boolean
 export function binding(a: BindingRef | null, b: BindingRef | null): boolean {
     design();
 }
-/** [lld] Compare local positions only within a proven correspondence between two instances of one template. A projected field or index derives its type from the corresponding root. */
+/** [lld] Compare local positions only within a proven correspondence between two instances of one template. A projected field or index derives its type from the corresponding root. Match an arm by its original template step or identical closed payload. Compare shared fields only when their complete member tables agree. */
 export function components(a: List<Component>, b: List<Component>): boolean {
     design();
 }
