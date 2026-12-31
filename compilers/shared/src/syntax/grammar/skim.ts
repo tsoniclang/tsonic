@@ -1,6 +1,6 @@
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { mut, uint32 } from "../../platform/core.js";
+import { move, type mut, type uint32 } from "../../platform/core.js";
 import { Children, type Completions } from "../events/events.js";
 import { stepping } from "../tokens/assignment.js";
 import { failure, keyword, reserved } from "./grammar.js";
@@ -168,6 +168,6 @@ export function passBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
         skim.pass(scanner);
     }
     const data = new Block(new Children(events, first).from(0));
-    events.close(data, scanner.range(start, scanner.end()), first);
+    events.close(move(data), scanner.range(start, scanner.end()), first);
     return true;
 }

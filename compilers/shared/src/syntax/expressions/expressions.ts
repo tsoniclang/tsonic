@@ -36,7 +36,7 @@ import {
     tokenTemplate,
 } from "../tokens/terminals.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { Children, Spelling, type Completion, type Completions } from "../events/events.js";
 import { failure, unsupported, keyword, selection, reserved } from "../grammar/grammar.js";
@@ -118,7 +118,7 @@ function listEnd(form: Operation): Terminal | null {
     if (matches(form, openArray)) {
         return tokenRBracket;
     }
-    return is<CallHead>(form) || matches(form, openConstruct) ? tokenRParen : null;
+    return matches(form, openConstruct) || is<CallHead>(form) ? tokenRParen : null;
 }
 
 // Whether this ends the value of a field or `...list`.
@@ -257,7 +257,7 @@ class ExpressionParser {
         const head = new ArrowHead(new Siblings(0, 1), null, suspension);
         appendRow<Pending>(this.frames.rows, new Operator(head, first, start, nested));
         const data = parameter(new Children(this.events, first), arrowParameterRole);
-        this.events.close(data, name, first);
+        this.events.close(move(data), name, first);
         return this.next();
     }
 
@@ -298,7 +298,7 @@ class ExpressionParser {
         if (frame !== null && last !== null && this.scanner.kind().same(last)) {
             popRow(this.frames.rows);
             const data = expression(frame.form, new Children(this.events, frame.first));
-            this.events.close(data, this.scanner.range(frame.start, this.scanner.end()), frame.first);
+            this.events.close(move(data), this.scanner.range(frame.start, this.scanner.end()), frame.first);
             this.needOperand = false;
             return this.next();
         }
@@ -482,7 +482,7 @@ class ExpressionParser {
                 }
             }
             const data = expression(operator.form, new Children(this.events, operator.first));
-            this.events.close(data, this.scanner.range(operator.start, this.scanner.end()), operator.first);
+            this.events.close(move(data), this.scanner.range(operator.start, this.scanner.end()), operator.first);
         }
         return this.next();
     }
@@ -492,7 +492,7 @@ class ExpressionParser {
         popRow(this.frames.rows);
         const finish = this.events.lastEnd();
         const data = expression(frame.form, new Children(this.events, frame.first));
-        this.events.close(data, this.scanner.range(frame.start, finish), frame.first);
+        this.events.close(move(data), this.scanner.range(frame.start, finish), frame.first);
     }
 
     private comma(this: mut<ExpressionParser>, top: Operation, end: uint32): boolean {

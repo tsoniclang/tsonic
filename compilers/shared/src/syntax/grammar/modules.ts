@@ -148,7 +148,7 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, form: ModuleActio
         return false;
     }
     const data = moduleLink(new Children(events, first), link);
-    events.close(data, scanner.range(start, end), first);
+    events.close(move(data), scanner.range(start, end), first);
     return true;
 }
 
@@ -174,7 +174,7 @@ function namespace(
         return false;
     }
     const data = moduleLink(new Children(events, 0), namespaceLink);
-    events.close(data, scanner.range(start, end), 0);
+    events.close(move(data), scanner.range(start, end), 0);
     return true;
 }
 
@@ -271,7 +271,7 @@ export function readModuleList(
         return failure(scanner, reports, "Semicolon", "ModuleList");
     }
     const data = moduleList(new Children(events, 0), form, path, star && !imports(form));
-    events.close(data, scanner.range(start, semicolon ? scanner.end() : end), 0);
+    events.close(move(data), scanner.range(start, semicolon ? scanner.end() : end), 0);
     // The builder can refuse a declaration when charging its header. A module list paid above for all its nodes.
     if (!builder.appendItem(move(events), reports)) {
         return false;

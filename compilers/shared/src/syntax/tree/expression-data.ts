@@ -38,7 +38,6 @@ import {
     type Expression,
 } from "../nodes/expression.js";
 import {
-    matches,
     ArrowHead,
     CallHead,
     openArray,
@@ -105,25 +104,25 @@ export function expression(operation: Operation, parts: Children): Expression | 
     if (is<ArrowHead>(operation)) {
         return new Arrow(operation.parameters, operation.annotation, parts.last(), operation.suspension);
     }
-    if (matches(operation, openConstruct)) {
+    if (operation.same(openConstruct)) {
         return new Construct(parts.at(0), parts.from(1));
     }
-    if (matches(operation, openArray)) {
+    if (operation.same(openArray)) {
         return new ArrayLiteral(parts.from(0));
     }
-    if (matches(operation, openSpread)) {
+    if (operation.same(openSpread)) {
         return new Spread(parts.at(0));
     }
-    if (matches(operation, openRecord)) {
+    if (operation.same(openRecord)) {
         return new RecordLiteral(parts.from(0));
     }
-    if (matches(operation, openField)) {
+    if (operation.same(openField)) {
         return fieldValue(parts);
     }
-    if (matches(operation, openTemplate)) {
+    if (operation.same(openTemplate)) {
         return new Template(parts.from(0));
     }
-    if (matches(operation, openIndex)) {
+    if (operation.same(openIndex)) {
         return new Index(parts.at(0), parts.at(1));
     }
     return new Conditional(parts.at(0), parts.at(1), parts.at(2));

@@ -40,7 +40,7 @@ function name(events: mut<Completions>, site: Span, spelling: string | null): vo
     const first = events.count();
     events.text(bindingNameRole, site, spelling);
     const data = typeParameter(new Children(events, first), false, false);
-    events.close(data, site, first);
+    events.close(move(data), site, first);
 }
 
 // A computed text has one item. A reported lexical error leaves no next item to recover.
@@ -182,7 +182,7 @@ function read(scanner: mut<Scanner>, around: List<string>, events: mut<Completio
     }
     if (events.count() !== 0) {
         const list = sequence(new Children(events, 0), sequenceTypeParameters);
-        events.close(list, scanner.range(start, end), 0);
+        events.close(move(list), scanner.range(start, end), 0);
     }
     const first = events.count();
     if (scanner.kind().same(tokenEnd)) {
