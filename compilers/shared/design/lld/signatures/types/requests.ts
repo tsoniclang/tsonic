@@ -1,5 +1,9 @@
 import type { TypeList } from "../../types/rows/type-rows.js";
 /** [lld]
+ * Move the ordered suffix of applications discovered while preparing a delayed
+ * annotation out of the ready header list. Keep a range for that annotation,
+ * including nested constructor uses. Resume in source order on every active trial.
+ * Rewinding the trial retains the prepared range and drops its fitted terms.
  * An entry list belongs to a constructor domain. Reject it at the
  * brackets if it reaches an ordinary type argument, before preparing
  * its elements as standalone types, including for a shadowed typefn.
@@ -7,6 +11,7 @@ import type { TypeList } from "../../types/rows/type-rows.js";
  * Excludes: classifying a named application
  */
 
+import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { type NodeList, type NodeId } from "../../syntax/nodes/node.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -14,7 +19,7 @@ import { type Syntax } from "../../syntax/tree/tree.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Kinds } from "../inputs/kinds.js";
+import { type Application, type ConstructorUse, Kinds } from "../inputs/kinds.js";
 import type { AnnotationUse } from "../../platform/vocabulary.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import { Annotations } from "../inputs/type-syntax.js";
@@ -70,8 +75,9 @@ export class BodyAnnotation implements ImplicitlyCopyable {
     readonly written: WrittenRange;
     readonly first: uint32;
     readonly count: uint32;
+    readonly applicationsEnd: uint32;
 
-    constructor(position: uint32, written: WrittenRange, first: uint32, count: uint32) {
+    constructor(position: uint32, written: WrittenRange, first: uint32, count: uint32, end: uint32) {
         design();
     }
 }
@@ -83,7 +89,18 @@ export class Requests {
         design();
     }
 
-    delay(this: mut<Requests>, written: WrittenRange, first: uint32, count: uint32): void {
+    delay(
+        this: mut<Requests>,
+        written: WrittenRange,
+        first: uint32,
+        count: uint32,
+        applications: mut<List<Application | ConstructorUse>>,
+        start: uint32,
+    ): void {
+        design();
+    }
+
+    applications(range: BodyAnnotation): List<Application | ConstructorUse> {
         design();
     }
 

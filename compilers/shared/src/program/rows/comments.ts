@@ -17,21 +17,31 @@ export class SourceComment {
     }
 }
 
+export class CommentGroup {
+    readonly blankBefore: boolean;
+    items: List<SourceComment>;
+
+    constructor(blankBefore: boolean) {
+        this.blankBefore = blankBefore;
+        this.items = createList<SourceComment>();
+    }
+}
+
 export class Comments {
     private names: Names;
     private files: PairIndex;
     private ranges: PairIndex;
     private sites: PairIndex;
-    private groups: List<List<SourceComment>>;
-    private readonly empty: List<SourceComment>;
+    private groups: List<CommentGroup>;
+    private readonly empty: CommentGroup;
 
     constructor() {
         this.names = createNames();
         this.files = new PairIndex();
         this.ranges = new PairIndex();
         this.sites = new PairIndex();
-        this.groups = createList<List<SourceComment>>();
-        this.empty = createList<SourceComment>();
+        this.groups = createList<CommentGroup>();
+        this.empty = new CommentGroup(false);
     }
 
     private bind(this: mut<Comments>, site: Site, group: uint32): uint32 {
@@ -40,7 +50,14 @@ export class Comments {
         return this.sites.insert(site.module.position, range, group) ?? group;
     }
 
-    add(this: mut<Comments>, key: ModuleKey, site: Site, name: Site | null, comment: owned<SourceComment>): void {
+    add(
+        this: mut<Comments>,
+        key: ModuleKey,
+        site: Site,
+        name: Site | null,
+        blankBefore: boolean,
+        comment: owned<SourceComment | null>,
+    ): void {
         const instance = internName(this.names, key.instance);
         const source = internName(this.names, key.module);
         if (instance === null || source === null) {
@@ -50,15 +67,17 @@ export class Comments {
         const next = rowCount(this.groups);
         const group = this.bind(site, next);
         if (group === next) {
-            appendRow(this.groups, createList<SourceComment>());
+            appendRow(this.groups, new CommentGroup(blankBefore));
             if (name !== null) {
                 this.bind(name, group);
             }
         }
-        appendRow(editRow(this.groups, group), move(comment));
+        if (comment !== null) {
+            appendRow(editRow(this.groups, group).items, move(comment));
+        }
     }
 
-    at(instance: string, source: string, start: uint32, end: uint32): borrow<List<SourceComment>, this> {
+    at(instance: string, source: string, start: uint32, end: uint32): borrow<CommentGroup, this> {
         const owner = findName(this.names, instance);
         const module = findName(this.names, source);
         if (owner === null || module === null) {

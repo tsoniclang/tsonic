@@ -42,7 +42,7 @@ function threadAndPoolTests(compile, client, whole) {
             {
                 name: "Thread.join",
                 id: "join",
-                facts: { ...whole, fails: true, reenters: false, receiver: {}, inputs: [] },
+                facts: { ...whole, fails: true, reenters: false, receiver: { escapes: "result" }, inputs: [] },
             },
             {
                 name: "spawn",
@@ -52,7 +52,9 @@ function threadAndPoolTests(compile, client, whole) {
                     fails: true,
                     reenters: false,
                     types: [{ takes: "any" }],
-                    inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }],
+                    inputs: [
+                        { keeps: true, escapes: "result", calls: ["during", "later", "foreign"], accepts: "native" },
+                    ],
                 },
             },
         ];

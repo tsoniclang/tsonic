@@ -323,6 +323,9 @@ export class Resolver {
         }
         const receiver = is<Member>(data) && data.receiver.of(parent).same(head);
         const call = is<Call>(data) && data.callee.of(parent).same(head);
+        if (!call && is<CoreDeclaration>(value) && (value.isTextRead() || value.isBooleanRead())) {
+            return null;
+        }
         if (!receiver && !call) {
             return value;
         }

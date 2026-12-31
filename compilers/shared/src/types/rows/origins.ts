@@ -146,6 +146,18 @@ export class ResultBinding {
         this.fields = null;
     }
 
+    namesInput(receiver: boolean, position: uint32): boolean {
+        const offset: uint32 = receiver ? 1 : 0;
+        for (let row: uint32 = 0; row < this.count(); row += 1) {
+            const parameter = this.at(row).parameter;
+            const input: uint32 = parameter === null ? 0 : parameter + offset;
+            if (input === position) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     needsProjection(): boolean {
         return this.projectable && this.access.value();
     }

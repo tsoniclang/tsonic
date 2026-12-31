@@ -478,7 +478,7 @@ export class Answers implements Evidence, SourceIndex {
         const origin = at(fields + 20 * type.position + position);
         const member = rowAt(this.shape(type).fields, position);
         return new Field(
-            new FieldDeclaration(origin, false, false),
+            new FieldDeclaration(origin, member.type, false, false),
             declaredStep(new Id<Declaration>(position)),
             "f",
             member.type,

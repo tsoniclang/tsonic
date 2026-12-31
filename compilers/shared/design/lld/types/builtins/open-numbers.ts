@@ -3,11 +3,11 @@
  * Only conversions supply a destination domain to close. An open literal stores the direct
  * encoding from its digits for every possible input domain. With no integer encoding a
  * conversion to an integer takes its operand from the default floating domain.
- * Data and work: `ScalarSet` orders the numeric, text and boolean domains of a bound. `OpenNumber` keeps the
+ * Data and work: `ScalarSet` orders the numeric, boolean, text and character domains of a bound. `OpenNumber` keeps the
  *   bits for each numeric member. `OpenOperation` records an operation on a type parameter and its closed form.
  * Excludes: Forming the set from a declaration and the rules of typing
  * ScalarSet is a transient operation domain. It has no parameter identity and does not check a bound.
- * Keep exact members including boolean and string, applying numeric restrictions only at a numeric
+ * Keep exact members including boolean, string and char, applying numeric restrictions only at a numeric
  * operation.
  */
 
@@ -45,6 +45,10 @@ export class ScalarSet implements ImplicitlyCopyable {
     }
 
     numeric(): boolean {
+        design();
+    }
+    // [lld] Every member is a number or a string. Independent of the catalog order.
+    numericOrText(): boolean {
         design();
     }
     withMembers(other: ScalarSet): ScalarSet {

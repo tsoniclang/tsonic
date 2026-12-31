@@ -2,8 +2,15 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { callableStorage, callablePairs, closureUses, interfacePairs } from "./readings/dispatch.mjs";
-import { transferPaths, transferReads, transferExits } from "./readings/transfers.mjs";
-import { distinctCalls, inferredCalls } from "./readings/generics.mjs";
+import {
+    choiceReads,
+    choiceDeclarations,
+    optionalTransfers,
+    transferPaths,
+    transferReads,
+    transferExits,
+} from "./readings/transfers.mjs";
+import { distinctCalls, inferredCalls, writtenDefinitions } from "./readings/generics.mjs";
 import { test } from "node:test";
 import { libraries } from "../../../../../tests/programs/comparisons/libraries.mjs";
 import { compare } from "../../cases/comparison/compare.mjs";
@@ -23,6 +30,7 @@ import {
     inputReplacement,
     captureWrites,
     captureSharing,
+    narrowedArms,
     narrowedAddress,
     mutableAddresses,
     indirectAddresses,
@@ -40,7 +48,6 @@ import {
     conditionalStorage,
     awaitedAccess,
     armInstalls,
-    narrowedArms,
     operandDuties,
     repeatedTest,
     inputConversions,
@@ -74,6 +81,7 @@ import {
     orderedText,
     earlierOperand,
     missingObservation,
+    immediateReads,
     lentOperand,
     preservedOperand,
     strictArguments,
@@ -177,6 +185,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("save each earlier operand before a later write to its place", () => earlierOperand(api));
     await context.test("use direct operands at immediate stores and strict sibling calls", () => directOperands(api));
     await context.test("keep the fresh owner when a call borrows its input", () => lentOperand(api));
+    await context.test("omit the name of a fresh scalar only for immediate reads", () => immediateReads(api));
     await context.test("keep strict call arguments in their own positions", () => strictArguments(api));
     await context.test("save the owner needed on failure of a later argument", () => preservedOperand(api));
     await context.test("a user cursor names its null test and an async producer names exhaustion", () =>
@@ -206,6 +215,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("save discarded results on successful production before cleanup", () => discardedResults(api));
     await context.test("repeated narrowed calls select exactly one body at the surviving type", () =>
         inferredCalls(api),
+    );
+    await context.test("equivalent written declarations retain every closed application", () =>
+        writtenDefinitions(api),
     );
     await context.test("observation sites split only the calls that need a narrower proof", () => distinctCalls(api));
     await context.test("a shared field and its place have the same physical arms", () => sharedAlternatives(api));
@@ -251,6 +263,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("track open and closed callback inputs through widening", () => indirectAddresses(api));
     await context.test("transfer only if all paths release the old value", () => transferPaths(api));
     await context.test("lend through stable reads and keep independent fields", () => transferReads(api));
+    await context.test("lend a conditional only through a common stable read", () => choiceReads(api));
+    await context.test("keep every possible initializer live through dependent reads", () => choiceDeclarations(api));
+    await context.test("take a union payload only after all overlapping demands", () => optionalTransfers(api));
     await context.test("preserve old values through handlers and finalizers", () => transferExits(api));
     await context.test("require mutable argument addresses only for replacement", () => mutableAddresses(api));
     await context.test("separate lexical capture from a retained address", () => capturedAddress(api));

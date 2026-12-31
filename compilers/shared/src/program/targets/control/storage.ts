@@ -3,6 +3,7 @@ import {
     Compare as Comparison,
     Call as Invoke,
     Cast,
+    Conditional,
     Construct,
     type ExpressionKind,
     Field,
@@ -60,6 +61,41 @@ import type { Program } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { separationPoint } from "./exits.js";
 import { type Access, Separation, CopyValue, Lend, MoveValue, SelectOnly } from "./events.js";
+
+// A new value needs an address before it can be lent. A mutable
+// loan itself prevents Fillers from treating this home as unchanged.
+export function producedBacking(
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    ref: ExpressionRef,
+    slot: SlotId | null,
+): SlotId | null {
+    if (slot === null || !isTemporary(code.body.slot(slot))) {
+        return null;
+    }
+    // A parent's conversion can create the referent of this exact loan.
+    const maker = makers.source(slot);
+    if (maker !== null && code.reached(maker) && is<Widen>(code.body.row(maker).operation)) {
+        const point = code.body.structure().link(maker).point;
+        const take = points.edge(ref).take;
+        if (sameNode(point.node, take.node) && point.phase < take.phase) {
+            return slot;
+        }
+    }
+    const end = points.observed(ref);
+    for (let i: uint32 = 0; i <= end.phase; i += 1) {
+        const at = new Point(ref, i);
+        for (let j: uint32 = 0; j < points.count(at); j += 1) {
+            const id = points.operation(at, j);
+            const result = filled(code.body, code.body.row(id).operation);
+            if (result !== null && result.same(slot) && code.reached(id)) {
+                return slot;
+            }
+        }
+    }
+    return null;
+}
 
 // A widened loan retains its backing. Compare storage with the type actually
 // delivered, never with the narrowed view at the original borrow.
@@ -472,6 +508,12 @@ export function modeOf(
     const expression = rowAt(tree.expressions, ref.position);
     const at = points.observed(ref);
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
+    if (is<Conditional<Child>>(kind)) {
+        const at = kind.installs.yes;
+        if (at !== null && points.count(at) === 1 && transfers.lends(points.operation(at, 0))) {
+            return new Lend();
+        }
+    }
     const load = is<Read>(kind) || is<Projection<Child>>(kind);
     if (load) {
         const acquire = is<Read>(kind) ? kind.acquire : is<Projection<Child>>(kind) ? kind.acquire : null;
@@ -684,6 +726,46 @@ export function borrowedCopy(
     return null;
 }
 
+// Charge an indirect read at the call before selecting moves. The copy is
+// still an independent acquisition, even when the call can use its source.
+export function readHandoffs(
+    code: Verified,
+    outline: Outline,
+    points: PointUses,
+    makers: Fillers,
+    counts: Uint32Vector,
+): Uint32Vector | null {
+    let result: Uint32Vector | null = null;
+    if (!points.valid) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        const slot = use.subject;
+        const site = use.site;
+        if (
+            !use.action.same(useTake) ||
+            !use.access.read() ||
+            use.until.count !== 0 ||
+            !is<Id<Slot>>(slot) ||
+            !is<Id<OperationRow>>(site) ||
+            !code.reached(site) ||
+            !is<Call>(code.body.row(site).operation)
+        ) {
+            continue;
+        }
+        const maker = makers.source(slot);
+        const source = maker === null ? null : borrowedCopy(code, makers, counts, maker);
+        if (source !== null && stableRead(code, outline, source, site, points)) {
+            if (result === null) {
+                result = zeros(code.body.operationCount());
+            }
+            result.replace(source.position, site.position + 1);
+        }
+    }
+    return move(result);
+}
+
 // Find the immediate child containing this operation. A call nested in a
 // later argument belongs to that argument, not to the enclosing call.
 function containingChild(points: PointUses, owner: ExpressionRef, at: ExpressionRef): ExpressionRef | null {
@@ -828,7 +910,11 @@ export function requiresSave(
     }
     // Strict ordering fixes when a child runs. A read still needs its old
     // value if a later argument can change the place through a loan.
-    return crossed && is<Copy>(code.body.row(maker).operation) && !stableRead(code, outline, maker, site);
+    return (
+        crossed &&
+        is<Copy>(code.body.row(maker).operation) &&
+        (operands === null || !stableRead(code, outline, maker, site, operands))
+    );
 }
 
 // The operation that observes the place can belong to the child's own

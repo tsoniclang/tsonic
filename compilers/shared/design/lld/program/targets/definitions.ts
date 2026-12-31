@@ -1,0 +1,59 @@
+/** [lld]
+ * Own the written representative of every selected host instance and nominal layout.
+ * Retain the verified rows and ids. Record open type positions before substitution.
+ * Start together only within a single template or nominal declaration. Compare ordered
+ * fields, signatures, storage, operations, uses and outcomes with the parameters restored.
+ * Compute the program partition with no input from a writer. Only refinement
+ * accepts opaque layout and routine keys. Inequality of two keys can split
+ * a candidate and cannot join two. Require the current group at every referenced
+ * layout and direct call. Split monotonically until no representative changes.
+ * A fresh split in a recursive callee reaches its callers on the next pass.
+ * Keep quotation arguments, generated copies and missing correspondence separate. The plan never changes selection.
+ */
+import { design } from "../../design.js";
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import type { BindingRef, ExpressionRef } from "../../core/bodies/structure.js";
+import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { owned } from "../../platform/core.js";
+import type { Program } from "../rows/program.js";
+import type { Selection } from "./control/select.js";
+
+export type { Representatives };
+
+class Representatives {
+    constructor(types: owned<Uint32Vector>, bodies: owned<Uint32Vector>) {
+        design();
+    }
+    routine(id: InstanceId): InstanceId {
+        design();
+    }
+    layout(type: TypeId): TypeId {
+        design();
+    }
+}
+
+export class Definitions {
+    readonly groups: Representatives;
+    constructor(program: Program, selected: Selection) {
+        design();
+    }
+    /** [lld] Read the original result and the types at corresponding selected occurrences. Check the local stamp. Generated homes inherit their slot types. Additional implicit homes have no binder. */
+    result(id: InstanceId): TypeId | null {
+        design();
+    }
+    binding(id: InstanceId, ref: BindingRef): TypeId | null {
+        design();
+    }
+    expression(id: InstanceId, ref: ExpressionRef): TypeId | null {
+        design();
+    }
+    call(id: InstanceId, ref: ExpressionRef): InstanceKey | null {
+        design();
+    }
+
+    /** [lld] Return a separate refinement of the program groups. Neither the groups nor the keys are changed. */
+    refine(layoutKeys: Uint32Vector, routineKeys: Uint32Vector): Representatives {
+        design();
+    }
+}

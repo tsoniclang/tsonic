@@ -105,6 +105,11 @@ export class ResultBinding {
         design();
     }
 
+    /** [lld] Map receiver and parameter origins to the actual input order of the call. */
+    namesInput(receiver: boolean, position: uint32): boolean {
+        design();
+    }
+
     needsProjection(): boolean {
         design();
     }

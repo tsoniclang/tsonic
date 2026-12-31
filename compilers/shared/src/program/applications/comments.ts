@@ -168,21 +168,60 @@ function adjacent(source: SourceText, start: uint32, end: uint32): boolean {
     return true;
 }
 
+// Stop at the first token or comment delimiter. Count a CRLF once.
+function blankBefore(source: SourceText, start: uint32): boolean {
+    let offset = start;
+    let line = false;
+    while (offset !== 0) {
+        offset -= 1;
+        if (space(source, offset)) {
+            continue;
+        }
+        const scalar = source.scalarAt(offset);
+        if (scalar === null || !isLineBreak(scalar)) {
+            return false;
+        }
+        if (line) {
+            return true;
+        }
+        if (scalar === 10 && offset !== 0 && source.hasScalar(offset - 1, 13)) {
+            offset -= 1;
+        }
+        line = true;
+    }
+    return false;
+}
+
+function statement(data: Production): boolean {
+    return !named(data) && !is<Parameter>(data);
+}
+
+// A leading comment, when present, has already fixed this group's gap.
+function gap(
+    syntax: Syntax,
+    locations: Table<Node, Site>,
+    comments: mut<Comments>,
+    source: SourceText,
+    id: NodeId,
+): void {
+    const span = syntax.span(id);
+    if (statement(syntax.production(id)) && blankBefore(source, span.start())) {
+        comments.add(span.key(), locations.at(id), nameOf(syntax, id, locations), true, null);
+    }
+}
+
 // Both streams are ordered. End a child before considering its parent as the previous sibling.
 export function publishComments(syntax: Syntax, locations: Table<Node, Site>, comments: mut<Comments>): void {
     for (let fileIndex: uint32 = 0; fileIndex < syntax.modules; fileIndex += 1) {
         const file = syntax.file(fileIndex);
         const spans: borrow<List<Span> | null> = file.parsed.rows.comments;
-        if (spans === null || rowCount(spans) === 0) {
-            continue;
-        }
         const source = file.parsed.unit().text();
         const end = file.end();
         let open = new IdList<Node>();
         let previous: NodeId | null = null;
         let next: NodeId | null = null;
         let cursor = file.start;
-        for (let i: uint32 = 0; i < rowCount(spans); i += 1) {
+        for (let i: uint32 = 0; spans !== null && i < rowCount(spans); i += 1) {
             const span = rowAt(spans, i);
             const mark: uint32 = source.hasScalar(span.start() + 1, 47) ? 47 : 42;
             const doc = source.hasScalar(span.start() + 2, mark) && !source.hasScalar(span.start() + 3, mark);
@@ -209,6 +248,7 @@ export function publishComments(syntax: Syntax, locations: Table<Node, Site>, co
                 while (open.count() !== 0 && syntax.span(open.at(open.count() - 1)).end() <= start) {
                     open.pop();
                 }
+                gap(syntax, locations, comments, source, candidate);
                 open.append(candidate);
                 previous = null;
                 next = null;
@@ -223,7 +263,18 @@ export function publishComments(syntax: Syntax, locations: Table<Node, Site>, co
             const owner: NodeId | null = trailing ? (previous ?? parent) : next;
             if (owner !== null) {
                 const comment = new SourceComment(doc, trailing, move(text));
-                comments.add(span.key(), locations.at(owner), nameOf(syntax, owner, locations), move(comment));
+                const blank = !trailing && statement(syntax.production(owner)) && blankBefore(source, span.start());
+                comments.add(span.key(), locations.at(owner), nameOf(syntax, owner, locations), blank, move(comment));
+            }
+        }
+        if (next !== null) {
+            gap(syntax, locations, comments, source, next);
+        }
+        while (cursor < end) {
+            const node = new Id<Node>(cursor);
+            cursor += 1;
+            if (writable(syntax.production(node))) {
+                gap(syntax, locations, comments, source, node);
             }
         }
     }

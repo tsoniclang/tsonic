@@ -130,6 +130,15 @@ export class TypeContents {
     containsLoan(type: TypeId): boolean {
         design();
     }
+    /** [lld]
+     * True for types built exclusively from plain scalar values, text, absence,
+     * ordinary value fields and union arms. Propagate non-value leaves through
+     * the existing owned containment graph. Exclude opaque, reference and
+     * recursive storage, stored loans and any release duty.
+     */
+    valueOnly(type: TypeId): boolean {
+        design();
+    }
     functions(type: TypeId): boolean {
         design();
     }

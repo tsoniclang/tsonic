@@ -21,13 +21,13 @@ import {
     Field,
 } from "../../syntax/nodes/declaration.js";
 import { boundAt, boundCount, defaultOf, nextBinder } from "../../names/bindings/arguments.js";
-import { conjunct, headOf, typeNames, typeParameters, typeParameterCount } from "../../names/bindings/inputs.js";
+import { Conjunct, headOf, typeNames, typeParameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../../types/rows/type-rows.js";
 import { DeclaredType, typeSource } from "../../names/declarations/symbol.js";
 import { scalarChoices } from "../../types/formation/scalar-choices.js";
 import { assumes } from "../../types/relations/relations.js";
 import { plainStorage } from "../../names/declarations/standard.js";
-import { createList, rowAt, rowCount } from "../../platform/list.js";
+import { createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import {
     Assumption,
     Scope,
@@ -50,7 +50,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
-import { Application, binaryResult, declareBound, omissions } from "../inputs/kinds.js";
+import { Application, type ConstructorUse, binaryResult, declareBound, omissions } from "../inputs/kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../../types/relations/requirements.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
@@ -249,7 +249,7 @@ export class SignatureFormation {
         root: NodeId,
         terms: TypeList,
         reports: mut<Reports>,
-    ): boolean {
+    ): List<Application | ConstructorUse> | null {
         if (this.pending === null) {
             throw new Error("Missing delayed annotation");
         }
@@ -270,7 +270,7 @@ export class SignatureFormation {
                 input.binder === null ? at : new FitSite(at, bindings.syntax().span(input.binder));
             const value = fit(types, terms.at(i), domain, source, reports);
             if (value === null) {
-                return false;
+                return null;
             }
             fitted.append(value);
         }
@@ -279,7 +279,16 @@ export class SignatureFormation {
             this.annotations.assign(this.pending.requests.input(range, i), fitted.at(i));
         }
         const before = reports.findingCount();
-        return this.resume(bindings, types, range, reports) && before === reports.findingCount();
+        if (!this.resume(bindings, types, range, reports) || before !== reports.findingCount()) {
+            return null;
+        }
+        if (this.annotations.get(root) === null) {
+            if (reports.hasErrors()) {
+                return null;
+            }
+            throw new Error("Missing resolved body annotation");
+        }
+        return this.work().requests.applications(range);
     }
 
     constructorType(
@@ -597,7 +606,7 @@ export class SignatureFormation {
                 const bound = boundAt(syntax, binder, i);
                 const end = syntax.subtreeEnd(bound);
                 for (let pos = bound.position; pos < end;) {
-                    const atom = conjunct(syntax, pos);
+                    const atom = new Conjunct(syntax, pos).atom;
                     pos = syntax.subtreeEnd(atom);
                     const role = bindings.coreType(headOf(syntax, atom));
                     if (role === null || !role.isWhere()) {
@@ -635,7 +644,8 @@ export class SignatureFormation {
                     const root = boundAt(syntax, binder, i);
                     const end = syntax.subtreeEnd(root);
                     for (let nextAtom = root.position; nextAtom < end;) {
-                        const site = conjunct(syntax, nextAtom);
+                        const part = new Conjunct(syntax, nextAtom);
+                        const site = part.atom;
                         nextAtom = syntax.subtreeEnd(site);
                         const role = bindings.coreType(headOf(syntax, site));
                         if (bindings.hole(site) || (role !== null && role.isWhere())) {
@@ -649,7 +659,7 @@ export class SignatureFormation {
                         if (predicate === null) {
                             return false;
                         }
-                        const fact = new Assumption(predicate, site);
+                        const fact = new Assumption(predicate, part.written);
                         if (!declareBound(syntax, types, obligations, fact, reports)) {
                             return false;
                         }

@@ -22,7 +22,7 @@ import { type borrow, invalidRange, is, move, type mut, type uint32 } from "../.
 import { kindSequence } from "../../../types/domains/domains.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
-import { Stays } from "./stays.js";
+import { Stays } from "../selection/stays.js";
 
 import { type Frame, frameError, frameExhausted, frameRequest } from "../../../core/bodies/release.js";
 import { type Delivery, ErrorDelivery, ExhaustedDelivery, RequestDelivery, ValueDelivery } from "./events.js";
