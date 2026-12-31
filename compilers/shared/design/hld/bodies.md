@@ -90,7 +90,9 @@ with no stored loan, indirection or release. Check all fields and union arms,
 including those hidden behind another value. Take the source from an input,
 receiver or named local, directly or through ordinary fields of a value.
 The source must remain available and unchanged throughout the loan.
-Include the source place in the demands of the new binding on every exit.
+An initializer may select between several such places. Prove the same
+conditions for every leaf. Include every possible source and its own
+declaration sources in the demands of the new binding on every exit.
 A text join and a synchronous read that cannot carry the
 argument out are observations. A copy made by the callee is independent.
 A separate scalar copied from the aggregate no longer needs the aggregate.
@@ -191,7 +193,8 @@ A use states whether this is the last requirement on all continuations, includin
 Shared selects the access for each occurrence. Keep the verified body as the proof of the source program. A plain scalar keeps its checked access. For other implicitly copyable values apply these rules at the original acquisition point.
 
 * For an owned use transfer an initialized, independently movable owned value if all continuations allow it. Count outstanding rights, captures, saved selectors, backing and observable ends. Never take from a loan, a dynamic index or a capture that another invocation needs. A field may transfer while a disjoint sibling is still needed if no hook or later use needs the owner or an overlapping part. The source is empty on that path until the next complete installation. No selected end, release or frame may read it in the meantime.
-* A proved present payload of an owned optional may transfer as a whole. Its owner must have no observable end. Keep the discriminant and payload together for demand. A later tag test, a use in a handler or any overlapping loan keeps the optional live. A complete new installation of the optional ends that demand for its previous occupant. Borrowed and shared owners grant no such transfer.
+* A proved active terminal alternative of an owned union may transfer as a whole. Its owner must have no observable end. Keep the discriminant and payload together for demand. A later tag test, a use in a handler or any overlapping loan keeps the union live. A complete new installation of the union ends that demand for its previous occupant. Borrowed and shared owners grant no such transfer.
+* A conditional may supply a read directly when all its arms are implicit reads of stable places of the result type. Protect each possible source through the common consumer. Evaluate the test once and only the selected arm. If any arm produces a fresh value, converts the representation or lacks that protection, retain value delivery for the entire choice. A constant declaration follows the same rule through all its dependent reads.
 * For a read lend the source if it remains available, stable and unchanged from observation through the last use by that operation. Include remaining arguments, deferred activation and handoff. Otherwise acquire the independent snapshot at the original point.
 * A materialized result used solely for a read may use an equivalent borrowed result supplied by its producer when the same interval is valid. Preserve argument evaluation, bounds and character boundary checks, failure sites and cleanup order. An escaping owned result still owns its value. Neither shared nor a writer may identify this opportunity by a library name.
 

@@ -5,6 +5,7 @@
  * Owns: Decide which implicit acquisitions can take an owned place at selection.
  * Excludes: Changing the checked instructions or selecting native storage.
  */
+import type { DeclarationLoans } from "./sources.js";
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
@@ -16,11 +17,11 @@ import type { Program } from "../../rows/program.js";
 
 /** [lld] Storage that must outlive an immediate acquisition. Both maps are absent when empty. */
 export class DelayedReads {
-    /** [lld] One-based source place for each declaration loan. Zero if absent. */
-    readonly declarations: Uint32Vector | null;
+    /** [lld] All possible original places for each declaration loan. Visit shared ancestors once per demand. */
+    readonly declarations: DeclarationLoans | null;
     /** [lld] One-based verified call handoff for each implicit copy. Zero if absent. */
     readonly handoffs: Uint32Vector | null;
-    constructor(declarations: owned<Uint32Vector | null>, handoffs: owned<Uint32Vector | null>) {
+    constructor(declarations: owned<DeclarationLoans | null>, handoffs: owned<Uint32Vector | null>) {
         design();
     }
 }
@@ -29,7 +30,7 @@ export class DelayedReads {
  * Keep the original acquisition point. For an implicit copy of a non-scalar
  * determine whether a subsequent demand for the old occupant is reachable.
  * Restrict transfers to independent owned roots, their fixed fields and
- * the final active payload of an optional. Keep the
+ * the final active payload of a union. Keep the
  * checked access on a borrowed, captured, indexed or observably ended owner.
  * Count overlapping paths in either direction, but allow independent fields.
  *
@@ -42,10 +43,10 @@ export class DelayedReads {
  * When an index, dereference or other step leaves overlap possible without
  * proving a complete installation, require the occupant as well. Different
  * fields at the first differing step are independent.
- * A terminal arm must be the unique non-null alternative of its
- * owner. Charge its demand to the entire optional. Distinct arms
- * never establish disjoint storage. Only an installation of the
- * optional or an ancestor replaces it completely. Group candidate
+ * A terminal arm must name an actual alternative of its union.
+ * Charge its demand to the entire union. Distinct arms never establish
+ * disjoint storage. Only an installation of the union or an ancestor
+ * replaces it completely. Group candidate
  * acquisitions only at equal paths, including the payload type.
  * Reaching the acquisition again through a back edge counts as a later use.
  *
@@ -71,6 +72,8 @@ export class Transfers {
      * Lend an implicit acquisition whose single temporary consumer reads it
      * for a comparison, text construction or a reading input. Prove stability
      * through the consumer and retain this demand in the transfer analysis.
+     * A choice forwards this answer through both installations together.
+     * An approved declaration keeps all its source demands at later uses.
      */
     lends(id: OperationId): boolean {
         design();
@@ -95,6 +98,8 @@ export class Transfers {
  * that grant do not retain the new copy. The consumer must still be unique
  * and must not retain its input after the handoff. An explicit clone,
  * a crossing suspension or uncertain protection requires a saved value.
+ * From an arm, check the rest of that arm and the continuation following
+ * its choice. Never cross an intervening decision, loop or cleanup scope.
  */
 export function stableRead(
     code: Verified,

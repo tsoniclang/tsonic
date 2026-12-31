@@ -7,6 +7,7 @@ import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import {
     Call as Invoke,
     Cast,
+    Conditional,
     Element as AtIndex,
     type ExpressionKind,
     Literal,
@@ -861,6 +862,16 @@ export class Observations {
 
     private loanHome(child: Child, use: Use, backing: PlaceId, immediate: boolean): BindingRef | null {
         const slot = wholeSlot(this.code.body, backing);
+        const choice = rowAt(this.code.body.structure().expressions, child.expression.position);
+        if (
+            slot !== null &&
+            this.code.body.slot(slot).content.owned() &&
+            is<Conditional<Child>>(choice.kind) &&
+            is<Lend>(rowAt(this.modes, choice.kind.yes.expression.position)) &&
+            is<Lend>(rowAt(this.modes, choice.kind.no.expression.position))
+        ) {
+            return null;
+        }
         if (slot !== null && immediate && child.convert === null && child.decision === null) {
             const maker = this.makers.source(slot);
             if (maker !== null && this.homes.immediateRead(this.program, this.selected, this.number, use, maker)) {

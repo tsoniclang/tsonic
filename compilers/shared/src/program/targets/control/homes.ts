@@ -91,7 +91,9 @@ import { compareIdentity, compareExternal, PlainSubject } from "../../../types/d
 import type { Program, SourceSite } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { Outline } from "../../rows/outline.js";
-import { endedSlot, initialSource, readHandoffs, requiresSave } from "./storage.js";
+import { Initializers } from "../selection/initializers.js";
+import { DeclarationLoans } from "../selection/sources.js";
+import { endedSlot, readHandoffs, requiresSave } from "./storage.js";
 
 export class DeclarationSite implements ImplicitlyCopyable {
     declared: TypeId | null;
@@ -326,7 +328,7 @@ export class SlotState {
     partial: boolean;
     takesWholeCapture: boolean;
     readOnlyInput: boolean;
-    initialLoan: PlaceId | null;
+    initialLoan: Uint32Vector | null;
     consumed: boolean;
     suspended: boolean;
     advance: SlotId | null;
@@ -496,7 +498,7 @@ function detached(program: Program, code: Verified, source: SlotId, input: SlotI
     return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
 }
 
-function observesValue(program: Program, selected: Facts, number: uint32, makers: Fillers, use: Use): boolean {
+function observesValue(program: Program, selected: Facts, number: uint32, initial: Initializers, use: Use): boolean {
     const site = use.site;
     if (!is<Id<OperationRow>>(site) || !use.action.same(useTake) || use.until.count !== 0) {
         return false;
@@ -513,7 +515,7 @@ function observesValue(program: Program, selected: Facts, number: uint32, makers
             is<Id<Slot>>(subject) &&
             is<Id<Slot>>(op.value) &&
             subject.same(op.value) &&
-            initialSource(program, selected, code, makers, target) !== null
+            initial.sources(program, selected, target) !== null
         );
     }
     return (
@@ -533,6 +535,7 @@ class StorageFacts {
     constructor(program: Program, selected: Facts, number: uint32, points: PointUses, makers: Fillers) {
         const code = selected.bodies.code(program, number);
         let counts = zeros(code.body.slotCount());
+        const initial = new Initializers(code, points, makers);
         let states = createList<SlotState>();
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
             const slot = new Id<Slot>(i);
@@ -543,7 +546,7 @@ class StorageFacts {
             state.written = selected.loans.changed(node) || selected.loans.replaced(node);
             state.stable = points.valid && !state.written;
             if (state.stable) {
-                state.initialLoan = initialSource(program, selected, code, makers, slot);
+                state.initialLoan = initial.sources(program, selected, slot);
             }
             appendRow(states, move(state));
         }
@@ -599,7 +602,7 @@ class StorageFacts {
                     }
                     if (
                         state.initialLoan !== null &&
-                        !observesValue(program, selected, number, makers, use) &&
+                        !observesValue(program, selected, number, initial, use) &&
                         !(source !== null && detached(program, code, source, slot)) &&
                         !observation(program, selected, number, makers, use)
                     ) {
@@ -719,16 +722,38 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Slot
 // Only a real declaration can replace its implicit copy with a loan.
 // Preserve the checked copy at downstream reads rather than upgrading
 // a last observation of that loan to a move.
-function initialLoans(code: Verified, states: List<SlotState>): Uint32Vector | null {
+function available(code: Verified, states: List<SlotState>, sources: Uint32Vector): boolean {
+    for (let i: uint32 = 0; i < sources.count(); i += 1) {
+        const owner = code.body.place(new Id<Place>(sources.at(i))).root;
+        if (!is<Id<Slot>>(owner)) {
+            return false;
+        }
+        const input = rowAt(states, owner.position);
+        if (
+            !input.stable ||
+            input.suspended ||
+            input.escapes ||
+            input.captured ||
+            input.partial ||
+            input.consumed ||
+            input.conditional
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function initialLoans(code: Verified, states: List<SlotState>): DeclarationLoans | null {
     const tree = code.body.structure();
-    let lent: Uint32Vector | null = null;
+    let lent: DeclarationLoans | null = null;
     for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
         const row = rowAt(tree.bindings, i);
         if (row.declaration === null) {
             continue;
         }
         const local = rowAt(states, row.slot.position);
-        const source = local.initialLoan;
+        const source: borrow<Uint32Vector | null> = local.initialLoan;
         if (
             source === null ||
             !local.stable ||
@@ -741,26 +766,13 @@ function initialLoans(code: Verified, states: List<SlotState>): Uint32Vector | n
         ) {
             continue;
         }
-        const owner = code.body.place(source).root;
-        if (!is<Id<Slot>>(owner)) {
-            continue;
-        }
-        const input = rowAt(states, owner.position);
-        if (
-            !input.stable ||
-            input.suspended ||
-            input.escapes ||
-            input.captured ||
-            input.partial ||
-            input.consumed ||
-            input.conditional
-        ) {
+        if (!available(code, states, source)) {
             continue;
         }
         if (lent === null) {
-            lent = zeros(rowCount(states));
+            lent = new DeclarationLoans(rowCount(states));
         }
-        lent.replace(row.slot.position, source.position + 1);
+        lent.add(row.slot, source);
     }
     return move(lent);
 }
@@ -994,8 +1006,8 @@ export class Homes {
     }
 
     lendInitial(slot: SlotId): boolean {
-        const lent: borrow<Uint32Vector | null> = this.delayed.declarations;
-        return lent !== null && lent.at(slot.position) !== 0;
+        const lent: borrow<DeclarationLoans | null> = this.delayed.declarations;
+        return lent !== null && lent.first(slot) !== 0;
     }
 
     state(slot: SlotId): borrow<SlotState, this> {
