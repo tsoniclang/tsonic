@@ -162,12 +162,14 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     frame.requests.runtime.addresses = true;
     const original: borrow<Expression> = frame.routine.expressions[value];
     let result: uint32;
-    const empty = is<Aggregate>(original) && original.armIndex === 0;
+    const empty = is<Aggregate>(original) && original.armIndex !== null && original.armIndex === 0;
     if (empty || absence(source.program, source.body.expression(use.expression).type)) {
         if (!empty && !is<Literal | Reference | DefaultValue>(original)) {
             discard(frame, value);
         }
-        result = frame.add(new Syntax(["default(global::Tsonic.Runtime.UnionLoan)"], []));
+        let absent = new DefaultValue();
+        absent.keyword = frame.type.keyword;
+        result = frame.add(absent);
     } else {
         const whole = tagged(source.program, id);
         const tag = armTag(source.program, id);

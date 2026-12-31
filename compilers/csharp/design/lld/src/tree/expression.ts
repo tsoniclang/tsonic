@@ -144,6 +144,8 @@ export class Invoke {
 }
 
 export class DefaultValue implements ImplicitlyCopyable {
+    /** [lld] Use the explicit native type when overload selection requires it. Empty in a target-typed position. */
+    keyword: string;
     constructor() {
         design();
     }

@@ -179,7 +179,10 @@ export class Invoke {
 }
 
 export class DefaultValue implements ImplicitlyCopyable {
-    constructor() {}
+    keyword: string;
+    constructor() {
+        this.keyword = "";
+    }
 }
 
 export class Allocate implements ImplicitlyCopyable {

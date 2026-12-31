@@ -225,7 +225,7 @@ function component(symbols: Symbols, row: Routine, value: Statement): string {
         const target: borrow<Expression> = row.expressions[value.target];
         const type = row.expressionTypes[value.target];
         if (type.cell && type.address && is<FieldAccess>(target)) {
-            return `${left} = (global::Tsonic.Runtime.Cell<${type.keyword}>)(${right}).Source`;
+            return `${left} = (global::Tsonic.Runtime.Cell<${symbols.spelling(type.keyword)}>)(${right}).Source`;
         }
         if (value.operator === "=" && is<Reference>(target) && simple(target)) {
             const change = update(symbols, row, target.slot, left, value.value);

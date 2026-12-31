@@ -227,6 +227,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         target.union &&
         use.mode.read() &&
         is<Aggregate>(delivered) &&
+        delivered.armIndex !== null &&
         delivered.armIndex === 0 &&
         !destination.mutable &&
         !destination.storage.addressRequired &&

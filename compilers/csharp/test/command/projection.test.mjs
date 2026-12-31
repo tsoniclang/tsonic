@@ -980,3 +980,46 @@ export function check(first: boolean): int32 {
 }`,
     );
 });
+
+test("imported hosts do not hide runtime names and generic members use their emitted file", () => {
+    const cwd = temporaryDirectory("csharp product home ");
+    command(cwd, "new");
+    application(cwd);
+    const src = join(cwd, "src");
+    for (const folder of ["model", "platform", "records"]) {
+        mkdirSync(join(src, folder), { recursive: true });
+    }
+    writeFileSync(join(src, "platform/text.ts"), 'export function word(): string { return "green"; }');
+    writeFileSync(join(src, "platform/data.ts"), "export type Data = { name: string };");
+    writeFileSync(join(src, "model/item.ts"), "export type Item = { value: int32 };");
+    writeFileSync(
+        join(src, "records/holder.ts"),
+        `export class Holder<T> {
+    item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+    first(): borrow<T, this> { return this.item; }
+}`,
+    );
+    writeFileSync(
+        join(src, "main.ts"),
+        `import { word } from "./platform/text";
+import { Data } from "./platform/data";
+import { Item } from "./model/item";
+import { Holder } from "./records/holder";
+function label(data: Data, text: string): string { return data.name + text; }
+function open(value: Holder<Item>): int32 { return value.first().value; }
+export function main(): void {
+    const data: Data = { name: "leaf" };
+    const item: Item = { value: 21 };
+    const holder = new Holder<Item>(move(item));
+    if (label(data, word()) !== "leafgreen" || open(holder) !== 21) throw new Error("lookup");
+}`,
+    );
+    command(cwd, "build");
+    const out = join(cwd, "out/csharp/generated/project");
+    const main = readFileSync(join(out, "Main.cs"), "utf8");
+    assert.match(main, /global::Tsonic\.Runtime\.Text Label\(/);
+    const holder = readFileSync(join(out, "Records/Holder.cs"), "utf8");
+    assert.match(holder, /using Model;/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});

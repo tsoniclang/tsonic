@@ -59,7 +59,14 @@ function safePath(path: string): string {
 }
 
 /** [lld] Collect reached files including type-only homes. Reserve directory namespaces, authored products and free host stems before allocating Module names. Disambiguate with the nearest parent word before numbering. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
-function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string, style: boolean): SourceFiles {
+/** [lld] Assign an instance method emitted in the product declaration to the product file before planning any import. Extension and free calls remain in the declaring file. */
+function sourceFiles(
+    tree: mut<Tree>,
+    types: Struct[],
+    naming: TypeNames,
+    library: string,
+    style: boolean,
+): SourceFiles {
     design();
 }
 
@@ -69,6 +76,7 @@ function sourcePath(path: string, style: boolean): string {
 }
 
 /** [lld] Resolve file-local product names at their actual use sites with Program.importName. Use a source word when a nested namespace hides the product. Reserve authored declarations before aliases. */
+/** [lld] Imported namespaces also expose their static hosts. Resolve them against the outer runtime namespace. Compare an explicit rename against the source declaration name, preserving the argument words of a closed product when the generic declaration is imported unchanged. */
 function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], names: TypeNames, style: boolean): void {
     design();
 }

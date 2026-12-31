@@ -61,7 +61,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
             const prefix = "    " + attributes(item.attributes, i);
             if (item.fields[i].cell) {
                 lines.push(
-                    `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};${after}`,
+                    `${prefix}internal global::Tsonic.Runtime.Cell<${symbols.spelling(item.fields[i].keyword)}> ${item.names[i]};${after}`,
                 );
             } else if (item.properties.contains(i)) {
                 lines.push(

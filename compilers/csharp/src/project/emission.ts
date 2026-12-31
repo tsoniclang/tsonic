@@ -1,5 +1,5 @@
 import { Id } from "@base/identity/id";
-import type { TypeRow } from "@types/rows/type-rows";
+import { type TypeRow, ClassType, InterfaceType } from "@types/rows/type-rows";
 import type { ModuleKey } from "@source/project";
 import type { TypeNames } from "@program/types/public-names";
 import { className, title } from "../layout/platform.js";
@@ -18,6 +18,7 @@ import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import { specialize } from "./definitions.js";
+import { LocalFunction, type Statement } from "../tree/statement.js";
 import { type Tree, SourceFiles } from "../tree/tree.js";
 import type { Adapter, PlainRow } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
@@ -409,8 +410,47 @@ function safePath(path: string): string {
     return parts.join("/");
 }
 
-function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: string, style: boolean): SourceFiles {
+function methodHomes(tree: mut<Tree>, declarations: Map<string, uint32>, modules: mut<Set<uint32>>): void {
+    let local = new Map<uint32, uint32>();
+    let moved: uint32[] = [];
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+        if (tree.methods[i].lexical) {
+            local.set(tree.methods[i].method, i);
+            continue;
+        }
+        const receiver = tree.methods[i].receiver;
+        if (receiver !== null && !tree.methods[i].explicitReceiver) {
+            const home = declarations.get(tree.methods[i].variables[receiver].type.keyword);
+            if (home !== null && home !== tree.methods[i].sourceModule) {
+                tree.methods[i].sourceModule = home;
+                moved.push(i);
+            }
+        }
+        modules.insert(tree.methods[i].sourceModule);
+    }
+    for (let at: uint32 = 0; at < moved.len(); at += 1) {
+        const owner = moved[at];
+        const home = tree.methods[owner].sourceModule;
+        for (let j: uint32 = 0; j < tree.methods[owner].statements.len(); j += 1) {
+            const item: borrow<Statement> = tree.methods[owner].statements[j];
+            if (is<LocalFunction>(item)) {
+                const index = local[item.method];
+                tree.methods[index].sourceModule = home;
+                moved.push(index);
+            }
+        }
+    }
+}
+
+function sourceFiles(
+    tree: mut<Tree>,
+    types: Struct[],
+    naming: TypeNames,
+    library: string,
+    style: boolean,
+): SourceFiles {
     let homes = new Map<uint32, uint32>();
+    let declarations = new Map<string, uint32>();
     let modules = new Set<uint32>();
     let reserved = new Set<string>();
     reserved.insert("_");
@@ -423,14 +463,11 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
         const home = naming.home(new Id<TypeRow>(item.id));
         if (home !== null) {
             homes.set(item.id, home.position);
+            declarations.set(item.type.keyword, home.position);
             modules.insert(home.position);
         }
     }
-    for (const row of tree.methods) {
-        if (!row.lexical) {
-            modules.insert(row.sourceModule);
-        }
-    }
+    methodHomes(tree, declarations, modules);
     let files = new Map<uint32, string>();
     for (const item of tree.constants) {
         const module = item.module;
@@ -543,6 +580,7 @@ function declareIn(scopes: mut<Map<string, Set<string>>>, space: string, name: s
 
 function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], names: TypeNames, style: boolean): void {
     let indices = new Map<string, uint32>();
+    let hosts = new Map<string, Set<string>>();
     let scopes = new Map<string, Set<string>>();
     for (const item of types) {
         indices.set(item.type.keyword, item.id);
@@ -553,6 +591,7 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
     for (const file of symbols.modules.owners) {
         const space = symbols.modules.spaces[file.key];
         declareIn(scopes, space, file.value);
+        declareIn(hosts, space, file.value);
         let parent = "";
         for (const word of space.split(".")) {
             declareIn(scopes, parent, word);
@@ -571,6 +610,14 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
             }
         }
         let taken = new Set<string>();
+        for (const imported of symbols.imports[id].usingNames) {
+            const owners: borrow<Set<string> | null> = hosts.get(imported);
+            if (owners !== null) {
+                for (const name of owners) {
+                    taken.insert(identifierKey(name));
+                }
+            }
+        }
         for (const name of symbols.imports[id].visible) {
             taken.insert(name);
         }
@@ -592,8 +639,12 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], n
             }
             const product = new Id<TypeRow>(indices[key]);
             const authored = program.importName(new Id<ModuleKey>(id), product);
+            const shape = program.types.at(product).shape;
+            const original = is<ClassType | InterfaceType>(shape)
+                ? program.name(shape.declaration)
+                : names.plainType(product);
             let alias = key;
-            if (authored !== null && authored !== names.plainType(product)) {
+            if (authored !== null && authored !== original && authored !== names.plainType(product)) {
                 alias = className(title(authored, style));
             }
             if (alias === key && !scopes[space].contains(key)) {

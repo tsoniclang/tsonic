@@ -439,7 +439,7 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return castExpression(symbols, row, value, site, false);
     }
     if (is<DefaultValue>(value)) {
-        return "default";
+        return value.keyword.isEmpty() ? "default" : "default(" + symbols.spelling(value.keyword) + ")";
     }
     if (is<Reference>(value)) {
         return operand(symbols, row, value);

@@ -563,3 +563,17 @@ absent value without identity, backing, suspension or cleanup can carry
 the constant representation directly. A descriptor consumer uses the
 zero descriptor. A save required for cleanup stays declared even when the
 original type proves absence. Evaluate the producer before this choice.
+
+Methods written inside a product use the product's file for imports,
+aliases and static-name lookup. Select that file when assigning the
+output homes, before collecting names. Free routines and extensions
+retain the file of the declaration. Include static types introduced by
+a namespace import in CLR lookup, also when no static member of that
+type is called. Physical cell fields use the same type spelling as
+ordinary fields. An import of a generic declaration under its original
+name is not a rename of each of its closed applications. Retain the
+argument words on each closed product. Keep real source renames.
+
+A lexical routine follows the method that encloses it, recursively.
+When an instance member moves into its product file, follow its local
+function declarations and collect their imports in that file as well.
