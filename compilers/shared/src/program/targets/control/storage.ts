@@ -26,11 +26,19 @@ import {
 } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { expressionInputs } from "../../../core/bodies/children.js";
-import { appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import { ArrayBuild, Widen } from "../../../core/operations/build.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import { type ActionId, EndRemaining, Install, Lose, Possible, RunEnd } from "../../../core/bodies/release.js";
+import {
+    type ActionId,
+    type Support,
+    EndRemaining,
+    Install,
+    Lose,
+    Possible,
+    RunEnd,
+} from "../../../core/bodies/release.js";
 import {
     slotOf,
     type Use,
@@ -48,7 +56,15 @@ import type { Operation, OperationId, OperationRow } from "../../../core/operati
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
 import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
-import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
+import {
+    ArmStep,
+    ElementStep,
+    FieldStep,
+    SharedStep,
+    TargetStep,
+    Place,
+    type PlaceId,
+} from "../../../core/storage/place.js";
 import { type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
 import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
@@ -876,6 +892,56 @@ export function beforeSavedOperand(code: Verified, points: PointUses, ref: Expre
         }
     }
     return null;
+}
+
+// The verifier can record the same grant at acquisition and at use.
+// These rows do not create a second consumer of the loan temporary.
+export function directRights(code: Verified, maker: OperationId, use: Use, rights: List<Support>): boolean {
+    if (use.support.count === 0) {
+        return rowCount(rights) === 0;
+    }
+    const site = use.site;
+    const loan = code.body.row(maker).operation;
+    if (
+        use.support.count !== 1 ||
+        !use.action.same(useTake) ||
+        !use.access.read() ||
+        !is<Id<OperationRow>>(site) ||
+        !is<Call>(code.body.row(site).operation) ||
+        !is<Borrow>(loan) ||
+        !loan.access.read() ||
+        code.fails(maker)
+    ) {
+        return false;
+    }
+    const place = code.body.place(loan.place);
+    const root = place.root;
+    if (!is<Id<Slot>>(root) || isTemporary(code.body.slot(root))) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        const step = code.body.step(code.body.at(place.steps, i));
+        if (!is<FieldStep | SharedStep>(step) && !(i === 0 && is<TargetStep>(step))) {
+            return false;
+        }
+    }
+    const support = code.support(code.at(use.support, 0));
+    for (let i: uint32 = 0; i <= rowCount(rights); i += 1) {
+        const right = i === 0 ? support : rowAt(rights, i - 1);
+        if (
+            right.grant === null ||
+            !right.grant.same(maker) ||
+            !right.access.read() ||
+            !right.at.same(support.at) ||
+            !right.backing.same(loan.place) ||
+            right.parent !== null ||
+            right.needsParent ||
+            right.through.count !== 0
+        ) {
+            return false;
+        }
+    }
+    return true;
 }
 
 export function requiresSave(

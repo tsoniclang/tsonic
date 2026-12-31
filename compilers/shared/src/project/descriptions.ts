@@ -28,7 +28,7 @@ import {
     Omission,
 } from "../source/items.js";
 import { DescribedUnit, languagePath, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
-import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
+import { contractExternalClass, classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
 import {
     Constructor,
     Contract,
@@ -39,7 +39,6 @@ import {
     TypeAlias,
 } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
-import { externalClass } from "../syntax/nodes/production.js";
 import type { Syntax } from "../syntax/tree/tree.js";
 import type {
     DescribedInput,
@@ -494,7 +493,9 @@ export function admitDescriptions(
 function matches(syntax: Syntax, node: NodeId, item: Item): boolean {
     const data = syntax.production(node);
     if (item.place.form.same(itemType)) {
-        return is<Contract>(data) && (classRole(data.role) ? externalClass(data) : item.count() === 0);
+        return (
+            is<Contract>(data) && (classRole(data.role) ? data.role.same(contractExternalClass) : item.count() === 0)
+        );
     }
     if (item.place.form.same(itemWhole)) {
         if (is<Routine>(data)) {

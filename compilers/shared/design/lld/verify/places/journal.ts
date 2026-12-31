@@ -159,7 +159,7 @@ export class Journal {
         design();
     }
 
-    note(this: mut<Journal>, point: uint32, entry: Entry): void {
+    note(this: mut<Journal>, point: uint32, entry: owned<Entry>): void {
         design();
     }
 

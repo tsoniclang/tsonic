@@ -522,7 +522,7 @@ export class Routes {
 
     private branch(this: mut<Routes>, facts: mut<Facts>, point: uint32, route: uint32): void {
         const id = opAt(this.points.site(point));
-        const site = new Edge(id, route === yesRoute ? wayYes : route === noRoute ? wayNo : wayEnded);
+        const site: Site = new Edge(id, route === yesRoute ? wayYes : route === noRoute ? wayNo : wayEnded);
         const context = this.context(point);
         const start = this.enter(facts, site, context, id);
         if (this.frames.next(point, route) === null) {
@@ -530,7 +530,7 @@ export class Routes {
             facts.answers.append(new Impossible(facts.proofs.add(proof)));
             return;
         }
-        const to = this.tree.child(id, route === noRoute ? 1 : 0);
+        const to: Destination = this.tree.child(id, route === noRoute ? 1 : 0);
         this.ordinary(facts, point, start, to);
     }
 

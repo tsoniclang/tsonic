@@ -563,7 +563,8 @@ class Trace {
             if (test === null) {
                 continue;
             }
-            const op = rows.operations.at(id).operation;
+            const instruction: borrow<OperationRow> = rows.operations.at(id);
+            const op = instruction.operation;
             if (is<Write>(op)) {
                 const path = tail(visits.program, rows, plan, op.place, source);
                 if (path === null) {
@@ -579,7 +580,7 @@ class Trace {
                 found = true;
                 continue;
             }
-            const result = resultOf(op);
+            const result = resultOf(instruction.operation);
             if (result === null || !result.same(source.slot) || is<Begin>(op)) {
                 continue;
             }

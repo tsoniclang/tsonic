@@ -269,7 +269,8 @@ class HostUses {
         let inputs = new Inputs();
         let operands = new Operands();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-            const op = rows.operations.at(id).operation;
+            const row: borrow<OperationRow> = rows.operations.at(id);
+            const op = row.operation;
             if (is<Call>(op)) {
                 this.call(owner, rows, op);
                 continue;
@@ -284,16 +285,16 @@ class HostUses {
                 }
                 continue;
             }
-            const result = filled(rows, op);
+            const result = filled(rows, row.operation);
             const consumer =
                 result !== null && this.context.program.types.kind(rows.slots.at(result).type).same(kindCallable)
                     ? this.space.at(owner, result)
                     : caller;
-            inputs.read(rows, op);
+            inputs.read(rows, row.operation);
             for (let i: uint32 = 0; i < inputs.count(); i += 1) {
                 this.use(owner, consumer, inputs.at(i).slot);
             }
-            operands.read(rows, op);
+            operands.read(rows, row.operation);
             for (let i: uint32 = 0; i < operands.values.count(); i += 1) {
                 this.use(owner, consumer, operands.values.at(i));
             }

@@ -254,7 +254,7 @@ allow("program/rows/body-list", "BodyList");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow(
     "program/targets/control/select",
-    "select selectWithFrameStorage Selection SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
+    "select selectWithFrameStorage Selection FieldExtraction UnionSuppliers UnionSupply SelectionIssue Choice ById ByName Demand Subject Source Entry SelectedKernels DeviceCapture DeviceEnvironment DeviceSupplier",
 );
 allow("program/targets/selection/loan-suppliers", "fieldSuppliers FieldSuppliers WholeSupplier LentSlot");
 allow("program/loans/place", "LentField");
@@ -327,7 +327,15 @@ const fields = new Map([
     ["Failures", words("body value requirement")],
     ["LoanFlow", words("crossings")],
     ["Assembly", words("program")],
-    ["Selection", words("facts body environment constantLoanEscapes frameCircle independentField independentInput")],
+    [
+        "Selection",
+        words(
+            "facts body environment constantLoanEscapes frameCircle independentField independentInput fieldExtraction unions",
+        ),
+    ],
+    ["FieldExtraction", words("taken ended unknown")],
+    ["UnionSuppliers", words("input result binding capture field")],
+    ["UnionSupply", words("whole moved copied lent narrower unknown escapes")],
     ["Emission", words("handle labels check")],
     ["Signal", words("outcome replacing")],
     ["Disposition", words("")],

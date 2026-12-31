@@ -2,7 +2,7 @@ import { AboveMinimum, type Condition, None, Required, Residual, Stated, validEv
 // What a target or the author of a native file states about one declaration. The names here are those of the interface.
 import { numberEnd } from "../base/text/digits.js";
 import { SourceText } from "../platform/text.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
+import { move, type owned, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { findUnits, sliceUnits, unitLength, validLabel } from "../platform/strings.js";
 
 // Separate location keys for writable loans, writable slices and shared loans of interior storage.
@@ -728,10 +728,10 @@ export class Statement implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly fact: Fact;
 
-    constructor(subject: Subject, position: uint32, fact: Fact) {
+    constructor(subject: Subject, position: uint32, fact: owned<Fact>) {
         this.subject = subject;
         this.position = position;
-        this.fact = fact;
+        this.fact = move(fact);
     }
 }
 

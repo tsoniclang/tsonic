@@ -323,7 +323,10 @@ export class Release implements ImplicitlyCopyable {
     readonly when: Always | ByFlag | IfReady;
     readonly plain: boolean;
 
-    constructor(place: PlaceId, type: TypeId, when: Always | ByFlag | IfReady, plain: boolean) {
+    /** [lld] True for cleanup of an installed field because construction of its owner did not complete. */
+    readonly construction: boolean;
+
+    constructor(place: PlaceId, type: TypeId, when: Always | ByFlag | IfReady, plain: boolean, construction: boolean) {
         design();
     }
 }

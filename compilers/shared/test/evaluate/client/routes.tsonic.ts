@@ -113,7 +113,7 @@ function replace(f: mut<Facts>, t: TicketTypes, boundary: mut<IdList<Start>>): I
     const failure = route(f, new FailedEnd(new Id<Action>(1)), reason, install, new CallerError(slot(2)));
     boundary.append(failure);
     f.replaced.append(null);
-    const ending = f.releases.add(new Release(place, t.ticket, always, false));
+    const ending = f.releases.add(new Release(place, t.ticket, always, false, false));
     const onError = f.answers.at(failure);
     const action = f.actions.add(new Action(rootScope(), new RunEnd(ending), install, onError, changes));
     const parts = f.parts.add(new RemainingParts(slot(0), new Whole(), reverseDeclaration));

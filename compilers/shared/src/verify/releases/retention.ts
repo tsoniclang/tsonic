@@ -261,7 +261,7 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
     if (!is<Id<InstanceKey> | ValueTarget | SlotTarget>(target)) {
         return;
     }
-    const body = bodyOfTarget(target);
+    const body = bodyOfTarget(row.target);
     const callee = calleeOf(ledger.body, row);
     for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
         const value = inputOf(ledger.body, row, position);

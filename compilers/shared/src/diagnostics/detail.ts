@@ -1,5 +1,5 @@
 import type { ActualText, EvaluationFault, SourceCode, ExpectedText, Production } from "../platform/vocabulary.js";
-import { is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { move, type owned, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
 import { unitWidth } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
@@ -76,10 +76,10 @@ export class Difference implements ImplicitlyCopyable {
     readonly expected: Expected;
     readonly actual: Actual;
 
-    constructor(code: DiagnosticCode, expected: Expected, actual: Actual) {
+    constructor(code: DiagnosticCode, expected: owned<Expected>, actual: owned<Actual>) {
         this.code = code;
-        this.expected = expected;
-        this.actual = actual;
+        this.expected = move(expected);
+        this.actual = move(actual);
     }
 }
 

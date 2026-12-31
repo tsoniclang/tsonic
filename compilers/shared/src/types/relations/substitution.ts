@@ -353,7 +353,8 @@ export class Images {
         reports: mut<Reports>,
         site: Span,
     ): TypeId | null {
-        const shape = types.at(type).shape;
+        const definition: borrow<TypeRow> = types.at(type);
+        const shape = definition.shape;
         if (is<BaseProjection>(shape)) {
             return types.baseOf(mapped(this.cache, scope, shape.subject));
         }
@@ -373,7 +374,7 @@ export class Images {
             const template = mapped(this.cache, scope, shape.template);
             return types.constructorType(shape.declaration, shape.entries, template);
         }
-        const parts = children(shape) ?? noArguments;
+        const parts = children(definition.shape) ?? noArguments;
         const width = parts.count;
         if (is<Signature>(shape)) {
             let parameters = new ParameterList();

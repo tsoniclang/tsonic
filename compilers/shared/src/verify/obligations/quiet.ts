@@ -95,10 +95,11 @@ export class Quiet {
     }
 
     private apart(body: Body, operation: Operation, inputs: InputRun): boolean {
+        const whole: borrow<Operation> = operation;
         if (is<ClosureBuild>(operation) || !is<Copy | Move | Write | Compute | Build | Parts>(operation)) {
             return false;
         }
-        const result = resultOf(operation);
+        const result = resultOf(whole);
         if (result !== null && this.slots.at(result.position) === 0) {
             return false;
         }

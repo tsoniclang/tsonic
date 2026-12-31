@@ -945,8 +945,8 @@ export class Calls {
             return;
         }
         const apply = new Apply(invocation, target);
-        this.stack.push(apply);
         const first = apply.begin(this.stack.results);
+        this.stack.push(move(apply));
         for (let remaining = invocation.count(); remaining > first; remaining -= 1) {
             const node = invocation.argument(context.bindings, remaining - 1);
             const position = remaining - 1;

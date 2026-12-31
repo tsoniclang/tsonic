@@ -30,6 +30,7 @@ import type { Fallible } from "../obligations/fallible.js";
 import { hole, setState, settle, stateOf, mergedHolding } from "../obligations/holdings.js";
 import { Known, rouse } from "../obligations/known.js";
 import {
+    type Entry,
     Departure,
     Drain,
     Fill,
@@ -404,7 +405,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     private supersede(this: mut<Ownership>, entry: Replacement): void {
-        this.records.note(entry);
+        const recorded: Entry = entry;
+        this.records.note(recorded);
         if (entry.releases.same(noReleases())) {
             return;
         }
@@ -448,8 +450,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     give(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
-        const row = this.body.rows.operations.at(operation).operation;
-        const result = resultOf(row);
+        const instruction: borrow<OperationRow> = this.body.rows.operations.at(operation);
+        const row = instruction.operation;
+        const result = resultOf(instruction.operation);
         if (is<Begin>(row)) {
             return this.start(held, row, operation, reports);
         }
@@ -462,7 +465,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             if (this.owned(held, subject)) {
                 throw new Error("A temporary owner is filled twice");
             }
-            const back = returnedTo(row);
+            const back = returnedTo(instruction.operation);
             const again = back === null ? null : this.records.subjects.slot(back);
             if (again !== null && !this.fill(held, again, operation, reports)) {
                 return false;

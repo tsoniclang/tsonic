@@ -60,14 +60,14 @@ export class Remaining {
             const count = this.later.at(i);
             this.later.replace(i, count - 1);
         }
-        return lists.owner(this.fields.at(position), this.sure.at(position) === 0);
+        return lists.unfinished(this.fields.at(position), this.sure.at(position) === 0);
     }
 
     // Enter with a present candidate. A missing competitor cannot win,
     // regardless of the comparison left by its previous occupant.
     private candidate(lists: mut<Lists>, i: uint32, skip: ListId): ListId {
         const field = this.fields.at(i);
-        let win = lists.owner(field, false);
+        let win = lists.unfinished(field, false);
         for (let j: uint32 = 0; j < this.count(); j += 1) {
             if (!this.open(j)) {
                 continue;
@@ -107,8 +107,8 @@ export class Remaining {
         if (flag === null) {
             return null;
         }
-        const a = lists.owner(this.field(first), this.sure.at(first) === 0);
-        const b = lists.owner(this.field(second), this.sure.at(second) === 0);
+        const a = lists.unfinished(this.field(first), this.sure.at(first) === 0);
+        const b = lists.unfinished(this.field(second), this.sure.at(second) === 0);
         const newer = lists.append(b, a);
         const older = lists.append(a, b);
         return lists.fork(new Id<Subject>(flag), newer, older);

@@ -205,7 +205,7 @@ export function cleanupForms(): boolean {
     let facts = new Facts(releaseFailureOnly);
     const error = new Id<Slot>(3);
     const failed = facts.routes.add(new Route(new Raising(error), null, new CallerError(error)));
-    const release = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, false));
+    const release = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, false, false));
     const work = new RunEnd(release);
     const action = facts.actions.add(
         new Action(rootScope(), work, null, new Possible(failed), new Run<FlagChange, VerifiedPool>(0, 0)),

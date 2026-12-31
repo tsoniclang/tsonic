@@ -278,7 +278,8 @@ export class Escapes {
         if (this.always && given(row.target)) {
             return new Escaped(false, false);
         }
-        const body = is<MachineTarget>(row.target) ? cloneOf(row.target.operation) : bodyOfTarget(row.target);
+        const target = row.target;
+        const body = is<MachineTarget>(target) ? cloneOf(target.operation) : bodyOfTarget(row.target);
         if (body === null) {
             return new Escaped(!computed(row.target), true);
         }

@@ -459,7 +459,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     }
 
     give(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
-        const row = this.body.rows.operations.at(operation).operation;
+        const instruction: borrow<OperationRow> = this.body.rows.operations.at(operation);
+        const row = instruction.operation;
         if (is<Parts>(row)) {
             const slots = partSlots(this.body.rows, row);
             for (let position: uint32 = 0; position < slots.count(); position += 1) {
@@ -467,11 +468,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             }
             return true;
         }
-        const slot = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : resultOf(row);
+        const slot = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : resultOf(instruction.operation);
+        const back = returnedTo(instruction.operation);
         if (slot !== null) {
             this.store(facts, slot);
         }
-        const back = returnedTo(row);
         if (back !== null) {
             this.store(facts, back);
         }

@@ -430,8 +430,8 @@ export class TypedRows {
         return this.failing.lookup(id.position, 0) !== null;
     }
 
-    statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
-        return this.statements.add(new TypedStatement(node, action));
+    statement(this: mut<TypedRows>, node: NodeId, action: owned<Action>): StatementId {
+        return this.statements.add(new TypedStatement(node, move(action)));
     }
 
     call(

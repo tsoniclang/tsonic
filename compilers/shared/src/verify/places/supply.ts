@@ -52,9 +52,10 @@ export function pooled(
     row: Operation,
     loans: mut<List<SupportId>>,
 ): void {
+    const result = resultOf(row);
     if (!is<ArrayBuild | ClosureBuild | InterfaceBuild | Widen>(row)) {
         // A new object, a new text, an AST and zero values have no loan. What a task or a sequence gives was checked where it came from.
-        if (resultOf(row) === null || is<Begin | ArrayFill | Join | Quoted | Await | Advance>(row)) {
+        if (result === null || is<Begin | ArrayFill | Join | Quoted | Await | Advance>(row)) {
             return;
         }
         throw new Error("The loans of this operation are not known");
@@ -74,7 +75,6 @@ export function pooled(
             all = ledger.supports.union(all, support);
         }
     }
-    const result = resultOf(row);
     if (result === null) {
         return;
     }

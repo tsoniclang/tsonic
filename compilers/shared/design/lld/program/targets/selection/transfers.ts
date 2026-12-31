@@ -106,7 +106,11 @@ export class Transfers {
  * and must not retain its input after the handoff. An explicit clone,
  * a crossing suspension or uncertain protection requires a saved value.
  * From an arm, check the rest of that arm and the continuation following
- * its choice. Never cross an intervening decision, loop or cleanup scope.
+ * its choice. For an intervening choice, require the same protection
+ * at the test and throughout every reached arm, including nested choices.
+ * Keep the acquisition when any arm may invalidate it. Never follow an
+ * alternative of the arm that supplied the read. A loop, cleanup scope
+ * or protected region still interrupts the proof.
  */
 export function stableRead(
     code: Verified,

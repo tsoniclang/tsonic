@@ -84,6 +84,7 @@ import {
     type Choice,
     type Entry,
     select,
+    type FieldExtraction,
     type UnionSupply,
     type Selection,
     SelectionIssue,
@@ -326,4 +327,8 @@ export function unionInput(selection: Selection, body: SelectedBody, position: u
 
 export function unionResult(selection: Selection, body: SelectedBody): UnionSupply | null {
     return selection.unions.result(body.number);
+}
+
+export function fieldExtraction(selection: Selection, binding: Binding, position: uint32): FieldExtraction {
+    return selection.fieldExtraction(binding.type, position);
 }

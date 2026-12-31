@@ -5,6 +5,7 @@
  * After all transfer choices, record each read-only receiver and parameter by
  * its declared input row. Preserve body numbers, domains and public signatures.
  */
+import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Id } from "../../../base/identity/id.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Field } from "../../../core/storage/layout.js";
@@ -27,7 +28,13 @@ export type { Demand, Subject, Source } from "../../rows/demand.js";
 export type { DeviceCapture, DeviceEnvironment, DeviceSupplier, SelectedKernels } from "../selection/demand.js";
 
 /** [lld]
- * Owns the set of deliveries reaching a closed union parameter or result.
+ * Owns the set of deliveries reaching every closed read union input, result,
+ * binding, capture and field. Bind a named or synthetic binding to its slot
+ * while publishing its body. Resolve the declared capture order to the same
+ * nodes as the bindings. Resolve fields by their concrete layout identities.
+ * Share one solved answer and lifetime per node across those interfaces.
+ * The identities of whole storage owners supplying a field of any type are
+ * a separate query. They do not classify union conversions.
  * Excludes target layout, address stability, copy cost and dispatch policy.
  *
  * Use the selected host bodies and the existing loan graph. Match a direct
@@ -60,9 +67,9 @@ export class UnionSupply implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] Store one answer per selected read parameter and union result. No writer can address the supporting loan nodes. */
+/** [lld] Index the same solved set by each public identity. Loan graph identities remain private. */
 export class UnionSuppliers {
-    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>) {
+    constructor(program: Program, facts: Facts, bodies: List<SelectedBody>, bindings: owned<PairIndex>) {
         design();
     }
 
@@ -71,8 +78,56 @@ export class UnionSuppliers {
         design();
     }
 
+    /** [lld] Host body and selected binding position, including a temporary used to hold a loan. */
+    binding(body: uint32, position: uint32): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Closure identity and declared position in its environment. */
+    capture(closure: ClosureId, position: uint32): UnionSupply | null {
+        design();
+    }
+
+    /** [lld] Concrete field identity. All three queries return null outside lent unions. */
+    field(id: Id<Field>): UnionSupply | null {
+        design();
+    }
+
     /** [lld] Null if the selected body has no union result. */
     result(body: uint32): UnionSupply | null {
+        design();
+    }
+}
+
+/** [lld] Independent observations for one field of a closed type. Unknown can coexist with known uses. */
+export class FieldExtraction implements ImplicitlyCopyable {
+    readonly taken: boolean;
+    readonly ended: boolean;
+    readonly unknown: boolean;
+
+    constructor(taken: boolean, ended: boolean, unknown: boolean) {
+        design();
+    }
+}
+
+/** [lld]
+ * Index each selected host and device body at publication, after transfer selection.
+ * Keep every enclosing field of a destructive path, indexed by the concrete type
+ * immediately before that step and its layout position. Expand a shared field
+ * through its member positions. A dereference or indexed access starts a new
+ * ownership path. A union arm preserves its enclosing storage.
+ * Include takes, selected transfers, unpacking and the end of an installed field
+ * even if the field is later refilled. Exclude initial installation, cleanup of
+ * incomplete construction and whole owner destruction. Under a constructor
+ * receiver, a nested assembled owner still has its own fields.
+ */
+export class StorageObservations {
+    /** [lld] Retain the proven independent callable positions alongside the two field indexes. */
+    readonly independent: PairIndex;
+    readonly taken: PairIndex;
+    readonly ended: PairIndex;
+
+    constructor(independent: owned<PairIndex>, taken: owned<PairIndex>, ended: owned<PairIndex>) {
         design();
     }
 }
@@ -97,8 +152,14 @@ export class Selection {
         program: Program,
         facts: owned<Facts>,
         bodies: owned<List<SelectedBody>>,
-        independent: owned<PairIndex>,
+        storage: owned<StorageObservations>,
+        unions: owned<UnionSuppliers>,
     ) {
+        design();
+    }
+
+    /** [lld] Add unknown independently if this type crosses the selected program boundary. */
+    fieldExtraction(type: TypeId, position: uint32): FieldExtraction {
         design();
     }
 

@@ -160,10 +160,11 @@ class LoanCheck {
         let type = is<Id<Slot>>(root) ? this.body.slot(root).type : this.program.constant(root).type;
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
             const step = this.body.step(this.body.at(place.steps, i));
+            const next = stepType(step);
             // The referent starts at its own guaranteed alignment. The loan
             // that supplied it has already checked the enclosing projection.
             if (is<TargetStep>(step)) {
-                type = step.type;
+                type = next;
                 continue;
             }
             const parent = planner.plan(type, this.site, reports);
@@ -172,7 +173,7 @@ class LoanCheck {
                     if (reports.stopped() || reports.hasErrors()) {
                         return false;
                     }
-                    type = step.type;
+                    type = next;
                     continue;
                 }
             } else if (parent !== null && parent.marked) {
@@ -184,7 +185,7 @@ class LoanCheck {
                     return false;
                 }
             } else {
-                type = stepType(step);
+                type = next;
                 continue;
             }
             const leaf = planner.plan(place.type, this.site, reports);

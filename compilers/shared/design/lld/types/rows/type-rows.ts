@@ -22,7 +22,7 @@ import { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Library, ThreadCapability } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
-import { type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { Kind } from "../domains/domains.js";
 import { mutableMode, readMode, type ResultBindingId, type ResultMode, valueMode } from "./origins.js";
 import type { RecordNames } from "../domains/steps.js";
@@ -493,7 +493,7 @@ export class TypeRow implements ImplicitlyCopyable {
 
     readonly contract: ValueContract | null;
 
-    constructor(shape: Type, open: boolean, patterned: boolean, contract: ValueContract | null) {
+    constructor(shape: owned<Type>, open: boolean, patterned: boolean, contract: ValueContract | null) {
         design();
     }
 

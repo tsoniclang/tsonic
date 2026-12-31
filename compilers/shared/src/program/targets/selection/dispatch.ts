@@ -316,12 +316,13 @@ function calleeLoad(code: Verified, makers: Fillers, use: Use, marks: Uint32Vect
     if (!is<Id<OperationRow>>(site)) {
         return null;
     }
-    const op = code.body.row(site).operation;
+    const instruction = code.body.row(site);
+    const op = instruction.operation;
     const subject = use.subject;
     if (!is<Id<Place>>(subject) || wholeSlot(code.body, subject) === null || !is<Borrow | Copy | Move>(op)) {
         return null;
     }
-    const slot = resultOf(op);
+    const slot = resultOf(instruction.operation);
     if (slot === null) {
         return null;
     }

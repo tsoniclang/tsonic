@@ -3,7 +3,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import type { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
+import { type ImplicitlyCopyable, is, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
@@ -98,15 +98,16 @@ function unknowns(headers: mut<Headers>, slots: Slots, pattern: TypeId, site: Sp
             }
             continue;
         }
-        const shape = types.at(type).shape;
+        const definition: borrow<TypeRow> = types.at(type);
+        const shape = definition.shape;
         if (is<Application | StaticCalculation | ConstructorType>(shape)) {
             continue;
         }
-        const one = singleChild(shape);
+        const one = singleChild(definition.shape);
         if (one !== null) {
             pending.append(one);
         }
-        const entries = children(shape);
+        const entries = children(definition.shape);
         if (entries !== null) {
             for (let i: uint32 = 0; i < entries.count; i += 1) {
                 pending.append(types.argument(entries, i));

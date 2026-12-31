@@ -6,6 +6,7 @@
  * The working indices die when publication finishes.
  */
 
+import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { BodyNames } from "../selection/suggestions.js";
 import type { Homes } from "./homes.js";
 import { design } from "../../../design.js";
@@ -54,6 +55,8 @@ export class Observations {
     readonly points: PointUses;
     /** [lld] Share the indexed homes and completion owners with departures and cleanup. */
     readonly homes: Homes;
+    /** [lld] Verified place positions for projections moved by transfer selection. */
+    readonly movedPlaces: Uint32Vector;
 
     /** [lld] First expression lacking a proven access after indexing a valid body. Never publish a partial answer. */
     readonly unresolved: ExpressionRef | null;
@@ -199,7 +202,9 @@ export class Observations {
      * For a single direct use in the same evaluation, publish a null
      * save if child order and evaluation count are unchanged and no
      * address, selector, supporting right, guard, end or suspension
-     * needs that home. Account for failure as well as success. A last
+     * needs that home. Use directRights to distinguish support for a
+     * single read loan from a competing right on its temporary. Keep
+     * the support on the operand. Account for failure as well as success. A last
      * use alone does not establish any of these conditions.
      * In left() + right() the left result may stay in its operand
      * position even when right calls a function. Keep the home if

@@ -28,7 +28,7 @@ import {
 } from "../../types/builtins/operations.js";
 import type { PassingMode, TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
-import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
+import { move, type owned, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { BodyId, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../storage/key.js";
@@ -153,9 +153,9 @@ export class Call implements ImplicitlyCopyable {
     readonly target: Target;
     readonly inputs: Run<Taken, BodyPool>;
 
-    constructor(result: SlotId | null, target: Target, inputs: Run<Taken, BodyPool>) {
+    constructor(result: SlotId | null, target: owned<Target>, inputs: Run<Taken, BodyPool>) {
         this.result = result;
-        this.target = target;
+        this.target = move(target);
         this.inputs = inputs;
     }
 }
@@ -176,9 +176,10 @@ export class ElementAccess implements ImplicitlyCopyable {
 }
 
 export function elementUse(target: Target): ElementAccess | null {
-    if (!is<MachineTarget>(target)) {
-        return null;
-    }
+    return is<MachineTarget>(target) ? machineElementUse(target) : null;
+}
+
+export function machineElementUse(target: MachineTarget): ElementAccess | null {
     const op = target.operation;
     if (is<Storage>(op)) {
         const action = op.action;
