@@ -127,15 +127,23 @@ export function main(): void {
         throw new Error("Order");
     }
     let calls: uint32 = 0;
+    let failed = false;
     try {
         m["missing"] = bump(calls);
     } catch {
-        if (calls !== 0) {
-            throw new Error("Early RHS");
-        }
+        failed = true;
     }
-    if (m.len() !== 2 || calls !== 0) {
-        throw new Error("Inserted missing key");
+    if (!failed || calls !== 1 || m.len() !== 2 || m.containsKey("missing")) {
+        throw new Error("Missing key on assignment");
+    }
+    failed = false;
+    try {
+        m["missing"] += bump(calls);
+    } catch {
+        failed = true;
+    }
+    if (!failed || calls !== 1 || m.len() !== 2 || m.containsKey("missing")) {
+        throw new Error("Missing key on compound update");
     }
     let nullable = new Map<boolean, uint32 | null>();
     nullable.set(false, null);
