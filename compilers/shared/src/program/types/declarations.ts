@@ -1,7 +1,7 @@
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Types } from "../../types/formation/formation.js";
-import { kindAbsence, kindNominal, kindUnion, kindVariable } from "../../types/domains/domains.js";
+import { kindAbsence, kindNominal, kindRefined, kindUnion, kindVariable } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.js";
@@ -34,7 +34,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import { CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Arrows } from "../../lowering/expressions/closures.js";
-import { ComputedFunction } from "../../syntax/nodes/declaration.js";
+import { ComputedFunction, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import { BaseSet, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
@@ -154,6 +154,14 @@ export function copyDefinition(bindings: Bindings, headers: Headers, key: Instan
     }
     const types = headers.types();
     const syntax = bindings.syntax();
+    if (types.kind(owner).same(kindRefined)) {
+        const marker = types.calculations.origin(owner);
+        const alias = marker === null ? null : bindings.ownerOf(marker);
+        if (alias !== null && is<TypeAlias>(syntax.production(bindings.definition(alias)))) {
+            const source = definition(bindings, alias);
+            return new Definition(origin, source.module, source.name);
+        }
+    }
     const node = types.kind(owner).same(kindNominal) ? bindings.definition(types.nominalOwner(owner)) : origin.node;
     const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(node).position));
     return new Definition(origin, module, "");
@@ -330,6 +338,7 @@ function opaquePositions(
                 opaque.replace(0, 1);
             }
         } else {
+            // A constructor returns the container. Only a delivery of the element requires a source.
             result = owner.type;
         }
     }
@@ -338,7 +347,8 @@ function opaquePositions(
             opaque.replace(i, 1);
         }
     }
-    if (transport(headers, result, signature, receiver)) {
+    const constructs = key.owner !== null && !contract.receiver;
+    if (transport(headers, result, constructs ? null : signature, receiver)) {
         opaque.replace(count, 1);
     }
     return move(opaque);

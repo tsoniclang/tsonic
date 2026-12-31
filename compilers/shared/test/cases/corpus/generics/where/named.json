@@ -455,6 +455,283 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "The base must match exactly and a named value cannot be zero-filled or lent as its mutable base.",
+      "cases": [
+        {
+          "name": "mut-base",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "m",
+              "start": 254,
+              "end": 255,
+              "expected": "UInt8",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "n: mut<uint8>",
+                  "start": 168,
+                  "end": 181
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no-zero",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "new Month[2]()",
+              "start": 196,
+              "end": 210,
+              "expected": 2,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "wrong-payload",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "n",
+              "start": 213,
+              "end": 214,
+              "expected": "UInt8",
+              "actual": "Int32",
+              "related": [
+                {
+                  "at": "Month",
+                  "start": 207,
+                  "end": 212
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A native return, write or callback cannot supply a named value, even through a type parameter.",
+      "cases": [
+        {
+          "name": "native-callback",
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "isMonth",
+              "start": 58,
+              "end": 65
+            }
+          ]
+        },
+        {
+          "name": "native-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "isMonth",
+              "start": 58,
+              "end": 65
+            }
+          ]
+        },
+        {
+          "name": "native-generic",
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "declare function supply<T>(): T;",
+              "start": 292,
+              "end": 324,
+              "related": [
+                {
+                  "at": "isMonth",
+                  "start": 58,
+                  "end": 65
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "native-return",
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL02",
+              "at": "declare function supplied(): Month;",
+              "start": 292,
+              "end": 327,
+              "related": [
+                {
+                  "at": "isMonth",
+                  "start": 58,
+                  "end": 65
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Dynamic construction preserves argument order and failure text. A copy does not repeat the check.",
+      "cases": [
+        {
+          "name": "between-runtime",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                13
+              ],
+              "gives": "valid(1, 13, 12) returned false"
+            }
+          ]
+        },
+        {
+          "name": "construct-and-copy",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                7
+              ],
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "runtime-throw",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": "positive only"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Scalar representations keep the named type in fixed arrays, borrows, display and union selection.",
+      "cases": [
+        {
+          "name": "borrowed-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "abab"
+            }
+          ]
+        },
+        {
+          "name": "char-display",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "é"
+            }
+          ]
+        },
+        {
+          "name": "floating-point",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4.5
+            }
+          ]
+        },
+        {
+          "name": "inside-array",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "numeric-union",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 123
+            }
+          ]
+        },
+        {
+          "name": "char-dynamic",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                233
+              ],
+              "gives": "é é"
+            },
+            {
+              "call": "run",
+              "with": [
+                128512
+              ],
+              "gives": "😀 😀"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

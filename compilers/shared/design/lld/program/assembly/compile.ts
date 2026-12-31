@@ -4,6 +4,8 @@
  * Excludes: Admission
  * Publish the name of every declaration printed by a closed type, including
  * the callee of a static calculation even when evaluation erased the call.
+ * A closed refinement names its selected predicate even if every call
+ * made while checking the alias was open.
  * Publish source origins only for files represented by program sites.
  * Comparison files and type-only language modules can name declarations
  * without making their source positions part of the emitted program.

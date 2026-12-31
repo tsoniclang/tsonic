@@ -15,7 +15,7 @@ import { Id } from "../../base/identity/id.js";
 import { type Taken } from "../../core/storage/place.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { kindRefined, kindNever, kindVoid, kindSlice } from "../../types/domains/domains.js";
+import { kindNever, kindVoid, kindSlice } from "../../types/domains/domains.js";
 import {
     mutablePassing,
     ownedPassing,
@@ -230,10 +230,7 @@ class Expressions {
             }
         }
         const copied = is<Transfer>(op) && !op.moving ? op.operand : null;
-        const input =
-            is<ScalarView>(op) && op.required === null && frame.targets.kind(row.type).same(kindRefined)
-                ? op.operand
-                : copied;
+        const input = is<ScalarView>(op) && op.requiresCheck(frame.targets.kind(row.type)) ? op.operand : copied;
         if (input !== null) {
             const target = frame.targets.copy(row.type, is<ScalarView>(op));
             if (target !== null) {

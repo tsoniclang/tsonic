@@ -130,6 +130,11 @@ export class Reports {
         design();
     }
 
+    /** [lld] Attach the use chain to the first finding of this calculation. */
+    attachApplications(this: mut<Reports>, first: uint32, calls: owned<List<Application>>): void {
+        design();
+    }
+
     attachRequests(this: mut<Reports>, first: uint32, sites: owned<List<Span>>): boolean {
         design();
     }

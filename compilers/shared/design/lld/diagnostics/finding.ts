@@ -5,6 +5,7 @@
 
 import { design } from "../design.js";
 import { type mut, type owned, type uint32 } from "../platform/core.js";
+import type { Application } from "./made.js";
 import { type List } from "../platform/list.js";
 import type { EvaluationFault, Production } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
@@ -38,6 +39,8 @@ export class Finding {
     readonly span: Span;
     site: Span;
     readonly detail: Detail;
+    /** [lld] Ordered applications at the use of the failed check, separate from related declaration sites. */
+    applications: List<Application> | null;
 
     private constructor(span: Span, detail: Detail, evidence: owned<Related>) {
         design();
