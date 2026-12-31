@@ -19,7 +19,7 @@ import { plainInvoke, counted } from "../adapters/view.js";
 import { enterCleanup, onFailure, complete, follow } from "../cleanup/entries.js";
 import { passThrough } from "../cleanup/route.js";
 import { writeUse, required } from "../expressions/expression.js";
-import { save, settle } from "../expressions/places.js";
+import { save, settle, wholeLocal, wholePlace } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import {
     method1,
@@ -103,8 +103,7 @@ export function nextItem(
         const leave = exhaustion(reading, frame, loop, null);
         test = limitTest(frame, start, index, size, leave);
         const value = frame.link.tree.addExpression(new Subscript(iterator, index));
-        const element = elementValue(reading, frame, loop.item, value);
-        deliver(reading, frame, loop, element);
+        bindElement(reading, frame, loop, value, false);
         const one = integer(frame.link.tree, 1);
         const next = binary(frame.link.tree, operatorAdd, index, one);
         frame.statement(new Assign(index, next));
@@ -170,6 +169,28 @@ export function eachItem(
     frame.begin();
     complete(reading, frame, loop.request);
     const item = reference(frame.link.tree, name);
+    bindElement(reading, frame, loop, item, direct);
+    return name;
+}
+
+function bindElement(
+    reading: Reading,
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    item: ExpressionId,
+    direct: boolean,
+): void {
+    const type = reading.body.binding(loop.item).type;
+    if (direct && wholePlace(reading, frame, loop.item, type, item)) {
+        frame.useView(loop.item, false);
+        frame.bind(loop.item, item);
+        complete(reading, frame, loop.deliver.point);
+        return;
+    }
+    if (!direct && wholeLocal(reading, frame, loop.item, type, item)) {
+        complete(reading, frame, loop.deliver.point);
+        return;
+    }
     const element = elementValue(reading, frame, loop.item, item);
     if (direct) {
         frame.bind(loop.item, element);
@@ -177,7 +198,6 @@ export function eachItem(
     } else {
         deliver(reading, frame, loop, element);
     }
-    return name;
 }
 
 export function deliver(

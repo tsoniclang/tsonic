@@ -1,3 +1,4 @@
+/** [lld] An element of a collection is a place. For a read of a complete union, bind that place with the same carrier as a local read. A native loop variable is itself that reference. An indexed loop binds the reference before advancing. Use the loan of an arm only where the shared supply or storage requires a view. */
 /** [lld] For a scalar traversal characterat reads a StringSpan, using the same bytes for the length check and the scalar read. The source is lent through the last iteration. Advance by the decoded width before the next iteration. */
 /** [lld]
  * Owns: Native phases of a traversal, including the close edge.

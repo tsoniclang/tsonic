@@ -1,3 +1,4 @@
+/** [lld] An immediate read of text may use its bytes unchanged. A widened read that borrows a String arm needs the address of String storage. Materialize the selected backing from a span or static bytes once before lending the arm. Escaping reads already have their original place. */
 /** [lld] Make an owned String from a text span where the program takes ownership. Copy a native String with its own copy method. */
 /** [lld] Reuse an unchanged place directly if it already supplies the whole union. If a whole union is required and the place supplies a copied arm, construct the owner from that selected copy. Do not construct a read view first. */
 /** [lld] A generated loan of a plain local or receiver uses that native place directly. The selected binding still records its representation and its lifetime. Preserve every source declaration. Select projections, subscripts and calls once with a reference because their address may depend on earlier evaluation. */
@@ -155,6 +156,17 @@ export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean
 }
 
 /** [lld] Lend an owner once at a read boundary. Preserve an existing read view. Declarations, stores, returns, conversions and direct call inputs all use this rule before typedInput. */
+/** [lld] Test whether the selected union read keeps its original storage throughout the local or iteration binding. */
+export function wholePlace(
+    reading: Reading,
+    frame: Frame,
+    id: BindingRef,
+    source: TypeId,
+    value: ExpressionId,
+): boolean {
+    design();
+}
+
 export function wholeLocal(
     reading: Reading,
     frame: mut<Frame>,

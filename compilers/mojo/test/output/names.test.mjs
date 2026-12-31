@@ -300,6 +300,12 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
         }
         function matches(word: string): boolean { return word === "LParen"; }
         function relay(word: string): boolean { return matches(word); }
+        function maybe(word: string | null): boolean { return word !== null && matches(word); }
+        function alternative(value: string | Message): boolean {
+            if (is<Message>(value)) return matches(value.text);
+            return matches(value);
+        }
+        function widen(word: string): boolean { return maybe(word) && alternative(word); }
         function retain(word: string): string { return word; }
         function link(word: string): borrow<string, word> { return word; }
         function echo<T>(value: T): borrow<T, value> { return value; }
@@ -307,6 +313,7 @@ test("read text takes static bytes or lends a field and keeps a String at an esc
             const message = new Message("LParen");
             const local = "LParen";
             if (!relay("LParen") || !relay(local) || !relay(message.text)) throw new Error("read");
+            if (!widen(message.text) || widen("RParen") || !alternative(message)) throw new Error("widen");
             if (link(local) !== local || echo<string>(local) !== local) throw new Error("place");
             if (retain(message.text) !== "LParen" || matches("RParen")) throw new Error("owner");
         }

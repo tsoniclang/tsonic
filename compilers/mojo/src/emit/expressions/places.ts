@@ -168,7 +168,11 @@ export function originalRead(
         return value;
     }
     let place = value;
-    if (reading.program.types.kind(type).same(kindUnion) && !readCarrier(reading, frame, use)) {
+    const native = frame.link.tree.form(value);
+    if ((native.staticText || native.textSpan) && reading.program.types.storageKind(type).same(kindString)) {
+        const text = copiedRead(reading, frame, type, value, false);
+        place = frame.temporary(text, false);
+    } else if (reading.program.types.kind(type).same(kindUnion) && !readCarrier(reading, frame, use)) {
         place = lentValue(frame.link, type, loanForm(reading.program, type, false), value);
     }
     return typedInput(frame, type, target, false, place);
@@ -891,9 +895,9 @@ function deliveredLoan(reading: Reading, frame: Frame, use: Use, view: boolean):
 }
 
 // Bind the original place for a read alias. Its owner and cleanup remain where shared placed them.
-export function wholeLocal(
+export function wholePlace(
     reading: Reading,
-    frame: mut<Frame>,
+    frame: Frame,
     id: BindingRef,
     source: TypeId,
     value: ExpressionId,
@@ -910,6 +914,19 @@ export function wholeLocal(
         frame.packed(value) !== null ||
         !staysPlace(reading, frame, id, value)
     ) {
+        return false;
+    }
+    return true;
+}
+
+export function wholeLocal(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    source: TypeId,
+    value: ExpressionId,
+): boolean {
+    if (!wholePlace(reading, frame, id, source, value)) {
         return false;
     }
     frame.useView(id, false);
