@@ -81,6 +81,36 @@ export function main(): void {
 }
 ```
 
+### Values that a .NET method takes
+
+The metadata of .NET does not say whether a method keeps a value or only
+looks at it. For a parameter whose type is a type parameter, such as
+`item` in `HashSet<T>.Contains(T item)`, the method therefore takes the
+value over. Numbers, texts, records of them and classes with `Copy` are
+copied and stay usable. A value of another class is gone after the call.
+
+```ts sketch
+import { HashSet } from "System.Collections.Generic";
+
+class User {
+    name: string;
+    constructor(name: string) { this.name = name; }
+}
+
+export function known(names: HashSet<string>, name: string): boolean {
+    return names.Contains(name) && name.length > 0;
+}
+
+export function has(users: HashSet<User>, user: owned<User>): boolean {
+    // `user` is handed over here and cannot be used afterwards.
+    return users.Contains(move(user));
+}
+```
+
+Use a key such as the name of the user, or write the operation in a
+[native file](native-files.md) whose input is only read. Parameters with
+`in` or `ref` are lent and stay usable.
+
 For your own assembly keep its metadata and references current.
 If the reader cannot describe a member, expose a smaller operation in
 a native file. An SDK build also checks the local implementation.
