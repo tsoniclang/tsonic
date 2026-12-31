@@ -493,6 +493,8 @@ A single closed application of `Stack` is `Stack`. With both integer and text st
 
 Name a source file beside an equally named directory with the role `Module` after its stem. For `ast.ts` and `ast/node.ts` write `astModule.mojo` and `ast/node.mojo`. Reserve the paths of actual files and packages before assigning a generated name. If the author already used `astModule`, try `astFile` before a number. Exports, imports, entry and re-exports all use the same selected path.
 
+Use the importing module's selected local spelling from the shared program. Keep the public spelling on the export. Allocate explicit local renames before ordinary imports. A renamed re-export by itself gives an ordinary local spelling. Apply target style once in the role of the imported declaration.
+
 Group bindings from the same module in first-use order, retaining each binding's public spelling and local alias. A long group may span several lines. Resolve a colliding import in the importing file. Add the nearest module component, then successive enclosing package components if needed. The declaration and unrelated files keep their own name. Include hidden prelude names only when referenced. For example, a module with a local `Entry` importing two functions and a second `Entry` from the parser can write
 
 ```mojo

@@ -140,7 +140,7 @@ export class Link {
         design();
     }
 
-    /** [lld] Resolve the local name against Program.importName in the importing module. Keep one binding per native definition. Runtime helpers have no declaration. */
+    /** [lld] Use the text of Program.importName in the importing module and reserve explicit renames before ordinary imports. The source of a re-export and any local rename are independent. Keep one binding per native definition. Runtime helpers have no declaration. */
     namedLibrary(this: mut<Link>, module: string, name: string, declaration: Origin | TypeId | null): Id<Binding> {
         design();
     }

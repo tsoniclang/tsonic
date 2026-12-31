@@ -81,3 +81,13 @@ export function arrayOperand(
 ): ExpressionId {
     design();
 }
+
+/** [lld] Install the prepared leading group in order on the settled receiver. The caller completes the one group event after all fields. */
+export function installLeading(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Construct<Use>,
+    items: IdList<Expression>,
+): void {
+    design();
+}

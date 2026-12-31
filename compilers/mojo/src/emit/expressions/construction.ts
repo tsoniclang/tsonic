@@ -4,7 +4,7 @@ import { Take } from "../../tree/expression.js";
 import { IdList } from "@base/identity/list";
 import { type AppendRange, type Construct, type FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { BindingRef } from "@core/bodies/structure";
-import { is } from "@platform/core";
+import { Error, is } from "@platform/core";
 import type { uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
 import { MoveValue } from "@program/targets/control/events";
@@ -178,4 +178,19 @@ export function arrayOperand(
     frame.statement(new Variable(name, form, item));
     const place = reference(frame.link.tree, name);
     return movedOut(frame.link, element, place);
+}
+
+export function installLeading(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Construct<Use>,
+    items: IdList<Expression>,
+): void {
+    for (let i: uint32 = 0; i < items.count(); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part)) {
+            throw new Error("A leading list element must be an initializer");
+        }
+        installField(reading, frame, node.receiver, part, items.at(i));
+    }
 }

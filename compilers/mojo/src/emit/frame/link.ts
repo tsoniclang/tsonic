@@ -208,8 +208,14 @@ export class Link {
             this.module === null || declaration === null ? null : this.program.importName(this.module, declaration);
         const spelling = this.names.spelling;
         const wanted =
-            local === null ? null : is<Id<TypeRow>>(declaration) ? spelling.type(local) : spelling.value(local);
-        const binding = this.tree.bindings.add(wanted === null ? new Binding(name) : definition(wanted));
+            local === null
+                ? name
+                : is<Id<TypeRow>>(declaration)
+                  ? spelling.type(local.text)
+                  : spelling.value(local.text);
+        const binding = this.tree.bindings.add(
+            local !== null && local.renamed ? definition(wanted) : new Binding(wanted),
+        );
         if (module === identityModule) {
             this.tree.usesIdentity = true;
         }

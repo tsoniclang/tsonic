@@ -45,6 +45,7 @@ import { handoff as startTask, retained } from "../adapters/roots.js";
 import { complete } from "../cleanup/entries.js";
 import { callInput, prepareCall, handoff, formalInput, directCaptures, separateElements, deviceText } from "./calls.js";
 import {
+    installLeading,
     listOperand,
     arrayOperand,
     installField,
@@ -1018,13 +1019,7 @@ function listStart(reading: Reading, frame: mut<Frame>, node: Construct<Use>, ty
     }
     const fresh = filled(frame, type, reading.body.binding(node.receiver).declared);
     settle(reading, frame, node.receiver, fresh);
-    for (let i: uint32 = 0; i < items.count(); i += 1) {
-        const part = rowAt(node.parts, i);
-        if (!is<Initializer<Use>>(part)) {
-            throw new Error("A leading list element must be an initializer");
-        }
-        installField(reading, frame, node.receiver, part, items.at(i));
-    }
+    installLeading(reading, frame, node, items);
     if (install !== null) {
         complete(reading, frame, install);
     }

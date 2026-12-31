@@ -82,3 +82,30 @@ export function lastHTTP(firstPort: int32, secondPort: int32): server_info {
         assert.equal(runOutput(files, "style-" + target), "");
     });
 }
+
+test("one explicit local rename wins over an earlier import through a re-export", () => {
+    const modules = [
+        [
+            "entry",
+            `import { measure } from "./publicApi";
+import { amount as total } from "./numbers";
+export function main(): void {
+    if (measure() + total() !== 12) throw new Error("aliases");
+}`,
+        ],
+        ["publicApi", 'export { amount as measure } from "./numbers";'],
+        ["numbers", "export function amount(): int32 { return 6; }"],
+    ].map(([module, text]) => ({
+        instance: "app",
+        module,
+        logical: module + ".ts",
+        path: "src/" + module + ".ts",
+        text,
+    }));
+    const { files } = projectsOf({ modules }).projects[0];
+    const code = files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.equal(code.match(/\bamount as total\b/g)?.length, 1);
+    assert.equal(code.match(/\btotal\(\)/g)?.length, 2);
+    assert.doesNotMatch(code, /\bmeasure\b/);
+    assert.equal(runOutput(files, "local-rename"), "");
+});
