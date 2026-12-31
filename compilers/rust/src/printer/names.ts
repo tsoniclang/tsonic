@@ -116,6 +116,7 @@ export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaratio
     if (local === null || !local.authored || tree.receiver(id) || tree.bindings.at(id).capture !== null) {
         return;
     }
+    out.parts.mark();
     let site = new Authored(out.lineNumber, local.word, declaration, write);
     appendRow(out.authored, move(site));
 }

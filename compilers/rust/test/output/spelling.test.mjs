@@ -889,3 +889,40 @@ test("a tested enum lends a single pattern binding in the selected arm", () => {
     assert.doesNotMatch(code, /unreachable!\(\)/);
     runClient(project, "fn main() { assert_eq!(library::run(),42); }");
 });
+
+test("long parameter and argument groups break at resolved names", () => {
+    const names = [
+        "firstSample",
+        "secondSample",
+        "thirdSample",
+        "fourthSample",
+        "fifthSample",
+        "sixthSample",
+        "seventhSample",
+        "eighthSample",
+        "ninthSample",
+    ];
+    const inputs = names.map(n => n + " : int32").join(", ");
+    const { project, diagnostic } = emit(
+        "function choose(" +
+            inputs +
+            "): int32 { return firstSample + ninthSample; }\n" +
+            "export function run(" +
+            inputs +
+            "): int32 { const result = choose(" +
+            names.join(", ") +
+            "); const answer = result + 1; return answer; }",
+    );
+    assert.equal(diagnostic, null);
+    const file = project.files.find(f => f.path === "app/main.rs");
+    const text = file.text;
+    const answer = file.authored.find(site => site.word === "answer" && site.declaration);
+    assert.match(text.split("\n")[answer.line - 1], /let answer = /);
+    assert.match(text, /fn run\(\n    first_sample: i32,\n/);
+    assert.match(text, /\n    let result = choose\(\n        first_sample,\n/);
+    assert.deepEqual(
+        text.split("\n").filter(s => s.length > 120),
+        [],
+    );
+    runClient(project, "fn main() { assert_eq!(library::run(19,2,3,4,5,6,7,8,23),43); }");
+});

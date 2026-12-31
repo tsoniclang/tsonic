@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Names of bindings, lifetimes, global values and variant patterns.
  * Use the same variant delimiters for a binding, a wildcard and a computed payload.
+ * Mark each source occurrence before the printer resolves optional line breaks.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

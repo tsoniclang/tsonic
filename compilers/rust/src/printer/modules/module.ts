@@ -95,12 +95,11 @@ export class Draft {
 
     finish(this: owned<Draft>, tail: Parts | null, scopes: ImportNames): RustFile {
         const output = this.body.render(this.prefix, this.header, tail, scopes);
-        if (output.lines !== 0) {
-            for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
-                const row = rowAt(this.authored, i);
-                const shifted = new Authored(row.line + output.lines, row.word, row.declaration, row.write);
-                replaceRow(this.authored, i, move(shifted));
-            }
+        for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
+            const row = rowAt(this.authored, i);
+            const line = row.line + output.lines + rowAt(output.offsets, i);
+            const shifted = new Authored(line, row.word, row.declaration, row.write);
+            replaceRow(this.authored, i, move(shifted));
         }
         const emptyVariants = createList<RustVariant>();
         const variants = move(this.variants);

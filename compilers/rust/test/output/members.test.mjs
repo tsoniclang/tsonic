@@ -105,7 +105,7 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /fn pass<T>\(value: T\) -> T/);
     assert.match(code, /fn relay<T>\(value: T\) -> T/);
-    assert.match(code, /fn second<T, U>\([^:]+: T, y: U\) -> U/);
+    assert.match(code, /fn second<T, U>\(\s*#\[allow\(unused_variables\)\]\s*x: T,\s*y: U,\s*\) -> U/);
     assert.match(code, /pass::<T>\(value\)/);
     assert.match(code, /relay::<bool>/);
     assert.match(code, /relay::<i32>/);
@@ -125,7 +125,7 @@ test("generic reads split value and address conventions and keep the same split 
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(body.match(/pub fn score\w*<T>\(/g)?.length, 1);
     assert.equal(body.match(/pub fn call\w*<T>\(/g)?.length, 1);
-    assert.match(body, /fn score_string\((?:#\[allow\(unused_variables\)\]\s*)?x: &Text,/);
+    assert.match(body, /fn score_string\(\s*#\[allow\(unused_variables\)\]\s*x: &Text,\s*n: i32,\s*\) -> i32/);
     assert.match(body, /fn call_string\(x: &Text,/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

@@ -151,6 +151,7 @@ export class Writer {
 
     line(this: mut<Writer>): void {
         this.newline();
+        this.parts.continuation();
         for (let level: uint32 = 0; level < this.depth; level += 1) {
             this.text("    ");
         }

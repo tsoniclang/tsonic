@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The growing text with its indentation.
+ * Preserve the continuation indentation of expanded groups across explicit lines.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

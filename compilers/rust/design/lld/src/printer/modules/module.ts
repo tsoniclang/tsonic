@@ -4,6 +4,7 @@ import type { Module, StaticValue } from "../../tree/item.js";
  * One inline module per directory. Reference each physical file from its
  * enclosing directory, with crate visibility across sibling directories.
  * Collect the complete set of crate declarations before writing its directory tree once.
+ * Shift each authored position by the import lines and the preceding breaks in this module.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

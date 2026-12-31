@@ -1,5 +1,5 @@
 import { argumentsOf } from "./types.js";
-import { conditional } from "./condition.js";
+import { conditional, remap } from "./condition.js";
 import {
     Absurd,
     Chosen,
@@ -78,7 +78,7 @@ import { concat, decimal } from "../platform/format.js";
 import { absentSubject, ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, globalName, pattern, openVariant, closeVariant, payloadVariant, routinePath } from "./names.js";
+import { binding, globalName, payloadVariant, routinePath } from "./names.js";
 import { byteStep, character, textValue, template } from "./words.js";
 import { numberText, inferredInteger } from "./numbers.js";
 import type { Writer } from "./writer.js";
@@ -163,7 +163,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Indirect>(row)) {
         indirect(out, tree, row, propagate);
     } else if (is<Remap>(row)) {
-        remap(out, tree, row);
+        remap(out, tree, row, printExpression);
     } else if (is<Extract>(row) || is<Matches>(row)) {
         new ArmPrinter(expression).selection(out, tree, id, row);
     } else if (is<Optional | Payload>(row)) {
@@ -388,11 +388,15 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
             return out.text("()");
         }
         out.text(row.fixed ? "[" : "vec![");
+        const group = row.elements.count === 0 ? null : out.parts.begin(out.depth, "");
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
             if (i !== 0) {
-                out.text(", ");
+                out.parts.separator();
             }
             expression(out, tree, tree.expressions.item(row.elements, i));
+        }
+        if (group !== null) {
+            out.parts.end(group, "", ",");
         }
         out.text("]");
     }
@@ -597,9 +601,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     }
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;
+    const group = first === inputs.count ? null : out.parts.begin(out.depth, "");
     for (let i: uint32 = first; i < inputs.count; i += 1) {
         if (i !== first) {
-            out.text(", ");
+            out.parts.separator();
         }
         if (groups !== null && groups.at(i) !== 0) {
             groupedElement(out, tree, inputs, groups, i);
@@ -609,7 +614,10 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         }
     }
     const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;
-    out.text(tuple ? ",)" : ")");
+    if (group !== null) {
+        out.parts.end(group, tuple ? "," : "", ",");
+    }
+    out.text(")");
     if (groups !== null) {
         out.text(" }");
     }
@@ -619,51 +627,6 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     } else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) {
         out.text("?");
     }
-}
-function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
-    const input = tree.expressionAt(row.value);
-    if (row.reference && is<Load>(input) && input.safe) {
-        out.text("match ");
-        expression(out, tree, input.pointer);
-    } else {
-        out.text(row.reference ? "match &" : "match ");
-        expression(out, tree, row.value);
-    }
-    out.text(" { ");
-    for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
-        const mapping = tree.mappings.at(tree.mappings.item(row.mappings, i));
-        pattern(out, mapping.source, true);
-        out.text(" => ");
-        if (mapping.target.path === "") {
-            out.text("None");
-        } else if (mapping.source.path === "") {
-            out.path(mapping.target.path);
-        } else {
-            openVariant(out, mapping.target);
-            const action = mapping.action;
-            if (action === "clone" || action === "read") {
-                out.text("(*payload).clone()");
-            } else if (action === "rebox") {
-                out.path("tsonic_runtime::Block::new");
-                out.text("((*payload).clone())");
-            } else if (action === "object" || action === "block") {
-                out.text("&**payload");
-            } else if (action === "same" || action === "address") {
-                out.text("payload");
-            } else if (action === "scalar") {
-                out.text("*payload");
-            } else {
-                out.path(action);
-                out.text("::Object(&**payload)");
-            }
-            closeVariant(out, mapping.target);
-        }
-        out.text(", ");
-    }
-    if (row.partial) {
-        out.text('_ => unreachable!("excluded union arm"), ');
-    }
-    out.text("}");
 }
 // The environment moves exactly once, into the invocation or into its checked end.
 function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {

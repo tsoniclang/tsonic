@@ -168,9 +168,10 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {
     out.text(row.item.name);
     out.text(routineLifetimes(tree, row));
     out.text("(");
+    const group = row.inputs.count === 0 ? null : out.parts.begin(out.depth, "");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) {
-            out.text(", ");
+            out.parts.separator();
         }
         const input = tree.parameters.at(tree.parameters.item(row.inputs, i));
         if (tree.receiver(input.name)) {
@@ -196,6 +197,9 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): string | null {
     const prefix = row.prefix;
     const unit =
         row.result.name === "()" && !row.effects.fails && !row.effects.waits && !row.effects.yields && prefix === null;
+    if (group !== null) {
+        out.parts.end(group, "", ",");
+    }
     out.text(unit ? ")" : ") -> ");
     if (prefix !== null || row.ready) {
         out.text("impl ");

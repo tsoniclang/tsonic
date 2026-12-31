@@ -1,7 +1,9 @@
+import { type Remap, Load } from "../tree/expression.js";
+import { pattern, openVariant, closeVariant } from "./names.js";
 import type { Block } from "../tree/block.js";
 import { Branch, Group } from "../tree/statement.js";
 import { Literal } from "../tree/literal.js";
-import { is } from "@platform/core";
+import { is, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { mut } from "@platform/core";
 import type { Expression, IfValue } from "../tree/expression.js";
@@ -69,4 +71,57 @@ export function alternative(tree: Tree, body: Block): Branch | null {
         return null;
     }
     return row;
+}
+
+export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): void {
+    const input = tree.expressionAt(row.value);
+    if (row.reference && is<Load>(input) && input.safe) {
+        out.text("match ");
+        render(out, tree, input.pointer, true);
+    } else {
+        out.text(row.reference ? "match &" : "match ");
+        render(out, tree, row.value, true);
+    }
+    out.text(" {");
+    const group = out.parts.begin(out.depth, " ");
+    for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
+        if (i !== 0) {
+            out.parts.separator();
+        }
+        const mapping = tree.mappings.at(tree.mappings.item(row.mappings, i));
+        pattern(out, mapping.source, true);
+        out.text(" => ");
+        if (mapping.target.path === "") {
+            out.text("None");
+        } else if (mapping.source.path === "") {
+            out.path(mapping.target.path);
+        } else {
+            openVariant(out, mapping.target);
+            const action = mapping.action;
+            if (action === "clone" || action === "read") {
+                out.text("(*payload).clone()");
+            } else if (action === "rebox") {
+                out.path("tsonic_runtime::Block::new");
+                out.text("((*payload).clone())");
+            } else if (action === "object" || action === "block") {
+                out.text("&**payload");
+            } else if (action === "same" || action === "address") {
+                out.text("payload");
+            } else if (action === "scalar") {
+                out.text("*payload");
+            } else {
+                out.path(action);
+                out.text("::Object(&**payload)");
+            }
+            closeVariant(out, mapping.target);
+        }
+    }
+    if (row.partial) {
+        if (row.mappings.count !== 0) {
+            out.parts.separator();
+        }
+        out.text('_ => unreachable!("excluded union arm")');
+    }
+    out.parts.end(group, ", ", ",");
+    out.text("}");
 }

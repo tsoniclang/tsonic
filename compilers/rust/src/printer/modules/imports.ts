@@ -1,6 +1,6 @@
 import { TextIndex } from "@base/text/text-index";
-import { type borrow, type mut, type uint32, Error } from "@platform/core";
-import { type List, appendRow, createList, editRow, rowAt, rowCount } from "@platform/list";
+import { type borrow, type mut, type owned, move, type uint32, Error } from "@platform/core";
+import { type List, appendRow, createList, editRow, popRow, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { type TextPieces, appendText, createText, finishText } from "@platform/unicode";
 import { concat } from "../../platform/format.js";
@@ -11,14 +11,37 @@ export interface ImportNames {
     distinguish(path: string, parent: string, name: string): string;
 }
 
+// A layout boundary records the spelling on either side of a line break.
+const openGroup: uint32 = 0;
+const betweenItems: uint32 = 1;
+const closeGroup: uint32 = 2;
+const sourcePosition: uint32 = 3;
+const continuationIndent: uint32 = 4;
+
+class Boundary {
+    readonly edge: uint32;
+    readonly depth: uint32;
+    readonly broken: string;
+
+    constructor(edge: uint32, depth: uint32, broken: string) {
+        this.edge = edge;
+        this.depth = depth;
+        this.broken = broken;
+    }
+}
+
 // A path refers to the item, including its module. An associated member
 // stays after its owner. A reserved slot for a parameter is plain text.
 class Part {
+    last: uint32;
+    boundary: Boundary | null;
     readonly before: string;
     value: string;
     readonly path: boolean;
 
     constructor(before: string, value: string, path: boolean) {
+        this.last = 0;
+        this.boundary = null;
         this.before = before;
         this.value = value;
         this.path = path;
@@ -300,13 +323,104 @@ class Imports {
     }
 }
 
+// A group is measured in resolved pieces, without looking at an assembled Rust file.
+// Stop at the first forced break or the next separator after the group closes.
+function fits(
+    entries: List<Part>,
+    values: List<string>,
+    tail: string,
+    position: uint32,
+    column: uint32,
+): boolean {
+    const last = rowAt(entries, position).last;
+    let width = column + unitLength(rowAt(values, position));
+    for (let i = position + 1; i <= rowCount(entries); i += 1) {
+        if (width > 120) {
+            return false;
+        }
+        const text = i === rowCount(entries) ? tail : rowAt(entries, i).before;
+        const newline = findUnits(text, "\n", 0);
+        if (newline !== null) {
+            return i > last && width + newline <= 120;
+        }
+        width += unitLength(text);
+        if (i === rowCount(entries)) break;
+        const edge: borrow<Boundary | null> = rowAt(entries, i).boundary;
+        if (i > last && edge !== null && (edge.edge === betweenItems || edge.edge === closeGroup)) {
+            return width + 1 <= 120;
+        }
+        width += unitLength(rowAt(values, i));
+    }
+    return width <= 120;
+}
+
+class Lines {
+    column: uint32;
+    inserted: uint32;
+    extra: uint32;
+    levels: List<boolean>;
+    constructor() {
+        this.column = 0;
+        this.inserted = 0;
+        this.extra = 0;
+        this.levels = createList<boolean>();
+    }
+
+    write(this: mut<Lines>, out: mut<TextPieces>, value: string): void {
+        appendText(out, value);
+        let first: uint32 = 0;
+        while (true) {
+            const newline = findUnits(value, "\n", first);
+            if (newline === null) break;
+            first = newline + 1;
+            this.column = 0;
+        }
+        this.column += unitLength(value) - first;
+    }
+
+    indent(this: mut<Lines>, out: mut<TextPieces>, depth: uint32): void {
+        for (let i: uint32 = 0; i < depth + this.extra; i += 1) {
+            appendText(out, "    ");
+            this.column += 4;
+        }
+    }
+
+    split(this: mut<Lines>, out: mut<TextPieces>, edge: Boundary, flat: string, expand: boolean): void {
+        const kind = edge.edge;
+        if (kind === continuationIndent) {
+            this.indent(out, 0);
+            return;
+        }
+        if (kind === openGroup) {
+            appendRow(this.levels, expand);
+            if (expand) {
+                this.extra += 1;
+            }
+        }
+        const broken = kind === closeGroup ? popRow(this.levels) : rowAt(this.levels, rowCount(this.levels) - 1);
+        if (!broken) {
+            return this.write(out, flat);
+        }
+        if (kind === closeGroup) {
+            this.extra -= 1;
+        }
+        appendText(out, edge.broken);
+        appendText(out, "\n");
+        this.inserted += 1;
+        this.column = 0;
+        this.indent(out, edge.depth);
+    }
+}
+
 export class Parts {
+    private nesting: List<uint32>;
     private textRun: TextPieces;
     private entries: List<Part>;
     private bindings: List<string>;
     private shadows: List<string>;
 
     constructor() {
+        this.nesting = createList<uint32>();
         this.textRun = createText();
         this.entries = createList<Part>();
         this.bindings = createList<string>();
@@ -321,6 +435,36 @@ export class Parts {
         const before = finishText(this.textRun);
         appendRow(this.entries, new Part(before, value, path));
         this.textRun = createText();
+    }
+
+    private point(this: mut<Parts>, kind: uint32, depth: uint32, flat: string, broken: string): void {
+        const at = rowCount(this.entries);
+        this.record(flat, false);
+        editRow(this.entries, at).boundary = new Boundary(kind, depth, broken);
+    }
+    begin(this: mut<Parts>, depth: uint32, flat: string): uint32 {
+        const first = rowCount(this.entries);
+        this.point(openGroup, depth, flat, "");
+        appendRow(this.nesting, depth);
+        return first;
+    }
+    separator(this: mut<Parts>): void {
+        const depth: uint32 = rowAt(this.nesting, rowCount(this.nesting) - 1);
+        this.point(betweenItems, depth, ", ", ",");
+    }
+    end(this: mut<Parts>, first: uint32, flat: string, broken: string): void {
+        const depth = popRow(this.nesting);
+        const last = rowCount(this.entries);
+        editRow(this.entries, first).last = last;
+        this.point(closeGroup, depth, flat, broken);
+    }
+    mark(this: mut<Parts>): void {
+        this.point(sourcePosition, 0, "", "");
+    }
+    continuation(this: mut<Parts>): void {
+        if (rowCount(this.nesting) !== 0) {
+            this.point(continuationIndent, 0, "", "");
+        }
     }
 
     path(this: mut<Parts>, path: string): void {
@@ -384,13 +528,32 @@ export class Parts {
         }
     }
 
-    private append(out: mut<TextPieces>, imports: Imports | null): void {
+    private append(out: mut<TextPieces>, imports: Imports | null): List<uint32> {
+        let values = createList<string>();
         for (let i: uint32 = 0; i < rowCount(this.entries); i += 1) {
             const part = rowAt(this.entries, i);
-            appendText(out, part.before);
-            appendText(out, part.path && imports !== null ? imports.spelling(part.value) : part.value);
+            const value = part.path && imports !== null ? imports.spelling(part.value) : part.value;
+            appendRow(values, value);
         }
-        appendText(out, finishText(this.textRun));
+        const tail = finishText(this.textRun);
+        let lines = new Lines();
+        let offsets = createList<uint32>();
+        for (let i: uint32 = 0; i < rowCount(this.entries); i += 1) {
+            const part = rowAt(this.entries, i);
+            lines.write(out, part.before);
+            const value = rowAt(values, i);
+            const edge: borrow<Boundary | null> = part.boundary;
+            if (edge === null) {
+                lines.write(out, value);
+            } else if (edge.edge === sourcePosition) {
+                appendRow(offsets, lines.inserted);
+            } else {
+                const expand = edge.edge === openGroup && !fits(this.entries, values, tail, i, lines.column);
+                lines.split(out, edge, value, expand);
+            }
+        }
+        appendText(out, tail);
+        return move(offsets);
     }
 
     full(): string {
@@ -411,11 +574,11 @@ export class Parts {
         let out = createText();
         appendText(out, header);
         imports.write(out);
-        this.append(out, imports);
+        const offsets = this.append(out, imports);
         if (definitions !== null) {
             definitions.append(out, imports);
         }
-        return new Rendered(finishText(out), imports.lines);
+        return new Rendered(finishText(out), imports.lines, move(offsets));
     }
 }
 
@@ -423,7 +586,10 @@ export class Rendered {
     readonly text: string;
     readonly lines: uint32;
 
-    constructor(text: string, lines: uint32) {
+    readonly offsets: List<uint32>;
+
+    constructor(text: string, lines: uint32, offsets: owned<List<uint32>>) {
+        this.offsets = move(offsets);
         this.text = text;
         this.lines = lines;
     }

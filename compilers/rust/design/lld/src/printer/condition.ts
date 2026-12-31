@@ -1,8 +1,10 @@
+import type { Remap } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
 import type { Branch } from "../tree/statement.js";
 /** [lld]
  * Owns: Native conditions and choices resulting in an expression.
  * Distinguish an unannotated single group or alternative from a block with its own comments, work or terminating guard.
+ * Print each selected union mapping as one match arm, grouped with the other arms when the match needs more than one line.
  * Excludes: Deciding which operand runs or resolving source narrowing.
  */
 import { design } from "../../design.js";
@@ -26,5 +28,10 @@ export function singleGroup(tree: Tree, body: Block): Block | null {
 
 /** [lld] Print else if only for a sole branch with no separate comment and no let-else, label or constant block. */
 export function alternative(tree: Tree, body: Block): Branch | null {
+    design();
+}
+
+/** [lld] Write the selected conversion directly inside its target constructor. Use the expression printer supplied by the caller for the scrutinee. */
+export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): void {
     design();
 }

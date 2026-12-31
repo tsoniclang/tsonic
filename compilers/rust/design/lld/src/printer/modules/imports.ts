@@ -1,5 +1,8 @@
+import type { List } from "@platform/list";
+import type { owned } from "@platform/core";
 /** [lld]
  * Owns: Typed path positions and one import decision per spelling in a file.
+ * Resolve every path once for printing. Measure a group against the resulting pieces. Keep the expanded form at the marked delimiters only. Track added lines at each authored position.
  * Excludes: Resolving calls, reading completed output or renaming declarations.
  * Identify an item below the deepest selected file scope. Collect names from both streams before choosing spellings. Repetition of
  * one path is harmless. A visible binding prevents a short reference. Resolve the import from the consumer and declaration first.
@@ -24,6 +27,26 @@ export class Parts {
         design();
     }
 
+    /** [lld] Start an optional sequence at a delimiter. Remember its native nesting and the space appropriate to an inline group. */
+    begin(this: mut<Parts>, depth: uint32, flat: string): uint32 {
+        design();
+    }
+    /** [lld] The comma separating two members stays at the end of the previous member on a long line. */
+    separator(this: mut<Parts>): void {
+        design();
+    }
+    /** [lld] Supply the final separator and the inline and expanded closing forms at the end of a group. */
+    end(this: mut<Parts>, first: uint32, flat: string, broken: string): void {
+        design();
+    }
+    /** [lld] Locate the next authored name in this module after optional line breaks. */
+    mark(this: mut<Parts>): void {
+        design();
+    }
+    /** [lld] Retain any continuation indentation after an explicit newline. */
+    continuation(this: mut<Parts>): void {
+        design();
+    }
     text(this: mut<Parts>, part: string): void {
         design();
     }
@@ -64,8 +87,9 @@ export class Parts {
 export class Rendered {
     readonly text: string;
     readonly lines: uint32;
+    readonly offsets: List<uint32>;
 
-    constructor(text: string, lines: uint32) {
+    constructor(text: string, lines: uint32, offsets: owned<List<uint32>>) {
         design();
     }
 }
