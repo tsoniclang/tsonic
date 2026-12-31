@@ -7,7 +7,7 @@ import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
 import { Literal } from "../tree/literal.js";
 import { decimal, concat } from "../platform/format.js";
-import { binding } from "./names.js";
+import { binding, pattern } from "./names.js";
 import type { Writer } from "./writer.js";
 import {
     Address,
@@ -19,6 +19,8 @@ import {
     Variable,
     Common,
     Extract,
+    Matches,
+    Optional,
     Payload,
     type VariantPath,
 } from "../tree/expression.js";
@@ -254,6 +256,44 @@ export class ArmPrinter {
     private readonly expression: origins<Print, expression>;
     constructor(expression: owned<Print>) {
         this.expression = move(expression);
+    }
+
+    selection(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Matches | Extract): void {
+        if (is<Matches>(row)) {
+            const tags = row.tags;
+            if (is<boolean>(tags)) {
+                const operand = tree.expressionAt(row.value);
+                if (is<Optional>(operand) && operand.value === null) {
+                    return out.text(tags ? "true" : "false");
+                }
+                out.text("{ let _ = &");
+                this.expression(out, tree, row.value);
+                out.text(tags ? "; true }" : "; false }");
+                return;
+            }
+            out.text("matches!(");
+            this.expression(out, tree, row.value);
+            out.text(", ");
+            for (let i: uint32 = 0; i < tags.count; i += 1) {
+                if (i !== 0) {
+                    out.text(" | ");
+                }
+                pattern(out, tree.tags.at(tree.tags.item(tags, i)), false);
+            }
+            out.text(")");
+            return;
+        }
+        if (!row.consume) {
+            return this.place(out, tree, id);
+        }
+        out.text(row.boxed ? "(match " : "match ");
+        this.expression(out, tree, row.value);
+        out.text(" { ");
+        pattern(out, row.tag, true);
+        out.text(" => payload, _ => unreachable!() }");
+        if (row.boxed) {
+            out.text(").into_inner()");
+        }
     }
 
     // The outermost arm that a pattern reaches from this place. Every step between them is part of the pattern.

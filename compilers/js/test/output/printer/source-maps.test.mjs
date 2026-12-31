@@ -298,7 +298,7 @@ export function main(): void {
 }
 `,
     });
-    const own = stack.filter(row => /main\.ts|module0/.test(row));
+    const own = stack.filter(row => /main\.(?:ts|mjs)/.test(row));
     assert.match(own[0], /main\.ts:2$/, stderr);
     assert.match(own[1], /last main\.ts:4$/, stderr);
     assert.match(own[2], /main main\.ts:9$/, stderr);
@@ -306,15 +306,15 @@ export function main(): void {
 
 test("a map names its source from its own folder, and nothing else names the map", () => {
     const empty = compile({ "main.ts": "export function main(): void {}" });
-    const blank = JSON.parse(readFileSync(join(empty.cwd, "out/module0.mjs.map"), "utf8"));
+    const blank = JSON.parse(readFileSync(join(empty.cwd, "out/project/main.mjs.map"), "utf8"));
     assert.deepEqual(blank.sources, []);
     assert.equal(blank.mappings, "");
     const { cwd } = compile({ "main.ts": 'export function main(): void { throw new Error("test"); }' }),
         read = file => readFileSync(join(cwd, "out", file), "utf8");
-    const map = JSON.parse(read("module0.mjs.map"));
+    const map = JSON.parse(read("project/main.mjs.map"));
     assert.deepEqual(Object.keys(map), ["version", "sources", "names", "mappings"]);
-    assert.deepEqual([map.version, map.sources, map.names], [3, ["../main.ts"], []]);
-    assert.ok(read("module0.mjs").endsWith("\n//# sourceMappingURL=module0.mjs.map\n"));
+    assert.deepEqual([map.version, map.sources, map.names], [3, ["../../main.ts"], []]);
+    assert.ok(read("project/main.mjs").endsWith("\n//# sourceMappingURL=main.mjs.map\n"));
     assert.doesNotMatch(read("manifest.json") + read("start.mjs"), /\.map/);
 });
 

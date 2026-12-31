@@ -1,3 +1,5 @@
+import { ExpressionRef } from "@core/bodies/structure";
+import { kindVoid } from "@types/domains/domains";
 import { Error, is } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -19,13 +21,16 @@ export function awaitValue(
     wait: Suspension,
     task: ExpressionId,
     direct: boolean,
-): ExpressionId {
+): ExpressionId | null {
     for (let i: uint32 = 0; i < rowCount(wait.cases); i += 1) {
         const active = rowAt(wait.cases, i);
         if (active.context !== contextIndex(page.body, eventAt(page.body, wait.point), frame.context)) {
             continue;
         }
-        const target = frame.fresh();
+        const owner = wait.point.node;
+        const unit =
+            is<ExpressionRef>(owner) && page.program.types.kind(page.body.expression(owner).type).same(kindVoid);
+        const target = unit ? null : frame.fresh();
         const closed = suspend(frame, page, wait, active);
         const answer = deliveryAt(page.body, eventAt(page.body, wait.point), wait, active);
         const failure: borrow<Outcome | null> = answer.failed;
@@ -49,7 +54,7 @@ export function awaitValue(
                 resume(frame, page, wait, active, delivery);
             }
         }
-        return frame.tree.read(target);
+        return target === null ? null : frame.tree.read(target);
     }
     throw new Error("Missing selected Rust task resumption");
 }

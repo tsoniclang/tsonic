@@ -48,6 +48,14 @@ export class Occupants {
         design();
     }
 
+    /** [lld]
+     * Bind each presence flag to the same owner for replacement tests,
+     * frame writes, guarded releases and loss actions. A conditional
+     * replacement may be the only sample, even if there is no end.
+     * Its occupied branch must name the root of the checked destination.
+     * Reject conflicting owners, flags or initial states. Replay must
+     * still match every published change at each visited start.
+     */
     initial(this: mut<Occupants>, code: Verified, duties: Uint32Vector): uint32 {
         design();
     }

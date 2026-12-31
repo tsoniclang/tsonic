@@ -523,11 +523,10 @@ export class ClosureCase implements ImplicitlyCopyable {
 }
 
 export class Dispatch implements ImplicitlyCopyable {
-    readonly position: uint32;
+    readonly method: string;
     readonly inputs: Run<Expression>;
     readonly fails: boolean | null;
-    readonly owner: string | null;
-    constructor(position: uint32, inputs: Run<Expression>, fails: boolean | null, owner: string | null) {
+    constructor(method: string, inputs: Run<Expression>, fails: boolean | null) {
         design();
     }
 }

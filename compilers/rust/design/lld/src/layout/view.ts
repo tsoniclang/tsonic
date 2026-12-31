@@ -6,14 +6,8 @@
 import { design } from "../../design.js";
 import type { TypeId } from "@types/rows/type-rows";
 
-export function viewName(id: TypeId): string {
-    design();
-}
+import type { StructNames } from "./class.js";
 
-export function viewPath(id: TypeId): string {
-    design();
-}
-
-export function readPath(id: TypeId): string {
+export function readPath(names: StructNames, id: TypeId): string {
     design();
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import * as api from "@tsonic/javascript";
@@ -34,7 +34,7 @@ test("a compiler exception leaves the older output intact and asks for a report 
         at = join(folder, "previous");
     await cp(join(folder, "program"), copy, { recursive: true });
     const frontend = join(copy, entries.find(row => row.name === "checkSource").module);
-    await cp(frontend, join(copy, "original.mjs"));
+    await cp(frontend, join(dirname(frontend), "original.mjs"));
     await writeFile(
         frontend,
         'export * from "./original.mjs";\nexport function checkSource() { throw new Error("Test exception"); }\n',

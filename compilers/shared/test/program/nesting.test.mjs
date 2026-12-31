@@ -1,3 +1,4 @@
+import { loopLabels } from "./control/labels.mjs";
 import { compoundStores, installedResults, stagedBindings, measuredBounds } from "./control/assignments.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -196,11 +197,18 @@ test("counted, labelled and protected loops retain the original step and test", 
     assert.equal(loops(select("zero"))[0].after, false);
     assert.equal(loops(select("tested"))[0].test.name, "call");
     assert.ok(loops(select("steps"))[0].step);
-    assert.equal(loops(select("labelled")).filter(Boolean).length, 1);
+    const labelled = select("labelled");
+    assert.equal(loops(labelled).filter(Boolean).length, 1);
+    assert.deepEqual(
+        labelled.named("loop").map(loop => loop.value.label),
+        ["outer", null],
+    );
     const replaced = select("replaced");
     assert.equal(loops(replaced)[0].after, true);
     assert.ok(replaced.named("protected")[0].value.finalizer);
 });
+
+loopLabels(compile, () => api);
 
 test("the temporary in a loop condition retains its cleanup on both outcomes", () => {
     const body = compile(`
@@ -831,6 +839,7 @@ test("a traversal retains the acquired sequence while both offers transfer only 
     `)();
     const offers = body.statements.filter(row => api.variantStatement(row.row.kind) === "Offer");
     const loop = body.statements.find(row => api.variantStatement(row.row.kind) === "Traversal").value;
+    assert.equal(loop.label, null, "yield* has no written label");
     assert.ok(loop.source.save);
     assert.equal(api.bindingAt(body.sample, loop.source.save).name, null);
     assert.equal(offers.length, 2);

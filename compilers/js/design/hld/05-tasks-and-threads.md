@@ -50,6 +50,11 @@ Act at actual close. A queued return cannot interrupt an await or next. Never di
 
 ## 4. Await
 
+Keep a task directly in its await when its only consumer is the wait,
+handoff and pending have no emitted work, the wait needs no independent
+failure handler and the task has no separate release. Otherwise keep creation
+and handoff before entering the wait's handler.
+
 Write `Wait` as `await` except for the two pause-specific cases in section 3. A fulfilled native promise still resumes in a later microtask. The operand of a direct immediate await needs no intervening rejection observer. Preserve all earlier acquired operands through the actual handoff.
 
 The wait owns one completed outcome. When the pending point is the wait
@@ -141,6 +146,14 @@ Evaluate the collection once and complete its source handoff before
 opening an iterator or requesting an item. A temporary receiver can end
 at that handoff. Preserve the produced collection across this cleanup.
 No request can run when the handoff fails.
+
+A native loop can also own an iterator without an ordered region. Inspect
+each selected entry for its source scope. Apart from empty entries the only
+action must be the infallible end of the whole iterator itself, with no guard,
+write, installation or following work. Require silent source handoff and a
+request that needs no explicit work before assigning the end to the loop.
+JavaScript does not return the iterator when the request itself rejects.
+Use the iterable expression once in the header when the loop alone owns it.
 
 For a waiting producer traversal use `for await (const x of s) { use(x) }` when implicit return implements the supplied source end. Use the Traversal source for the iterator. Expand the request as in part 4 when a rejected next must select outer work before the body can run. Run remaining actions in order. Exhaustion and failed next consume the producer. Continue finishes the round. Close once on early exit, after the item end.
 

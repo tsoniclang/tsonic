@@ -35,7 +35,7 @@ export function chooseLoops(frame: mut<Frame>, source: Source, node: Sequence): 
     design();
 }
 
-/** [lld] Mark one loop, or restore the limit of its scope. */
+/** [lld] Mark one loop, or restore the limit of its scope. For a regionless end require quiet handoff and no explicit request work before delegation. */
 function chooseLoop(frame: mut<Frame>, source: Source, loop: Walk): void {
     design();
 }

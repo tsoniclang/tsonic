@@ -19,7 +19,7 @@ function table(link: mut<Link>, program: Program, layout: Layout, id: DeliveryId
     for (let position: uint32 = 0; position < row.functions.count; position += 1) {
         const binding = link.instance(program, program.at(row.functions, position));
         const callee = reference(link.tree, binding);
-        fields.append(link.tree.fields.add(new FieldValue(memberName(position), callee)));
+        fields.append(link.tree.fields.add(new FieldValue(memberName(program, row.seen, position), callee)));
     }
     const types = new Closed(program, layout, null);
     const release = releaseEntry(link, types, row.seen, row.concrete);

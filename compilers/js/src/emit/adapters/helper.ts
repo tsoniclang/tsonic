@@ -75,7 +75,7 @@ function refuseArm(link: mut<Link>, layout: Layout, union: TypeId, arm: TypeId, 
 }
 
 function writeCopy(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
-    const input = link.tree.bindings.add(new Binding("value"));
+    const input = link.tree.bindings.add(new Binding("value", 1));
     const value = reference(link.tree, input);
     const shape = layout.shapes.at(type);
     let statements = new IdList<Statement>();

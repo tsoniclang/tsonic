@@ -11,20 +11,23 @@ import { findUnits, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import type { Link } from "./links.js";
 import type { OutputStructs } from "./structs.js";
 import { RustNames } from "./names.js";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 
-// A module identity includes the package instance. Never interpolate a user path into a Rust attribute.
-export function filePath(id: ModuleId): string {
-    return concat("tsonic_program/m", concat(decimal(id.position), ".rs"));
-}
+import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
+import { TextIndex } from "@base/text/text-index";
+import { numberedName } from "@base/text/digits";
 
 export class OutputModule {
     readonly id: ModuleId;
+    declarations: List<Struct | NativeAlias | Trait | SliceView>;
+    path: string;
     name: string;
     functions: IdList<InstanceKey>;
     arrows: IdList<ClosureKey>;
 
-    constructor(id: ModuleId, name: string) {
+    constructor(id: ModuleId, name: string, path: string) {
+        this.declarations = createList<Struct | NativeAlias | Trait | SliceView>();
+        this.path = path;
         this.name = name;
         this.id = id;
         this.arrows = new IdList<ClosureKey>();
@@ -46,8 +49,7 @@ function basename(path: string): string {
     if (end === start) {
         return "language";
     }
-    const ts = end > start + 3 && startsAt(path, end - 3, ".ts");
-    return sliceUnits(path, start, ts ? end - 3 : end) ?? path;
+    return sliceUnits(path, start, end) ?? path;
 }
 
 // Only a path with a child occupies a module. A free function lives in the value namespace.
@@ -96,7 +98,13 @@ export class OutputModules {
     files: List<OutputModule>;
     private positions: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, roots: owned<RustNames>, prefix: string) {
+    constructor(
+        program: Program,
+        selection: Selection,
+        structs: OutputStructs,
+        roots: owned<RustNames>,
+        prefix: string,
+    ) {
         this.files = createList<OutputModule>();
         this.positions = zeros(program.modules());
         let words = move(roots);
@@ -107,12 +115,7 @@ export class OutputModules {
             }
             const id = row.subject;
             const home = row.home;
-            if (this.positions.at(home.position) === 0) {
-                const part = basename(program.module(home).name);
-                words.reserve("", part);
-                appendRow(this.files, new OutputModule(home, part));
-                this.positions.replace(home.position, rowCount(this.files));
-            }
+            this.include(home, selection, words);
             const index = this.positions.at(home.position) - 1;
             if (is<Id<InstanceKey>>(id)) {
                 editRow(this.files, index).functions.append(id);
@@ -120,10 +123,47 @@ export class OutputModules {
                 editRow(this.files, index).arrows.append(id);
             }
         }
+        for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
+            const type = structs.types.at(i);
+            const home = selection.facts.names.home(type);
+            if (home !== null) {
+                this.include(home, selection, words);
+            }
+        }
+        let paths = new TextIndex(0xffff_fff0);
+        let taken = new TextIndex(0xffff_fff0);
+        for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
+            paths.intern(rowAt(this.files, i).path);
+        }
         for (let i: uint32 = 0; i < rowCount(this.files); i += 1) {
             const name = words.prefixed("", rowAt(this.files, i).name, prefix);
+            const stem = rowAt(this.files, i).path;
+            let path = stem;
+            let suffix: uint32 = 2;
+            while (taken.lookup(path) !== null || (suffix > 2 && paths.lookup(path) !== null)) {
+                path = numberedName(stem, suffix);
+                suffix += 1;
+            }
+            taken.intern(path);
+            editRow(this.files, i).path = concat(path, ".rs");
             editRow(this.files, i).name = name;
         }
+    }
+
+    private include(this: mut<OutputModules>, id: ModuleId, selection: Selection, words: mut<RustNames>): void {
+        if (this.positions.at(id.position) !== 0) {
+            return;
+        }
+        const path = selection.facts.names.path(id);
+        const part = basename(path);
+        words.reserve("", part);
+        appendRow(this.files, new OutputModule(id, part, path));
+        this.positions.replace(id.position, rowCount(this.files));
+    }
+
+    declare(this: mut<OutputModules>, id: ModuleId, row: Struct | NativeAlias | Trait | SliceView): void {
+        const position = this.positions.at(id.position) - 1;
+        appendRow(editRow(this.files, position).declarations, row);
     }
 
     name(id: ModuleId): string {

@@ -7,14 +7,41 @@
 import { design } from "../../../design.js";
 import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 import { type List } from "@platform/list";
-import { type borrow, type mut } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding as Name } from "../../tree/binding.js";
 import type { Id } from "@base/identity/id";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
+
+/** [lld] Index generated bindings by the expression reference supplied by the selected body. The index is private to one emitted function. */
+export class Origins {
+    /** [lld] Start without temporary homes. */
+    constructor() {
+        design();
+    }
+    /** [lld] Record the selected identity when a fresh native binding is allocated. */
+    add(this: mut<Origins>, id: Id<Name>, origin: ExpressionRef): void {
+        design();
+    }
+    /** [lld] Return the supplied identity, or null for a home without a selected expression. */
+    get(at: uint32): ExpressionRef | null {
+        design();
+    }
+}
+
+/** [lld] Reserve authored spellings in one native routine. Assign the remaining storage from shared origins or a Rust-only role after substitution. Preserve the exact authored choice and join generated words with underscores. Try each candidate before numbering a collision. */
+export function spellings(
+    tree: mut<Tree>,
+    first: uint32,
+    body: SelectedBody | null,
+    homes: uint32,
+    origins: Origins | null,
+): void {
+    design();
+}
 
 /** [lld] The physical representation chosen once for this binding. */
 export class Home {

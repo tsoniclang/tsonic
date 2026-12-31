@@ -27,41 +27,51 @@ export class Branch implements ImplicitlyCopyable {
 }
 
 export class WhileLoop implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly test: Child;
     readonly body: Child;
 
-    constructor(test: Child, body: Child) {
+    constructor(test: Child, body: Child, label: string | null) {
         design();
     }
 }
 
 export class DoLoop implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly body: Child;
     readonly test: Child;
 
-    constructor(body: Child, test: Child) {
+    constructor(body: Child, test: Child, label: string | null) {
         design();
     }
 }
 
 export class ForLoop implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly initializer: Child | null;
     readonly test: Child | null;
     readonly update: Child | null;
     readonly body: Child;
 
-    constructor(initializer: Child | null, test: Child | null, update: Child | null, body: Child) {
+    constructor(
+        initializer: Child | null,
+        test: Child | null,
+        update: Child | null,
+        body: Child,
+        label: string | null,
+    ) {
         design();
     }
 }
 
 export class ForEach implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly item: Child;
     readonly source: Child;
     readonly body: Child;
     readonly waits: boolean;
 
-    constructor(item: Child, source: Child, body: Child, waits: boolean) {
+    constructor(item: Child, source: Child, body: Child, waits: boolean, label: string | null) {
         design();
     }
 }

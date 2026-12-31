@@ -1,3 +1,4 @@
+import { Binding } from "../../tree/binding.js";
 import { passes, continues } from "./route.js";
 import { writtenSignal } from "@program/targets/control/bodies";
 import { smallLiteral } from "../../tree/literal.js";
@@ -80,7 +81,7 @@ export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input
     for (let i: uint32 = 0; i < rowCount(entry.sample); i += 1) {
         const guard = rowAt(entry.sample, i);
         const home = frame.flag(guard);
-        const saved = frame.fresh();
+        const saved = frame.tree.bindings.add(new Binding(null, "live", false, null));
         const value = frame.tree.read(home);
         frame.statement(new Hold(saved, value));
         frame.sample.insert(home.position, level, saved.position);

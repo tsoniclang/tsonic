@@ -22,12 +22,12 @@ export function run(count: int32, fail: boolean): int32 {
     return 7;
 }`);
     assert.equal(diagnostic, null);
-    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    const types = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pending\.push\(self\.items\.into_iter\(\)\)/);
     assert.match(types, /items\.next_back\(\)/);
     assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
-    const module = project.files.find(file => /tsonic_program\/m\d+\.rs$/.test(file.path));
-    assert.match(module.text, /tsonic_runtime::Release::release\(/);
+    const module = project.files.find(file => file.path === "app/main.rs");
+    assert.match(module.text, /\bRelease::release\(/);
     runClient(
         project,
         `
@@ -57,7 +57,7 @@ test("one release per owner on the common suffix of a fallible exit", context =>
         const args = ids.map(i => `item${i}: owned<Task<int32>>`).join(", ");
         const { project, diagnostic } = emit(`export function run(${args}): void {}`);
         assert.equal(diagnostic, null);
-        const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+        const code = project.files.find(f => f.path === "app/main.rs").text;
         const ends = code.match(/TryRelease::try_release\(/g)?.length ?? 0;
         context.diagnostic(`${count} owners, ${ends} releases, ${code.split("\n").length} lines`);
         assert.equal(ends, count);
@@ -162,7 +162,7 @@ test("a conditionally moved plain owner needs only Rust's native drop flag", () 
         }
     `);
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /if b \{/);
     assert.doesNotMatch(body, /Space::|live\d+|_released|Release::release|\.read\(\)/);
 });
@@ -226,12 +226,12 @@ export function run(): void {
 }`);
         assert.equal(diagnostic, null);
         const text = project.files
-            .filter(x => x.path.includes("tsonic_program/"))
+            .filter(x => x.path.startsWith("app/"))
             .map(x => x.text)
             .join("\n");
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
-        assert.match(method[0], /Result<[^]*try_release\([^]*_v\d+\?;/);
+        assert.match(method[0], /Result<[^]*try_release\([^]*\w+\?;/);
         // The saved sequence was never started, so its finally block does not run.
         runClient(project, "fn main() { library::run().unwrap(); }");
     }

@@ -8,7 +8,8 @@ import type { Anonymous } from "../tree/expression.js";
 import type { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 
-/** [lld] Use the selected source, open body.emission(source.cleanup), choose Homes for the ordered bindings, then writeStatement on the root. Check the record after emitting the body and initial close. Clear the pending capture right of a consuming closure on entry, before body work. Bind signature inputs, captures and any executor. Install each Signature.homes input at its supplied destination before initial close, without inferring a home from parameter uses. Return form and routine together. With unopened work, use an ordinary outer function around the lazy generator and close guard. Keep observable argument setup outside. */
+/** [lld] Use the selected source, open body.emission(source.cleanup), choose Homes for the ordered bindings, then writeStatement on the root. Check the record after emitting the body and initial close. Clear the pending capture right of a consuming closure on entry, before body work. Bind signature inputs, captures and any executor. Omit parameter comments when a receiver points to its class declaration instead of a parameter site. Install each Signature.homes input at its supplied destination before initial close, without inferring a home from parameter uses. Return form and routine together. With unopened work, use an ordinary outer function around the lazy generator and close guard. Keep observable argument setup outside. */
+/** [lld] Reuse an unchanged scalar input for its unboxed initial home. Preserve storage requiring an address, change, copy or end. */
 export function writeBody(link: mut<Link>, source: Source): Anonymous {
     design();
 }

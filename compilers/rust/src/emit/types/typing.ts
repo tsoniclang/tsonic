@@ -11,7 +11,7 @@ import { scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import { arrowPath, identifier } from "../../selection/names.js";
 import { concat, decimal } from "../../platform/format.js";
-import { readPath, viewPath } from "../../layout/view.js";
+import { readPath } from "../../layout/view.js";
 import {
     kindArray,
     kindAsyncSequence,
@@ -89,7 +89,7 @@ export function nativeArgument(tree: mut<Tree>, forms: Forms, id: TypeId): Type 
 // The box may own a value containing a loan. Keep the trait path as a
 // type atom so public aliases and lifetimes compose through containers.
 export function objectType(tree: mut<Tree>, forms: Forms, id: TypeId, ownedObject: boolean): Type {
-    const path = tree.types.add(new Type(viewPath(id), null, null, null));
+    const path = tree.types.add(new Type(forms.layout.structs.path(id), null, null, null));
     let object = new Type(ownedObject ? "boxed-object" : "read-object", path, null, null);
     object.lifetimes = forms.layout.lifetime(id) ? 1 : 0;
     return object;
@@ -224,7 +224,7 @@ function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Passi
         return new Type("Option", tree.types.add(payload), null, null);
     }
     if (mode.read() && forms.layout.sliced(id)) {
-        let view = new Type(readPath(id), null, null, null);
+        let view = new Type(readPath(forms.layout.structs, id), null, null, null);
         view.lifetimes = 1;
         return view;
     }
@@ -305,7 +305,7 @@ export function carriesAddress(forms: Forms, id: TypeId): boolean {
 
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (forms.layout.sliced(id)) {
-        let view = new Type(readPath(id), null, null, null);
+        let view = new Type(readPath(forms.layout.structs, id), null, null, null);
         view.lifetimes = 1;
         return view;
     }

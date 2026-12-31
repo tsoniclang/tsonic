@@ -287,6 +287,7 @@ export class Form {
     itemFailure: string;
     origin: string;
     binder: string;
+    // Open type parameters carried in this application, including Self.
     typeArguments: string[];
     payload: string;
     waits: boolean;

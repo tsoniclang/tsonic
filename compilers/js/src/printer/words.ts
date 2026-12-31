@@ -2,6 +2,8 @@ import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
 import { identifierPart, identifierStart } from "@syntax/tokens/characters";
 import { Error, type mut, type uint32 } from "@platform/core";
+import type { Tree } from "../tree/tree.js";
+import { afterNote } from "../tree/mark.js";
 import type { Writer } from "./writer.js";
 
 // Strict module code reserves these as names of bindings. All of them can name a member.
@@ -201,4 +203,44 @@ export function deprecation(out: mut<Writer>, name: string | null, message: stri
     out.text("@deprecated ");
     escapedText(out, message, true);
     out.text(" */");
+}
+
+export function comments(out: mut<Writer>, tree: Tree, place: uint32, position: uint32, inline: boolean): void {
+    const group = tree.annotations(place, position);
+    if (group === null) {
+        return;
+    }
+    out.mark(0, null);
+    for (let i: uint32 = 0; i < group.count; i += 1) {
+        const note = tree.comments.at(tree.comments.item(group, i));
+        const block = note.doc || inline || place === afterNote;
+        if (place === afterNote) {
+            out.text(" ");
+        }
+        if (block) {
+            out.text(note.doc ? "/** " : "/* ");
+        }
+        for (let j: uint32 = 0; j < note.lines.count; j += 1) {
+            if (j !== 0) {
+                out.line();
+                if (block) {
+                    out.text(" * ");
+                }
+            }
+            if (!block) {
+                out.text("// ");
+            }
+            escapedText(out, tree.lines.at(tree.lines.item(note.lines, j)), true);
+        }
+        if (block) {
+            out.text(" */");
+        }
+        if (place !== afterNote) {
+            if (inline) {
+                out.text(" ");
+            } else {
+                out.line();
+            }
+        }
+    }
 }

@@ -47,7 +47,7 @@ import {
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
-import type { Home } from "./bindings.js";
+import { type Home, Origins } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import { Address, Element, type Expression, Field, Load, Optional, Truth, Variable } from "../../tree/expression.js";
@@ -95,13 +95,16 @@ class FlagWrite implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    // Restore the enclosing suggestion after each nested expression.
+    suggestion: ExpressionRef | null;
+    origins: Origins;
     growing: Growing | null;
     emission: Emission;
     tree: mut<Tree, tree>;
     readonly owner: uint32;
     readonly storage: List<Home>;
     context: FinalizeAt | null;
-    /** The item that a yield hands over while it waits. The sequence ends it, also when it closes. */
+    /** The item that a yield outside a finalizer hands over while it waits. The sequence ends it, also when it closes. */
     offered: BindingRef | null;
     usesPending: boolean;
     insideFinalizer: boolean;
@@ -233,6 +236,8 @@ export class Frame {
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.suggestion = null;
+        this.origins = new Origins();
         this.first = tree.bindings.count() - rowCount(storage);
         this.tree = tree;
         this.owner = body.owner.serial;
@@ -634,7 +639,12 @@ export class Frame {
         return key;
     }
     fresh(this: mut<Frame>): Id<Binding> {
-        return this.tree.bindings.add(new Binding(null, null, false, null));
+        const id = this.tree.bindings.add(new Binding(null, null, false, null));
+        const expression = this.suggestion;
+        if (expression !== null) {
+            this.origins.add(id, expression);
+        }
+        return id;
     }
     handler(this: mut<Frame>, index: uint32, error: BindingRef | null): Id<Binding> {
         const found = this.handlers.lookup(index, 0);

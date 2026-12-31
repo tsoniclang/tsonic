@@ -27,7 +27,7 @@ export function beginClose(frame: mut<Frame>): void {
     }
     let flag = frame.closing;
     if (flag === null) {
-        flag = frame.link.tree.bindings.add(new Binding("closing"));
+        flag = frame.link.tree.bindings.add(new Binding("closing", 1));
         frame.closing = flag;
     }
     const yes = frame.link.tree.addExpression(new TruthLiteral(true));

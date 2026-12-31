@@ -31,7 +31,7 @@ export function initializer(
     let values = new IdList<Expression>();
     values.append(value);
     const args = tree.expressions.run(values);
-    const stored = tree.expressions.add(new Builtin(concat("crate::tsonic_types::", wrapper), args, false));
+    const stored = tree.expressions.add(new Builtin(forms.layout.structs.sibling(type, wrapper), args, false));
     return new Initializer(name, stored);
 }
 

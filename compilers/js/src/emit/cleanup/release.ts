@@ -108,7 +108,7 @@ export function endAction(link: mut<Link>, types: Closed, type: TypeId): Express
     if (!types.layout.releasing.has(type) || !types.layout.selection.facts.needsExecutorRelease(type)) {
         return releaser(link, types.program, types.layout, type);
     }
-    const binding = link.tree.bindings.add(new Binding("item"));
+    const binding = link.tree.bindings.add(new Binding("item", 1));
     let parameters = new IdList<Binding>();
     parameters.append(binding);
     const value = reference(link.tree, binding);
@@ -165,7 +165,7 @@ export function releaser(link: mut<Link>, program: Program, layout: Layout, type
 }
 
 export function hookMethod(link: mut<Link>, types: Closed, hook: InstanceId, value: ExpressionId): ExpressionId {
-    const name = types.layout.classes.name(types.program, hook);
+    const name = types.layout.classes.name(hook);
     const callee = member(link.tree, value, name);
     let inputs = new IdList<Expression>();
     if (types.layout.selection.facts.needsExecutor(types.layout.selection.facts.bodies.instance(hook))) {

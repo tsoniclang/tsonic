@@ -3,6 +3,7 @@
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 
+import type { OutputModules } from "../../selection/modules.js";
 import type { mut } from "@platform/core";
 import { design } from "../../../design.js";
 import type { Layout } from "../../layout/layout.js";
@@ -12,7 +13,12 @@ import type { OutputStructs } from "../../selection/structs.js";
 
 import { Tree } from "../../tree/tree.js";
 
-export function emitTypes(program: Program, forms: mut<Layout>, structs: OutputStructs): Tree | Refusal {
+export function emitTypes(
+    program: Program,
+    forms: mut<Layout>,
+    structs: OutputStructs,
+    modules: mut<OutputModules>,
+): Tree | Refusal {
     design();
 }
 

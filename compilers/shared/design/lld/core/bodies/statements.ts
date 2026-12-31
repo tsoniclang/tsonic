@@ -375,11 +375,13 @@ export class Choose<U> {
 
 /** [lld] The iteration body and its exact continue and break destinations. */
 export class LoopControl implements ImplicitlyCopyable {
+    /** [lld] The written label is metadata. The two destination points identify the transfers. */
+    readonly label: string | null;
     readonly body: StatementRef;
     readonly onContinue: Point;
     readonly onBreak: Point;
 
-    constructor(body: StatementRef, onContinue: Point, onBreak: Point) {
+    constructor(body: StatementRef, onContinue: Point, onBreak: Point, label: string | null) {
         design();
     }
 }
@@ -400,6 +402,8 @@ export class LoopTest implements ImplicitlyCopyable {
 
 /** [lld] Represent pre-test, post-test and counted loops. */
 export class Loop<U> {
+    /** [lld] The written label is metadata. The two destination points identify the transfers. */
+    readonly label: string | null;
     /** [lld] One-time initializer if supplied. */
     readonly initial: StatementRef | null;
     /** [lld] Repeated predicate if present. */
@@ -502,6 +506,8 @@ export class TraversalBounds<D extends ImplicitlyCopyable> implements Implicitly
 
 /** [lld] Bind each delivery once and preserve the exit paths. */
 export class Traversal<U, W, D extends ImplicitlyCopyable> {
+    /** [lld] The written label is metadata. The two destination points identify the transfers. */
+    readonly label: string | null;
     /** [lld]
      * Evaluate once. Use.save names the binding holding an owned traversal
      * source on success, even when only its end uses it. For Cursor this

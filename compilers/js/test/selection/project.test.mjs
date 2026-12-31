@@ -108,11 +108,11 @@ test("an application emits its main and selects nothing", async () => {
     assert.equal(launcher, "start.mjs");
     assert.deepEqual(
         exports.map(row => ({ ...row })),
-        [{ module: "module0.mjs", types: null, name: "main", parameters: [], result: "Direct", takeBack: [] }],
+        [{ module: "app/main.mjs", types: null, name: "main", parameters: [], result: "Direct", takeBack: [] }],
     );
     assert.deepEqual(
         files.map(file => file.path),
-        ["module0.mjs", "start.mjs"],
+        ["app/main.mjs", "start.mjs"],
     );
     for (const name of ["main", 0]) {
         refuse(program, [name], "ApplicationChoices", null);
@@ -177,7 +177,7 @@ test("two roots can export the same name", async () => {
     const out = output(program, ["run", ["other.ts", "run"]]);
     assert.deepEqual(
         out.exports.map(({ module, name }) => module + " " + name),
-        ["module0.mjs run", "module1.mjs run"],
+        ["app/main.mjs run", "app/other.mjs run"],
     );
 });
 
@@ -205,9 +205,9 @@ test("only what the selection needs is emitted", async () => {
     );
     const out = output(program),
         files = texts(out);
-    assert.deepEqual(Object.keys(files), ["module0.mjs", "module1.mjs"]);
+    assert.deepEqual(Object.keys(files), ["app/leaf.mjs", "app/main.mjs"]);
     assert.deepEqual(out.bindings, []);
-    assert.doesNotMatch(files["module0.mjs"], /show/);
+    assert.doesNotMatch(files["app/main.mjs"], /show/);
     const at = await store(out);
     assert.equal((await import(at(out.exports[0].module))).run(), 7);
 });
@@ -264,7 +264,7 @@ for (const [name, use] of Object.entries(ways)) {
         const out = emit();
         assert.deepEqual(
             out.files.map(file => file.path),
-            ["module0.mjs", "module1.mjs"],
+            ["app/leaf.mjs", "app/main.mjs"],
         );
         const at = await store(out, { "provider.mjs": provider });
         (await import(at(out.exports[0].module))).run();
@@ -288,11 +288,11 @@ test("a task or an exported owner needs the release hook, a plain local release 
         const { link, emit } = bindings(program, [name, "close"]);
         link("note");
         const out = emit();
-        const modules = ["module0.mjs", "module1.mjs"];
+        const modules = ["app/leaf.mjs", "app/main.mjs"];
         if (name === "task") {
             // Only the task selects the shared frame driver.
-            modules.push("module2.mjs");
-            assert.match(texts(out)["module2.mjs"], /function accept\(/);
+            modules.push("driver/frame.mjs");
+            assert.match(texts(out)["driver/frame.mjs"], /function accept\(/);
         }
         assert.deepEqual(
             out.files.map(file => file.path),
@@ -310,7 +310,7 @@ test("a task or an exported owner needs the release hook, a plain local release 
     const plain = output(program, ["plain"]);
     assert.deepEqual(
         plain.files.map(file => file.path),
-        ["module0.mjs"],
+        ["app/main.mjs"],
     );
     assert.deepEqual(plain.bindings, []);
 });
@@ -354,7 +354,7 @@ test("link names keep the names for the caller and get a number if they are take
         Object.keys(leaf).filter(name => name.startsWith("size")),
         ["size", "size_1", "size_2", "size_3"],
     );
-    assert.equal(leaf.then_1(), 8);
+    assert.equal(leaf.then_2(), 8);
 });
 
 test("a root exports a function of another module again", async () => {
@@ -428,7 +428,7 @@ test("a function without a body is imported from its native file, and its module
         at = await store(out, { "provider.mjs": provider });
     assert.deepEqual(
         out.files.map(file => file.path),
-        ["module0.mjs"],
+        ["app/main.mjs"],
     );
     assert.deepEqual(
         out.bindings.map(row => ({ ...row })),
@@ -453,7 +453,7 @@ test("a function of a library is written once in each module that uses it, and i
     const out = emit(),
         files = texts(out);
     assert.equal(files[out.exports[0].module].match(/^import .*provider/gm).length, 1);
-    assert.equal(files["module0.mjs"].match(/^function print/gm).length, 1);
+    assert.equal(files["app/leaf.mjs"].match(/^function print/gm).length, 1);
     const at = await store(out, {
         "provider.mjs":
             provider + 'const all = () => { calls.push("all"); };\nall.other = other;\nexport default all;\n',
@@ -603,7 +603,7 @@ for (const worker of [false, true]) {
         assert.deepEqual(out.runtime.toSorted(), ["fault.mjs"]);
         assert.deepEqual(
             out.files.map(file => file.path),
-            ["module0.mjs", "start.mjs"],
+            ["app/main.mjs", "start.mjs"],
         );
         const at = await store(out, {
             "provider.mjs":

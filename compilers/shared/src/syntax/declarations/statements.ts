@@ -361,12 +361,13 @@ class Body {
 
     private loop(this: mut<Body>, depth: uint32, label: Label | null): boolean {
         this.labels.open(label);
-        const read = keyword(this.scanner, "do") ? this.doLoop(depth) : this.control(depth);
+        const name = label === null ? null : label.name;
+        const read = keyword(this.scanner, "do") ? this.doLoop(depth, name) : this.control(depth, name);
         this.labels.close();
         return read;
     }
 
-    private doLoop(this: mut<Body>, depth: uint32): boolean {
+    private doLoop(this: mut<Body>, depth: uint32, label: string | null): boolean {
         const mark = this.start();
         if (
             !this.reports.enter(chargeStatement, depth, this.scanner.span()) ||
@@ -390,7 +391,7 @@ class Body {
         }
         const end = this.scanner.kind().same(tokenSemicolon) ? this.scanner.end() : close;
         const parts = new Children(this.events, mark.first);
-        const command = new DoLoop(parts.at(0), parts.at(1));
+        const command = new DoLoop(parts.at(0), parts.at(1), label);
         this.events.close(command, this.scanner.range(mark.start, end), mark.first);
         return end === close || this.next();
     }
@@ -539,7 +540,7 @@ class Body {
         return this.terminated(form, mark, "For");
     }
 
-    private forEach(this: mut<Body>, mark: Start, depth: uint32, waits: boolean): boolean {
+    private forEach(this: mut<Body>, mark: Start, depth: uint32, waits: boolean, label: string | null): boolean {
         const site = this.scanner.span();
         if (!keyword(this.scanner, "const")) {
             return failure(this.scanner, this.reports, "Const", "For");
@@ -563,12 +564,12 @@ class Body {
             return false;
         }
         const parts = new Children(this.events, mark.first);
-        const data = new ForEach(parts.at(0), parts.at(1), parts.at(2), waits);
+        const data = new ForEach(parts.at(0), parts.at(1), parts.at(2), waits, label);
         this.close(data, mark);
         return true;
     }
 
-    private forLoop(this: mut<Body>, mark: Start, depth: uint32): boolean {
+    private forLoop(this: mut<Body>, mark: Start, depth: uint32, label: string | null): boolean {
         if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) {
             return false;
         }
@@ -580,7 +581,7 @@ class Body {
             return false;
         }
         if (beginsVisit(this.scanner)) {
-            return this.forEach(mark, depth, waits);
+            return this.forEach(mark, depth, waits, label);
         }
         if (waits) {
             return unsupported(this.scanner, this.reports, "For");
@@ -615,7 +616,7 @@ class Body {
         if (!this.controlBody(depth, "For")) {
             return false;
         }
-        this.close(new ForLoop(initial, test, step, body), mark);
+        this.close(new ForLoop(initial, test, step, body, label), mark);
         return true;
     }
 
@@ -757,10 +758,10 @@ class Body {
         return this.next() && this.child(depth + 1, production);
     }
 
-    private control(this: mut<Body>, depth: uint32): boolean {
+    private control(this: mut<Body>, depth: uint32, label: string | null): boolean {
         const mark = this.start();
         if (keyword(this.scanner, "for")) {
-            return this.forLoop(mark, depth);
+            return this.forLoop(mark, depth, label);
         }
         const branch = keyword(this.scanner, "if");
         const production: Production = branch ? "If" : "While";
@@ -779,7 +780,7 @@ class Body {
         const parts = new Children(this.events, mark.first);
         const result: Statement = branch
             ? new Branch(parts.at(0), parts.at(1), parts.optional(2))
-            : new WhileLoop(parts.at(0), parts.at(1));
+            : new WhileLoop(parts.at(0), parts.at(1), label);
         this.close(result, mark);
         return true;
     }
@@ -789,7 +790,7 @@ class Body {
             return this.nestedBlock(depth);
         }
         if (keyword(this.scanner, "if")) {
-            return this.control(depth);
+            return this.control(depth, null);
         }
         if (this.beginsLoop()) {
             return this.loop(depth, null);

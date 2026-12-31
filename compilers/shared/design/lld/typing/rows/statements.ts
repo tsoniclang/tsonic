@@ -211,7 +211,17 @@ export class SwitchChoice implements ImplicitlyCopyable {
     }
 }
 
+export class LoopBody implements ImplicitlyCopyable {
+    readonly statement: StatementId;
+    readonly label: string | null;
+
+    constructor(statement: StatementId, label: string | null) {
+        design();
+    }
+}
+
 export class Loop implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly initializer: StatementId | null;
     readonly test: ExpressionId | null;
     readonly body: StatementId;
@@ -221,7 +231,7 @@ export class Loop implements ImplicitlyCopyable {
     constructor(
         initializer: StatementId | null,
         test: ExpressionId | null,
-        body: StatementId,
+        body: LoopBody,
         step: StatementId | null,
         late: boolean,
     ) {
@@ -247,13 +257,14 @@ export function asks(bound: Bound | null): boolean {
 }
 
 export class Iteration implements ImplicitlyCopyable {
+    readonly label: string | null;
     readonly source: ExpressionId;
     readonly item: LocalId;
     readonly bound: Bound | null;
     readonly body: StatementId;
     readonly holds: boolean;
 
-    constructor(source: ExpressionId, item: LocalId, bound: Bound | null, body: StatementId, holds: boolean) {
+    constructor(source: ExpressionId, item: LocalId, bound: Bound | null, body: LoopBody, holds: boolean) {
         design();
     }
 }

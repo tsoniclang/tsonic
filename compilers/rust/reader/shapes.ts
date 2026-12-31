@@ -96,15 +96,9 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
         member.link.path = path;
         let forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
         forms.plainSelf = plain;
+        forms.copiedSelf = copied;
         overload(member, forms, row, "");
         const trait = traits.get(row);
-        if (copied && member.link.receiver && member.link.conversions[0] === "&") {
-            for (const fact of member.facts) {
-                if (fact.subject === "receiver" && fact.name === "escapes" && fact.value === "result") {
-                    member.reason = "a copied receiver needs an authored handle contract to lend storage";
-                }
-            }
-        }
         const sig = j.get(doc.inner(row), "sig");
         // A remote struct may be exported later by a native file. Keep its
         // shape, but never pick one of two traits by traversal order.

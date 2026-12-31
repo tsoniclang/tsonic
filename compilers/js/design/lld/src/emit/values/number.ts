@@ -34,7 +34,7 @@ export function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId
     design();
 }
 
-/** [lld] Apply width, signedness and the selected binary policy after both operands. */
+/** [lld] Apply width, signedness and the selected binary policy after both operands. Elide a redundant remainder sign correction only under immediate integer coercion. A low mask already clears the sign bit of uint32. */
 export function arithmetic(
     frame: mut<Frame>,
     operation: NumericOperation,
@@ -51,6 +51,7 @@ export function single(frame: mut<Frame>, operation: NumericOperation, operand: 
 }
 
 /** [lld] Preserve the selected conversion policy and fault range. */
+/** [lld] Convert once to BigInt when the integer destination includes every source value. Retain the low-bit operation for a narrowing or possible sign change. */
 export function convert(
     frame: mut<Frame>,
     conversion: NumericConversion,

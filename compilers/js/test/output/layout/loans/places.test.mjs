@@ -12,7 +12,7 @@ test("F02 passes the caller's field location to advance", () => {
     assert.deepEqual(output.manifest.exports, [
         {
             module: output.modules[0],
-            types: "module0.d.ts",
+            types: "project/main.d.ts",
             name: "tick",
             parameters: ["Location"],
             result: "Direct",
