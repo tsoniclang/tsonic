@@ -4,29 +4,15 @@
  */
 
 import { design } from "../../../design.js";
-import type { Source } from "../frame/source.js";
-import { type mut } from "@platform/core";
+import type { IdList } from "@base/identity/list";
+import type { AppendRange, Construct, FieldGroup, Initializer } from "@core/bodies/expressions";
+import type { BindingRef } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import type { BindingRef } from "@core/bodies/structure";
-import type { IdList } from "@base/identity/list";
+import type { Source } from "../frame/source.js";
 import type { Expression } from "../../tree/expression.js";
-import type { AppendRange, Construct, FieldGroup, Initializer } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
-
-/** [lld] Assemble the selected receiver only after all installs have succeeded. */
-export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
-    design();
-}
-/** [lld] Make the receiver and its separate fields options. Called at a conditional completion and at a choice whose one side ends a
- * field, both before the routine is printed. */
-export function markReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
-    design();
-}
-/** [lld] At the selected completion, assign the assembled receiver once before entering the continuation. */
-export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
-    design();
-}
 
 /** [lld]
  * An item of a list literal waits in a name until all items are there.
@@ -78,11 +64,6 @@ export function appendRange(
 
 /** [lld] Bind the source once. Materialize each FieldGroup.parts home in source layout order before the selected initializer list, keeping overwritten values for their projected ends. */
 export function installGroup(frame: mut<Frame>, page: Source, group: FieldGroup<Use>, value: ExpressionId): void {
-    design();
-}
-
-/** [lld] Reserve the constructor receiver's selected native field homes before the first assignment. Outcomes.completesReceiver selects the assembly point. */
-export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
     design();
 }
 

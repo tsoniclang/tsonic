@@ -3,12 +3,13 @@
  * Excludes: Discovering a wait by tracing calls or recursively resuming parents.
  */
 
-import type { Block } from "../../tree/block.js";
-import type { Sequence } from "@core/bodies/statements";
-import type { Source } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
-import type { ExpressionId } from "../frame/frame.js";
+import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
+import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Block } from "../../tree/block.js";
+
 /** [lld] Consume one task through the supplied future or handle ABI. Take failure from the operation point, close from pending, and successful completion from resume. */
 export function awaitValue(
     frame: mut<Frame>,
@@ -19,8 +20,6 @@ export function awaitValue(
 ): ExpressionId {
     design();
 }
-import type { Frame } from "../frame/frame.js";
-import type { Suspension, Resumption, Delivery } from "@program/targets/control/events";
 
 /** [lld] Store the live bindings, backing coordinates, pending child or offer and the active context before arming notification. Return this suspension’s close arm. Resume a ready Rust poll immediately. */
 export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): Block | null {
@@ -35,10 +34,5 @@ export function resume(
     active: Resumption,
     delivery: Delivery,
 ): void {
-    design();
-}
-
-/** [lld] Share a terminal delivery end only when all published resume and close paths agree on it. */
-export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): boolean {
     design();
 }

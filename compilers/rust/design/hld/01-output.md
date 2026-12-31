@@ -24,17 +24,20 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           runtime.ts              Closed runtime operation selection.
         cleanup/
           ends.ts                 Native consumption at a selected end, and duty flag updates.
-          entries.ts              One projected cleanup per physical representation and its direct entry labels.
-          general.ts              Rust branches and joins for the supplied general plan.
-          ordered.ts              One native sequence of ends with entry points into its suffixes.
+          entries.ts              The recursion of departures and ends: an entry, its steps, their failures and the installation.
+          general.ts              Questions about the supplied general plan, and the exchange that takes a displaced value.
+          input.ts                What a cleanup receives, its entry flags and the projection of the plan.
+          route.ts                The questions about the way of a departure, and the arrival at its target.
         expressions/
           calls.ts                The native call boundary after child evaluation.
           construction.ts         Installation into one typed receiver in selected order.
           growth.ts               Appending to the place of a store instead of a copy of its list or text.
           expression.ts           Typed expression recursion and the consumption of each operand at its use.
-          places.ts               Prepared Rust lvalues and observations.
+          places.ts               Prepared Rust lvalues.
+          receiver.ts             The receiver of a constructor whose fields arrive one by one.
           results.ts              Results of statements and arms that reach no value.
           separate.ts             The names of the fields that leave a holder at an event.
+          use.ts                  The observation of a place and the consumption of a value at its use.
         frame/
           arms.ts                 The match that lends several parts of one arm.
           bindings.ts             Native homes for the selected declarations, implicit inputs and storage obligations.
@@ -51,6 +54,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
           step.ts                 One native field or child end for a selected type.
           work.ts                 Typed queues for recursive owner destruction.
         statements/
+          chain.ts                The failing calls at the end of a block, joined before its last release.
           exits.ts                Rust transfers out of lexical constructs and through a saved finalizer.
           finalizers.ts           Finalizers whose return leaves with a native exit.
           iteration.ts            Native phases of a traversal, including the close edge.
@@ -59,6 +63,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         suspension/
           close.ts                Unopened and paused close with a single owner.
           resume.ts               Typed activation fields and continuation placement.
+          terminal.ts             The last await of a task whose result and last release share one end.
         types/
           arrow.ts                The code of an arrow.
           environment.ts          The struct of what an arrow has captured, and its two ends.
@@ -357,7 +362,7 @@ A file is split by subject.
 
 ## 2. Imports
 
-The layers are tree, printer, layout, selection, emit and project. Import within a layer or from earlier ones. Machine units join the layer that owns their result. The instruction data belongs to tree, write to printer, driver to layout and call to emit. Keep import edges acyclic. The runtime is a separate crate.
+The layers are tree, printer, layout, selection, emit and project. Import within a layer or from earlier ones. Machine units join the layer that owns their result. The instruction data belongs to tree, write to printer, driver to layout and call to emit. Keep import edges acyclic. A recursion has one owner: `cleanup/entries.ts` for departures and ends, `expressions/expression.ts` for expressions with their calls, `statements/statement.ts` for statements. What these files ask stands in files below them. An expression can contain blocks. The expression printer writes them through `BlockPrinter` of the Writer, which `printer/statement.ts` implements. The runtime is a separate crate.
 
 | Folder | May use |
 | --- | --- |

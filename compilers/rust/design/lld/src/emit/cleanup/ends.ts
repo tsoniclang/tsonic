@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import { type CleanupInput } from "./entries.js";
+import { type CleanupInput } from "./input.js";
 import { type Change } from "@program/targets/control/events";
 import { type EndFailure } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";

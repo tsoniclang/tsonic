@@ -6,9 +6,21 @@
 import type { List } from "@platform/list";
 import type { Authored } from "./files.js";
 import { design } from "../../design.js";
-import { type mut, type uint32 } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
+import type { Block } from "../tree/block.js";
+import type { Tree } from "../tree/tree.js";
+
+/** [lld] The blocks inside an expression. printer/statement implements it as Statements, so printer/code does not import the statements. */
+export interface BlockPrinter {
+    /** [lld] Write the block with its braces. */
+    block(out: mut<Writer>, tree: Tree, body: Block): void;
+    /** [lld] Write the statements, each on a line of its own, without braces. */
+    sequence(out: mut<Writer>, tree: Tree, rows: Block): void;
+}
 
 export class Writer {
+    /** [lld] The printer of the blocks in the text of this writer. It outlives the writer. */
+    readonly blocks: borrow<BlockPrinter, blocks>;
     authored: List<Authored>;
     lineNumber: uint32;
     /** [lld] The active native Result label while printing the corresponding protected block. */
@@ -21,7 +33,7 @@ export class Writer {
     /** [lld] A Finish here breaks out of a body that never waits, with the delivery itself. Set by module for a ready task. */
     inReady: boolean;
 
-    constructor() {
+    constructor(blocks: BlockPrinter) {
         design();
     }
 

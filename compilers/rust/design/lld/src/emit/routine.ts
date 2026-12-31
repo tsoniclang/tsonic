@@ -3,20 +3,14 @@
  * Excludes: Converting a producer to a second entry by inspecting consumers.
  */
 
-import type { Source } from "./frame/source.js";
 import { design } from "../../design.js";
-import type { mut, uint32 } from "@platform/core";
-import type { Domain, SelectedBody } from "@program/targets/control/bodies";
-import type { Link } from "./frame/link.js";
-import type { Frame } from "./frame/frame.js";
+import type { mut } from "@platform/core";
+import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Refusal } from "@program/targets/refusal";
-import type { Routine, Effects } from "../tree/routine.js";
+import type { Frame } from "./frame/frame.js";
+import type { Source } from "./frame/source.js";
 import type { Block } from "../tree/block.js";
-
-/** [lld] Use layout.selection and the associated instance owner for the impl lifetime, call writeBody once and attach the result to its module. Propagate the first refusal before output. */
-export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {
-    design();
-}
+import type { Routine, Effects } from "../tree/routine.js";
 
 /** [lld] SequenceBody and AsyncSequence require a resumable producer. A Task requires a pinned activation exactly when canSuspend. Ordinary and ConstructorBody never do. */
 export function needsFrame(body: SelectedBody): boolean {

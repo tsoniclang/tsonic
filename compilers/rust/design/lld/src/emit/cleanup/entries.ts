@@ -1,56 +1,20 @@
 /** [lld]
- * Owns: One projected cleanup per physical representation and its direct entry labels.
- * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains.
+ * Owns: The recursion of departures and ends: an entry, its steps, their failures and the installation.
+ * Excludes: Determining liveness, invasively modifying the plan or rebuilding entry chains. The questions about a way stand in route.
  */
 
+import type { Suspension } from "@program/targets/control/events";
+import type { Event } from "@program/targets/control/events";
+import type { Signal } from "@program/targets/control/bodies";
 import { design } from "../../../design.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
-import type { Source } from "../frame/source.js";
+import type { Point } from "@core/bodies/structure";
+import type { mut } from "@platform/core";
+import type { InstallValue, StepRef, Entry, Ordered } from "@program/targets/control/cleanup";
+import type { Departure, EntryKey } from "@program/targets/control/events";
+import { Prepared } from "./input.js";
+import type { CleanupInput } from "./input.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { type Departure, type EntryKey, type Guard } from "@program/targets/control/events";
-import { type List } from "@platform/list";
-import { type Cleanup, type Region } from "@program/targets/control/cleanup";
-import type { SelectedBody } from "@program/targets/control/bodies";
-import type { BindingRef, Point } from "@core/bodies/structure";
-
-/** [lld] Save the evaluated destination and source together until the selected installation. */
-export class Prepared implements ImplicitlyCopyable {
-    readonly place: ExpressionId;
-    readonly depth: uint32;
-    installed: boolean;
-    readonly value: ExpressionId;
-    /** [lld] Carry the authored destination through every install of the same replacement. */
-    readonly written: BindingRef | null;
-    constructor(place: ExpressionId, value: ExpressionId, depth: uint32, written: BindingRef | null) {
-        design();
-    }
-}
-
-/** [lld] The native operation performs the range end at this point, including all removed elements. */
-export class RangeCall implements ImplicitlyCopyable {
-    readonly at: Point;
-    readonly value: ExpressionId;
-    constructor(at: Point, value: ExpressionId) {
-        design();
-    }
-}
-
-/** [lld] Whether the plan of a replacement consists of the installation alone. Called by the store and by growth. */
-export function onlyInstalls(page: Source, entry: EntryKey): boolean {
-    design();
-}
-
-export type CleanupInput = Prepared | RangeCall | BindingRef | null;
-
-/** [lld] Use body.cleanup(retained) once after choosing storage. Keep distinct replacement plans even in a scope with a null region. */
-export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
-    design();
-}
-
-/** [lld] Declare each projected boolean on region entry, including fresh routine entry. Write its initial value only for initialRead. Use mut for initialRead or rewritten. */
-export function enterRegion(frame: mut<Frame>, region: Region | null): void {
-    design();
-}
+import type { Source } from "../frame/source.js";
 
 /** [lld] Read the named entry. Sample all guards before applying the projected entry changes once, including at NoWork, continuation and failed end. Emit PassOn, EnterCleanup or Handler according to the selected failure disposition. */
 export function enterCleanup(frame: mut<Frame>, page: Source, departure: Departure, input: CleanupInput): void {
@@ -62,7 +26,50 @@ export function entryBlock(frame: mut<Frame>, page: Source, key: EntryKey, input
     design();
 }
 
-/** [lld] Resolve the guard snapshot from the current cleanup entry. */
-export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {
+/** [lld] Save the pending payload and destination. Pass the full departure to enterCleanup before applying any changes. Keep the enclosing context across a caught failure. */
+export function depart(
+    frame: mut<Frame>,
+    page: Source,
+    exit: Departure,
+    result: ExpressionId | null,
+    input: CleanupInput,
+): void {
+    design();
+}
+
+/** [lld] Take a completed path from the selected event exactly once, including a projected NoWork with changes. ContinueHere has no entry. In a finalizer that several ways enter, record the event for every group: with `passes` when each way goes on with the next text, otherwise with one choice by splitSignal. */
+export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
+    design();
+}
+
+/** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. A null source consumes the prepared value of the current operation. Consume this duty once even if the native source already occupies the destination. */
+export function install(frame: mut<Frame>, page: Source, work: InstallValue, prepared: Prepared | null): void {
+    design();
+}
+
+/** [lld] Select by plan and position. Test the entry snapshot. For an action consume before changes, then work, branching to success or the exact residual failed departure including Install. Read Entry.install on that action without entering the entry again. End both arms before Guarded.join and write the join once, preserving the enclosing exclusive stop. */
+export function writeStep(
+    frame: mut<Frame>,
+    page: Source,
+    at: StepRef,
+    input: CleanupInput,
+    stop: StepRef | null,
+): void {
+    design();
+}
+
+/** [lld] Enter at start.index. Skip false ends with their before changes. Clear active duties before consuming them. Keep the last escaping failure through all remaining ends and use entry.onFailure. */
+export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, order: Ordered, input: CleanupInput): void {
+    design();
+}
+
+/** [lld] At a grouped site emit one match on the innermost waiting route for a replacement, failure, leave, local finalizer completion or cancellation. Stage a return operand before the choice. Each way of a waiting offer ends the binding under which it offers the value. */
+export function splitSignal(
+    frame: mut<Frame>,
+    page: Source,
+    event: Event,
+    signal: Signal,
+    input: CleanupInput | Suspension | ExpressionId,
+): boolean {
     design();
 }

@@ -8,7 +8,22 @@ import { type mut } from "@platform/core";
 import type { Block } from "../tree/block.js";
 import { type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import type { Writer } from "./writer.js";
+import type { BlockPrinter, Writer } from "./writer.js";
+
+/** [lld] The blocks that an expression contains, for printer/code. Each method calls the function with its name. */
+export class Statements implements BlockPrinter {
+    constructor() {
+        design();
+    }
+    /** [lld] Call block. */
+    block(out: mut<Writer>, tree: Tree, body: Block): void {
+        design();
+    }
+    /** [lld] Call sequence. */
+    sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+        design();
+    }
+}
 
 /** [lld] Print an outer routine block. An ordinary unit routine needs no trailing empty return. */
 export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: boolean): void {

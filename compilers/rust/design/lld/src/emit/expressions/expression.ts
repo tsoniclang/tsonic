@@ -3,53 +3,46 @@
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 
-import { type Literal } from "@core/bodies/expressions";
-import { type Read } from "@core/bodies/expressions";
-import { type Projection } from "@core/bodies/expressions";
-import { type TypeTest } from "@core/bodies/expressions";
-import { type Cast } from "@core/bodies/expressions";
-import { type Scalar } from "@core/bodies/expressions";
-import { type Negate } from "@core/bodies/expressions";
-import { type Compare } from "@core/bodies/expressions";
-import { type Prefix } from "@core/bodies/expressions";
-import { type Conditional } from "@core/bodies/expressions";
-import { type ShortCircuit } from "@core/bodies/expressions";
-import { type Coalesce } from "@core/bodies/expressions";
-import { type Construct } from "@core/bodies/expressions";
-import { type Fill } from "@core/bodies/expressions";
-import { type Interpolate } from "@core/bodies/expressions";
-import { type FunctionValue } from "@core/bodies/expressions";
-import { type Call } from "@core/bodies/expressions";
-import { type Start } from "@core/bodies/expressions";
-import { type Wait } from "@core/bodies/expressions";
-import { type ExpressionRef } from "@core/bodies/structure";
-import { type Invocation } from "@program/targets/control/bodies";
-import { type Suspension } from "@program/targets/control/events";
 import { design } from "../../../design.js";
+import type { IdList } from "@base/identity/list";
+import type {
+    Literal,
+    Read,
+    Projection,
+    TypeTest,
+    Cast,
+    Scalar,
+    Negate,
+    Compare,
+    Prefix,
+    Conditional,
+    ShortCircuit,
+    Coalesce,
+    Construct,
+    Fill,
+    Interpolate,
+    FunctionValue,
+    Call,
+    Start,
+    Wait,
+} from "@core/bodies/expressions";
 import type { Arm } from "@core/bodies/statements";
-import { type Source } from "../frame/source.js";
-import { type mut, type uint32 } from "@platform/core";
-import { type Use } from "@program/targets/control/events";
 import { Point } from "@core/bodies/structure";
+import type { ExpressionRef } from "@core/bodies/structure";
+import type { mut, uint32 } from "@platform/core";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Suspension, Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
+import type { Source } from "../frame/source.js";
+import type { Expression } from "../../tree/expression.js";
 
 /** [lld] A required operand must produce a Rust expression, including unit. */
 export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
     design();
 }
+
 /** [lld] Visit this child at its source position. Apply observe, save, selectors, support, activation, decision and handoff as given. The consumer completes its own installation point once. A void or stopped child has no native value. */
 export function writeUse(frame: mut<Frame>, page: Source, use: Use, owner: Point | null): ExpressionId | null {
-    design();
-}
-
-/** [lld] Apply the published observation and handoff to a child once, including a future consumed directly by Wait. Evaluate an unsaved value before any distinct handoff work. Defer a matching owner to its consumer. A never child stops at its own expression. */
-function finishUse(
-    frame: mut<Frame>,
-    page: Source,
-    use: Use,
-    child: ExpressionId | null,
-    owner: Point | null,
-): ExpressionId | null {
     design();
 }
 
@@ -210,6 +203,26 @@ function writeWait(
     page: Source,
     id: ExpressionRef,
     node: Wait<Use, Suspension>,
+): ExpressionId | null {
+    design();
+}
+
+/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. The Rust provider has already excluded kernel demand. Perform all fallible adapter preparation while the caller still owns the values. */
+export function prepareCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Start a direct producer once unless the surrounding Wait consumes the future. Retain the resulting task only if selected. Preserve a synchronous producer’s Result for its owning failure interval. Retention itself returns a task, including on admission refusal. */
+export function rawCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    future: boolean,
 ): ExpressionId | null {
     design();
 }
