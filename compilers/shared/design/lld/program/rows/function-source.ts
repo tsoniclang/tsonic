@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Resolve a whole function origin against program constants for both thread transfers and kernel inputs
+ * Owns: Resolve unique function origins for fixed arguments and named constants for all supplier queries
  * Excludes: Permission to run the function
  */
 
@@ -12,7 +12,6 @@ import type { OperationId } from "../../core/operations/operation.js";
 import { type ConstantId } from "../../core/storage/constant.js";
 import type { InstanceId } from "../../core/storage/key.js";
 import type { Taken } from "../../core/storage/place.js";
-import type { List } from "../../platform/list.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { type uint32 } from "../../platform/core.js";
 import type { ProgramRows } from "./program.js";
@@ -38,22 +37,5 @@ export function namedFunction(program: ProgramRows, id: ConstantId): InstanceId 
 }
 
 export function buildAt(rows: BodyRows, id: OperationId): ClosureBuild {
-    design();
-}
-
-/** [lld]
- * For thread transfer, follow all whole writes using visitFills and
- * functionInput. Visit each slot once, keeping original inputs and captures
- * alongside replacements. Stop at each qualified slot. Return the failing
- * operation for an unknown write or alias, null for an unknown constant
- * or no origin, otherwise all proven origins. The body is already checked
- * for initialization. Each local chain starts with a supplied value.
- */
-export function functionSources(
-    program: ProgramRows,
-    rows: BodyRows,
-    value: Taken,
-    known: (slot: SlotId) => boolean,
-): List<FunctionSource> | OperationId | null {
     design();
 }
