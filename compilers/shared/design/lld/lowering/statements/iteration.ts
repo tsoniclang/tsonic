@@ -88,7 +88,13 @@ export class Walk implements ImplicitlyCopyable {
      * The frame then names that scope until its block is removed.
      * Keep normal exhaustion separate from failure, break and producer close.
      */
-    close(frame: mut<Frame>, protocol: owned<Protocol<Child>>, item: BindingRef, deliver: Point, label: string | null): void {
+    close(
+        frame: mut<Frame>,
+        protocol: owned<Protocol<Child>>,
+        item: BindingRef,
+        deliver: Point,
+        label: string | null,
+    ): void {
         design();
     }
 }

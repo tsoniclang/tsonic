@@ -256,7 +256,14 @@ export class Iteration implements ImplicitlyCopyable {
     readonly body: StatementId;
     readonly holds: boolean;
 
-    constructor(source: ExpressionId, item: LocalId, bound: Bound | null, body: StatementId, holds: boolean, label: string | null) {
+    constructor(
+        source: ExpressionId,
+        item: LocalId,
+        bound: Bound | null,
+        body: StatementId,
+        holds: boolean,
+        label: string | null,
+    ) {
         design();
     }
 }

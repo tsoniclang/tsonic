@@ -53,7 +53,13 @@ export class ForLoop implements ImplicitlyCopyable {
     readonly update: Child | null;
     readonly body: Child;
 
-    constructor(initializer: Child | null, test: Child | null, update: Child | null, body: Child, label: string | null) {
+    constructor(
+        initializer: Child | null,
+        test: Child | null,
+        update: Child | null,
+        body: Child,
+        label: string | null,
+    ) {
         design();
     }
 }
