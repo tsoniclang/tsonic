@@ -325,6 +325,15 @@ export function unionInput(selection: Selection, body: SelectedBody, position: u
     return selection.unions.input(body.number, position);
 }
 
+export function sourceUnions(selection: Selection, body: SelectedBody, position: uint32): List<uint32> {
+    const types = selection.unions.narrowerSources(body.number, position);
+    let result = createList<uint32>();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        appendRow(result, types.at(i).position);
+    }
+    return move(result);
+}
+
 export function unionResult(selection: Selection, body: SelectedBody): UnionSupply | null {
     return selection.unions.result(body.number);
 }

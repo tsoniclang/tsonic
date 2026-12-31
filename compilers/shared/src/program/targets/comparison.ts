@@ -1,6 +1,6 @@
 import { Id } from "../../base/identity/id.js";
 import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { arm } from "./unions.js";
+import { arm, unions } from "./unions.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TemplateTypes, Body } from "../../core/bodies/body.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../core/bodies/structure.js";
@@ -89,7 +89,43 @@ import { statement } from "./statements.js";
 import { support, events, uses, operands, arithmetic } from "./equivalence.js";
 import { binding, location, points } from "./control/cleanup.js";
 
-function bindings(a: Binding, b: Binding): boolean {
+function sameLoans(a: Storage, b: Storage): boolean {
+    return a.storedLoan === b.storedLoan && a.interfaceLoan === b.interfaceLoan;
+}
+
+function sameResultLoans(a: Signature, b: Signature): boolean {
+    return a.result.storedLoan === b.result.storedLoan && a.result.interfaceLoan === b.result.interfaceLoan;
+}
+
+// A retained requirement can select different implementations. Their
+// corresponding formal positions must still have a single convention.
+function witnessLoans(a: SelectedBody, b: SelectedBody): boolean {
+    const x = a.signature.receiver;
+    const y = b.signature.receiver;
+    if (x === null || y === null) {
+        if (x !== null || y !== null) {
+            return false;
+        }
+    } else if (!sameLoans(a.binding(x).storage, b.binding(y).storage)) {
+        return false;
+    }
+    if (
+        !sameResultLoans(a.signature, b.signature) ||
+        rowCount(a.signature.parameters) !== rowCount(b.signature.parameters)
+    ) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(a.signature.parameters); i += 1) {
+        const left = a.binding(rowAt(a.signature.parameters, i));
+        const right = b.binding(rowAt(b.signature.parameters, i));
+        if (!sameLoans(left.storage, right.storage)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function bindings(a: Binding, b: Binding, joinLoans: boolean): boolean {
     const x: borrow<Storage> = a.storage;
     const y: borrow<Storage> = b.storage;
     const l = x.list;
@@ -110,6 +146,7 @@ function bindings(a: Binding, b: Binding): boolean {
     }
     return (
         sameTypeId(a.declared, b.declared) &&
+        (joinLoans || sameLoans(x, y)) &&
         x.changedAfterCapture === y.changedAfterCapture &&
         x.movesOutOfCapture === y.movesOutOfCapture &&
         a.mode.same(b.mode) &&
@@ -120,8 +157,6 @@ function bindings(a: Binding, b: Binding): boolean {
         b.supplier === null &&
         x.addressRequired === y.addressRequired &&
         x.replacesInput === y.replacesInput &&
-        x.storedLoan === y.storedLoan &&
-        x.interfaceLoan === y.interfaceLoan &&
         x.sharedCell === y.sharedCell &&
         !x.captured &&
         !y.captured &&
@@ -143,8 +178,6 @@ function signature(a: Signature, b: Signature): boolean {
         a.fails !== b.fails ||
         !x.mode.same(y.mode) ||
         !x.origins.same(y.origins) ||
-        x.storedLoan !== y.storedLoan ||
-        x.interfaceLoan !== y.interfaceLoan ||
         rowCount(a.captures) !== 0 ||
         rowCount(b.captures) !== 0 ||
         rowCount(a.implicit) !== 0 ||
@@ -359,29 +392,33 @@ function call(a: Call<Use, Invocation>, b: Call<Use, Invocation>): boolean {
     return true;
 }
 
-export class Comparison {
-    private readonly program: borrow<Program, program>;
-    private readonly selected: borrow<Selection, selected>;
-    private readonly layouts: borrow<Uint32Vector, layouts>;
-    private readonly unions: borrow<Uint32Vector, unions>;
-    private readonly routines: borrow<Uint32Vector, routines>;
+export class DefinitionScope {
+    readonly program: borrow<Program, program>;
+    readonly selected: borrow<Selection, selected>;
+    readonly sources: Uint32Vector;
+    readonly joinLoans: boolean;
 
-    constructor(
-        program: Program,
-        selected: Selection,
-        layouts: Uint32Vector,
-        routines: Uint32Vector,
-        unions: Uint32Vector,
-    ) {
+    constructor(program: Program, selected: Selection, joinLoans: boolean) {
         this.program = program;
         this.selected = selected;
+        this.sources = unions(program, selected);
+        this.joinLoans = joinLoans;
+    }
+}
+
+export class Comparison {
+    private readonly scope: borrow<DefinitionScope, scope>;
+    private readonly layouts: borrow<Uint32Vector, layouts>;
+    private readonly routines: borrow<Uint32Vector, routines>;
+
+    constructor(scope: DefinitionScope, layouts: Uint32Vector, routines: Uint32Vector) {
+        this.scope = scope;
         this.layouts = layouts;
-        this.unions = unions;
         this.routines = routines;
     }
 
     private union(source: TypeId, a: TypeId, b: TypeId): boolean {
-        const types: borrow<Types> = this.program.types;
+        const types: borrow<Types> = this.scope.program.types;
         const count = types.memberCount(source);
         if (count !== types.memberCount(a) || count !== types.memberCount(b)) {
             return false;
@@ -406,7 +443,7 @@ export class Comparison {
         if (source === null) {
             return false;
         }
-        const types: borrow<Types> = this.program.types;
+        const types: borrow<Types> = this.scope.program.types;
         const kind = types.kind(source);
         if (kind.same(kindVariable)) {
             return true;
@@ -440,12 +477,12 @@ export class Comparison {
     }
 
     layout(first: TypeId, second: TypeId): boolean {
-        const source = this.unions.at(first.position);
+        const source = this.scope.sources.at(first.position);
         if (source !== 0) {
-            if (this.unions.at(second.position) !== source) {
+            if (this.scope.sources.at(second.position) !== source) {
                 return false;
             }
-            const types: borrow<Types> = this.program.types;
+            const types: borrow<Types> = this.scope.program.types;
             const left = types.withoutAbsence(first);
             const right = types.withoutAbsence(second);
             // A platform may write the present alternatives as their own enum.
@@ -457,8 +494,8 @@ export class Comparison {
             }
             return this.union(new Id<TypeRow>(source - 1), first, second);
         }
-        const a = this.program.classLayout(first);
-        const b = this.program.classLayout(second);
+        const a = this.scope.program.classLayout(first);
+        const b = this.scope.program.classLayout(second);
         if (
             a === null ||
             b === null ||
@@ -478,15 +515,15 @@ export class Comparison {
         ) {
             return false;
         }
-        const types: borrow<Types> = this.program.types;
+        const types: borrow<Types> = this.scope.program.types;
         if (types.argumentCount(first) !== types.argumentCount(second)) {
             return false;
         }
         for (let i: uint32 = 0; i < a.fields.count; i += 1) {
-            const l = this.program.at(a.fields, i);
-            const r = this.program.at(b.fields, i);
-            const x = this.program.field(l);
-            const y = this.program.field(r);
+            const l = this.scope.program.at(a.fields, i);
+            const r = this.scope.program.at(b.fields, i);
+            const x = this.scope.program.field(l);
+            const y = this.scope.program.field(r);
             const open = x.declared;
             const other = y.declared;
             if (
@@ -497,7 +534,7 @@ export class Comparison {
                 !x.content.same(y.content) ||
                 x.frozen !== y.frozen ||
                 x.restricted !== y.restricted ||
-                this.selected.independentField(l) !== this.selected.independentField(r) ||
+                this.scope.selected.independentField(l) !== this.scope.selected.independentField(r) ||
                 !this.type(open, x.type, y.type)
             ) {
                 return false;
@@ -521,13 +558,26 @@ export class Comparison {
         if (open === null || !is<Id<InstanceKey>>(y)) {
             return false;
         }
-        const l = this.program.instance(instance).application;
-        const r = this.program.instance(y).application;
+        const l = this.scope.program.instance(instance).application;
+        const r = this.scope.program.instance(y).application;
         if (is<RequirementKey>(open)) {
             // Both closed calls were proven witnesses of this same source
             // occurrence. Call effects, operations and the result type are
             // compared by the caller, independently of the witness names.
-            const types: borrow<Types> = this.program.types;
+            if (!this.scope.joinLoans && !instance.same(y)) {
+                if (
+                    !this.scope.selected.facts.index.body(instance.position) ||
+                    !this.scope.selected.facts.index.body(y.position)
+                ) {
+                    return false;
+                }
+                const first = this.scope.selected.body(instance.position, new Host());
+                const second = this.scope.selected.body(y.position, new Host());
+                if (!witnessLoans(first, second)) {
+                    return false;
+                }
+            }
+            const types: borrow<Types> = this.scope.program.types;
             return (
                 types.kind(open.contract).same(kindInterface) &&
                 types.kind(open.owner).same(kindVariable) &&
@@ -553,9 +603,9 @@ export class Comparison {
         for (let i: uint32 = 0; i < open.actuals.count; i += 1) {
             if (
                 !this.type(
-                    this.program.types.argument(open.actuals, i),
-                    this.program.at(l.actuals, i),
-                    this.program.at(r.actuals, i),
+                    this.scope.program.types.argument(open.actuals, i),
+                    this.scope.program.at(l.actuals, i),
+                    this.scope.program.at(r.actuals, i),
                 )
             ) {
                 return false;
@@ -569,7 +619,7 @@ export class Comparison {
             return false;
         }
         const source = open.expressions.at(x.value.expression.position);
-        const types: borrow<Types> = this.program.types;
+        const types: borrow<Types> = this.scope.program.types;
         for (let j: uint32 = 0; j < rowCount(x.types); j += 1) {
             const left = rowAt(x.types, j);
             const right = rowAt(y.types, j);
@@ -601,7 +651,7 @@ export class Comparison {
         }
         const l = x.numeric;
         const r = y.numeric;
-        const types: borrow<Types> = this.program.types;
+        const types: borrow<Types> = this.scope.program.types;
         const dest = open.expressions.at(i);
         if (types.open(dest) || !this.fixed(open, x.value)) {
             const operand = open.expressions.at(x.value.expression.position);
@@ -639,7 +689,7 @@ export class Comparison {
     }
 
     private optional(open: TemplateTypes, value: Use, other: Use): boolean {
-        const types: borrow<Types> = this.program.types;
+        const types: borrow<Types> = this.scope.program.types;
         const source = open.expressions.at(value.expression.position);
         if (
             !types.kind(source).same(kindUnion) ||
@@ -722,7 +772,7 @@ export class Comparison {
             return is<Construct<Use>>(y) && construct(x, y);
         }
         if (is<Fill>(x)) {
-            return is<Fill>(y) && !this.program.types.open(open.expressions.at(i));
+            return is<Fill>(y) && !this.scope.program.types.open(open.expressions.at(i));
         }
         if (is<TypeTest<Use>>(x)) {
             return is<TypeTest<Use>>(y) && this.test(open, x, y);
@@ -782,7 +832,7 @@ export class Comparison {
     }
 
     private fixed(open: TemplateTypes, value: Use | null): boolean {
-        return value === null || !this.program.types.open(open.expressions.at(value.expression.position));
+        return value === null || !this.scope.program.types.open(open.expressions.at(value.expression.position));
     }
 
     private header(a: SelectedBody, b: SelectedBody): boolean {
@@ -804,20 +854,21 @@ export class Comparison {
             !a.canSuspend &&
             !b.canSuspend &&
             a.sameCleanup(b) &&
+            (this.scope.joinLoans || sameResultLoans(a.signature, b.signature)) &&
             signature(a.signature, b.signature)
         );
     }
 
     routine(first: InstanceId, second: InstanceId): boolean {
-        const code: borrow<Body> = this.program.instance(first).code.body;
-        const other: borrow<Body> = this.program.instance(second).code.body;
+        const code: borrow<Body> = this.scope.program.instance(first).code.body;
+        const other: borrow<Body> = this.scope.program.instance(second).code.body;
         const open: borrow<TemplateTypes | null> = code.rows.template;
         const original: borrow<TemplateTypes | null> = other.rows.template;
         if (open === null || original === null || open.owner.serial !== original.owner.serial) {
             return false;
         }
-        const a = this.selected.body(first.position, new Host());
-        const b = this.selected.body(second.position, new Host());
+        const a = this.scope.selected.body(first.position, new Host());
+        const b = this.scope.selected.body(second.position, new Host());
         if (!this.header(a, b) || !this.type(open.result, a.signature.result.type, b.signature.result.type)) {
             return false;
         }
@@ -825,7 +876,9 @@ export class Comparison {
             return false;
         }
         for (let i: uint32 = 0; i < code.inputs.count; i += 1) {
-            if (this.selected.independentInput(a.number, i) !== this.selected.independentInput(b.number, i)) {
+            if (
+                this.scope.selected.independentInput(a.number, i) !== this.scope.selected.independentInput(b.number, i)
+            ) {
                 return false;
             }
         }
@@ -843,7 +896,7 @@ export class Comparison {
         for (let i: uint32 = 0; i < rowCount(a.bindings); i += 1) {
             const x = rowAt(a.bindings, i);
             const y = rowAt(b.bindings, i);
-            if (!bindings(x, y) || !this.type(x.declared, x.type, y.type)) {
+            if (!bindings(x, y, this.scope.joinLoans) || !this.type(x.declared, x.type, y.type)) {
                 return false;
             }
         }
