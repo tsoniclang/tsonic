@@ -19,6 +19,8 @@ export interface BlockPrinter {
 }
 
 export class Writer {
+    /** [lld] The origin that `blocks` names. */
+    private readonly printer: borrow<BlockPrinter, printer>;
     authored: List<Authored>;
     lineNumber: uint32;
     /** [lld] The active native Result label while printing the corresponding protected block. */
