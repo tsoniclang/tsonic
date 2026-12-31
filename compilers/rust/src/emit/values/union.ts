@@ -354,7 +354,8 @@ export function convertUnion(
         const loan = frame.expression(new Builtin(path, inputs, false));
         return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
     }
-    const reference = read && !source.loan;
+    const copyArm = !read && !source.loan && !page.program.implicit(source.type) && page.program.implicit(target);
+    const reference = (read || copyArm) && !source.loan;
     const present = page.program.types.withoutAbsence(target);
     if (source.loan === read && !present.same(target) && present.same(source.type)) {
         // The same enum, now with room for null.
@@ -388,6 +389,8 @@ export function convertUnion(
         let action = "same";
         if (source.loan && !read && page.layout.pointer(arm, readPassing) && page.program.implicit(arm)) {
             action = page.layout.boxes.has(arm) ? "rebox" : "clone";
+        } else if (copyArm && !absence(page.program, arm)) {
+            action = page.layout.bitwise(arm) && !page.layout.boxes.has(arm) ? "scalar" : "clone";
         } else if (reference && !absence(page.program, arm)) {
             if (page.layout.boxes.has(arm)) {
                 action = "block";

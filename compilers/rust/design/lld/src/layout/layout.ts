@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Native forms for selected types, loans and ends.
+ * Seed physical recursion at owning indirections and propagate via selected ownership only.
+ * For static bounds propagate actual stored loans and slice storage through named parts. Runtime jobs own their execution.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 

@@ -199,7 +199,7 @@ class Sources {
                 return false;
             }
             reader.files.insert(file);
-            if (use.instance === "project") {
+            if (use.instance === "project" && !question.library) {
                 const name = `ts0_native${modules.len()}`;
                 selected.set(file, "crate::" + name);
                 modules.push(name);

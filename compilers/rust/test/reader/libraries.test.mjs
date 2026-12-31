@@ -145,6 +145,7 @@ test("a library checked at its own root reads the public Cargo target with its s
     assert.match(crate(folder, "crate")[0], /No library target/);
     writeFileSync(join(folder, "src/lib.rs"), "pub mod own;");
     writeFileSync(join(folder, "src/own.rs"), "pub fn selected_value() { calc::extra::available(); }");
+    begin();
     const rows = crate(folder, "crate");
     assert.equal(rows[0], "");
     assert.ok(rows.includes("selected_value"));

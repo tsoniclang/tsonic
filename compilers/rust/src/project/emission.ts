@@ -151,6 +151,7 @@ function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, fil
     appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root));
     const threads = printThreads(types, "tsonic_threads.rs");
     if (threads !== null) {
+        root.moduleBoundary = true;
         root.items.add(new Module("tsonic_threads", "tsonic_threads.rs"));
         appendRow(manifest.files, "tsonic_threads.rs");
         appendRow(files, move(threads));

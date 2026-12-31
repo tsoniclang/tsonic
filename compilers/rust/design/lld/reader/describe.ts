@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Inspection of selected native packages for describe.
+ * Compare the canonical installed file with the public spans rooted at the Cargo target.
  * Excludes: Visiting executable bodies.
  */
 

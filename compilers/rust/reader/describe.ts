@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { Tools } from "./cargo";
 import { attribute, markers, Marker } from "./markers";
@@ -69,7 +70,7 @@ export function installedSource(folder: string, alias: string, file: string, rea
     }
     let loaded = reader.take(folder, alias, folder);
     loaded.homes.nativeFile = true;
-    const path = sourceModule(loaded.doc, loaded.homes, alias, loaded.base, file);
+    const path = sourceModule(loaded.doc, loaded.homes, alias, loaded.base, realpathSync(file));
     let result: Library[] = [loaded.library(path ?? alias)];
     if (path === null) {
         result[0].code = "RUST_LINK";

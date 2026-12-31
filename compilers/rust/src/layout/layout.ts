@@ -27,6 +27,7 @@ import {
     kindAsyncSequence,
     kindCallable,
     kindInterface,
+    kindList,
     kindSlice,
     kindSequence,
     kindTask,
@@ -334,16 +335,19 @@ export class Layout {
             const kind = program.types.kind(type);
             // Rustdoc publishes each lifetime and type parameter as a
             // private loan or retained field. Include both through named edges.
-            if (contents.containsLoan(type) || kind.same(kindSlice) || kind.same(kindTask) || steps(kind)) {
+            if (contents.containsLoan(type) || kind.same(kindSlice)) {
                 local.replace(i, 1);
             }
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.
             const resource = nativeOwner(program, type);
             const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
+            // A type parameter can put a copied handle and enclosing records
+            // in a group without any corresponding recursive Rust storage.
+            const indirect = kind.same(kindList) || kind.same(kindCallable) || this.boxes.has(type);
             if (
                 resource ||
-                (contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
+                (indirect && contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
                 kind.same(kindTask) ||
                 steps(kind) ||
                 kind.same(kindInterface) ||
