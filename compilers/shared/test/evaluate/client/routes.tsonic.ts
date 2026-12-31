@@ -3,7 +3,6 @@ import { BodyRows } from "../../../src/core/bodies/body.js";
 import { proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { PairIndex } from "../../../src/base/identity/pair-index.js";
 
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
 import {
@@ -67,7 +66,7 @@ import { CellPlace, type ObjectMark, plainCell, TextValue } from "../../../src/e
 import { domainUInt32 } from "../../../src/names/declarations/standard.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
-import { Evaluation } from "../../../src/program/evaluation/evaluation.js";
+import { ClosedSource } from "./closed.tsonic.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindUInt32 } from "../../../src/types/domains/domains.js";
 import { Fault, faultBounds } from "../../../src/types/domains/operators.js";
@@ -86,8 +85,8 @@ function number(n: uint32): Scalar {
 // Ticket enters the loop and its guard, then stops at the external call to more.
 export function ticketGuard(): boolean {
     const program = ticketProgram();
-    const ready = new PairIndex();
-    const source = new Evaluation(program.rows, program.types, new Id<InstanceKey>(0), false, ready);
+    const entry = new Id<InstanceKey>(0);
+    const source = new ClosedSource(program.rows, program.types, entry);
     let machine = new Machine();
     let account = new Account(100, 4, 10000);
     const result = run(machine, source, account);
@@ -171,8 +170,8 @@ export function failedReplacement(): boolean {
     let stamps = new BodyStamps();
     addRun(types, t, rows, checked(stamps, t, false));
     addRun(types, t, rows, checked(stamps, t, true));
-    const ready = new PairIndex();
-    const source = new Evaluation(rows, types, new Id<InstanceKey>(0), false, ready);
+    const entry = new Id<InstanceKey>(0);
+    const source = new ClosedSource(rows, types, entry);
     let machine = new Machine();
     let account = new Account(100, 4, 10000);
     request(machine, source, account);
@@ -200,8 +199,8 @@ function iteration(machine: mut<Machine>): void {
 
 export function scalarPositions(): boolean {
     const p = ticketProgram();
-    const ready = new PairIndex();
-    const source = new Evaluation(p.rows, p.types, new Id<InstanceKey>(0), false, ready);
+    const entry = new Id<InstanceKey>(0);
+    const source = new ClosedSource(p.rows, p.types, entry);
     let account = new Account(100, 4, 10000);
     let machine = new Machine();
     request(machine, source, account);
@@ -232,8 +231,8 @@ export function insertion(): boolean {
     const n = rows.constants.add(new ScalarConstant(index, number(3)));
     let stamps = new BodyStamps();
     addRun(types, t, rows, checked(stamps, t, false));
-    const ready = new PairIndex();
-    const source = new Evaluation(rows, types, new Id<InstanceKey>(0), false, ready);
+    const entry = new Id<InstanceKey>(0);
+    const source = new ClosedSource(rows, types, entry);
     let machine = new Machine();
     const code = source.request();
     const yes = compute(machine, source, code, new Bound(n, n, through, true, false));
