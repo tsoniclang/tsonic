@@ -1,4 +1,5 @@
 /** [lld]
+ * A uint32 bitwise AND is at most either operand. With an unsigned literal mask smaller than a known fixed extent, omit the bound while retaining the evaluated selector and its effects. Never substitute the mask for the index.
  * Owns: Fixed extents, construction, literals, subscripts and `Index` checks
  * Excludes: Runtime representation
  */

@@ -1,5 +1,5 @@
 /** [lld]
- * Publish a counted loop only after ruling out a captured, escaping or suspended counter home.
+ * Publish a counted loop only after ruling out captures and escapes. A private counter can survive suspension. Preserve the selected frame and resumption points.
  * Preserve each staged pattern delivery and its checked destination together.
  * Close a selected body's executable rows over the verified facts.
  * Only Selection.body and the four reads on SelectedBody expose those rows.
