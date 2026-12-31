@@ -50,12 +50,17 @@ export class Suppliers {
     /** [lld]
      * Return only positive proofs. Index host inputs by (body + 1,
      * position including receiver), fields by (0, Field id). Query the
-     * graph for the incoming formal, before any reassignment. For each
-     * frozen owned callable class field use LoanFlow.terminalField at
-     * every reached installation. Exclude any Outside.supplies route to
+     * graph for the incoming formal, before any reassignment. Use
+     * LoanFlow.terminalField for frozen owned callable class fields and
+     * owned callable record fields. Combine all reached writes at each
+     * closed field, including writes through an enclosing borrow.
+     * A mutable borrow of that field rules out the proof. Withhold it
+     * also where an ambiguous projection can modify the field. Do not
+     * join unrelated suppliers on the callable signature alone.
+     * Exclude any Outside.supplies route to
      * the owner and any missing or unsafe alternative. Track Begin in
      * selected bodies including initializers and generated bodies. An
-     * ordinary closed class without a reached Begin, aggregate constant
+     * closed class or record without a reached Begin, aggregate constant
      * or outside source cannot introduce a loan. Otherwise require
      * positive evidence at the stores. Withhold the proof for aggregate
      * constants, foreign layouts and unresolved construction paths.
