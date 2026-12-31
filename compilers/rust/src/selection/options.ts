@@ -19,11 +19,13 @@ export class RustOptions {
     markers: Markers;
     test: boolean;
     modulePrefix: string;
+    styleNames: boolean;
 
     constructor() {
         this.bounds = new Bounds();
         this.test = false;
         this.modulePrefix = "";
+        this.styleNames = true;
         this.markers = new Markers();
         this.fields = createList<FieldName>();
         this.classes = new Links();

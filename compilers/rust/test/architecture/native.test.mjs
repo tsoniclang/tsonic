@@ -24,8 +24,8 @@ const approved = [
     [
         "runtime/async/sequence.rs",
         416,
-        "8d48bc0b7ee43138957689808b8c8d3523c2fa0f0598c954f78e6cc8909ff9fb",
-        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Explicit sequence close, and an end that receives the executor.",
+        "25e65ff6d22b20443864cceee97ec09d1c6a0533d0bc52fb8372162954ea527c",
+        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Explicit sequence close, and an end that receives the executor. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/async/start.rs",
@@ -36,26 +36,26 @@ const approved = [
     [
         "runtime/async/task.rs",
         1016,
-        "2ace58987b0911c490e04abb27c105b64d0ada5d3b3d1bab65979159f78e8374",
-        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Close the child once. An unclaimed result keeps its executor for its end.",
+        "ac9538418a7ce952d4d0a3c9fe63f9fe23517375c755f22886ad7bda3d7c874d",
+        "Claude and Ada 2026-12-30, Rust LLD 5 §17. Close the child once. An unclaimed result keeps its executor for its end. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/async/traversal.rs",
         104,
-        "a002e94d2fa010931156d2c9c0a6afe2b83651e2a42c5fadbd18ef1ff1cb6638",
-        "Claude 2026-12-30, Ada A-3368, Rust LLD 5 §17. The traversal closes its source once.",
+        "b297949d232427705ea4c9027d93ba82d09906df7a3cd75b9d441af16cdcd753",
+        "Claude 2026-12-30, Ada A-3368, Rust LLD 5 §17. The traversal closes its source once. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/collections/slice.rs",
         139,
-        "873b2ad13b97b5396d59e0dd027a44d2b8887a23ccacb5e155c3d9f72ae80dee",
-        "Juno and Ada 2026-12-31, Rust LLD 3 §15 and HLD 6B §1. Borrow slices with checked extent and alignment. Copy numeric lanes in order and skip address formation for empty lanes.",
+        "39e961d14444000e930ca8cf803276212671045a16b449e44950bf90ec022c63",
+        "Juno and Ada 2026-12-31, Rust LLD 3 §15 and HLD 6B §1. Borrow slices with checked extent and alignment. Copy numeric lanes in order and skip address formation for empty lanes. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/fault.rs",
-        169,
-        "3a1c86ca5e4561744c8e3eacf8574e81eacf7a455d4860f2ab2e8920eedcea2a",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Deliver checked failures through the selected driver.",
+        191,
+        "384728cd409563e1004ee75deb94689ae2fc86836326c9408f0500e2b4a55a34",
+        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Deliver checked failures through the selected driver. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/lib.rs",
@@ -66,8 +66,8 @@ const approved = [
     [
         "runtime/numbers/number.rs",
         96,
-        "f9fffd7faa10227e79708c6a7b94c4e6733193c151f9223630c2a73894b32254",
-        "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds.",
+        "92ec876a7a76da0cd738435545336617b0def6454beaf6efd349499f5f79f1c6",
+        "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/numbers/number_text.rs",
@@ -90,8 +90,8 @@ const approved = [
     [
         "runtime/sharing/releases.rs",
         374,
-        "7ad506d0ddedfca186451e562152c89d77a51ef9e83bf9444f2f982ae72e3f02",
-        "Claude 571 and 2026-12-30, Ada A-2952 and A-3300, Rust LLD 3 §11 and §15. Transfer owned values with their end duty, also one that needs an executor.",
+        "345ed8d6184cbe78894fcc0e19fb3ec8eec645a66466c749747e928c4a83f230",
+        "Claude 571 and 2026-12-30, Ada A-2952 and A-3300, Rust LLD 3 §11 and §15. Transfer owned values with their end duty, also one that needs an executor. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/sharing/scope.rs",
@@ -102,8 +102,8 @@ const approved = [
     [
         "runtime/sharing/steps.rs",
         137,
-        "b89744548176109430d700d62aacaec647004baac0de7ba66468a5317cc7dcc2",
-        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Use typed work items for iterative release after failure.",
+        "4dfe0e15296a619db78ec8613239f89c036a3434abad2e3b9c665b54a50d6d71",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Use typed work items for iterative release after failure. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/storage/function.rs",
@@ -114,8 +114,8 @@ const approved = [
     [
         "runtime/storage/guard.rs",
         106,
-        "b6afc469bd897e8f4aeabacb9708afa15ca056aac423f8e0b0cc8a586a736a41",
-        "Claude 528, Ada A-2908, Rust LLD 8. Check conversion of a native failure at delivery. The storage of foreign owners stands in native.rs.",
+        "c8469b9ea426b51f0a40eb313bb2286d11e80d3f965a5c4786f20a9ebc619fe5",
+        "Claude 528, Ada A-2908, Rust LLD 8. Check conversion of a native failure at delivery. The storage of foreign owners stands in native.rs. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/storage/native.rs",
@@ -150,8 +150,8 @@ const approved = [
     [
         "runtime/text/text.rs",
         271,
-        "c4efd7784f4275568af02896e223760f80ab180ae4f1cd525f502589ed7d91fd",
-        "Ada and Juno 118, 31 December 2026, Claude B-3060 and B-3061. Check a range against its current view once and share its backing text.",
+        "c7ac61e3766daf088198478ac4648d88045afecdd3e13d20090d7faeafdf7aff",
+        "Ada and Juno 118, 31 December 2026, Claude B-3060 and B-3061. Check a range against its current view once and share its backing text. Row 30 only, 41b22fa423..6d260fb570. Jeswin 2026-12-31 18:59, Ada A-3703, Claude 199. Omit language locations and preserve native origins.",
     ],
     [
         "runtime/text/words.rs",

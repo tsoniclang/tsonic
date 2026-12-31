@@ -21,6 +21,7 @@ export class RustOptions {
     markers: Markers;
     test: boolean;
     modulePrefix: string;
+    styleNames: boolean;
 
     constructor() {
         design();

@@ -24,7 +24,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
-import { declaredLifetimes, functionSpelling, lifetimeArguments, mixedCase, typeSpelling } from "./names.js";
+import { declaredLifetimes, lifetimeArguments } from "./names.js";
 import { closeCall, generics, openCall, printType, renderType } from "./types.js";
 import type { Writer } from "./writer.js";
 
@@ -47,7 +47,6 @@ function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
             out.text("#[derive(Clone, Copy)]");
             out.line();
         }
-        typeSpelling(out, name);
         out.text("pub(crate) struct ");
         out.text(name);
         out.text("(pub(crate) ");
@@ -76,18 +75,9 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
-    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const word = fieldWord(tree, row, i);
-        if (!mixedCase(word)) {
-            continue;
-        }
-        functionSpelling(out, word);
-        break;
-    }
     // A program can name a class without making a value of it, and can keep a field that nothing reads.
     out.text("#[allow(dead_code)]");
     out.line();
-    typeSpelling(out, row.name);
     out.text("pub struct ");
     out.text(row.name);
     out.text(declaredLifetimes(row.form.lifetimes));
@@ -277,9 +267,6 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
 
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     const type = row.concrete;
-    if (type === null) {
-        typeSpelling(out, row.name);
-    }
     out.text(type === null ? "pub trait " : "impl ");
     out.text(row.name);
     if (row.send) {
@@ -381,7 +368,6 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
 export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
     out.text("#[derive(Clone, Copy)]");
     out.line();
-    typeSpelling(out, row.trait.name);
     out.text("pub enum ");
     out.text(row.trait.name);
     out.text("_Read<'loan> { Object(&'loan dyn ");
@@ -414,7 +400,6 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
     out.text("pub fn new(");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const word = fieldWord(tree, row, i);
-        functionSpelling(out, word);
         out.text(word);
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
@@ -432,7 +417,6 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
         const getter = concat("get_", tree.getters.row(first + i));
-        functionSpelling(out, getter);
         out.text("pub fn ");
         out.text(getter);
         out.text("(&self) -> &");

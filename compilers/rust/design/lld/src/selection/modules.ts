@@ -1,5 +1,11 @@
 /** [lld]
  * Owns: Which module becomes which file, and its name in the crate.
+ * Use the checked path for the physical file and the root instance for its
+ * logical scope. Intern each original directory under its parent once. Reserve
+ * authored components first. Prefer the directory in a file/directory collision.
+ * A file uses the Module suffix if its stem is a directory or a reserved root.
+ * Apply Rust keyword escaping after the module prefix and punctuation rules.
+ * Store the full scoped name on OutputModule so call sites use the same plan.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
@@ -13,7 +19,9 @@ import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { ModuleId } from "@source/project";
 import type { Link } from "./links.js";
+import type { RustOptions } from "./options.js";
 import type { OutputStructs } from "./structs.js";
+import type { TextIndex } from "@base/text/text-index";
 import { RustNames } from "./names.js";
 
 export class OutputModule {
@@ -34,6 +42,9 @@ export function rootNames(aliases: List<string>, structs: OutputStructs, links: 
 }
 
 export class OutputModules {
+    readonly styleNames: boolean;
+    /** [lld] The Rust components after collision resolution determine relative physical paths, inline scopes and the manifest. Full paths of the file modules. Imports stop at the item immediately below one of these scopes. */
+    scopes: TextIndex;
     files: List<OutputModule>;
 
     constructor(
@@ -41,7 +52,7 @@ export class OutputModules {
         selection: Selection,
         structs: OutputStructs,
         roots: owned<RustNames>,
-        prefix: string,
+        options: RustOptions,
     ) {
         design();
     }

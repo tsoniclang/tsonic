@@ -303,7 +303,7 @@ test("remove and swap propagate errors without a site argument", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /use tsonic_runtime::list::remove;/);
+    assert.match(code, /use tsonic_runtime::list::(?:\{[^}]*\bremove\b[^}]*\}|remove);/);
     assert.match(code, /\bremove\([^,]+, \w+\)\??/);
     assert.doesNotMatch(code, /main\.ts:\d+:\d+/);
     checkClient(
@@ -323,7 +323,7 @@ test("one split supplies two slice variables", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.equal(code.match(/\bsplit\(/g)?.length, 1);
-    assert.match(code, /let \(first, last\) = split\(&pages, at, /);
+    assert.match(code, /let \(first, last\) = split\(&pages, at\)\?;/);
 });
 
 test("a found position is kept and slices the text", () => {
@@ -596,7 +596,7 @@ test("reference comparison uses live object identity", () => {
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /use core::ptr::eq;/);
+    assert.match(body, /use core::ptr::(?:\{[^}]*\beq\b[^}]*\}|eq);/);
     assert.match(body, /\beq\(left, right\)/);
 });
 
@@ -713,4 +713,75 @@ test("an expanded closed class uses its alias in a Rust case and in the payload"
     assert.match(code, /SlotId\(SlotId\)/);
     assert.match(code, /Key::SlotId\(/);
     assert.doesNotMatch(code, /Id_int32|Nominal_[a-f\d]{8}/);
+});
+
+test("the Rust type style applies once to a union and its payloads and can be disabled", async () => {
+    const { runClient } = await import("../support/build.mjs");
+    const api = await import("@tsonic/rust");
+    const { sourceProject } = await import("../support/adapter.mjs");
+    for (const style of [true, false]) {
+        const source = sourceProject(
+            false,
+            `
+            class line_item { n: int32; constructor(n: int32) { this.n = n; } }
+            type item_or_text = line_item | string;
+            function wrap(n: int32): item_or_text { return new line_item(n); }
+            export function run(n: int32): boolean { return is<line_item>(wrap(n)); }`,
+        );
+        const { assembly, diagnostics } = api.checkSource(source);
+        assert.ok(assembly, JSON.stringify(diagnostics));
+        const options = api.createOptions();
+        if (!style) {
+            options.styleNames = false;
+        }
+        api.programEntries(assembly.program).forEach((_, i) => api.selectEntry(options, i));
+        const { project, diagnostic } = api.emitRust(assembly, options);
+        assert.equal(diagnostic, null);
+        const code = project.files.map(file => file.text).join("\n");
+        const item = style ? "LineItem" : "line_item";
+        const name = style ? "ItemOrText" : "item_or_text";
+        assert.ok(code.includes("enum " + name + " {"), code);
+        assert.ok(code.includes(item + "(" + item + ")"), code);
+        assert.ok(code.includes(name + "::" + item + "("), code);
+        runClient(project, "fn main() { assert!(library::run(42)); }");
+    }
+});
+
+test("two Rust cases named by the same class use their distinguishing source directory", async () => {
+    const api = await import("@tsonic/rust");
+    const { sourceProject } = await import("../support/adapter.mjs");
+    const source = sourceProject(false);
+    for (const folder of ["left", "right"]) {
+        api.addModule(
+            source,
+            "project",
+            folder + "/frame.ts",
+            Buffer.from("export class Frame { n: int32; constructor(n: int32) { this.n = n; } }"),
+        );
+    }
+    api.addModule(
+        source,
+        "project",
+        "main.ts",
+        Buffer.from(`
+        import { Frame as First } from "./left/frame";
+        import { Frame as Second } from "./right/frame";
+        type Either = First | Second;
+        function make(n: int32): Either {
+            if (n === 0) return new First(n);
+            return new Second(n);
+        }
+        export function run(n: int32): boolean { return is<First>(make(n)); }`),
+    );
+    api.addRoot(source, "project", "main.ts");
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(assembly.program).forEach((_, i) => api.selectEntry(options, i));
+    const { project, diagnostic } = api.emitRust(assembly, options);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /Either::LeftFrame\(/);
+    assert.match(code, /Either::RightFrame\(/);
+    assert.doesNotMatch(code, /Either::Frame_\d+/);
 });
