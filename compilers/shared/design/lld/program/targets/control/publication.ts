@@ -1,4 +1,5 @@
 /** [lld]
+ * Publish a narrowing only on a reachable payload projection, stamped for this body.
  * Publish a counted loop only after ruling out captures and escapes. A private counter can survive suspension. Preserve the selected frame and resumption points.
  * Preserve each staged pattern delivery and its checked destination together.
  * Close a selected body's executable rows over the verified facts.
