@@ -695,6 +695,11 @@ and excluded targets on the same fixture and preserve default coverage.
 
 ### Executor wait on borrowed descriptors
 
+An executor ticket owns its resume action without a loan. Enforce
+`origins<Resume, never>` on that field. A batch of removed tickets can
+leave the guard and its book without retaining either one. Check the
+origin where a resume action is installed.
+
 Only the broker imports `WaitSet` from `common:executor/wait` on Rust,
 C# and Mojo. Follow the wait operations in language the concurrency contract.
 `new WaitSet()` acquires the set. Copies name the same state. The

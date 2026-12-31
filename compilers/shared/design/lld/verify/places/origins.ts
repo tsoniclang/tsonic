@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: What a written value may depend on: ORIGIN02
+ * Data and work: A field promising no loans also excludes hidden loans.
+ *   Require independence at the source of an opaque input through the
+ *   ordinary retention check. A direct loan has no such discharge.
  * Excludes: Inference of origins in a signature
  */
 

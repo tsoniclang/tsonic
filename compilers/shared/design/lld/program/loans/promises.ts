@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Signature origins projected to numbered input and result positions for each instance
+ * Data and work: Project the stored positions of every carried result part.
+ *   A direct source identifies the input and the walk through its contents.
+ *   Do not add a second promise for each of those contents.
  * Excludes: Body analysis
  */
 

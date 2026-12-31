@@ -144,7 +144,10 @@ function scatter(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>
 function put(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, cells: IdList<Region>, goal: Goal): void {
     for (let position: uint32 = 0; position < cells.count(); position += 1) {
         const cell = cells.at(position);
-        const known = position < rowCount(loans) ? rowAt(loans, position) : noSupport();
+        // Field admission has already proved independence. A list operation
+        // can only supply a pool, including loans of unrelated elements.
+        const known =
+            position < rowCount(loans) && !ledger.storage.noSource(cell) ? rowAt(loans, position) : noSupport();
         const support = settled(ledger, known, goal.at);
         const again = position !== 0 && cells.at(position - 1).same(cell);
         if (goal.exact && !again) {

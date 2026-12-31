@@ -175,11 +175,14 @@ function operands(view: Observations, children: List<Child>): List<Use> {
 
 // Work backwards only to decide which earlier evaluations precede a
 // saved observation. Hand the original order to every target.
-function strictOperands(view: Observations, children: List<Child>): List<Use> {
+function strictOperands(view: Observations, children: List<Child>): List<Use> | null {
     let pending = createList<Use>();
     let saved = false;
     for (let i = rowCount(children); i !== 0; i -= 1) {
         const item = view.ordered(rowAt(children, i - 1), saved);
+        if (item === null) {
+            return null;
+        }
         saved = saved || item.save !== null;
         appendRow(pending, move(item));
     }
@@ -615,6 +618,16 @@ function installations(view: Observations, pair: ArmInstalls): ArmInstalls {
     );
 }
 
+function missingObservation(view: Observations, id: ExpressionRef): SelectionIssue {
+    const origin = rowAt(view.code.body.structure().expressions, id.position).site.origin;
+    return new SelectionIssue(
+        null,
+        "Missing result storage before a saved operand",
+        siteOf(view.program, origin),
+        null,
+    );
+}
+
 function expression(
     exits: Departures,
     id: ExpressionRef,
@@ -656,6 +669,9 @@ function expression(
     if (is<Scalar<Child>>(op)) {
         const right = optional(view, op.right);
         const left = view.ordered(op.left, right !== null && right.save !== null);
+        if (left === null) {
+            return missingObservation(view, id);
+        }
         return new Scalar<Use>(move(left), op.operation, move(right), view.point(op.compute));
     }
     if (is<Negate<Child>>(op)) {
@@ -664,6 +680,9 @@ function expression(
     if (is<Compare<Child>>(op)) {
         const right = view.use(op.right);
         const left = view.ordered(op.left, right.save !== null);
+        if (left === null) {
+            return missingObservation(view, id);
+        }
         return new Compare<Use>(move(left), op.relation, op.subject, move(right));
     }
     if (is<Prefix<Child>>(op)) {
@@ -700,7 +719,8 @@ function expression(
         return new Fill();
     }
     if (is<Interpolate<Child>>(op)) {
-        return new Interpolate<Use>(strictOperands(view, op.parts));
+        const parts = strictOperands(view, op.parts);
+        return parts === null ? missingObservation(view, id) : new Interpolate<Use>(move(parts));
     }
     if (is<FunctionValue<Child>>(op)) {
         return new FunctionValue<Use>(op.functionId, operands(view, op.captures), view.point(op.complete));
@@ -711,13 +731,22 @@ function expression(
             return call;
         }
         const inputs = strictOperands(view, op.inputs);
+        if (inputs === null) {
+            return missingObservation(view, id);
+        }
         let saved = false;
         for (let i: uint32 = 0; !saved && i < rowCount(inputs); i += 1) {
             saved = rowAt(inputs, i).save !== null;
         }
         const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved);
+        if (op.receiver !== null && receiver === null) {
+            return missingObservation(view, id);
+        }
         saved = saved || (receiver !== null && receiver.save !== null);
         const callee = op.callee === null ? null : view.ordered(op.callee, saved);
+        if (op.callee !== null && callee === null) {
+            return missingObservation(view, id);
+        }
         return new InvocationNode<Use, Invocation>(
             move(call),
             move(callee),

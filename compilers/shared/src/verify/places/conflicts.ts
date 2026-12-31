@@ -36,6 +36,8 @@ export function part(ledger: mut<Ledger>, held: mut<Lending>, scope: ScopeId, ke
 
 // Breaks the loans that do not allow this access.
 export function strike(ledger: mut<Ledger>, held: mut<Lending>, at: Reached, touch: Touch): void {
+    // A write through a cell is only a read of the shared backing.
+    const actual = touch.changes && at.way.readBacking ? new Touch(false, touch.whole, touch.shallow) : touch;
     const root = ledger.storage.regions.at(at.region).root;
     let next = ledger.firsts.at(root);
     let before: uint32 = 0;
@@ -58,7 +60,7 @@ export function strike(ledger: mut<Ledger>, held: mut<Lending>, at: Reached, tou
         }
         before = pair + 1;
         if (!ledger.supports.cells.contains(at.way.through, cell)) {
-            strikeCell(ledger, held, cell, at, touch);
+            strikeCell(ledger, held, cell, at, actual);
         }
     }
 }

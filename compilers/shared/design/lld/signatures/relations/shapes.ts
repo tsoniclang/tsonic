@@ -2,6 +2,8 @@
  * Owns: locating a public field on an individual structured type.
  * Use the exact field declaration after substitution. The field requirement and
  * the inference of a field pattern both use shapeField. No arm partition here.
+ * Share the field position lookup with placement. It asks about a name
+ * alone without requiring public access or a resolved component.
  * Excludes: deciding a condition and narrowing
  */
 
@@ -29,6 +31,10 @@ export function prepareShape(
     site: Span,
     reports: mut<Reports>,
 ): boolean {
+    design();
+}
+
+export function fieldIndex(bindings: Bindings, headers: Headers, type: TypeId, name: string): uint32 | null {
     design();
 }
 

@@ -53,7 +53,19 @@ export class Way implements ImplicitlyCopyable {
      */
     readonly extent: RegionId | null;
 
-    constructor(through: SetId<Region>, needs: SetId<Region>, view: TypeId | null, extent: RegionId | null) {
+    /** [lld]
+     * The path crossed a read loan to interior storage. The grant to
+     * change the contents does not grant a write to this backing.
+     */
+    readonly readBacking: boolean;
+
+    constructor(
+        through: SetId<Region>,
+        needs: SetId<Region>,
+        view: TypeId | null,
+        extent: RegionId | null,
+        readBacking: boolean,
+    ) {
         design();
     }
 

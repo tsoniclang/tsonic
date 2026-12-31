@@ -45,7 +45,7 @@ export class Origins {
     // The same for all cells in which this loan of the value can be.
     admits(ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Admission {
         if (ledger.storage.noSource(place.region)) {
-            return admissionNever;
+            return admissionIndependent;
         }
         if (!call.returned && borrowedFromDestination(ledger, place.region, call.entry)) {
             return admissionNever;
@@ -62,7 +62,8 @@ export class Origins {
         for (let next: uint32 = 0; next < cells.count(position); next += 1) {
             const cell = cells.at(position, next);
             if (ledger.storage.noSource(cell)) {
-                return admissionNever;
+                result = admissionIndependent;
+                continue;
             }
             if (this.fine(ledger, call, place, cell)) {
                 continue;
@@ -229,7 +230,7 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
             new Entry(
                 entry.region,
                 entry.access,
-                new Way(through, needs, entry.way.view, entry.way.extent),
+                new Way(through, needs, entry.way.view, entry.way.extent, entry.way.readBacking),
                 entry.status,
             ),
         );

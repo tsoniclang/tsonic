@@ -1,6 +1,8 @@
 /** [lld]
  * Owns: Invalidate grants for an access, a scope end or a suspension. Charge matching input crossings when a holder is
  *   needed
+ * A write through an interior grant reads its shared backing. Writes to
+ * that backing still break dependent loans, including delayed grants.
  * Excludes: Path construction and findings
  */
 

@@ -14,6 +14,7 @@ import type { Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
 import { ScalarCalls } from "./scalar-calls.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { sendable, type ThreadCapability } from "../../names/declarations/standard.js";
@@ -43,8 +44,37 @@ import { Storage } from "../types/storage.js";
 import type { Application } from "../inputs/kinds.js";
 import { ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
+/** [lld] Index distinct declared results by native source. Null source means any owner.
+ * Null result means retention without a declared result constraint. Traverse only
+ * the results of the selected owner and the unknown source. Zero ends a chain.
+ */
+export class NativeLenders {
+    private heads: Uint32Vector;
+    private links: PairIndex;
+
+    constructor() {
+        design();
+    }
+
+    add(this: mut<NativeLenders>, owner: DeclarationId | null, result: TypeId | null): void {
+        design();
+    }
+
+    first(owner: DeclarationId | null): uint32 {
+        design();
+    }
+
+    next(link: uint32): uint32 {
+        design();
+    }
+
+    result(link: uint32): TypeId | null {
+        design();
+    }
+}
+
 export class Members {
-    nativeLenders: PairIndex | null;
+    nativeLenders: NativeLenders | null;
     deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
     contracts: Contracts;
@@ -74,11 +104,11 @@ export class Headers {
         design();
     }
 
-    publishLenders(this: mut<Headers>, lenders: owned<PairIndex | null>): void {
+    publishLenders(this: mut<Headers>, lenders: owned<NativeLenders>): void {
         design();
     }
 
-    nativeLender(owner: DeclarationId): boolean {
+    lenders(): borrow<NativeLenders | null, this> {
         design();
     }
 

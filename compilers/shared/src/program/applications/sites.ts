@@ -518,7 +518,7 @@ export class BodyEvidence implements Evidence {
     }
 
     fits(place: TypeId, seen: TypeId): boolean {
-        return fits(this.headers, place, seen);
+        return fits(this.demand.bindings, this.headers, place, seen);
     }
     placing(outer: TypeId, seen: TypeId | null): Placing {
         return placingOf(this.demand.bindings, this.headers, outer, seen);

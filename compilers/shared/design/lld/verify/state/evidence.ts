@@ -64,9 +64,10 @@ export class Placing implements ImplicitlyCopyable {
     readonly lasts: boolean;
     readonly nested: boolean;
     readonly behind: boolean;
+    readonly interior: boolean;
     readonly work: uint32;
 
-    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, work: uint32) {
+    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, interior: boolean, work: uint32) {
         design();
     }
 }

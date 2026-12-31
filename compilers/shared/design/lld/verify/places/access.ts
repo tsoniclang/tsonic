@@ -3,6 +3,7 @@
  * On crossing an independent shared loan retain the extent of its origin.
  * Keep that extent through projections and arm filtering, independently of
  * permissions still required from an intervening variable.
+ * Preserve the right on the backing through projections and reborrows.
  * Excludes: Deciding conflicts or making findings
  */
 

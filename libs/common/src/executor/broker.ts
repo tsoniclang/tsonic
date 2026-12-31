@@ -49,7 +49,7 @@ class Ticket {
     readonly port: Endpoint;
     readonly fd: int32;
     readonly writing: boolean;
-    readonly resume: origins<Resume, resume>;
+    readonly resume: origins<Resume, never>;
     generation: uint64;
 
     constructor(id: uint64, port: Endpoint, fd: int32, writing: boolean, resume: owned<Resume>) {

@@ -112,6 +112,290 @@
       ]
     },
     {
+      "rule": "A native lender contributes only the places its declared results can carry. A closed instance asks about its own argument.",
+      "cases": [
+        {
+          "name": "interior-closed-key", "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts" },
+            { "instance": "app", "module": "native.ts" }
+          ],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "interior-closed-number", "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts" },
+            { "instance": "app", "module": "native.ts", "text": { "file": "loans/origins/remaining-places/guard-with-a-private-permit/app/native.ts.ts" } },
+            { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-open-lender/app/lend.ts.ts" } }
+          ],
+          "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "Removing an unknown item preserves the backing of the stored value. A concrete view can also borrow the guard. Each part of a pair uses its own declaration.",
+      "cases": [
+        {
+          "name": "interior-remove-stored",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "interior-remove-fresh",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{ "code": "LOAN02", "module": ["app", "entry.ts"], "at": "x.n", "start": 577, "end": 580, "related": [{ "at": "const x = guard.value.view();", "start": 511, "end": 540 }] }]
+        },
+        {
+          "name": "interior-remove-pair-stored",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "interior-remove-pair-fresh",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{ "code": "LOAN02", "module": ["app", "entry.ts"], "at": "pair.fresh.n", "start": 684, "end": 696, "related": [{ "at": "const pair = guard.value.pair();", "start": 615, "end": 647 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "Competing grants to the contents and changes to the guard or its owner invalidate a loan through the guard. Its own writes do not.",
+      "cases": [
+        {
+          "name": "interior-record-compete",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 419, "end": 422, "related": [{"at": "let a: mut<Row> = guard.value.left;", "start": 344, "end": 379}]}]
+        },
+        {
+          "name": "interior-record-guard-write",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 410, "end": 413, "related": [{"at": "let a: mut<Row> = guard.value.left;", "start": 344, "end": 379}]}]
+        },
+        {
+          "name": "interior-record-guard-replace",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 430, "end": 433, "related": [{"at": "let a: mut<Row> = guard.value.left;", "start": 344, "end": 379}]}]
+        },
+        {
+          "name": "interior-record-guard-move",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 413, "end": 416, "related": [{"at": "let a: mut<Row> = guard.value.left;", "start": 344, "end": 379}]}]
+        },
+        {
+          "name": "interior-record-owner-write",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 444, "end": 447, "related": [{"at": "let guard = owner.lock();", "start": 314, "end": 339}]}]
+        },
+        {
+          "name": "interior-record-owner-replace",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 464, "end": 467, "related": [{"at": "let guard = owner.lock();", "start": 314, "end": 339}]}]
+        },
+        {
+          "name": "interior-record-owner-move",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 413, "end": 416, "related": [{"at": "let guard = owner.lock();", "start": 314, "end": 339}]}]
+        },
+        {
+          "name": "interior-record-exclusive",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "interior-class-compete",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 481, "end": 484, "related": [{"at": "let a: mut<Row> = guard.value.left;", "start": 406, "end": 441}]}]
+        },
+        {
+          "name": "interior-class-exclusive",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "interior-list-compete",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 401, "end": 404, "related": [{"at": "let a: mut<Row> = guard.value[0];", "start": 328, "end": 361}]}]
+        },
+        {
+          "name": "interior-list-exclusive",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "interior-record-guard-end",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 416, "end": 419, "related": [{"at": "let a: mut<Row> = guard.value.left;", "start": 351, "end": 386}]}]
+        },
+        {
+          "name": "interior-record-owner-end",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "a.n", "start": 409, "end": 412, "related": [{"at": "let guard = owner.lock();", "start": 314, "end": 339}]}]
+        }
+      ]
+    },
+    {
+      "rule": "A guard permits exclusive access through a read loan to UnsafeCell. A loan stored by assignment or exchange must still last as long as the destination is used.",
+      "cases": [
+        {
+          "name": "record-put-assign-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts"}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "record-put-assign-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "{ value: new View(n) }", "start": 211, "end": 233, "related": [{"at": "let n: int32 = 1;", "start": 170, "end": 187}]}]
+        },
+        {
+          "name": "record-put-replace-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "record-put-replace-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "{ value: new View(n) }", "start": 270, "end": 292, "related": [{"at": "let n: int32 = 1;", "start": 210, "end": 227}]}]
+        },
+        {
+          "name": "record-direct-assign-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "record-direct-assign-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "owner", "start": 310, "end": 315, "related": [{"at": "const owner = new Mutex<Box>({ slot: nul…", "start": 124, "end": 169}]}]
+        },
+        {
+          "name": "record-direct-replace-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "record-direct-replace-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "owner", "start": 370, "end": 375, "related": [{"at": "const owner = new Mutex<Box>({ slot: nul…", "start": 164, "end": 209}]}]
+        },
+        {
+          "name": "class-put-assign-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "class-put-assign-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "{ value: new View(n) }", "start": 302, "end": 324, "related": [{"at": "let n: int32 = 1;", "start": 261, "end": 278}]}]
+        },
+        {
+          "name": "class-put-replace-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "class-put-replace-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "{ value: new View(n) }", "start": 361, "end": 383, "related": [{"at": "let n: int32 = 1;", "start": 301, "end": 318}]}]
+        },
+        {
+          "name": "class-direct-assign-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "class-direct-assign-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "owner", "start": 400, "end": 405, "related": [{"at": "const owner = new Mutex<Box>(new Box(nul…", "start": 215, "end": 259}]}]
+        },
+        {
+          "name": "class-direct-replace-long",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "class-direct-replace-short",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "refused": [{"code": "LOAN02", "module": ["app", "entry.ts"], "at": "owner", "start": 460, "end": 465, "related": [{"at": "const owner = new Mutex<Box>(new Box(nul…", "start": 255, "end": 299}]}]
+        },
+        {
+          "name": "guard-without-a-slot-of-its-own",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "guard.ts", "text": {"file": "loans/origins/remaining-places/record-put-assign-long/app/guard.ts.ts"}}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        }
+      ]
+    },
+    {
       "rule": "An open loan request does not create hidden storage in a closed native permit. A declared source of an external loan still counts.",
       "cases": [
         {
@@ -131,7 +415,17 @@
             { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-free-lender/app/lend.ts.ts" } }
           ],
           "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
-          "refused": [{ "code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "null", "start": 1159, "end": 1163, "related": [{ "at": "s: State<Box<T>>", "start": 1073, "end": 1089 }] }]
+          "accepted": true
+        },
+        {
+          "name": "extract-from-guarded-class-with-lender-data", "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": { "file": "loans/origins/remaining-places/interior-extract-from-guarded-class-data/app/entry.ts.ts" } },
+            { "instance": "app", "module": "native.ts", "text": { "file": "loans/origins/remaining-places/interior-extract-from-guarded-class-data/app/native.ts.ts" } },
+            { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-free-lender/app/lend.ts.ts" } }
+          ],
+          "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
+          "accepted": true
         },
         {
           "name": "extract-from-guarded-record", "library": true,
@@ -143,6 +437,13 @@
           "accepted": true
         },
         {
+          "name": "extract-from-guarded-record-with-unused-element-loan",
+          "library": true,
+          "modules": [{"instance": "app", "module": "entry.ts"}, {"instance": "app", "module": "native.ts", "text": {"file": "loans/origins/remaining-places/guard-with-a-private-permit/app/native.ts.ts"}}, {"instance": "app", "module": "last.ts"}],
+          "roots": [["app", "entry.ts"]],
+          "accepted": true
+        },
+        {
           "name": "extract-from-guarded-record-with-borrowed-input", "library": true,
           "modules": [
             { "instance": "app", "module": "entry.ts", "text": { "file": "loans/origins/remaining-places/extract-from-guarded-record/app/entry.ts.ts" } },
@@ -150,7 +451,17 @@
             { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-open-lender/app/lend.ts.ts" } }
           ],
           "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
-          "refused": [{ "code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "null", "start": 1116, "end": 1120, "related": [{ "at": "s: State<Box<T>>", "start": 1030, "end": 1046 }] }]
+          "accepted": true
+        },
+        {
+          "name": "extract-from-guarded-record-with-borrowed-input-data", "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": { "file": "loans/origins/remaining-places/interior-extract-from-guarded-record-data/app/entry.ts.ts" } },
+            { "instance": "app", "module": "native.ts", "text": { "file": "loans/origins/remaining-places/interior-extract-from-guarded-class-data/app/native.ts.ts" } },
+            { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-open-lender/app/lend.ts.ts" } }
+          ],
+          "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
+          "accepted": true
         },
         {
           "name": "extract-from-guarded-record-with-forwarded-value", "library": true,
@@ -180,7 +491,17 @@
             { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-free-lender/app/lend.ts.ts" } }
           ],
           "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
-          "refused": [{ "code": "ORIGIN02", "module": ["app", "entry.ts"], "at": "null", "start": 1116, "end": 1120, "related": [{ "at": "s: State<Box<T>>", "start": 1030, "end": 1046 }] }]
+          "accepted": true
+        },
+        {
+          "name": "extract-from-guarded-record-with-lender-data", "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry.ts", "text": { "file": "loans/origins/remaining-places/interior-extract-from-guarded-record-data/app/entry.ts.ts" } },
+            { "instance": "app", "module": "native.ts", "text": { "file": "loans/origins/remaining-places/interior-extract-from-guarded-class-data/app/native.ts.ts" } },
+            { "instance": "app", "module": "lend.ts", "text": { "file": "loans/origins/remaining-places/guard-with-free-lender/app/lend.ts.ts" } }
+          ],
+          "roots": [["app", "entry.ts"], ["app", "lend.ts"]],
+          "accepted": true
         }
       ]
     }

@@ -5,7 +5,12 @@
  *   Include receivers and borrowed or mutable origins of methods and free functions.
  *   An owned parameter transfers its contents. Its place cannot lend to the result,
  *   whatever the result shape. Preserve carried supports in the result contract and
- *   examine retention independently. An open borrowed source still opens the index.
+ *   examine retention independently. When the search reaches a free type
+ *   parameter lent directly as that same parameter by its declaring external
+ *   function, the result can designate the parameter itself. This gives no
+ *   evidence of a hidden place of another type inside its instantiations.
+ *   Continue recording the enclosing owners and all other sources. An open
+ *   borrowed source with a different or unresolved result opens the index.
  *   Use the same field search as for callback contents. Follow a type argument
  *   only when a field reaches its parameter. Do not follow phantom arguments or treat the
  *   signature of a callable as a stored field. An unresolved source keeps the index open.
@@ -13,7 +18,10 @@
  *   Record those owners directly. Retaining an input does not make the returned value a
  *   source of a loan. For an exchange, the source is the container and the output is its
  *   previous element. Charge the header budget for the sources and edges. Publish only a
- *   complete index after this pass.
+ *   complete index after this pass. Keep each signature's source traversal
+ *   separate so a source reached twice keeps both result types. An unknown
+ *   source applies that signature's result to every possible owner. A retained
+ *   input without a result bound is independent of the returned type.
  * Excludes: the calls inside of the program
  * Describe the declared public interface claims of classes and the applicable ordinary signatures. Do
  * not enumerate parameter assumptions as class declarations.

@@ -2,6 +2,7 @@ import type { Omitted } from "../../types/relations/substitution.js";
 import { subjectOf, subjectScope, subjectType, type ScopeId, type Subject } from "../../types/formation/bounds.js";
 import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { ScalarCalls } from "./scalar-calls.js";
+import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { sendable, type ThreadCapability } from "../../names/declarations/standard.js";
@@ -56,8 +57,42 @@ import { actualsOf } from "./applications.js";
 import type { Application } from "../inputs/kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "../types/threads.js";
 
+// One list of distinct results per source. Row zero is the unknown source.
+export class NativeLenders {
+    private heads: Uint32Vector;
+    private links: PairIndex;
+
+    constructor() {
+        this.heads = new Uint32Vector(0xffff_ffff);
+        this.links = new PairIndex();
+    }
+
+    add(this: mut<NativeLenders>, owner: DeclarationId | null, result: TypeId | null): void {
+        const key: uint32 = owner === null ? 0 : owner.position + 1;
+        const answer: uint32 = result === null ? 0 : result.position + 1;
+        this.heads.extend(key + 1);
+        if (this.links.insert(key, answer, this.heads.at(key)) === null) {
+            this.heads.replace(key, this.links.count());
+        }
+    }
+
+    first(owner: DeclarationId | null): uint32 {
+        const key: uint32 = owner === null ? 0 : owner.position + 1;
+        return key < this.heads.count() ? this.heads.at(key) : 0;
+    }
+
+    next(link: uint32): uint32 {
+        return this.links.valueAt(link - 1);
+    }
+
+    result(link: uint32): TypeId | null {
+        const answer = this.links.rightAt(link - 1);
+        return answer === 0 ? null : new Id<TypeRow>(answer - 1);
+    }
+}
+
 export class Members {
-    nativeLenders: PairIndex | null;
+    nativeLenders: NativeLenders | null;
     deviceBodies: PairIndex;
     scalarCalls: ScalarCalls;
     contracts: Contracts;
@@ -98,13 +133,12 @@ export class Headers {
         this.members = members;
     }
 
-    publishLenders(this: mut<Headers>, lenders: owned<PairIndex | null>): void {
+    publishLenders(this: mut<Headers>, lenders: owned<NativeLenders>): void {
         this.members.nativeLenders = move(lenders);
     }
 
-    nativeLender(owner: DeclarationId): boolean {
-        const lenders: borrow<PairIndex | null> = this.members.nativeLenders;
-        return lenders === null || lenders.lookup(owner.position, 0) !== null;
+    lenders(): borrow<NativeLenders | null, this> {
+        return this.members.nativeLenders;
     }
 
     substitutionMark(this: mut<Headers>): SubstitutionMark {

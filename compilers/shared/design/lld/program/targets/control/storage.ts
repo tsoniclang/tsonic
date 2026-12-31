@@ -110,11 +110,16 @@ export function directSubjects(code: Verified, points: PointUses, counts: Uint32
 }
 
 /** [lld]
- * A strict operand before a saved sibling cannot leave an effect or
- * failure in the parent expression. Find its existing result slot at
- * the verified observation, including an effect in a nested operand.
- * A stable read, a literal or a loan needs no extra saved value.
- * Never synthesize a slot, move the observation or cross an arm.
+ * A read has its own stability proof. For another strict value operand
+ * check for a reachable call or failure, including nested children.
+ */
+export function observationEffect(code: Verified, points: PointUses, ref: ExpressionRef): boolean {
+    design();
+}
+
+/** [lld]
+ * Find a temporary of the result type filled at the verified observation.
+ * Report absence to the caller. Never synthesize a slot or cross an arm.
  */
 export function beforeSavedOperand(code: Verified, points: PointUses, ref: ExpressionRef): SlotId | null {
     design();

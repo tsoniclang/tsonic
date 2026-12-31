@@ -303,6 +303,36 @@
         "timeoutMs": 15000
     },
     {
+        "entry": "threads/mutex-put-assign-long.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-put-assign-short.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/mutex-put-replace-long.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-put-replace-short.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-direct-assign-short.ts",
+        "expect": "LOAN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mutex-direct-replace-short.ts",
+        "expect": "LOAN02",
+        "timeoutMs": 15000
+    },
+    {
         "entry": "refusals/guard.ts",
         "expect": "SUSPEND03",
         "timeoutMs": 15000

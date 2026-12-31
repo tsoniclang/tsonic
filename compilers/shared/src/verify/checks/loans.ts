@@ -520,7 +520,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             const view: TypeId | null = narrowed ? row.view : end.way.view;
-            const access = new Access(changes, false, false);
+            const access = new Access(changes && !end.way.readBacking, false, false);
             support = this.ledger.supports.withEntry(
                 support,
                 new Entry(end.region, access, end.way.seen(view), granted(operation)),

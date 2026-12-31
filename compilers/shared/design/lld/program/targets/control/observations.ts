@@ -213,7 +213,7 @@ export class Observations {
      * handoff. The loan needs that home before it can be activated.
      * For an interface delivery the referent of the child's selected place can be the newly
      * filled home even when the delivery changes its view. Preserve the actual root there.
-     * Publish sourceUnchanged only for a CopyValue delivered by one
+     * Publish sourceUnchanged for a CopyValue or final MoveValue delivered by one
      * temporary read loan to a synchronous call. Require localInput,
      * no later retention, and stableRead up to and including the handoff.
      * Suppress the proof if any obligation still requires a save.
@@ -305,9 +305,11 @@ export class Observations {
      * Apply the ordinary use decision. If a later strict operand has a
      * saved observation, also preserve earlier effects and failures at
      * their observations using beforeSavedOperand. Leave the actual
-     * handoff, activation, support and access unchanged.
+     * handoff, activation, support and access unchanged. If an earlier
+     * effectful value needs saving and has neither a stable input nor
+     * a verified home, return null to stop publication at that expression.
      */
-    ordered(child: Child, savedLater: boolean): Use {
+    ordered(child: Child, savedLater: boolean): Use | null {
         design();
     }
 
