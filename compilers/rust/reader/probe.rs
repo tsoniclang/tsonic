@@ -1,6 +1,6 @@
 // The native source files depend on the products Cargo selected in the project.
-use super::{Checked, Json, SIGNATURES, array, direct, local, node, package, path, run, string};
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, path::Path};
+use super::{Checked, Json, SIGNATURES, array, direct, execute, local, node, package, path, run, string};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, path::Path, process::Command};
 
 pub(super) fn options(root: &Path, triple: &str, work: &Path) -> Checked<Vec<String>> {
     let build = root.join("target/tsonic/read/build");
@@ -42,7 +42,7 @@ fn check(root: &Path, graph: &Json, edges: &[&Json], mut args: Vec<String>) -> C
     if members { args.push("--no-default-features".into()); }
     if !features.is_empty() { args.extend(["--features".into(), features.join(",")]); }
     let words = std::iter::once("check").chain(args.iter().map(String::as_str)).collect::<Vec<_>>();
-    run(root, "cargo", &words, true)
+    run(root, "cargo", &words, false)
 }
 
 fn features(row: &Json) -> Checked<BTreeSet<&str>> {
@@ -81,6 +81,28 @@ fn externs(graph: &Json, edges: &[&Json], messages: &str) -> Checked<Vec<String>
     Ok(args)
 }
 
+// Cargo supplies these variables when it starts Rustdoc itself.
+fn rustdoc(pkg: &Json) -> Checked<Command> {
+    let mut cmd = Command::new("rustdoc");
+    let manifest = Path::new(string(&pkg["manifest_path"])?);
+    cmd.env("CARGO_MANIFEST_PATH", manifest);
+    cmd.env("CARGO_MANIFEST_DIR", manifest.parent().ok_or("Missing package folder")?);
+    cmd.env("CARGO_CRATE_NAME", "tsonic_probe");
+    for key in ["name", "version", "description", "homepage", "repository", "license", "license_file", "readme", "rust_version"] {
+        cmd.env(format!("CARGO_PKG_{}", key.to_ascii_uppercase()), pkg[key].as_str().unwrap_or_default());
+    }
+    let authors = array(&pkg["authors"])?.iter().map(string).collect::<Checked<Vec<_>>>()?;
+    cmd.env("CARGO_PKG_AUTHORS", authors.join(":"));
+    let version = string(&pkg["version"])?;
+    let release = version.split_once('+').map_or(version, |(release, _)| release);
+    let (core, pre) = release.split_once('-').unwrap_or((release, ""));
+    cmd.env("CARGO_PKG_VERSION_PRE", pre);
+    for (field, value) in ["MAJOR", "MINOR", "PATCH"].into_iter().zip(core.split('.')) {
+        cmd.env(format!("CARGO_PKG_VERSION_{field}"), value);
+    }
+    Ok(cmd)
+}
+
 pub(super) fn document(root: &Path, work: &Path, graph: &Json, source: (&[String], &str), output: &[&str]) -> Checked<String> {
     let (lines, triple) = source;
     let lib = work.join("lib.rs");
@@ -88,12 +110,16 @@ pub(super) fn document(root: &Path, work: &Path, graph: &Json, source: (&[String
     let edges = direct(graph, root)?;
     let messages = check(root, graph, &edges, options(root, triple, work)?)?;
     let mut extra = externs(graph, &edges, &messages)?;
+    let pkg = local(graph, root)?;
+    for feature in array(&node(graph, &pkg["id"])?["features"])? {
+        extra.extend(["--cfg".into(), format!("feature={feature}")]);
+    }
     extra.extend(flags());
-    let edition = string(&local(graph, root)?["edition"])?;
+    let edition = string(&pkg["edition"])?;
     let mut args = vec![path(&lib)?, "--crate-type", "lib", "--crate-name", "tsonic_probe", "--edition",
         edition, "--target", triple, "-o", path(work)?];
     args.extend(extra.iter().map(String::as_str));
     args.extend(SIGNATURES.iter().chain(output));
-    run(root, "rustdoc", &args, true)?;
+    execute(root, rustdoc(pkg)?, &args, true)?;
     Ok(messages)
 }

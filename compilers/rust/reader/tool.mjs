@@ -123,11 +123,8 @@ export function archive(pkg, locked, homes) {
     return { files, checksum };
 }
 
-function run(folder, command, args, inspect = false, architecture = null) {
-    const env = { ...process.env, CARGO_NET_OFFLINE: "true", CARGO_BUILD_JOBS: "1" };
-    if (architecture !== null) {
-        env.STD_ENV_ARCH = architecture;
-    }
+function run(folder, command, args, inspect = false, extra = {}) {
+    const env = { ...process.env, ...extra, CARGO_NET_OFFLINE: "true", CARGO_BUILD_JOBS: "1" };
     if (inspect) {
         env.RUSTC_BOOTSTRAP = "1";
     }
@@ -565,7 +562,7 @@ function standard(folder, name) {
                     args.push("--extern", dep);
                 }
             }
-            run(folder, join(root, "bin/rustdoc"), args, true, target.split("-")[0]);
+            run(folder, join(root, "bin/rustdoc"), args, true, { STD_ENV_ARCH: target.split("-")[0] });
             return readFileSync(join(work, name + ".json"), "utf8");
         },
     };
@@ -745,6 +742,37 @@ function externs(graph, direct, messages) {
     return args;
 }
 
+// The direct Rustdoc process gets the package facts Cargo normally exports at compile time.
+function packageEnvironment(pkg) {
+    const [release] = pkg.version.split("+");
+    const [core, ...pre] = release.split("-");
+    const [major, minor, patch] = core.split(".");
+    const result = {
+        CARGO_CRATE_NAME: "tsonic_probe",
+        CARGO_MANIFEST_PATH: pkg.manifest_path,
+        CARGO_MANIFEST_DIR: dirname(pkg.manifest_path),
+        CARGO_PKG_AUTHORS: pkg.authors.join(":"),
+        CARGO_PKG_VERSION_MAJOR: major,
+        CARGO_PKG_VERSION_MINOR: minor,
+        CARGO_PKG_VERSION_PATCH: patch,
+        CARGO_PKG_VERSION_PRE: pre.join("-"),
+    };
+    for (const key of [
+        "name",
+        "version",
+        "description",
+        "homepage",
+        "repository",
+        "license",
+        "license_file",
+        "readme",
+        "rust_version",
+    ]) {
+        result["CARGO_PKG_" + key.toUpperCase()] = pkg[key] ?? "";
+    }
+    return result;
+}
+
 function native(folder, modules) {
     const compiler = report(folder);
     const target = targetOf(compiler);
@@ -761,18 +789,18 @@ function native(folder, modules) {
         lines.push("#[path = " + JSON.stringify(path) + "] pub mod " + name + ";");
     }
     const direct = edges(graph, pkg);
+    const features = graph.resolve.nodes.find(n => n.id === pkg.id).features;
     function doc(work, output) {
         const lib = join(work, "lib.rs");
         writeFileSync(lib, lines.join("\n"));
         const messages =
             direct.length === 0
                 ? ""
-                : run(
-                      folder,
-                      "cargo",
-                      ["check", ...cargoOptions(folder, target, work), ...checkOptions(graph, direct)],
-                      true,
-                  );
+                : run(folder, "cargo", [
+                      "check",
+                      ...cargoOptions(folder, target, work),
+                      ...checkOptions(graph, direct),
+                  ]);
         run(
             folder,
             "rustdoc",
@@ -788,12 +816,14 @@ function native(folder, modules) {
                 target,
                 "-o",
                 work,
+                ...features.flatMap(feature => ["--cfg", "feature=" + JSON.stringify(feature)]),
                 ...externs(graph, direct, messages),
                 ...rustdocFlags(),
                 ...signatures,
                 ...output,
             ],
             true,
+            packageEnvironment(pkg),
         );
         return messages;
     }

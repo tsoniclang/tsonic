@@ -7,7 +7,7 @@ import type { Binding } from "../tree/binding.js";
 import type { Run } from "../tree/run.js";
 import { Literal } from "../tree/literal.js";
 import { decimal, concat } from "../platform/format.js";
-import { binding, pattern } from "./names.js";
+import { binding } from "./names.js";
 import type { Writer } from "./writer.js";
 import {
     Address,

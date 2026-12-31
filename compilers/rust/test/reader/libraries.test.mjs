@@ -159,10 +159,10 @@ test("the invoking workspace member supplies Cargo configuration to each signatu
         assert.equal(rows[0], "");
         assert.ok(rows.includes("original"));
         assert.equal(rows.includes("switched"), visible);
-        const rows = request(app, "dep", app, []);
-        assert.equal(rows[0], "");
-        assert.ok(!rows.join("").includes("test_mode"));
-        return rows.slice(12, 12 + Number(rows[11]));
+        const question = request(app, "dep", app, []);
+        assert.equal(question[0], "");
+        assert.ok(!question.join("").includes("test_mode"));
+        return question.slice(12, 12 + Number(question[11]));
     }
     const first = inspect(false);
     mkdirSync(join(app, ".cargo"));
@@ -197,7 +197,10 @@ test("application probe reads only selected native files and leaves the manifest
     const lock = 'version=4\n[[package]]\nname="reader-math"\nversion="1.0.0"\n';
     const manifest = readFileSync(join(folder, "Cargo.toml"), "utf8");
     writeFileSync(join(folder, "Cargo.lock"), lock);
-    writeFileSync(join(folder, "src/render.rs"), "pub fn half(n:i32)->i32 {n/2}");
+    writeFileSync(
+        join(folder, "src/render.rs"),
+        'pub const VERSION:&str=env!("CARGO_PKG_VERSION"); pub const BASE:&str=env!("CARGO_MANIFEST_DIR"); pub fn half(n:i32)->i32 {n/2}',
+    );
     writeFileSync(join(folder, "src/lib.rs"), "not the application");
     const result = documentation(folder, "", folder, ["app_render", "src/render.rs"]);
     assert.equal(result[0], "");

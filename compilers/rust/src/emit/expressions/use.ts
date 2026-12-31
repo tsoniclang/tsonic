@@ -176,7 +176,6 @@ function manualSlot(frame: Frame, page: Source, read: Read): BindingRef | null {
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
-    const place: borrow<Location | null> = projectionPlace(page, use);
     const used: borrow<Location | null> = use.place;
     if (use.separated !== null && (used === null || separatedHome(frame, used) === null)) {
         throw new Error("A separated field has no name at this use");

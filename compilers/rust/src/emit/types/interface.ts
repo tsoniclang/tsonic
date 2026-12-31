@@ -71,7 +71,6 @@ function method(
         item.borrowsSelf = own.bound();
         return item;
     }
-    const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
     const body = forms.layout.selection.facts.bodies.instance(id);
     const forwards = bodyExecutor(forms.layout.selection, body);

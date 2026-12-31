@@ -151,11 +151,14 @@ pub fn roots(folder: &str) -> Vec<Text> {
 }
 
 fn run(root: &Path, program: &str, args: &[&str], inspect: bool) -> Checked<String> {
-    let mut cmd = Command::new(program);
+    execute(root, Command::new(program), args, inspect)
+}
+
+fn execute(root: &Path, mut cmd: Command, args: &[&str], inspect: bool) -> Checked<String> {
     cmd.current_dir(root).args(args).env("CARGO_NET_OFFLINE", "true").env("CARGO_BUILD_JOBS", "1");
     if inspect { cmd.env("RUSTC_BOOTSTRAP", "1"); }
     if let Some(target) = args.windows(2).find(|a| a[0] == "--target") {
-        if program.ends_with("/rustdoc") { cmd.env("STD_ENV_ARCH", target[1].split('-').next().unwrap_or_default()); }
+        if cmd.get_program().to_string_lossy().ends_with("/rustdoc") { cmd.env("STD_ENV_ARCH", target[1].split('-').next().unwrap_or_default()); }
     }
     let output = cmd.output()?;
     if !output.status.success() { return Err(String::from_utf8_lossy(&output.stderr).into_owned().into()); }
@@ -840,11 +843,16 @@ mod tests {
         fs::create_dir_all(root.join("src"))?;
         fs::create_dir_all(root.join("calc/src"))?;
         fs::write(root.join("src/lib.rs"), "")?;
-        fs::write(root.join("src/half.rs"), "pub fn half(n: i32) -> i32 { calc::twice(n) / 4 }")?;
+        fs::write(root.join("src/half.rs"), r#"
+            pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+            pub const BASE: &str = env!("CARGO_MANIFEST_DIR");
+            #[cfg(feature = "part")]
+            pub fn half(n: i32) -> i32 { calc::twice(n) / 4 }
+        "#)?;
         fs::write(root.join("calc/src/lib.rs"), "pub fn twice(n: i32) -> i32 { n * 2 }")?;
         fs::write(root.join("calc/build.rs"), "fn main() {}")?;
         let manifest = |name: &str| format!("[package]\nname = \"{name}\"\nversion = \"1.0.0\"\nedition = \"2024\"\n");
-        fs::write(root.join("Cargo.toml"), manifest("app") + "[dependencies]\ncalc = { path = \"calc\" }\n")?;
+        fs::write(root.join("Cargo.toml"), manifest("app") + "[features]\ndefault=[\"part\"]\npart=[]\n[dependencies]\ncalc = { path = \"calc\" }\n")?;
         fs::write(root.join("calc/Cargo.toml"), manifest("calc"))?;
         run(&root, "cargo", &["generate-lockfile", "--offline"], false)?;
         begin();

@@ -2,7 +2,7 @@ import { Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId } from "@core/storage/key";
 import { optionalPayload, TypeContents } from "@program/types/type-contents";
-import { pointer, viewAddress } from "./loan.js";
+import { pointer } from "./loan.js";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";

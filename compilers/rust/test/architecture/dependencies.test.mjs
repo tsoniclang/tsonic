@@ -20,6 +20,7 @@ const commandCrates = new Map([
     ...["serde", "serde_core", "serde_derive"].map(name => [name, "https://github.com/serde-rs/serde"]),
     ["indexmap", "https://github.com/indexmap-rs/indexmap"],
     ["equivalent", "https://github.com/indexmap-rs/equivalent"],
+    ["foldhash", "https://github.com/orlp/foldhash"],
     ["hashbrown", "https://github.com/rust-lang/hashbrown"],
     ["memchr", "https://github.com/BurntSushi/memchr"],
     ...["itoa", "proc-macro2", "syn", "quote", "unicode-ident", "zmij"].map(name => [

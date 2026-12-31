@@ -10,9 +10,7 @@ import { siteOf, type Refusal } from "@program/targets/refusal";
 import { StaticValue } from "../../tree/item.js";
 import { Type } from "../../tree/type.js";
 import {
-    Builtin,
     Global,
-    FunctionValue,
     type Expression,
     Filled,
     Initializer,

@@ -43,7 +43,7 @@ import type { Outcome, Suspension, Use } from "@program/targets/control/events";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { kindArray, kindList, kindNever, kindVoid, numeric, kindString } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
