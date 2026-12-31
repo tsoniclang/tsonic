@@ -167,7 +167,8 @@ export class Frame {
         design();
     }
     /** [lld] At a matching boundary hand the preceding statements to the caller. Start the future with the
-     * still empty authored locals in declaration order. Record stores in nested prefix blocks too. */
+     * still empty authored locals in declaration order. Rebase each open block to the number of retained declarations
+     * preceding that block, including empty blocks. Record stores in nested prefix blocks too. */
     cross(this: mut<Frame>, at: StatementRef | Point): void {
         design();
     }

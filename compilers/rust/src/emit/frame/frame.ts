@@ -331,25 +331,32 @@ export class Frame {
         }
         // The supplied cut lies on the straight path. Enclosing lexical
         // scopes close in the continuation at their original departures.
-        const rows = this.written(0);
+        this.arms.settle(this.tree, 0);
         let prefix = new IdList<Statement>();
-        this.pending.truncate(0);
-        for (let i: uint32 = 0; i < rows.count(); i += 1) {
-            const id = rows.at(i);
+        let future = new IdList<Statement>();
+        let scope: uint32 = 0;
+        for (let i: uint32 = 0; i < this.pending.count(); i += 1) {
+            while (scope < this.blocks.count() && this.blocks.at(scope) === i) {
+                this.blocks.replace(scope, future.count());
+                scope += 1;
+            }
+            const id = this.pending.at(i);
             const row = this.tree.statementAt(id);
             // A place for a later store is not a value the future can capture.
             if (is<Declare>(row) && row.authored && this.prefixStores.lookup(row.variable.name.position, 0) === null) {
-                this.pending.append(id);
+                future.append(id);
             } else {
-                prefix.append(id);
+                this.includeWritten(id, prefix);
             }
+        }
+        while (scope < this.blocks.count()) {
+            this.blocks.replace(scope, future.count());
+            scope += 1;
         }
         const start = this.tree.block(prefix);
         this.prefix = start;
+        this.pending = move(future);
         this.arms.clear();
-        for (let i: uint32 = 0; i < this.blocks.count(); i += 1) {
-            this.blocks.replace(i, 0);
-        }
         this.boundary = null;
     }
 
@@ -558,17 +565,21 @@ export class Frame {
         this.settled.append(this.tree.expressions.count());
     }
     // The match of a held arm stands only where a second use below the arm needs it.
+    private includeWritten(id: Id<Statement>, block: mut<IdList<Statement>>): void {
+        const row = this.tree.statementAt(id);
+        if (!is<HoldArm>(row) || this.tree.holds.at(row.match).parts.count !== 0) {
+            block.append(id);
+            if (is<Storage>(row)) {
+                this.separated.declarations(row.variable.name, block);
+            }
+        }
+    }
+
     private written(this: mut<Frame>, start: uint32): IdList<Statement> {
         this.arms.settle(this.tree, start);
         let block = new IdList<Statement>();
         for (let i: uint32 = start; i < this.pending.count(); i += 1) {
-            const row = this.tree.statementAt(this.pending.at(i));
-            if (!is<HoldArm>(row) || this.tree.holds.at(row.match).parts.count !== 0) {
-                block.append(this.pending.at(i));
-                if (is<Storage>(row)) {
-                    this.separated.declarations(row.variable.name, block);
-                }
-            }
+            this.includeWritten(this.pending.at(i), block);
         }
         return move(block);
     }
