@@ -18,6 +18,7 @@ import { scalar } from "../../layout/union.js";
 import type { Storage, Binding, SelectedBody } from "@program/targets/control/bodies";
 import { createList, appendRow, replaceRow, rowAt, rowCount, type List } from "@platform/list";
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
+import type { Loose } from "../../selection/splits.js";
 import { contentType, keepType, storeType, runtime1 } from "../types/typing.js";
 import type { Id } from "@base/identity/id";
 import { BindingRef, type Point, type ScopeRef } from "@core/bodies/structure";
@@ -26,7 +27,7 @@ import type { Link } from "./link.js";
 import type { ClosureId } from "@core/storage/key";
 import { captureCount, endsPlanned, environmentType } from "../types/environment.js";
 import { runtimeKeep } from "../../runtime/catalog.js";
-import { type Outcome, Outcomes, Path } from "@program/targets/control/events";
+import { FieldPath, type Outcome, Outcomes, Path } from "@program/targets/control/events";
 import { eventAt, outcomesAt } from "./events.js";
 
 export class Home {
@@ -107,7 +108,7 @@ function union(link: Link, type: TypeId): boolean {
 }
 
 // The values that a flag decides about. Mojo has no flag of its own for them.
-function flagged(cleanup: Cleanup, count: uint32): Uint32Vector {
+function flagged(cleanup: Cleanup, count: uint32, loose: mut<Loose>): Uint32Vector {
     let marks = zeros(count);
     for (let i: uint32 = 0; i < rowCount(cleanup.regions); i += 1) {
         const region: borrow<Region | null> = rowAt(cleanup.regions, i);
@@ -121,7 +122,7 @@ function flagged(cleanup: Cleanup, count: uint32): Uint32Vector {
         for (let j: uint32 = 0; j < rowCount(form.ends); j += 1) {
             const end = rowAt(form.ends, j);
             if (end.condition !== null) {
-                markEnd(end.work, marks);
+                markEnd(end.work, marks, loose);
             }
         }
     }
@@ -130,30 +131,49 @@ function flagged(cleanup: Cleanup, count: uint32): Uint32Vector {
         for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
             const step = rowAt(steps, j);
             if (is<Guarded>(step)) {
-                markArm(steps, step.yes, step.join, marks);
-                markArm(steps, step.no, step.join, marks);
+                markArm(steps, step.yes, step.join, marks, loose);
+                markArm(steps, step.no, step.join, marks, loose);
             }
         }
     }
     return move(marks);
 }
 
-function markArm(steps: List<Step>, first: StepRef | null, join: StepRef | null, marks: mut<Uint32Vector>): void {
+function markArm(
+    steps: List<Step>,
+    first: StepRef | null,
+    join: StepRef | null,
+    marks: mut<Uint32Vector>,
+    loose: mut<Loose>,
+): void {
     let current = first;
     while (current !== null && (join === null || current.position !== join.position)) {
         const step = rowAt(steps, current.position);
         if (is<Guarded>(step)) {
             current = step.join;
         } else {
-            markEnd(step.work, marks);
+            markEnd(step.work, marks, loose);
             current = step.success;
         }
     }
 }
 
-function markEnd(work: Work, marks: mut<Uint32Vector>): void {
-    if (is<EndValue>(work) && is<BindingRef>(work.value.root) && rowCount(work.value.path) === 0) {
-        marks.replace(work.value.root.position, 1);
+function markEnd(work: Work, marks: mut<Uint32Vector>, loose: mut<Loose>): void {
+    if (!is<EndValue>(work)) {
+        return;
+    }
+    const root = work.value.root;
+    if (!is<BindingRef>(root)) {
+        return;
+    }
+    if (rowCount(work.value.path) === 0) {
+        marks.replace(root.position, 1);
+        loose.record(root);
+    } else if (rowCount(work.value.path) === 1) {
+        const step = rowAt(work.value.path, 0);
+        if (is<FieldPath>(step)) {
+            loose.field(root, step.index);
+        }
     }
 }
 
@@ -191,8 +211,14 @@ function markCrossed(link: mut<Link>, body: SelectedBody, way: Outcome | null, m
     }
 }
 
-export function guardFlagged(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
-    const marks = flagged(cleanup, rowCount(body.bindings));
+export function guardFlagged(
+    link: mut<Link>,
+    body: SelectedBody,
+    cleanup: Cleanup,
+    storage: mut<List<Home>>,
+    loose: mut<Loose>,
+): void {
+    const marks = flagged(cleanup, rowCount(body.bindings), loose);
     guard(link, body, marks, storage);
 }
 

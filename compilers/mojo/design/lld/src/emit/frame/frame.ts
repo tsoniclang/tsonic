@@ -26,7 +26,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Type } from "../../tree/type.js";
 import type { Link } from "./link.js";
-import type { Splits } from "../../selection/splits.js";
+import type { Loose, Splits } from "../../selection/splits.js";
 import type { Home } from "./bindings.js";
 import type { ClosureId } from "@core/storage/key";
 import { wildcard } from "../types/typing.js";
@@ -131,6 +131,8 @@ export class Frame {
     }
     /** [lld] The splits of this routine, or null when no field leaves a record for good. */
     splits: Splits | null;
+    /** [lld] The records with fields that are there on some ways only. */
+    loose: Loose | null;
     /** [lld] The loops of this routine with a continue. Null before the walk. */
     order: Order | null;
     /** [lld] The store whose value is being written, if its place may take over the parts. */

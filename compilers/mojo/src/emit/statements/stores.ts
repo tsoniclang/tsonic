@@ -1,3 +1,4 @@
+import { partHome } from "../slots/split.js";
 import { type Destructure, Store, type Update } from "@core/bodies/statements";
 import { IdList } from "@base/identity/list";
 import { Subscript, type Expression } from "../../tree/expression.js";
@@ -199,6 +200,12 @@ function replaceAt(
             }
         }
     }
+    const part = partHome(frame, is<Store<Use>>(node) ? node.place.place : node.place.place);
+    if (part !== null) {
+        const fill = method1(frame.link.tree, part, "fill", value);
+        frame.statement(new Evaluate(fill, true));
+        return false;
+    }
     if (unseenVacancy(reading, frame, node, place)) {
         const fill = runtimeCall2(frame.link, runtimeFillplace, place, value);
         frame.statement(new Evaluate(fill, true));
@@ -220,7 +227,11 @@ export function install(
     const target = installation.place;
     const given = installation.value;
     const root = work.destination.root;
-    if (
+    const part = partHome(frame, work.destination);
+    if (part !== null) {
+        const fill = method1(frame.link.tree, part, "fill", given);
+        frame.statement(new Evaluate(fill, true));
+    } else if (
         is<BindingRef>(root) &&
         rowCount(work.destination.path) === 0 &&
         frame.kept(root) &&

@@ -1,19 +1,27 @@
+import type { Field } from "@core/storage/layout";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import { BindingRef, type StatementRef } from "@core/bodies/structure";
-import { type borrow, is, type mut, type uint32 } from "@platform/core";
-import { rowAt } from "@platform/list";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { rowAt, rowCount } from "@platform/list";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { captureIndex } from "../../selection/frames.js";
-import type { Splits } from "../../selection/splits.js";
+import type { Order } from "../../selection/order.js";
+import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, Reference } from "../../tree/expression.js";
-import { Destructure, Inferred } from "../../tree/statement.js";
-import { method0, reference, take } from "../frame/expression.js";
+import { type Expression, Receiver, Reference } from "../../tree/expression.js";
+import { Assign, Destructure, Evaluate, Inferred, Variable } from "../../tree/statement.js";
+import { type ExpressionId, invoke0, method0, method1, reference, take, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { PackedValue, storedField } from "../values/packed.js";
-import { movable } from "./moved.js";
+import { movable, movedOut } from "./moved.js";
+import { newObject } from "../adapters/apply.js";
+import { projectField } from "../expressions/places.js";
+import { contentType, keepType } from "../types/typing.js";
+import { ConstructorBody, type Form } from "@program/targets/control/bodies";
+import { FieldPath, type Location } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
 
 export function splitRecords(reading: Reading, frame: mut<Frame>, statement: StatementRef): void {
     const splits: borrow<Splits | null> = frame.splits;
@@ -48,7 +56,9 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
         return;
     }
     const object = frame.local(id);
-    if (!is<Reference>(frame.link.tree.expressions.at(object)) || !movable(frame.link.tree, object)) {
+    const some = loosely(frame, id, null);
+    const row = frame.link.tree.expressions.at(object);
+    if (!(is<Reference>(row) || (some && is<Receiver>(row))) || !movable(frame.link.tree, object)) {
         return;
     }
     const count = fieldRun(frame.link.program, type).count;
@@ -73,6 +83,134 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
         frame.statement(new Destructure(names, call));
     }
     for (let i: uint32 = 0; i < count; i += 1) {
-        frame.part(id, i, places.at(i));
+        const place = places.at(i);
+        if (loosely(frame, id, i)) {
+            const field = fieldAt(frame.link.program, type, i);
+            const home = partKeep(frame, field);
+            const value = movedOut(frame.link, field.type, place);
+            const fill = method1(frame.link.tree, home, "fill", value);
+            frame.statement(new Evaluate(fill, true));
+            keepPart(frame, id, i, home);
+        } else {
+            frame.part(id, i, place);
+        }
+    }
+}
+
+// Whether a flag decides about the end of this field, or of any part of the record.
+function loosely(frame: Frame, id: BindingRef, field: uint32 | null): boolean {
+    const loose: borrow<Loose | null> = frame.loose;
+    if (loose === null) {
+        return false;
+    }
+    return field === null ? loose.any(id.position) : loose.holds(id.position, field);
+}
+
+// var left = Keep[Int32](), the variable of a field that is there on some ways only.
+function partKeep(frame: mut<Frame>, field: Field): ExpressionId {
+    const form = contentType(frame.link, field.type, field.content);
+    const keep = keepType(frame.link, field.type, form);
+    const name = frame.link.tree.bindings.add(new Binding(field.name));
+    const make = typeValue(frame.link.tree, keep);
+    const empty = invoke0(frame.link.tree, make);
+    frame.statement(new Variable(name, keep, empty));
+    return reference(frame.link.tree, name);
+}
+
+function keepPart(frame: mut<Frame>, id: BindingRef, field: uint32, home: ExpressionId): void {
+    const place = method0(frame.link.tree, home, "at");
+    frame.link.tree.markKept(place, home);
+    frame.part(id, field, place);
+}
+
+// The object of a constructor that can fail while some of its fields are there on some ways only. Mojo follows no such
+// field of `self`, so each field has a variable until the object is whole.
+function looseObject(reading: Reading, frame: Frame): BindingRef | null {
+    const form: borrow<Form> = reading.body.form;
+    const loose: borrow<Loose | null> = frame.loose;
+    const order: borrow<Order | null> = frame.order;
+    if (!is<ConstructorBody>(form) || loose === null || order === null || frame.link.inDevice()) {
+        return null;
+    }
+    const position = form.receiver.position;
+    return loose.any(position) && order.whole.at(position) === 0 ? form.receiver : null;
+}
+
+export function openParts(reading: Reading, frame: mut<Frame>): void {
+    const id = looseObject(reading, frame);
+    if (id === null) {
+        return;
+    }
+    const type = reading.body.binding(id).type;
+    const count = fieldRun(frame.link.program, type).count;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field = fieldAt(frame.link.program, type, i);
+        const object = frame.local(id);
+        if (!field.content.owned() || frame.packed(projectField(frame, type, i, object)) !== null) {
+            return;
+        }
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field = fieldAt(frame.link.program, type, i);
+        const home = partKeep(frame, field);
+        keepPart(frame, id, i, home);
+    }
+}
+
+// The storage of the field that this place names, if the field has a variable of its own that can be empty.
+export function partHome(frame: Frame, place: Location | null): ExpressionId | null {
+    if (place === null || rowCount(place.path) !== 1) {
+        return null;
+    }
+    const root = place.root;
+    const step = rowAt(place.path, 0);
+    if (!is<BindingRef>(root) || !is<FieldPath>(step)) {
+        return null;
+    }
+    const part = frame.unfinished(root, step.index);
+    return part === null ? null : frame.link.tree.keptIn(part);
+}
+
+// Item(Which[1](), left.take(), right.take()): the object of a constructor that fails after its last field.
+export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): ExpressionId | null {
+    const root = place.root;
+    if (!is<BindingRef>(root) || rowCount(place.path) !== 0) {
+        return null;
+    }
+    const first = frame.unfinished(root, 0);
+    if (first === null || frame.link.tree.keptIn(first) === null) {
+        return null;
+    }
+    const count = fieldRun(frame.link.program, type).count;
+    let values = new IdList<Expression>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field = fieldAt(frame.link.program, type, i);
+        const part = frame.unfinished(root, i);
+        if (part === null) {
+            return null;
+        }
+        values.append(movedOut(frame.link, field.type, part));
+    }
+    frame.link.initializers.append(type);
+    return newObject(frame.link, type, move(values));
+}
+
+// self.left = left.take(): the constructor ends, and its object has all fields.
+export function joinParts(reading: Reading, frame: mut<Frame>): void {
+    const id = looseObject(reading, frame);
+    if (id === null || frame.unfinished(id, 0) === null) {
+        return;
+    }
+    const type = reading.body.binding(id).type;
+    const object = frame.local(id);
+    const count = fieldRun(frame.link.program, type).count;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field = fieldAt(frame.link.program, type, i);
+        const part = frame.unfinished(id, i);
+        if (part !== null) {
+            const place = projectField(frame, type, i, object);
+            const value = movedOut(frame.link, field.type, part);
+            frame.statement(new Assign(place, value));
+        }
     }
 }

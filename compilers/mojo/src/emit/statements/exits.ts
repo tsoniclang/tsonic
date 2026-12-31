@@ -1,3 +1,4 @@
+import { joinParts } from "../slots/split.js";
 import { type TypeId, ownedPassing, readPassing, mutablePassing } from "@types/rows/type-rows";
 import { valueType, contentType } from "../types/typing.js";
 import { type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
@@ -236,6 +237,7 @@ export function arrive(
                 const answer = eagerAnswer(frame, null, false);
                 frame.statement(new Return(answer));
             } else {
+                joinParts(reading, frame);
                 frame.statement(new Return(null));
             }
             return;

@@ -1,6 +1,7 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import type { StatementRef } from "@core/bodies/structure";
-import { move, type owned, type uint32 } from "@platform/core";
+import { PairIndex } from "@base/identity/pair-index";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import { move, type mut, type owned, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Order } from "./order.js";
@@ -21,15 +22,43 @@ export class Splits {
     }
 }
 
-function candidate(body: SelectedBody, position: uint32): boolean {
-    const row = rowAt(body.bindings, position);
-    return row.storage.partial && row.mode.owned() && row.name !== null;
+// The records of which some fields are there on some ways only, so that a flag decides about their ends.
+export class Loose {
+    // Record and field, by the position of the binding.
+    private readonly fields: PairIndex;
+    // The records whose whole end depends on such flags.
+    private readonly records: PairIndex;
+
+    constructor() {
+        this.fields = new PairIndex();
+        this.records = new PairIndex();
+    }
+
+    field(this: mut<Loose>, root: BindingRef, field: uint32): void {
+        this.fields.insert(root.position, field, 1);
+        this.records.insert(root.position, 0, 1);
+    }
+    record(this: mut<Loose>, root: BindingRef): void {
+        this.records.insert(root.position, 0, 1);
+    }
+
+    holds(root: uint32, field: uint32): boolean {
+        return this.fields.lookup(root, field) !== null;
+    }
+    any(root: uint32): boolean {
+        return this.records.lookup(root, 0) !== null;
+    }
 }
 
-export function splitsOf(body: SelectedBody, walk: Order): Splits | null {
+function candidate(body: SelectedBody, position: uint32, loose: Loose): boolean {
+    const row = rowAt(body.bindings, position);
+    return row.storage.partial && row.mode.owned() && (row.name !== null || loose.any(position));
+}
+
+export function splitsOf(body: SelectedBody, walk: Order, loose: Loose): Splits | null {
     let found = false;
     for (let i: uint32 = 0; i < rowCount(body.bindings) && !found; i += 1) {
-        found = candidate(body, i);
+        found = candidate(body, i, loose);
     }
     // A step of a frame writes its variables once for all of its segments.
     if (!found || body.canSuspend) {
@@ -40,7 +69,7 @@ export function splitsOf(body: SelectedBody, walk: Order): Splits | null {
     for (let i: uint32 = 0; i < walk.sites.count(); i += 4) {
         const owner = walk.sites.at(i + 1);
         if (
-            candidate(body, owner) &&
+            candidate(body, owner, loose) &&
             walk.refilled.at(owner) < bound(walk, owner, walk.sites.at(i + 2)) &&
             (walk.sites.at(i + 3) !== 0 || walk.whole.at(owner) < bound(walk, owner, walk.sites.at(i + 2)))
         ) {

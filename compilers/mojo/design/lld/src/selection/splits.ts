@@ -4,10 +4,10 @@
  */
 
 import { design } from "../../design.js";
-import type { owned, uint32 } from "@platform/core";
+import type { mut, owned, uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import type { SelectedBody } from "@program/targets/control/bodies";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Order } from "./order.js";
 
 /** [lld] For each statement the records that are taken apart before it. */
@@ -25,7 +25,30 @@ export class Splits {
     }
 }
 
-/** [lld] For each named owner with partial storage whose fields no store writes: the statements that contain a move of one field. A statement is chosen when no whole use stands in it or can follow it. Null without such an owner. */
-export function splitsOf(body: SelectedBody, walk: Order): Splits | null {
+/** [lld] The records of which some fields are there on some ways only, so that a flag of the cleanup decides about their ends. Filled by guardFlagged. */
+export class Loose {
+    constructor() {
+        design();
+    }
+    /** [lld] A flag decides about the end of this field. */
+    field(this: mut<Loose>, root: BindingRef, field: uint32): void {
+        design();
+    }
+    /** [lld] Flags decide about the end of the whole record. */
+    record(this: mut<Loose>, root: BindingRef): void {
+        design();
+    }
+    /** [lld] Whether the field of the binding at this position has a flag. */
+    holds(root: uint32, field: uint32): boolean {
+        design();
+    }
+    /** [lld] Whether the record or one of its fields has a flag. */
+    any(root: uint32): boolean {
+        design();
+    }
+}
+
+/** [lld] For each owner with partial storage that has a name or a loose field, and whose fields no store writes: the statements that contain a move of one field. A statement is chosen when no whole use stands in it or can follow it. Null without such an owner. */
+export function splitsOf(body: SelectedBody, walk: Order, loose: Loose): Splits | null {
     design();
 }
