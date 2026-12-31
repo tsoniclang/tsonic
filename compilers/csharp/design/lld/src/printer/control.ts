@@ -29,8 +29,8 @@ function directive(path: string): boolean {
 }
 
 /** [lld]
- * The `#line` directives of one method. C# counts on after each printed line, so a directive stands only where the count or the file
- * is wrong. The path stands in the first directive and after a change. The method ends with `#line default`. A project without a
+ * Map the first executable statement of a source line. Suppress repeated mappings for that line and path.
+ * Count physical lines from the last directive when a different line is reached. The path stands in the first directive and after a change. The method ends with `#line default`. A project without a
  * source root gets none.
  */
 class Mapping {
@@ -38,6 +38,7 @@ class Mapping {
     path: string | null;
     line: uint32;
     at: uint32;
+    last: uint32;
 
     constructor(root: string) {
         design();

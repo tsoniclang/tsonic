@@ -44,7 +44,7 @@ export function tagged(type: Type, armIndex: uint32, value: string): string {
 }
 
 /** [lld] Print an operand from the native routine with its own fault site. */
-/** [lld] In an already grouped position omit the outermost binary parentheses. Retain selected casts, overflow context and child grouping. */
+/** [lld] In an already grouped position omit outer parentheses around a binary expression or a tag test. Retain selected casts, overflow context and child grouping. */
 export function directCode(symbols: Symbols, row: Routine, index: uint32): string {
     design();
 }
@@ -78,7 +78,7 @@ function precedence(operator: string): uint32 {
     design();
 }
 
-/** [lld] Keep a child grouped when it binds more weakly than the parent or is a right child of equal precedence. Never reassociate arithmetic or let an unchecked context reach unprotected operands. */
+/** [lld] Keep a child grouped when it binds more weakly than the parent or is a right child of equal precedence. Omit outer pattern parentheses under && and ||. Never reassociate arithmetic or let an unchecked context reach unprotected operands. */
 function binaryOperand(symbols: Symbols, row: Routine, value: Operand, parent: Binary, right: boolean): string {
     design();
 }
@@ -103,7 +103,7 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
     design();
 }
 
-/** [lld] Test the tag once. For a negated single arm use is not. Preserve grouped alternatives and the polarity of a CLR nullable test. */
-function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean): string {
+/** [lld] Test the tag once. For a negated single arm use is not. Preserve grouped alternatives and the polarity of a CLR nullable test. The whole test only needs parentheses where its enclosing expression does not already group it. */
+function armCondition(symbols: Symbols, row: Routine, test: ArmTest, negative: boolean, grouped: boolean): string {
     design();
 }

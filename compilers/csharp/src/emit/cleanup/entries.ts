@@ -305,7 +305,7 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
         writeEnd(frame, source, work);
     }
     frame.routine.leave();
-    if (failure !== null) {
+    if (failure !== null && frame.routine.blocks[block].nodes.len() !== 0) {
         const handler = frame.routine.child();
         frame.routine.enter(handler);
         enterCleanup(frame, source, failure, is<ContentCall>(installation) ? null : installation);
@@ -346,5 +346,7 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     frame.routine.enter(body);
     suffix(frame, source, region, start.index, rowCount(region.ends));
     frame.routine.leave();
-    frame.emit(new Try(body, null, handler, null));
+    if (frame.routine.blocks[body].nodes.len() !== 0) {
+        frame.emit(new Try(body, null, handler, null));
+    }
 }
