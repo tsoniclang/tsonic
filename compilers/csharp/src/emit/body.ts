@@ -1,4 +1,4 @@
-import { Declare, Yield } from "../tree/statement.js";
+import { Declare, Label, Raise, Yield } from "../tree/statement.js";
 import { Syntax, Reference } from "../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { replace } from "lang:storage";
@@ -115,6 +115,12 @@ export function writeBody(
         closeUnopened(frame, source, initial);
     }
     writeStatement(frame, source, body.root);
+    const displaced = frame.displacedExit;
+    if (displaced !== null) {
+        frame.emit(new Label(displaced));
+        const impossible = frame.add(new Syntax(["new global::System.Diagnostics.UnreachableException()"], []));
+        frame.emit(new Raise(impossible));
+    }
     if (is<SequenceBody | AsyncSequence>(body.form) && !frame.routine.yields) {
         frame.emit(new Yield(null));
     }

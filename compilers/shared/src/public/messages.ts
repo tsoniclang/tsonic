@@ -574,6 +574,12 @@ function groupT(code: string): string {
 }
 
 function groupF(code: string): string {
+    if (code === "FINALLY01") {
+        return "A return, break or continue cannot leave a finally block.";
+    }
+    if (code === "FINALLY02") {
+        return "A finally block cannot yield a value.";
+    }
     if (code === "FIELD01") {
         return "Initialize every field on each successful constructor path.";
     }

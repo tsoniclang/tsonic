@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: What leaves a finalizer, and a return that only passes through one.
+ * Owns: Errors that leave a finalizer, waits that suspend it and returns that pass through it. A return, break or continue cannot leave a finalizer. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function.
  * Excludes: The cleanup plans of the protected body.
  */
 
@@ -21,7 +21,7 @@ export function residual(frame: mut<Frame>, page: Source, event: SharedEvent): v
     design();
 }
 
-/** [lld] Whether the groups at the end of a finalizer have different work and all of them arrive there. Their ends then stand in the arms of the routes. False where one of them leaves on a way of its own. */
+/** [lld] Whether the groups at the end of a finalizer have different work and all of them arrive there. Their ends then stand in the arms of the routes. False where an error or a suspended await leaves on a way of its own. A return, break or continue cannot leave the finalizer. */
 export function endsPerWay(page: Source, event: SharedEvent): boolean {
     design();
 }

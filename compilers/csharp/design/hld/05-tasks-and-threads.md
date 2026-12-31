@@ -52,8 +52,8 @@ counter or a second frame.
   active alternatives and live parts. Keep one outstanding child or
   request and the specified held offer when present. Do not keep a
   second owner in the source binding.
-* Preserve projected guards, a waiting finalizer's saved reason and
-  typed payload, its continuation and the active closing context.
+* Preserve projected guards, a waiting finalizer's selected waiting
+  context and typed payload, and the active closing context.
   Preserve the execution owner and selected executor if needed.
 * Retain each crossing address as stable managed backing plus evaluated
   path, never a stack byref, span, pinned pointer or unsafe context.
@@ -226,10 +226,14 @@ error to the closer. No queued second request or awaited disposal.
 
 ### Loop transfers during close
 
-Follow arrival on the actual transfer. For `while(true){try{yield 1}
-finally{break}} fail()` an exit to `after: fail();` may resume ordinary
-handling. A break within the finalizer's own inner loop can retain the
-outer close. A failed end before that jump still has the original close.
+Follow arrival on the actual transfer. A return, break or continue
+cannot leave a source finalizer, including during close. A yield in a
+finalizer is refused unless it belongs to another function. An error or
+throwing call in a finalizer replaces a pending return, break, continue
+or an earlier close failure. A break or continue in the finalizer's own
+inner loop remains local to that loop and retains the outer close. A
+failed end before that local jump still has the original close. An
+await in a finalizer keeps its ordinary CLR suspension under CLOSE01.
 Do not infer a close bit by scanning loops or catching every exception.
 
 ## 7. Sequences
@@ -249,9 +253,10 @@ to the enumerator. Preserve the same identity when a cursor moves.
    delivery when every offer is a legal C# yield site, all required
    close work can run synchronously by disposal and no retained CLR
    byref crosses a yield. A yield can occur inside try with only finally.
-   It cannot occur in a catch, a finally or a try with catch. Include
-   the actual generated protection required by cleanup. A single-reader
-   internal consumer can use the enumerator directly. Use a separate
+   A finalizer cannot yield, and C# also refuses a yield in a catch or a
+   try with catch. Include the actual generated protection required by
+   cleanup. A single-reader internal consumer can use the enumerator
+   directly. Use a separate
    unopened guard only if the initial close needs work and that guard
    can transfer its obligations exactly at first request. A held item
    with its own end needs a gate unless acceptance is simultaneous.
@@ -297,7 +302,7 @@ move and result operations with the published reader. Other producers
 use their existing request interface. Never retain the reader in the
 consumer across a suspension.
 On close between moves set Interrupted before synchronous disposal.
-Disposal executes the offer close through the enclosing finally.
+Disposal executes the offer close through the enclosing native finally.
 
 During a pending move enter the outstanding wait's close instead.
 Resume its continuation with Closed and finish the move before

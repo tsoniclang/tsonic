@@ -103,7 +103,7 @@ export function holdsResult(reading: Reading, frame: Frame, target: StatementRef
     return false;
 }
 
-// Whether nothing follows this finalizer, because it returns, throws or jumps on every way.
+// Whether the finalizer has no normal completion.
 export function alwaysLeaves(reading: Reading, target: StatementRef): boolean {
     const suite = reading.body.statement(target);
     return is<Sequence>(suite.kind) && !eventAt(reading.body, suite.kind.fallthrough).reachable;

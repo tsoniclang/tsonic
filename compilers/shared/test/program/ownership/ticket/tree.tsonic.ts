@@ -180,7 +180,7 @@ export class TicketTree {
         appendRow<Phase>(phases, new Enter());
         appendRow<Phase>(phases, new Complete());
         const parts = new ProtectedParts(body, null, last);
-        const kind = new Protected(parts, false, new ProtectedOffers(false, false, false), new Point(id, 1));
+        const kind = new Protected(parts, new ProtectedOffers(false, false), new Point(id, 1));
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), kind, null));
         return id;
     }

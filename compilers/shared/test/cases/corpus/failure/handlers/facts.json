@@ -60,16 +60,16 @@
       ]
     },
     {
-      "rule": "a test in a finalizer joins the fact of the path",
+      "rule": "a test in a finalizer joins the fact of the path even when it throws",
       "cases": [
         { "name": "test-in-finalizer-joins-fact-1", "accepted": true },
         {
           "name": "test-in-finalizer-joins-fact-2",
-          "refused": [{ "code": "BODY01", "at": "}", "start": 138, "end": 139, "related": [{ "at": "int32", "start": 54, "end": 59 }] }]
+          "refused": [{ "code": "BODY01", "at": "}", "start": 152, "end": 153, "related": [{ "at": "int32", "start": 54, "end": 59 }] }]
         },
         {
           "name": "test-in-finalizer-joins-fact-3",
-          "refused": [{ "code": "CALL03", "at": "v", "start": 171, "end": 172, "related": [{ "at": "n: int32", "start": 38, "end": 46 }] }]
+          "refused": [{ "code": "CALL03", "at": "v", "start": 187, "end": 188, "related": [{ "at": "n: int32", "start": 38, "end": 46 }] }]
         },
         {
           "name": "finalizer-test-joins-fact", "library": true, "accepted": ["run"],

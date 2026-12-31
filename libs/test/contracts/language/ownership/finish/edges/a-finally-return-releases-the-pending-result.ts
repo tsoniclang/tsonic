@@ -6,7 +6,11 @@ class Item {
     @drop end(this: mut<Item>): void { this.log.value.store(this.log.value.load() + 1); }
 }
 function take(leave: boolean, c: owned<Item>): Item | null {
-    try { return move(c); } finally { if (leave) return null; }
+    try {
+        try { return move(c); } finally { if (leave) throw new Error("leave"); }
+    } catch {
+        return null;
+    }
 }
 export function run(leave: boolean): int32 {
     const log = new Arc<Atomic<int32>>(new Atomic<int32>(0));

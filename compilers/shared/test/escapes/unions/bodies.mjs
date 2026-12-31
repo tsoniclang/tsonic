@@ -387,6 +387,11 @@ class Bodies {
             this.settle(at, rows);
             return [...rows, node("statement", `return${text === "" ? "" : ` ${text}`};`)].flatMap(row => [row, " "]);
         };
+        const throwing = at => {
+            const rows = [];
+            this.settle(at, rows);
+            return [...rows, node("statement", 'throw new Error("again");')].flatMap(row => [row, " "]);
+        };
         const fails = () => node("statement", `const t${this.digit()} = start();`),
             [first, after] = this.block(env, depth - 1, how);
         if (after === null || this.pick(3) === 0) {
@@ -394,7 +399,7 @@ class Bodies {
                 "try ",
                 first,
                 " finally ",
-                node("block", "{ ", fails(), " ", ...back(new Map(either(env, after))), "}"),
+                node("block", "{ ", fails(), " ", ...throwing(new Map(either(env, after))), "}"),
             );
             return null;
         }
@@ -403,7 +408,7 @@ class Bodies {
         const [finalizer] =
             this.pick(2) === 0
                 ? [node("block", "{ ", ...call, "}")]
-                : this.block(either(env, after), depth - 1, { last: true, leaves: true });
+                : this.block(either(env, after), depth - 1, { last: true, leaves: false, loop: false });
         say("{ ", fails(), " try ", body, " finally ", finalizer, " }");
         return null;
     }
@@ -451,8 +456,8 @@ class Bodies {
         if (form !== 0) {
             const [finalizer, last] = this.block(middle, depth - 1, {
                 last: true,
-                leaves: this.pick(this.regions ? 2 : 4) === 0,
-                loop: how.loop && this.pick(3) === 0,
+                leaves: false,
+                loop: false,
             });
             parts.push(node("optional", " finally ", finalizer));
             after =

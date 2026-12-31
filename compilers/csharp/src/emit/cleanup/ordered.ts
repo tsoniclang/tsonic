@@ -1,6 +1,6 @@
 import { type Frame, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
+import { type Arrive, type Ordered, OrderedStart, StepRef } from "@program/targets/control/cleanup";
 import { type Departure, EntryKey } from "@program/targets/control/events";
 import { rowAt, rowCount } from "@platform/list";
 import { Try, If } from "../../tree/statement.js";
@@ -43,29 +43,39 @@ export function suffix(frame: mut<Frame>, source: Source, region: Ordered, first
     frame.line = origin;
 }
 
-// Whether an end of this scope that fails leads to ends that no enclosing finally block writes, such as
-// the end of a value that is on its way out. Then each departure writes its own cleanup.
-export function failureEnds(frame: Frame, source: Source, scope: ScopeRef): boolean {
+// A lexical finally runs after the departure code. No entry written in
+// that code can follow a deferred end on the same path.
+function explicitTail(frame: Frame, source: Source, scope: ScopeRef, start: EntryKey | Arrive): boolean {
+    let next = start;
+    while (is<EntryKey>(next)) {
+        const step = rowAt(source.cleanup.entries, next.position);
+        const owner = step.scope;
+        if (
+            is<StepRef>(step.start) ||
+            (is<OrderedStart>(step.start) &&
+                owner !== null &&
+                owner.position !== scope.position &&
+                !frame.protectedScopes.contains(owner.position))
+        ) {
+            return true;
+        }
+        next = step.success;
+    }
+    return false;
+}
+
+export function explicitEnds(frame: Frame, source: Source, scope: ScopeRef): boolean {
     for (let i: uint32 = 0; i < rowCount(source.cleanup.entries); i += 1) {
         const entry = rowAt(source.cleanup.entries, i);
-        const failure: borrow<Departure | null> = entry.onFailure;
-        if (entry.scope === null || entry.scope.position !== scope.position || failure === null) {
+        if (entry.scope === null || entry.scope.position !== scope.position || !is<OrderedStart>(entry.start)) {
             continue;
         }
-        let next = source.cleanup.first(failure.entry);
-        while (is<EntryKey>(next)) {
-            const step = rowAt(source.cleanup.entries, next.position);
-            const owner = step.scope;
-            if (
-                is<StepRef>(step.start) ||
-                (is<OrderedStart>(step.start) &&
-                    owner !== null &&
-                    owner.position !== scope.position &&
-                    !frame.protectedScopes.contains(owner.position))
-            ) {
-                return true;
-            }
-            next = step.success;
+        if (explicitTail(frame, source, scope, entry.success)) {
+            return true;
+        }
+        const failure: borrow<Departure | null> = entry.onFailure;
+        if (failure !== null && explicitTail(frame, source, scope, source.cleanup.first(failure.entry))) {
+            return true;
         }
     }
     return false;

@@ -274,7 +274,7 @@ export function main(): void {
     assert.equal(runOutput(files, "displace-on-failure"), "");
 });
 
-test("a finalizer return displaces either pending result exactly once", () => {
+test("a finalizer error displaces either pending result exactly once", () => {
     check(
         "replace-result",
         mark +
@@ -286,13 +286,16 @@ function choose(first: boolean) {
     try {
         if (first) return new Mark(1);
         return new Other();
-    } finally { return; }
+    } finally { throw new Error("replaced"); }
 }
 export function main(): void {
-    choose(true);
-    choose(false);
+    let caught: int32 = 0;
+    try { choose(true); throw new Error("missed"); }
+    catch (error) { if (error.message === "replaced") caught += 1; else throw move(error); }
+    try { choose(false); throw new Error("missed"); }
+    catch (error) { if (error.message === "replaced") caught += 1; else throw move(error); }
     const log = notes();
-    if (log.len() !== 2 || log[0] !== 1 || log[1] !== 2) throw new Error("displacement");
+    if (caught !== 2 || log.len() !== 2 || log[0] !== 1 || log[1] !== 2) throw new Error("displacement");
 }
 `,
     );

@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: Occurrence entry, reached phase coverage, eager task boundaries and crossed finalizers in selected control.
+ * Owns: Occurrence entry, reached phase coverage, eager task boundaries and reachable offers in selected control.
  * Excludes: Computing operation outcomes, individual departures and native layout.
  */
 import { design } from "../../../design.js";
@@ -52,13 +52,8 @@ export class Reachability {
         design();
     }
 
-    /** [lld] Resolve the verified loop for an arrival or a finalizer crossing. */
+    /** [lld] Resolve the verified loop for an arrival. */
     loop(id: LoopId): OperationId {
-        design();
-    }
-
-    /** [lld] Mark every crossed finalizer on a possible originating leave. Stop at an internal loop. */
-    cross(this: mut<Reachability>, view: Observations, blocks: Outline, start: Start): void {
         design();
     }
 
@@ -70,14 +65,9 @@ export class Reachability {
     offers(part: StatementRef | null): boolean {
         design();
     }
-
-    /** [lld] Whether any reached leave displaces this finalizer's saved transfer. */
-    leaves(finalizer: StatementRef | null): boolean {
-        design();
-    }
 }
 
-/** [lld] Identify the checked protected statement for a handler, finalizer or crossing. */
+/** [lld] Identify the checked protected statement for a handler or finalizer. */
 export function protect(view: Observations, id: OperationId): StatementRef {
     design();
 }

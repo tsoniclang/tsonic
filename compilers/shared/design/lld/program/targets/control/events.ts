@@ -635,7 +635,7 @@ export class Alternatives {
 export class Outcomes {
     /** [lld]
      * Exact enclosing transfers still live at this phase. The Leave
-     * of a return or throw escaping a finalizer excludes displaced waits.
+     * of a throw escaping a finalizer excludes displaced waits.
      * A shared local completion leaves the surrounding context unchanged.
      */
     readonly context: Context;

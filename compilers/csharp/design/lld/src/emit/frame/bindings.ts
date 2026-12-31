@@ -30,7 +30,7 @@ export class Homes {
 
     issue: Refusal | null;
 
-    /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. Reserve the iterator activation names Produce, Interrupted, CloseCurrent, CloseUnopened and __resumeClose before allocating user fields. Only an iterator or a task with suspension carries its receiver as the first activation input. The presence of an outcome type alone says nothing about suspension. */
+    /** [lld] Reserve names and representations in SelectedBody.bindings order. Read actual storage and support requirements, including captured and suspended places. Reserve the iterator activation names Produce, Interrupted and CloseUnopened before allocating user fields. Only an iterator or a task with suspension carries its receiver as the first activation input. The presence of an outcome type alone says nothing about suspension. */
     constructor(body: SelectedBody, layout: mut<Layout>, routine: mut<Routine>) {
         design();
     }

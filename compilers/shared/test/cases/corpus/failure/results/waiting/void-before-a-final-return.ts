@@ -1,6 +1,6 @@
 function note(log: mut<int32[]>): void { log.push(7); }
 function work(log: mut<int32[]>) {
-    try { return note(log); } finally { log.push(8); return; }
+    try { return note(log); } finally { log.push(8); }
 }
 export function run(): int32 {
     let log: int32[] = [];

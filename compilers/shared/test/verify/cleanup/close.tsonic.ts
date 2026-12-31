@@ -1,3 +1,4 @@
+import { Edge, wayLeft } from "../../../src/core/bodies/edge.js";
 import { Id } from "../../../src/base/identity/id.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
@@ -54,6 +55,41 @@ export function closeEffects(program: Program): string {
         return "missing failure start";
     }
     return releases === 0 ? "no end" : "quiet";
+}
+
+// Only the explicit throws in cleanup count here. Closing the awaited
+// task has its own possible failure, even when a local catch handles ours.
+export function cleanupThrows(program: Program): string {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    let handlers: uint32 = 0;
+    let escapes: uint32 = 0;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const id = new Id<Start>(i);
+        const start = code.start(id);
+        const site = start.site;
+        const closing = start.closing;
+        if (closing === null || !is<Edge>(site) || !site.way.same(wayLeft)) {
+            continue;
+        }
+        const answer = code.answer(id);
+        if (!is<Possible>(answer)) {
+            return "missing route";
+        }
+        const route = code.route(answer.route);
+        const reason = route.reason;
+        const active = code.arrival(answer.route).closing;
+        if (is<Handler>(route.to) && is<Raising>(reason) && active !== null && active.same(closing)) {
+            handlers += 1;
+        } else if (is<Closer>(route.to) && is<ClosingBody>(reason) && reason.error !== null && active === null) {
+            escapes += 1;
+        } else {
+            return "lost close";
+        }
+    }
+    if (handlers !== 1 || escapes > 1) {
+        return "unexpected throw count";
+    }
+    return escapes === 0 ? "caught" : "rethrown";
 }
 
 export function uniqueEnds(program: Program): boolean {

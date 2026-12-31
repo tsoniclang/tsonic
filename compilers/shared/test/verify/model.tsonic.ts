@@ -451,7 +451,7 @@ export class Answers implements Evidence, SourceIndex {
                 lasts = true;
             }
         }
-        return new Placing(holds, lasts, nested, behind, 1);
+        return new Placing(holds, lasts, nested, behind, false, 1);
     }
 
     inputCount(type: TypeId): uint32 {

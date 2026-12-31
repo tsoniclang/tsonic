@@ -1,4 +1,4 @@
-import { type Frame, mark, discard, finishNever, retainLocal, selectContext } from "../frame/frame.js";
+import { type Frame, mark, discard, finishNever, retainLocal } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { StatementRef, Enter } from "@core/bodies/structure";
 import {
@@ -28,15 +28,7 @@ import {
     Scalars,
     Cursor,
 } from "@core/bodies/statements";
-import {
-    type Use,
-    type Suspension,
-    type ItemDelivery,
-    BoundCheck,
-    type Event,
-    Outcomes,
-    Raise as NativeRaise,
-} from "@program/targets/control/events";
+import { type Use, type Suspension, type ItemDelivery, BoundCheck } from "@program/targets/control/events";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { declareGuards, completeAt, completedAt } from "../cleanup/entries.js";
 import { SequenceBody, type Invocation, signalFailed, Task, AsyncSequence } from "@program/targets/control/bodies";
@@ -59,23 +51,12 @@ import {
     BlockStatement,
     Label,
     Break,
-    Assign,
     Reader,
 } from "../../tree/statement.js";
 import { Ordered } from "@program/targets/control/cleanup";
-import { protectedStarts, suffix, failureEnds } from "../cleanup/ordered.js";
+import { protectedStarts, suffix, explicitEnds } from "../cleanup/ordered.js";
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
-import {
-    writeFallthrough,
-    leaving,
-    loopExit,
-    openJoin,
-    finishJoin,
-    waiting,
-    openReader,
-    closeReader,
-    reservePending,
-} from "./exits.js";
+import { writeFallthrough, leaving, loopExit, openReader, closeReader } from "./exits.js";
 import { writeUse, writeStoredLoan, writeUnionLoan, writeInto, writeExpression } from "../expressions/expression.js";
 import { operation } from "../values/number.js";
 import { type ExpressionKind, FunctionValue } from "@core/bodies/expressions";
@@ -175,7 +156,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     }
     completeAt(frame, source, node.enter);
     const starts: (Enter | StatementRef)[] =
-        region !== null && is<Ordered>(region.form) && !failureEnds(frame, source, node.scope)
+        region !== null && is<Ordered>(region.form) && !explicitEnds(frame, source, node.scope)
             ? protectedStarts(region.form)
             : [];
     let blocks: uint32[] = [];
@@ -654,9 +635,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const last = node.finalizer;
     const live = handler !== null && source.body.statement(handler.body).reachable;
     const finish = last !== null && source.body.statement(last).reachable;
-    if ((node.leavesFinalizer || node.offers.finalizer) && finish && last !== null) {
-        overriding(frame, source, node, last);
-    } else if (!live && !finish) {
+    if (!live && !finish) {
         writeStatement(frame, source, node.body);
     } else {
         const finalizer = last === null || !finish ? null : nativeFinally(frame, source, last);
@@ -672,23 +651,32 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
     const value: borrow<Use | null> = node.value;
     const byRef = !frame.routine.result.refReturn.isEmpty();
     let branched = false;
+    let displaced = false;
     let index: uint32 | null = null;
+    const output = source.body.signature.result.type;
+    const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
     if (value !== null) {
         if (source.program.types.kind(source.body.expression(value.expression).type).same(kindNever)) {
             const operation = writeUse(frame, source, value);
             finishNever(frame, operation);
             return;
         }
-        const output = source.body.signature.result.type;
-        const target = is<Task>(source.body.form) ? source.program.types.argument(output, 0) : output;
-        const direct = byRef && value.save === null;
+        // Only a surviving return participates in result inference. A different
+        // operand can still own a value and must execute before the finalizer.
+        const exit = eventAt(source.body, node.leave);
+        displaced =
+            source.body.expression(value.expression).type.position !== target.position &&
+            exit.reachable &&
+            exit.at(0).delivered === null;
+        const direct = !displaced && byRef && value.save === null;
         frame.returnPlace = direct ? value.expression.position : null;
-        const evaluated =
-            frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan"
-                ? writeUnionLoan(frame, source, value)
-                : frame.routine.result.address && frame.routine.result.refReturn.isEmpty()
-                  ? writeStoredLoan(frame, source, value)
-                  : writeInto(frame, source, value, target);
+        const evaluated = displaced
+            ? writeUse(frame, source, value)
+            : frame.routine.result.keyword === "global::Tsonic.Runtime.UnionLoan"
+              ? writeUnionLoan(frame, source, value)
+              : frame.routine.result.address && frame.routine.result.refReturn.isEmpty()
+                ? writeStoredLoan(frame, source, value)
+                : writeInto(frame, source, value, target);
         branched = direct && frame.returnPlace === null;
         frame.returnPlace = null;
         if (!eventAt(source.body, value.handoff).reachable) {
@@ -709,20 +697,32 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
         }
     }
     const mode = source.body.signature.result.mode;
-    const access = byRef ? (mode.read() ? "in " : "ref ") : "";
-    const exit = leaving(frame, source, node, index, access);
+    const access = byRef && !displaced ? (mode.read() ? "in " : "ref ") : "";
+    const result = leaving(frame, source, node, index, access);
     if (branched) {
-        if (exit.redirected || exit.value === null || index === null || exit.value !== index) {
+        if (result === null || index === null || result !== index) {
             throw new Error("A conditional reference return requires a shared exit");
         }
         return;
     }
-    if (exit.redirected) {
-        return;
-    }
-    const result = exit.value;
     if (is<SequenceBody | AsyncSequence>(source.body.form)) {
         frame.emit(new Yield(null));
+    } else if (displaced) {
+        if (result !== null) {
+            discard(frame, result);
+        }
+        if (source.program.types.kind(target).same(kindVoid) || source.program.types.kind(target).same(kindNever)) {
+            frame.emit(new Return(null, false));
+        } else {
+            // Leave the try without raising a spurious error in its own handler.
+            let label = frame.displacedExit;
+            if (label === null) {
+                label = frame.nextLabel;
+                frame.nextLabel += 1;
+                frame.displacedExit = label;
+            }
+            frame.emit(new Goto(label));
+        }
     } else {
         frame.emit(new Return(result, byRef));
     }
@@ -730,7 +730,7 @@ export function writeReturnValue(frame: mut<Frame>, source: Source, id: Statemen
 
 export function writeThrowValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ThrowValue<Use>): void {
     const value = writeUse(frame, source, node.error);
-    const result = leaving(frame, source, node, value, "").value;
+    const result = leaving(frame, source, node, value, "");
     if (result === null) {
         throw new Error("Missing error payload");
     }
@@ -741,23 +741,17 @@ export function writeThrowValue(frame: mut<Frame>, source: Source, id: Statement
 }
 
 export function writeBreakLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: BreakLoop): void {
-    if (leaving(frame, source, node, null, "").redirected) {
-        return;
-    }
+    leaving(frame, source, node, null, "");
     loopExit(frame, node.loop, true);
 }
 
 export function writeContinueLoop(frame: mut<Frame>, source: Source, id: StatementRef, node: ContinueLoop): void {
-    if (leaving(frame, source, node, null, "").redirected) {
-        return;
-    }
+    leaving(frame, source, node, null, "");
     loopExit(frame, node.loop, false);
 }
 
 export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementRef, node: CloseBody): void {
-    if (leaving(frame, source, node, null, "").redirected) {
-        return;
-    }
+    leaving(frame, source, node, null, "");
     frame.emit(new Yield(null));
 }
 
@@ -920,87 +914,7 @@ function writeProducer(
     frame.emit(new Try(scope, null, null, finalizer));
 }
 
-export function overriding(frame: mut<Frame>, source: Source, node: Protected, last: StatementRef): void {
-    const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(last).kind;
-    if (!is<Sequence>(sequence)) {
-        throw new Error("A projected finalizer requires a sequence");
-    }
-    const entry = eventAt(source.body, sequence.enter);
-    openJoin(frame, last, entry);
-    const fault = protectedBody(frame, source, node, entry);
-    const join = frame.joins.pop();
-    if (join === null) {
-        throw new Error("Missing C# finalizer join");
-    }
-    if (join.jumped) {
-        frame.emit(new Label(join.label));
-    }
-    const selector = join.selector;
-    if (selector !== null) {
-        frame.waiting.set(last.position, selector);
-    }
-    frame.finalizers.push(last.position);
-    const block = child(frame, source, last);
-    frame.finalizers.pop();
-    frame.waiting.remove(last.position);
-    frame.emit(new BlockStatement(block));
-    if (eventAt(source.body, sequence.fallthrough).reachable) {
-        finishJoin(frame, source, join, entry, fault);
-    }
-}
-
-function protectedBody(frame: mut<Frame>, source: Source, node: Protected, entry: Event): uint32 | null {
-    const handler = node.handler;
-    const rows: borrow<Outcomes | List<Outcomes>> = entry.outcomes;
-    const count: uint32 = is<Outcomes>(rows) ? 1 : rowCount(rows);
-    let raised: uint32 | null = null;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        if (is<NativeRaise>(waiting(entry, i).pending.reason)) {
-            raised = i;
-        }
-    }
-    const live = handler !== null && source.body.statement(handler.body).reachable;
-    const wrap = raised !== null && (node.offers.body || (live && node.offers.handler));
-    if (wrap) {
-        openReader(frame);
-    }
-    const outside = frame.routine.child();
-    frame.routine.enter(outside);
-    if (live) {
-        protectedRegion(frame, source, node, null);
-    } else {
-        writeStatement(frame, source, node.body);
-    }
-    frame.routine.leave();
-    if (raised === null) {
-        frame.emit(new BlockStatement(outside));
-        return null;
-    }
-    frame.requests.runtime.faults = true;
-    const fault = frame.temporary(new Type("global::Tsonic.Runtime.Fault"), "pendingFault");
-    const empty = frame.add(new Syntax(["null!"], []));
-    frame.emit(new NativeDeclare(fault, empty, false));
-    const local = frame.temporary(new Type("global::Tsonic.Runtime.ErrorValue"), "caught");
-    const block = frame.routine.child();
-    frame.routine.enter(block);
-    const held = frame.add(new Reference(local));
-    const error = frame.add(new Syntax(["", ".Exception"], [held]));
-    const target = frame.add(new Reference(fault));
-    frame.emit(new Assign(target, error, "="));
-    const selector = frame.joins[frame.joins.len() - 1].selector;
-    selectContext(frame, selector, raised);
-    frame.routine.leave();
-    let guard = new Try(outside, local, block, null);
-    if (wrap) {
-        guard.delayed = distinct("failure", frame.routine.taken);
-        guard.reader = closeReader(frame);
-    }
-    frame.emit(move(guard));
-    return fault;
-}
-
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
-    reservePending(frame, source, last);
     frame.finalizers.push(last.position);
     const block = child(frame, source, last);
     frame.finalizers.pop();

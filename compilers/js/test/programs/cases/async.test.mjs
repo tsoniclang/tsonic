@@ -489,8 +489,8 @@ test("async work and both sequence protocols retain their own finalizers at the 
     );
 });
 
-test("a pending task is lost at the replacing return, including under another finalizer", () => {
-    for (const body of ["return save();", "try {} finally { return save(); }"]) {
+test("a task discarded in a finalizer is refused, including under another finalizer", () => {
+    for (const body of ["const t = save();", "try {} finally { const t = save(); }"]) {
         const { stderr } = build(
             plain +
                 `export function run(): Task<int32> {

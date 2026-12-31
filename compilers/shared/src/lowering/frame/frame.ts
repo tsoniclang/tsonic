@@ -179,8 +179,7 @@ export class Frame {
     private readonly result: Result | null;
     // The object that a constructor builds. Every return in it names this slot.
     readonly object: SlotId | null;
-    // For the body and for each finalizer that is open one more than the slot of its returns, or zero.
-    private results: Uint32Vector;
+    private resultSlot: SlotId | null;
     // The block of the names of a pattern while its own scope is open.
     private naming: ScopeId | null;
     private blocks: List<PendingBlock>;
@@ -215,8 +214,7 @@ export class Frame {
         const kind = targets.kind(output.type);
         this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : new Result(output.type, output.access);
         this.object = output.constructing ? builder.result(output.type, output.access) : null;
-        this.results = new Uint32Vector(0xffff_ffff);
-        this.results.append(0);
+        this.resultSlot = this.object;
         this.naming = null;
         let captures = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(around.inputs); i += 1) {
@@ -264,27 +262,14 @@ export class Frame {
     scope(): ScopeId {
         return rowAt(this.blocks, rowCount(this.blocks) - 1).scope;
     }
-    openFinalizer(this: mut<Frame>): void {
-        this.results.append(0);
-    }
-    closeFinalizer(this: mut<Frame>): void {
-        this.results.pop();
-    }
 
     // The slot for the value of a return that stands here.
     returning(this: mut<Frame>): SlotId | null {
         const result = this.result;
-        if (result === null || this.object !== null) {
-            return this.object;
+        if (this.resultSlot === null && result !== null) {
+            this.resultSlot = this.builder.result(result.type, result.content);
         }
-        const last = this.results.count() - 1;
-        const known = this.results.at(last);
-        if (known !== 0) {
-            return new Id<Slot>(known - 1);
-        }
-        const slot = this.builder.result(result.type, result.content);
-        this.results.replace(last, slot.position + 1);
-        return slot;
+        return this.resultSlot;
     }
 
     newLoop(this: mut<Frame>): LoopId {

@@ -81,7 +81,7 @@ test("the only fallthrough can be a catch reached while releasing a local", asyn
     await check(source, "BODY01", "}");
     await check(source.replace(hook, ""), "ok");
     await check(source.replace("catch {}", "catch {return 2;}"), "ok");
-    await check(source.replace("finally {}", "finally {return 2;}"), "ok");
+    await check(source.replace("finally {}", "finally {return 2;}"), "FINALLY01", "return 2;");
 });
 
 test("a changed capture invalidates its projection alone", async () => {

@@ -745,7 +745,7 @@ function matches(left: Context, right: Context): boolean {
     return sameId<Waiting>(left.waiting, right.waiting) && sameId<Closing>(left.closing, right.closing);
 }
 
-// A local catch or jump can leave an inner finalizer while the outer
+// A local catch can leave an inner finalizer while the outer
 // finalizer is still running. Only displaced rows lose their bindings.
 function retained(checked: Verified, blocks: Blocks, start: Start, at: uint32): Context {
     const facts: borrow<Facts> = checked.facts;

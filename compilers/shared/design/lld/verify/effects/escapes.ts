@@ -67,7 +67,8 @@ export class Escapes {
         design();
     }
 
-    finish(points: Points): Escaped {
+    /** [lld] Direct root escapes distinguish ordinary failures from failures while closing. */
+    finish(): Escaped {
         design();
     }
 

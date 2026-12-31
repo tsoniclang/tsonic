@@ -209,7 +209,7 @@ const owner = text =>
         .replaceAll("return n;", "return new R(4);");
 const number = text => text.replaceAll("const r = new R(6); ", "");
 
-function text(lead, { place, what, caller, owned }, fixture) {
+function text(lead, { place, what, caller, owned, finalizer }, fixture) {
     const { inputs = "", given = "", before = "", after = "", more = "", waits = false } = what;
     const kind = waits ? "async " : "",
         prefix = waits ? "await " : "",
@@ -217,8 +217,9 @@ function text(lead, { place, what, caller, owned }, fixture) {
         result = waits ? `Task<${type}>` : type;
     const give = owned ? owner : number,
         use = call => (owned ? `look(${call})` : call);
+    const body = finalizer ? what.text.replace(/\breturn\b[^;]*;/g, 'throw new Error("again");') : what.text;
     const steps = give(
-        `let n: int32 = 1; const z = zero - zero; let p = new R(1); let q = new R(2); ${before} ${place(lead, what.text)} ${after} return n;`,
+        `let n: int32 = 1; const z = zero - zero; let p = new R(1); let q = new R(2); ${before} ${place(lead, body)} ${after} return n;`,
     );
     const parts = [what.native ? 'import { free, keep, tied } from "native";' : "", head(fixture), more];
     const list = `zero: int32${inputs === "" ? "" : `, ${inputs}`}`,
@@ -281,7 +282,15 @@ export function* programs(every = 1, from = 0, fixture) {
                         if (count % every !== from) {
                             continue;
                         }
-                        const context = { place: place[1], what, caller, owned };
+                        const context = {
+                            place: place[1],
+                            what,
+                            caller,
+                            owned,
+                            finalizer: ["finalizer", "finalizer and handler", "finalizer of a return"].includes(
+                                place[0],
+                            ),
+                        };
                         yield {
                             name: [what.name, place[0], caller.name, name, owned ? "owner" : "number"].join(" / "),
                             native: what.native === true,

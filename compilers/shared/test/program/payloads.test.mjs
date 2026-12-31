@@ -73,10 +73,10 @@ test("a pending call needs an owner while another task runs", () => {
     );
 });
 
-test("an overriding finalizer displaces the saved return", () => {
+test("a finalizer that throws displaces the saved return", () => {
     const prefix = "export function run(): int32 { try { return 1; } finally { ";
     assert.equal(read(prefix + "const n: int32 = 2; } }", api.deliveryTrace), "return ");
-    assert.equal(read(prefix + "return 2; } }", api.deliveryTrace), "displaced return ");
+    assert.equal(read(prefix + 'throw new Error("end"); } }', api.deliveryTrace), "displaced ");
 });
 
 test("delivery includes literal offers and successful waits", () => {

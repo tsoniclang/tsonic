@@ -104,7 +104,8 @@ export class Routes<K, V> {
         design();
     }
 
-    looping(): boolean {
+    /** [lld] Number of open loops for comparing resolved jumps to a lexical boundary. */
+    loopDepth(): uint32 {
         design();
     }
 

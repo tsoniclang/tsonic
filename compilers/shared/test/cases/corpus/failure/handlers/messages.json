@@ -51,7 +51,7 @@
       ]
     },
     {
-      "rule": "A caught error can be replaced inside a protected region and used in or beyond its finalizer",
+      "rule": "A caught error can be replaced inside a protected region and used in or beyond its finalizer even when the finalizer throws",
       "cases": [
         {
           "name": "a-replaced-error-crosses-two-finalizers", "library": true, "accepted": ["run"],

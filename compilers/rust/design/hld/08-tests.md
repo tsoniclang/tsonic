@@ -358,7 +358,7 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 | `const [x,,z,...tail]=move(xs)` | instrument committed fields, missing positions, holes, tail, reverse disposal and allocation counts at lengths 0, 1, 2, 3 and 5 |
 | `try{x=fresh()}catch(e){read(x)}` | old value on input error, replacement on old-end error, no second drop |
 | `m.clear()` followed by `open()` | fail every end in turn and several together. Drain earlier owners and never end the unopened value. |
-| `yield 1` under throwing finally | caller returns 2 on break and 1 on exhaustion. Check a locally caught error, nested close, empty cleanup, pre-request close and a break escaping cleanup. |
+| `yield 1` under throwing finally | caller returns 2 on break and 1 on exhaustion. Check a locally caught error, nested close, empty cleanup, pre-request close and a break from the protected body across cleanup. |
 | `use(new P(1),await step())` | compare ready, delayed, error and close paths. Record child and owner ends. |
 | `f(xs[i],xs[j])` | two proved distinct orders, equal index rejection under a conflicting right, no unsafe for the simple split, Miri for erasure |
 | library owners and locks | compile the ordinary class and its methods, release the last claim once and keep the guard through its scope |

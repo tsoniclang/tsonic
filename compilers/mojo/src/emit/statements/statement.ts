@@ -792,7 +792,9 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
         appendRow(frame.nativeRoutes, route);
         writeStatement(reading, frame, id);
         popRow(frame.nativeRoutes);
-        if (exit.resumesWaiting) {
+        // A local end can require work on the fallthrough. After that work
+        // the explicit suite still owes the pending transfer.
+        if (exit.reachable && frame.passes()) {
             restoreSelected(reading, frame, enter, selector);
         }
         return frame.end();
@@ -816,7 +818,7 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
             frame.end();
             return block;
         }
-        if (exit.resumesWaiting) {
+        if (exit.reachable && frame.passes() && comes(exit, enter.at(i))) {
             restore(reading, frame, sequence.enter, i);
         }
         const action = frame.end();

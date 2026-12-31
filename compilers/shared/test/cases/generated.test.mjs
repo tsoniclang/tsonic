@@ -63,3 +63,8 @@ test("the shared compiler prepares every generated set without a target", async 
     await check("written comparisons", writtenComparisons);
     t.diagnostic(JSON.stringify({ programs: total, refused, accepted: total - refused }));
 });
+
+test("nested finalizer paths prepare for every target", async () => {
+    const { compareFinalizers } = await import("./generated/finalizers.mjs");
+    await compareFinalizers(current, { prepareOnly: true }, true);
+});

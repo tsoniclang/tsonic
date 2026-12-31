@@ -622,10 +622,7 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     const finish = finalizerExit(page, finalizer);
     const split = endsPerWay(page, finish);
     const native =
-        finish.resumesWaiting &&
-        !split &&
-        !node.leavesFinalizer &&
-        !is<ConstructorBody | Task | SequenceBody | AsyncSequence>(page.body.form);
+        finish.resumesWaiting && !split && !is<ConstructorBody | Task | SequenceBody | AsyncSequence>(page.body.form);
     if (native && caughtReturn(frame, page, node, finalizer)) {
         return;
     }

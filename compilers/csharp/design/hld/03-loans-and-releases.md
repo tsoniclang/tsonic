@@ -211,9 +211,9 @@ is in flight. Keep the original fault site through unwinding.
 
 An ordered scope uses native `finally` blocks only if a failing end leads
 to nothing except the ends of enclosing `finally` blocks. A returned value
-that must end after a failing end has no such block, as in
-`finally { const last = f(); return new Item(8); }`. Then every departure of
-that scope writes its own ends and handlers.
+that must end after a failing end has no such block, because an error from
+that end can replace the pending return and must release the displaced value.
+Then every departure of that scope writes its own ends and handlers.
 
 ### Collection release and partial results
 

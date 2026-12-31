@@ -18,6 +18,7 @@ export function routeOf(edge: Edge | null): uint32 {
     design();
 }
 
+/** [lld] An escaping failure during close carries its error to the closer. Local control stays inside cleanup. */
 export function waitingReason(body: Body, item: Departing): Reason {
     design();
 }

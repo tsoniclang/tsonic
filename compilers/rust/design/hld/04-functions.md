@@ -223,7 +223,7 @@ Destructure reads the source once. Use a native Rust pattern for a fixed, uncond
 
 ## 11. Errors
 
-Use Result and the failure disposition in [the scope rules](writer.md#4-scope-and-transfer). The ordinary PassOn path is `?`. A tail call can return its Result directly. A local handler uses a Rust match. Only an error escaping the protected region may enter that handler. A failed end can be its sole source. Keep the original failure identity and claim. Run a finally body once for normal fallthrough, return, error and loop exits as selected, with its saved value and continuation. Keep execution and close errors distinct.
+Use Result and the failure disposition in [the scope rules](writer.md#4-scope-and-transfer). The ordinary PassOn path is `?`. A tail call can return its Result directly. A local handler uses a Rust match. Only an error escaping the protected region may enter that handler. A failed end can be its sole source. Keep the original failure identity and claim. Run a finally body once for normal fallthrough, return, error and loop exits as selected, with its saved value and continuation. A return, break or continue cannot leave the finalizer. An error or throwing call in the finalizer replaces the pending transfer and releases a displaced owner. An await in the finalizer keeps its ordinary suspension under CLOSE01. A yield in the finalizer is refused by FINALLY02 unless it belongs to another function, even in unreachable code and in an async sequence. A yield in a protected body or handler remains supported. Keep execution and close errors distinct.
 
 See [the Rust readings](body-readings.md) for an earlier argument ended by a later failure, a file released once on every path, a pending return and a replacement that completes after old-end failure.
 
@@ -339,7 +339,7 @@ Keep the registration, delivery and stop functions of a suspension on their sele
 
 ### Body, control and callable rows
 
-The [entry table](writer.md#1-entry) maps each body form and generated item to its implementation. [Rows 8–13](body-answers.md#selection-and-layout) and [rows 21–39](body-answers.md#bodies) govern executable effects. Test direct, known indirect and open calls with the same public signature, an overwritten callable input, failed conversion before handoff, cleanup-only entry to catch, a return displaced by a finalizer, and a retained callback with distinct invocation and end executor requirements.
+The [entry table](writer.md#1-entry) maps each body form and generated item to its implementation. [Rows 8–13](body-answers.md#selection-and-layout) and [rows 21–39](body-answers.md#bodies) govern executable effects. Test direct, known indirect and open calls with the same public signature, an overwritten callable input, failed conversion before handoff, cleanup-only entry to catch, a return displaced by an error in a finalizer, and a retained callback with distinct invocation and end executor requirements.
 
 A retained native job that calls a consuming receiver transfers ownership
 to the call. The adapter has nothing left to release. For a loaned receiver,

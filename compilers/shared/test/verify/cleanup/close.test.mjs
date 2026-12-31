@@ -47,34 +47,27 @@ export function run(): string {
     return "missed the step";
 }`;
 
-test("close reaches a throwing loop step after a continue restores the enclosing handler", () => {
+test("a loop step runs on ordinary resumption and cannot run during close", () => {
     const source = `
 function step(i: int32): never { throw new Error("step"); }
 function* items(): Sequence<int32> {
-    try {
-        for (let i: int32 = 0; i < 1; i = step(i)) {
-            try { yield 1; } finally { continue; }
-        }
-    } catch (e) { throw new Error(e.message); }
+    for (let i: int32 = 0; i < 1; i = step(i)) {
+        try { yield 1; continue; }
+        finally { for (let j: int32 = 0; j < 2; j += 1) { if (j === 0) continue; break; } }
+    }
 }`;
-    assert.equal(observed(source + consumer), "fails");
-    assert.equal(observed(source.replace("throw new Error(e.message);", "return;") + consumer), "quiet");
-    assert.equal(
-        observed('function* items(): Sequence<int32> { yield 1; throw new Error("step"); }' + consumer),
-        "quiet",
-    );
+    assert.equal(observed(source + consumer), "quiet");
+    assert.equal(observed(source.replace("break;", 'throw new Error("cleanup");') + consumer), "fails");
 });
 
-test("closing a task can reach the code after a break in a finalizer", () => {
+test("an error in task cleanup reaches the closer unless caught locally", () => {
     const task = `
 async function tick(): Task<void> {}
-async function pending(): Task<void> {
-    while (true) { try { await tick(); } finally { break; } }
-    throw new Error("after");
-}
-export function run(): void { const task = pending(); }`;
-    assert.equal(observed(task), "fails");
-    assert.equal(observed(task.replace("finally { break; }", "finally { return; }")), "quiet");
+export async function pending(): Task<void> {
+    try { await tick(); } finally { try { throw new Error("end"); } catch (e) { throw move(e); } }
+}`;
+    assert.equal(observed(task, api.cleanupThrows), "rethrown");
+    assert.equal(observed(task.replace("catch (e) { throw move(e); }", "catch {}"), api.cleanupThrows), "caught");
 });
 
 test("sharing the inner finalizer emits one unconditional end per local value and exit", () => {
@@ -237,7 +230,7 @@ export function run(): void { const t = make(); }`,
 test("an inner close failure ends earlier root owners before losing a return", () => {
     for (const code of [
         "{ const it = start(); try { return new K(); } finally {} }",
-        "try {} finally { const it = start(); return new K(); }",
+        '{ const it = start(); try { throw new Error("body"); } catch { return new K(); } finally {} }',
     ]) {
         assert.equal(
             observed(

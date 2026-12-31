@@ -264,7 +264,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         const caught =
             handler === null || silent ? null : new Handler(binding(ids, handler.error), ids.statement(handler.body));
         const parts = new ProtectedParts(ids.statement(value.body), caught, selected(ids, value.finalizer));
-        return new Protected(parts, false, new ProtectedOffers(false, false, false), ids.point(value.after));
+        return new Protected(parts, new ProtectedOffers(false, false), ids.point(value.after));
     }
     if (is<ReturnValue<Child>>(value)) {
         return new ReturnValue<Child>(

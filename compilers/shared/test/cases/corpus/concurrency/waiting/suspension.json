@@ -103,7 +103,7 @@
       "rule": "a finalizer reached by close cannot suspend again",
       "cases": [{
         "name": "finalizer-reached-by-close-cannot",
-        "refused": [{ "code": "CLOSE01", "at": "yield 2;", "start": 278, "end": 286, "related": [{ "at": "try { yield 1; } finally { yield 2; }", "start": 251, "end": 288 }] }]
+        "refused": [{ "code": "FINALLY02", "at": "yield 2;", "start": 278, "end": 286, "related": [] }]
       }]
     },
     {

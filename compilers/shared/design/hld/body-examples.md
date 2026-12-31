@@ -158,7 +158,7 @@ fn retire(broker: &Broker, error: Option<Failure>, ending: bool, exec: &Executor
 
 Here the local Rust result boundary can borrow both collections, take the error and finish before the collections end. There is no escaping closure or heap allocation for control. The check on the first ticket precedes the construction or transfer of its input. When the cursor or a callback fails, it replaces the pending outcome and exits the finalizer. Each enclosing end still runs. The two replacements are separate duties from the two scope ends.
 
-C# can use nested `finally` blocks here. The only transfers out of these finalizers are normal completion and exceptions. A source finalizer that returns or jumps across the boundary needs explicit pending control. The end calls below consume the former owners. A failed end cannot skip an installation.
+C# can use nested `finally` blocks here. The only transfers out of these finalizers are normal completion and exceptions. The end calls below consume the former owners. A failed end cannot skip an installation.
 
 ```csharp
 static void Retire(Broker broker, Fault? error, bool ending, Executor exec)

@@ -6,7 +6,7 @@ import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
 import { type Refusal, siteOf, type SourceSite } from "@program/targets/refusal";
-import { Line, type Statement, Declare, Evaluate, Assign, Yield, Goto, Raise } from "../../tree/statement.js";
+import { Line, type Statement, Declare, Evaluate, Assign, Yield, Raise } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { distinct } from "../../tree/item.js";
 import {
@@ -26,7 +26,6 @@ import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
-import { FinalizeAt } from "@program/targets/control/events";
 
 // The store that is written now, and what already belongs to its place.
 export class Growing implements ImplicitlyCopyable {
@@ -65,11 +64,10 @@ export class Frame {
     samples: Map<string, uint32>;
     performed: uint32 | null;
     nextLabel: uint32;
+    displacedExit: uint32 | null;
     switches: uint32[];
     protectedScopes: Set<uint32>;
-    joins: FinalizerJoin[];
     waiting: Map<uint32, uint32>;
-    pendingResults: Set<uint32>;
     returnPlace: uint32 | null;
     storedResult: boolean;
     resultHome: uint32 | null;
@@ -119,12 +117,11 @@ export class Frame {
         this.samples = new Map<string, uint32>();
         this.performed = null;
         this.nextLabel = 0;
+        this.displacedExit = null;
         this.switches = [];
         this.protectedScopes = new Set<uint32>();
         this.readers = [];
-        this.joins = [];
         this.waiting = new Map<uint32, uint32>();
-        this.pendingResults = new Set<uint32>();
         this.returnPlace = null;
         this.storedResult = false;
         this.resultHome = null;
@@ -221,27 +218,11 @@ export function mark(source: Source, site: SourceSite): Line {
     return new Line("", 1, 1, true);
 }
 
-export class FinalizerJoin {
-    readonly body: uint32;
-    readonly label: uint32;
-    readonly selector: uint32 | null;
-    results: Set<uint32>;
-    jumped: boolean;
-
-    constructor(body: uint32, label: uint32, selector: uint32 | null) {
-        this.body = body;
-        this.label = label;
-        this.selector = selector;
-        this.results = new Set<uint32>();
-        this.jumped = false;
-    }
-}
-
 export class ReaderExit implements ImplicitlyCopyable {
     readonly position: uint32;
-    readonly loop: StatementRef | null;
+    readonly loop: StatementRef;
     readonly breaking: boolean;
-    constructor(position: uint32, loop: StatementRef | null, breaking: boolean) {
+    constructor(position: uint32, loop: StatementRef, breaking: boolean) {
         this.position = position;
         this.loop = loop;
         this.breaking = breaking;
@@ -251,12 +232,10 @@ export class ReaderExit implements ImplicitlyCopyable {
 export class OpenReader {
     readonly selector: uint32;
     readonly loops: uint32;
-    readonly joins: uint32;
     exits: ReaderExit[];
-    constructor(selector: uint32, loops: uint32, joins: uint32) {
+    constructor(selector: uint32, loops: uint32) {
         this.selector = selector;
         this.loops = loops;
-        this.joins = joins;
         this.exits = [];
     }
 }
@@ -340,52 +319,13 @@ export function factoryHome(frame: mut<Frame>, slot: uint32): void {
     frame.requests.runtime.addresses = true;
 }
 
-export function selectContext(frame: mut<Frame>, selector: uint32 | null, context: uint32): void {
-    if (selector !== null) {
-        const place = frame.add(new Reference(selector));
-        const choice = frame.add(new Syntax([`${context}U`], []));
-        frame.emit(new Assign(place, choice, "="));
-    }
-}
-
-export function redirect(
-    frame: mut<Frame>,
-    destination: FinalizeAt,
-    payload: uint32 | null,
-    result: uint32 | null,
-    prefix: uint32 | null,
-): boolean {
-    let i = frame.joins.len();
-    while (i !== 0) {
-        i -= 1;
-        if (frame.joins[i].body !== destination.body.position) {
-            continue;
-        }
-        if (payload !== null && result !== null) {
-            const place = frame.add(new Reference(result));
-            frame.emit(new Assign(place, payload, "="));
-        }
-        if (prefix !== null) {
-            frame.routine.appendPrefix(prefix);
-        }
-        const selector = frame.joins[i].selector;
-        selectContext(frame, selector, destination.context);
-        if (prefix !== null) {
-            jumpToJoin(frame, i);
-        }
-        return true;
-    }
-    return false;
-}
-
 export function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
     const depth = frame.readers.len();
     if (depth === 0) {
         return false;
     }
     const index = depth - 1;
-    const limit = exit.loop === null ? frame.readers[index].joins : frame.readers[index].loops;
-    if (exit.position >= limit) {
+    if (exit.position >= frame.readers[index].loops) {
         return false;
     }
     const slot = frame.readers[index].selector;
@@ -396,14 +336,6 @@ export function acrossReader(frame: mut<Frame>, exit: ReaderExit): boolean {
     frame.emit(new Assign(selector, value, "="));
     frame.emit(new Yield(null));
     return true;
-}
-
-export function jumpToJoin(frame: mut<Frame>, position: uint32): void {
-    if (!acrossReader(frame, new ReaderExit(position, null, false))) {
-        frame.joins[position].jumped = true;
-        const label = frame.joins[position].label;
-        frame.emit(new Goto(label));
-    }
 }
 
 export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {

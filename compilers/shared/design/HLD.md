@@ -327,7 +327,7 @@ Record logical occupancy even when there is no observable hook. Keep the conditi
 
 **Union arms.** Taking the value of the selected arm empties the union. Record separately any construction or conversion needed for the result. Substituting the actual types can leave just one possible arm.
 
-**Pending exits.** Each running `finally` remembers why the body was leaving, what it was carrying and where it was going. An error caught inside that `finally` leaves the exit intact. If a new exit replaces it, end only the value that can no longer be delivered, as soon as it is lost. Closing skips the handlers around the wait or yield even when cleanup fails.
+**Pending exits.** Typing rejects a `return`, `break` or `continue` leaving any enclosing `finally` in the same function (FINALLY01) and a `yield` in such a block (FINALLY02), even before a generic body is instantiated and even in dead code. Each running `finally` remembers why the body was leaving, what it was carrying and where it was going. An error caught inside that `finally` leaves the exit intact. If an escaping failure replaces it, end only the value that can no longer be delivered, as soon as it is lost. Closing skips the handlers around the wait or yield even when cleanup fails.
 
 **Arguments.** Prepare arguments in order. Until `Call` takes them, the caller remains responsible for its temporaries and ends them on failure. At the call the callee takes the owned inputs. An implicitly copied reading input is lent from its temporary. An input named by an origin of the result is lent from its own place ([Ownership](../../../docs/language/OWNERSHIP.md#inputs-that-are-copied)).
 

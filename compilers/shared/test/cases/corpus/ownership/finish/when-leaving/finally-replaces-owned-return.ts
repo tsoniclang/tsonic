@@ -7,11 +7,16 @@ class Token {
 function fail(d: int32): int32 { return 1 / d; }
 function choose(mode: int32): Token {
     try {
-        return new Token(1);
-    } finally {
-        note(3);
+        try {
+            return new Token(1);
+        } finally {
+            note(3);
+            if (mode === 1) throw new Error("replace");
+            if (mode === 2) fail(0);
+        }
+    } catch (e) {
         if (mode === 1) return new Token(2);
-        if (mode === 2) fail(0);
+        throw move(e);
     }
 }
 export function run(mode: int32): int32 {

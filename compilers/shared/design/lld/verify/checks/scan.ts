@@ -13,6 +13,7 @@ import type { Escaped, Summaries } from "../effects/effects.js";
 import { type Evidence } from "../state/evidence.js";
 import type { Records } from "../places/records.js";
 
+/** [lld] Collect direct failures without retaining a graph of predecessors. */
 export function scan(course: Course, reports: mut<Reports>): Escaped | null {
     design();
 }

@@ -162,6 +162,8 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `SWITCH04` | Store a computed value in a variable before switching on its type or fields. |
 | `SWITCH05` | Choose a supported pattern or constant. Put other conditions in `if`. |
 | `LOOP01` | Move the jump inside a loop of the same function. |
+| `FINALLY01` | Move the [jump](../errors/finally.md#avoid-hiding-a-failure) out of `finally` or target a loop inside it. |
+| `FINALLY02` | Move `yield` or `yield*` into `try` or `catch` and keep [cleanup](../errors/finally.md#avoid-hiding-a-failure) in `finally`. |
 | `LOOP02` | Keep the operation and its types consistent between iterations. |
 | `LOOP03` | Choose an [iterable collection](../functions/for-of.md) or the right kind of sequence. |
 | `LOOP04` | Attach the label to one enclosing loop. |

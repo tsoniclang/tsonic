@@ -489,3 +489,68 @@ test("a proof of an uncalled generic definition does not publish a concrete inst
         assert.equal(info.actuals.length, 0);
     }
 });
+
+function refusedStatement(source, statement, code, message) {
+    const start = source.lastIndexOf(statement);
+    const view = c.inspectProject(project(source));
+    assert.deepEqual(
+        c.findings(view).map(f => [f.code, f.message, f.site.start, f.site.end]),
+        [[code, message, start, start + statement.length]],
+        source,
+    );
+}
+
+test("jumps out of finally are refused at the complete statement, including dead paths", () => {
+    const loop = body => `export function run(): void { outer: while (true) { try {} finally { ${body} } } }`;
+    for (const [source, jump] of [
+        ["export function f(): int32 { try { return 0; } finally { return 7; } }", "return 7;"],
+        ["export function f(): void { try {} finally { { return; } } }", "return;"],
+        [loop("break;"), "break;"],
+        [loop("continue;"), "continue;"],
+        [loop("while (true) { break outer; }"), "break outer;"],
+        [loop("while (true) { continue outer; }"), "continue outer;"],
+        [loop("if (false) { break; }"), "break;"],
+        [loop("switch (1) { case 1: continue outer; default: {} }"), "continue outer;"],
+        [loop("try {} finally { break outer; }"), "break outer;"],
+        [loop("while (true) { try {} finally { continue; } }"), "continue;"],
+        [loop("try {} finally {} continue;"), "continue;"],
+        ['export function f(): void { try {} finally { throw new Error("dead"); return; } }', "return;"],
+        ["export class C { f(this: C): void { try {} finally { return; } } }", "return;"],
+        ["export function f(): void { const g = (): void => { try {} finally { return; } }; g(); }", "return;"],
+        ["export async function f(): Task<void> { try {} finally { return; } }", "return;"],
+        ["export function* f(): Sequence<int32> { try {} finally { return; } }", "return;"],
+        ["export async function* f(): AsyncSequence<int32> { try {} finally { return; } }", "return;"],
+        [
+            "export function f<T>(x: T): T { try { throw new Error('x'); } finally { return move(x); } }",
+            "return move(x);",
+        ],
+    ]) {
+        refusedStatement(source, jump, "FINALLY01", "A return, break or continue cannot leave a finally block.");
+    }
+});
+
+test("finally cannot offer or delegate items, regardless of reachability or suspension in try", () => {
+    const message = "A finally block cannot yield a value.";
+    for (const body of [
+        "try {} finally { yield 7; }",
+        "try { yield 1; } finally { yield 7; }",
+        "try {} finally { { yield 7; } }",
+        "try {} finally { try {} finally { yield 7; } }",
+        "try {} finally { if (false) yield 7; }",
+        'try {} finally { throw new Error("dead"); yield 7; }',
+    ]) {
+        for (const signature of ["function* f(): Sequence<int32>", "async function* f(): AsyncSequence<int32>"]) {
+            refusedStatement(`export ${signature} { ${body} }`, "yield 7;", "FINALLY02", message);
+        }
+    }
+    for (const signature of ["function* f(): Sequence<int32>", "async function* f(): AsyncSequence<int32>"]) {
+        for (const prefix of ["", "if (false) "]) {
+            refusedStatement(
+                `export ${signature} { try {} finally { ${prefix}yield* f(); } }`,
+                "yield* f();",
+                "FINALLY02",
+                message,
+            );
+        }
+    }
+});
