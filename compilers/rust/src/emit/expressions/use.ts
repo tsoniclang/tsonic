@@ -194,6 +194,9 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     const used: borrow<Location | null> = use.place;
     const part = frame.tree.expressionAt(value);
     if (is<Part>(part) && (!is<SelectOnly>(use.access) || (used !== null && rowCount(used.path) > 1))) {
+        if (!part.whole) {
+            frame.observedPart = true;
+        }
         frame.tree.retainPart(part.local);
     }
     if (use.separated !== null && (used === null || separatedHome(frame, used) === null)) {

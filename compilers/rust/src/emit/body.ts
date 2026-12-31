@@ -10,7 +10,7 @@ import type { Suspension } from "@program/targets/control/events";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { marks, compatible } from "./attributes.js";
 import { projectCleanup, enterRegion } from "./cleanup/input.js";
-import { declareReceiver } from "./expressions/receiver.js";
+import { constructorBlock, declareReceiver } from "./expressions/receiver.js";
 import { homes, retained, spellings } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
@@ -122,8 +122,9 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         closeUnopened(frame, page, initial);
     }
     writeStatement(frame, page, body.root);
-    const block = frame.end();
+    const written = frame.end();
     frame.emission.check();
+    const block = is<ConstructorBody>(form) ? constructorBlock(frame, page, form.receiver, written) : written;
     const effects = new Effects(
         signature.fails,
         new Convention(waits, yields, frame.callsSelf, false),

@@ -526,6 +526,10 @@ Rules 31, 38–41. A selected narrowing gives the decision and the outcome that 
 
 Rules 41, 43–45. Give the last direct use of an unchanged place to the Rust call when earlier delayed arguments cannot overlap. A delayed loan of another field on the same root may use Rust field disjointness only for direct sibling fields. An uncertain base, whole-owner use, explicit save, conversion or effectful place retains the original evaluation point.
 
+### Constructor completion
+
+Rules 22, 31, 43, 47, 71–72. Build a record in the order in which its fields were installed. After checking every selected event, an uninterrupted series of first installations followed by completion and return is one Rust literal. A synthetic, unannotated input used once by the adjacent install is the field expression itself. Use its physical field initializer, including packing, and retain the identity byte. Field reads, later writes, conditional storage, a failure during construction, intervening work or a comment attached to a step keep those steps distinct. The separate receiver and field homes remain available to the selected ends along those paths. Field layout order never determines expression order. Wrap long literals at field boundaries after resolving names.
+
 ### Reserved import names
 
 Rules 1, 3, 13 and 15. An authored import alias is a preference subject to exactly the prelude reservation used at a declaration. When the preference is reserved, use the selected declaration spelling and the ordinary import conflict rules. In particular, imports cannot hide Result or None at a generated operation.

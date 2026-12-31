@@ -185,10 +185,10 @@ export class Tree {
         this.enters(slot);
         if (this.bindings.at(slot).local !== null || this.liveFlag(slot)) {
             this.observed.insert(slot.position, 0, 1);
-            this.readCounts.extend(slot.position + 1);
-            const before = this.readCounts.at(slot.position);
-            this.readCounts.replace(slot.position, before + 1);
         }
+        this.readCounts.extend(slot.position + 1);
+        const before = this.readCounts.at(slot.position);
+        this.readCounts.replace(slot.position, before + 1);
         return this.expressions.add(new Variable(slot));
     }
 

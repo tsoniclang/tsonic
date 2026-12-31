@@ -353,7 +353,7 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
     assert.match(types, /pub\(crate\) stride: i32/);
     assert.match(types, /pub\(crate\) r#match: i32/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /stride: part(?:_\d+)?, r#match: part(?:_\d+)?/);
+    assert.match(body, /stride: n,\s*r#match: n \+ 1/);
     assert.match(body, /\.r#match/);
 });
 

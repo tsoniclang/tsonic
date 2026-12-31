@@ -1,3 +1,7 @@
+import { Uint32Vector } from "@base/identity/uint32-vector";
+import { PairIndex } from "@base/identity/pair-index";
+import type { Block } from "../../tree/block.js";
+import type { Tree } from "../../tree/tree.js";
 import { fieldStorage } from "../types/generic.js";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -12,9 +16,9 @@ import { Forms, contentType } from "../types/typing.js";
 import { array } from "../values/array.js";
 import { identity } from "../../layout/class.js";
 import { initializer } from "../types/packing.js";
-import { type Initializer, ObjectValue } from "../../tree/expression.js";
+import { type Initializer, ObjectValue, Variable } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { Assign, Declare } from "../../tree/statement.js";
+import { Assign, Declare, Hold, Installed, Return, type Statement } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
@@ -122,4 +126,120 @@ export function declareReceiver(frame: mut<Frame>, page: Source, receiver: Bindi
         const storage = fieldStorage(frame.tree, forms, owner, i, type);
         frame.statement(new Declare(new Parameter(slot, storage)));
     }
+}
+
+// A hold is only a spelling of the next installation if nothing else
+// can observe it and no annotation, pattern or authored name is lost.
+function installedValue(tree: Tree, hold: Hold | null, install: Installed): ExpressionId | null {
+    if (hold === null) {
+        return install.value;
+    }
+    const value = tree.expressionAt(install.value);
+    if (
+        !is<Variable>(value) ||
+        !value.name.same(hold.target) ||
+        value.write ||
+        tree.mixed(value.name) ||
+        tree.bindings.at(value.name).manual ||
+        tree.reads(value.name) !== 1 ||
+        hold.authored ||
+        hold.annotation !== null ||
+        hold.variant !== null
+    ) {
+        return null;
+    }
+    return hold.value;
+}
+
+function hasNotes(tree: Tree, block: Block): boolean {
+    for (let i: uint32 = 0; i < block.count; i += 1) {
+        const position = tree.statementPosition(block, i);
+        if (
+            tree.notes.lookup(position, 0) !== null ||
+            tree.notes.lookup(position, 1) !== null ||
+            tree.notes.lookup(position, 2) !== null
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function constructorBlock(frame: mut<Frame>, page: Source, receiver: BindingRef, block: Block): Block {
+    if (frame.observedPart || page.body.signature.fails || block.count < 3 || hasNotes(frame.tree, block)) {
+        return block;
+    }
+    const name = frame.name(receiver);
+    const owner = page.body.binding(receiver).type;
+    const fields = page.program.fieldsOf(owner);
+    if (fields === null || frame.tree.mixed(name)) {
+        return block;
+    }
+    const end = block.count - 2;
+    const completion = frame.tree.statement(block, end);
+    const tail = frame.tree.statement(block, end + 1);
+    if (
+        !is<Assign>(completion) ||
+        !completion.assembly ||
+        !completion.target.same(name) ||
+        !is<Return>(tail) ||
+        tail.failure ||
+        tail.value === null
+    ) {
+        return block;
+    }
+    const result = frame.tree.expressionAt(tail.value);
+    const record = frame.tree.expressionAt(completion.value);
+    if (!is<Variable>(result) || !result.name.same(name) || !is<ObjectValue>(record)) {
+        return block;
+    }
+    const declaration = frame.tree.statement(block, 0);
+    if (!is<Declare>(declaration) || !declaration.variable.name.same(name) || end < fields.count + 1) {
+        return block;
+    }
+    let positions = new PairIndex();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const slot = frame.existingPart(receiver, i);
+        const row = frame.tree.statement(block, i + 1);
+        if (slot === null || !is<Declare>(row) || !row.variable.name.same(slot) || frame.tree.mixed(slot)) {
+            return block;
+        }
+        positions.insert(slot.position, 0, i);
+    }
+    let order = new Uint32Vector(0xffff_ffff);
+    let inputs = new IdList<Expression>();
+    let hold: Hold | null = null;
+    for (let i = fields.count + 1; i < end; i += 1) {
+        const row = frame.tree.statement(block, i);
+        if (hold === null && is<Hold>(row)) {
+            hold = row;
+            continue;
+        }
+        if (!is<Installed>(row) || row.part.whole || !row.part.owner.same(name)) {
+            return block;
+        }
+        const field = positions.lookup(row.part.local.position, 0);
+        const input = installedValue(frame.tree, hold, row);
+        if (field === null || input === null || positions.insert(field, 1, 0) !== null) {
+            return block;
+        }
+        order.append(field);
+        inputs.append(input);
+        hold = null;
+    }
+    if (hold !== null || inputs.count() !== fields.count) {
+        return block;
+    }
+    const forms = new Forms(page.program, page.layout);
+    let items = new IdList<Initializer>();
+    for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+        const field = order.at(i);
+        const init = initializer(frame.tree, forms, owner, field, inputs.at(i));
+        items.append(frame.tree.initializers.add(init));
+    }
+    const values = frame.tree.initializers.run(items);
+    const object = frame.expression(new ObjectValue(record.name, values, record.identity));
+    let rows = new IdList<Statement>();
+    rows.append(frame.tree.addStatement(new Return(object, tail.success, false), 0));
+    return frame.tree.block(rows);
 }

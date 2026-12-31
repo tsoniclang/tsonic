@@ -92,6 +92,8 @@ export class Frame {
     prefixExits: boolean;
     /** [lld] The current native path has assembled the selected constructor receiver. */
     assembled: boolean;
+    /** [lld] A separate field was observed before the selected completion. */
+    observedPart: boolean;
     /** [lld] Every way through this body passes a call of the body itself. Set by recurse, read by emit/body for the attribute of the function. */
     callsSelf: boolean;
     /** [lld] Stack of guard snapshots by entry and native binding. */

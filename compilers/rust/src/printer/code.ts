@@ -432,15 +432,16 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
     if (row.fields.count === 0) {
         return out.text(row.identity ? " { empty: 0 }" : "");
     }
-    out.text(" { ");
+    out.text(" {");
+    const group = out.parts.begin(out.depth, " ");
     if (row.identity) {
         out.text("ts0_stride: [");
         out.path("core::mem::MaybeUninit::uninit");
-        out.text("(); _], ");
+        out.text("(); _]");
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        if (i !== 0) {
-            out.text(", ");
+        if (i !== 0 || row.identity) {
+            out.parts.separator();
         }
         const field = tree.initializers.at(tree.initializers.item(row.fields, i));
         out.text(field.name);
@@ -451,7 +452,8 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         out.text(": ");
         expression(out, tree, field.value);
     }
-    out.text(" }");
+    out.parts.end(group, " ", ",");
+    out.text("}");
 }
 function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     if (row.changes.count !== 0) {

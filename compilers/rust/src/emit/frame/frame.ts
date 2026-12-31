@@ -120,6 +120,7 @@ export class Frame {
     prefix: Block | null;
     prefixExits: boolean;
     assembled: boolean;
+    observedPart: boolean;
     callsSelf: boolean;
     private leaves: boolean;
     private boundScopes: Uint32Vector;
@@ -264,6 +265,7 @@ export class Frame {
         this.prefix = null;
         this.prefixExits = false;
         this.assembled = false;
+        this.observedPart = false;
         this.callsSelf = false;
         this.leaves = false;
         this.boundScopes = new Uint32Vector(0xffff_ffff);

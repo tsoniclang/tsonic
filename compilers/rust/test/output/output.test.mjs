@@ -92,7 +92,7 @@ test("change through a stored local keeps a mutable reference to the input", () 
     checkClient(project, "let mut x = 1; library::set(&mut x); assert_eq!(x, 5);");
 });
 
-test("constructors initialize storage before moving the result", () => {
+test("an immediate constructor returns the literal with shorthand fields", () => {
     const text =
         "class Point { x: int32; constructor(x: int32) { this.x = x; } } " +
         "export function value(x: int32): int32 { const p = new Point(x); return p.x; }";
@@ -100,7 +100,8 @@ test("constructors initialize storage before moving the result", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /pub struct Point/);
-    assert.match(code, /(part(?:_\d+)?) = x;[\s\S]*x: \1\b/);
+    assert.match(code, /fn new\(x: i32\) -> Point \{\s*Point \{ x \}\s*\}/);
+    assert.doesNotMatch(code, /let (?:result|part)(?:_\d+)?:/);
     assert.doesNotMatch(code, /Space::</);
 });
 
@@ -808,4 +809,36 @@ test("a sole local scope keeps the routine tail and chained alternatives", () =>
         project,
         "assert_eq!(library::run(-2), -1); assert_eq!(library::run(-1), 0); assert_eq!(library::run(5), 6);",
     );
+});
+
+test("direct records retain the installation order and earlier reads keep a field home", () => {
+    const { project, diagnostic } = emit(`
+        function next(n: mut<int32>): int32 { n += 1; return n; }
+        class Pair {
+            first: int32;
+            second: int32;
+            constructor(n: mut<int32>) {
+                this.second = next(n);
+                this.first = next(n);
+            }
+        }
+        class Chain {
+            left: int32;
+            right: int32;
+            constructor(x: int32) {
+                this.left = x;
+                this.right = this.left;
+            }
+        }
+        export function run(): int32 {
+            let n: int32 = 0;
+            const pair = new Pair(n);
+            const chain = new Chain(pair.first);
+            return chain.right * 10 + pair.second;
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /Pair \{\s*second: next\([^)]+\),\s*first: next\([^)]+\)/);
+    assert.match(code, /let (part(?:_\d+)?): i32;[\s\S]*\1 = x;[\s\S]*= \1;/);
+    checkClient(project, "assert_eq!(library::run(), 21);");
 });

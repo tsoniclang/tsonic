@@ -7,6 +7,7 @@
  * Use.sourceUnchanged lets a final MoveValue supply a call read without taking the source out of an earlier loan.
  * At a permitted initializer consume all observation events but retain the place instead of making its implicit copy. Honor explicit copies and later deliveries.
  * A copy of an open parameter requires the trait of its selected Rust operation. A move or loan imposes no bound.
+ * Record an observation of a separate field before completion. A receiver with an observed intermediate part needs its storage.
  * Excludes: The selection of the place itself.
  */
 

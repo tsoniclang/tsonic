@@ -11,6 +11,7 @@
  * Print explicit type arguments between the name and the call.
  * Print each selected arm operation in the destination constructor, without an intermediate binding.
  * Mark the arguments of calls, vector elements and remap arms as nested groups. Delimiters and the comma of a singleton tuple stay with the enclosing expression.
+ * Use field separators as optional breaks in a record literal. Keep the identity byte first.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

@@ -1,7 +1,9 @@
+import type { Block } from "../../tree/block.js";
 /** [lld]
  * Declare separate fields provisionally. Installation and observation determine which need space.
  * Owns: The receiver of a constructor whose fields arrive one by one.
  * Allocate constructor parts with the same original field types that the struct definition uses.
+ * Match each first installation to its declared slot. Consume exactly one adjacent unannotated temporary when it has one reader. Preserve the installation sequence in the returned aggregate.
  * Excludes: The installation of one value into a field.
  */
 
@@ -29,5 +31,10 @@ export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: b
 
 /** [lld] Reserve the constructor receiver's selected native field homes before the first assignment. Outcomes.completesReceiver selects the assembly point. */
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
+    design();
+}
+
+/** [lld] A straight sequence of first installations returned at completion is a literal in installation order. Keep all steps for intermediate observations, failure, other work or source notes. */
+export function constructorBlock(frame: mut<Frame>, page: Source, receiver: BindingRef, block: Block): Block {
     design();
 }

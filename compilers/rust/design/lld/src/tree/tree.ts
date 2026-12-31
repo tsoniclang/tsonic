@@ -4,6 +4,7 @@ import type { Run } from "./run.js";
  * Owns: One complete Rust module, native names and expression rows.
  * Index leading lines, trailing lines and a requested break by emitted statement identity. An absent entry requires no storage.
  * Index bindings of checked variants by the Rust test expression. A test has at most one selected native pattern.
+ * Count reads of anonymous holds as well as source bindings for the adjacent single-use test. This does not give a temporary an authored name.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
