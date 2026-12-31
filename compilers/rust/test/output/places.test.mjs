@@ -9,7 +9,7 @@ function example(source) {
     return { project, body };
 }
 
-test("an update reads the old scalar before the right side and installs only on success", () => {
+test("an isolated scalar uses a compound update that installs only on success", () => {
     const { project, body } = example(`
         function right(fail: boolean): int32 {
             if (fail) throw new Error("failed");
@@ -21,7 +21,7 @@ test("an update reads the old scalar before the right side and installs only on 
             return n;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /let (\w+) = n;\s*n = \1 \+ \(match crate::main::right\(bad\) \{/);
+    assert.match(body, /n \+= match crate::main::right\(bad\) \{/);
     checkClient(project, "assert_eq!(library::sum(true), 7); assert_eq!(library::sum(false), 10);");
 });
 

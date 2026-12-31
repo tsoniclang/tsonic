@@ -1,4 +1,4 @@
-import type { PairIndex } from "@base/identity/pair-index";
+import { PairIndex } from "@base/identity/pair-index";
 import { RustNames, publicIdentifier } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
@@ -7,17 +7,35 @@ import { LocalName, Member, Binding as Name } from "../../tree/binding.js";
 import { Id } from "@base/identity/id";
 import { concat } from "../../platform/format.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
-import { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Program } from "@program/rows/program";
 
+export class Origins {
+    private keys: PairIndex;
+    private rows: List<ExpressionRef>;
+
+    constructor() {
+        this.keys = new PairIndex();
+        this.rows = createList<ExpressionRef>();
+    }
+    add(this: mut<Origins>, id: Id<Name>, origin: ExpressionRef): void {
+        this.keys.insert(id.position, 0, rowCount(this.rows));
+        appendRow(this.rows, origin);
+    }
+    get(at: uint32): ExpressionRef | null {
+        const row = this.keys.lookup(at, 0);
+        return row === null ? null : rowAt(this.rows, row);
+    }
+}
+
 // Keep selection facts in the emitter. The tree retains only the chosen Rust identifier.
 function sourceOf(
     body: SelectedBody | null,
     homes: uint32,
-    origins: PairIndex | null,
+    origins: Origins | null,
     at: uint32,
     choice: uint32,
 ): string | null {
@@ -27,8 +45,8 @@ function sourceOf(
     if (at >= homes && at - homes < rowCount(body.bindings)) {
         return localWord(body.binding(new BindingRef(body.owner, at - homes)), choice);
     }
-    const position = origins.lookup(at, 0);
-    return position === null ? null : localWord(body.expression(new ExpressionRef(body.owner, position)), choice);
+    const origin = origins.get(at);
+    return origin === null ? null : localWord(body.expression(origin), choice);
 }
 
 function localWord(row: Binding | SelectedExpression, position: uint32): string | null {
@@ -56,7 +74,7 @@ export function spellings(
     first: uint32,
     body: SelectedBody | null,
     homes: uint32,
-    origins: PairIndex | null,
+    origins: Origins | null,
 ): void {
     let names = new RustNames();
     names.occupy("", "Ok");

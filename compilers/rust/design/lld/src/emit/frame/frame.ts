@@ -18,7 +18,7 @@ import { type BindingRef, type ExpressionRef, Point, type ScopeRef, StatementRef
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
-import type { Home } from "./bindings.js";
+import { type Home, Origins } from "./bindings.js";
 import type { PassingMode } from "@types/rows/type-rows";
 import type { HeldArms } from "./arms.js";
 import type { SeparatedFields } from "./separated.js";
@@ -56,7 +56,7 @@ export class Growing implements ImplicitlyCopyable {
 export class Frame {
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;
-    origins: PairIndex;
+    origins: Origins;
     /** [lld] Set by the store while its value is written, for the exact match with Event.giveTo. Null everywhere else. */
     growing: Growing | null;
     /** [lld] Independent record required before this routine can be sealed. */
