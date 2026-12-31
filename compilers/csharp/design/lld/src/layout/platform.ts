@@ -5,6 +5,7 @@ export const assemblyInstance = "net11.0";
 export const invalidIdentifierUnit: uint32 = 0;
 export const identifierStart: uint32 = 1;
 
+/** [lld] Keep the identifier after CLR encoding and use a verbatim identifier for C# reserved words and contextual words forbidden as type names. Apply the same spelling to declarations and references. */
 export function className(module: string): string {
     design();
 }

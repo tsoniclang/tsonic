@@ -75,10 +75,14 @@ export function reserveStorage(taken: mut<Set<string>>): void {
 }
 
 export function distinct(stem: string, taken: mut<Set<string>>): string {
-    if (taken.insert(stem)) {
+    return available(stem, 0, taken);
+}
+
+export function available(stem: string, start: uint32, taken: mut<Set<string>>): string {
+    if (start === 0 && taken.insert(stem)) {
         return stem;
     }
-    for (let n: uint32 = 2; ; n += 1) {
+    for (let n: uint32 = start === 0 ? 2 : start; ; n += 1) {
         const next = numberedName(stem, n);
         if (taken.insert(next)) {
             return next;

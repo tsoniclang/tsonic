@@ -1,3 +1,4 @@
+import type { Suggestion } from "@program/targets/selection/suggestions";
 import { comments } from "../comments.js";
 import {
     type SelectedBody,
@@ -76,12 +77,12 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     return result;
 }
 
-function bindingName(binding: Binding, position: uint32): string {
-    const authored = binding.names.authored(position);
+function localName(names: Suggestion, position: uint32): string {
+    const authored = names.authored(position);
     if (authored !== null) {
         return className(authored);
     }
-    const words = binding.names.words(position);
+    const words = names.words(position);
     let name = "";
     for (let i: uint32 = 0; i < rowCount(words); i += 1) {
         const word = rowAt(words, i);
@@ -103,16 +104,16 @@ function bindingName(binding: Binding, position: uint32): string {
     return className(name);
 }
 
-function nameBinding(routine: mut<Routine>, slot: uint32, binding: Binding): void {
-    const stem = bindingName(binding, 0);
+export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion | null): void {
+    const stem = names === null ? "value" : localName(names, 0);
     const name = distinct(stem, routine.taken);
     routine.variables[slot].name = name;
     routine.variables[slot].suggestion = stem;
-    routine.variables[slot].firstSuffix = binding.firstSuffix;
-    if (binding.names.count() > 1) {
+    routine.variables[slot].firstSuffix = names !== null && names.authored(0) !== null ? 2 : 1;
+    if (names !== null && names.count() > 1) {
         let alternatives: string[] = [];
-        for (let i: uint32 = 1; i < binding.names.count(); i += 1) {
-            const other = bindingName(binding, i);
+        for (let i: uint32 = 1; i < names.count(); i += 1) {
+            const other = localName(names, i);
             if (other !== stem) {
                 alternatives.push(other);
             }
@@ -166,7 +167,7 @@ export class Homes {
         for (let i: uint32 = 0; i < routine.variables.len(); i += 1) {
             if (routine.variables[i].name.isEmpty()) {
                 const binding = body.binding(new BindingRef(body.owner, i));
-                nameBinding(routine, i, binding);
+                nameLocal(routine, i, binding.names);
             }
         }
         const signature: borrow<Signature> = body.signature;

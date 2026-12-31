@@ -105,6 +105,11 @@ class Origin {
     }
 }
 
+/** [lld] Emit a queued fragment with its optional source mapping. Join only its first line when attaching a trailing comment. */
+function fragment(lines: mut<string[]>, map: mut<Mapping>, next: Piece): void {
+    design();
+}
+
 /** [lld] Drain the printer stack for a whole method, one release action, or an embedded control structure. A closing block catches only Closed. Rethrow after its residual work. If that work fails, carry the replacing Fault on Closed to bypass source handlers. */
 function render(
     symbols: mut<Symbols>,

@@ -387,10 +387,8 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
         'import { attr, cname } from "lang:attributes";\nattr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }',
     );
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(
-        moduleSource(cwd, { entry: "twice_i32", owner: "main", method: "twice" }),
-        /UnmanagedCallersOnly/,
-    );
+    const managed = moduleSource(cwd, { entry: "twice_i32", owner: "main", method: "twice" });
+    assert.doesNotMatch(managed, /UnmanagedCallersOnly/);
     const symbol = join(cwd, "out/csharp/generated/NativeSymbols.cs");
     const module = readFileSync(symbol, "utf8");
     assert.match(module, /UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
@@ -811,6 +809,8 @@ test("source folders, same-stem modules, type homes and counted loops survive C#
     for (const folder of ["left", "right", "model"]) {
         mkdirSync(join(src, folder), { recursive: true });
     }
+    writeFileSync(join(src, "file.ts"), "export function one(): int32 { return 1; }");
+    writeFileSync(join(src, "required.ts"), "export function two(): int32 { return 2; }");
     writeFileSync(join(src, "model/result.ts"), "export type Result = { amount: int32; };");
     writeFileSync(
         join(src, "left/work.ts"),
@@ -839,7 +839,10 @@ export function calculate(start: int32, factor: int64, by: int64): int64 {
         join(src, "main.ts"),
         `import { total } from "./left/work";
 import { extra, calculate } from "./right/work";
+import { one } from "./file";
+import { two } from "./required";
 export function main(): void {
+    if (one() + two() !== 3) throw new Error("keyword");
     const result = total(4);
     if (extra(result.amount) !== 14) throw new Error("wrong sum");
     if (calculate(4, 3, 2) !== 10 || calculate(4, -3, 2) !== 9) throw new Error("grouping");
@@ -853,6 +856,8 @@ export function main(): void {
         assert.equal(names.length, 1, suffix + " in " + files.join(", "));
         return readFileSync(join(out, names[0]), "utf8").replace(/^#line .*\n/gm, "");
     };
+    assert.match(read("file"), /static class @file\b/);
+    assert.match(read("required"), /static class @required\b/);
     const left = read("left/work");
     const right = read("right/work");
     assert.match(read("model/result"), /struct Result\b[\s\S]*\bint amount\b/);

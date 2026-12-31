@@ -78,14 +78,7 @@ function precedence(operator: string): uint32 {
 }
 
 /** [lld] Keep a child grouped when it binds more weakly than the parent or is a right child of equal precedence. Never reassociate arithmetic or let an unchecked context reach unprotected operands. */
-function binaryOperand(
-    symbols: Symbols,
-    row: Routine,
-    value: Operand,
-    wrapped: boolean,
-    parent: string,
-    right: boolean,
-): string {
+function binaryOperand(symbols: Symbols, row: Routine, value: Operand, parent: Binary, right: boolean): string {
     design();
 }
 

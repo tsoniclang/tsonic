@@ -52,7 +52,7 @@
     ["runtime/storage/Handles.cs", 86, "7c894854cdf61bb3d62cd15f3f6c6ba6dc99e3fd472a345bbca61f68e7ca738a"],
     ["runtime/storage/Place.cs", 11, "f679ed3b02ffdb17b4ea248257bbc391cb18ba31bc9760b849438895f130d4f9"],
     ["runtime/storage/ReferenceHandles.cs", 21, "367d1cb07c1b600a4cb300eb714803c7d160b8c002ae1697e862d6f725cdf470"],
-    ["runtime/text/Format.cs", 157, "553cd5387b3b83063e41ef3f2ca53391181cb66282058f11893e376c5ce75a1c"],
+    ["runtime/text/Format.cs", 160, "92e345d3aabdaae74d6f6118b880c24884f1ca8747fe23925977ae0e38a1a198"],
     ["test/cost/basics/Hand.cs", 54, "e796385ca376640713adf3744e484a8ba0e5405fdc43870761882ab4a221b32d"],
     ["test/cost/growth/Hand.cs", 26, "b5ec659a17b26b0d931c0cb545cfa27ce5e0660cd0a95ab93f06009d5637eb3f"],
     ["test/cost/lists/Hand.cs", 123, "c43cbb70bfda675af84c0fced18bd495003ad8d6e96824f6c5e2776737b390c8"],

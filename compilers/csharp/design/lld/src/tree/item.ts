@@ -60,6 +60,11 @@ export function distinct(stem: string, taken: mut<Set<string>>): string {
     design();
 }
 
+/** [lld] Reserve the unsuffixed name if requested and free. Otherwise begin at the requested suffix, skipping every reserved sibling. Share this operation with distinct. */
+export function available(stem: string, start: uint32, taken: mut<Set<string>>): string {
+    design();
+}
+
 /** [lld] CLR fields required by native ref, nested mutation or disposal expressions. Combine per-routine records before assigning properties. */
 export class NativeFields {
     private fields: Map<uint32, Set<uint32>>;

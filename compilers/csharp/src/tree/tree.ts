@@ -117,3 +117,18 @@ export class Tree {
         this.dispatches = [];
     }
 }
+
+export class SourceFiles {
+    readonly files: Map<uint32, string>;
+    readonly owners: Map<uint32, string>;
+    readonly homes: Map<uint32, uint32>;
+    constructor(
+        files: owned<Map<uint32, string>>,
+        owners: owned<Map<uint32, string>>,
+        homes: owned<Map<uint32, uint32>>,
+    ) {
+        this.files = move(files);
+        this.owners = move(owners);
+        this.homes = move(homes);
+    }
+}

@@ -3,7 +3,7 @@
 // A test compares the list with the files of the runtime.
 const runtimeNames: string =
     "Advance Arrays AsyncIterator BFloat Binding Block BorrowedRange BoundedJob Bounds CallbackOwner Capacity " +
-    "Cell Closed Cursor Dedicated Entry ErrorValue Execution Extent Fault Fixed FixedViews Flow Foreign ForeignValue Frame " +
+    "Cell ChildGate Closed Cursor Dedicated Entry ErrorValue Execution Extent Fault Fixed FixedViews Flow Foreign ForeignValue Frame " +
     "Gate HandleCell IHostFailure Imported Interior Items Iterator Job ListBlock ListOps Loan Location Managed " +
     "ManagedArrays Native Number NumberText OwnedFixed Owner Pending PendingAction Place PlainItems " +
     "Producer PublishedAsyncValues PublishedCursor PublishedValues Ref ReferenceHandles Registration ReleaseItem " +

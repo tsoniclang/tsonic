@@ -1,15 +1,8 @@
-import { numberedName } from "@base/text/digits";
 import { Declare, ForEach, Try } from "../tree/statement.js";
-import { Id } from "@base/identity/id";
-import type { TypeRow } from "@types/rows/type-rows";
-import type { ModuleKey } from "@source/project";
-import type { TypeNames } from "@program/types/public-names";
-import { className } from "../layout/platform.js";
-import { reserveRuntime } from "../tree/names.js";
 import { ExecutorInputs } from "./runtime/executor.js";
-import { type Struct, distinct } from "../tree/item.js";
+import { type Struct, distinct, available } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
-import type { Tree, RootCalls } from "../tree/tree.js";
+import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
@@ -31,9 +24,7 @@ export class Symbols {
     readonly storedReceivers: Set<uint32>;
     readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
-    readonly files: Map<uint32, string>;
-    readonly owners: Map<uint32, string>;
-    readonly homes: Map<uint32, uint32>;
+    readonly modules: SourceFiles;
     readonly containers: Map<uint32, string>;
     rows: Map<uint32, uint32>;
     backing: string[];
@@ -48,66 +39,9 @@ export class Symbols {
     constants: Map<uint32, string>;
     private offsets: Map<uint32, uint32>;
 
-    constructor(tree: Tree, types: Struct[], runtime: boolean, naming: TypeNames) {
-        let homes = new Map<uint32, uint32>();
-        let modules = new Set<uint32>();
-        let reserved = new Set<string>();
-        reserveRuntime(reserved);
-        reserved.insert("_");
-        for (const name of "Start CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
-            " ",
-        )) {
-            reserved.insert(name);
-        }
-        for (const item of types) {
-            reserved.insert(item.type.keyword);
-            const home = naming.home(new Id<TypeRow>(item.id));
-            if (home !== null) {
-                homes.set(item.id, home.position);
-                modules.insert(home.position);
-            }
-        }
-        for (const row of tree.methods) {
-            if (!row.lexical) {
-                modules.insert(row.sourceModule);
-            }
-        }
-        let files = new Map<uint32, string>();
-        let stems = new Map<uint32, string>();
-        let seen = new Set<string>();
-        let common = new Set<string>();
-        let methodsByFile = new Set<string>();
-        for (const row of tree.methods) {
-            if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
-                methodsByFile.insert(`${row.sourceModule}/${row.authored}`);
-            }
-        }
-        let owners = new Map<uint32, string>();
-        let paths = new Set<string>();
-        let scopes = new Map<uint32, Set<string>>();
-        for (const id of modules) {
-            const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))), paths);
-            const parts = path.split("/");
-            const stem = className(parts[parts.len() - 1]);
-            files.set(id, path);
-            stems.set(id, stem);
-            if (!seen.insert(stem)) {
-                common.insert(stem);
-            }
-        }
-        for (const id of modules) {
-            const stem = stems[id];
-            const conflict = methodsByFile.contains(`${id}/${stem}`);
-            const first: uint32 = conflict || reserved.contains(stem) ? 2 : common.contains(stem) ? 1 : 0;
-            const owner = available(stem, first, reserved);
-            owners.set(id, owner);
-            let scope = new Set<string>();
-            scope.insert(owner);
-            scopes.set(id, move(scope));
-        }
-        this.homes = move(homes);
-        this.files = move(files);
-        this.owners = move(owners);
+    constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
+        let scopes = memberScopes(modules);
+        this.modules = move(modules);
         this.executor = new ExecutorInputs(tree);
         this.root = tree.root;
         this.runtime = runtime;
@@ -147,7 +81,7 @@ export class Symbols {
         let repeated = new Set<string>();
         for (const row of tree.methods) {
             if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
-                const owner = this.owners.get(row.sourceModule);
+                const owner = this.modules.owners.get(row.sourceModule);
                 if (owner === null) {
                     throw new Error("Missing C# module");
                 }
@@ -458,42 +392,12 @@ function conflicts(tree: Tree, types: Struct[]): Set<string> {
     return move(hidden);
 }
 
-// Shared supplies logical components. A package cannot inject a rooted
-// path or a directory change into the native project.
-function safePath(path: string): string {
-    let parts: string[] = [];
-    for (const part of path.split("/")) {
-        let leaf = "";
-        for (const character of part) {
-            const code = character.code;
-            const invalid =
-                code < 32 ||
-                code === 34 ||
-                code === 42 ||
-                code === 58 ||
-                code === 60 ||
-                code === 62 ||
-                code === 63 ||
-                code === 92 ||
-                code === 124;
-            leaf += invalid ? "_" : (fromCode(code) ?? "_");
-        }
-        if (leaf.isEmpty() || leaf === "." || leaf === "..") {
-            leaf = "_";
-        }
-        parts.push(leaf);
+function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
+    let scopes = new Map<uint32, Set<string>>();
+    for (const owner of modules.owners) {
+        let scope = new Set<string>();
+        scope.insert(owner.value);
+        scopes.set(owner.key, move(scope));
     }
-    return parts.join("/");
-}
-
-function available(stem: string, start: uint32, taken: mut<Set<string>>): string {
-    if (start === 0) {
-        return distinct(stem, taken);
-    }
-    for (let n: uint32 = start; ; n += 1) {
-        const name = numberedName(stem, n);
-        if (taken.insert(name)) {
-            return name;
-        }
-    }
+    return move(scopes);
 }

@@ -1,3 +1,9 @@
+import { Id } from "@base/identity/id";
+import type { TypeRow } from "@types/rows/type-rows";
+import type { ModuleKey } from "@source/project";
+import type { TypeNames } from "@program/types/public-names";
+import { className } from "../layout/platform.js";
+import { reserveRuntime } from "../tree/names.js";
 import { selectFrame } from "../selection/runtime/frame.js";
 import { replace } from "lang:storage";
 import { executorClass } from "../selection/bounded.js";
@@ -8,11 +14,11 @@ import type { ImplicitlyCopyable } from "@platform/core";
 import { plainRows } from "../layout/plain.js";
 import { rawSource } from "../printer/machine/pointer.js";
 import { plainSource } from "../printer/plain.js";
-import type { Struct } from "../tree/item.js";
+import { type Struct, distinct, available } from "../tree/item.js";
 import { foreignCalls } from "../printer/foreign.js";
 import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
-import type { Tree } from "../tree/tree.js";
+import { type Tree, SourceFiles } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
 import { internal } from "../selection/diagnostic.js";
 import type { PublicType, Publication } from "../tree/publication.js";
@@ -182,7 +188,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.text || used.collections) {
         project.files.push(messages());
     }
-    let symbols = new Symbols(tree, types, project.runtime.len() !== 0, selected.facts.names);
+    const modules = sourceFiles(tree, types, selected.facts.names);
+    let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.sourceRoot = options.sourceRoot;
     if (!storage(project, layout, types, tree, used.pointerIdentity)) {
         return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
@@ -229,7 +236,7 @@ function writeTypes(
         layouts.push(support);
     }
     for (const item of types) {
-        if (!symbols.homes.containsKey(item.id)) {
+        if (!symbols.modules.homes.containsKey(item.id)) {
             layouts.push(printType(item));
         }
     }
@@ -356,4 +363,88 @@ function writeParts(project: mut<CSharpProject>, parts: Part[]): void {
             );
         }
     }
+}
+
+// Shared supplies logical components. A package cannot inject a rooted
+// path or a directory change into the native project.
+function safePath(path: string): string {
+    let parts: string[] = [];
+    for (const part of path.split("/")) {
+        let leaf = "";
+        for (const character of part) {
+            const code = character.code;
+            const invalid =
+                code < 32 ||
+                code === 34 ||
+                code === 42 ||
+                code === 58 ||
+                code === 60 ||
+                code === 62 ||
+                code === 63 ||
+                code === 92 ||
+                code === 124;
+            leaf += invalid ? "_" : (fromCode(code) ?? "_");
+        }
+        if (leaf.isEmpty() || leaf === "." || leaf === "..") {
+            leaf = "_";
+        }
+        parts.push(leaf);
+    }
+    return parts.join("/");
+}
+
+function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFiles {
+    let homes = new Map<uint32, uint32>();
+    let modules = new Set<uint32>();
+    let reserved = new Set<string>();
+    reserveRuntime(reserved);
+    reserved.insert("_");
+    for (const name of "Start CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(
+        " ",
+    )) {
+        reserved.insert(name);
+    }
+    for (const item of types) {
+        reserved.insert(item.type.keyword);
+        const home = naming.home(new Id<TypeRow>(item.id));
+        if (home !== null) {
+            homes.set(item.id, home.position);
+            modules.insert(home.position);
+        }
+    }
+    for (const row of tree.methods) {
+        if (!row.lexical) {
+            modules.insert(row.sourceModule);
+        }
+    }
+    let files = new Map<uint32, string>();
+    let stems = new Map<uint32, string>();
+    let seen = new Set<string>();
+    let common = new Set<string>();
+    let methodsByFile = new Set<string>();
+    for (const row of tree.methods) {
+        if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
+            methodsByFile.insert(`${row.sourceModule}/${row.authored}`);
+        }
+    }
+    let owners = new Map<uint32, string>();
+    let paths = new Set<string>();
+    for (const id of modules) {
+        const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))), paths);
+        const parts = path.split("/");
+        const stem = className(parts[parts.len() - 1]);
+        files.set(id, path);
+        stems.set(id, stem);
+        if (!seen.insert(stem)) {
+            common.insert(stem);
+        }
+    }
+    for (const id of modules) {
+        const stem = stems[id];
+        const conflict = methodsByFile.contains(`${id}/${stem}`);
+        const first: uint32 = conflict || reserved.contains(stem) ? 2 : common.contains(stem) ? 1 : 0;
+        const owner = available(stem, first, reserved);
+        owners.set(id, owner);
+    }
+    return new SourceFiles(move(files), move(owners), move(homes));
 }

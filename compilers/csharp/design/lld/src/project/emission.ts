@@ -1,3 +1,6 @@
+import type { TypeNames } from "@program/types/public-names";
+import type { Tree, SourceFiles } from "../tree/tree.js";
+import type { Struct } from "../tree/item.js";
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Adapter } from "../tree/binding.js";
@@ -46,5 +49,15 @@ export class CSharpEmission {
 
 /** [lld] Use a single set of module owners for entry, exported calls, callbacks and definitions. Deliver source parts by logical path. Only unowned shapes and width or address helpers go into Layouts.cs. */
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
+    design();
+}
+
+/** [lld] Keep logical components while preventing absolute paths and directory traversal in generated paths. */
+function safePath(path: string): string {
+    design();
+}
+
+/** [lld] Collect reached files including type-only homes. Encode their stems as CLR identifiers and disambiguate both paths and module classes against runtime names, products and members in their scope. */
+function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames): SourceFiles {
     design();
 }

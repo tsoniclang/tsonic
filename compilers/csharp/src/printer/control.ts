@@ -234,6 +234,22 @@ class Origin {
     }
 }
 
+function fragment(lines: mut<string[]>, map: mut<Mapping>, next: Piece): void {
+    const site = next.site;
+    if (site !== null) {
+        map.place(lines, site);
+    }
+    if (next.append) {
+        const pieces = next.text.split("\n");
+        lines[lines.len() - 1] += pieces[0];
+        for (let n: uint32 = 1; n < pieces.len(); n += 1) {
+            lines.push(pieces[n]);
+        }
+    } else {
+        lines.push(prefix + next.text);
+    }
+}
+
 function render(
     symbols: mut<Symbols>,
     lines: mut<string[]>,
@@ -252,19 +268,7 @@ function render(
         const id = next.node;
         const prefix = next.indent;
         if (id === null) {
-            const site = next.site;
-            if (site !== null) {
-                map.place(lines, site);
-            }
-            if (next.append) {
-                const pieces = next.text.split("\n");
-                lines[lines.len() - 1] += pieces[0];
-                for (let n: uint32 = 1; n < pieces.len(); n += 1) {
-                    lines.push(pieces[n]);
-                }
-            } else {
-                lines.push(prefix + next.text);
-            }
+            fragment(lines, map, next);
             continue;
         }
         const owner = next.owner ?? origin.method;

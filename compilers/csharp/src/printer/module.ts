@@ -261,12 +261,12 @@ function checkSites(parts: mut<Part[]>, tree: Tree): void {
 export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[], faults: boolean): Part[] {
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
-    for (const file of symbols.files) {
+    for (const file of symbols.modules.files) {
         positions.set(file.key, parts.len());
-        parts.push(new Part(file.value, symbols.owners[file.key]));
+        parts.push(new Part(file.value, symbols.modules.owners[file.key]));
     }
     for (const item of types) {
-        const home = symbols.homes.get(item.id);
+        const home = symbols.modules.homes.get(item.id);
         if (home !== null) {
             parts[positions[home]].members.push(printType(item));
         }

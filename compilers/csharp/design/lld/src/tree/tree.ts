@@ -85,3 +85,17 @@ export class Tree {
         design();
     }
 }
+
+/** [lld] File paths and C# containers by module and the declaring module of each named product. No compiler handles survive project planning. */
+export class SourceFiles {
+    readonly files: Map<uint32, string>;
+    readonly owners: Map<uint32, string>;
+    readonly homes: Map<uint32, uint32>;
+    constructor(
+        files: owned<Map<uint32, string>>,
+        owners: owned<Map<uint32, string>>,
+        homes: owned<Map<uint32, uint32>>,
+    ) {
+        design();
+    }
+}

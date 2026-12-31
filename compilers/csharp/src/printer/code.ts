@@ -534,24 +534,17 @@ function precedence(operator: string): uint32 {
     }
 }
 
-function binaryOperand(
-    symbols: Symbols,
-    row: Routine,
-    value: Operand,
-    wrapped: boolean,
-    parent: string,
-    right: boolean,
-): string {
+function binaryOperand(symbols: Symbols, row: Routine, value: Operand, parent: Binary, right: boolean): string {
     if (is<Child>(value)) {
         const child: borrow<Expression> = row.expressions[value.index];
         if (is<Binary>(child)) {
-            const outer = precedence(parent);
+            const outer = precedence(parent.operator);
             const inner = precedence(child.operator);
             const grouped = outer !== 0 && (inner > outer || (inner === outer && !right));
-            return binaryExpression(symbols, row, child, wrapped, grouped);
+            return binaryExpression(symbols, row, child, parent.modular, grouped);
         }
     }
-    return arithmeticOperand(symbols, row, value, wrapped);
+    return arithmeticOperand(symbols, row, value, parent.modular);
 }
 
 export function declarationCode(symbols: Symbols, row: Routine, index: uint32, target: string): string {
@@ -634,8 +627,7 @@ function castExpression(symbols: Symbols, row: Routine, value: Cast, site: strin
 
 function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped: boolean, grouped: boolean): string {
     const cast = value.cast;
-    const inside = value.modular;
-    const first = binaryOperand(symbols, row, value.left, inside, value.operator, false);
+    const first = binaryOperand(symbols, row, value.left, value, false);
     const a: borrow<Operand> = value.left;
     const b: borrow<Operand> = value.right;
     if (
@@ -669,7 +661,7 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         const prefix = value.operator === "==" ? "" : "!";
         return `${prefix}${first}.Same(${operand(symbols, row, value.right)})`;
     }
-    const second = binaryOperand(symbols, row, value.right, inside, value.operator, true);
+    const second = binaryOperand(symbols, row, value.right, value, true);
     const operation = `${first} ${value.operator} ${second}`;
     const inner = "(" + operation + ")";
     if (cast !== null && cast.small()) {

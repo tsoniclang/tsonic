@@ -1,7 +1,8 @@
+import type { Suggestion } from "@program/targets/selection/suggestions";
 import type { TypeId } from "@types/rows/type-rows";
 import { Requirements } from "../../layout/requirements.js";
 import type { Program } from "@program/rows/program";
-import type { Homes } from "./bindings.js";
+import { type Homes, nameLocal } from "./bindings.js";
 import type { Source } from "./source.js";
 import { type Routine, Variable } from "../../tree/routine.js";
 import type { Emission } from "@program/targets/control/bodies";
@@ -43,8 +44,7 @@ export class Growing implements ImplicitlyCopyable {
 }
 
 export class Frame {
-    suggestion: string;
-    firstSuffix: uint32;
+    names: Suggestion | null;
     growing: Growing | null;
     // The value of the store is only what comes after the old list.
     grown: boolean;
@@ -101,8 +101,7 @@ export class Frame {
         site: SourceSite,
         emission: owned<Emission>,
     ) {
-        this.suggestion = "value";
-        this.firstSuffix = 1;
+        this.names = null;
         this.emission = move(emission);
         this.requests = move(requests);
         this.site = site;
@@ -155,9 +154,7 @@ export class Frame {
     }
 
     declare(this: mut<Frame>, local: uint32, value: uint32): uint32 {
-        this.routine.variables[local].suggestion = this.suggestion;
-        this.routine.variables[local].firstSuffix = this.firstSuffix;
-        this.routine.variables[local].name = distinct(this.suggestion, this.routine.taken);
+        nameLocal(this.routine, local, this.names);
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, value, false), site);
         const outer = this.type;
@@ -171,12 +168,9 @@ export class Frame {
         const initial = ordinaryLoan(this, value);
         const type = this.routine.expressionTypes[initial];
         const local = this.routine.variables.len();
-        let variable = new Variable(type, mode, this.routine.current);
-        variable.suggestion = this.suggestion;
-        variable.firstSuffix = this.firstSuffix;
-        variable.name = distinct(this.suggestion, this.routine.taken);
         this.requests.runtime.type(type);
-        this.routine.variables.push(variable);
+        this.routine.variables.push(new Variable(type, mode, this.routine.current));
+        nameLocal(this.routine, local, this.names);
         const site = this.routine.expressionSites[value];
         this.routine.add(new Declare(local, initial, false), site);
         const outer = this.type;

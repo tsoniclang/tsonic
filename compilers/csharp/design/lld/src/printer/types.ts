@@ -1,9 +1,8 @@
-import type { TypeNames } from "@program/types/public-names";
 import { design } from "../../design.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
-import type { Tree, RootCalls } from "../tree/tree.js";
+import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 
 export class Symbols {
@@ -26,10 +25,7 @@ export class Symbols {
     /** [lld] Index exactly the release implementations emitted for captured environments. */
     readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
-    /** [lld] Logical file stems and C# container names by module, and declaring modules by product. Resolve native collisions only among declarations sharing the same namespace. */
-    readonly files: Map<uint32, string>;
-    readonly owners: Map<uint32, string>;
-    readonly homes: Map<uint32, uint32>;
+    readonly modules: SourceFiles;
     readonly containers: Map<uint32, string>;
     /** [lld] Index a native routine by its selected method number for lexical printing. */
     rows: Map<uint32, uint32>;
@@ -45,8 +41,8 @@ export class Symbols {
     defaults: string[];
     constants: Map<uint32, string>;
 
-    /** [lld] Reserve the discard spelling in the generated namespace so a module cannot mask a discard assignment. */
-    constructor(tree: Tree, types: Struct[], runtime: boolean, names: TypeNames) {
+    /** [lld] Seed each member scope with its container, then resolve all uses against the same module and member names. */
+    constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
         design();
     }
 
@@ -102,5 +98,10 @@ export class Symbols {
 }
 
 export function typeName(type: Type): string {
+    design();
+}
+
+/** [lld] Reserve the module class spelling inside that class before naming any members. */
+function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
     design();
 }
