@@ -333,3 +333,46 @@ export function main(): void {
     assert.match(method, /\.Absent;/);
     assert.doesNotMatch(method, /byte \w+ = 0;/);
 });
+
+test("a static absent arm remains accessible beside a method with the same name", () => {
+    const code = run(`class Token { value: int32; constructor(n: int32) { this.value = n; } }
+type Answer = Token | boolean;
+function answer(keep: boolean): Answer | null {
+    if (!keep) return null;
+    return new Token(42);
+}
+export function main(): void {
+    if (answer(false) !== null || answer(true) === null) throw new Error("answer");
+}`);
+    assert.match(code, /return global::[\w.]+\.Answer\.Absent;/);
+});
+
+test("a generic incremental list uses the element and policy of its own receiver", () => {
+    const code = run(`class Bucket<E> {
+    rows: E[];
+    constructor() { this.rows = []; }
+}
+function exchange<E>(bucket: mut<Bucket<E>>, index: uint32, item: owned<E>): origins<E, bucket> {
+    const last = bucket.rows.len();
+    if (index >= last) {
+        let skipped: E[] = [move(item)];
+        skipped.clear();
+        throw new Error("index");
+    }
+    bucket.rows.push(move(item));
+    bucket.rows.swap(index, last);
+    return bucket.rows.remove(last);
+}
+export function main(): void {
+    let numbers = new Bucket<int32>();
+    let flags = new Bucket<boolean>();
+    numbers.rows.push(4);
+    flags.rows.push(true);
+    if (exchange(numbers, 0, 5) !== 4 || !exchange(flags, 0, false)) throw new Error("old");
+    try { exchange(numbers, 2, 7); throw new Error("missing"); } catch (error) {
+        if (error.message !== "index") throw move(error);
+    }
+    if (numbers.rows[0] !== 5 || flags.rows[0]) throw new Error("new");
+}`);
+    assert.match(code, /ListBlock<T, TItems> \w+ = ListBlock<T, TItems>\.Adopt\(\[\]\)/);
+});

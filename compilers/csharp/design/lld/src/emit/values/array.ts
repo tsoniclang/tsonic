@@ -4,7 +4,7 @@ import type { Construct } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 
-/** [lld] Select a fixed array, list or managed storage from the admitted layout. Carry the native extent only for sequence storage. Keep the selected receiver binding for an open factory. Record positions stay field indices. */
+/** [lld] Select a fixed array, list or managed storage from the admitted layout. Carry the native extent only for sequence storage. Keep the selected receiver binding for an open factory, including dense list collections. Keep spread and view operations in their original order. Record positions stay field indices. */
 export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
     design();
 }
@@ -30,7 +30,7 @@ export function elementOf(
     design();
 }
 
-/** [lld] Allocate the selected receiver before the first incremental install. Start lists empty and allocate the closed extent of fixed arrays. For an indirect nominal use Allocate with the closed payload type. The resulting Owner is created once before any fields are written. */
+/** [lld] Allocate the selected receiver before the first incremental install. Keep the binding on the empty list aggregate so that generic selection can open the factory. Start lists empty and allocate the closed extent of fixed arrays. For an indirect nominal use Allocate with the closed payload type. The resulting Owner is created once before any fields are written. */
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
     design();
 }

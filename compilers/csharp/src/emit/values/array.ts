@@ -19,19 +19,18 @@ import { spanType } from "../frame/bindings.js";
 
 export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
     const type = frame.type;
-    if (!type.listForm.isEmpty()) {
+    let dense = type.listForm === "list";
+    for (let i: uint32 = 0; dense && i < rowCount(node.parts); i += 1) {
+        dense = is<Initializer<Use>>(rowAt(node.parts, i));
+    }
+    if (!type.listForm.isEmpty() && !dense) {
         let parts: string[] = [];
         let children: uint32[] = [];
-        let fixed = type.listForm === "list";
         for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
             const spread = is<AppendRange<Use>>(rowAt(node.parts, i));
-            fixed = fixed && !spread;
             parts.push((i === 0 ? "[" : ", ") + (spread ? ".. " : ""));
             const value = spread ? enumerate(frame, values[i]) : values[i];
             children.push(value);
-        }
-        if (fixed && parts.len() !== 0) {
-            parts[0] = `[with(capacity: ${values.len()}), `;
         }
         parts.push(values.len() === 0 ? "[]" : "]");
         if (type.listForm === "slice") {
@@ -131,7 +130,10 @@ export function beginAggregate(frame: mut<Frame>, source: Source, node: Construc
             const count = rowCount(node.parts);
             return frame.add(new Syntax([`new ${type.viewItem}[${count}]`], []));
         }
-        return frame.add(new Syntax([type.listForm === "list" ? "[]" : type.keyword + ".Create(0U)"], []));
+        let empty = new Aggregate(type);
+        empty.receiver = node.receiver.position;
+        empty.extent = 0;
+        return frame.add(move(empty));
     }
     // A value whose fields stand in an object of its own needs that object before its first field.
     return frame.add(type.separate ? new Syntax([`new ${type.keyword}()`], []) : new DefaultValue());

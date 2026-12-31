@@ -291,7 +291,12 @@ function expressionNames(program: Program, row: Routine, plan: mut<Parameters>):
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
         const item: borrow<Expression> = row.expressions[i];
         const origin = row.expressionTypes[i].origin;
-        if (origin !== null) {
+        if (is<Aggregate>(item) && item.receiver !== null) {
+            const factory = plan.slots.get(item.receiver);
+            if (factory !== null) {
+                plan.expressions.set(i, factory);
+            }
+        } else if (origin !== null) {
             const name = plan.parameter(program, new Id<TypeRow>(origin));
             if (name === null) {
                 return false;

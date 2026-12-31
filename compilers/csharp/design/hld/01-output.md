@@ -329,6 +329,15 @@ Separate methods with a blank line. Use the runtime import for unambiguous
 names and keep accurate source lines at calls and failing operations.
 Preserve declaration comments supplied by the shared program.
 
+A static member such as a union's `Absent` needs a type name that resolves
+in expression position. Check enclosing and imported methods as well as
+local names. An ordinary type position can still use the short spelling.
+
+Keep a list factory attached to its construction receiver until generic
+binders have been selected. For a shared list of `T`, both the receiver and
+its initial value use the same open element and storage policy. This also
+applies to an initially empty list whose items are installed in steps.
+
 For a dense constant backed by a CLR array, pass one typed array initializer
 to `ListBlock.Adopt`. Keep the checked element order. No chained calls,
 intermediate block or second copy. Inline and sparse constants keep their

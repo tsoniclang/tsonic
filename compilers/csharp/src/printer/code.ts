@@ -45,7 +45,7 @@ import { numberText } from "./numbers.js";
 function denseArray(value: Aggregate, extent: uint32): boolean {
     if (
         value.fill ||
-        !value.type.block ||
+        (!value.type.block && value.type.listForm !== "list") ||
         (!value.type.inlineStorage.isEmpty() && (!value.type.plainCollection() || extent === 0)) ||
         value.indices.len() !== extent
     ) {
@@ -85,13 +85,16 @@ function textLiteral(symbols: Symbols, value: TextLiteral): string {
 function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate): string {
     const extent = value.extent;
     if (extent !== null) {
+        const block = value.parameter.isEmpty() ? value.type.keyword : value.parameter;
         if (denseArray(value, extent)) {
             let elements: string[] = [];
             for (const item of value.items) {
                 elements.push(operand(symbols, row, item));
             }
+            if (value.parameter.isEmpty() && value.type.listForm === "list") {
+                return extent === 0 ? "[]" : `[with(capacity: ${extent}), ${elements.join(", ")}]`;
+            }
             const method = value.type.inlineStorage.isEmpty() ? "Adopt" : "Create";
-            const block = value.parameter.isEmpty() ? value.type.keyword : value.parameter;
             return `${symbols.spelling(block)}.${method}([${elements.join(", ")}])`;
         }
         const policy = symbols.executor.policy(value.type.policy);
@@ -99,7 +102,7 @@ function aggregateCode(symbols: Symbols, row: Routine | null, value: Aggregate):
         const init = value.fill
             ? `Filled(${extent}U, ${operand(symbols, row, value.items[0])}${suffix})`
             : `Create(${extent}U)`;
-        let parts: string[] = [`${symbols.spelling(value.type.keyword)}.${init}`];
+        let parts: string[] = [`${symbols.qualifier(block)}.${init}`];
         const start: uint32 = value.fill ? 1 : 0;
         for (let i: uint32 = 0; i < value.indices.len(); i += 1) {
             parts.push(`.Initial(${value.indices[i]}U, ${operand(symbols, row, value.items[i + start])}${suffix})`);
@@ -535,7 +538,7 @@ function rounded(symbols: Symbols, type: Type, input: string): string {
 export function tagged(symbols: Symbols, type: Type, armIndex: uint32, value: string): string {
     const name = symbols.spelling(type.keyword);
     if (armIndex === 0) {
-        return symbols.absent.contains(type.keyword) ? name + ".Absent" : `default(${name})`;
+        return symbols.absent.contains(type.keyword) ? symbols.qualifier(type.keyword) + ".Absent" : `default(${name})`;
     }
     const fieldName = symbols.arm(armIndex);
     const field = type.separate ? `.Case${armIndex} { Item` : ` { ${fieldName}`;
