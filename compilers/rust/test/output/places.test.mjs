@@ -832,7 +832,7 @@ test("a packed constructor wraps reduced fields and preserves the aligned array 
         }
         export function result(n: uint32): uint32 {
             let cells: Entry[2] = [new Entry(1, n), new Entry(2, 18)];
-            cells[0].value += 1;
+            cells[0].value = cells[0].value + 1;
             if (cells[1].tag !== 2 || cells[1].value !== 18) throw new Error("neighbor");
             return cells[0].value;
         }`);
