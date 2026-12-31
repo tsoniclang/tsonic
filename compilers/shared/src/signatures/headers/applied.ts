@@ -8,7 +8,7 @@ import { type ExternalRules, type RulesId } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
 import { kindNever } from "../../types/domains/domains.js";
 import type { Environment } from "../../types/rows/environments.js";
-import type { Actuals } from "../contracts/applications.js";
+import type { Actuals } from "./actuals.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { carriesWork, refusedInput, refusedRest, Value } from "../descriptions/callbacks.js";
 import type { Headers } from "../contracts/completed.js";

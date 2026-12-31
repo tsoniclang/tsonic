@@ -1,5 +1,5 @@
 import { reduce } from "./reduction.js";
-import { Premises } from "../types/annotations.js";
+import { Premises } from "../types/premises.js";
 import type { MethodPair } from "../contracts/interfaces.js";
 import { defaultOf } from "../../names/bindings/arguments.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
@@ -40,7 +40,8 @@ import {
     type TypeRange,
     Variable,
 } from "../../types/rows/type-rows.js";
-import { Actuals, Filled, tuple } from "../contracts/applications.js";
+import { Actuals } from "../headers/actuals.js";
+import { Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 

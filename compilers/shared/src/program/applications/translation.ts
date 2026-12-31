@@ -633,7 +633,7 @@ export function components(
     const node = demand.followed.clones.origin(position).node;
     const shape = headers.types().at(owner).shape;
     if (is<Refinement>(shape)) {
-        const body = conversionBody(demand.bindings, headers, owner, shape, node, reports);
+        const body = new ScalarConversion(owner, shape).body(demand.bindings, headers, node, reports);
         return body !== null && demand.calls(headers, shape.call.target, body, reports);
     }
     const site = demand.span(node);

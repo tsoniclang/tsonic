@@ -1,3 +1,4 @@
+import type { TypeList } from "../../types/rows/type-rows.js";
 /** [lld]
  * An entry list belongs to a constructor domain. Reject it at the
  * brackets if it reaches an ordinary type argument, before preparing
@@ -13,7 +14,7 @@ import { type Syntax } from "../../syntax/tree/tree.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
-import { type Kinds } from "../inputs/kinds.js";
+import { Kinds } from "../inputs/kinds.js";
 import type { AnnotationUse } from "../../platform/vocabulary.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import { Annotations } from "../inputs/type-syntax.js";
@@ -119,6 +120,16 @@ export class Preparation {
         inputs: mut<NodeList>,
         reports: mut<Reports>,
     ): boolean {
+        design();
+    }
+}
+
+export class SignatureWork {
+    requests: Requests;
+    items: TypeList;
+    kinds: Kinds;
+
+    constructor() {
         design();
     }
 }

@@ -9,7 +9,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type RulesId } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
-import type { Actuals } from "../contracts/applications.js";
+import type { Actuals } from "./actuals.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 

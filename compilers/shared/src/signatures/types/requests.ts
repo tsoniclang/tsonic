@@ -28,10 +28,10 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
 import { kindVariable } from "../../types/domains/domains.js";
-import { ConstructorUse, type Kinds } from "../inputs/kinds.js";
+import { ConstructorUse, Kinds } from "../inputs/kinds.js";
 import { isStaticLiteral } from "../inputs/static.js";
 import type { AnnotationUse } from "../../platform/vocabulary.js";
-import { type TypeId, Variable } from "../../types/rows/type-rows.js";
+import { type TypeId, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
@@ -258,5 +258,17 @@ export class Preparation {
             }
         }
         return true;
+    }
+}
+
+export class SignatureWork {
+    requests: Requests;
+    items: TypeList;
+    kinds: Kinds;
+
+    constructor() {
+        this.requests = new Requests();
+        this.items = new IdList<TypeRow>();
+        this.kinds = new Kinds();
     }
 }
