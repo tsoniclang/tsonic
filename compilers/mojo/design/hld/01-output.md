@@ -485,6 +485,13 @@ A single closed application of `Stack` is `Stack`. With both integer and text st
 
 Reserve definitions referenced from other modules before helpers and imports. A helper named `present` in the same module as the authored `present` takes a suffix. A read companion and secondary names use the home of the selected type.
 
+For direct growth the store itself finishes the expression. Use the old place once and install the queued writes there. No intermediate binding receives a copy of the growing text or list.
+
+```mojo
+for part in parts:
+    self.output.write(part)
+```
+
 Use the input or expression itself when its only use can stay in place. Keep storage for ordering, mutation, failure, lifetime, repeated observation or a native representation change. A typed numeric destination accepts its literal directly. An expression needing a particular numeric width without that context still supplies its type.
 
 - The spelling of the program stays. A reserved word is written in backticks. Use a plain local name for a read input in a visitor capture list. Mojo rejects backticks there. Disambiguate an input whose name is a convention by writing the convention explicitly. Keep contextual words outside that position unchanged. In a method or constructor `self` names the object even in backticks. Prefer `_self` for a competing local or input, then a free numbered variant. A visitor capture that requires a lexical escape uses the same prefix rule for a keyword. `union`, `enum` and `guard` are reserved since 1.3.0.

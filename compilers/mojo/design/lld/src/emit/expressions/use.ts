@@ -1,3 +1,4 @@
+/** [lld] When direct growth has queued the installation, retain the place and finish the events without a save. An owning save of a selected read union receives a copy of its payload before widening. */
 /** [lld] Transfer a selected anonymous temporary into an owning save before building its wider representation. This leaves the payload and its backing in the same ownership chain. Do not consume a named loan or a saved loan carrier. */
 /** [lld]
  * Owns: The observation, the save and the transfer of a value at its use.

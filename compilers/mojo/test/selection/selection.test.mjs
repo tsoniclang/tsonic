@@ -708,6 +708,7 @@ test("a direct local and a field grow in place when the only replacement is inst
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(code, /\n    output\.write\(piece\)/);
     assert.match(code, /\n        self\.output\.write\(piece\)/);
+    assert.doesNotMatch(code, /var \w+: String = (?:self\.)?output(?:\.copy\(\))?\n/);
     assert.doesNotMatch(code, /exchangeplace\(/);
 });
 
@@ -788,4 +789,38 @@ test("a traversal borrows the selected union element before advancing", () => {
     `);
     const text = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
     assert.match(text, /var item: \w+Read\[ImmUnsafeAnyOrigin\] = \w+\[(\w+)\]\.lent\(\)\s+\1 \+= 1/);
+});
+
+test("read union fields, elements and call results remain with the source when the result changes width", () => {
+    const program = checked(`
+class A implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }
+class B implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }
+type Token = A | B;
+class Box { current: Token | null; constructor(token: Token) { this.current = token; } }
+function tap(value: Token | null): boolean { return value !== null; }
+function check(box: Box): boolean {
+    const prior: borrow<Token | null> = box.current;
+    if (prior !== null) { return tap(prior); }
+    return false;
+}
+function field(row: Box): Token {
+    if (row.current === null) throw new Error("empty");
+    return row.current;
+}
+function element(items: (Token | null)[]): Token {
+    if (items[0] === null) throw new Error("empty");
+    return items[0];
+}
+function source(items: Token[]): borrow<Token, items> { return items[0]; }
+function first(items: Token[]): Token | null { return source(items); }
+export function run(text: string): boolean {
+    const row = new Box(new A(text));
+    const items: (Token | null)[] = [new A(text)];
+    const tokens: Token[] = [new B(text)];
+    return check(row) && is<A>(field(row)) && is<A>(element(items)) && first(tokens) !== null;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.doesNotMatch(code, /row\.current\^|takefrom\((?:items\[|source\()/);
+    assert.match(code, /source\(items\)\.copied\(\)/);
+    assert.match(code, /present\(TokenRead\[.*\]\(prior\.tag, .*\)\.copied\(\)\)/);
 });

@@ -172,7 +172,10 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     const lent = reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
     const named = is<Read>(kind) && is<BindingRef>(kind.root);
-    if (node.place === null && !named && !(lent && is<CopyValue>(access))) {
+    if (lent && (is<CopyValue>(access) || (is<Call<Use, Invocation>>(kind) && reading.program.implicit(type)))) {
+        return copiedRead(reading, frame, type, value, true);
+    }
+    if (node.place === null && !named) {
         return onward(frame.link, type, value);
     }
     if (is<MoveValue>(access)) {
