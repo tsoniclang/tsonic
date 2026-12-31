@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Native phases of a loop or traversal, including the close edge.
  * A producer cursor that wraps a held initializer in Some must keep the original declaration and its references.
+ * Get the primary word of each synthetic role from shared.
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
  */
 

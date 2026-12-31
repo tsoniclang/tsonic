@@ -1,8 +1,9 @@
-import { valueWord } from "../../selection/names.js";
+import { primaryWord } from "../frame/bindings.js";
+import { armNames } from "@program/targets/selection/suggestions";
 import { referenceHome } from "../frame/bindings.js";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
 import { MoveValue, type Use } from "@program/targets/control/events";
-import { type ArmSource, armPath, selectArm } from "../values/arm.js";
+import { type ArmSource, armPath, armWord, selectArm } from "../values/arm.js";
 import { Forms } from "../types/typing.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { nullable, absence } from "../../layout/union.js";
@@ -400,6 +401,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             : new VariantPath(
                   armPath(frame.tree, forms, owner.type, arm, owner.loan),
                   nullable(page.program, owner.type),
+                  armWord(forms, owner.type, arm),
               );
     const address = !moving && (!owner.loan || !page.layout.pointer(arm, readPassing));
     if (first !== null) {
@@ -418,10 +420,8 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             return null;
         }
     }
-    const hint =
-        single === null
-            ? valueWord(page.layout.structs.unions.variant(page.program, owner.type, arm), page.layout.styleNames)
-            : "payload";
+    const choices = armNames(page.program, owner.type, arm, page.body.expression(use.expression).names);
+    const hint = primaryWord(choices);
     if (value === null) {
         // Find the test before allocating a new name. The right operand may
         // already be borrowing precisely this payload.
@@ -434,6 +434,9 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
         let term = frame.tree.terms.at(id);
         const previous = term.payload;
         const binding = previous === null ? referenceHome(frame.tree, hint) : previous.name;
+        if (previous === null) {
+            frame.origins.suggest(binding, choices);
+        }
         term.payload = new CheckedPayload(owner.value, tag, binding, address, term.taken);
         term.exported = true;
         frame.tree.terms.replace(id, term);
@@ -441,6 +444,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
         return frame.tree.loanPlace(result);
     }
     const name = moving ? frame.fresh() : referenceHome(frame.tree, hint);
+    frame.origins.suggest(name, choices);
     const pattern = new CheckedPayload(value, tag, name, address, proof.taken);
     const key = frame.tree.payloads.add(pattern);
     frame.tree.payloadIndex.insert(pos, opposite ? 1 : 0, key.position);

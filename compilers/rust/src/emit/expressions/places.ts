@@ -51,7 +51,7 @@ export function receiverField(
     const type = page.body.binding(receiver).type;
     const name = fieldPath(page.program, page.layout.fields, type, index);
     const owner = frame.name(receiver);
-    const part = frame.part(receiver, index);
+    const part = frame.part(page, receiver, index);
     const whole = frame.assembled;
     let place = new Part(owner, part, name, write, whole);
     const forms = new Forms(page.program, page.layout);

@@ -584,6 +584,14 @@ Rules 31 and 62. A type argument can determine the identity of a private value t
 
 A statement which the writer has assembled transfers directly from the frame to the tree and from there to its row store. Inspect its destinations before that transfer. Keep a loan for an inspection alone.
 
+### Locals of projections
+
+Rule 16. Use the ordered names of a selected binding or expression. When an arm, field or other synthetic role introduces storage, ask shared for its candidates at that projection. Keep the candidates until the function knows its occupied words. Only then escape Rust syntax and resolve clashes. A binding whose entire scope is one immediate match result can use its first legal arm word. Destructuring a named field binds that field directly. Carry the chosen name on the Rust pattern so the matching operation and its result cannot diverge.
+
+### Anonymous constants with a borrowed result
+
+Rule 16. Keep one stable storage location per selected constant per lending module. Give a short literal a Rust constant name derived from its contents. Use the storage kind for an empty or long literal. Reserve authored module declarations and routines first. Number only colliding words in this module. The selected constant identity is a lookup key only. Adding an unrelated constant to another module must leave this name unchanged.
+
 ### Transfer of an adjacent input
 
 Rules 31, 39–47. A save in the selected program does not necessarily need a second Rust local. A read-only reference to an immutable plain local can be formed directly at an immediate use. Keep a temporary for a changed place, an escaping loan, captured or suspended storage, a manual owner, a required conversion, or a selected copy with its own acquisition.

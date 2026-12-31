@@ -3,6 +3,7 @@
  * Owns: One visit to the closed body in its selected execution domain.
  * Retain all checks of each selected application. Insert only the representative as a Rust definition.
  * After checking all events, give a constructor its direct record body when completion and return coincide.
+ * Get the primary word of each synthetic role from shared.
  * Excludes: Choosing an overload, interpreting proof operations or generating a second visitor.
  */
 

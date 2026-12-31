@@ -1,13 +1,14 @@
+import { Error } from "@platform/core";
+import { type Suggestion, valueRole } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
 import { PairIndex } from "@base/identity/pair-index";
 import { RustNames, valueWord } from "../../selection/names.js";
 import type { Binding, SelectedBody, Storage as SharedStorage } from "@program/targets/control/bodies";
 import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import { LocalName, Member, Binding as Name } from "../../tree/binding.js";
 import { Id } from "@base/identity/id";
 import { concat } from "../../platform/format.js";
-import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
@@ -17,14 +18,24 @@ import type { Program } from "@program/rows/program";
 export class Origins {
     private keys: PairIndex;
     private rows: List<ExpressionRef>;
+    private suggestions: List<Suggestion>;
 
     constructor() {
         this.keys = new PairIndex();
         this.rows = createList<ExpressionRef>();
+        this.suggestions = createList<Suggestion>();
     }
     add(this: mut<Origins>, id: Id<Name>, origin: ExpressionRef): void {
         this.keys.insert(id.position, 0, rowCount(this.rows));
         appendRow(this.rows, origin);
+    }
+    suggest(this: mut<Origins>, id: Id<Name>, names: Suggestion): void {
+        this.keys.insert(id.position, 1, rowCount(this.suggestions));
+        appendRow(this.suggestions, names);
+    }
+    suggested(at: uint32): Suggestion | null {
+        const row = this.keys.lookup(at, 1);
+        return row === null ? null : rowAt(this.suggestions, row);
     }
     get(at: uint32): ExpressionRef | null {
         const row = this.keys.lookup(at, 0);
@@ -44,14 +55,25 @@ function sourceOf(
         return null;
     }
     if (at >= homes && at - homes < rowCount(body.bindings)) {
-        return localWord(body.binding(new BindingRef(body.owner, at - homes)), choice);
+        return localWord(body.binding(new BindingRef(body.owner, at - homes)).names, choice);
+    }
+    const projected = origins.suggested(at);
+    if (projected !== null) {
+        return localWord(projected, choice);
     }
     const origin = origins.get(at);
-    return origin === null ? null : localWord(body.expression(origin), choice);
+    return origin === null ? null : localWord(body.expression(origin).names, choice);
 }
 
-function localWord(row: Binding | SelectedExpression, position: uint32): string | null {
-    const choices = is<Binding>(row) ? row.names : row.names;
+export function primaryWord(choices: Suggestion): string {
+    const word = localWord(choices, 0);
+    if (word === null) {
+        throw new Error("Empty Rust binding suggestion");
+    }
+    return word;
+}
+
+export function localWord(choices: Suggestion, position: uint32): string | null {
     if (position >= choices.count()) {
         return null;
     }
@@ -65,7 +87,7 @@ function localWord(row: Binding | SelectedExpression, position: uint32): string 
         const word = rowAt(words, i);
         result = i === 0 ? word : concat(result, concat("_", word));
     }
-    return result === "" ? "value" : result;
+    return result === "" ? null : result;
 }
 
 // The interval is the native routine, including its input homes and all selected branches.
@@ -77,6 +99,7 @@ export function spellings(
     homes: uint32,
     origins: Origins | null,
 ): void {
+    const fallback = primaryWord(valueRole.names(null));
     let names = new RustNames();
     names.occupy("", "Ok");
     names.occupy("", "Err");
@@ -99,7 +122,7 @@ export function spellings(
                 caller = true;
             }
         } else {
-            names.reserve("", sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
+            names.reserve("", sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? fallback);
         }
     }
     let executor: string | null = null;
@@ -126,7 +149,7 @@ export function spellings(
                 row.spelling = executor;
             } else {
                 const primary =
-                    source !== null ? source.word : (sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? "value");
+                    source !== null ? source.word : (sourceOf(body, homes, origins, i, 0) ?? row.wanted ?? fallback);
                 let word = names.available(primary);
                 for (let choice: uint32 = 1; source === null && word === null; choice += 1) {
                     const alternative = sourceOf(body, homes, origins, i, choice);

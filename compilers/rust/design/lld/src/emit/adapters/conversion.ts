@@ -3,6 +3,7 @@
  * Project returned shared loans of boxed interface slots onto their borrowed object.
  * Read a shared result by value only for a bitwise value with no address in its read ABI.
  * Supply the marker when building a generic value from a boundary representation.
+ * Get the primary word of each synthetic role from shared.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

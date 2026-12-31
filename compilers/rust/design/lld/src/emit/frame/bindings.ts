@@ -1,8 +1,10 @@
+import type { Suggestion } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
  * Assign names to read synthetic bindings before reserving a spelling for an unreferenced staging slot. A removed hold takes no name.
+ * Preserve ordered candidates for a synthetic projection until assigning the surviving locals.
  * Excludes: Inferring address, lifetime or mutation from use counts.
  */
 
@@ -26,6 +28,14 @@ export class Origins {
     }
     /** [lld] Record the selected identity when a fresh native binding is allocated. */
     add(this: mut<Origins>, id: Id<Name>, origin: ExpressionRef): void {
+        design();
+    }
+    /** [lld] Attach shared projection candidates to a native storage identity. */
+    suggest(this: mut<Origins>, id: Id<Name>, names: Suggestion): void {
+        design();
+    }
+    /** [lld] Get projection candidates for the given binding. */
+    suggested(at: uint32): Suggestion | null {
         design();
     }
     /** [lld] Return the supplied identity, or null for a home without a selected expression. */
@@ -91,5 +101,15 @@ export function inputHome(tree: mut<Tree>, value: Id<Expression>): Id<Name> {
 
 /** [lld] Establish a pattern binding that always carries a Rust reference. Keep the hint separate from the assigned name. */
 export function referenceHome(tree: mut<Tree>, hint: string): Id<Name> {
+    design();
+}
+
+/** [lld] Render a candidate with authored spelling or native word breaks. */
+export function localWord(choices: Suggestion, position: uint32): string | null {
+    design();
+}
+
+/** [lld] Render the first candidate for a role with no enclosing subject. */
+export function primaryWord(choices: Suggestion): string {
     design();
 }

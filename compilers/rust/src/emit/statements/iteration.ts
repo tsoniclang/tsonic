@@ -1,3 +1,5 @@
+import { primaryWord } from "../frame/bindings.js";
+import { indexRole } from "@program/targets/selection/suggestions";
 import { contextIndex, eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import { tested } from "../expressions/separate.js";
 import { nativeSignal, signalExhausted, signalFailed, signalLeft } from "@program/targets/control/bodies";
@@ -218,7 +220,9 @@ function collectionLoop(
         handoff.authored = true;
         frame.statement(handoff);
     }
-    const cursor = changing ? frame.tree.bindings.add(new Binding(null, "index", false, null)) : null;
+    const cursor = changing
+        ? frame.tree.bindings.add(new Binding(null, primaryWord(indexRole.names(null)), false, null))
+        : null;
     if (changing) {
         const collection = frame.tree.expressionAt(iter);
         if (is<Address>(collection) && !collection.mutable && is<Variable>(frame.tree.expressionAt(collection.place))) {

@@ -161,7 +161,7 @@ function changedPlace(
             } else if (is<Lend>(use.access) && rowCount(place.path) !== 0) {
                 const head = rowAt(place.path, 0);
                 if (is<FieldPath>(head)) {
-                    const part = frame.part(root, head.index);
+                    const part = frame.part(page, root, head.index);
                     frame.tree.markWrite(part);
                 }
             }

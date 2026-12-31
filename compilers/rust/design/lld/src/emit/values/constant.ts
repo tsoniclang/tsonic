@@ -2,6 +2,7 @@ import type { OutputModules } from "../../selection/modules.js";
 /** [lld]
  * Owns: Constants in place and of a module.
  * Initialize the zero-sized marker of a generic constant.
+ * Name a borrowed constant from its contents or storage kind and reuse the same item on subsequent reads.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

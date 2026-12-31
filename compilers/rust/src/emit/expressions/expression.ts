@@ -550,7 +550,7 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         }
         const origin = held === null ? test : frame.tree.read(held);
         let tags = new IdList<VariantPath>();
-        tags.append(frame.tree.tags.add(new VariantPath("", false)));
+        tags.append(frame.tree.tags.add(new VariantPath("", false, "")));
         const absent = frame.tree.tags.run(tags);
         const missing = frame.expression(new Matches(origin, absent));
         frame.openChoice();

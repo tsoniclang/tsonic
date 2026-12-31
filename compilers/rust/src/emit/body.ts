@@ -1,3 +1,5 @@
+import { primaryWord } from "./frame/bindings.js";
+import { environmentRole } from "@program/targets/selection/suggestions";
 import { Id } from "@base/identity/id";
 import type { InstanceKey } from "@core/storage/key";
 import { is, move } from "@platform/core";
@@ -51,7 +53,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const environment =
         rowCount(signature.captures) === 0
             ? null
-            : link.tree.bindings.add(new Binding(null, "environment", false, null));
+            : link.tree.bindings.add(new Binding(null, primaryWord(environmentRole.names(null)), false, null));
     let storage = homes(link.tree, link.program, link.layout, body, environment);
     const selected = retained(body, storage);
     let cleanup = projectCleanup(body, selected);

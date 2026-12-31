@@ -111,7 +111,7 @@ export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void
         return;
     }
     openVariant(out, tag);
-    out.text(bind ? "payload" : "_");
+    out.text(bind ? tag.word : "_");
     closeVariant(out, tag);
 }
 

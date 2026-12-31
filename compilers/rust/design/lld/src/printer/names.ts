@@ -2,6 +2,7 @@
  * Owns: Names of bindings, lifetimes, global values and variant patterns.
  * Use the same variant delimiters for a binding, a wildcard and a computed payload.
  * Mark each source occurrence before the printer resolves optional line breaks.
+ * Use the word of the particular source arm in a match pattern.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

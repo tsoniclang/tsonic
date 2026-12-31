@@ -503,7 +503,9 @@ export class Payload implements ImplicitlyCopyable {
     readonly owner: Id<Expression>;
     readonly write: boolean;
     readonly boxed: boolean;
-    constructor(owner: Id<Expression>, write: boolean, boxed: boolean) {
+    readonly word: string;
+    constructor(owner: Id<Expression>, write: boolean, boxed: boolean, word: string) {
+        this.word = word;
         this.boxed = boxed;
         this.owner = owner;
         this.write = write;
@@ -514,7 +516,9 @@ export class VariantPath implements ImplicitlyCopyable {
     readonly path: string;
     readonly optional: boolean;
 
-    constructor(path: string, optional: boolean) {
+    readonly word: string;
+    constructor(path: string, optional: boolean, word: string) {
+        this.word = word;
         this.path = path;
         this.optional = optional;
     }

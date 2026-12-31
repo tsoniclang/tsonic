@@ -6,6 +6,7 @@
  * A reference to a temporary option needs its owner until the last use, including the direct as_ref conversion. Materialize the temporary before choosing the conversion.
  * Keep an unchanged optional of an unboxed bitwise value intact when its read form also stores the payload by value.
  * Choose the loan mode at the save when present and from the stored view otherwise.
+ * Give remapping and narrowing the same pattern word for each source arm.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 

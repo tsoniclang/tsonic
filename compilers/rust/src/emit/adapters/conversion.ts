@@ -1,3 +1,5 @@
+import { primaryWord } from "../frame/bindings.js";
+import { argumentRole, callbackRole } from "@program/targets/selection/suggestions";
 import { arrowPath } from "../../selection/names.js";
 import { caller, callerArgument, valueExecutor } from "../../layout/driver.js";
 import type { CallbackExecutor } from "@source/facts";
@@ -616,7 +618,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         if (expected === null) {
             return null;
         }
-        const name = tree.bindings.add(new Binding(null, "arg", false, null));
+        const name = tree.bindings.add(new Binding(null, primaryWord(argumentRole.names(null)), false, null));
         names.append(name);
         const variable = tree.expressions.add(new Variable(name));
         const conversion = rowCount(conversions) === 0 ? "direct" : rowAt(conversions, i);
@@ -636,7 +638,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
     } else if (needs && source === null) {
         callerArgument(tree, args, false);
     }
-    const local = tree.bindings.add(new Binding(null, "callback", false, null));
+    const local = tree.bindings.add(new Binding(null, primaryWord(callbackRole.names(null)), false, null));
     const form = forms.layout.arrow(forms.program, type);
     const held = input.owned && !form.pointer;
     tree.usage.invoke(arrowPath(type));

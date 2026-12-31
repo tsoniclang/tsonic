@@ -1,3 +1,7 @@
+import { primaryWord } from "../frame/bindings.js";
+import { armNames, valueRole } from "@program/targets/selection/suggestions";
+import { localWord } from "../frame/bindings.js";
+import { identifier, publicWord } from "../../selection/names.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { fieldPath, storageWrapper } from "../../layout/packed.js";
 import type { Id } from "@base/identity/id";
@@ -28,6 +32,11 @@ import type { Tree } from "../../tree/tree.js";
 import type { ClassLayout } from "@core/storage/layout";
 import type { PackedPlacement } from "@core/storage/packed";
 import { is } from "@platform/core";
+
+export function armWord(forms: Forms, union: TypeId, arm: TypeId): string {
+    const names = armNames(forms.program, union, arm, null);
+    return identifier(publicWord(localWord(names, 0) ?? primaryWord(valueRole.names(null))));
+}
 
 export function armPath(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): string {
     const path = forms.layout.structs.unions.path(forms.program, union, loan);
@@ -114,7 +123,11 @@ export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: Sh
         if (forms.program.fieldsOf(field.type) === null) {
             return null;
         }
-        const tag = new VariantPath(armPath(tree, forms, type, field.type, owner.loan), optional);
+        const tag = new VariantPath(
+            armPath(tree, forms, type, field.type, owner.loan),
+            optional,
+            armWord(forms, type, field.type),
+        );
         const structure = owner.loan ? null : patternPath(tree, forms, field.type, at);
         fields.append(
             tree.projections.add(
@@ -169,6 +182,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
             const tag = new VariantPath(
                 armPath(tree, forms, owner.type, arm, true),
                 nullable(forms.program, owner.type),
+                armWord(forms, owner.type, arm),
             );
             item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
         }
@@ -179,8 +193,12 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
     }
     const boxed = forms.layout.boxes.has(arm);
     if (only !== null) {
-        return tree.expressions.add(new Payload(owner.value, write, boxed));
+        return tree.expressions.add(new Payload(owner.value, write, boxed, armWord(forms, owner.type, arm)));
     }
-    const tag = new VariantPath(armPath(tree, forms, owner.type, arm, false), nullable(forms.program, owner.type));
+    const tag = new VariantPath(
+        armPath(tree, forms, owner.type, arm, false),
+        nullable(forms.program, owner.type),
+        armWord(forms, owner.type, arm),
+    );
     return tree.expressions.add(new Extract(owner.value, tag, write, false, boxed));
 }

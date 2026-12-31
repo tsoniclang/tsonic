@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The form in which a granted list or text extends the place of its store.
+ * Keep the original binding word when changing an option projection into a write.
  * Excludes: The permission itself, which Event.giveTo carries.
  */
 

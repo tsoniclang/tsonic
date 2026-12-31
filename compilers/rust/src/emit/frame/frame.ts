@@ -1,3 +1,5 @@
+import { primaryWord } from "./bindings.js";
+import { fieldRole, liveRole, fieldNames } from "@program/targets/selection/suggestions";
 import { routineStorage } from "../types/generic.js";
 import {
     type borrow,
@@ -204,7 +206,7 @@ export class Frame {
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const id = this.tree.bindings.add(new Binding(null, "live", false, null));
+        const id = this.tree.bindings.add(new Binding(null, primaryWord(liveRole.names(null)), false, null));
         this.flags.insert(scope, guard.position, id.position);
         return id;
     }
@@ -535,7 +537,8 @@ export class Frame {
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
         const optional = this.optionalSlot(root);
         const saved = optional ? this.separated.reserved(root.position, field) : null;
-        const name = saved ?? this.tree.bindings.add(new Binding(null, "field", optional, null));
+        const name =
+            saved ?? this.tree.bindings.add(new Binding(null, primaryWord(fieldRole.names(null)), optional, null));
         if (optional && saved === null) {
             this.tree.markWrite(name);
             const holder = this.name(root);
@@ -737,12 +740,15 @@ export class Frame {
         const found = this.parts.lookup(id.position, index);
         return found === null ? null : new Id<Binding>(found);
     }
-    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+    part(this: mut<Frame>, page: Source, id: BindingRef, index: uint32): Id<Binding> {
         const found = this.existingPart(id, index);
         if (found !== null) {
             return found;
         }
-        const key = this.tree.bindings.add(new Binding(null, "part", false, null));
+        const root = page.body.binding(id);
+        const candidates = fieldNames(page.program, root.type, index, root.names);
+        const key = this.tree.bindings.add(new Binding(null, null, false, null));
+        this.origins.suggest(key, candidates);
         this.parts.insert(id.position, index, key.position);
         return key;
     }

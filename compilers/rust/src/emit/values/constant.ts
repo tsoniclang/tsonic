@@ -1,3 +1,5 @@
+import { constantWord, publicWord } from "../../selection/names.js";
+import { unitLength } from "@platform/strings";
 import type { OutputModules } from "../../selection/modules.js";
 import type { Layout } from "../../layout/layout.js";
 import { activeType } from "@program/types/type-contents";
@@ -34,7 +36,7 @@ import {
     ScalarConstant,
     TextConstant,
 } from "@core/storage/constant";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import { Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
@@ -285,6 +287,29 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage, inl
     return item;
 }
 
+function staticStem(row: Constant): string {
+    if (is<TextConstant>(row)) {
+        if (row.value === "") {
+            return "EMPTY_TEXT";
+        }
+        if (unitLength(row.value) > 48) {
+            return "TEXT";
+        }
+        const words = constantWord(publicWord(row.value), true);
+        return words === "" || words === "__" ? "TEXT" : concat("TEXT_", words);
+    }
+    if (is<AbsentConstant>(row)) {
+        return "ABSENT";
+    }
+    if (is<ScalarConstant>(row)) {
+        return "SCALAR";
+    }
+    if (is<CallableConstant>(row)) {
+        return "CALLABLE";
+    }
+    return "AGGREGATE";
+}
+
 // The callee can return a loan into this argument. Give each distinct
 // anonymous constant one stable home in the module which lends it.
 export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
@@ -297,16 +322,21 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     if (type === null) {
         return null;
     }
-    const name = concat("VALUE_", decimal(id.position));
     const previous = tree.constants.lookup(id.position, 0);
     if (previous !== null) {
-        return tree.expressions.add(new Global(name, previous !== 0));
+        const existing = tree.items.row(previous);
+        if (!is<StaticValue>(existing)) {
+            throw new Error("Missing Rust constant item");
+        }
+        const prior = new Global(existing.name, existing.lazy);
+        return tree.expressions.add(prior);
     }
+    const name = tree.staticName(staticStem(row));
     const item = store(tree, forms, id, new Storage(name, type, true), false);
     if (item === null) {
         return null;
     }
-    tree.constants.insert(id.position, 0, item.lazy ? 1 : 0);
+    tree.constants.insert(id.position, 0, tree.items.count() - 1);
     return tree.expressions.add(new Global(name, item.lazy));
 }
 

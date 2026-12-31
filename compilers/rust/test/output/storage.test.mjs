@@ -72,7 +72,7 @@ export function go(flag: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /::String\(\(\*payload\)\.clone\(\)\)/);
+    assert.match(text, /::String\(\(\*item\)\.clone\(\)\)/);
     assert.doesNotMatch(text, /let payload =/);
     assert.match(text, /unreachable!\("excluded union arm"\)/);
 });
@@ -85,7 +85,7 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /\n    Some\(b\.unwrap\(\)\)\n\}/);
-    assert.match(text, /Some\((?:KOrT2|T2OrK)::(K|T2)\(payload\)\) => (?:KOrT2|T2OrK)::\1/);
+    assert.match(text, /Some\((?:KOrT2|T2OrK)::(K|T2)\((?:k|t2|item)\)\) => (?:KOrT2|T2OrK)::\1/);
 });
 
 test("widening a read loan keeps the borrowed object address", () => {
@@ -110,8 +110,8 @@ function identity(x: string): borrow<string, x> { return x; }
 export function read(): string { return identity("alive"); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /static VALUE_\d+: Text =/);
-    assert.match(text, /identity\(&VALUE_\d+\)/);
+    assert.match(text, /static TEXT_ALIVE: Text =/);
+    assert.match(text, /identity\(&TEXT_ALIVE\)/);
 });
 
 test("a library async entry without a suspension needs no ambient loop", () => {
@@ -686,4 +686,23 @@ export function run(s: string, t: string): void {
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /let mut a: [^;]*View<'_> = a;/);
     checkClient(project, 'library::run(&Text::literal("first"), &Text::literal("second"));');
+});
+
+test("borrowed literal names survive unrelated constants and avoid authored static names", () => {
+    for (const prefix of ["", 'const OTHER: string = "other";']) {
+        const { project, diagnostic } = emit(`
+            ${prefix}
+            const TEXT_ALIVE: int32 = 2;
+            function identity(x: string): borrow<string, x> {return x;}
+            export function run(): int32 {
+                if(identity("alive")!=="alive")return 0;
+                return TEXT_ALIVE;
+            }
+        `);
+        assert.equal(diagnostic, null);
+        const text = project.files.find(file => file.path === "app/main.rs").text;
+        assert.equal(text.match(/static TEXT_ALIVE_2: Text =/g)?.length, 1);
+        assert.equal(text.match(/identity\(&TEXT_ALIVE_2\)/g)?.length, 1);
+        runClient(project, "fn main(){assert_eq!(library::run(),2);}");
+    }
 });

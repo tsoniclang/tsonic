@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Native calls and callback selection.
+ * Get the primary word of each synthetic role from shared.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

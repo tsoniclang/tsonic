@@ -8,6 +8,7 @@ import type { Branch } from "../tree/statement.js";
  * A proven conditional uses one match with a binding on the selected alternative and a fallback for the other expression.
  * Print both established variants for a paired conditional. Keep the wildcard for a single established outcome.
  * Render each required test at its position and any prior binding before a later condition using it. A guard yields only bindings used on the continuation.
+ * Reference each mapping by the same name used in its source pattern.
  * Excludes: Deciding which operand runs or resolving source narrowing.
  */
 import { design } from "../../design.js";

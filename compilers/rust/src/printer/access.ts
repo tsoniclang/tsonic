@@ -302,7 +302,9 @@ export class ArmPrinter {
         this.expression(out, tree, row.value);
         out.text(" { ");
         pattern(out, row.tag, true);
-        out.text(" => payload, _ => unreachable!() }");
+        out.text(" => ");
+        out.text(row.tag.word);
+        out.text(", _ => unreachable!() }");
         if (row.boxed) {
             out.text(").into_inner()");
         }
@@ -359,10 +361,12 @@ export class ArmPrinter {
         const whole = tree.expressionAt(first);
         const place = this.scrutinee(out, tree, armOwner(tree, first), write);
         out.text(" { ");
-        this.steps(out, tree, id, first, place ? (write ? "ref mut payload" : "ref payload") : "payload");
         const last = tree.expressionAt(id);
+        const word = armBinding(tree, id);
+        this.steps(out, tree, id, first, place ? concat(write ? "ref mut " : "ref ", word) : word);
         const boxed = is<Extract>(last) ? last.boxed : is<Payload>(last) && last.boxed;
-        out.text(boxed ? (write ? " => &mut **payload" : " => &**payload") : " => payload");
+        out.text(boxed ? (write ? " => &mut **" : " => &**") : " => ");
+        out.text(word);
         out.text(
             is<Common>(whole) && whole.exhaustive && fieldsOnly(tree, id, first) ? " }" : ", _ => unreachable!() }",
         );
@@ -451,20 +455,38 @@ export class ArmPrinter {
     // An arm of a union of loans holds a reference, and a block has no pattern.
     private common(out: mut<Writer>, tree: Tree, row: Common): void {
         out.text("*(match ");
-        let inner = "payload";
-        if (this.scrutinee(out, tree, row.owner, row.write)) {
-            inner = row.write ? "ref mut payload" : "ref payload";
-        }
+        const place = this.scrutinee(out, tree, row.owner, row.write);
         out.text(" { ");
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             const field = tree.projections.at(tree.projections.item(row.fields, i));
+            const word = field.tag.word;
+            const inner = place ? concat(row.write ? "ref mut " : "ref ", word) : word;
             out.text(tagPattern(field.tag, inner));
-            out.text(row.write ? " => &mut payload." : " => &payload.");
+            out.text(row.write ? " => &mut " : " => &");
+            out.text(word);
+            out.text(".");
             out.text(field.name);
             out.text(", ");
         }
         out.text(row.exhaustive ? " })" : "_ => unreachable!() })");
     }
+}
+
+function armBinding(tree: Tree, id: Id<Expression>): string {
+    const row = tree.expressionAt(id);
+    if (is<Field>(row)) {
+        return row.name;
+    }
+    if (is<Extract>(row)) {
+        return row.tag.word;
+    }
+    if (is<Payload>(row)) {
+        return row.word;
+    }
+    if (is<Common>(row) && row.fields.count !== 0) {
+        return tree.projections.at(tree.projections.item(row.fields, 0)).name;
+    }
+    throw new Error("Missing Rust projection binding");
 }
 
 function nameable(tree: Tree, row: Common): boolean {

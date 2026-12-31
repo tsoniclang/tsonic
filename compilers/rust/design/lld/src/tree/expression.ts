@@ -3,6 +3,7 @@
  * Store each explicit type argument at its particular invocation.
  * Invoke records whether its declared result is unit before the failure wrapper.
  * A struct initializer carries its marker field name. A qualified call carries owner arguments independently of function arguments.
+ * A variant or a present option can bind its value in an immediate match. Carry its Rust word on the path or payload.
  * Excludes: Source semantics and printing.
  */
 
@@ -411,7 +412,8 @@ export class Payload implements ImplicitlyCopyable {
     readonly owner: Id<Expression>;
     readonly write: boolean;
     readonly boxed: boolean;
-    constructor(owner: Id<Expression>, write: boolean, boxed: boolean) {
+    readonly word: string;
+    constructor(owner: Id<Expression>, write: boolean, boxed: boolean, word: string) {
         design();
     }
 }
@@ -420,7 +422,8 @@ export class VariantPath implements ImplicitlyCopyable {
     readonly path: string;
     readonly optional: boolean;
 
-    constructor(path: string, optional: boolean) {
+    readonly word: string;
+    constructor(path: string, optional: boolean, word: string) {
         design();
     }
 }

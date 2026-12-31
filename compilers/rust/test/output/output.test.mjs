@@ -175,7 +175,7 @@ test("failed construction releases only initialized fields", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /(part(?:_\d+)?) = [^;]+;[\s\S]*divide[\s\S]*name: \1\b/);
+    assert.match(code, /(pair_result_name) = [^;]+;[\s\S]*divide[\s\S]*name: \1\b/);
     assert.doesNotMatch(code, /Space::</);
     checkClient(
         project,
@@ -283,7 +283,7 @@ test("a tagged scalar and text union has named Rust payloads", () => {
     assert.match(code, /String\(Text\)/);
     assert.match(code, /if let [\w:]+::Int32\((\w+)\) = &x \{\s+return \*\1;/);
     assert.doesNotMatch(code, /unreachable!\(\)|let payload =/);
-    assert.match(code, /::Int32\(\*payload\)/);
+    assert.match(code, /::Int32\(\*item\)/);
     checkClient(project, "assert_eq!(library::run(43), 42);");
 });
 
@@ -293,7 +293,7 @@ test("widening a nullable union maps every source payload once", () => {
         export function run(n: int32): boolean { return mixed(n) !== null; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Some\(payload\) => Some\((?:Int32OrString|StringOrInt32)::Int32\(payload\)\)/);
+    assert.match(code, /Some\(item\) => Some\((?:Int32OrString|StringOrInt32)::Int32\(item\)\)/);
     assert.match(code, /None => None/);
 });
 
@@ -400,7 +400,7 @@ type B = { active: boolean, count: int32 };
 export function size(row: A | B): int32 { return row.count; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.equal(code.match(/\(ref payload\) => &payload\.count\b/g)?.length, 2);
+    assert.equal(code.match(/\(ref (\w+)\) => &\1\.count\b/g)?.length, 2);
 });
 
 test("an immediate wait uses the caller frame and propagates the result", () => {
@@ -839,6 +839,6 @@ test("direct records retain the installation order and earlier reads keep a fiel
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /Pair \{\s*second: next\([^)]+\),\s*first: next\([^)]+\)/);
-    assert.match(code, /let (part(?:_\d+)?): i32;[\s\S]*\1 = x;[\s\S]*= \1;/);
+    assert.match(code, /let (left): i32;[\s\S]*\1 = x;[\s\S]*= \1;/);
     checkClient(project, "assert_eq!(library::run(), 21);");
 });

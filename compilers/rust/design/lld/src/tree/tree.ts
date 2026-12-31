@@ -52,7 +52,14 @@ export class Tree {
     publicNames: Rows<PublicName>;
 
     /** [lld] Anonymous static identities and initialization modes for this module. */
+    /** [lld] Index local static items by constant identity and reserve module words independently of the program arena. */
     constants: PairIndex;
+    reserveStatic(this: mut<Tree>, name: string): void {
+        design();
+    }
+    staticName(this: mut<Tree>, stem: string): string {
+        design();
+    }
     getters: Rows<string>;
     storage: Rows<StoredField>;
     fields: Rows<string>;

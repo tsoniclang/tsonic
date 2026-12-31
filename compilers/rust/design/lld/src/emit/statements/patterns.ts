@@ -10,6 +10,7 @@ import type { TypeId } from "@types/rows/type-rows";
  * Use the selected variant word for its binding and the ordinary naming policy for a collision.
  * Require one proof per outcome and distinct exhaustive tags with compatible loans before recording a second pattern.
  * Preserve the evaluation order of a compound decision as a chain. Bind an equivalent stable leaf for a proven read on the outcome requiring all tests, including a pattern already used on the lazy path. Each operand retains its polarity and its original work.
+ * Use shared suggestions for a checked payload and retain alternatives for later scope resolution.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
  */
 import { design } from "../../../design.js";

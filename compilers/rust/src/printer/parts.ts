@@ -246,7 +246,9 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     expression(out, tree, row.value);
     out.text(" { ");
     variantPattern(out, arm, true);
-    out.text(" => payload, _ => unreachable!() }");
+    out.text(" => ");
+    out.text(arm.word);
+    out.text(", _ => unreachable!() }");
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {

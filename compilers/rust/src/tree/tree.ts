@@ -53,7 +53,7 @@ import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
-import { concat } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 import { Error, is, type mut, type owned, type uint32, move } from "@platform/core";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
@@ -99,6 +99,22 @@ export class Tree {
     }
     notes: PairIndex;
     noteLines: Rows<Run<string>>;
+    private statics: TextIndex;
+    reserveStatic(this: mut<Tree>, name: string): void {
+        if (this.statics.intern(name) === null) {
+            throw new Error("Rust module name limit");
+        }
+    }
+    staticName(this: mut<Tree>, stem: string): string {
+        let word = stem;
+        let suffix: uint32 = 2;
+        while (this.statics.lookup(word) !== null) {
+            word = concat(stem, concat("_", decimal(suffix)));
+            suffix += 1;
+        }
+        this.reserveStatic(word);
+        return word;
+    }
     private labels: TextIndex;
     reserveLabel(this: mut<Tree>, name: string): void {
         if (this.labels.intern(name) === null) {
@@ -488,6 +504,7 @@ export class Tree {
         this.storage = new Rows<StoredField>();
         this.fields = new Rows<string>();
         this.parents = new Rows<string>();
+        this.statics = new TextIndex(0xffff_fff0);
         this.labels = new TextIndex(0xffff_fff0);
         this.comments = new Rows<string>();
         this.terms = new Rows<ConditionTerm>();

@@ -1,3 +1,4 @@
+import { concat } from "../platform/format.js";
 import { type Remap, Load, Binary } from "../tree/expression.js";
 import { binding, pattern, openVariant, closeVariant, payloadBinding } from "./names.js";
 import type { Block } from "../tree/block.js";
@@ -131,21 +132,22 @@ export function remap(out: mut<Writer>, tree: Tree, row: Remap, render: Print): 
             out.path(mapping.target.path);
         } else {
             openVariant(out, mapping.target);
+            const word = mapping.source.word;
             const action = mapping.action;
             if (action === "clone" || action === "read") {
-                out.text("(*payload).clone()");
+                out.text(concat("(*", concat(word, ").clone()")));
             } else if (action === "rebox") {
                 out.path("tsonic_runtime::Block::new");
-                out.text("((*payload).clone())");
+                out.text(concat("((*", concat(word, ").clone())")));
             } else if (action === "object" || action === "block") {
-                out.text("&**payload");
+                out.text(concat("&**", word));
             } else if (action === "same" || action === "address") {
-                out.text("payload");
+                out.text(word);
             } else if (action === "scalar") {
-                out.text("*payload");
+                out.text(concat("*", word));
             } else {
                 out.path(action);
-                out.text("::Object(&**payload)");
+                out.text(concat("::Object(&**", concat(word, ")")));
             }
             closeVariant(out, mapping.target);
         }

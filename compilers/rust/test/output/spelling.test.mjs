@@ -287,7 +287,7 @@ export function main(): void {
     const root = project.files.find(file => file.path === "main.rs").text;
     assert.equal(root.match(/#!\[allow\(non_snake_case, non_camel_case_types, non_upper_case_globals\)\]/g)?.length, 1);
     assert.doesNotMatch(body, /allow\((non_snake_case|non_camel_case_types|non_upper_case_globals)\)/);
-    assert.match(body, /let part(?:_\d+)?: i32;\s*let part(?:_\d+)?: i32;/);
+    assert.match(body, /let first: i32;\s*let second: i32;/);
     assert.match(body, /let mut ([a-zA-Z_]\w*): Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
     assert.match(body, /fn read_value\(/);
     assert.equal(body.match(/\bimpl Pair \{/g)?.length, 1);

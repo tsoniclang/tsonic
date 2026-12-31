@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: One Rust module for the selected layout and body identities.
+ * Reserve module constants, unit constructors and functions before naming borrowed anonymous constants.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

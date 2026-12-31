@@ -34,7 +34,7 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
             throw new Error("Missing closed Rust array length");
         }
         for (let i: uint32 = 0; i < length; i += 1) {
-            const part = frame.part(receiver, i);
+            const part = frame.part(page, receiver, i);
             elements.append(frame.tree.read(part));
         }
         return array(frame, page, type, elements);
@@ -44,7 +44,7 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     let initializers = new IdList<Initializer>();
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const part = frame.part(receiver, i);
+            const part = frame.part(page, receiver, i);
             const value = frame.tree.receiverUse(part, true, false);
             const stored = initializer(frame.tree, forms, type, i, value);
             initializers.append(frame.tree.initializers.add(stored));
@@ -82,7 +82,7 @@ export function markReceiver(frame: mut<Frame>, page: Source, receiver: BindingR
     const fields = page.program.fieldsOf(page.body.binding(receiver).type);
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const part = frame.part(receiver, i);
+            const part = frame.part(page, receiver, i);
             frame.tree.markMixed(part);
         }
     }
@@ -129,7 +129,7 @@ export function declareReceiver(frame: mut<Frame>, page: Source, receiver: Bindi
         if (type === null) {
             throw new Error("Missing Rust constructor field type");
         }
-        const slot = frame.part(receiver, i);
+        const slot = frame.part(page, receiver, i);
         const storage = fieldStorage(frame.tree, forms, owner, i, type);
         frame.statement(new Declare(new Parameter(slot, storage)));
     }

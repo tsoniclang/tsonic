@@ -50,7 +50,7 @@ export function gatherArray(frame: mut<Frame>, page: Source, node: Construct<Use
         if (!is<FieldInput<Use>>(part) || part.position !== count - 1 || part.value.save !== null) {
             return;
         }
-        const home = frame.part(node.receiver, part.position);
+        const home = frame.part(page, node.receiver, part.position);
         const element = frame.unhold(home, true);
         if (element === null) {
             return;
@@ -88,10 +88,10 @@ export function installField(
         !(is<ConstructorBody>(form) && form.receiver.position === receiver.position)
     ) {
         // Until the object is complete, a failure ends the saved owner itself. The part is that owner.
-        const part = frame.part(receiver, field.position);
+        const part = frame.part(page, receiver, field.position);
         frame.tree.substitute(part, delivered);
     } else {
-        const fieldName = frame.part(receiver, field.position);
+        const fieldName = frame.part(page, receiver, field.position);
         frame.statement(new Hold(fieldName, delivered));
     }
     proceed(frame, page, field.install);

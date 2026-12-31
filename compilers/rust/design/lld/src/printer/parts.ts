@@ -9,6 +9,7 @@ import type { Branch, CheckedPayload } from "../tree/statement.js";
  * Share the spelling of checked patterns with conditions in expressions.
  * Print both blocks with their respective selected bindings using one scrutinee.
  * Only a propagating call returning unit may replace an adjacent empty success. Preserve non-unit discards and comment boundaries.
+ * Read a mutable projection through the bound name of its own arm.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

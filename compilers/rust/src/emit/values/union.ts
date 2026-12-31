@@ -51,21 +51,25 @@ import { concat } from "../../platform/format.js";
 import { absence, nullable } from "../../layout/union.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import { Forms, valueType } from "../types/typing.js";
-import { ArmSource, armPath, pack, selectArm } from "./arm.js";
+import { ArmSource, armPath, armWord, pack, selectArm } from "./arm.js";
 
 export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
     const program: borrow<Program> = forms.program;
     if (absence(program, arm)) {
-        return new VariantPath("", false);
+        return new VariantPath("", false, "");
     }
     const only = optionalPayload(program, union);
     if (only !== null) {
         if (!only.same(arm)) {
             throw new Error("Excluded Rust optional arm");
         }
-        return new VariantPath("Some", false);
+        return new VariantPath("Some", false, armWord(forms, union, arm));
     }
-    return new VariantPath(armPath(tree, forms, union, arm, loan), nullable(program, union));
+    return new VariantPath(
+        armPath(tree, forms, union, arm, loan),
+        nullable(program, union),
+        armWord(forms, union, arm),
+    );
 }
 
 export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: Id<Expression>): Id<Expression> {
@@ -75,7 +79,11 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
         const kind = forms.program.types.kind(arm);
         const text = kind.same(kindString);
         const name = text ? "Name" : kind.same(kindInt32) ? "Number" : "Absent";
-        const path = new VariantPath(concat("tsonic_runtime::fault::NativeCode::", name), false);
+        const path = new VariantPath(
+            concat("tsonic_runtime::fault::NativeCode::", name),
+            false,
+            armWord(forms, code, arm),
+        );
         const source = tag(tree, forms, code, arm, true);
         arms.append(tree.mappings.add(new Mapping(source, path, text ? "read" : "same")));
     }

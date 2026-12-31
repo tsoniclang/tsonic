@@ -141,7 +141,7 @@ export function growFrom(frame: mut<Frame>, value: ExpressionId): void {
     const loan = frame.tree.expressionAt(value);
     const row = is<Address>(loan) ? frame.tree.expressionAt(loan.place) : loan;
     if (is<Payload>(row)) {
-        const place = frame.expression(new Payload(row.owner, true, row.boxed));
+        const place = frame.expression(new Payload(row.owner, true, row.boxed, row.word));
         frame.growing = new Growing(growing.store, place);
     } else if (is<Extract>(row)) {
         const place = frame.expression(new Extract(row.value, row.tag, true, false, row.boxed));
