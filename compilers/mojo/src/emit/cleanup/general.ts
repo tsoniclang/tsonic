@@ -7,6 +7,7 @@ import {
     type Work,
     type InstallValue,
     type Step,
+    EndValue,
     Guarded,
     Install,
     StepRef,
@@ -118,7 +119,9 @@ function writeAction(
         remaining = null;
     } else {
         const empty = writeEnd(reading, frame, work, step.site, installation);
-        if (installation !== null && empty) {
+        // The end of the old value says whether Mojo sees that the place is empty.
+        const old = is<EndValue>(work) && work.hook === null;
+        if (installation !== null && (empty || old)) {
             remaining = new Installation(installation.place, installation.value, installation.pointer, empty);
         }
     }

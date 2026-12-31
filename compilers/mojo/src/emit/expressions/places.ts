@@ -27,23 +27,25 @@ import {
     Call,
     Projection,
     Field,
+    Compare,
     Literal,
     ThroughLoan,
 } from "@core/bodies/expressions";
 import type { Invocation, Storage } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
-import { kindUnion, kindArray, kindList } from "@types/domains/domains";
+import { kindAbsence, kindUnion, kindArray, kindList } from "@types/domains/domains";
 import { copiedArm, lentValue } from "../values/arm.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { scalar, dispatched } from "../../layout/union.js";
+import { scalar, dispatched, onlyArm } from "../../layout/union.js";
 import { Reference, Subscript } from "../../tree/expression.js";
 import { constantOperand } from "../values/constant.js";
-import { movedOut, onward, still } from "../slots/moved.js";
+import { followed, movedOut, onward, still } from "../slots/moved.js";
 import {
+    binary,
     reference,
     integer,
     load,
@@ -56,6 +58,11 @@ import {
     take,
 } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
+import { AbsentConstant } from "@core/storage/constant";
+import { relationEqual } from "@types/domains/operators";
+import { absent } from "../../tree/literal.js";
+import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
+import { relation } from "../values/number.js";
 import { storageType } from "../frame/bindings.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -581,4 +588,37 @@ export function partName(
     }
     const name = frame.buildPart(receiver, position, value);
     return take(frame.link.tree, name);
+}
+
+// `x is not None and x.value()[] == "one"`: the loan of a value that can be absent, against a value.
+export function presentCompare(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Compare<Use>,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId | null {
+    const type = deliveredType(reading, node.left);
+    const arm = onlyArm(reading.program, type);
+    const operand = reading.body.expression(node.right.expression);
+    const literal: borrow<ExpressionKind<Use, Invocation, Suspension>> = operand.kind;
+    // A literal is written as its value also where its checked type has `null` as an arm.
+    const fixed = is<Literal>(literal) && !is<AbsentConstant>(reading.program.value(literal.constant));
+    if (
+        arm === null ||
+        (!fixed && onlyArm(reading.program, operand.type) !== null) ||
+        reading.program.types.kind(operand.type).same(kindAbsence) ||
+        !deliveredRead(reading, node.left) ||
+        loanForm(reading.program, arm, false).whole
+    ) {
+        return null;
+    }
+    const equal = node.relation.same(relationEqual);
+    const once = followed(frame.link.tree, left) ? left : frame.temporary(left, false);
+    const none = frame.link.tree.addExpression(absent);
+    const there = binary(frame.link.tree, equal ? operatorIsNot : operatorIs, once, none);
+    const pointer = method0(frame.link.tree, once, "value");
+    const place = load(frame.link.tree, pointer, false);
+    const same = binary(frame.link.tree, relation(node.relation), place, right);
+    return binary(frame.link.tree, equal ? operatorAnd : operatorOr, there, same);
 }

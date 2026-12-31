@@ -1,6 +1,7 @@
 import { is, type uint32 } from "@platform/core";
 import type { Block } from "../../tree/block.js";
 import {
+    Assign,
     Stop,
     If,
     type Jump,
@@ -12,6 +13,9 @@ import {
     type Statement,
     While,
 } from "../../tree/statement.js";
+import { Reference } from "../../tree/expression.js";
+import type { Binding } from "../../tree/binding.js";
+import type { Id } from "@base/identity/id";
 import type { Link } from "./link.js";
 
 // Whether Mojo can come to the place behind this block.
@@ -46,6 +50,36 @@ export function passed(link: Link, row: Statement): boolean {
         return passes(link, row.otherwise);
     }
     return !is<Stop>(row);
+}
+
+// Whether every `break` out of the loop around this block gives the signal a value first.
+export function signals(link: Link, block: Block, signal: Id<Binding>): boolean {
+    for (let i: uint32 = 0; i < block.count; i += 1) {
+        const row = link.tree.statement(block, i);
+        if (is<Jump>(row) && row.same(jumpBreak)) {
+            const before = i === 0 ? null : link.tree.statement(block, i - 1);
+            if (before === null || !is<Assign>(before)) {
+                return false;
+            }
+            const target = link.tree.expressions.at(before.target);
+            if (!is<Reference>(target) || !target.binding.same(signal)) {
+                return false;
+            }
+        }
+        if (is<If>(row) && (!signals(link, row.yes, signal) || (row.no !== null && !signals(link, row.no, signal)))) {
+            return false;
+        }
+        if (is<Protect>(row)) {
+            const handler = row.handler;
+            if (!signals(link, row.body, signal) || (handler !== null && !signals(link, handler.body, signal))) {
+                return false;
+            }
+        }
+        if (is<Match>(row)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // Whether a `break` of this block leaves the loop around it.

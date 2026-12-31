@@ -90,7 +90,7 @@ import { typedInput } from "../values/union.js";
 import { Binding } from "../../tree/binding.js";
 import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
-import { Read } from "@core/bodies/expressions";
+import { Literal, Read } from "@core/bodies/expressions";
 import { writeKeys, writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut, move } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
@@ -263,7 +263,9 @@ function answers(reading: Reading): boolean {
 function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
     const value = writeUse(reading, frame, node.value);
     const saved = node.value.save;
-    if (value !== null && (saved === null || rowAt(frame.storage, saved.position).type === null)) {
+    // A literal has no effect, so it is no statement.
+    const literal = is<Literal>(reading.body.expression(node.value.expression).kind);
+    if (value !== null && !literal && (saved === null || rowAt(frame.storage, saved.position).type === null)) {
         frame.statement(new Discard(value, false));
     }
     complete(reading, frame, node.value.handoff);
@@ -404,8 +406,7 @@ function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at
         decision = key.decision;
         hit = required(reading, frame, key);
     } else if (count !== 0) {
-        hit = frame.temporary(hit, false);
-        writeKeys(reading, frame, arm.keys, 0, hit);
+        hit = writeKeys(reading, frame, arm.keys, 0, null);
     }
     decide(reading, frame, decision);
     const guard: borrow<Use | null> = arm.guard;

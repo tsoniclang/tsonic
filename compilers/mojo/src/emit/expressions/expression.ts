@@ -1,5 +1,6 @@
 import { samePoint, type Point, BindingRef, type ExpressionRef } from "@core/bodies/structure";
 import {
+    presentCompare,
     takeOwner,
     deliveredType,
     loanBacking,
@@ -17,9 +18,9 @@ import {
 } from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
-import { kindAbsence, kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
+import { kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
 import { tagged, absence, onlyArm, scalar } from "../../layout/union.js";
-import { operatorAnd, operatorIs, operatorNotEqual, operatorIsNot, operatorOr } from "../../tree/operator.js";
+import { operatorIs, operatorNotEqual, operatorIsNot } from "../../tree/operator.js";
 import {
     integer,
     take,
@@ -509,36 +510,6 @@ function inspected(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId 
         throw new Error("Missing operand");
     }
     return value;
-}
-
-// `x is not None and x.value()[] == "one"`: the loan of a value that can be absent, against a value.
-function presentCompare(
-    reading: Reading,
-    frame: mut<Frame>,
-    node: Compare<Use>,
-    left: ExpressionId,
-    right: ExpressionId,
-): ExpressionId | null {
-    const type = deliveredType(reading, node.left);
-    const arm = onlyArm(reading.program, type);
-    const other = reading.body.expression(node.right.expression).type;
-    if (
-        arm === null ||
-        onlyArm(reading.program, other) !== null ||
-        reading.program.types.kind(other).same(kindAbsence) ||
-        !deliveredRead(reading, node.left) ||
-        loanForm(reading.program, arm, false).whole
-    ) {
-        return null;
-    }
-    const equal = node.relation.same(relationEqual);
-    const once = followed(frame.link.tree, left) ? left : frame.temporary(left, false);
-    const none = frame.link.tree.addExpression(absent);
-    const there = binary(frame.link.tree, equal ? operatorIsNot : operatorIs, once, none);
-    const pointer = method0(frame.link.tree, once, "value");
-    const place = load(frame.link.tree, pointer, false);
-    const same = binary(frame.link.tree, relation(node.relation), place, right);
-    return binary(frame.link.tree, equal ? operatorAnd : operatorOr, there, same);
 }
 
 function writeCompare(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
@@ -1040,21 +1011,30 @@ function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, 
     return frame.end();
 }
 
-export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, at: uint32, found: ExpressionId): void {
-    if (at >= rowCount(keys)) {
-        return;
+export function writeKeys(
+    reading: Reading,
+    frame: mut<Frame>,
+    keys: List<Use>,
+    at: uint32,
+    found: ExpressionId | null,
+): ExpressionId {
+    if (at >= rowCount(keys) || !reading.body.expression(rowAt(keys, at).expression).reachable) {
+        return found ?? truth(frame.link.tree, false);
     }
     const key = rowAt(keys, at);
-    if (!reading.body.expression(key.expression).reachable) {
-        return;
-    }
     const hit = required(reading, frame, key);
-    frame.statement(new Assign(found, hit));
+    let name = hit;
+    if (found === null) {
+        name = frame.temporary(hit, false);
+    } else {
+        frame.statement(new Assign(found, hit));
+        name = found;
+    }
     decide(reading, frame, key.decision);
     if (at + 1 < rowCount(keys)) {
-        const miss = negated(frame.link.tree, found);
+        const miss = negated(frame.link.tree, name);
         frame.begin();
-        writeKeys(reading, frame, keys, at + 1, found);
+        writeKeys(reading, frame, keys, at + 1, name);
         const rest = frame.end();
         if (rest.count !== 0) {
             frame.statement(new If(miss, rest, null));
@@ -1063,4 +1043,5 @@ export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, 
     if (key.decision !== null) {
         complete(reading, frame, key.decision);
     }
+    return name;
 }

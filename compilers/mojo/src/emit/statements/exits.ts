@@ -71,6 +71,7 @@ import {
     type Statement,
     Stop,
     Variable,
+    While,
     jumpBreak,
     jumpContinue,
 } from "../../tree/statement.js";
@@ -100,6 +101,8 @@ import { entryBlock, enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import type { Link } from "../frame/link.js";
 import type { Type } from "../../tree/type.js";
+import { intrinsicInt } from "../../tree/intrinsic.js";
+import { signals } from "../frame/ends.js";
 
 export function depart(
     reading: Reading,
@@ -755,8 +758,15 @@ export function finishLoop(frame: mut<Frame>): void {
     const body = frame.end();
     const boundary = popRow(frame.loops);
     if (rowCount(boundary.crossings) !== 0) {
-        const zero = integer(frame.link.tree, 0);
-        frame.statement(new Inferred(boundary.signal, zero, false));
+        // Mojo reports a first value that nothing reads.
+        const last = body.count === 0 ? null : frame.link.tree.statement(body, body.count - 1);
+        if (last !== null && is<While>(last) && last.test === null && signals(frame.link, last.body, boundary.signal)) {
+            const type = frame.link.plain(intrinsicInt);
+            frame.statement(new Variable(boundary.signal, type, null));
+        } else {
+            const zero = integer(frame.link.tree, 0);
+            frame.statement(new Inferred(boundary.signal, zero, false));
+        }
     }
     frame.include(body);
     for (let i: uint32 = 0; i < rowCount(boundary.crossings); i += 1) {
