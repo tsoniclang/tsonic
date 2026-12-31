@@ -122,7 +122,11 @@ export class Names {
         const space = (this.space + "." + folder).split("@").join("");
         let name = memberName(raw, this.style);
         if (this.duplicates.contains(space + name)) {
-            name = (at === null ? "Data" : identifierKey(fileName(at.source, this.style))) + name;
+            const closed = memberName(this.shared.type(id), this.style);
+            name =
+                closed !== name && !closed.isEmpty()
+                    ? closed
+                    : (at === null ? "Data" : identifierKey(fileName(at.source, this.style))) + name;
         }
         let type = new PublicType(name, space + name, kind, code, this.shared.collided(id));
         if (at !== null) {

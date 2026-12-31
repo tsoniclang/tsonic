@@ -32,14 +32,14 @@ using Api = ${exports[0].type};
 class Probe {
     static string? Message(MemberInfo member) => member.GetCustomAttribute<ObsoleteAttribute>()?.Message;
     public static void Main() {
-        var old = typeof(Api).GetMethod("old")!;
-        var fresh = typeof(Api).GetMethod("fresh")!;
-        var ticket = typeof(Api).GetMethod("create")!.ReturnType;
+        var old = typeof(Api).GetMethod("Old")!;
+        var fresh = typeof(Api).GetMethod("Fresh")!;
+        var ticket = typeof(Api).GetMethod("Create")!.ReturnType;
         if (Message(old) != "method" || Message(old.ReturnType) != "data"
-            || Message(old.ReturnType.GetProperty("n")!) != "field" || Message(ticket) != "handle")
+            || Message(old.ReturnType.GetProperty("N")!) != "field" || Message(ticket) != "handle")
             throw new Exception("missing public metadata");
         if (Message(fresh) != null || Message(fresh.ReturnType) != null
-            || Message(fresh.ReturnType.GetProperty("n")!) != null) throw new Exception("leaked metadata");
+            || Message(fresh.ReturnType.GetProperty("N")!) != null) throw new Exception("leaked metadata");
     }
 }`,
     );
@@ -266,16 +266,16 @@ class Probe {
         using var owner = new ${exports[1].executor}();
         owner.enter(caller => {
             var pending = Check(caller);
-            Api.drain(caller);
+            Api.Drain(caller);
             pending.GetAwaiter().GetResult();
         });
     }
     static async System.Threading.Tasks.Task Check(${exports[1].executor} caller) {
-        using var first = Api.create(2);
-        using var second = Api.create(3);
-        if (await Api.see(caller, "ok", first, second) != 5) throw new Exception("read");
+        using var first = Api.Create(2);
+        using var second = Api.Create(3);
+        if (await Api.See(caller, "ok", first, second) != 5) throw new Exception("read");
         second.Dispose();
-        try { await Api.see(caller, "rejected", first, second); throw new Exception("stale"); }
+        try { await Api.See(caller, "rejected", first, second); throw new Exception("stale"); }
         catch (ObjectDisposedException) {}
         first.Dispose();
     }
@@ -314,10 +314,10 @@ export function pack(s: owned<string>): Projection0 { return new Projection0(new
 using Api = ${exports[0].type};
 class Probe {
     static void Main() {
-        Text text = Api.wrap("one");
-        Projection0 outer = Api.pack("two");
-        CompilerServices inner = outer.value;
-        if (Api.unwrap(text) != "one" || inner.text.value != "two") throw new System.Exception();
+        Text text = Api.Wrap("one");
+        Projection0 outer = Api.Pack("two");
+        CompilerServices inner = outer.Value;
+        if (Api.Unwrap(text) != "one" || inner.Text.Value != "two") throw new System.Exception();
     }
 }`,
     );
@@ -352,10 +352,10 @@ export function begin(): Dispose { return new Dispose(); }`,
         `using Api = ${exports[0].type};
 class Probe {
     static void Main() {
-        using var a = Api.create(5);
-        using var b = Api.open();
-        using var c = Api.begin();
-        if (Api.read(a) != 5) throw new System.Exception();
+        using var a = Api.Create(5);
+        using var b = Api.Open();
+        using var c = Api.Begin();
+        if (Api.Read(a) != 5) throw new System.Exception();
     }
 }`,
     );

@@ -2,10 +2,18 @@ export class Imports {
     usingNames: Set<string>;
     usingClasses: Set<string>;
     bindings: Map<string, string>;
+    products: Map<string, string>;
+    aliases: Map<string, string>;
+    visible: Set<string>;
+    roots: Set<string>;
     constructor() {
         this.usingNames = new Set<string>();
         this.usingClasses = new Set<string>();
         this.bindings = new Map<string, string>();
+        this.products = new Map<string, string>();
+        this.aliases = new Map<string, string>();
+        this.visible = new Set<string>();
+        this.roots = new Set<string>();
     }
 
     bind(this: mut<Imports>, name: string, owner: string): void {
@@ -23,21 +31,56 @@ export class Imports {
         return lines.len() === 0 ? "" : lines.join("\n") + "\n";
     }
 
+    spelling(type: string): string {
+        if (this.aliases.len() === 0) {
+            return type;
+        }
+        const direct = this.aliases.get(type);
+        if (direct !== null) {
+            return direct;
+        }
+        if (!type.contains("<") && !type.contains(" ") && !type.contains("?") && !type.contains("[")) {
+            return type;
+        }
+        let name = "";
+        let result = "";
+        for (const character of type) {
+            const c = character.code;
+            const unit = fromCode(c) ?? "";
+            if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
+                result += (this.aliases.get(name) ?? name) + unit;
+                name = "";
+            } else {
+                name += unit;
+            }
+        }
+        return result + (this.aliases.get(name) ?? name);
+    }
+
+    private path(name: string): string {
+        const pieces = name.split(".");
+        return this.roots.contains(pieces[0]) ? "global::" + name : name;
+    }
+
     header(space: string, runtime: boolean): string {
         let lines: string[] = [];
         for (const name of this.usingNames) {
             if (name !== space) {
-                insertUsing(lines, "using global::" + name + ";");
+                insertUsing(lines, "using " + this.path(name) + ";");
             }
         }
         if (space !== "Tsonic.Generated" && !this.usingNames.contains("Tsonic.Generated")) {
-            insertUsing(lines, "using global::Tsonic.Generated;");
+            insertUsing(lines, "using " + this.path("Tsonic.Generated") + ";");
         }
         if (runtime) {
-            insertUsing(lines, "using global::Tsonic.Runtime;");
+            insertUsing(lines, "using " + this.path("Tsonic.Runtime") + ";");
         }
         for (const name of this.usingClasses) {
-            insertUsing(lines, "using static global::" + name + ";");
+            insertUsing(lines, "using static " + this.path(name) + ";");
+        }
+        for (const alias of this.aliases) {
+            const target = this.products[alias.key] + "." + alias.key;
+            insertUsing(lines, "using " + alias.value + " = " + this.path(target) + ";");
         }
         if (lines.len() !== 0) {
             lines.push("");

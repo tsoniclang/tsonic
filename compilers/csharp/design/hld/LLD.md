@@ -451,3 +451,28 @@ Rules 6, 14 and 15 keep the author's declarations independent of runtime
 versions. No runtime type list participates in layout or file allocation.
 Resolve a conflicting runtime type at its use, qualifying that reference
 inside a scope that can see the authored declaration.
+
+For rules 12–15 and 25 the module's imports record type demands by
+the selected product key. Project emission queries Program.importName
+for each distinct imported product and reserves the local declarations
+first. Prefer the explicit rename. Use the closest source component for a
+type hidden by a child namespace. Keep one alias per imported product.
+An alias is local to type uses, including fields and calls to constructors.
+Never change the layout key, provider symbol or exported type.
+Place using directives inside the namespace. Qualify the root only if a
+nearer declaration can capture it.
+
+For rules 4–6, 10, 11 and 18 a closed public type first uses its
+selected public name. In a collision prefer the shared closed argument
+words. Only use the declaring file for names still equal in the same
+namespace. A public field keeps its authored spelling after applying
+the style unless its enclosing product has that name. Reserve all
+other field names before adding Value. Diagnose a styled collision
+between two authored fields before considering synthetic suffixes.
+
+For rules 44–47 use the selected binding's lendInitial only for the
+local at its declaration. Prefer the existing in variable and ref readonly
+declaration when the source is an addressable CLR place. Keep the implicit
+copy for a property, conversion, temporary save, backed home or expression
+without a durable address. Preserve each selected initializer event, save,
+formal input, transfer and end. A final read is insufficient.

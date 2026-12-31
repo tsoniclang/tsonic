@@ -3,7 +3,7 @@ import type { Notes } from "../tree/item.js";
 import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes } from "./attribute.js";
-import { typeName } from "./types.js";
+import { typeName, type Symbols } from "./types.js";
 import type { Placement, Struct } from "../tree/item.js";
 
 export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
@@ -26,7 +26,7 @@ export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: st
     return lines.len() === 0 ? "" : lines.join("\n") + "\n";
 }
 
-export function printType(item: Struct, members: string[] | null): string {
+export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     let lines: string[] = [];
     leading(lines, item.notes, "", true);
     const placement: borrow<Placement | null> = item.placement;
@@ -50,11 +50,11 @@ export function printType(item: Struct, members: string[] | null): string {
     );
     lines.push("{");
     if (placement !== null) {
-        packedFields(lines, item, placement);
+        packedFields(lines, item, placement, symbols);
     } else if (item.tags.len() !== 0) {
-        variant(lines, item);
+        variant(lines, item, symbols);
     } else if (item.type.separate) {
-        backing(lines, item);
+        backing(lines, item, symbols);
     } else {
         for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
             const after = fieldComment(lines, item, i);
@@ -64,9 +64,11 @@ export function printType(item: Struct, members: string[] | null): string {
                     `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};${after}`,
                 );
             } else if (item.properties.contains(i)) {
-                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }${after}`);
+                lines.push(
+                    `${prefix}internal ${symbols.spelling(typeName(item.fields[i]))} ${item.names[i]} { get; set; }${after}`,
+                );
             } else {
-                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};${after}`);
+                lines.push(`${prefix}internal ${symbols.spelling(typeName(item.fields[i]))} ${item.names[i]};${after}`);
             }
         }
     }
@@ -103,14 +105,14 @@ function fieldComment(lines: mut<string[]>, item: Struct, index: uint32): string
     return trailing(notes, "    ");
 }
 
-function packedFields(lines: mut<string[]>, item: Struct, placement: Placement): void {
+function packedFields(lines: mut<string[]>, item: Struct, placement: Placement, symbols: Symbols): void {
     const offset = "global::System.Runtime.InteropServices.FieldOffset";
     for (let physical: uint32 = 0; physical < placement.order.len(); physical += 1) {
         const i = placement.order[physical];
         const after = fieldComment(lines, item, i);
         lines.push(`    [${offset}(${placement.offsets[physical]})]`);
         lines.push(
-            `    ${attributes(item.attributes, i)}internal ${typeName(item.fields[i])} ${item.names[i]};${after}`,
+            `    ${attributes(item.attributes, i)}internal ${symbols.spelling(typeName(item.fields[i]))} ${item.names[i]};${after}`,
         );
     }
     if (!placement.anchor.isEmpty()) {
@@ -121,14 +123,14 @@ function packedFields(lines: mut<string[]>, item: Struct, placement: Placement):
 
 // Only the active arm occupies an indirect payload. Project its field
 // by reference so loans and in-place changes keep the same place.
-function variant(lines: mut<string[]>, item: Struct): void {
+function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     lines.push("    internal uint Tag;");
     lines.push("    internal Payload Data;");
     lines.push(item.type.separate ? "    internal abstract class Payload" : "    internal struct Payload");
     lines.push("    {");
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const tag = item.tags[i];
-        const field = typeName(item.fields[i]);
+        const field = symbols.spelling(typeName(item.fields[i]));
         if (item.type.separate) {
             lines.push(`        internal sealed class Case${tag} : Payload { internal ${field} Item; }`);
             lines.push(`        internal ref ${field} ${item.names[i]} => ref ((Case${tag})this).Item;`);
@@ -143,7 +145,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
     if (item.unionPattern) {
         let types: string[] = [];
         for (const field of item.fields) {
-            types.push(typeName(field));
+            types.push(symbols.spelling(typeName(field)));
         }
         unionMembers(lines, item.type.keyword, item.tags, item.names, types);
     }
@@ -151,7 +153,7 @@ function variant(lines: mut<string[]>, item: Struct): void {
     if (item.fields.len() === 1) {
         const name = item.type.keyword;
         const armIndex = item.tags[0];
-        const field = typeName(item.fields[0]);
+        const field = symbols.spelling(typeName(item.fields[0]));
         lines.push(
             "    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]",
         );
@@ -180,11 +182,11 @@ function variantStorage(lines: mut<string[]>, item: Struct): void {
     lines.push("    }");
 }
 
-function backing(lines: mut<string[]>, item: Struct): void {
+function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     lines.push("    private sealed class Storage");
     lines.push("    {");
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-        const type = typeName(item.fields[i]);
+        const type = symbols.spelling(typeName(item.fields[i]));
         const prefix = attributes(item.attributes, i);
         lines.push(`        ${prefix}internal ${type} ${item.names[i]};`);
     }
@@ -192,7 +194,7 @@ function backing(lines: mut<string[]>, item: Struct): void {
     lines.push("    private Storage data;");
     lines.push(`    public ${item.type.keyword}() { data = new Storage(); }`);
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-        const type = typeName(item.fields[i]);
+        const type = symbols.spelling(typeName(item.fields[i]));
         const after = fieldComment(lines, item, i);
         lines.push(`    internal readonly ref ${type} ${item.names[i]} => ref data.${item.names[i]};${after}`);
     }

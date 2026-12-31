@@ -196,7 +196,7 @@ export function box(x:Box):int32 { return x.n; }`,
             { instance: "project", module: "main.ts", name: "Mass" },
         ]);
         const record = types.find(t => t.parts.includes("Width: int"));
-        assert.match(record.name, /^Record_[0-9a-f]{8}$/);
+        assert.match(record.name, /^Record[0-9A-Fa-f]{8}$/);
         if (more) {
             assert.equal(record.name, prior);
         }
@@ -375,17 +375,19 @@ export function read(v:Point):int32 { return v.x; }`,
         const owners = manifest.exports.filter(row => row.name === "read").map(row => row.type);
         assert.equal(new Set(owners).size, 2);
         assert.ok(owners.every(name => !name.includes("__")));
-        for (const prefix of ["Cell", "Point"]) {
-            const rows = manifest.types.filter(t => t.name.startsWith(prefix));
-            assert.equal(new Set(rows.map(row => row.name)).size, 2);
-            assert.ok(rows.every(row => row.name !== prefix));
-        }
+        const cells = manifest.types.filter(t => t.name.startsWith("Cell"));
+        assert.equal(new Set(cells.map(row => row.name)).size, 2);
+        assert.ok(cells.every(row => row.name !== "Cell"));
+        const points = manifest.types.filter(t => t.name === "Point");
+        assert.equal(new Set(points.map(row => row.type)).size, 2);
+        assert.ok(points.some(row => row.type.endsWith(".Right.Point")));
+        assert.ok(points.some(row => row.type.endsWith(".Left.Point")));
         assert.ok(manifest.types.some(t => t.name === "Row"));
         const score = manifest.exports.find(row => row.name === "score").type;
         return `class Probe {
     static void Main() {
-        if (${score}.score(new(){value=2},new(){value=1},new(){score=7})!=9) throw new Exception();
-        if (${owners[0]}.read(new(){x=3})!=3 || ${owners[1]}.read(new(){x=4})!=4) throw new Exception();
+        if (${score}.Score(new(){Value=2},new(){Value=1},new(){Score=7})!=9) throw new Exception();
+        if (${owners[0]}.Read(new(){X=3})!=3 || ${owners[1]}.Read(new(){X=4})!=4) throw new Exception();
     }
 }`;
     });
@@ -808,7 +810,7 @@ export function update(Text: mut<int32>, a0: int32): void { Text += a0; }`,
         cwd,
         `class Probe {
     static void Main() {
-        var value = Api.Show(@params:3, _x:5, m0:2, result:"sum",
+        var value = Api.Show(@params:3, x:5, m0:2, result:"sum",
             encodedX:4);
         if (value != "sum-14") throw new Exception(value);
         int n = 9;

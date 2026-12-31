@@ -33,6 +33,7 @@ export class Names {
         design();
     }
 
+    /** [lld] Resolve repeated closed applications by the selected type argument words before the file. Keep equal names in distinct directories. */
     describe(program: Program, id: TypeId, handle: boolean): PublicType {
         design();
     }

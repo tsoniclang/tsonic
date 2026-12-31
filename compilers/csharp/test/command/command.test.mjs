@@ -535,13 +535,13 @@ class Probe {
         using var owner = new ${exports[1].executor}();
         owner.enter(caller => {
             var pending = Check(caller);
-            ${owner}.drain(caller);
+            ${owner}.Drain(caller);
             pending.GetAwaiter().GetResult();
         });
     }
     static async System.Threading.Tasks.Task Check(${exports[1].executor} caller) {
-        if (${owner}.lookup(null) != null || ${owner}.lookup("a") != "a") throw new Exception();
-        if (await ${owner}.later(caller, "😀") != "😀" || ${owner}.items()[1] != 2) throw new Exception();
+        if (${owner}.Lookup(null) != null || ${owner}.Lookup("a") != "a") throw new Exception();
+        if (await ${owner}.Later(caller, "😀") != "😀" || ${owner}.Items()[1] != 2) throw new Exception();
     }
 }
 `,
@@ -664,13 +664,13 @@ class Probe {
     static void Main() {
         int n = 0;
         string s = "start";
-        try { using var invalid = ${owner}.@checked(3); throw new Exception("accepted invalid index"); }
+        try { using var invalid = ${owner}.Checked(3); throw new Exception("accepted invalid index"); }
         catch (Exception e) when (e.Message == "The index is out of range") {}
-        try { ${owner}.change(ref n, ref s, null!); throw new Exception("accepted a null index"); }
+        try { ${owner}.Change(ref n, ref s, null!); throw new Exception("accepted a null index"); }
         catch (ArgumentNullException) {}
         if (n != 0 || s != "start") throw new Exception();
-        using var valid = ${owner}.@checked(2);
-        try { ${owner}.change(ref n, ref s, valid); throw new Exception(); }
+        using var valid = ${owner}.Checked(2);
+        try { ${owner}.Change(ref n, ref s, valid); throw new Exception(); }
         catch (Exception e) when (e.Message == "failed") {}
         if (n != 9 || s != "changed") throw new Exception();
     }
@@ -779,7 +779,7 @@ test("source modules keep stable paths and call order without line directives", 
     assert.match(main[1], /internal static class main\b/);
     assert.match(worker[1], /internal static class worker\b/);
     assert.match(main[1], /static void mainFunc\(\)/);
-    assert.match(main[1], /using static global::Tsonic\.Generated\.worker;/);
+    assert.match(main[1], /using static Tsonic\.Generated\.worker;/);
     assert.match(main[1], /\sfirst\(\);/);
     for (const [, code] of before) {
         assert.doesNotMatch(code, /^\s*#line\b/m);
@@ -818,13 +818,13 @@ export function required(): int32 { return two(); }`,
     writeFileSync(join(src, "model/result.ts"), "export type Result = { amount: int32; };");
     writeFileSync(
         join(src, "left/work.ts"),
-        `import { Result } from "../model/result";
-export function total(count: int32): Result {
+        `import { Result as workerResult } from "../model/result";
+export function total(count: int32): workerResult {
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 1) {
         sum += i;
     }
-    const answer: Result = { amount: sum };
+    const answer: workerResult = { amount: sum };
     return answer;
 }`,
     );
@@ -866,15 +866,16 @@ export function main(): void {
     assert.match(read("File"), /static class File\b/);
     assert.match(read("Required"), /static class Required\b/);
     assert.match(read("Record"), /static class Record\b/);
-    assert.match(read("Reader"), /using static global::Tsonic\.Generated\.Required;/);
-    assert.match(read("Main"), /using static global::Tsonic\.Generated\.File;/);
+    assert.match(read("Reader"), /using static Tsonic\.Generated\.Required;/);
+    assert.match(read("Main"), /using static Tsonic\.Generated\.File;/);
     assert.match(read("Main"), /\sOne\(/);
     assert.match(read("Record"), /int RecordFunc\(/);
     const left = read("Left/Work");
     const right = read("Right/Work");
     assert.match(read("Model/Result"), /struct Result\b[\s\S]*\bint _amount\b/);
     assert.doesNotMatch(left, /struct Result\b|\bcount_2\b/);
-    assert.match(left, /\bTotal\(int count\)/);
+    assert.match(left, /using WorkerResult = Model\.Result;/);
+    assert.match(left, /\bWorkerResult Total\(int count\)/);
     assert.match(left, /for \(int i = 0; i < count; i\+\+\)/);
     assert.match(left, /sum \+= i;/);
     assert.match(right, /\bExtra\(int executor\)/);
@@ -884,8 +885,8 @@ export function main(): void {
     assert.match(right, /baseValue - \(factor - by\)/);
     assert.match(left, /namespace Left;[\s\S]*static class Work\b/);
     assert.match(right, /namespace Right;[\s\S]*static class Work\b/);
-    assert.match(read("Main"), /using static global::Left\.Work;/);
-    assert.match(read("Main"), /using static global::Right\.Work;/);
+    assert.match(read("Main"), /using static Left\.Work;/);
+    assert.match(read("Main"), /using static Right\.Work;/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 

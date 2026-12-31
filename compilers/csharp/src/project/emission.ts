@@ -186,6 +186,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     );
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
+    planImports(program, symbols, types, selected.facts.names, options.styleNames);
     symbols.sourceRoot = symbols.locations ? options.sourceRoot : "";
     if (layout.rawAddress) {
         const rows = prepareStorage(layout, tree, types);
@@ -264,7 +265,7 @@ function writeTypes(
     for (const item of types) {
         if (!symbols.modules.homes.containsKey(item.id)) {
             const members: borrow<string[] | null> = symbols.bodies.get(item.type.keyword);
-            layouts.push(printType(item, members));
+            layouts.push(printType(item, members, symbols));
         }
     }
     if (layouts.len() !== 0) {
@@ -531,4 +532,87 @@ function sourcePath(path: string, style: boolean): string {
         }
     }
     return segments.join("/");
+}
+
+function declareIn(scopes: mut<Map<string, Set<string>>>, space: string, name: string): void {
+    if (!scopes.containsKey(space)) {
+        scopes.set(space, new Set<string>());
+    }
+    scopes[space].insert(name);
+}
+
+function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], names: TypeNames, style: boolean): void {
+    let indices = new Map<string, uint32>();
+    let scopes = new Map<string, Set<string>>();
+    for (const item of types) {
+        indices.set(item.type.keyword, item.id);
+    }
+    for (const product of symbols.modules.products) {
+        declareIn(scopes, product.value, product.key);
+    }
+    for (const file of symbols.modules.owners) {
+        const space = symbols.modules.spaces[file.key];
+        declareIn(scopes, space, file.value);
+        let parent = "";
+        for (const word of space.split(".")) {
+            declareIn(scopes, parent, word);
+            parent = parent.isEmpty() ? word : parent + "." + word;
+        }
+    }
+    for (const file of symbols.modules.files) {
+        const id = file.key;
+        const space = symbols.modules.spaces[id];
+        let parent = "";
+        for (const word of space.split(".")) {
+            parent = parent.isEmpty() ? word : parent + "." + word;
+            for (const name of scopes[parent]) {
+                symbols.imports[id].roots.insert(name);
+                symbols.imports[id].visible.insert(identifierKey(name));
+            }
+        }
+        let taken = new Set<string>();
+        for (const name of symbols.imports[id].visible) {
+            taken.insert(name);
+        }
+        let productKeys: string[] = [];
+        for (const binding of symbols.imports[id].bindings) {
+            taken.insert(identifierKey(binding.key));
+        }
+        for (const item of symbols.imports[id].products) {
+            taken.insert(identifierKey(item.key));
+            productKeys.push(item.key);
+        }
+        for (const name of taken) {
+            symbols.imports[id].visible.insert(name);
+        }
+        for (const key of productKeys) {
+            const target = symbols.imports[id].products[key];
+            if (target === space) {
+                continue;
+            }
+            const product = new Id<TypeRow>(indices[key]);
+            const authored = program.importName(new Id<ModuleKey>(id), product);
+            let alias = key;
+            if (authored !== null && authored !== names.plainType(product)) {
+                alias = className(title(authored, style));
+            }
+            if (alias === key && !scopes[space].contains(key)) {
+                continue;
+            }
+            const pieces = target.split(".");
+            let at = pieces.len();
+            while (taken.contains(identifierKey(alias)) && at !== 0) {
+                at -= 1;
+                const word = identifierKey(pieces[at]);
+                if (word !== identifierKey(alias)) {
+                    alias = className(word + identifierKey(alias));
+                }
+            }
+            if (alias === key) {
+                alias = identifierKey(alias) + "Type";
+            }
+            const local = distinct(alias, taken);
+            symbols.imports[id].aliases.set(key, local);
+        }
+    }
 }

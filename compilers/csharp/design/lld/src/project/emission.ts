@@ -1,3 +1,4 @@
+import type { Symbols } from "../printer/types.js";
 import type { TypeNames } from "@program/types/public-names";
 import type { Tree, SourceFiles } from "../tree/tree.js";
 import type { Struct } from "../tree/item.js";
@@ -64,5 +65,10 @@ function sourceFiles(tree: Tree, types: Struct[], naming: TypeNames, library: st
 
 /** [lld] Use the shared component boundaries and apply one C# spelling per path segment. Preserve the synthetic project root. */
 function sourcePath(path: string, style: boolean): string {
+    design();
+}
+
+/** [lld] Resolve file-local product names at their actual use sites with Program.importName. Use a source word when a nested namespace hides the product. Reserve authored declarations before aliases. */
+function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], names: TypeNames, style: boolean): void {
     design();
 }

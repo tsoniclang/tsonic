@@ -135,20 +135,25 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
         }
         const object = member.position;
         if (member.name === "object" && object !== null) {
-            name += `.Data<${symbols.product(object)}>()`;
+            name += `.Data<${symbols.spelling(symbols.product(object))}>()`;
             continue;
         }
         const type = member.armType;
         if (member.name === "payload" && type !== null) {
-            name += type.scalar ? `.Read<${typeName(type)}>()` : `.As<${typeName(type)}>()`;
+            name += type.scalar
+                ? `.Read<${symbols.spelling(typeName(type))}>()`
+                : `.As<${symbols.spelling(typeName(type))}>()`;
             continue;
         }
         const index = member.index;
         const armIndex = member.position;
         if (member.name === "common" && armIndex !== null && index !== null) {
-            const arm = type === null ? `${name}.Data.${symbols.arm(armIndex)}` : `${name}.As<${typeName(type)}>()`;
+            const arm =
+                type === null
+                    ? `${name}.Data.${symbols.arm(armIndex)}`
+                    : `${name}.As<${symbols.spelling(typeName(type))}>()`;
             const objectId = member.payload;
-            const payload = objectId === null ? arm : `${arm}.Data<${symbols.product(objectId)}>()`;
+            const payload = objectId === null ? arm : `${arm}.Data<${symbols.spelling(symbols.product(objectId))}>()`;
             const field = `${payload}.${symbols.member(member.product, index)}`;
             selection = selection === "" ? field : `(${name}.Tag == ${armIndex}U ? ref ${field} : ref ${selection})`;
             continue;
@@ -177,7 +182,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
     }
     const materialize = value.materialize;
     if (materialize !== null) {
-        return `${symbols.product(materialize)}.Read(${name})`;
+        return `${symbols.spelling(symbols.product(materialize))}.Read(${name})`;
     }
     if (native && value.fields.len() === 0) {
         return name;
@@ -242,7 +247,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
           : member
             ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
             : ctor !== null
-              ? "new " + ctor
+              ? "new " + symbols.spelling(ctor)
               : slot !== null
                 ? `CompilerServices.I${value.method}_${slot}`
                 : value.native

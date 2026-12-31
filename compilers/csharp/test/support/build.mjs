@@ -15,12 +15,12 @@ const profile = out =>
 // Share only identical runtime closures. Each case has a child namespace.
 // Rewrite generated declarations and qualifications, never source literals.
 function scoped(text, space, local = space, namespaces = new Set()) {
-    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)([\p{L}\p{N}_@.]+)/gu;
-    return text.replace(scopes, (token, kind) => {
+    const scopes =
+        /"(?:[^"\\]|\\.)*"|(namespace |global::|^using (?:static |[\p{L}\p{N}_@]+ = )?)(?!global::)([\p{L}\p{N}_@.]+)/gmu;
+    return text.replace(scopes, (token, prefix, kind) => {
         if (!kind) {
             return token;
         }
-        const prefix = token.startsWith("namespace ") ? "namespace " : "global::";
         const provider = kind.match(/^@?Tsonic\.@?(Runtime|Generated)\b/);
         if (provider) {
             return prefix + (provider[1] === "Generated" ? local : space) + kind.slice(provider[0].length);

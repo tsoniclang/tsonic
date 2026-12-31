@@ -212,6 +212,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
         if (home === null) {
             continue;
         }
+        symbols.active = home;
         const position = positions[home];
         const name = symbols.constants[item.id];
         const type = symbols.spelling(typeName(item.type));
@@ -236,6 +237,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
             parts[position].lines.push(`    internal static readonly ${type} ${name} = ${value};`);
         }
     }
+    symbols.active = null;
     helpers(symbols, parts, shared, tree);
     const root = symbols.sourceRoot;
     for (const row of tree.methods) {
@@ -273,8 +275,9 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     for (const item of types) {
         const home = symbols.modules.homes.get(item.id);
         if (home !== null) {
+            symbols.active = home;
             const members: borrow<string[] | null> = symbols.bodies.get(item.type.keyword);
-            parts[positions[home]].members.push(printType(item, members));
+            parts[positions[home]].members.push(printType(item, members, symbols));
         }
     }
     symbols.active = null;

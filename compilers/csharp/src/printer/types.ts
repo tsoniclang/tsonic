@@ -227,13 +227,21 @@ export class Symbols {
         return this.payloads[armIndex];
     }
 
-    support(name: string): string {
-        return this.runtime && !this.hidden.contains(name) && !this.scope.contains(name)
-            ? name
-            : "global::Tsonic.Runtime." + name;
+    private hides(name: string): boolean {
+        const active = this.active;
+        return (
+            this.scope.contains(name) ||
+            (active === null ? this.hidden.contains(name) : this.imports[active].visible.contains(name))
+        );
     }
 
-    spelling(name: string): string {
+    support(name: string): string {
+        return this.runtime && !this.hides(name) ? name : "global::Tsonic.Runtime." + name;
+    }
+
+    spelling(type: string): string {
+        const active = this.active;
+        const name = active === null ? type : this.imports[active].spelling(type);
         const prefix = "global::Tsonic.Runtime.";
         if (!this.runtime || !name.contains(prefix)) {
             return name;
@@ -250,7 +258,7 @@ export class Symbols {
                 }
                 id += fromCode(code) ?? "";
             }
-            if (id.contains(".") || this.hidden.contains(id) || this.scope.contains(id)) {
+            if (id.contains(".") || this.hides(id)) {
                 result += prefix;
             }
             result += part;
@@ -585,6 +593,7 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
 function importType(file: mut<Imports>, modules: SourceFiles, type: string): void {
     const exact = modules.products.get(type);
     if (exact !== null) {
+        file.products.set(type, exact);
         file.usingNames.insert(exact);
         return;
     }
@@ -598,6 +607,7 @@ function importType(file: mut<Imports>, modules: SourceFiles, type: string): voi
             if (!name.isEmpty()) {
                 const space = modules.products.get(name);
                 if (space !== null) {
+                    file.products.set(name, space);
                     file.usingNames.insert(space);
                 }
                 name = "";

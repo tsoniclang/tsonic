@@ -6,6 +6,10 @@ export class Imports {
     usingNames: Set<string>;
     usingClasses: Set<string>;
     bindings: Map<string, string>;
+    products: Map<string, string>;
+    aliases: Map<string, string>;
+    visible: Set<string>;
+    roots: Set<string>;
     constructor() {
         design();
     }
@@ -15,6 +19,11 @@ export class Imports {
     directives(): string {
         design();
     }
+    /** [lld] Select file-local names only in type operands, preserving surrounding generic and byref syntax. */
+    spelling(type: string): string {
+        design();
+    }
+    /** [lld] Sort directives after the namespace. Qualify a hidden root at the directive. */
     header(space: string, runtime: boolean): string {
         design();
     }

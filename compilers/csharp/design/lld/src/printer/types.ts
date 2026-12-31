@@ -64,11 +64,13 @@ export class Symbols {
         design();
     }
 
+    /** [lld] Qualify a runtime name hidden by a visible declaration or local. */
     support(name: string): string {
         design();
     }
 
-    spelling(name: string): string {
+    /** [lld] Use the active file alias for a product and resolve runtime type uses in their actual scope. */
+    spelling(type: string): string {
         design();
     }
 

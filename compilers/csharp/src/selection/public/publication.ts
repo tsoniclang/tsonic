@@ -520,6 +520,11 @@ class Forms {
         let description = this.names.describe(program, id, false);
         let slotCopy = slot;
         this.names.expose(slotCopy, description);
+        const planned = publicFields(program, id, description.name, this.names.style, this.at);
+        if (is<Refusal>(planned)) {
+            this.issue = move(planned);
+            return false;
+        }
         const count = fieldRun(program, id).count;
         for (let i: uint32 = 0; i < count; i += 1) {
             const field: Field = fieldAt(program, id, i);
@@ -554,10 +559,7 @@ class Forms {
             if (part.exportOnly) {
                 slotCopy.exportOnly = true;
             }
-            let name = memberName(field.name, this.names.style);
-            if (name === description.name) {
-                name += "Value";
-            }
+            const name = planned[i];
             this.path = path;
             description.parts.push(name + ": " + part.native);
             shape.names.push(name);
@@ -636,4 +638,34 @@ function reserveMethods(
         }
     }
     return move(rows);
+}
+
+function publicFields(program: Program, id: TypeId, owner: string, style: boolean, at: SourceSite): string[] | Refusal {
+    const count = fieldRun(program, id).count;
+    let names: string[] = [];
+    let reserved = new Map<string, string>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const field: Field = fieldAt(program, id, i);
+        const name = memberName(field.name, style);
+        const previous = reserved.get(name);
+        if (style && previous !== null && previous !== field.name) {
+            return new Refusal(
+                "CSHARP_EXPORT",
+                `Public fields '${previous}' and '${field.name}' both produce '${owner}.${name}'.`,
+                at,
+            );
+        }
+        reserved.set(name, field.name);
+        names.push(name);
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (names[i] === owner) {
+            let spelling = owner + "Value";
+            while (reserved.containsKey(spelling)) {
+                spelling += "Value";
+            }
+            names[i] = spelling;
+        }
+    }
+    return move(names);
 }
