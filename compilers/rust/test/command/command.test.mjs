@@ -875,14 +875,17 @@ export function main(): void {
     }
 });
 
-test("a reached platform clock call requires the application's own libc edge and uses its alias", async () => {
+test("a reached platform call on a descriptor requires the application's own libc edge and uses its alias", async () => {
     for (const command of await commandsForInputs()) {
         const folder = temporaryDirectory("rust direct libc ");
         const write = project(folder);
         const path = join(folder, "Cargo.toml");
         const manifest = readFileSync(path, "utf8").replace('libc="0.2"', "");
         write("Cargo.toml", manifest);
-        write("src/main.ts", 'import { now } from "platform:clock"; export function main(): void { now(true); }');
+        write(
+            "src/main.ts",
+            'import { statFile } from "platform:descriptor"; export function main(): void { statFile(0); }',
+        );
         const lock = () => {
             const result = execute(folder, "cargo", ["generate-lockfile", "--offline"]);
             assert.equal(result.status, 0, result.stderr);
