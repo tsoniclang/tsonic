@@ -206,7 +206,7 @@ function writeWait(
     design();
 }
 
-/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. Use inputHome for a prepared argument that needs to wait. An unsaved literal with no escaping loan stays in the call.
+/** [lld] Bind the native destination and prepare arguments through each named deferred child before borrowing its place. Use inputHome only when an argument must wait. Keep a plain unsaved value in the call if earlier deferred borrows cannot conflict with it and evaluating it in place adds no work. Never displace a selected save.
  * Keep the supplied callable in its source representation through this step. The Rust provider has already excluded kernel demand. Perform all fallible adapter preparation while the caller still owns the values. */
 export function prepareCall(
     frame: mut<Frame>,
