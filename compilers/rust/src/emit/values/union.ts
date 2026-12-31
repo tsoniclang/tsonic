@@ -2,7 +2,7 @@ import { Hold } from "../../tree/statement.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
     Call,
-    type Cast,
+    Cast,
     Conditional,
     Element,
     type ExpressionKind,
@@ -191,7 +191,17 @@ export function widen(
 }
 
 export function storedView(page: Source, use: Use): boolean {
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    const expression = page.body.expression(use.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
+    if (
+        is<Cast<Use>>(kind) &&
+        kind.numeric === null &&
+        kind.delivery === null &&
+        page.body.expression(kind.value.expression).type.same(expression.type)
+    ) {
+        // The closed cast forwards its input. A read here has not built a loan enum.
+        return storedView(page, kind.value);
+    }
     if (is<Read>(kind)) {
         const root = kind.root;
         return is<BindingRef>(root) && page.body.binding(root).mode.read();
