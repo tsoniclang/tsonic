@@ -43,6 +43,9 @@ export function publish(
     design();
 }
 
+/** [lld] A generated predicate helper keeps its diagnostic origin. Use the
+ * declaring alias for its module and name when the original marker has one.
+ */
 export function copyDefinition(bindings: Bindings, headers: Headers, key: InstanceKey, origin: Origin): Definition {
     design();
 }
