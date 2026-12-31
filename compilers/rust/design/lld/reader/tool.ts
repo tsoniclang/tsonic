@@ -2,6 +2,8 @@
  * Owns: What the command asks of Cargo, rustdoc and the file system.
  * Excludes: Reading the answers and reusing them.
  * Give public Rust functions concrete Vec<Text> results for lists of text.
+ * Resolve normal feature rows against Cargo metadata once for the target application.
+ * Select normal libraries and host macros separately, applying feature switches only to members.
  * For native files, give Rustdoc the package environment and enabled features from the selected Cargo graph.
  */
 

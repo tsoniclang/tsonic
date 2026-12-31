@@ -571,13 +571,25 @@ required version. Validate non-ASCII path segments with Unicode 17
 XID_Start and XID_Continue, excluding join controls. Show the expected
 declaration and the Rust signature together for mismatches.
 
+Keep Cargo's selected features separate from workspace-wide metadata.
+Ask `cargo tree` once per graph for the application package and target,
+locked and offline, with normal edges, depth and explicit package and
+feature fields. Resolve those rows against Cargo's package identities.
+Do not include development, build-script or procedural macro implementation
+dependencies in the application's target feature set. A macro is itself
+a direct dependency when selected. Both crate and native inspection use
+the resulting normal features. Retain the manifest and lock inputs of
+the graph. Do not derive activated features from manifest syntax.
+
 For an application probe, record the edition and direct normal dependency
-names and package ids in the question. Start with the locked graph filtered
-for the target. Run `cargo check --lib` from the project, selecting each
-such package id once, locked and offline, with the target and output
-folders above. For workspace members disable default features and request
-each resolved feature qualified by the package name. With no dependencies,
-skip Cargo check. Neither copy the manifest and patches nor compile the
+names and package ids in the question. Run Cargo from the original project,
+locked and offline. Select library targets by package id. Check ordinary
+libraries for target metadata and build procedural macros for a loadable
+host library. Group selections by product kind and workspace membership.
+Only workspace members accept explicit feature switches. For those members
+disable default features and supply the application's selected features
+qualified by package name. With no dependencies skip this step.
+Do not copy the manifest or patches. Do not compile the
 application. The application's binary may not exist yet.
 
 Read Cargo's JSON messages. For each direct dependency require a library

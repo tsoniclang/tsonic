@@ -202,6 +202,71 @@ export function targetTriple(folder) {
     return targetOf(ask(realpathSync(folder), compilerCommand(), ["-vV"]));
 }
 
+// Cargo metadata unifies all workspace features. The normal tree gives the
+// selection for this application, including when its output does not exist.
+function selectFeatures(folder, target, graph) {
+    const root = localPackage(graph, folder);
+    const rows = run(folder, "cargo", [
+        "tree",
+        "--locked",
+        "--offline",
+        "--target",
+        target,
+        "--package",
+        root.id,
+        "--edges",
+        "normal",
+        "--prefix",
+        "depth",
+        "--format",
+        "\t{p}\t{f}\t",
+    ]);
+    const features = new Map();
+    let macro = null;
+    for (const line of rows.split("\n")) {
+        if (!line) {
+            continue;
+        }
+        const [level, label, values] = line.split("\t");
+        if (!/^\d+$/.test(level) || values === undefined) {
+            throw Error("Invalid Cargo feature row");
+        }
+        const depth = Number(level);
+        if (macro !== null && depth > macro) {
+            continue;
+        }
+        macro = null;
+        const name = label.split(" (")[0];
+        const candidates = graph.packages.filter(p => p.name + " v" + p.version === name);
+        const pkg =
+            candidates.length === 1
+                ? candidates[0]
+                : (candidates.find(p => p.source === null && label.endsWith("(" + dirname(p.manifest_path) + ")")) ??
+                  candidates.find(p => p.source?.startsWith("registry+") && label === name));
+        if (!pkg) {
+            throw Error("Unknown Cargo feature package " + label);
+        }
+        if (isMacro(pkg)) {
+            macro = depth;
+        }
+        features.set(pkg.id, values ? values.split(",") : []);
+    }
+    if (!features.has(root.id)) {
+        throw Error("Missing Cargo application features");
+    }
+    for (const node of graph.resolve.nodes) {
+        if (!features.has(node.id)) {
+            continue;
+        }
+        node.features = features.get(node.id);
+        node.deps = node.deps.filter(edge => features.has(edge.pkg) || edge.dep_kinds.some(k => k.kind !== null));
+    }
+}
+
+function isMacro(pkg) {
+    return pkg.targets.some(target => target.kind.includes("proc-macro"));
+}
+
 function metadata(folder, target) {
     const key = JSON.stringify([folder, target]);
     let graph = graphs.get(key);
@@ -210,6 +275,7 @@ function metadata(folder, target) {
         // The clock of the files is finer than this one.
         const start = Date.now() + 1;
         const answer = JSON.parse(run(folder, "cargo", args));
+        selectFeatures(folder, target, answer);
         const inputs = graphInputs(folder, answer);
         // Cargo could have read the file before or after such a change.
         if (inputs.some(([path]) => statSync(path).ctimeMs >= start)) {
@@ -692,21 +758,31 @@ function edges(graph, pkg) {
     return owner.deps.filter(d => d.dep_kinds.some(k => k.kind === null)).map(d => [d.name, d.pkg]);
 }
 
-function checkOptions(graph, direct) {
-    const ids = [...new Set(direct.map(([, id]) => id))];
-    const args = ["--lib", ...ids.flatMap(id => ["--package", id])];
-    const members = ids.filter(id => graph.workspace_members.includes(id));
-    if (members.length) {
-        args.push(
-            ...featureArgs(
-                members.flatMap(id => {
-                    const name = graph.packages.find(p => p.id === id).name;
-                    return graph.resolve.nodes.find(n => n.id === id).features.map(feature => name + "/" + feature);
-                }),
-            ),
+function products(folder, graph, direct, options) {
+    const groups = new Map();
+    for (const id of new Set(direct.map(([, pkg]) => pkg))) {
+        const pkg = graph.packages.find(p => p.id === id);
+        const command = isMacro(pkg) ? "build" : "check";
+        const member = graph.workspace_members.includes(id);
+        const key = command + (member ? "-member" : "");
+        if (!groups.has(key)) {
+            groups.set(key, { command, member, ids: [], features: [] });
+        }
+        const group = groups.get(key);
+        group.ids.push("--package", id);
+        if (member) {
+            for (const feature of graph.resolve.nodes.find(n => n.id === id).features) {
+                group.features.push(pkg.name + "/" + feature);
+            }
+        }
+    }
+    const messages = [];
+    for (const { command, member, ids, features } of groups.values()) {
+        messages.push(
+            run(folder, "cargo", [command, ...options, "--lib", ...ids, ...(member ? featureArgs(features) : [])]),
         );
     }
-    return args;
+    return messages.join("\n");
 }
 
 function externs(graph, direct, messages) {
@@ -793,14 +869,7 @@ function native(folder, modules) {
     function doc(work, output) {
         const lib = join(work, "lib.rs");
         writeFileSync(lib, lines.join("\n"));
-        const messages =
-            direct.length === 0
-                ? ""
-                : run(folder, "cargo", [
-                      "check",
-                      ...cargoOptions(folder, target, work),
-                      ...checkOptions(graph, direct),
-                  ]);
+        const messages = products(folder, graph, direct, cargoOptions(folder, target, work));
         run(
             folder,
             "rustdoc",

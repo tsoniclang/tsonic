@@ -185,7 +185,9 @@ fn metadata(root: &Path, triple: &str) -> Checked<Graph> {
     if let Some(known) = ANSWERS.with_borrow(|answers| answers.graphs.get(&key).cloned()) { return Ok(known); }
     let start = SystemTime::now().duration_since(UNIX_EPOCH)?;
     let data = run(root, "cargo", &["metadata", "--format-version", "1", "--locked", "--offline", "--filter-platform", triple], false)?;
-    let answer = Rc::new(serde_json::from_str(&data)?);
+    let mut resolved = serde_json::from_str(&data)?;
+    probe::select_features(root, triple, &mut resolved)?;
+    let answer = Rc::new(resolved);
     let inputs = Rc::new(graph_inputs(root, &answer)?);
     for (file, _) in inputs.iter() {
         // Cargo could have read the file before or after such a change.
@@ -877,6 +879,49 @@ mod tests {
         assert_ne!(documentation(folder, "calc", folder, &vec![])[0].as_str(), "");
         let left = fs::read_dir(root.join("target/tsonic/read"))?.map(|entry| Ok(entry?.file_name())).collect::<Checked<Vec<_>>>()?;
         assert_eq!(left, ["build"]);
+        Ok(())
+    }
+
+    #[test]
+    fn normal_features_exclude_workspace_defaults_and_non_target_edges() -> Checked<()> {
+        let temp = Folder::new(&env::temp_dir())?;
+        let workspace = temp.path().canonicalize()?;
+        let root = workspace.join("app");
+        let manifest = |name: &str| format!("[package]\nname='{name}'\nversion='1.0.0'\nedition='2024'\n");
+        fs::write(workspace.join("Cargo.toml"), "[workspace]\nmembers=['app','member','mac']\nexclude=['external']\nresolver='3'")?;
+        for name in ["app", "member", "external", "mac"] { fs::create_dir_all(workspace.join(name).join("src"))?; }
+        for name in ["member", "external"] {
+            let dep = workspace.join(name);
+            fs::write(dep.join("Cargo.toml"), manifest(name) + "[features]\ndefault=['left']\nleft=[]\nright=[]")?;
+            fs::write(dep.join("src/lib.rs"), r#"#[cfg(all(feature="right", not(feature="left")))] pub struct OnlyRight;"#)?;
+        }
+        fs::write(workspace.join("mac/Cargo.toml"), manifest("mac") + "[lib]\nproc-macro=true")?;
+        fs::write(workspace.join("mac/src/lib.rs"), "extern crate proc_macro; use proc_macro::TokenStream; #[proc_macro_attribute] pub fn keep(_: TokenStream, t: TokenStream) -> TokenStream { t }")?;
+        fs::write(root.join("Cargo.toml"), manifest("app") + r#"
+            [[bin]]
+            name="app"
+            path="out/rust/main.rs"
+            [dependencies]
+            other={package="member",path="../member",default-features=false,features=["right"]}
+            external={path="../external",default-features=false,features=["right"]}
+            mac={path="../mac"}
+            [build-dependencies]
+            other={package="member",path="../member"}
+            [dev-dependencies]
+            external={path="../external"}
+        "#)?;
+        fs::write(root.join("src/native.rs"), "#[mac::keep] pub fn accepts(_: other::OnlyRight, _: external::OnlyRight) {}")?;
+        run(&root, "cargo", &["generate-lockfile", "--offline"], false)?;
+        begin();
+        let folder = path(&root)?;
+        let modules = ["surface", "src/native.rs"].map(text).to_vec();
+        for (alias, modules, name) in [("other", vec![], "OnlyRight"), ("", modules, "accepts")] {
+            let rows = inputs(folder, alias, folder, &modules);
+            assert_eq!(rows[0].as_str(), "");
+            let rows = documentation(folder, alias, folder, &modules);
+            assert_eq!(rows[0].as_str(), "");
+            assert!(rows.iter().any(|s| s.as_str() == name));
+        }
         Ok(())
     }
 

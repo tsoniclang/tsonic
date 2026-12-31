@@ -144,6 +144,7 @@ test("two modules of one crate need one inspection, and the next command needs n
             "app: cargo rustdoc platform_rust",
             "app: cargo rustdoc tsonic_runtime",
             "app: cargo rustdoc tsonic_runtime",
+            "app: cargo tree",
             "app: rustc -vV",
             "app: rustdoc -vV",
             // An installed package can select a toolchain of its own, so its folder has its own answers.

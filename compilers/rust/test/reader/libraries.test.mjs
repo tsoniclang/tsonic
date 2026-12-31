@@ -217,10 +217,12 @@ test("native inspection selects renamed workspace dependencies, their features, 
         writeFileSync(join(root, file), content);
     }
     const manifest = name => '[package]\nname="' + name + '"\nversion="1.0.0"\nedition="2024"\n';
-    write("Cargo.toml", '[workspace]\nmembers=["app","dep","derive"]\nresolver="3"\n');
+    write("Cargo.toml", '[workspace]\nmembers=["app","dep","derive"]\nexclude=["ordinary"]\nresolver="3"\n');
     write("dep/Cargo.toml", manifest("dep") + '[features]\ndefault=["wrong"]\nwrong=[]\nright=[]\n');
     write("dep/src/lib.rs", '#[cfg(all(feature="right", not(feature="wrong")))] pub fn selected() {}');
     write("dep/build.rs", "fn main() {}");
+    write("ordinary/Cargo.toml", manifest("ordinary") + '[features]\ndefault=["dev"]\ndev=[]\n');
+    write("ordinary/src/lib.rs", '#[cfg(not(feature="dev"))] pub struct Normal;');
     write("derive/Cargo.toml", manifest("decoration") + "[lib]\nproc-macro=true\n");
     write(
         "derive/src/lib.rs",
@@ -229,7 +231,8 @@ test("native inspection selects renamed workspace dependencies, their features, 
     write(
         "app/Cargo.toml",
         manifest("app") +
-            '[features]\ndefault=["part"]\npart=[]\n[dependencies]\nrenamed={package="dep",path="../dep",default-features=false,features=["right"]}\ndecoration={path="../derive"}\n',
+            '[features]\ndefault=["part"]\npart=[]\n[dependencies]\nrenamed={package="dep",path="../dep",default-features=false,features=["right"]}\ndecoration={path="../derive"}\nordinary={path="../ordinary",default-features=false}\n' +
+            '[build-dependencies]\nrenamed={package="dep",path="../dep"}\n[dev-dependencies]\nordinary={path="../ordinary"}\n',
     );
     write("app/src/main.rs", "invalid application");
     write(
@@ -237,8 +240,9 @@ test("native inspection selects renamed workspace dependencies, their features, 
         `
         pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
         pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+        pub use renamed::selected;
         #[cfg(feature = "part")]
-        #[decoration::keep] pub fn through_macro() { renamed::selected() }
+        #[decoration::keep] pub fn through_macro(_: ordinary::Normal) {}
     `,
     );
     const app = join(root, "app");
@@ -248,6 +252,9 @@ test("native inspection selects renamed workspace dependencies, their features, 
     const result = documentation(app, "", app, modules);
     assert.equal(result[0], "");
     assert.ok(result.includes("through_macro"));
+    const dependency = documentation(app, "renamed", app, []);
+    assert.equal(dependency[0], "");
+    assert.ok(dependency.includes("selected"));
     const used = inputs(app, "", app, modules);
     assert.equal(used[0], "");
     assert.ok(used.includes("script"));

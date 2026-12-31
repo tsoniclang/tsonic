@@ -21,28 +21,96 @@ pub(super) fn flags() -> Vec<String> {
     env::var("RUSTDOCFLAGS").unwrap_or_default().split_whitespace().map(str::to_owned).collect()
 }
 
-fn check(root: &Path, graph: &Json, edges: &[&Json], mut args: Vec<String>) -> Checked<String> {
-    if edges.is_empty() { return Ok(String::new()); }
+fn is_macro(pkg: &Json) -> Checked<bool> {
+    for target in array(&pkg["targets"])? {
+        if array(&target["kind"])?.iter().any(|item| item == "proc-macro") { return Ok(true); }
+    }
+    Ok(false)
+}
+
+fn described<'a>(graph: &'a Json, label: &str) -> Checked<&'a Json> {
+    let name = label.split(" (").next().unwrap_or_default();
+    let mut candidates = vec![];
+    for pkg in array(&graph["packages"])? {
+        if format!("{} v{}", string(&pkg["name"])?, string(&pkg["version"])?) == name { candidates.push(pkg); }
+    }
+    if candidates.len() == 1 { return Ok(candidates[0]); }
+    for pkg in candidates {
+        if pkg["source"].is_null() {
+            let file = Path::new(string(&pkg["manifest_path"])?);
+            let folder = path(file.parent().ok_or("Missing package folder")?)?;
+            if label.ends_with(&format!("({folder})")) { return Ok(pkg); }
+        } else if string(&pkg["source"])?.starts_with("registry+") && label == name { return Ok(pkg); }
+    }
+    Err(format!("Unknown Cargo feature package {label}").into())
+}
+
+// The workspace graph unifies features across targets, members and tests.
+// Only Cargo knows which features the selected application builds normally.
+pub(super) fn select_features(root: &Path, triple: &str, graph: &mut Json) -> Checked<()> {
+    let app = string(&local(graph, root)?["id"])?;
+    let rows = run(root, "cargo", &["tree", "--locked", "--offline", "--target", triple, "--package", app,
+        "--edges", "normal", "--prefix", "depth", "--format", "\t{p}\t{f}\t"], false)?;
+    let mut selected = BTreeMap::new();
+    let mut host = None;
+    for line in rows.lines().filter(|line| !line.is_empty()) {
+        let mut fields = line.split('\t');
+        let depth = fields.next().ok_or("Missing Cargo depth")?.parse::<usize>()?;
+        if host.is_some_and(|start| depth > start) { continue; }
+        let label = fields.next().ok_or("Missing Cargo package")?;
+        let values = fields.next().ok_or("Missing Cargo features")?;
+        let pkg = described(graph, label)?;
+        host = is_macro(pkg)?.then_some(depth);
+        let names = values.split(',').filter(|s| !s.is_empty()).collect::<Vec<_>>();
+        selected.insert(string(&pkg["id"])?.to_owned(), serde_json::to_value(names)?);
+    }
+    if !selected.contains_key(app) { return Err("Missing Cargo application features".into()); }
+    for row in graph["resolve"]["nodes"].as_array_mut().ok_or("Missing resolved graph")? {
+        let Some(features) = selected.get(string(&row["id"])?) else { continue; };
+        row["features"] = features.clone();
+        row["deps"].as_array_mut().ok_or("Missing dependencies")?.retain(|dep| {
+            dep["pkg"].as_str().is_some_and(|id| selected.contains_key(id)) ||
+                dep["dep_kinds"].as_array().is_some_and(|kinds| kinds.iter().any(|k| !k["kind"].is_null()))
+        });
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct Group {
+    packages: Vec<String>,
+    features: Vec<String>,
+}
+
+fn check(root: &Path, graph: &Json, edges: &[&Json], options: Vec<String>) -> Checked<String> {
+    let mut groups = BTreeMap::<_, Group>::new();
     let mut selected = BTreeSet::new();
-    let mut features = Vec::new();
-    let mut members = false;
-    args.push("--lib".into());
     for edge in edges {
         let id = &edge["pkg"];
         if !selected.insert(string(id)?) { continue; }
-        args.extend(["--package".into(), string(id)?.into()]);
-        if array(&graph["workspace_members"])?.contains(id) {
-            members = true;
-            let name = string(&package(graph, id)?["name"])?;
+        let pkg = package(graph, id)?;
+        let action = if is_macro(pkg)? { "build" } else { "check" };
+        let member = array(&graph["workspace_members"])?.contains(id);
+        let group = groups.entry((action, member)).or_default();
+        group.packages.extend(["--package".into(), string(id)?.into()]);
+        if member {
+            let name = string(&pkg["name"])?;
             for feature in array(&node(graph, id)?["features"])? {
-                features.push(format!("{name}/{}", string(feature)?));
+                group.features.push(format!("{name}/{}", string(feature)?));
             }
         }
     }
-    if members { args.push("--no-default-features".into()); }
-    if !features.is_empty() { args.extend(["--features".into(), features.join(",")]); }
-    let words = std::iter::once("check").chain(args.iter().map(String::as_str)).collect::<Vec<_>>();
-    run(root, "cargo", &words, false)
+    let mut messages = vec![];
+    for ((action, member), mut group) in groups {
+        let mut args = options.clone();
+        args.push("--lib".into());
+        args.append(&mut group.packages);
+        if member { args.push("--no-default-features".into()); }
+        if !group.features.is_empty() { args.extend(["--features".into(), group.features.join(",")]); }
+        let words = std::iter::once(action).chain(args.iter().map(String::as_str)).collect::<Vec<_>>();
+        messages.push(run(root, "cargo", &words, false)?);
+    }
+    Ok(messages.join("\n"))
 }
 
 fn features(row: &Json) -> Checked<BTreeSet<&str>> {
