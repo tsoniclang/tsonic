@@ -37,6 +37,7 @@ import {
     takeOwner,
     deliveredType,
     deliveredRead,
+    borrowedValue,
     readInput,
     projectField,
     backingOwner,
@@ -180,7 +181,7 @@ export function castValue(
     const from = deliveredType(reading, node.value);
     const reads =
         node.value.mode.read() && reading.program.types.kind(from).same(kindUnion) && reading.program.implicit(from);
-    const shows = moves && (reads || deliveredRead(reading, frame, node.value));
+    const shows = moves && (reads || borrowedValue(reading, frame, node.value));
     const leaves = moves && !shows;
     const value = leaves ? takeOwner(reading, frame, node.value, given) : given;
     const expression = reading.body.expression(id);

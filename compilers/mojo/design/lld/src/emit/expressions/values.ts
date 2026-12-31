@@ -1,3 +1,4 @@
+/** [lld] Decide the right to transfer the original union from the access of the source. An owned copy of a proven subset may read a whole union even when some excluded alternative is move-only. */
 /** [lld] Read a kept constant by calling its declaring accessor. Pass a literal's site to its backing when needed. */
 /** [lld] When a single selected optional field must leave a record that remains whole, use the native empty shell operation instead of a partial move from the record. */
 /** [lld] Select a nested field from its own home if its parent has been split. A move with an owned field path opens the necessary intermediate records once, from the outside in. */

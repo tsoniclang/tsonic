@@ -214,7 +214,7 @@ if value.payload.isa[Pointer[First, ImmUnsafeAnyOrigin]](): return 1
 if value.payload.isa[Pointer[Second, ImmUnsafeAnyOrigin]](): return 2
 ```
 
-Owning the result of a narrowing does not give ownership of the field or element it reads. When the selected input is an implicit copy, read the selected alternative and copy it into the result. The same rule applies to a read returned by a call or saved for a wider constructor. Keep the constructor input in its declared representation.
+Access and representation are independent. A parameter or a return pointing to the entire union is still a loan. A narrowing that yields an owned, copyable subset copies only that subset even if the source union as a whole cannot be copied. An owned source with a selected move can transfer its payload. Owning the result of a narrowing does not give ownership of the field or element it reads. When the selected input is an implicit copy, read the selected alternative and copy it into the result. The same rule applies to a read returned by a call or saved for a wider constructor. Keep the constructor input in its declared representation.
 
 ```mojo
 var prior = row.current.lent()

@@ -970,3 +970,39 @@ test("a saved replacement stays in its home until the checked installation", () 
     );
     assert.equal(runOutput(files, "saved-replacement"), "");
 });
+
+test("an owned subset of a whole read copies only the surviving copyable alternatives", () => {
+    const source = `
+        class Mark implements Copy {
+            readonly text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        class Trail {
+            readonly first: Mark;
+            readonly more: Mark[];
+            constructor(first: Mark, more: owned<Mark[]>) { this.first = first; this.more = move(more); }
+        }
+        type Evidence = Mark | Trail | null;
+        function selected(input: Evidence): Mark | null {
+            if (is<Trail>(input)) return input.first;
+            return input;
+        }
+        function valid(input: Evidence): boolean {
+            const a = selected(input);
+            const b = selected(input);
+            return a !== null && b !== null && a.text === "ok" && b.text === "ok";
+        }
+        export function main(): void {
+            const other: Mark[] = [];
+            const short: Evidence = new Mark("ok");
+            const long: Evidence = new Trail(new Mark("ok"), move(other));
+            const empty: Evidence = null;
+            if (!valid(short) || !valid(long) || selected(empty) !== null) throw new Error("copy");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    const selected = entry.slice(entry.indexOf("def selected(")).split("\n\ndef ")[0];
+    assert.match(selected, /def selected\(input: Evidence\)/);
+    assert.doesNotMatch(selected, /\binput\^|takefrom\(input|input\.copy\(\)/);
+    assert.equal(runOutput(files, "whole-read-subset"), "");
+});

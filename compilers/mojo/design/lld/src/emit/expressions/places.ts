@@ -141,6 +141,12 @@ export function deliveredType(reading: Reading, use: Use): TypeId {
 }
 
 /** [lld] After observation, a selected sum save determines the native carrier. A copy or move delivers an owner. Other accesses retain the original carrier. An operand in Frame.views is a loan although its binding owns. */
+/** [lld] Whether the selected value is supplied by a read. A reference to a complete union and an arm view confer identical read rights. */
+export function borrowedValue(reading: Reading, frame: Frame, use: Use): boolean {
+    design();
+}
+
+/** [lld] Whether addressing this read requires its distinct loan representation. */
 export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }

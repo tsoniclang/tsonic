@@ -499,9 +499,13 @@ export function borrowedUnionCall(reading: Reading, use: Use): boolean {
 }
 
 export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
+    return sourceRead(reading, frame, use, true);
+}
+
+function sourceRead(reading: Reading, frame: Frame, use: Use, view: boolean): boolean {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(use.expression).kind;
     if (is<Read>(kind) && is<BindingRef>(kind.root)) {
-        return frame.hasView(kind.root);
+        return view ? frame.hasView(kind.root) : reading.body.binding(kind.root).mode.read();
     }
     if (is<Cast<Use>>(kind)) {
         return !kind.value.mode.owned() && !kind.value.mode.mutable();
@@ -516,13 +520,16 @@ export function readCarrier(reading: Reading, frame: Frame, use: Use): boolean {
         const signature = kind.target.signature;
         if (is<CallSignature>(signature)) {
             const body = directBody(frame.link, kind.target);
-            return signature.content.read() && !wholeResult(frame.link, body, signature.result, signature.content);
+            return (
+                signature.content.read() &&
+                (!view || !wholeResult(frame.link, body, signature.result, signature.content))
+            );
         }
         const target: borrow<Target> = kind.target.target;
         return is<Callable>(target) && reading.program.types.resultBinding(signature).access.read();
     }
     if (is<Projection<Use>>(kind) && is<ThroughLoan>(kind.part)) {
-        return readCarrier(reading, frame, kind.base);
+        return sourceRead(reading, frame, kind.base, view);
     }
     if (is<Projection<Use>>(kind) && is<Field>(kind.part)) {
         const parent = reading.body.expression(kind.base.expression).type;
@@ -843,16 +850,27 @@ export function deliveredType(reading: Reading, use: Use): TypeId {
 }
 
 export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean {
+    return deliveredLoan(reading, frame, use, true);
+}
+
+export function borrowedValue(reading: Reading, frame: Frame, use: Use): boolean {
+    return deliveredLoan(reading, frame, use, false);
+}
+
+function deliveredLoan(reading: Reading, frame: Frame, use: Use, view: boolean): boolean {
     const saved = use.save;
     if (saved !== null) {
-        return frame.hasView(saved);
+        return view ? frame.hasView(saved) : reading.body.binding(saved).mode.read();
     }
     const original = use.sourceUnchanged && !use.mode.owned() && !use.mode.mutable();
     const owner = original ? backingOwner(reading, use) : null;
     if (owner !== null && !reading.body.binding(owner).type.same(reading.body.expression(use.expression).type)) {
         return true;
     }
-    return (original || (!is<CopyValue>(use.access) && !is<MoveValue>(use.access))) && readCarrier(reading, frame, use);
+    return (
+        (original || (!is<CopyValue>(use.access) && !is<MoveValue>(use.access))) &&
+        sourceRead(reading, frame, use, view)
+    );
 }
 
 // Bind the original place for a read alias. Its owner and cleanup remain where shared placed them.
