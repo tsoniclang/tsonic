@@ -376,26 +376,7 @@ export class Symbols {
     collect(this: mut<Symbols>, tree: Tree, types: Struct[]): void {
         let files = new Map<uint32, Imports>();
         let classes = new Map<string, string[]>();
-        let support = new Imports();
-        let hosts = new Set<string>();
-        for (const host of this.modules.owners) {
-            hosts.insert(identifierKey(host.value));
-        }
-        for (const product of this.modules.products) {
-            support.usingNames.insert(product.value);
-            const declared = this.modules.declared.get(product.key);
-            if (declared !== null) {
-                support.declared.set(product.key, declared);
-            }
-            if (
-                product.value !== "Tsonic.Generated" &&
-                (declared !== null || hosts.contains(identifierKey(product.key)))
-            ) {
-                support.products.set(product.key, product.value);
-                support.aliases.set(product.key, product.key);
-            }
-        }
-        this.supportImports = support.directives();
+        this.supportImports = supportDirectives(this.modules);
         for (const name of this.modules.owners) {
             files.set(name.key, new Imports());
             let members: string[] = [];
@@ -848,6 +829,26 @@ function methodContainers(tree: Tree, modules: SourceFiles, containers: mut<Map<
         }
     }
     return move(repeated);
+}
+
+function supportDirectives(modules: SourceFiles): string {
+    let support = new Imports();
+    let hosts = new Set<string>();
+    for (const host of modules.owners) {
+        hosts.insert(identifierKey(host.value));
+    }
+    for (const product of modules.products) {
+        support.usingNames.insert(product.value);
+        const declared = modules.declared.get(product.key);
+        if (declared !== null) {
+            support.declared.set(product.key, declared);
+        }
+        if (product.value !== "Tsonic.Generated" && (declared !== null || hosts.contains(identifierKey(product.key)))) {
+            support.products.set(product.key, product.value);
+            support.aliases.set(product.key, product.key);
+        }
+    }
+    return support.directives();
 }
 
 function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
