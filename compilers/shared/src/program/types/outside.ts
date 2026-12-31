@@ -19,6 +19,7 @@ import type { TypeContents } from "./type-contents.js";
 export class Outside {
     private graph: Graph;
     private marks: Uint32Vector;
+    private supplied: Uint32Vector;
     private kept: Uint32Vector;
     private readonly types: uint32;
     private independent: boolean;
@@ -30,6 +31,7 @@ export class Outside {
         this.graph = new Graph(types * 2);
         this.marks = zeros(types * 2);
         this.kept = zeros(types * 2);
+        this.supplied = zeros(types * 2);
         this.parts(program, contents);
         for (let position: uint32 = 0; position < program.rows.requirements.count(); position += 1) {
             this.through(program, program.requirement(new Id<Requirement>(position)).signature, 0);
@@ -45,7 +47,7 @@ export class Outside {
                 continue;
             }
             const operation = program.external(id);
-            this.begin(program, operation.signature, 0);
+            this.begin(program, operation.signature, 0, operation.opaque);
             for (let slot: uint32 = 0; slot < operation.signature.inputs.count; slot += 1) {
                 if (!operation.rules.input(slot).retained) {
                     continue;
@@ -57,18 +59,22 @@ export class Outside {
         for (let i: uint32 = 0; i < program.entries(); i += 1) {
             const id = program.entry(i).instance;
             if (selected === null || selected.entry(id)) {
-                this.begin(program, program.instance(id).signature, types);
+                this.begin(program, program.instance(id).signature, types, null);
             }
         }
         // The adapter supplies callbacks and owns the returned rights in both handoffs.
         const install = selected === null ? program.driverRoots.install : selected.driver.install;
         if (install !== null) {
-            this.begin(program, program.instance(install).signature, types);
+            this.begin(program, program.instance(install).signature, types, null);
         }
         const frame = selected === null ? program.driverRoots.frame : selected.driver.frame;
         if (frame !== null) {
-            this.begin(program, program.instance(frame).signature, types);
+            this.begin(program, program.instance(frame).signature, types, null);
         }
+        this.graph.spread(this.supplied);
+        // Private captures matter for crossing and retention, but a caller
+        // cannot reach them through the function's calling convention.
+        this.storedParts(program, contents, true);
         this.graph.spread(this.marks);
         this.retention(program);
     }
@@ -115,21 +121,40 @@ export class Outside {
         return this.marks.at(this.types + type.position) !== 0;
     }
 
+    supplies(type: TypeId): boolean {
+        return this.supplied.at(this.types + type.position) !== 0;
+    }
+
     // A caller on either side may use a value of this type.
     crosses(type: TypeId): boolean {
         return this.marks.at(type.position) !== 0 || this.gives(type);
     }
 
+    private seed(this: mut<Outside>, index: uint32, visible: boolean): void {
+        this.marks.replace(index, 1);
+        if (visible) {
+            this.supplied.replace(index, 1);
+        }
+    }
+
     // The function takes its inputs on this side and gives its result on the other one.
-    private begin(this: mut<Outside>, program: Program, signature: CallSignature, side: uint32): void {
+    private begin(
+        this: mut<Outside>,
+        program: Program,
+        signature: CallSignature,
+        side: uint32,
+        opaque: Uint32Vector | null,
+    ): void {
+        const back = this.types - side;
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
             const input = program.input(program.at(signature.inputs, position));
-            this.marks.replace(side + input.type.position, 1);
+            const visible = opaque === null || opaque.at(position) === 0;
+            this.seed(side + input.type.position, visible);
             if (input.content.mutable()) {
-                this.marks.replace(this.types - side + input.type.position, 1);
+                this.seed(back + input.type.position, visible);
             }
         }
-        this.marks.replace(this.types - side + signature.result.position, 1);
+        this.seed(back + signature.result.position, opaque === null || opaque.at(signature.inputs.count) === 0);
         if (side === this.types) {
             this.kept.replace(signature.result.position, 1);
         }
@@ -147,12 +172,21 @@ export class Outside {
         this.graph.connect(this.types + from, to);
     }
 
-    private parts(this: mut<Outside>, program: Program, contents: TypeContents): void {
+    private storedParts(this: mut<Outside>, program: Program, contents: TypeContents, environments: boolean): void {
         const inside: borrow<Graph> = contents.named();
         for (let part: uint32 = 0; part < this.types; part += 1) {
             for (let edge = inside.first(part); edge !== 0; edge = inside.next(edge)) {
-                this.along(inside.target(edge), part);
+                const parent = inside.target(edge);
+                if (program.types.kind(new Id<TypeRow>(parent)).same(kindCallable) === environments) {
+                    this.along(parent, part);
+                }
             }
+        }
+    }
+
+    private parts(this: mut<Outside>, program: Program, contents: TypeContents): void {
+        this.storedParts(program, contents, false);
+        for (let part: uint32 = 0; part < this.types; part += 1) {
             const type = new Id<TypeRow>(part);
             if (program.types.open(type)) {
                 continue;

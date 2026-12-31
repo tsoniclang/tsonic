@@ -1,4 +1,7 @@
-import { kindNominal } from "../../types/domains/domains.js";
+import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
+import { rowCount } from "../../platform/list.js";
+import type { Types } from "../../types/formation/formation.js";
+import { kindAbsence, kindNominal, kindUnion, kindVariable } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.js";
@@ -219,6 +222,121 @@ export function publishClassForms(bindings: Bindings, headers: Headers, rows: mu
     }
 }
 
+// Only the declaring signature can say what a native operation knows about its values.
+function payload(types: Types, type: TypeId): TypeId {
+    if (types.kind(type).same(kindUnion) && types.alternativeCount(type) === 2) {
+        const left = types.alternative(type, 0);
+        const right = types.alternative(type, 1);
+        if (types.kind(left).same(kindAbsence)) {
+            return right;
+        }
+        if (types.kind(right).same(kindAbsence)) {
+            return left;
+        }
+    }
+    return type;
+}
+
+function carries(types: Types, formal: TypeId, parameter: TypeId): boolean {
+    const type = payload(types, formal);
+    if (type.same(parameter)) {
+        return true;
+    }
+    if (types.kind(type).same(kindNominal)) {
+        for (let i: uint32 = 0; i < types.argumentCount(type); i += 1) {
+            if (types.argument(type, i).same(parameter)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// A result needs a source of the very same parameter in the declaration.
+function opaqueParameter(types: Types, type: TypeId, signature: TypeId | null, receiver: TypeId | null): boolean {
+    if (!types.kind(type).same(kindVariable) || rowCount(types.bounds.conditions(type)) !== 0) {
+        return false;
+    }
+    if (signature === null || (receiver !== null && carries(types, receiver, type))) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
+        if (carries(types, types.parameterType(signature, i), type)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function transport(headers: Headers, formal: TypeId, signature: TypeId | null, receiver: TypeId | null): boolean {
+    const types = headers.types();
+    const type = payload(types, formal);
+    if (types.kind(type).same(kindVariable)) {
+        return opaqueParameter(types, type, signature, receiver);
+    }
+    if (!types.kind(type).same(kindNominal) || types.argumentCount(type) === 0) {
+        return false;
+    }
+    const owner = headers.at(types.nominalOwner(type));
+    if (!is<ClassHeader>(owner) || owner.rule === null || owner.fields !== 0) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < types.argumentCount(type); i += 1) {
+        if (!opaqueParameter(types, types.argument(type, i), signature, receiver)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function opaquePositions(
+    headers: Headers,
+    key: InstanceKey,
+    parent: DeclarationId | null,
+    contract: CallSignature,
+): Uint32Vector {
+    const count = contract.inputs.count;
+    let opaque = zeros(count + 1);
+    const original = headers.at(key.declaration());
+    if (!is<CallableHeader>(original)) {
+        return move(opaque);
+    }
+    const types = headers.types();
+    const signature = original.signature;
+    const offset: uint32 = contract.receiver ? 1 : 0;
+    if (types.parameterCount(signature) + offset !== count) {
+        return move(opaque);
+    }
+    let receiver: TypeId | null = null;
+    let result = types.resultType(signature);
+    if (key.owner !== null) {
+        if (parent === null) {
+            return move(opaque);
+        }
+        const owner = headers.at(parent);
+        if (!is<ClassHeader>(owner)) {
+            return move(opaque);
+        }
+        if (contract.receiver) {
+            receiver = owner.type;
+            if (transport(headers, owner.type, null, null)) {
+                opaque.replace(0, 1);
+            }
+        } else {
+            result = owner.type;
+        }
+    }
+    for (let i: uint32 = offset; i < count; i += 1) {
+        if (transport(headers, types.parameterType(signature, i - offset), null, null)) {
+            opaque.replace(i, 1);
+        }
+    }
+    if (transport(headers, result, signature, receiver)) {
+        opaque.replace(count, 1);
+    }
+    return move(opaque);
+}
+
 export function publishExternal(
     bindings: Bindings,
     headers: Headers,
@@ -237,8 +355,14 @@ export function publishExternal(
     const application = applicationOf(headers, key, rows);
     const declaringClass = bindings.parent(key.declaration());
     rows.nativeArguments(headers.types(), key.declaration(), key.actuals);
-    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration()), deviceBody);
+    const opaque = opaquePositions(headers, key, declaringClass, contract);
+    const overload = new Overload(
+        declaringClass,
+        bindings.overloadPosition(key.declaration()),
+        deviceBody,
+        move(opaque),
+    );
     rows.externals.append(
-        new External(definition(bindings, key.declaration()), overload, application, contract, move(rules)),
+        new External(definition(bindings, key.declaration()), move(overload), application, contract, move(rules)),
     );
 }
