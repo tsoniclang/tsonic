@@ -117,7 +117,9 @@ export function archive(pkg, locked, homes) {
             files.push(file);
         }
     }
-    if (!files.length) throw Error("No cached archive matches Cargo.lock for " + filename);
+    if (!files.length) {
+        throw Error("No cached archive matches Cargo.lock for " + filename);
+    }
     return { files, checksum };
 }
 
@@ -285,7 +287,9 @@ export function states(paths) {
 }
 
 export function contents(path) {
-    if (!statSync(path).isDirectory()) return readFileSync(path);
+    if (!statSync(path).isDirectory()) {
+        return readFileSync(path);
+    }
     const names = readdirSync(path, { encoding: "buffer" }).sort(Buffer.compare);
     return Buffer.concat(names.flatMap((name, i) => (i === 0 ? [name] : [Buffer.from([0]), name])));
 }
@@ -340,7 +344,9 @@ function environment() {
 function configuration(folder, graph) {
     const files = settings(folder);
     const workspace = join(graph.workspace_root, "Cargo.toml");
-    if (readFileSync(workspace, "utf8").includes("profile")) files.push(workspace);
+    if (readFileSync(workspace, "utf8").includes("profile")) {
+        files.push(workspace);
+    }
     return files;
 }
 
@@ -367,7 +373,9 @@ function cargoOptions(project, target, work) {
 
 function rustdocFlags() {
     const encoded = process.env.CARGO_ENCODED_RUSTDOCFLAGS;
-    if (encoded !== undefined) return encoded ? encoded.split("\x1f") : [];
+    if (encoded !== undefined) {
+        return encoded ? encoded.split("\x1f") : [];
+    }
     return (process.env.RUSTDOCFLAGS ?? "").split(/\s+/).filter(Boolean);
 }
 
@@ -447,7 +455,9 @@ function crate(folder, alias, producer) {
             if (pkg.source?.startsWith("registry+")) {
                 const locked = readFileSync(join(graph.workspace_root, "Cargo.lock"), "utf8");
                 const { files, checksum } = archive(pkg, locked, [cargoHome()]);
-                for (const file of files) rows.push("archive", file, checksum);
+                for (const file of files) {
+                    rows.push("archive", file, checksum);
+                }
             }
             return [...rows, ...productInputs(graph, messages)];
         },
@@ -707,10 +717,14 @@ function externs(graph, direct, messages) {
     const folders = new Set();
     for (const line of messages.split("\n").filter(text => text.startsWith("{"))) {
         const row = JSON.parse(line);
-        if (row.reason !== "compiler-artifact") continue;
+        if (row.reason !== "compiler-artifact") {
+            continue;
+        }
         const macro = row.target.kind.includes("proc-macro");
         const file = row.filenames.find(path => (macro ? /\.(so|dylib|dll)$/.test(path) : path.endsWith(".rmeta")));
-        if (!file) continue;
+        if (!file) {
+            continue;
+        }
         folders.add(dirname(file));
         const node = graph.resolve.nodes.find(n => n.id === row.package_id);
         if (node && JSON.stringify([...row.features].sort()) === JSON.stringify([...node.features].sort())) {
@@ -720,10 +734,14 @@ function externs(graph, direct, messages) {
     const args = [];
     for (const [name, id] of direct) {
         const file = products.get(id);
-        if (!file) throw Error("Cargo did not build the locked dependency " + name);
+        if (!file) {
+            throw Error("Cargo did not build the locked dependency " + name);
+        }
         args.push("--extern", name + "=" + file);
     }
-    for (const folder of folders) args.push("-L", "dependency=" + folder);
+    for (const folder of folders) {
+        args.push("-L", "dependency=" + folder);
+    }
     return args;
 }
 
