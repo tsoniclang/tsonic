@@ -393,3 +393,16 @@ In test/programs/cases/cases.test.mjs account for every called case before check
 Run the fourteen readings through the installed package export, including the installed broker. In the compiler test gate compare every refused language case between a build from the same sources made by the released compiler and the self-compiled JavaScript package. Compare full public outcomes, including diagnostic order, sites, related locations and type applications. Check the expected case answers as well. Keep the executable case run through the self-compiled package.
 
 The evaluation comparison reads the requested entry from `request.selection.facts.entries` and runs the checked program in the evaluator. Compare its log, numeric bits and failures with execution of the emitted module. Include a generator offering a concrete object as an interface in the installed writer checks, exercising both resume and early close.
+
+### Installed JavaScript library clients
+
+Stage the selected compiler package and platform beside the client dependencies.
+Build with the selected command. Resolve runtime files through that same installed
+package, including when the client is outside the workspace package tree.
+Compare the exact diagnostics of refused clients. Exercise both the independent
+client and the provider's shared cases with the same public surface.
+
+`libs/test/javascript.mjs` stages the manifest file lists once at the common
+parent of a runner's clients. The selected backend, platform, common and
+tested packages share one lookup root. A source package symlink changes the
+base directory of its own imports and can select another nominal declaration.

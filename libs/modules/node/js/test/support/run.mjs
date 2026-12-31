@@ -1,6 +1,7 @@
 // Builds each case of ../test/cases/ as a package that has this library installed, runs it, and compares the output.
 //   node test/support/run.mjs [PART…]
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
+import { installJavaScript } from "../../../../../test/javascript.mjs";
 import { processCases } from "../platform/process.mjs";
 import { osCase } from "../platform/os.mjs";
 import { pathCase, suffixCase } from "../platform/paths.mjs";
@@ -13,7 +14,6 @@ import {
     readFileSync,
     readdirSync,
     rmSync,
-    symlinkSync,
     copyFileSync,
     writeFileSync,
 } from "node:fs";
@@ -72,12 +72,8 @@ function run([program, ...inputs], cwd) {
 }
 
 async function runJavaScript(folder, provider, name) {
-    mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
-    symlinkSync(root, join(folder, "node_modules", library), "dir");
     const common = "@tsonic/common";
-    symlinkSync(resolve(root, "../../../common"), join(folder, "node_modules", common), "dir");
     const globals = "@tsonic/globals-js";
-    symlinkSync(resolve(root, "../../js/js"), join(folder, "node_modules", globals), "dir");
     writeFileSync(
         join(folder, "package.json"),
         JSON.stringify({
@@ -228,6 +224,7 @@ async function check(name, folder, endpoint) {
 mkdirSync(join(provider, ".temp"), { recursive: true });
 const work = mkdtempSync(join(provider, ".temp/run-")),
     failed = [];
+if (!driver) installJavaScript(work, root, resolve(root, "../../js/js"));
 let next = 0;
 async function worker() {
     while (next < names.length) {

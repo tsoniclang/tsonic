@@ -497,3 +497,11 @@ Parse each selected module, including printed classes, switch clauses, spreads a
 Use the installed common package for reading 4 as well as the executable small case. Collect its unchanged executor/broker.ts with the command's installed resolver and its actual collections, mutex, driver and task sources. Select the exported shutdown entry to reach the private retire. Only the test supplies the four platform imports unavailable to a JS application (io, clock, descriptor and worker_threads/native). Provide them as ordinary source modules with the required contracts, confined to the fixture. Resolve every other dependency normally.
 
 Require one top-level retirement function with the three parameters broker, error and ending. Match a numbered native name as well as the unsuffixed name. Exclude the shorter methods of the broker and the posts queue. Charge the entire original printer span by the shared reading rule. Examine both collection ends and their failure routes. Load the same output into Node and call the installed shutdown export with the four test services. The small case separately exercises the reduced environment. An ambiguous span, unsupported dependency, rejected selection or failed execution fails the gate.
+
+### Installed JavaScript library clients
+
+Stage the selected compiler package and platform beside the client dependencies.
+Build with the selected command. Resolve runtime files through that same installed
+package, including when the client is outside the workspace package tree.
+Compare the exact diagnostics of refused clients. Exercise both the independent
+client and the provider's shared cases with the same public surface.
