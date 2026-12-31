@@ -15,15 +15,16 @@ and index. Read error.message directly. Import exchange separately from common:o
   interior unit. Convert foreign widths by counting the prefix once.
   Each selected unit module declares the encoding as a constant.
   Evaluation, C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
-  The platform provides unit access and construction only. Count bytes,
+  The platform provides unit access, unit scans and construction. Count bytes,
   validate UTF-8, compare scalars and handle case in the package.
   Retain the existing Unicode 17 tables and the context for final sigma.
 * Forward find validates the starting position even for an empty needle
   or a start at the end. An empty needle returns the supplied position.
   For one native unit, text/scan finds its first occurrence from the
-  inclusive offset. The portable scan compares scalarAt at each native
-  offset with the single scalar. Interior units have no scalar. C# uses
-  the corresponding platform unit scan. An absent match returns null.
+  inclusive offset. The portable scan reads the needle scalar once and
+  visits the text scalars once, advancing a native offset by unitWidth.
+  Compare only at or past the start. C# uses the corresponding platform
+  unit scan. An absent match returns null.
   Rebuild a hit with Position.fromUnit on the searched text.
 * For wider needles and for last, split and replace, keep prefix links
   for the needle and two advancing positions.
