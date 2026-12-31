@@ -100,6 +100,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Inference and default types](generics/inference.md)
 - [Finding types from results and claims](generics/claims.md)
 - [Values as type parameters](generics/values.md)
+- [Checking arguments with where](generics/where.md)
 - [Type constructors](generics/type-constructors.md)
 - [Bounds for type constructors](generics/constructor-bounds.md)
 - [Types that depend on a condition](generics/conditional-types.md)

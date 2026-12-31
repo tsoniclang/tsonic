@@ -35,6 +35,7 @@ export function describe(): string {
 | Class | `Invoice` | An instance of a [particular declaration](../types/classes.md) |
 | Interface | `Price` | A [value](../types/interface-values.md) whose class implements the requirement |
 | Generic application | `Box<string>` | A [declaration with its arguments supplied](../generics/classes.md) |
+| Named scalar | `type Month = uint8 & where<isMonth, _>` | [An explicit conversion](../generics/where.md#name-a-checked-scalar) checks entry and preserves the base representation |
 | Alias | `type Cents = int32` | A [second name](../types/aliases.md) for exactly the same type |
 
 Two records with the same field names and types are interchangeable. For two classes the declarations and arguments must agree. An alias keeps the identity of the underlying type.
@@ -106,6 +107,8 @@ export function price(item: string): int32 | null {
 | `T extends { price: int32 }` | A type with at least that [public field](../generics/fields.md) |
 | `T extends Priced & Clone` | A type that satisfies both [requirements](../generics/capabilities.md) |
 | `T extends int32 \| float64` | One of these [number types](../generics/numbers.md) |
+| `T extends where<isFlat, T>` | [Check the description of T](../generics/where.md#inspect-a-type) for each concrete application |
+| `K extends base<uint8>` | A `uint8` or a [named scalar over it](../generics/where.md#share-an-operation-across-base-types) |
 | `N extends comptime<uint32>` | An integer in range, [evaluated at compile time](../generics/values.md) |
 | `F extends typefn<2>` | A [type constructor](../generics/type-constructors.md) with two arguments |
 | `F extends typefn<[Priced, _]>` | A constructor whose first argument can be any [priced type](../generics/constructor-bounds.md) |
