@@ -70,6 +70,7 @@ import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
 import { Unpack } from "../../../core/operations/parts.js";
+import { choiceSource } from "../selection/sources.js";
 import { stableRead, type Transfers } from "../selection/transfers.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { type Outline, Spot } from "../../rows/outline.js";
@@ -896,7 +897,8 @@ export function beforeSavedOperand(code: Verified, points: PointUses, ref: Expre
             }
         }
     }
-    return null;
+    const choice = choiceSource(code, points, ref);
+    return choice !== null && code.body.slot(choice.slot).type.same(row.type) ? choice.slot : null;
 }
 
 // The verifier can record the same grant at acquisition and at use.

@@ -58,13 +58,24 @@ export function installedSlot(code: Verified, points: PointUses, point: Point | 
     design();
 }
 
+/** [lld] The result supplied by either arm of a completed decision. */
+export class InstalledChoice {
+    /** [lld] The decision whose completion includes the selected arm. */
+    readonly decision: OperationId;
+    /** [lld] The one whole owned temporary installed by both arms. */
+    readonly slot: SlotId;
+    constructor(decision: OperationId, slot: SlotId) {
+        design();
+    }
+}
+
 /** [lld]
- * Return the decision whose completion supplies the result of a conditional,
- * short circuit or coalescing expression. Require two reached installations
- * into the requested whole temporary. Publication checks their correspondence
- * to the two blocks. This identifies an interval boundary only.
+ * Require two reached installations of the same whole temporary for a
+ * conditional, short circuit or coalescing expression. Return its slot
+ * and the completing decision together. Publication checks correspondence
+ * to the two blocks. Neither write alone supplies the result.
  */
-export function choiceSource(code: Verified, points: PointUses, ref: ExpressionRef, slot: SlotId): OperationId | null {
+export function choiceSource(code: Verified, points: PointUses, ref: ExpressionRef): InstalledChoice | null {
     design();
 }
 
