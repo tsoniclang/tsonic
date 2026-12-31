@@ -27,6 +27,8 @@ import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js
 
 export class TemplateTypes {
     calls: List<InstanceKey | RequirementKey | null>;
+    /** [lld] Size of the original place-step prefix. Substitution appends synthesized steps outside it. A compacted body has no template correspondence. */
+    readonly steps: uint32;
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;

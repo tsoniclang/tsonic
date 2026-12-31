@@ -320,6 +320,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["ArmPath", words("type")],
     ["ValueRole", words("names")],
     ["Suggestion", words("count authored words")],
     ["NativeSlots", words("explicitReceiver")],
