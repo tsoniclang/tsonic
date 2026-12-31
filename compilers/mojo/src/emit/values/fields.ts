@@ -6,7 +6,7 @@ import { loanForm } from "../../layout/loan.js";
 import { absence, armTag, onlyArm, scalar, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { Choice, type Expression, Load } from "../../tree/expression.js";
-import { intrinsicOptional, intrinsicPointer } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicPointer, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 import { operatorIsNot } from "../../tree/operator.js";
@@ -23,6 +23,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
+import { plainInvoke } from "../adapters/view.js";
 
 // Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
 

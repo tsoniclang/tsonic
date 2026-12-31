@@ -7,7 +7,7 @@ import type {
     FieldGroup,
     Initializer,
 } from "@core/bodies/expressions";
-import type { BindingRef } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { is } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
@@ -32,6 +32,7 @@ import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { Assign, Evaluate } from "../../tree/statement.js";
+import { Cast, Construct, FunctionValue, Literal, Read } from "@core/bodies/expressions";
 
 export function installField(
     reading: Reading,

@@ -24,7 +24,7 @@ import { Impossible, MeasuredLength, TestOnly, AlwaysCheck, BoundCheck, Path } f
 import type { Suspension, Use, Event, Outcome, Departure } from "@program/targets/control/events";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import type { Fault } from "@types/domains/operators";
-import { ownedPassing, readPassing, mutablePassing } from "@types/rows/type-rows";
+import { ownedPassing, readPassing, mutablePassing, type PassingMode } from "@types/rows/type-rows";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall3 } from "../adapters/apply.js";
 import { deviceBound } from "../adapters/checks.js";

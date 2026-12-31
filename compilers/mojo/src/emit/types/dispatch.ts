@@ -616,7 +616,11 @@ function callbackMethod(link: mut<Link>, type: TypeId, owned: boolean, fresh: bo
     const fn = dispatch.part("f");
     giveLoop(dispatch, inputs, dispatch.link.layout.valueLooped(type));
     dispatch.passes(inputs, count);
-    const callee = member(dispatch.link.tree, fn, owned && dispatch.link.program.callableOnce(type) ? keptName : "call");
+    const callee = member(
+        dispatch.link.tree,
+        fn,
+        owned && dispatch.link.program.callableOnce(type) ? keptName : "call",
+    );
     const value = invoke(dispatch.link.tree, callee, inputs);
     dispatch.forward(value, gives);
     return dispatch.finish("invoke", conventionRead, result, true);
