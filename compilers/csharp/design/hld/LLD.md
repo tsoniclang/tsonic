@@ -620,3 +620,16 @@ keeps the selected ref or ref readonly result. Distinguish these keys
 from a retained loan descriptor and from an erased union loan. Require
 matching parameter modes, open result and storage operations. Propagate
 each split to callers through Definitions.refine.
+
+Only a nominal occurrence of the matching declaration can introduce
+its product parameters. An open variable bound to a closed product is
+still a variable. Inspect type arguments only on the open applications
+handled by the C# plan. Leave other open forms to their own layouts.
+
+Give the physical tag of each selected union arm one uint constant in
+UnionTag in the generated program namespace. Derive its name from the
+arm's allocated payload name, reserve Absent for zero and disambiguate
+before printing uses. Retain the shared arm identity and the CLR storage
+width, including conversions between unions. Use those constants for
+tests, selections and construction. Other discriminants, such as method
+slots of a binding, belong to their own representation.

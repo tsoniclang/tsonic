@@ -10,7 +10,7 @@ import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import { kindList } from "@types/domains/domains";
 import type { Product } from "../layout/products.js";
-import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { scalarName } from "../layout/shape.js";
 import { Aggregate, Invoke, Syntax, type Expression } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
@@ -44,6 +44,10 @@ class Parameters {
     // position. The closed application supplies the actual storage policy.
     collect(this: mut<Parameters>, program: Program, open: TypeId | null, product: Product | null): boolean {
         if (open === null || product === null || !program.types.open(open)) {
+            return true;
+        }
+        const source = program.types.at(open).shape;
+        if (!is<ClassType>(source) || source.declaration.position !== product.owner) {
             return true;
         }
         const count = program.types.argumentCount(open);
@@ -175,6 +179,9 @@ function binderOwner(program: Program, type: TypeId | null): uint32 | null {
     const shape = program.types.at(type).shape;
     if (is<Variable>(shape)) {
         return shape.asked ? null : shape.declaration.position;
+    }
+    if (!is<ClassType>(shape) && !program.types.kind(type).same(kindList)) {
+        return null;
     }
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
         const owner = binderOwner(program, program.types.argument(type, i));
