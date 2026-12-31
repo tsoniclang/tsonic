@@ -240,15 +240,33 @@ constant id. No name table survives into the next project.
 Shapes borrows the selected module owners directly from OutputNames. Resolve native types, including nested arguments, when constructing
 the closed type. Print and check the same spelling. Never link names by substitution in C# or a serialized signature. Refuse a missing owner.
 
-Preserve authored case and spelling in each declaration and use. Escape keywords with @.
-Suffix only actual collisions, including conflicts with runtime types, CLR names and nested payloads. Use identity-based names for compiler-created details. Choose generated pattern locals after source locals. Qualify shared constants through M0.
-Keep static readonly values with their closed owner. Use declaration ids even for re-exports. A private name never depends on a public spelling being globally unique.
+Emit one C# file per contributing module at `generated/<package>/<source path>.cs`.
+Use the logical path from shared, with safe relative components. Keep folders and
+case. A path collision after native normalization changes only the colliding
+leaf. Include declarations and closed applications in the file of their
+definition or selected alias, even if it has no functions. A re-export changes
+no owner. Derive the internal static class from the file leaf. Use that owner
+on calls across classes, including callbacks, exports and the application entry.
+Keep receiver methods on their structs. Only target support belongs in
+`CompilerServices`, shapes without a source in `Layouts` and check locations
+in `Tsonic.Runtime.FaultSites`. Count output folders in relative source maps.
 
-Keep closures, dispatch tables and release helpers private in one internal static partial class M0 to avoid wider access and cross-class qualification.
-Place methods by their definition module, including specializations.
-For multiple parts derive source names from the package instance and module name digest (module id for in-memory emission without a digest).
-M0.cs holds shared declarations or the entire single-part program. Split again before the next complete member group would exceed 8,192
-lines including the file wrapper. Keep a larger single group intact.
+Preserve authored spelling, using @ for a C# keyword. Reserve authored names
+before generated ones in each C# scope. Use shared plain stems when unique,
+then the shared closed argument spelling for competing applications. Resolve
+remaining conflicts in stable declaration order, skipping reserved siblings.
+For an additional save of count use count_2. Two generated counters become
+counter_1 and counter_2. One stays counter. Use shared value suggestions for
+bindings and stored expressions, and purpose for target-only storage such as
+the executor. Reuse the spelling everywhere a symbol appears. No name carries
+a worker number, absolute path, digest or storage index.
+
+Keep a single read at its use when its source is unchanged and the move
+preserves order, trapping, lifetime and evaluation count. Retain storage for
+a changed value, a durable reference, cleanup or a suspension. A typed local
+needs no cast around a literal already implicitly convertible there. Preserve
+overload resolution and the selected arithmetic width in other contexts.
+
 For a dense constant backed by a CLR array, pass one typed array initializer
 to `ListBlock.Adopt`. Keep the checked element order. No chained calls,
 intermediate block or second copy. Inline and sparse constants keep their
@@ -274,7 +292,7 @@ as Encoded followed by decimal scalars prefixed by underscores. Use Encoded_ArgN
 When a property would have its enclosing type's name, use Encoded_Field and the same scalar suffix. Test event with a field event.
 In Exports.cs keep public declarations in the export namespace. Forward arguments and refs in one expression to internal ExportCalls.Encoded_CallN
 in Tsonic.Generated. Put all conversion bodies and projection helpers there.
-Qualify references across these namespaces. A public Text, M0 or Projection0 then keeps its name without hiding internal types. Relocate both namespaces
+Qualify references across these namespaces. A public Text, CompilerServices or Projection0 then keeps its name without hiding internal types. Relocate both namespaces
 together in the embedded reader and case batches. Test Text with a string field.
 
 Attach `#line` to calls and potentially failing expressions using the selected source sites. Skip pure moves, labels and declarations. For an invalid directive path
@@ -349,10 +367,10 @@ Under the selected output folder, normally `out/csharp/`, the design writes
         Start.cs                 application only
         Exports.cs               library only
         Messages.cs              fixed language faults when needed
-        M0.cs                    single unit or shared declarations
-        M_<digest>.cs            module methods, _1, _2 etc. for continuations
-        Module<source>.cs        in-memory fallback without a digest
-        Types<ordinal>.cs        closed layouts and dispatch tables
+        <package>/<path>.cs      module methods and types
+        CompilerServices.cs      shared target helpers when used
+        FaultSites.cs            runtime check locations when used
+        Layouts.cs               unowned shapes and inline storage
         Data<ordinal>.cs         constants and source locations
     runtime/                     selected C# runtime sources in their subfolders
 

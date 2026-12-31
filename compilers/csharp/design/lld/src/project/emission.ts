@@ -44,6 +44,7 @@ export class CSharpEmission {
     }
 }
 
+/** [lld] Use a single set of module owners for entry, exported calls, callbacks and definitions. Deliver source parts by logical path. Only unowned shapes and width or address helpers go into Layouts.cs. */
 export function emitProject(program: Program, options: CSharpOptions, selection: CSharpSelection): CSharpEmission {
     design();
 }

@@ -346,7 +346,7 @@ number. A tag, loan or field projection belongs to the captured value.
 
 The checked identity layout uses `Owner.Create<T>()` for construction
 and `Data<T>()` for field installation, even when there are no
-initializers. A closure environment belongs to `M0`. A receiver
+initializers. A closure environment belongs to `CompilerServices`. A receiver
 method can construct it with its internal qualified name.
 
 If an operand never reaches its observation, propagate that operation

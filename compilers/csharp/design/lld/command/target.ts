@@ -2,7 +2,6 @@ import { design } from "../design.js";
 import type { NativeSlots } from "@index";
 import type { InputBytes } from "@platform/input";
 import type { Assembly } from "@program/rows/program";
-import { content } from "../reader/packages/digest";
 import { Output } from "@command/output/output";
 import { installed } from "@command/package/npm";
 import { setup } from "./setup";

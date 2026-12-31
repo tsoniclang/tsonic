@@ -61,6 +61,9 @@ export class Routine {
     /** [lld] Export symbol named by the selected cname attribute. */
     symbol: string | null;
     sourceModule: uint32;
+    /** [lld] Shared application spelling for competing closed methods. Reserve the injected executor among local bindings. */
+    application: string;
+    caller: string;
     /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;
     /** [lld] The result borrows the struct receiver according to Signature.result.origins. A byref result requires an explicit receiver to preserve the CLR escape rules. */
@@ -121,6 +124,9 @@ export class Routine {
 }
 
 export class Variable implements ImplicitlyCopyable {
+    /** [lld] A source binding keeps its name. Defer naming a save until the visible saves and their first available suffixes are known. */
+    suggestion: string;
+    firstSuffix: uint32;
     name: string;
     type: Type;
     optional: string;

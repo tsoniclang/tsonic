@@ -1,4 +1,5 @@
 import { design } from "../../design.js";
+import type { Struct } from "../tree/item.js";
 import { Symbols } from "./types.js";
 import type { Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
@@ -10,10 +11,10 @@ export function programScope(runtime: boolean): string {
 export class Part {
     sites: boolean;
     members: string[];
-    readonly source: uint32 | null;
-    readonly index: uint32;
+    readonly path: string;
+    readonly owner: string;
     lines: string[];
-    constructor(source: uint32 | null, index: uint32) {
+    constructor(path: string, owner: string) {
         design();
     }
     text(runtime: boolean): string {
@@ -26,8 +27,9 @@ function checkSites(parts: mut<Part[]>, tree: Tree): void {
     design();
 }
 
-/** [lld] Emit a capture environment as an internal nested partial struct of M0 so methods on receiver structs can construct it. For ReadyTask return a Job with the completed CLR task, including a stored Fault and the result release policy. */
-export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean): Part[] {
+/** [lld] Emit a capture environment as an internal nested partial struct of CompilerServices so methods on receiver structs can construct it. For ReadyTask return a Job with the completed CLR task, including a stored Fault and the result release policy. */
+/** [lld] Collect whole structs and method groups by definition module. Use its owner only for static members and correct the mapping root by folder depth. Keep check sites in FaultSites and shared helpers in CompilerServices. */
+export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[], faults: boolean): Part[] {
     design();
 }
 
