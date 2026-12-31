@@ -43,7 +43,7 @@ import { deviceLoan, deviceRead } from "../adapters/checks.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
 import { complete } from "../cleanup/entries.js";
 import { callInput, prepareCall, handoff, formalInput, directCaptures, separateElements, deviceText } from "./calls.js";
-import { installField, appendRange, installGroup, recordField, rangeCall } from "./construction.js";
+import { installField, appendRange, installGroup, RecordInputs, rangeCall } from "./construction.js";
 import { grown, growsInside, growsNot, growsText, growTarget, heldPart, growsList } from "./growth.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
@@ -781,6 +781,7 @@ export function writeConstruct(
         return extendPlace(reading, frame, id, node, way);
     }
     let fields = new IdList<Expression>();
+    const record = new RecordInputs(frame, type, node);
     const before = frame.unfinishedParts();
     let start: uint32 = 0;
     if (kind.same(kindList)) {
@@ -808,7 +809,7 @@ export function writeConstruct(
             } else {
                 const last = i + 1 === rowCount(node.parts);
                 const item = last ? value : partName(reading, frame, node.receiver, part.position, value);
-                recordField(frame, type, part, item, fields);
+                record.add(frame, part, item, fields);
                 complete(reading, frame, part.install);
             }
         } else if (is<AppendRange<Use>>(part)) {
@@ -839,7 +840,7 @@ export function writeConstruct(
                     return null;
                 }
                 const named = partName(reading, frame, node.receiver, field.position, item);
-                recordField(frame, type, field, named, fields);
+                record.add(frame, field, named, fields);
                 complete(reading, frame, field.install);
             }
         }

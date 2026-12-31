@@ -17,18 +17,19 @@ import {
     Ordered,
 } from "@program/targets/control/cleanup";
 import type { Cleanup, Region, Action, Work, InstallValue, Step, Entry } from "@program/targets/control/cleanup";
-import { EntryKey, Finish, Path, Raise } from "@program/targets/control/events";
+import { EntryKey, Finish, Guard, Path, Raise } from "@program/targets/control/events";
 import type { Departure, Event, Outcome } from "@program/targets/control/events";
 import { runtimeCall2 } from "../adapters/apply.js";
 import { guard, applyChanges, protectProved, sampled, endRaises, writeEnd, orderedEnd } from "./ends.js";
 import { Installation, passThrough, inGroup, GroupedOutcome, grouped, outside, arrive, defer } from "./route.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { reference, member, truth, take, method1, invoke1, typeValue } from "../frame/expression.js";
+import { reference, member, truth, take, method0, method1, invoke1, typeValue } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { Snapshot, ActiveRow, DeferredExit } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
 import { handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
+import { movedOut } from "../slots/moved.js";
 import { partHome } from "../slots/split.js";
 import { updatePart } from "../values/packed.js";
 import { concat, decimal } from "../../platform/format.js";
@@ -193,7 +194,12 @@ function compatible(yes: Remaining, no: Remaining): boolean {
     if (yes === null || no === null) {
         return yes === null && no === null;
     }
-    return is<Installation>(yes) && is<Installation>(no) && yes.empty === no.empty;
+    return (
+        is<Installation>(yes) &&
+        is<Installation>(no) &&
+        yes.empty === no.empty &&
+        (yes.optional === null) === (no.optional === null)
+    );
 }
 
 function finishArm(reading: Reading, frame: mut<Frame>, body: Block, join: StepRef | null, state: Remaining): Block {
@@ -234,7 +240,7 @@ function writeAction(
         // The end of the old value says whether Mojo sees that the place is empty.
         const old = is<EndValue>(work) && work.hook === null;
         if (installation !== null && (empty || old)) {
-            remaining = new Installation(installation.place, installation.value, installation.pointer, empty);
+            remaining = new Installation(installation.place, installation.value, installation.pointer, empty, null);
         }
     }
     if (failure !== null && !passThrough(reading, frame, failure)) {
@@ -443,6 +449,27 @@ export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event,
     }
 }
 
+// The selected path can skip a payload end for a known null. Its native container still exists.
+function endEmpty(frame: mut<Frame>, work: InstallValue, installation: Installation): void {
+    const optional = installation.optional;
+    if (optional === null) {
+        return;
+    }
+    const occupied = work.occupied;
+    const owner = movedOut(frame.link, optional, installation.place);
+    const end = method0(frame.link.tree, owner, "deinit_assert_empty");
+    const finish = new Evaluate(end, true);
+    if (is<Guard>(occupied)) {
+        const test = sampled(frame, occupied);
+        frame.begin();
+        frame.statement(finish);
+        const branch = frame.end();
+        frame.statement(new If(test, branch, null));
+    } else if (occupied) {
+        frame.statement(finish);
+    }
+}
+
 export function install(
     reading: Reading,
     frame: mut<Frame>,
@@ -468,11 +495,14 @@ export function install(
         const home = frame.home(root);
         const fill = method1(frame.link.tree, home, "fill", given);
         frame.statement(new Evaluate(fill, true));
-    } else if (installation.empty) {
-        const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
-        frame.statement(new Evaluate(fill, true));
     } else {
-        assignPlace(frame, target, given);
+        endEmpty(frame, work, installation);
+        if (installation.empty) {
+            const fill = runtimeCall2(frame.link, runtimeFillplace, target, given);
+            frame.statement(new Evaluate(fill, true));
+        } else {
+            assignPlace(frame, target, given);
+        }
     }
     complete(reading, frame, work.at);
 }

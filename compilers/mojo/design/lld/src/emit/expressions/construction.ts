@@ -3,7 +3,7 @@
  * Excludes: The operands and their order, which expression.ts owns.
  */
 import { design } from "../../../design.js";
-import { type Initializer, type AppendRange, type FieldGroup } from "@core/bodies/expressions";
+import { type Construct, type Initializer, type AppendRange, type FieldGroup } from "@core/bodies/expressions";
 import { type BindingRef } from "@core/bodies/structure";
 import { type mut } from "@platform/core";
 import { type Use } from "@program/targets/control/events";
@@ -52,13 +52,16 @@ export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGr
     design();
 }
 
-/** [lld] The native name of a field of a constructed record. */
-export function recordField(
-    frame: mut<Frame>,
-    type: TypeId,
-    field: Initializer<Use>,
-    value: ExpressionId,
-    fields: mut<IdList<Expression>>,
-): void {
-    design();
+/** [lld] Only an explicit whole initializer uses positions. If the source supplies fields in a different order, save in source order before filling the argument positions. */
+export class RecordInputs {
+    readonly type: TypeId;
+    readonly reordered: boolean;
+
+    constructor(frame: Frame, type: TypeId, node: Construct<Use>) {
+        design();
+    }
+
+    add(frame: mut<Frame>, field: Initializer<Use>, value: ExpressionId, fields: mut<IdList<Expression>>): void {
+        design();
+    }
 }

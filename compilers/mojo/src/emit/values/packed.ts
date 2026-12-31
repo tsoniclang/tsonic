@@ -55,8 +55,10 @@ export function packedInput(link: mut<Link>, owner: TypeId, logical: uint32, val
 
 // x=a, one input of newObject. The constructor that takes every field packs it by itself.
 export function fieldInput(link: mut<Link>, type: TypeId, position: uint32, value: ExpressionId): ExpressionId {
-    const written = link.names.constructors.whole(type) !== null;
-    const given = written ? value : packedInput(link, type, position, value);
+    if (link.names.constructors.whole(type) !== null) {
+        return value;
+    }
+    const given = packedInput(link, type, position, value);
     return named(link.tree, fieldName(link.program, type, fieldAt(link.program, type, position).name), given);
 }
 

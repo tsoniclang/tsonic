@@ -5,6 +5,7 @@
  * Excludes: The ends on the way, which entries owns.
  */
 
+import type { TypeId } from "@types/rows/type-rows";
 import { design } from "../../../design.js";
 import type { StatementRef } from "@core/bodies/structure";
 import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
@@ -25,11 +26,14 @@ export class Installation implements ImplicitlyCopyable {
     readonly value: ExpressionId;
     readonly pointer: uint32 | null;
     readonly empty: boolean;
-    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
+    // A planned optional that no old end on this path has consumed yet.
+    readonly optional: TypeId | null;
+    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean, optional: TypeId | null) {
         this.place = place;
         this.value = value;
         this.pointer = pointer;
         this.empty = empty;
+        this.optional = optional;
     }
 }
 

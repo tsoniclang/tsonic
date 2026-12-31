@@ -1,5 +1,5 @@
 import { IdList } from "@base/identity/list";
-import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
+import { type AppendRange, type Construct, type FieldGroup, Initializer } from "@core/bodies/expressions";
 import type { BindingRef } from "@core/bodies/structure";
 import { is } from "@platform/core";
 import type { uint32, mut } from "@platform/core";
@@ -17,6 +17,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
+import { movedOut } from "../slots/moved.js";
 import { leaveParts, ownedParts } from "../slots/parts.js";
 import { fieldInput } from "../values/packed.js";
 import { typedInput } from "../values/union.js";
@@ -105,15 +106,43 @@ export function installGroup(reading: Reading, frame: mut<Frame>, group: FieldGr
     }
 }
 
-export function recordField(
-    frame: mut<Frame>,
-    type: TypeId,
-    field: Initializer<Use>,
-    value: ExpressionId,
-    fields: mut<IdList<Expression>>,
-): void {
-    const row = fieldAt(frame.link.program, type, field.position);
-    const held = heldAs(frame.link, row.type, row.content);
-    const given = holding(frame.link, value, held);
-    fields.append(fieldInput(frame.link, type, field.position, given));
+// A handwritten parameter name may be hidden by a module binding. A field name cannot be.
+function reordered(frame: Frame, type: TypeId, node: Construct<Use>): boolean {
+    if (frame.link.names.constructors.whole(type) === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (!is<Initializer<Use>>(part) || part.position !== i) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export class RecordInputs {
+    readonly type: TypeId;
+    readonly reordered: boolean;
+
+    constructor(frame: Frame, type: TypeId, node: Construct<Use>) {
+        this.type = type;
+        this.reordered = reordered(frame, type, node);
+    }
+
+    add(frame: mut<Frame>, field: Initializer<Use>, value: ExpressionId, fields: mut<IdList<Expression>>): void {
+        const row = fieldAt(frame.link.program, this.type, field.position);
+        const held = heldAs(frame.link, row.type, row.content);
+        const given = holding(frame.link, value, held);
+        if (!this.reordered) {
+            fields.append(fieldInput(frame.link, this.type, field.position, given));
+            return;
+        }
+        const saved = frame.temporary(given, false);
+        const input = row.content.owned() ? movedOut(frame.link, row.type, saved) : saved;
+        // Each position is initialized exactly once before the completed object is used.
+        while (fields.count() <= field.position) {
+            fields.append(input);
+        }
+        fields.replace(field.position, input);
+    }
 }

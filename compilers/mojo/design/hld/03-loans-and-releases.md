@@ -518,6 +518,8 @@ The leading individual elements of a list belong to one ArrayBuild. Evaluate the
 
 An optional with a planned release must be consumed on every way, also when it is empty. The way on which it is empty ends it with `x^.deinit_assert_empty()`. This holds for the other way of a choice that moves the value out, and for the end of a traversal.
 
+For an ordinary replacement, use the occupancy supplied on the installation. A live empty optional still needs its native end if the selected cleanup path has not consumed it. Evaluate the incoming value first. On a mixed start, use the guard sampled before changes. A previous end on this path discharges that obligation even when the end failed. A vacant place needs no second move.
+
 A value that a comparison, a test or a call only reads gets no name, no copy and no `^` of its own. A constant in static storage is bound and not copied into a local, if nobody owns the value.
 
 A native move out of a tracked field leaves it uninitialised in Mojo. Both immediate and planned stores restore that field by assignment. A destructive take hidden from Mojo still requires explicit installation into vacant storage.

@@ -164,6 +164,7 @@ export function groupTransfer(reading: Reading, frame: mut<Frame>, event: Event,
 }
 
 /** [lld] Use the two evaluated native operands held for this entry. Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. Use native assignment to initialize or reinitialize a tracked place. For a whole owned destination wrapped in Keep, use fill even after an end emptied the home with take. Use fillplace only for a vacant indirect place. */
+/** [lld] Before direct installation consume the remaining empty optional when its original occupancy is true. A mixed start tests the sampled guard. An old end discharges the obligation on both exits. */
 export function install(
     reading: Reading,
     frame: mut<Frame>,

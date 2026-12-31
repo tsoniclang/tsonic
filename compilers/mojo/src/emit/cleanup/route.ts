@@ -1,3 +1,4 @@
+import type { TypeId } from "@types/rows/type-rows";
 import { Sequence } from "@core/bodies/statements";
 import { sameNode } from "@core/bodies/structure";
 import type { StatementRef } from "@core/bodies/structure";
@@ -43,11 +44,14 @@ export class Installation implements ImplicitlyCopyable {
     readonly pointer: uint32 | null;
     // Nothing is in the place, and Mojo does not see that. An assignment would end a value.
     readonly empty: boolean;
-    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean) {
+    // A planned optional that no old end on this path has consumed yet.
+    readonly optional: TypeId | null;
+    constructor(place: ExpressionId, value: ExpressionId, pointer: uint32 | null, empty: boolean, optional: TypeId | null) {
         this.place = place;
         this.value = value;
         this.pointer = pointer;
         this.empty = empty;
+        this.optional = optional;
     }
 }
 
