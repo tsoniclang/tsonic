@@ -284,7 +284,7 @@ export class MachinePrinter {
                     out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
                 } else {
                     out.text(" { Ok(v) => v, Err(ts0_error) => ");
-                    const blocks = out.blocks();
+                    const blocks = out.blocks;
                     blocks.block(out, tree, failure);
                     out.text(" }");
                 }
