@@ -38,7 +38,7 @@ list for each `SelectedBody.form`.
 | Form and selected facts | Persistent execution state |
 | --- | --- |
 | `Ordinary` or `ConstructorBody` | None for control. A synchronous function returning a job transfers that job. A capture or escaping location can separately need managed backing. |
-| `Task` with `canSuspend` false | No suspended activation. Return a ready owned outcome, preserving a failure before the first wait. |
+| `Task` with no reached wait or with every reached wait proved immediate | No suspended activation. Return a ready owned outcome, preserving a failure before the first wait. |
 | Other `Task` | A native async continuation and its one close owner. A local async function needs an execution owner only when a child or request needs a gate. An explicit activation already supplies the owner. |
 | `SequenceBody` or `AsyncSequence` | Always retain the lazy request position, including unopened ownership. Select the CLR iterator or gated producer by §§7–8. A producer with no pending asynchronous wait can still owe an unopened close or an offer. |
 
@@ -108,12 +108,20 @@ producer. Exhaustion takes `exhausted` without an item. Use the actual
 `closed` departure if close wins. A resumption continues after the
 completed child, never at the beginning of its containing expression.
 
-Only `immediate` authorizes the specified direct producer pair. Preserve
-`requiresInlineResume` even inside nested waits. A CLR awaiter consumes
-an already completed result synchronously. Waiting for such a child
-requires no gate or registration. For a pending child the owner gate preserves the
-`cancellable` opportunity to close. Use the normal awaiter for both
-paths. Keep the original error site.
+For a task wait with shared `Suspension.immediate`, consume the job at
+the await point and read its completed result directly. A nested
+`requiresInlineResume` proof also resumes there. Keep the original
+call, argument order, ownership transfer, failure site and resume work.
+The task keeps an early fault until observation. Never block on a pending
+job. For example, the CLR read corresponding to a proved await in
+`Second` is `First(n).GetAwaiter().GetResult()`. The language job
+also checks the owner and consumes its one observation right.
+
+Keep the native awaiter for an unproved wait. No local cleanup in the
+caller does not imply that an outstanding child can be abandoned. Its
+wake and close rights stay with that chain. An already completed child
+needs no gate or registration. A pending child keeps the selected
+`cancellable` close opportunity.
 A job owns one observation of the CLR task. If the body completes
 without parking, keep the completed task, owner thread and release policy
 directly. Both early faults and successes follow this rule. The first
@@ -121,7 +129,7 @@ pending wait creates the caller's execution, shared by all its subsequent
 waits. Keep explicit activations where fields or native registrations
 require them. A root may need a flow to drive publication or background
 delivery. A direct await or discard of a completed result requires none.
-There is no propagation of ready calls across bodies.
+Only shared proves readiness across bodies.
 
 For `f(xs[next()], await step())` a copied value is the value before the
 wait. A permitted loan retains the evaluated index and original backing.
