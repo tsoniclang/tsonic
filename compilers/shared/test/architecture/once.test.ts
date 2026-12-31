@@ -138,6 +138,11 @@ const decisions = {
         "PrivateGroup.count",
     ],
     originalSourcesOnly: [
+        // Import spellings and comments are taken only from original files.
+        // A generated function adds no module alias.
+        "publishImports",
+        "publishComments",
+        "publishAliasNames",
         // choose dependencies of the supplied modules and automatic imports before checking bodies. A generated
         // function cannot add an import
         "Discovery.activeUses",

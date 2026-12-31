@@ -247,7 +247,13 @@ class Requirements {
     private heads: Uint32Vector;
     private rows: List<Requirement>;
 
-    constructor(code: Verified, graph: Continuations, points: PointUses, handoffs: Uint32Vector) {
+    constructor(
+        code: Verified,
+        graph: Continuations,
+        points: PointUses,
+        handoffs: Uint32Vector,
+        lent: Uint32Vector | null,
+    ) {
         this.heads = zeros(code.body.slotCount());
         this.rows = createList<Requirement>();
         for (let i: uint32 = 0; i < code.useCount(); i += 1) {
@@ -272,6 +278,21 @@ class Requirements {
                 }
             } else {
                 this.read(code, use, node);
+                // The original proof has a copy here. Make the extended read
+                // of its source visible to the same continuation analysis.
+                if (lent !== null) {
+                    const needed = points.supporting(new Id<Use>(i));
+                    for (let j: uint32 = 0; j < needed.count(); j += 1) {
+                        const source = lent.at(needed.at(j).position);
+                        if (source !== 0) {
+                            const place = new Id<Place>(source - 1);
+                            this.place(code, place, node);
+                            for (let k: uint32 = 0; k < use.until.count; k += 1) {
+                                this.place(code, place, graph.starts + code.at(use.until, k).position);
+                            }
+                        }
+                    }
+                }
             }
             for (let j: uint32 = 0; j < use.until.count; j += 1) {
                 this.read(code, use, graph.starts + code.at(use.until, j).position);
@@ -608,7 +629,7 @@ export class Transfers {
             }
             if (slots.count() !== 0) {
                 const graph = new Continuations(code, outline);
-                const needs = new Requirements(code, graph, points, through);
+                const needs = new Requirements(code, graph, points, through, lent);
                 let demand = new Demand(graph.size());
                 for (let i: uint32 = 0; i < slots.count(); i += 1) {
                     let first = heads.at(slots.at(i));

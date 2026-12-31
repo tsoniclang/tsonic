@@ -48,7 +48,17 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/
 import { Value } from "../../../core/bodies/ways.js";
 import type { Block } from "../../../core/storage/block.js";
 import { ArmStep, ElementStep, FieldStep, TargetStep, Place, type PlaceId } from "../../../core/storage/place.js";
-import { type Slot, type SlotId, isLocal, isTemporary } from "../../../core/storage/slot.js";
+import { roleImplicitCopy } from "../../../core/storage/origin.js";
+import { kindString } from "../../../types/domains/domains.js";
+import {
+    constantSlot,
+    SlotUse,
+    InputSlot,
+    type Slot,
+    type SlotId,
+    isLocal,
+    isTemporary,
+} from "../../../core/storage/slot.js";
 import { type borrow, is, move, type uint32 } from "../../../platform/core.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 
@@ -902,4 +912,62 @@ export function separated(code: Verified, points: PointUses, ref: ExpressionRef)
         }
     }
     return null;
+}
+
+export function initialSource(program: Program, code: Verified, makers: Fillers, slot: SlotId): PlaceId | null {
+    const local = code.body.slot(slot);
+    const role = local.role;
+    if (
+        !is<SlotUse>(role) ||
+        !role.same(constantSlot) ||
+        !local.content.owned() ||
+        !program.types.kind(local.type).same(kindString)
+    ) {
+        return null;
+    }
+    const write = makers.only(slot);
+    if (!is<Write>(write) || write.view !== null) {
+        return null;
+    }
+    const temporary = write.value;
+    if (!is<Id<Slot>>(temporary) || !isTemporary(code.body.slot(temporary))) {
+        return null;
+    }
+    const maker = makers.source(temporary);
+    if (maker === null || !code.reached(maker)) {
+        return null;
+    }
+    const row = code.body.row(maker);
+    const copy = row.operation;
+    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy)) {
+        return null;
+    }
+    const place = code.body.place(copy.place);
+    const root = place.root;
+
+    if (!is<Id<Slot>>(root) || !place.type.same(local.type)) {
+        return null;
+    }
+    const owner = code.body.slot(root);
+    if (
+        (!is<InputSlot>(owner.role) && (!isLocal(owner) || owner.name === null || !owner.content.owned())) ||
+        program.rows.shared(owner.type)
+    ) {
+        return null;
+    }
+    const borrowed = !owner.content.owned();
+    if (borrowed && place.steps.count === 0) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
+        const step = code.body.step(code.body.at(place.steps, i));
+        if (borrowed && i === 0) {
+            if (!is<TargetStep>(step)) {
+                return null;
+            }
+        } else if (!is<FieldStep>(step) || program.rows.shared(step.type)) {
+            return null;
+        }
+    }
+    return copy.place;
 }

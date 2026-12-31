@@ -1,8 +1,11 @@
 /** [lld]
- * For a local with one implicit text copy from a read input, follow the
+ * For a local with one implicit text copy from an input or a named local, follow the
  * verified demand through temporary reads. Retain the source only for
  * ordinary fields of value types and observing consumers, including text
- * joins. Reject unstable paths and all moves, storage or lifetime changes.
+ * joins. Check the actual input against all result origins. A synchronous
+ * read can copy its scalar without retaining the caller's address. Keep
+ * the stronger input proof separate. Exclude transferred roots, shared
+ * indirection, short-lived producers and undocumented lifetime extensions.
  * Publish permission at the declaration only. This is not an input fact.
  * Owns: Binding homes, slot state, traversal counters and cleanup storage for one selected body.
  * Compute requirements from verified operations, supports, releases and frames once.
@@ -23,6 +26,7 @@ import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { BindingRef, BodyStamp, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
 import type { Program, SourceSite } from "../../rows/program.js";
+import type { PlaceId } from "../../../core/storage/place.js";
 import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import type { borrow, ImplicitlyCopyable, mut, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
@@ -99,8 +103,10 @@ export class SlotState {
      * whole replacement.
      */
     readOnlyInput: boolean;
-    /** [lld] Stable input of a candidate constant observation. Null after any incompatible demand. */
-    initialLoan: SlotId | null;
+    /** [lld] Source place of a candidate loan. Null after any incompatible demand. */
+    initialLoan: PlaceId | null;
+    /** [lld] An explicit owning use can take the root away before a dependent read. */
+    consumed: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -127,7 +133,7 @@ export class SlotState {
 
 /** [lld] Preserve the order of structure bindings followed by proof-only slots. */
 export class Homes {
-    /** [lld] Slots proven eligible for declaration loans before choosing any implicit transfers. */
+    /** [lld] One-based source place for each declaration loan. Zero for a binding with no loan. */
     readonly lent: Uint32Vector | null;
     /** [lld] Proof slot of each non-synthetic binding. */
     readonly slots: Uint32Vector;
@@ -157,7 +163,8 @@ export class Homes {
     /** [lld]
      * A whole temporary number, Boolean or character and its read loan
      * must each have just one consumer. Require a direct synchronous
-     * observing formal, no other storage obligations and a clean interval.
+     * read parameter, no result origin naming it, no other storage
+     * obligations and a clean interval. The callee may copy the value.
      */
     immediateRead(program: Program, selected: Facts, number: uint32, use: Use, maker: OperationId): boolean {
         design();

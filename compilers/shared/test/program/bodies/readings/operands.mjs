@@ -180,6 +180,15 @@ export function immediateReads(api) {
             n: int32;
             constructor(n: int32) { this.n = n; }
         }
+        function copied(x: int32): int32 { return x; }
+        function other(x: int32, y: int32): borrow<int32, y> { return y; }
+        class Box {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+        }
+        export function returned(n: int32): int32 { return copied(n + 1); }
+        export function independent(n: int32): int32 { return other(n + 1, n); }
+        export function stored(n: int32): Box { return new Box(n + 1); }
         function positive(x: int32): boolean { return x > 0; }
         function invert(x: boolean): boolean { return !x; }
         function letter(): char { return char("y"); }
@@ -194,11 +203,22 @@ export function immediateReads(api) {
         export function text(x: string): boolean { return size(x + "x"); }
         export function retained(n: int32): int32 { return pin(n + 1); }
     `;
-    for (const name of ["number", "flag", "character", "saved", "text", "retained"]) {
+    for (const name of [
+        "number",
+        "flag",
+        "character",
+        "saved",
+        "text",
+        "retained",
+        "returned",
+        "independent",
+        "stored",
+    ]) {
         const selected = selection(api, { library: true, source }, name);
         const body = api.textBody(selected, name, null);
         const call = body.rows.expressions.find(
-            row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length !== 0,
+            row =>
+                ["Call", "Construct"].includes(api.variantExpression(row.kind)) && row.kind.value.inputs.length !== 0,
         );
         const [use, later] = call.kind.value.inputs;
         assert.equal(api.variantAccess(use.access), "Lend", name);

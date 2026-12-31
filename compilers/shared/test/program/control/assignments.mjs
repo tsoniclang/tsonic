@@ -461,6 +461,61 @@ export function declarationReads(compile, client) {
         assert.deepEqual(subjects(select("field"), "Projection"), [whole, whole]);
     });
 
+    test("a local loan keeps the original place through its last observation", () => {
+        const api = client();
+        const select = compile(`
+            class Request {
+                value: string;
+                constructor(s: string) { this.value = s; }
+            }
+            function copyOf(s: string): string { return s; }
+            function equal(s: string, other: string): boolean { return s === other; }
+            function retain(s: string): borrow<string, s> { return s; }
+            export function copies(request: Request): boolean {
+                const wrapper = request.value;
+                return equal(copyOf(wrapper), wrapper);
+            }
+            export function ownedRoot(s: string): boolean {
+                const owner = new Request(s);
+                const wrapper = owner.value;
+                const saved = copyOf(owner.value);
+                return saved === wrapper;
+            }
+            export function whole(s: string): boolean {
+                const owner = copyOf(s);
+                const wrapper = owner;
+                return wrapper === "ok";
+            }
+            export function temporary(s: string): boolean {
+                const wrapper = new Request(s).value;
+                return wrapper === "ok";
+            }
+            export function storage(request: Request): boolean {
+                const wrapper = request.value;
+                const ref: borrow<string> = retain(wrapper);
+                return ref === "ok";
+            }
+            export function change(s: string): boolean {
+                let owner = new Request(s);
+                const wrapper = owner.value;
+                owner.value = "later";
+                return wrapper === "ok";
+            }
+        `);
+        for (const name of ["copies", "ownedRoot", "whole", "temporary", "storage", "change"]) {
+            const body = select(name);
+            const item = body
+                .named("declare")
+                .map(x => x.value)
+                .find(d => api.bindingAt(body.sample, d.binding).name === "wrapper");
+            const expected = ["copies", "ownedRoot", "whole"].includes(name);
+            assert.equal(api.bindingAt(body.sample, item.binding).lendInitial, expected, name);
+            if (expected) {
+                assert.equal(api.variantAccess(item.initial.access), "CopyValue", name);
+            }
+        }
+    });
+
     test("only read uses of a stable input permit a local text loan", () => {
         const api = client();
         const select = compile(`

@@ -290,10 +290,10 @@ export class AccessProof {
     readonly starts: List<Launch>;
     readonly literals: List<DeviceText>;
 
-    constructor(program: Program, code: Verified, facts: Facts, body: SelectedBody) {
+    constructor(program: Program, code: Verified, facts: Facts, body: SelectedBody, source: uint32) {
         const owner = body.owner;
         const tree = code.body.structure();
-        const inputs = new InputProof(program, code, facts, body.number);
+        const inputs = new InputProof(program, code, facts, source);
         const points: borrow<PointUses> = inputs.points;
         let statements = createList<StatementRef>();
         let expressions = createList<ExpressionRef>();

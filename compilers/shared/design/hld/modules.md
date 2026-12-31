@@ -74,14 +74,14 @@ The last column names the test folder relative to `test`.
 | evaluate/state | Maintains the state and resource consumption of a running evaluation | account activity constants frame location machine memory outcome source value | evaluate/client |
 | evaluate/operations | Computes an operation result from the values held by the interpreter | atomics build compute computed describe interior lists parts scalars storage transfer | evaluate |
 | evaluate/control | Determines the next operation and unwinds a completed or failing call | result run | evaluate |
-| program/rows | Defines the data of a closed program and how its bodies are addressed | attributes body-list boundary demand driver externals function-source intact kernel-checks kernels made operands order outline packed program | program/entry |
+| program/rows | Defines the data of a closed program and how its bodies are addressed | attributes body-list boundary comments demand driver externals function-source intact kernel-checks kernels made operands order outline packed program | program/entry |
 | program/projection | Interprets a choice in a template under a particular application | answers applications decisions deliveries | program |
 | program/types | Calculates layouts and type contents used by the closed program | contents declarations layouts outside placement public-names type-contents type-text | program |
 | program/targets | Determines which operations and storage a target must retain | refusal releasing reliances supply | program/ownership |
 | program/targets/selection | Select entries, close their demands and prove which values stay within an activation | counting cycles demand dispatch ends facts invocations jobs kernel-links ready stays storage suggestions suppliers task-fields transfers | program/ownership |
 | program/targets/control | Delivers selected typed bodies, projects scoped cleanup and proves where frames may live | bodies cleanup events exits frames narrowing select storage | program/ownership |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | flow nodes promises sources table | program/ownership |
-| program/applications | Reserves each needed instance and resolves its concrete call targets | clones demand entries instantiate pending requirements sites targets translation | program/entry |
+| program/applications | Reserves each needed instance and resolves its concrete call targets | clones comments demand entries instantiate pending requirements sites targets translation | program/entry |
 | program/templates | Determines which bodies and inputs have to be ready to check a template | bonds dependencies groups initializers needs remaining requests sources templates | program |
 | program/search | Discovers the bodies and generated functions required by each entry | activations bodies waiting walk | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | constants outcomes prerequisites | program |

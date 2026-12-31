@@ -72,10 +72,12 @@ At a call, `Invocation.suppliers` gives one set per formal input. Preserve the s
 A loan normally requires an address for a fresh whole result. A number,
 Boolean or character computed for one immediate observing input may stay
 in its operand position. Require an unchanged, unconverted value, a
-synchronous call that cannot retain the address, and no intervening
+synchronous call whose result cannot retain this input, and no intervening
 obligation or later saved operand. Keep the verified backing, access,
 support and activation. A selected base or an address needed for later
-work still has its own home.
+work still has its own home. Copying a scalar inside the callee does not
+extend the life of the address. Use the result origins of this input,
+including the receiver, even if the result borrows a different input.
 
 A local declaration can keep a read of its initializer instead of making an
 implicit copy only when `Binding.lendInitial` permits it. This describes the
@@ -83,10 +85,12 @@ declaration, independently of how the function received its inputs. It does
 not permit a move or change any later access. The writer may always keep
 the selected copy.
 
-Shared proves this for a constant text binding initialized from a read input
-or a path of ordinary value fields on it. The input remains available and
-unchanged throughout the binding. Check all dependent uses on every exit.
-A text join observes its parts. An owned delivery, an explicit copy at
+Shared proves this for a constant text binding initialized from an input,
+receiver or named local, directly or through ordinary fields of a value.
+The source must remain available and unchanged throughout the loan.
+Include the source place in the demands of the new binding on every exit.
+A text join and an immediate synchronous read that cannot carry the
+argument out observe the text. A copy made by the callee is independent. An owned delivery, an explicit copy at
 initialization, access by identity, a change, capture, escape, suspension,
 a required move or an uncertain source prevents the loan. Choose transfers
 only after this proof. No final read may transfer a borrowed local. No reference

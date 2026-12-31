@@ -58,17 +58,16 @@ import {
 } from "../../../core/bodies/verified.js";
 import { ClosureBuild, Join } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
+import type { Input } from "../../../core/storage/signature.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { Arithmetic, Compare, Compute, Not, Test, Unary } from "../../../core/operations/compute.js";
 import { Advance, Choose, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
-import { ElementStep, FieldStep, Place, type PlaceId, TargetStep } from "../../../core/storage/place.js";
+import { ElementStep, Place, type PlaceId } from "../../../core/storage/place.js";
 import {
     CaptureSlot,
-    constantSlot,
-    SlotUse,
     InputSlot,
     isLocal,
     isResult,
@@ -91,7 +90,7 @@ import { compareIdentity, compareExternal, PlainSubject } from "../../../types/d
 import type { Program, SourceSite } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import { Outline } from "../../rows/outline.js";
-import { endedSlot, requiresSave } from "./storage.js";
+import { endedSlot, initialSource, requiresSave } from "./storage.js";
 
 export class DeclarationSite implements ImplicitlyCopyable {
     lendInitial: boolean;
@@ -324,7 +323,8 @@ export class SlotState {
     partial: boolean;
     takesWholeCapture: boolean;
     readOnlyInput: boolean;
-    initialLoan: SlotId | null;
+    initialLoan: PlaceId | null;
+    consumed: boolean;
     suspended: boolean;
     advance: SlotId | null;
     escapes: boolean;
@@ -342,6 +342,7 @@ export class SlotState {
         this.takesWholeCapture = false;
         this.readOnlyInput = false;
         this.initialLoan = null;
+        this.consumed = false;
         this.suspended = false;
         this.advance = null;
         this.escapes = false;
@@ -405,7 +406,9 @@ function synchronousValue(program: Program, selected: Facts, target: Id<Instance
     );
 }
 
-function observesArgument(program: Program, selected: Facts, code: Verified, call: Call, use: Use): boolean {
+// The address only has to survive the call. A copy made by the callee
+// is independent. The stronger readOnlyInput contract is checked separately.
+function immediateInput(program: Program, selected: Facts, code: Verified, call: Call, use: Use): Id<Input> | null {
     const target = call.target;
     const subject = use.subject;
     if (
@@ -416,18 +419,24 @@ function observesArgument(program: Program, selected: Facts, code: Verified, cal
         use.until.count !== 0 ||
         use.order >= call.inputs.count
     ) {
-        return false;
+        return null;
     }
     const actual = code.body.taken(code.body.at(call.inputs, use.order));
-    if (!is<Id<Slot>>(actual) || !actual.same(subject) || !synchronousValue(program, selected, target)) {
-        return false;
+    if (!is<Id<Slot>>(actual) || !actual.same(subject)) {
+        return null;
     }
-    const inputs = program.instance(target).signature.inputs;
-    if (inputs.count !== call.inputs.count) {
-        return false;
+    const form = selected.bodies.form(program, selected.bodies.instance(target));
+    const signature = program.instance(target).signature;
+    if (
+        form.waits ||
+        form.yields ||
+        signature.inputs.count !== call.inputs.count ||
+        program.types.binding(signature.origins).namesInput(signature.receiver, use.order)
+    ) {
+        return null;
     }
-    const formal = program.at(inputs, use.order);
-    return program.input(formal).content.read() && selected.readsInput(formal);
+    const formal = program.at(signature.inputs, use.order);
+    return program.input(formal).content.read() ? formal : null;
 }
 
 function observation(program: Program, selected: Facts, number: uint32, makers: Fillers, use: Use): boolean {
@@ -442,7 +451,15 @@ function observation(program: Program, selected: Facts, number: uint32, makers: 
     const row = code.body.row(site);
     const op = row.operation;
     if (is<Call>(op)) {
-        return selected.index.job(number, site) === null && observesArgument(program, selected, code, op, use);
+        const formal = immediateInput(program, selected, code, op, use);
+        const target = op.target;
+        return (
+            formal !== null &&
+            selected.index.job(number, site) === null &&
+            is<Id<InstanceKey>>(target) &&
+            synchronousValue(program, selected, target) &&
+            selected.readsInput(formal)
+        );
     }
     // PointUses follows these unique temporary producers back to the input
     // on every consumer. Storage, escape and effective moves still disqualify it.
@@ -476,65 +493,18 @@ function detached(program: Program, code: Verified, source: SlotId, input: SlotI
     return value.content.owned() && scalar(program, value) && !scalar(program, code.body.slot(input));
 }
 
-// Only a read input outlives the whole function without an extra lifetime proof.
-// Its first step selects the referent. Further steps must stay inside that value.
-function initialSource(program: Program, code: Verified, makers: Fillers, slot: SlotId): SlotId | null {
-    const local = code.body.slot(slot);
-    const role = local.role;
-    if (
-        !is<SlotUse>(role) ||
-        !role.same(constantSlot) ||
-        !local.content.owned() ||
-        !program.types.kind(local.type).same(kindString)
-    ) {
-        return null;
-    }
-    const write = makers.only(slot);
-    if (!is<Write>(write) || write.view !== null) {
-        return null;
-    }
-    const temporary = write.value;
-    if (!is<Id<Slot>>(temporary) || !isTemporary(code.body.slot(temporary))) {
-        return null;
-    }
-    const maker = makers.source(temporary);
-    if (maker === null || !code.reached(maker)) {
-        return null;
-    }
-    const row = code.body.row(maker);
-    const copy = row.operation;
-    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy)) {
-        return null;
-    }
-    const place = code.body.place(copy.place);
-    const root = place.root;
-    if (!is<Id<Slot>>(root) || !place.type.same(local.type) || place.steps.count === 0) {
-        return null;
-    }
-    const input = code.body.slot(root);
-    if (!is<InputSlot>(input.role) || !input.content.read() || program.rows.shared(input.type)) {
-        return null;
-    }
-    for (let i: uint32 = 0; i < place.steps.count; i += 1) {
-        const step = code.body.step(code.body.at(place.steps, i));
-        if (i === 0) {
-            if (!is<TargetStep>(step)) {
-                return null;
-            }
-        } else if (!is<FieldStep>(step) || program.rows.shared(step.type)) {
-            return null;
-        }
-    }
-    return root;
-}
-
-function joinedText(code: Verified, use: Use): boolean {
+function textRead(program: Program, selected: Facts, number: uint32, use: Use): boolean {
     const site = use.site;
+    if (!is<Id<OperationRow>>(site) || !use.action.same(useTake) || use.until.count !== 0) {
+        return false;
+    }
+    const code = selected.bodies.code(program, number);
+    const op = code.body.row(site).operation;
     return (
-        use.action.same(useTake) &&
-        use.until.count === 0 &&
-        is<Id<OperationRow>>(site) &&
-        is<Join>(code.body.row(site).operation)
+        is<Join>(op) ||
+        (is<Call>(op) &&
+            selected.index.job(number, site) === null &&
+            immediateInput(program, selected, code, op, use) !== null)
     );
 }
 
@@ -613,7 +583,7 @@ class StorageFacts {
                     }
                     if (
                         state.initialLoan !== null &&
-                        !joinedText(code, use) &&
+                        !textRead(program, selected, number, use) &&
                         !observation(program, selected, number, makers, use)
                     ) {
                         state.initialLoan = null;
@@ -638,6 +608,7 @@ class StorageFacts {
                     editRow(states, source.position).partial = true;
                 }
             } else if (use.action.same(useTake) && use.access.owned()) {
+                editRow(states, source.position).consumed = true;
                 const slot = code.body.slot(source);
                 if (is<CaptureSlot>(slot.role) && slot.content.owned()) {
                     editRow(states, source.position).takesWholeCapture = true;
@@ -753,14 +724,26 @@ function initialLoans(code: Verified, states: List<SlotState>): Uint32Vector | n
         ) {
             continue;
         }
-        const input = rowAt(states, source.position);
-        if (!input.stable || input.suspended || input.escapes || input.captured || input.partial) {
+        const owner = code.body.place(source).root;
+        if (!is<Id<Slot>>(owner)) {
+            continue;
+        }
+        const input = rowAt(states, owner.position);
+        if (
+            !input.stable ||
+            input.suspended ||
+            input.escapes ||
+            input.captured ||
+            input.partial ||
+            input.consumed ||
+            input.conditional
+        ) {
             continue;
         }
         if (lent === null) {
             lent = zeros(rowCount(states));
         }
-        lent.replace(row.slot.position, 1);
+        lent.replace(row.slot.position, source.position + 1);
     }
     return move(lent);
 }
@@ -907,7 +890,7 @@ export class Homes {
         }
         const code = selected.bodies.code(program, number);
         const call = code.body.row(site).operation;
-        if (!is<Call>(call) || !observesArgument(program, selected, code, call, use) || !code.reached(maker)) {
+        if (!is<Call>(call) || immediateInput(program, selected, code, call, use) === null || !code.reached(maker)) {
             return false;
         }
         const op = code.body.row(maker).operation;
