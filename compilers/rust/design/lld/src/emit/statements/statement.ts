@@ -124,7 +124,7 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
     design();
 }
 
-/** [lld] Move the original Failure through the indicated scopes and handler, preserving its site and claim. */
+/** [lld] Move the original Failure through the indicated scopes and handler, preserving any native origin and its claim. */
 function writeThrowValue(frame: mut<Frame>, page: Source, id: StatementRef, node: ThrowValue<Use>): void {
     design();
 }

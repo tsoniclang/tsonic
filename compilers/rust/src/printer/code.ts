@@ -324,8 +324,8 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
     const level = row.operator.level();
     const comparison = row.operator.compares();
     const bitwise = operator === "&" || operator === "|" || operator === "^";
-    const leftLevel = operator === "||" ? 2 : comparison ? level + 1 : level;
-    const rightLevel = operator === "||" ? 2 : level + 1;
+    const leftLevel: uint32 = operator === "||" ? 2 : comparison ? level + 1 : level;
+    const rightLevel: uint32 = operator === "||" ? 2 : level + 1;
     const left = tree.expressionAt(row.left);
     const right = tree.expressionAt(row.right);
     const first = comparison && is<Literal>(left) && !is<Literal>(right) ? inferredInteger(left) : null;

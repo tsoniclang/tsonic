@@ -257,13 +257,11 @@ export class ThreadImplementation implements ImplicitlyCopyable {
     readonly send: boolean;
     readonly lifetimes: uint32;
     readonly conditions: Run<ThreadCondition>;
-    readonly place: string;
-    constructor(name: string, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>, place: string) {
+    constructor(name: string, send: boolean, lifetimes: uint32, conditions: Run<ThreadCondition>) {
         this.name = name;
         this.send = send;
         this.lifetimes = lifetimes;
         this.conditions = conditions;
-        this.place = place;
     }
 }
 

@@ -701,8 +701,7 @@ export class IndexGuard implements ImplicitlyCopyable {
     readonly limit: Id<Expression>;
     readonly index: uint32;
     readonly failed: Block;
-    readonly site: string;
-    constructor(limit: Id<Expression>, index: uint32, failed: Block, site: string) {
+    constructor(limit: Id<Expression>, index: uint32, failed: Block) {
         design();
     }
 }

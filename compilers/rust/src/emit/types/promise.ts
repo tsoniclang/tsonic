@@ -2,9 +2,7 @@ import type { ClassLayout } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import { type ThreadCapability, sendable, shareable } from "@names/declarations/standard";
 import { ThreadCondition, ThreadImplementation } from "../../tree/item.js";
-import { siteOf } from "@program/targets/refusal";
 import { IdList } from "@base/identity/list";
-import { placeText } from "../frame/link.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import { type Forms, valueType } from "./typing.js";
@@ -37,10 +35,9 @@ function implementation(
         const condition = new ThreadCondition(tree.types.add(value), promise.capability(i).send);
         conditions.append(tree.conditions.add(condition));
     }
-    const place = placeText(forms.program, siteOf(forms.program, layout.origin));
     const name = forms.layout.structs.path(type);
     const run = tree.conditions.run(conditions);
-    tree.items.add(new ThreadImplementation(name, capability.send, lifetimes, run, place));
+    tree.items.add(new ThreadImplementation(name, capability.send, lifetimes, run));
     return true;
 }
 

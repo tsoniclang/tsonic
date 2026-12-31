@@ -25,7 +25,6 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { type Link, type Links, constantAccess } from "../../selection/links.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
-import { placeText } from "../frame/link.js";
 import {
     Adapt,
     Callback,
@@ -102,9 +101,8 @@ export function foreign(
     let rows = new IdList<Statement>();
     const condition = external.rules.effects.condition;
     const premise = link.unsafe() ? (condition === null ? external.rules.id : condition) : null;
-    const place = placeText(program, site);
     const native = tree.expressions.add(new Foreign(target, args.values, premise, args.worker));
-    let value = tree.expressions.add(new NativeResult(native, link.error, place));
+    let value = tree.expressions.add(new NativeResult(native, link.error));
     let adapter: Completion | null = null;
     if (link.waits) {
         const slot = tree.bindings.add(new Binding(null, null, false, null));
@@ -115,7 +113,7 @@ export function foreign(
         value = tree.expressions.add(new Variable(slot));
     }
     const completion = link.completion;
-    const raw = completion === null ? value : tree.expressions.add(new NativeResult(value, completion, place));
+    const raw = completion === null ? value : tree.expressions.add(new NativeResult(value, completion));
     const inner = result.inner;
     const payload = link.waits && inner !== null ? tree.types.at(inner) : result;
     const idResult = link.waits ? program.types.argument(signature.result, 0) : signature.result;

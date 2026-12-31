@@ -90,8 +90,8 @@ function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): 
     design();
 }
 
-/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and original failure site. */
-function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
+/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and failure edge. */
+function writeScalar(frame: mut<Frame>, page: Source, node: Scalar<Use>): ExpressionId | null {
     design();
 }
 

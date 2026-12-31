@@ -33,7 +33,6 @@ export function checked(
     row: NumericOperation,
     left: Id<Expression>,
     right: Id<Expression>,
-    place: string,
 ): Id<Expression> | null {
     design();
 }
@@ -50,7 +49,6 @@ export function convert(
     tree: mut<Tree>,
     row: NumericConversion,
     value: Id<Expression>,
-    place: string,
     fails: boolean,
 ): Id<Expression> | null {
     design();

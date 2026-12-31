@@ -95,7 +95,7 @@ export function checkedValue(
             }
             const failed = frame.end();
             const growth = new Growth(original.routine, original.fails, original.executor, failed);
-            delivered = frame.expression(new Instruction(op.operation, op.inputs, op.element, op.place, growth));
+            delivered = frame.expression(new Instruction(op.operation, op.inputs, op.element, growth));
         } else {
             written(frame, page, event, signalFailed, outcome);
         }

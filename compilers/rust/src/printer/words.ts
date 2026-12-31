@@ -107,12 +107,11 @@ export function byteStep(out: mut<Writer>, text: string, row: ByteStep): void {
     }
 }
 
-export function narrow(out: mut<Writer>, byte: boolean, site: string, propagate: boolean): void {
+export function narrow(out: mut<Writer>, byte: boolean, propagate: boolean): void {
     out.text(byte ? " as u32 { n @ 0..=127 => Ok(n as u8), " : " as u32 { n @ 0..=65535 => Ok(n as u16), ");
     out.text("_ => Err(");
     out.path("tsonic_runtime::fault::conversion");
     out.text("(");
-    quote(out, site);
     out.text(propagate ? ")) }?" : ")) }");
 }
 

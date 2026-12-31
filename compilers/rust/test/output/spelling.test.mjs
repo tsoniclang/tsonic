@@ -512,7 +512,7 @@ export function main(): void { if (ratio(7) !== 6) throw new Error("ratio"); }`,
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /fn ratio\(divide: i32\)/);
     assert.doesNotMatch(body, /^use .*::divide;/m);
-    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide, /);
+    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide\)/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);

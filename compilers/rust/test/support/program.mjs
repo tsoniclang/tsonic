@@ -17,7 +17,7 @@ export function compile(text, path = "main.ts") {
     return application(result.project);
 }
 
-// Use the text of the worked example so line and column remain part of the contract.
+// The named source file must not appear in runtime failures.
 export function example() {
     return compile(readFileSync(new URL("../programs/entry.ts", import.meta.url), "utf8"), "src/main.ts");
 }
@@ -25,7 +25,7 @@ export function example() {
 export function assertFailure(result) {
     assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stdout, "");
-    assert.equal(result.stderr, "Error: 14 is more than 10\n    at src/main.ts:23:15\n");
+    assert.equal(result.stderr, "Error: 14 is more than 10\n");
 }
 
 const contract = `import { print as writeLine } from "./print.rs";

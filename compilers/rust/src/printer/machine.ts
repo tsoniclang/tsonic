@@ -72,7 +72,7 @@ import { atomicName } from "../tree/instruction.js";
 import type { Id } from "@base/identity/id";
 import { atomicEnd } from "./runtime.js";
 import { ioConstructor } from "./foreign.js";
-import { narrow, quote } from "./words.js";
+import { narrow } from "./words.js";
 import { routinePath } from "./names.js";
 import type { Writer } from "./writer.js";
 import { Character } from "../tree/literal.js";
@@ -96,17 +96,13 @@ export class MachinePrinter {
         this.expression(out, tree, tree.expressions.item(row.inputs, i));
     }
 
-    private argumentsTo(out: mut<Writer>, tree: Tree, row: Instruction, place: boolean): void {
+    private argumentsTo(out: mut<Writer>, tree: Tree, row: Instruction): void {
         out.text("(");
         for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
             if (i !== 0) {
                 out.text(", ");
             }
             this.input(out, tree, row, i);
-        }
-        if (place) {
-            out.text(", ");
-            quote(out, row.place);
         }
         out.text(")");
     }
@@ -181,15 +177,13 @@ export class MachinePrinter {
         }
         out.text("); // SAFETY: ");
         out.text(premise);
-        out.text(" at ");
-        quote(out, row.place);
         out.line();
         out.text("unsafe { ");
     }
 
     private finishOperation(out: mut<Writer>, tree: Tree, row: Instruction): void {
         if (row.premise === null) {
-            return this.argumentsTo(out, tree, row, false);
+            return this.argumentsTo(out, tree, row);
         }
         out.text("(");
         for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -258,7 +252,7 @@ export class MachinePrinter {
             const policy = row.element.policy;
             const name = policy === 2 ? "resize_try" : policy === 1 ? "resize_releasing" : "resize";
             out.path(concat("tsonic_runtime::list::", name));
-            this.argumentsTo(out, tree, row, false);
+            this.argumentsTo(out, tree, row);
             if (policy === 2 && propagate) {
                 out.text("?");
             }
@@ -266,7 +260,7 @@ export class MachinePrinter {
         }
         const fallible = row.element.policy === 2 || (clone !== null && clone.fails && clone.failure === null);
         out.text("{ let (ts0_items, ts0_n, ts0_value) = ");
-        this.argumentsTo(out, tree, row, false);
+        this.argumentsTo(out, tree, row);
         out.text("; ");
         if (fallible) {
             out.text("let mut ts0_result: Result<(), ");
@@ -323,7 +317,7 @@ export class MachinePrinter {
         }
         if (listReserve.same(a)) {
             out.text("{ let (ts0_items, ts0_extra) = ");
-            this.argumentsTo(out, tree, row, false);
+            this.argumentsTo(out, tree, row);
             out.text("; let ts0_total = ");
             out.path("tsonic_runtime::list::count");
             out.text("(ts0_items.len()).checked_add(ts0_extra)");
@@ -374,7 +368,7 @@ export class MachinePrinter {
         } else {
             return this.resize(out, tree, row, propagate);
         }
-        this.argumentsTo(out, tree, row, check);
+        this.argumentsTo(out, tree, row);
         if (propagate && (check || (listClear.same(a) && policy === 2))) {
             out.text("?");
         }
@@ -385,7 +379,7 @@ export class MachinePrinter {
         const name = count === 1 ? "whole" : count === 2 ? "from" : "part";
         const path = concat("tsonic_runtime::slice::", name);
         out.path(slicePartToChange.same(op.action) ? concat(path, "_mut") : path);
-        this.argumentsTo(out, tree, row, count !== 1);
+        this.argumentsTo(out, tree, row);
         if (count !== 1 && propagate) {
             out.text("?");
         }
@@ -399,7 +393,6 @@ export class MachinePrinter {
             out.text(").ok_or_else(|| ");
             out.path("tsonic_runtime::fault::conversion");
             out.text("(");
-            quote(out, row.place);
             return out.text(propagate ? "))?" : "))");
         }
         if (!scalarCharCode.same(a)) {
@@ -417,7 +410,7 @@ export class MachinePrinter {
         if (scalarCharCode.same(a)) {
             out.text(" as u32");
         } else {
-            narrow(out, scalarCode8.same(a), row.place, propagate);
+            narrow(out, scalarCode8.same(a), propagate);
         }
     }
 
@@ -444,7 +437,7 @@ export class MachinePrinter {
         if (is<ErrorAction>(op)) {
             if (errorMessage.same(op.action)) {
                 out.path("tsonic_runtime::Failure::message");
-                return this.argumentsTo(out, tree, row, false);
+                return this.argumentsTo(out, tree, row);
             }
             if (errorNativeError.same(op.action)) {
                 ioConstructor(out);
@@ -454,13 +447,13 @@ export class MachinePrinter {
                     out.path("tsonic_runtime::literal_failure");
                     out.text("!");
                 } else {
-                    out.path("tsonic_runtime::Failure::new");
+                    out.path("tsonic_runtime::Failure::language");
                 }
             }
-            return this.argumentsTo(out, tree, row, true);
+            return this.argumentsTo(out, tree, row);
         }
         out.path("std::mem::replace");
-        this.argumentsTo(out, tree, row, false);
+        this.argumentsTo(out, tree, row);
     }
 
     atomic(out: mut<Writer>, tree: Tree, row: AtomicMethod): void {

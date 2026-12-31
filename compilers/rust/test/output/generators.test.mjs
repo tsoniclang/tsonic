@@ -125,12 +125,12 @@ fn main() {
         for stop in [true, false] {
             let stream = async_sequence(|items| async move {
                 if let Closed(_) = items.start().await {
-                    return Closed(Err(fault::bounds("argument")));
+                    return Closed(Err(fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "argument")));
                 }
                 let Closed(_) = items.give(2, |_| panic!("already claimed")).await else {
                     panic!("expected an early return")
                 };
-                Closed(Err(fault::bounds("iterator")))
+                Closed(Err(fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "iterator")))
             });
             let source = Owned::new(stream, TryRelease::try_release);
             let answer = library::pump(source, stop, &library::case_driver::Executor)?.wait().await;
@@ -434,7 +434,7 @@ fn main() {
                         trace.set(trace.get() * 10 + x);
                         if let Closed(end) = items.give(x, |_| panic!("claimed")).await {
                             trace.set(trace.get() * 10 + 4);
-                            if fail { return Closed(Err(tsonic_runtime::fault::bounds("inner"))); }
+                            if fail { return Closed(Err(tsonic_runtime::fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "inner"))); }
                             return Closed(end);
                         }
                     }

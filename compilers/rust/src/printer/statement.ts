@@ -10,7 +10,6 @@ import {
 } from "../tree/statement.js";
 import { Fallible, IfValue, TailValue } from "../tree/expression.js";
 import { Remember } from "../tree/statement.js";
-import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
 import { ArmPrinter } from "./access.js";
 import { endCall, endTail } from "./release/header.js";
@@ -229,8 +228,6 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(decimal(row.index));
         out.text(", ");
         expression(out, tree, row.limit);
-        out.text(", ");
-        quote(out, row.site);
         out.text(") ");
         block(out, tree, row.failed);
         return;

@@ -316,7 +316,7 @@ test("a fixed gap and short dynamic list retain their separate destinations", ()
     checkClient(
         project,
         `assert_eq!(library::gap(4), 42);
-        assert_eq!(library::rest(vec![1]).unwrap_err().place(), "main.ts:8:29");
+        assert_eq!(library::rest(vec![1]).unwrap_err().to_string(), "Error: The index is out of range");
         assert_eq!(library::rest(vec![1, 2, 3, 4, 5])?, vec![4, 5]);`,
     );
 });
@@ -353,7 +353,7 @@ export function set(a: mut<${type}>, i: uint32): void {
                 project,
                 `let mut a = ${init};
         library::set(&mut a, 2)?;
-        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:3:27");' : ""}
+        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().to_string(), "Error: The index is out of range");' : ""}
         assert_eq!(a, [0, 0, 3, 0]);`,
             );
         }

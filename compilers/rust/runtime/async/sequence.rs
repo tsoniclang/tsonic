@@ -233,7 +233,7 @@ mod tests {
                 if let Closed(end) = items.give(7, |_| panic!("already claimed")).await {
                     end.unwrap();
                     seen.set(3);
-                    return Closed(Err(crate::fault::bounds("close")));
+                    return Closed(Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "close")));
                 }
                 seen.set(4);
                 Delivered(())
@@ -266,7 +266,7 @@ mod tests {
             let stream = local::<u32, _, true>(&mut slot, &cell, |items| async move {
                 if let Closed(end) = items.start().await { return Closed(end); }
                 poll_fn(|cx| if closing(cx) {
-                    Poll::Ready(Closed(Err(crate::fault::bounds("pending"))))
+                    Poll::Ready(Closed(Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "pending"))))
                 } else { Poll::Pending }).await
             });
             let mut advance = std::pin::pin!(stream.next());
@@ -310,7 +310,7 @@ mod tests {
         let items = Items(Area::Here(&cell));
         let offer = std::pin::pin!(items.give(4, |item| {
             assert_eq!(item, 4);
-            Err(crate::fault::bounds("first"))
+            Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "first"))
         }));
         assert_eq!(cell.get(), None);
         let Poll::Ready(Closed(Err(e))) = offer.poll(&mut close_context()) else { panic!() };
@@ -343,7 +343,7 @@ mod tests {
         let items = Items(Area::Here(&cell));
         let mut yield_once = std::pin::pin!(items.give(7, |value| {
             assert_eq!(value, 7);
-            Err(crate::fault::bounds("item"))
+            Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "item"))
         }));
         assert!(yield_once.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
         let Poll::Ready(Closed(Err(e))) = yield_once.poll(&mut close_context()) else { panic!() };
@@ -370,8 +370,8 @@ mod tests {
             let stream = sequence(|items| async move {
                 if let Closed(end) = items.start().await { return Closed(end); }
                 match items.give(1, |_| Ok(())).await {
-                    Closed(_) => Closed(Err(crate::fault::bounds("finally"))),
-                    Delivered(()) => Failed(crate::fault::bounds("next")),
+                    Closed(_) => Closed(Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "finally"))),
+                    Delivered(()) => Failed(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "next")),
                     Failed(_) => unreachable!(),
                 }
             });
@@ -397,11 +397,11 @@ mod tests {
                     let task = crate::task::started(poll_fn(move |cx| {
                         if !closing(cx) { return Poll::Pending; }
                         child.borrow_mut().push("child");
-                        Poll::Ready(Closed(Err(crate::fault::bounds("child"))))
+                        Poll::Ready(Closed(Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "child"))))
                     }), |_: ()| Ok(())).unwrap();
                     let Closed(mut end) = task.wait().await else { panic!() };
                     trace.borrow_mut().push("owner");
-                    if fails { crate::remember(&mut end, Err(crate::fault::bounds("owner"))); }
+                    if fails { crate::remember(&mut end, Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "owner"))); }
                     Closed(end)
                 });
                 let mut advance = std::pin::pin!(stream.next());

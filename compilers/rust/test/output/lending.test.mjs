@@ -126,7 +126,7 @@ test("fixed projections and slices use the original indexed place and check each
                 project,
                 `let mut xs = [0, 1, 0];
         assert_eq!(library::change(&mut xs)?, 4);
-        assert_eq!(library::change(&mut xs[..1]).unwrap_err().place(), "main.ts:1:55");
+        assert_eq!(library::change(&mut xs[..1]).unwrap_err().to_string(), "Error: The index is out of range");
         assert_eq!(xs, [0, 4, 0]);`,
             );
             continue;
@@ -244,7 +244,10 @@ test("a checked read of never keeps its nonreturning continuation", () => {
     assert.equal(diagnostic, null);
     const code = project.files.find(f => f.path === "app/main.rs").text;
     assert.match(code, /\bcheck\([^;]*\)\?;\s*match xs\[0u32 as usize\] \{\}/);
-    checkClient(project, `assert_eq!(library::read(&vec![]).unwrap_err().place(), "main.ts:1:51");`);
+    checkClient(
+        project,
+        `assert_eq!(library::read(&vec![]).unwrap_err().to_string(), "Error: The index is out of range");`,
+    );
 });
 
 test("a raw address of the original pointer accesses no storage", () => {

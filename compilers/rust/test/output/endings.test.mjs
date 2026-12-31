@@ -46,7 +46,7 @@ fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>>
     let wait = native_future(std::future::pending::<i32>(), move |_| {
         ends.borrow_mut().push(n);
         if !fail { return Ok(()); }
-        if n == 0 { Err(fault::bounds("first")) } else { Err(fault::wrongorder("other")) }
+        if n == 0 { Err(fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "first")) } else { Err(fault::Failure::new(tsonic_runtime::Text::literal("The end is before the start"), "other")) }
     });
     Owned::new(started(wait, |_| Ok(())).unwrap(), TryRelease::try_release)
 }`;
@@ -97,8 +97,8 @@ export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean)
             `
 fn main() {
     library::case_driver::finish(async {
-        let first = fault::bounds("first").message();
-        let second = fault::wrongorder("other").message();
+        let first = fault::Failure::new(tsonic_runtime::Text::literal("The index is out of range"), "first").message();
+        let second = fault::Failure::new(tsonic_runtime::Text::literal("The end is before the start"), "other").message();
         for fail in [true, false] {
             for (a, b) in [(true, true), (false, true), (true, false), (false, false)] {
                 let ends = Rc::new(RefCell::new(Vec::new()));

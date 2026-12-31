@@ -9,8 +9,6 @@ import type { Call } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { eventAt } from "../frame/events.js";
-import { placeText } from "../frame/link.js";
 import { Growth, MachineElement } from "../../tree/instruction.js";
 import { Adapt, type Expression, Field, Instruction, Load } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
@@ -34,7 +32,6 @@ function instruction(
     target: MachineTarget,
     inputs: Run<Expression>,
     element: MachineElement,
-    place: string,
     growth: Growth | null,
 ): Instruction | null {
     if (!validMachineShape(target, element.carrier, inputs.count)) {
@@ -47,7 +44,7 @@ function instruction(
     if ((cloneOf(op) === null) !== (growth === null)) {
         return null;
     }
-    return new Instruction(op, inputs, element, place, growth);
+    return new Instruction(op, inputs, element, growth);
 }
 
 // The library takes its own error object, without the guard of its release.
@@ -99,12 +96,11 @@ export function machineCall(
     }
     const executor = policy !== 0 && layout.releaseExecutor(type) !== null;
     const element = new MachineElement(carrier, kind, pointerClass(program, type), policy, executor);
-    const place = placeText(program, eventAt(page.body, call.invoke).site);
     const inputs =
         is<ErrorAction>(op) && errorNativeError.same(op.action)
             ? resourceContent(frame, values)
             : frame.tree.expressions.run(values);
-    const native = instruction(target, inputs, element, place, growth);
+    const native = instruction(target, inputs, element, growth);
     if (native === null || (native.premise !== null && !call.target.acknowledged)) {
         return null;
     }

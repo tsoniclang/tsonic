@@ -27,7 +27,6 @@ import { sequence } from "./statement.js";
 import { declaredLifetimes, functionSpelling, lifetimeArguments, mixedCase, typeSpelling } from "./names.js";
 import { closeCall, generics, openCall, printType, renderType } from "./types.js";
 import type { Writer } from "./writer.js";
-import { quote } from "./words.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
     const plan = row.packing;
@@ -451,8 +450,7 @@ export function threadImplementation(out: mut<Writer>, tree: Tree, row: ThreadIm
     const capability = row.send ? "Send" : "Sync";
     out.text("// SAFETY: the class promises ");
     out.text(capability);
-    out.text(" for its fields and methods at ");
-    quote(out, row.place);
+    out.text(" for its fields and methods.");
     out.line();
     out.text("unsafe impl ");
     out.text(capability);

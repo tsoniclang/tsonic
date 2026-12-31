@@ -14,7 +14,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import { type Expression } from "../../tree/expression.js";
 import { MachineTarget } from "@core/operations/machine";
 
-/** [lld] Use prepared native arguments at invoke. Apply only the admitted operation and premise. Preserve the site for instruction failure. The native read of a union gives a reference to the whole stored value. Return the place behind it, from which the consumer selects or lends the arms. */
+/** [lld] Use prepared native arguments at invoke. Apply only the admitted operation and premise. Preserve instruction failure without adding a runtime site. The native read of a union gives a reference to the whole stored value. Return the place behind it, from which the consumer selects or lends the arms. */
 export function machineCall(
     frame: mut<Frame>,
     page: Source,

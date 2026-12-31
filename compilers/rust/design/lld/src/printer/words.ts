@@ -27,7 +27,7 @@ export function byteStep(out: mut<Writer>, text: string, row: ByteStep): void {
     design();
 }
 
-export function narrow(out: mut<Writer>, byte: boolean, site: string, propagate: boolean): void {
+export function narrow(out: mut<Writer>, byte: boolean, propagate: boolean): void {
     design();
 }
 

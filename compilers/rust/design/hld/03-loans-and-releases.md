@@ -199,6 +199,16 @@ For Clear detach the live prefix before any end, keeping capacity. For a shrinki
 
 ### Native failures
 
+The Rust target omits compiler sites from the runtime interface. The selected
+events keep all source locations for compiler diagnostics. Neither a machine
+instruction nor a native call adds its location to output code, even in a
+safety comment. Keep the proof in that comment. A language failure carries
+the original message and no location argument. Display only the message with
+the error prefix unless native code supplied a location. Never print an empty
+location line. User data and explicitly supplied native origins survive.
+Checks and exits, including the first failing operation, do not change.
+
+
 Follow [part 10](10-machine.md#2-selection-and-evidence) for the selected host conversion and claim. Preserve the failure object and its original site on rethrow. A native I/O error supplies its native category and optional code before formatting. The package constructs its own detail, including absence and embedded zeros, by ordinary calls. Reading the message neither reports nor acknowledges an offer. A replacement error has a distinct identity.
 
 Keep literal reports static. An owned report keeps the place as text,
