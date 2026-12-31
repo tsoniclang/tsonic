@@ -412,4 +412,5 @@ contracts and the shared API and declaration reader as host roots in one
 client. Supply `javaScriptSlots()` from this build to `collect` for each
 application. Resolve the selected frontend before changing the working
 directory to the JavaScript package. Keep a single set of declaration
-identities for both the reader and the application checker.
+identities for both the reader and the application checker. Pass the checked
+assembly’s `program` to `clientUses`.

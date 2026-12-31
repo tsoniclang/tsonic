@@ -119,7 +119,7 @@ async function uses(root, clients, frontend) {
     for (const text of clients) {
         const main = { instance: "client", module: "main.ts", bytes: Buffer.from(text), named: null };
         const project = await collect(api, true, [main], { source, library, others, slots });
-        const program = accepted(api, project);
+        const { program } = accepted(api, project);
         for (const { indirect, ...use } of api.clientUses(program, main.instance)) {
             if (use.instance !== name) {
                 continue;
