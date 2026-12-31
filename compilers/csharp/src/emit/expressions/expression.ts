@@ -243,7 +243,7 @@ export function writeProjection(
     if (is<Field>(part)) {
         const owner = source.body.expression(node.base.expression).type;
         const field = fieldAt(source.program, owner, part.position);
-        const storage = fieldStorage(source.layout, field);
+        const storage = fieldStorage(source.layout, owner, part.position);
         frame.type = storage;
         const value = fieldOf(frame, receiver, part.position);
         const result = source.body.expression(id).type;
@@ -830,7 +830,7 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
     if (field.content.owned()) {
         return writeInto(frame, source, item.value, field.type);
     }
-    const storage = fieldStorage(source.layout, field);
+    const storage = fieldStorage(source.layout, owner, item.position);
     if (storage.address) {
         return writeStoredLoan(frame, source, item.value);
     }

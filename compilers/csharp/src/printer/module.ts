@@ -120,6 +120,16 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
                 : `        var ${cell} = ${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(${initial}));`,
         );
     }
+    if (row.constructs && receiver !== null) {
+        const owner = row.variables[receiver].type.keyword;
+        const cells: borrow<Set<uint32> | null> = symbols.cellFields.get(owner);
+        if (cells !== null) {
+            for (const field of cells) {
+                const name = symbols.physicalField(owner, field);
+                lines.push(`        ${symbols.slots[receiver]}.${name} = new(default!);`);
+            }
+        }
+    }
     control(symbols, lines, row, "        ", tree);
     if (row.constructs && row.explicitReceiver && receiver !== null) {
         lines.push(`        return ${symbols.slots[receiver]};`);

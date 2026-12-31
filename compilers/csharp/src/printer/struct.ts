@@ -43,10 +43,7 @@ export function printTypes(
         if (item.unionPattern) {
             lines.push("[global::System.Runtime.CompilerServices.Union]");
         }
-        const modifier = item.stack ? "ref " : "";
-        lines.push(
-            `${attributes(item.attributes, null)}internal ${modifier}partial struct ${item.type.keyword}${policy}`,
-        );
+        lines.push(`${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}`);
         lines.push("{");
         if (placement !== null) {
             packedFields(lines, item, placement);
@@ -57,8 +54,10 @@ export function printTypes(
         } else {
             for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
                 const prefix = "    " + attributes(item.attributes, i);
-                if (item.stack && item.fields[i].address) {
-                    lines.push(`${prefix}internal ref ${item.fields[i].keyword} ${item.names[i]};`);
+                if (item.fields[i].cell) {
+                    lines.push(
+                        `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};`,
+                    );
                 } else if (item.properties.contains(i)) {
                     lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
                 } else {
@@ -178,7 +177,7 @@ function endCondition(item: Struct): string {
         if (!type.storage()) {
             continue;
         }
-        if (type.indirect || item.properties.contains(i)) {
+        if (type.cell || type.indirect || item.properties.contains(i)) {
             return "";
         }
         if (type.union) {
@@ -223,7 +222,10 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
     while (n !== 0) {
         n -= 1;
         if (item.fields[n].storage()) {
-            lines.push(`        ${item.names[n]}.End();`);
+            const field = item.names[n];
+            lines.push(
+                item.fields[n].cell ? `        if (${field} != null) ${field}.value.End();` : `        ${field}.End();`,
+            );
         }
     }
     lines.push("        this = default;");

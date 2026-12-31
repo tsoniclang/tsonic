@@ -376,7 +376,7 @@ function stabilizeRoot(frame: mut<Frame>, use: Use): void {
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const native = frame.routine.expressionTypes[value];
     if (native.address) {
-        return value;
+        return native.cell ? (partLoan(frame, value) ?? value) : value;
     }
     requireLocation(frame, source, use);
     const outer = frame.type;
@@ -447,8 +447,11 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     frame.type = native;
     frame.type.address = true;
     if (frame.routine.expressionTypes[selected].address) {
+        const address = frame.routine.expressionTypes[selected].cell
+            ? (partLoan(frame, selected) ?? selected)
+            : selected;
         frame.type = outer;
-        return selected;
+        return address;
     }
     const item: borrow<Expression> = frame.routine.expressions[selected];
     if (is<Reference>(item) && !item.constant) {

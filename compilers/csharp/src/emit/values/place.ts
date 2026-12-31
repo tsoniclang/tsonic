@@ -1,5 +1,4 @@
 import { fieldStorage } from "../types/struct.js";
-import { fieldAt } from "../../layout/class.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { elementOf } from "./array.js";
@@ -34,7 +33,7 @@ export function projection(
     const base = is<FieldPath | SharedField | ArmPath | SavedIndex>(part) ? loaded(frame, receiver) : receiver;
     if (is<FieldPath>(part)) {
         const field = part.index;
-        const target = fieldStorage(source.layout, fieldAt(source.program, owner, field));
+        const target = fieldStorage(source.layout, owner, field);
         frame.type = target;
         return fieldOf(frame, base, field);
     }
@@ -58,7 +57,7 @@ export function projection(
     }
     if (frame.routine.expressionTypes[base].address) {
         frame.type = armType(source.layout.shapes, part.type);
-        return frame.add(placeStep(["", ".Value"], [base]));
+        return frame.add(placeStep(["", frame.routine.expressionTypes[base].cell ? ".value" : ".Value"], [base]));
     }
     return base;
 }
@@ -240,6 +239,19 @@ function rebased(frame: mut<Frame>, value: uint32, origin: Origin): uint32 {
 // A static lambda gets the owner of the place as its argument, so the loan costs one object and no environment.
 export function partLoan(frame: mut<Frame>, value: uint32): uint32 | null {
     const outer = frame.type;
+    const field: borrow<Expression> = frame.routine.expressions[value];
+    if (is<FieldAccess>(field) && frame.routine.expressionTypes[value].cell) {
+        let direct = new FieldAccess(field.receiver, field.owner, field.field);
+        direct.physical = true;
+        frame.type = frame.routine.expressionTypes[value];
+        const cell = frame.add(move(direct));
+        frame.type.cell = false;
+        frame.type.address = true;
+        frame.requests.runtime.addresses = true;
+        const descriptor = frame.add(new Syntax(["global::Tsonic.Runtime.Loan.Of(", ")"], [cell]));
+        frame.type = outer;
+        return descriptor;
+    }
     const origin = originOf(frame, value);
     if (origin === null) {
         return null;

@@ -55,6 +55,7 @@ export class Type implements ImplicitlyCopyable {
     }
     indirect: boolean;
     separate: boolean;
+    cell: boolean;
     address: boolean;
     refReturn: string;
     wideInteger(): boolean {
@@ -103,6 +104,7 @@ export class Type implements ImplicitlyCopyable {
         this.foreignValue = false;
         this.indirect = false;
         this.separate = false;
+        this.cell = false;
         this.address = false;
         this.refReturn = "";
     }

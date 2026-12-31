@@ -93,6 +93,24 @@ test("a writer reads module constant escape without tracing or indexing loans", 
     assert.throws(() => check(reader.replace(query, "selection.facts.loans.nodes")), /LoanFlow.nodes/);
 });
 
+test("a writer can ask for whole field suppliers without walking the loan graph", () => {
+    const reader = `
+        import type { Id } from "@base/identity/id";
+        import type { Field } from "@core/storage/layout";
+        import type { Program } from "@program/rows/program";
+        import type { Selection } from "@program/targets/control/select";
+        import { type List, rowAt } from "@platform/list";
+        import { fieldSuppliers } from "@program/targets/selection/loan-suppliers";
+        function supplied(program: Program, selection: Selection, fields: List<Id<Field>>) {
+            const result = rowAt(fieldSuppliers(program, selection.facts, fields), 0);
+            return [result.whole, result.projected, result.unresolved];
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replaceAll("fieldSuppliers", "LoanSuppliers")), /LoanSuppliers/);
+    assert.throws(() => check(reader.replace("result.whole", "selection.facts.loans.nodes")), /LoanFlow.nodes/);
+});
+
 test("only the writer record permits marking handled signals", () => {
     const read = `
         import type {Event} from "@program/targets/control/events";

@@ -15,13 +15,7 @@ function project(plan: PackedPlacement, item: mut<Struct>): string | null {
     if (alignment > 8) {
         return `the CLR cannot guarantee ${alignment}-byte managed base alignment`;
     }
-    if (
-        item.stack ||
-        item.type.separate ||
-        item.type.indirect ||
-        item.properties.len() !== 0 ||
-        item.fields.len() !== plan.count()
-    ) {
+    if (item.type.separate || item.type.indirect || item.properties.len() !== 0 || item.fields.len() !== plan.count()) {
         return "the CLR representation needs additional storage";
     }
     let result = new Placement(size.word3, alignment);
