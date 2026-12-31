@@ -216,6 +216,12 @@ The call of a consumed function value ends its environment on every way out of t
 
 ## 8. Control flow
 
+    var total: Int32 = 0
+    total += amount * scale
+    var answer = Response(Variant[Yes, No](choice^))
+
+Read the old value of a simple scalar destination directly in a calculation made only of reads, literals and scalar arithmetic. Snapshot before a possible change, a suspension or an aliased write. A computed owner in a local temporary already has a home. Reuse it at an identical save without an independent lifetime. When its new home is a wider type, transfer the original to the payload constructor before borrowing the wider value.
+
 Visit Branch.test once, with effects and any required boolean observation. Visit Choose.subject once. Use native match for compatible literal labels with no intervening effect or unrepresented fallthrough. Use sequential tests for effectful cases. A selected default keeps its actual position. Group labels without duplicating a shared arm. Use an arm index if control falls through to the next arm.
 
 Loop supplies initial, test, testAfterBody, body, step, onContinue and onBreak. Write a native while for a pretest with an expression condition: `while i < n:`. That holds when the test writes no statement of its own and its exit does nothing but leave. Otherwise the test stands at the head of `while True:` as `if not test: break`.
@@ -465,3 +471,10 @@ for an immutable loan. Never add a copy operation to a ticket.
 - Mojo sees no difference between two elements of one array or list. When a call gets two of them and one is mutable, every one but the last is lent before the call under a name without a tracked origin: `var t: Pointer[Int32, MutUnsafeAnyOrigin] = lendmut(xs[0])`, then `swap(t[], xs[1])`. Shared has proved that they are different.
 - Two values of an imported class are handles and are compared with `is` and `is not`.
 - Two objects of a class are compared with `sameobject`. Native `==` is only for a type whose native struct has the trait `Equatable`.
+
+### Interface methods
+
+    def next(self, n: Int32) -> Int32:
+        return self.subject[].next(n)
+
+The requirement and the implementing method each keep their name in their own struct. A native callback field uses the selected requirement name. Keep a module function when the receiver has no native method form or the function itself is a value. Dispatch uses the same selected method as a direct call.

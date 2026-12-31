@@ -4,21 +4,20 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Origin } from "@core/storage/origin";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
-import type { Entry, ExportedAlias } from "@program/rows/boundary";
+import type { Entry } from "@program/rows/boundary";
 import { CapturePart, FieldPart, ImplementationPart, type TypeContents } from "@program/types/type-contents";
 import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindCallable, kindRecord, kindSequence } from "@types/domains/domains";
+import { kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "../layout/class.js";
 import { PendingGroups } from "../layout/pending.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched, scalarUnion, tagged, wrappedArm } from "../layout/union.js";
-import { qualified } from "./qualification.js";
 import { concat } from "../platform/format.js";
-import { TakenNames } from "./taken.js";
+import { Stems, TakenNames } from "./taken.js";
 
 // The module with the structs of records and unions, which belong to no module of the program.
 export const typesModule = "tsonic_types";
@@ -26,7 +25,7 @@ export const typesModule = "tsonic_types";
 // The struct of a type of the program: a class, a record, a union, a function type, an interface or a sequence.
 export class StructName {
     readonly type: TypeId;
-    // Null for a record, a union, a function type and a sequence.
+    // Null for shapes without a source home.
     readonly module: ModuleId | null;
     readonly name: string;
 
@@ -92,46 +91,12 @@ function declared(program: Program, type: TypeId): Origin | null {
     return seen === null ? null : seen.origin;
 }
 
-function wanted(program: Program, type: TypeId): string {
-    const seen = program.interfaceLayout(type);
-    if (seen !== null) {
-        return seen.name;
+function emitted(program: Program, order: OutputOrder, type: TypeId): boolean {
+    if (order.types.at(type.position) === 0 || program.types.at(type).open) {
+        return false;
     }
-    const layout = program.classLayout(type);
-    if (layout === null) {
-        throw new Error("Expected the declared class");
-    }
-    return layout.name;
-}
-
-function prefix(program: Program, type: TypeId): string {
     const kind = program.types.kind(type);
-    if (kind.same(kindCallable)) {
-        return "Function_";
-    }
-    if (kind.same(kindSequence)) {
-        return "Sequence_";
-    }
-    return kind.same(kindRecord) ? "Record_" : "Union_";
-}
-
-// Alias spellings share one native module. Resolve a collision on both sides before placing either definition.
-function repeated(program: Program, codes: TypeNames): TakenNames {
-    let known = new TakenNames();
-    let result = new TakenNames();
-    for (let i: uint32 = 0; i < program.aliases(); i += 1) {
-        const alias = program.alias(i);
-        if (codes.selected(alias.root) && !known.take(0, alias.name)) {
-            result.take(0, alias.name);
-        }
-    }
-    return move(result);
-}
-
-function spelling(program: Program, alias: ExportedAlias, duplicates: TakenNames): string {
-    return duplicates.has(0, alias.name) || alias.name === "main"
-        ? qualified(program, alias.root, alias.name)
-        : alias.name;
+    return kind.same(kindSequence) || dispatched(kind) || ownStruct(program, type);
 }
 
 // The types that the output has a struct for, in the order of the program.
@@ -149,59 +114,40 @@ export class OutputStructs {
         this.used = order.types;
         this.pending = new PendingGroups(program, layout, order.types);
         const codes: borrow<TypeNames> = order.selection.facts.names;
-        const duplicates = repeated(program, codes);
         const common = program.modules();
-        for (let i: uint32 = 0; i < program.aliases(); i += 1) {
-            const alias = program.alias(i);
-            if (codes.selected(alias.root)) {
-                names.take(common, spelling(program, alias, duplicates));
+        let stems = new Stems();
+        for (let position: uint32 = 0; position < this.used.count(); position += 1) {
+            const type = new Id<TypeRow>(position);
+            if (emitted(program, order, type)) {
+                const module = codes.home(type);
+                stems.request(module === null ? common : module.position, codes.plainType(type), codes.type(type));
             }
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (!this.uses(type) || program.types.at(type).open) {
+            if (!emitted(program, order, type)) {
                 continue;
             }
-            const kind = program.types.kind(type);
-            if (!kind.same(kindSequence) && !dispatched(kind) && !ownStruct(program, type)) {
-                continue;
-            }
-            const origin = declared(program, type);
-            const extended = codes.collided(type);
-            if (origin !== null) {
-                const module = program.site(origin).module;
-                let name = wanted(program, type);
-                if (program.types.argumentCount(type) !== 0) {
-                    name = concat(concat(name, "_"), codes.code(type));
-                }
-                if (!names.take(module.position, name)) {
-                    name = qualified(program, module, name);
-                    names.take(module.position, name);
-                }
-                this.add(new StructName(type, module, name, origin, extended));
-                continue;
-            }
+            const module = codes.home(type);
+            const group = module === null ? common : module.position;
+            const name = stems.choose(names, group, codes.plainType(type), codes.type(type));
             const alias = codes.alias(type);
-            if (alias !== null) {
-                this.add(new StructName(type, null, spelling(program, alias, duplicates), alias.origin, extended));
-            } else {
-                let name = concat(prefix(program, type), codes.code(type));
-                while (!names.take(common, name)) {
-                    name = concat("_", name);
-                }
-                this.add(new StructName(type, null, name, null, extended));
-            }
+            const origin = declared(program, type) ?? (alias === null ? null : alias.origin);
+            this.add(new StructName(type, module, name, origin, false));
         }
+        let exported = new TakenNames();
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const alias = program.alias(i);
             const at = this.positions.at(alias.type.position);
-            if (!codes.selected(alias.root) || at === 0) {
+            if (!codes.selected(alias.root) || at === 0 || !exported.take(at, alias.name)) {
                 continue;
             }
-            const name = spelling(program, alias, duplicates);
-            let row = editRow(this.rows, at - 1);
-            if (row.module === null && row.name !== name) {
-                appendRow(row.aliases, name);
+            const row = rowAt(this.rows, at - 1);
+            if (row.name !== alias.name && codes.plainType(alias.type) !== alias.name) {
+                const module = row.module;
+                const name = names.suggested(module === null ? common : module.position, alias.name, 2, false);
+                let target = editRow(this.rows, at - 1);
+                appendRow(target.aliases, name);
             }
         }
         this.armNames(program, names);
@@ -211,7 +157,8 @@ export class OutputStructs {
             if (!tagged(program, type) || scalarUnion(program, type)) {
                 continue;
             }
-            row.readName = names.free(program.modules(), concat(row.name, "Read"));
+            const module = row.module;
+            row.readName = names.free(module === null ? common : module.position, concat(row.name, "Read"));
         }
         // Public types and aliases already have their names. Keep a native companion beside its descriptor.
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
@@ -221,10 +168,7 @@ export class OutputStructs {
             }
             const module = row.module;
             const at = module === null ? common : module.position;
-            let name = concat("Native_", row.name);
-            while (!names.take(at, name)) {
-                name = concat("_", name);
-            }
+            const name = names.free(at, concat("Native_", row.name));
             row.incoming = name;
         }
     }

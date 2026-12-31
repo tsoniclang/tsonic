@@ -30,6 +30,19 @@ See [part 6A](06a-boundaries.md) for archives, paths, native handles, foreign ca
 | `src/emit/adapters/library`, `src/emit/adapters/foreign` | arguments, conversions, wrappers, call and error handler | choosing the overload |
 
 The bootstrap command uses `tool.mjs` and `bytes.mjs`. The native command uses `tool.mojo` and `host/backend/bytes.ts`.
+Use ordinary, checked imports for the command's own native services.
+For example, the version read on the native host uses this entry.
+
+```mojo
+def program() raises -> String:
+    return versionof("tsonic-mojo")
+```
+
+`host/backend/tool.ts` binds these functions from `./tool.mojo` in the
+native package. Each declaration gives its own name, effect and borrowed
+inputs. The bootstrap declarations have a JavaScript host and no Mojo
+imports. Both native generations use the installed node library, its
+globals dependency and the common prelude, as ordinary clients do.
 
 ## 2. Finding
 

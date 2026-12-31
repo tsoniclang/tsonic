@@ -128,6 +128,10 @@ export class Link {
         design();
     }
 
+    companion(this: mut<Link>, type: TypeId, name: string): Id<Binding> {
+        design();
+    }
+
     nativeRecord(this: mut<Link>, type: TypeId): Id<Binding> {
         design();
     }

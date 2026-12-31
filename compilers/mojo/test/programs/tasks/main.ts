@@ -1,4 +1,5 @@
 import { Sequence, AsyncSequence } from "lang:sequences";
+import { Wake } from "common:tasks/completion";
 import { drop } from "lang:classes";
 import { closed as channelClosed, print, refused, sleep, twice } from "./later.js";
 
@@ -106,7 +107,18 @@ async function failing(): Task<void> {
     throw new Error(`from ${trace.name}`);
 }
 
+// After the timer, the current poll already owns the continuation.
+// Delivery goes to the retained child before await takes its registration.
+async function deliveredBeforeTakeover(): Task<void> {
+    const signal = new Wake();
+    const pending = signal.wait();
+    await sleep(1);
+    signal.wake();
+    await move(pending);
+}
+
 export async function main(): Task<void> {
+    await deliveredBeforeTakeover();
     print(`${await many()}`);
     print(`${await deep(1000)}`);
     print(await slow("first", 2));

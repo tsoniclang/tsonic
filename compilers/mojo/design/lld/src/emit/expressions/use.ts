@@ -1,3 +1,4 @@
+/** [lld] Transfer a selected anonymous temporary into an owning save before building its wider representation. This leaves the payload and its backing in the same ownership chain. Do not consume a named loan or a saved loan carrier. */
 /** [lld]
  * Owns: The observation, the save and the transfer of a value at its use.
  * Excludes: The writing of the expression that gives the value.

@@ -188,7 +188,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     if (invalid !== null) {
         return refused(invalid);
     }
-    let names = new OutputNames(program, order, layout, move(functions), entries);
+    let names = new OutputNames(program, order, layout, move(functions));
     const problem = checkAttributes(program, layout, names, selection.facts.attributes);
     if (problem !== null) {
         return refused(problem);

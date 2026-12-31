@@ -22,7 +22,7 @@ import { concat, decimal } from "../../platform/format.js";
 import type { RuntimeName } from "../../runtime/catalog.js";
 import type { OutputNames } from "../../selection/names.js";
 import { typesModule } from "../../selection/structs.js";
-import { Binding } from "../../tree/binding.js";
+import { Binding, definition } from "../../tree/binding.js";
 import { type Expression, Invoke, Reference, Specialize } from "../../tree/expression.js";
 import { Import, type Item } from "../../tree/item.js";
 import { TextLiteral } from "../../tree/literal.js";
@@ -198,7 +198,7 @@ export class Link {
     // The own binding of a module for something of this or another module.
     private own(this: mut<Link>, module: ModuleId, name: string): Id<Binding> {
         if (this.module !== null && module.same(this.module)) {
-            return this.tree.bindings.add(new Binding(name));
+            return this.tree.bindings.add(definition(name));
         }
         const path = this.names.modules.path(module);
         return this.use(path, name, name);
@@ -345,7 +345,11 @@ export class Link {
         if (name === null) {
             throw new Error("Expected a native supplier");
         }
-        const module = row.module;
+        return this.companion(type, name);
+    }
+
+    companion(this: mut<Link>, type: TypeId, name: string): Id<Binding> {
+        const module = this.names.structs.at(type).module;
         if (module === null) {
             return this.common(name);
         }
@@ -362,7 +366,7 @@ export class Link {
             throw new Error("Too many names of a library");
         }
         if (position === this.libraryBindings.count()) {
-            this.libraryBindings.append(this.tree.bindings.add(new Binding(name)));
+            this.libraryBindings.append(this.tree.bindings.add(definition(name)));
         }
         return this.libraryBindings.at(position);
     }
@@ -388,7 +392,7 @@ export class Link {
         if (module !== null) {
             return this.own(module, name);
         }
-        return this.shared ? this.tree.bindings.add(new Binding(name)) : this.use(typesModule, name, name);
+        return this.shared ? this.tree.bindings.add(definition(name)) : this.use(typesModule, name, name);
     }
 
     typeOf1(this: mut<Link>, name: TypeName, first: Id<Type>): Id<Type> {

@@ -4,6 +4,15 @@
 
 How each closed type is represented in Mojo. `layout` decides it once for the whole program, and `emit` asks it. Loans in values are in [part 3](03-loans-and-releases.md), function values and interface values in [part 4](04-functions.md), tasks and sequences in [part 5](05-tasks-and-threads.md).
 
+## Literal evaluation and transfer
+
+    var first = make(seed)
+    var second = make(seed + 2)
+    var items: Array[Row, 2] = [first^, second^]
+    var next = same if done else same + 1
+
+Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar conditional with one assignment per arm and no intervening work can use the native conditional expression, which evaluates only the chosen arm.
+
 ## 1. Files
 
 | File | Owns | Excludes |

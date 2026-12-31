@@ -1,3 +1,4 @@
+/** [lld] The native type of a numeric declaration supplies the type of its literal. Omit a redundant construction only for that same type and a scalar literal with no other conversion. Inferred declarations, calls and operands without that context retain required widths and signs. */
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import { type mut, type uint32 } from "@platform/core";

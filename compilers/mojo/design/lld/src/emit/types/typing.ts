@@ -1,3 +1,4 @@
+/** [lld] Use executor for the implicit executor argument. Retain loop when required by the fixed native frame protocol. */
 /** [lld]
  * Owns: Native types and constrained origins for selected signatures and inputs.
  * Excludes: Calculating loan flow from the producer graph.

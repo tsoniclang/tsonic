@@ -18,7 +18,7 @@ import { FinalRoute } from "../frame/frame.js";
 import type { Frame } from "../frame/frame.js";
 import { handled, disposition } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
-import { Binding } from "../../tree/binding.js";
+import { temporary } from "../../tree/binding.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { If, Variable } from "../../tree/statement.js";
@@ -54,7 +54,7 @@ export function nativeSelector(
     if (rowCount(groups) < 2) {
         return null;
     }
-    const name = frame.link.tree.bindings.add(new Binding(null));
+    const name = frame.link.tree.bindings.add(temporary("destination", 1));
     // Every way into the finalizer writes the number of its group before it goes.
     const type = frame.link.plain(intrinsicInt);
     frame.statement(new Variable(name, type, null));
