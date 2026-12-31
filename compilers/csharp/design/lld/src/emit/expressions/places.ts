@@ -52,6 +52,11 @@ export function requireLocation(frame: mut<Frame>, source: Source, use: Use): vo
     design();
 }
 
+/** [lld] Retain the selected binding behind a whole loan, a certified reborrow or a direct place. Keep the original priority when selecting its stable home. */
+function stabilizeRoot(frame: mut<Frame>, use: Use): void {
+    design();
+}
+
 /** [lld] Use the existing loan or the selected backing for an already evaluated operand. Stabilize its owning slot when necessary. Snapshot only an independent value. For a stored read from a coalescing choice with a temporary value on the left, snapshot the selected result. A reference conditional over two genuine places retains the selected backing. The access to a cell or a block gives a reference and no place. Project it again at each use of the loan, because a copy would lose every later change. Never recreate a loan from lifetime evidence alone. */
 export function storedLocation(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();

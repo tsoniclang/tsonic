@@ -1,7 +1,7 @@
 import { design } from "../../design.js";
 import type { Line, Statement, Try } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import type { Routine } from "../tree/routine.js";
+import type { Routine, Variable } from "../tree/routine.js";
 import type { Symbols } from "./types.js";
 
 /** [lld]
@@ -40,6 +40,11 @@ class Mapping {
     end(lines: mut<string[]>): void {
         design();
     }
+}
+
+/** [lld] Print the retained backing of one selected input. An implicit receiver reads this. */
+function inputHome(symbols: Symbols, lines: mut<string[]>, input: Variable, indent: string, implicit: boolean): void {
+    design();
 }
 
 /** [lld] Render native children of the requested block in insertion order. Use a work stack for arbitrary nesting. */
