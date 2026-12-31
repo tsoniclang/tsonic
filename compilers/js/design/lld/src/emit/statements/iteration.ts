@@ -105,7 +105,7 @@ export class Header implements ImplicitlyCopyable {
     }
 }
 
-/** [lld] For Cursor the source’s Use.save has initialized the cursor home. The selected advance reads it directly, with no extra source read. Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
+/** [lld] For an indexed traversal a whole local lent throughout may supply the same base name without proving stable elements. For Cursor the source’s Use.save has initialized the cursor home. The selected advance reads it directly, with no extra source read. Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
 /** [lld] Use an explicit producer advance for a producer with request work or a selected close duty. This keeps next failure, exhaustion and early close distinct. Complete the cursor request after saving the whole returned value. At its supplied null test take exhaustion on null, otherwise deliver the selected item once. Exhaustion and abrupt close stay separate. */
 export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): Header {
     design();

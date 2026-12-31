@@ -24,7 +24,7 @@ export function fromOrigin(link: mut<Link>, authored: string | null, names: Sugg
 
 /** [lld] Native expressions indexed by this body's stamped binding references. */
 export class Homes {
-    /** [lld] Visit SelectedBody.bindings once in BindingRef order, including implicit inputs and generated storage. Keep authored names. For unnamed storage use the selected binding names through fromOrigin. Allocate cells, parameter keys and guarded holes. Bind signature.captures to Link.creation coordinates in order, including the key for an address. Defer declarations to their actual scopes. */
+    /** [lld] Apply the same stable-input rule to borrowed receivers as to explicit loans. Visit SelectedBody.bindings once in BindingRef order, including implicit inputs and generated storage. Keep authored names. For unnamed storage use the selected binding names through fromOrigin. Allocate cells, parameter keys and guarded holes. Bind signature.captures to Link.creation coordinates in order, including the key for an address. Defer declarations to their actual scopes. */
     constructor(link: mut<Link>, source: Source) {
         design();
     }
