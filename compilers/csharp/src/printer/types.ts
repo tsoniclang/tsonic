@@ -1,11 +1,10 @@
-import { numberedName } from "@base/text/digits";
 import { Invoke, Reference, FieldAccess, type Expression } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
 import { quoted } from "./machine/words.js";
 import { Declare, ForEach, For, While, If, Try, type Statement } from "../tree/statement.js";
 import type { Member } from "../tree/expression.js";
 import { ExecutorInputs } from "./runtime/executor.js";
-import { type Struct, distinct, identifierKey, reserveStorage } from "../tree/item.js";
+import { type Struct, distinct, identifierKey, reserveStorage, suffixed } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
@@ -662,9 +661,8 @@ function pickLocal(row: Routine, slot: uint32, field: string, spaces: mut<LocalS
             return qualified;
         }
     }
-    const key = identifierKey(stem);
     for (let n: uint32 = 2; ; n += 1) {
-        const next = numberedName(key, n);
+        const next = suffixed(stem, n);
         if (claim(spaces, id, next)) {
             return next;
         }

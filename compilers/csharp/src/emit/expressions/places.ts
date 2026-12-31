@@ -25,7 +25,14 @@ import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
-import { Conditional as NativeConditional, Syntax, type Expression, Invoke, Reference } from "../../tree/expression.js";
+import {
+    Conditional as NativeConditional,
+    Aggregate,
+    Syntax,
+    type Expression,
+    Invoke,
+    Reference,
+} from "../../tree/expression.js";
 import {
     type ExpressionKind,
     Call,
@@ -137,7 +144,7 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     return item;
 }
 
-export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): BindingRef | null {
     let saved = use.save;
     if (saved === null && is<Lend>(use.access)) {
         const place: borrow<Location | null> = use.place;
@@ -163,6 +170,11 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
             }
         }
     }
+    return saved;
+}
+
+export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    const saved = selectedSave(source, frame, use, value);
     if (saved === null) {
         return value;
     }
@@ -209,6 +221,22 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     } else if (target.union && destination.mode.owned()) {
         const original = source.body.expression(use.expression).type;
         initial = deliverValue(frame, source, original, destination.type, value);
+    }
+    const delivered: borrow<Expression> = frame.routine.expressions[initial];
+    if (
+        target.union &&
+        use.mode.read() &&
+        is<Aggregate>(delivered) &&
+        delivered.armIndex === 0 &&
+        !destination.mutable &&
+        !destination.storage.addressRequired &&
+        !destination.storage.requiresBacking &&
+        !retainedLoan(destination.storage) &&
+        !destination.storage.escapes &&
+        !target.storage() &&
+        !source.layout.shapes.selected.facts.hasDuty(destination.type)
+    ) {
+        return initial;
     }
     let declaration = new Declare(index, initial, false);
     const address = addressable(source, use);

@@ -3,7 +3,7 @@ import { kindNever } from "@types/domains/domains";
 import { sameStruct, tagged } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
 import { deliverValue } from "../values/union.js";
-import { type Frame, loaded, mark } from "../frame/frame.js";
+import { type Frame, ArmBinding, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Call, type ExpressionKind, Read, Construct } from "@core/bodies/expressions";
 import {
@@ -366,6 +366,71 @@ function bindCallable(
     code.method = expression.type.position;
 }
 
+function branchDecision(frame: Frame, point: Point): boolean {
+    for (let i = frame.branchDecisions.len(); i !== 0; i -= 1) {
+        if (samePoint(frame.branchDecisions[i - 1], point)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function inScope(frame: Frame, local: uint32): boolean {
+    const scope = frame.routine.variables[local].scope;
+    let at = frame.routine.current;
+    while (at !== scope) {
+        const parent = frame.routine.blocks[at].parent;
+        if (at === parent) {
+            return false;
+        }
+        at = parent;
+    }
+    return true;
+}
+
+function narrowedRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    const entry = source.body.expression(use.expression);
+    const proof = entry.narrowing;
+    if (proof === null || !branchDecision(frame, proof.decision)) {
+        return value;
+    }
+    const path: borrow<Expression> = frame.routine.expressions[value];
+    if (!is<Syntax>(path) || !path.projection || path.children.len() !== 1) {
+        return value;
+    }
+    const base = path.children[0];
+    const input: borrow<Expression> = frame.routine.expressions[base];
+    if (!is<Reference>(input) || input.constant || input.fields.len() !== 0) {
+        return value;
+    }
+    const subject = input.slot;
+    const owner = frame.routine.expressionTypes[base];
+    const descriptor = owner.keyword === "global::Tsonic.Runtime.UnionLoan";
+    if ((!descriptor && !owner.union) || frame.type.indirect || frame.type.interior || frame.type.address) {
+        return value;
+    }
+    const arm = entry.type.position;
+    for (let i = frame.narrowed.len(); i !== 0; i -= 1) {
+        const bound = frame.narrowed[i - 1];
+        if (
+            bound.subject === subject &&
+            bound.arm === arm &&
+            bound.taken === proof.taken &&
+            samePoint(bound.decision, proof.decision) &&
+            inScope(frame, bound.local)
+        ) {
+            return frame.add(new Reference(bound.local));
+        }
+    }
+    const previous = frame.names;
+    frame.names = entry.names;
+    const local = frame.routine.variables.len();
+    const result = frame.hold(value, descriptor && frame.type.scalar ? "" : "in ");
+    frame.narrowed.push(new ArmBinding(proof.decision, proof.taken, subject, arm, local));
+    frame.names = previous;
+    return result;
+}
+
 export function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: uint32, stored: boolean): uint32 {
     const saved = use.save;
     decisionAt(frame, source, use.decision);
@@ -381,6 +446,9 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     // A selected place can be the loan itself, so that a store gives it another location.
     const loads = !stored && (through || (!held && !is<SelectOnly>(use.access)));
     let operand = loads ? loaded(frame, value) : value;
+    if (!stored && saved === null && use.mode.read() && operand === value) {
+        operand = narrowedRead(frame, source, use, value);
+    }
     if (is<SelectOnly>(use.access) && use.save === null) {
         const child: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;
         if (is<Construct<Use>>(child)) {

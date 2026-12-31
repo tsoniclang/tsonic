@@ -26,7 +26,7 @@ import { internal } from "../../selection/diagnostic.js";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef, Point } from "@core/bodies/structure";
 
 // The store that is written now, and what already belongs to its place.
 export class Growing implements ImplicitlyCopyable {
@@ -43,12 +43,30 @@ export class Growing implements ImplicitlyCopyable {
     }
 }
 
+export class ArmBinding implements ImplicitlyCopyable {
+    readonly decision: Point;
+    readonly taken: boolean;
+    readonly subject: uint32;
+    readonly arm: uint32;
+    readonly local: uint32;
+
+    constructor(decision: Point, taken: boolean, subject: uint32, arm: uint32, local: uint32) {
+        this.decision = decision;
+        this.taken = taken;
+        this.subject = subject;
+        this.arm = arm;
+        this.local = local;
+    }
+}
+
 export class Frame {
     names: Suggestion | null;
     growing: Growing | null;
     // The value of the store is only what comes after the old list.
     grown: boolean;
     variants: TypeId[];
+    branchDecisions: Point[];
+    narrowed: ArmBinding[];
     requests: Requirements;
     site: SourceSite;
     homes: Homes;
@@ -112,6 +130,8 @@ export class Frame {
         this.type = new Type("void");
         this.line = new Line("", 1, 1, true);
         this.variants = [];
+        this.branchDecisions = [];
+        this.narrowed = [];
         this.growing = null;
         this.grown = false;
         this.loops = [];

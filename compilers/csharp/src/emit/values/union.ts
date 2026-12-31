@@ -162,8 +162,9 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: ui
     frame.requests.runtime.addresses = true;
     const original: borrow<Expression> = frame.routine.expressions[value];
     let result: uint32;
-    if (absence(source.program, id)) {
-        if (!is<Literal | Reference | DefaultValue>(original)) {
+    const empty = is<Aggregate>(original) && original.armIndex === 0;
+    if (empty || absence(source.program, source.body.expression(use.expression).type)) {
+        if (!empty && !is<Literal | Reference | DefaultValue>(original)) {
             discard(frame, value);
         }
         result = frame.add(new Syntax(["default(global::Tsonic.Runtime.UnionLoan)"], []));

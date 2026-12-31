@@ -63,8 +63,8 @@ export function distinct(stem: string, taken: mut<Set<string>>): string {
     design();
 }
 
-/** [lld] Reserve the unsuffixed name if requested and free. Otherwise begin at the requested suffix, skipping every reserved sibling. Build numbered candidates from the identifier without its verbatim marker. A numbered identifier is never a keyword. Share this operation with distinct. */
-export function available(stem: string, start: uint32, taken: mut<Set<string>>): string {
+/** [lld] Generate one numbered native candidate for both global and local scopes. A numbered name never needs a verbatim marker. The caller owns the declaration space and does the collision check. */
+export function suffixed(stem: string, index: uint32): string {
     design();
 }
 

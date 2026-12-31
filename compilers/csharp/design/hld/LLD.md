@@ -547,3 +547,19 @@ edge to the fallback or normal continuation introduces its label.
 A declaration space owns just its local names. Check its parent chain
 when claiming a candidate, with the reserved input names at the root.
 Empty branches need no copies of enclosing name sets.
+
+For a read on a proven branch, bind the selected payload at its first
+consumer. Index the binding by the exact decision and its outcome, the
+emitted subject slot and the concrete arm. The declaration must dominate
+the next use in the native block tree. An inline field or a loan's typed
+address gives a ref readonly local. A scalar read out of a descriptor
+gives the scalar itself. Keep the first extraction inside the selected
+block, including the surviving path after a return. Never reuse a stamp
+for a move, a write, a save or a retained address. The shared proof is
+required on each read. Lazy expression operands keep their own extent.
+
+Absence has no payload address. A selected read save of a constructed
+absent value without identity, backing, suspension or cleanup can carry
+the constant representation directly. A descriptor consumer uses the
+zero descriptor. A save required for cleanup stays declared even when the
+original type proves absence. Evaluate the producer before this choice.

@@ -13,7 +13,7 @@ import { Type } from "../../tree/type.js";
 import { type Expression } from "../../tree/expression.js";
 import type { Layout } from "../../layout/layout.js";
 import type { ImplicitlyCopyable } from "@platform/core";
-import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef, Point } from "@core/bodies/structure";
 
 // For the load of a concrete borrowed field use its cell payload. Clear the physical representation marker when projecting the value.
 /** [lld] The store that is written now, and what already belongs to its place. */
@@ -29,6 +29,19 @@ export class Growing implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] One selected branch outcome, subject slot and arm. The payload variable gives its own declaration scope. */
+export class ArmBinding implements ImplicitlyCopyable {
+    readonly decision: Point;
+    readonly taken: boolean;
+    readonly subject: uint32;
+    readonly arm: uint32;
+    readonly local: uint32;
+
+    constructor(decision: Point, taken: boolean, subject: uint32, arm: uint32, local: uint32) {
+        design();
+    }
+}
+
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
 export class Frame {
     /** [lld] The shared value origin while emitting an expression. Restore the enclosing origin on return. Use the reason for target-only saves. */
@@ -40,6 +53,8 @@ export class Frame {
     grown: boolean;
     /** [lld] Concrete union types required solely by native conversions in this routine. */
     variants: TypeId[];
+    branchDecisions: Point[];
+    narrowed: ArmBinding[];
     requests: Requirements;
     /** [lld] Current expression or statement origin, saved across recursive calls for accurate dispatch diagnostics. */
     site: SourceSite;

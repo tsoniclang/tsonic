@@ -32,6 +32,7 @@ export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, valu
 }
 
 /** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. A saved union is a whole physical union even when the actual started as a single arm. Read its tag from storage. Use a static arm tag only with a payload location. Use an existing address for identity. For an unaddressed read of a sum pass the evaluated value to UnionLoan.Snapshot. For a single payload use Loan.Snapshot with its static tag. This includes an unchanged foreach element where the CLR forbids a writable reference. */
+/** [lld] An absent source or a constructed zero arm has no payload address, including when a read save widened the source. Emit the absent descriptor without making the saved reference a cell. */
 export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     design();
 }

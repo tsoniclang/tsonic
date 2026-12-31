@@ -961,3 +961,38 @@ export function main(): void {
     assert.doesNotMatch(code, /return (?:11|22|33);\s*(?:\}\s*)?goto /);
     assert.doesNotMatch(code, /\{\s*return (?:11|22|33);\s*\}/);
 });
+
+test("a successful narrowing binds one payload on a branch and after an early exit", () => {
+    const code = run(`class Point {
+    x: int32;
+    y: int32;
+    constructor(x: int32, y: int32) { this.x = x; this.y = y; }
+}
+function sum(point: Point | null): int32 {
+    if (point === null) return 0;
+    return point.x + point.y;
+}
+function difference(point: Point | null): int32 {
+    if (is<Point>(point)) return point.x - point.y;
+    return 0;
+}
+export function main(): void {
+    const point: Point | null = new Point(20, 3);
+    if (sum(point) !== 23 || difference(point) !== 17 || sum(null) !== 0 || difference(null) !== 0)
+        throw new Error("narrowing");
+}`);
+    for (const method of ["Sum", "Difference"]) {
+        const body = code.split(`int ${method}(`)[1].split("\n    }")[0];
+        assert.equal(body.match(/\.As<Point>\(\)|\.Data\.point\b/g)?.length, 1, body);
+        assert.match(body, /ref readonly Point \w+ = ref /);
+    }
+});
+
+test("passing absence to a read does not allocate a cell for the empty union", () => {
+    const code = run(`function present(value: string | null): boolean { return value !== null; }
+export function main(): void {
+    if (present(null) || !present("text")) throw new Error("absent read");
+}`);
+    assert.doesNotMatch(code, /Loan\.Of\(new Cell<\w+>\(default/);
+    assert.match(code, /Present\(default(?:\(UnionLoan\))?\)/);
+});

@@ -457,6 +457,10 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
         }
     } else {
         const condition = writeTest(frame, source, node.test);
+        const decision = node.test.decision;
+        if (decision !== null) {
+            frame.branchDecisions.push(decision);
+        }
         const yes = child(frame, source, node.yes);
         const no = other === null ? null : child(frame, source, other);
         frame.emit(new If(condition, yes, no));

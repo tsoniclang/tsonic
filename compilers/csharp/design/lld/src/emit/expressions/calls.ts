@@ -47,6 +47,7 @@ function bindCallable(
 }
 
 /** [lld] After evaluating the operand, restore the caller's destination. Use the selected observation, address and save, finish a distinct completion exactly once and apply any conversion. Use Use.discarded to suppress a second evaluation of a saved result. Only the observation point decides whether its completion is already handled by invoke. */
+/** [lld] A direct, unsaved read of a narrowed arm can share a typed address at its first read. Require the same selected statement decision, outcome, subject and arm as the dominating local. Keep stored loans, transfers, expression-only branches and effects in their own extents. */
 export function finishObservation(frame: mut<Frame>, source: Source, use: Use, value: uint32, stored: boolean): uint32 {
     design();
 }
