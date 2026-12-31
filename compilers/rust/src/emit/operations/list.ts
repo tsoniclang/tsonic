@@ -73,7 +73,7 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     const key: borrow<Location | ConstantId> = check.index;
     const index = is<Location>(key) ? location(frame, page, key) : constant(frame.tree, forms, key);
     const limit: borrow<Location | ConstantId | MeasuredLength> = check.length;
-    let length: ExpressionId | null = null;
+    let measured: ExpressionId | null;
     if (is<MeasuredLength>(limit)) {
         let sizes = new IdList<Expression>();
         sizes.append(frame.expression(new Method(base, "len")));
@@ -81,13 +81,12 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
         const count = frame.expression(new Builtin("tsonic_runtime::list::count", inputs, false));
         const home = frame.name(limit.binding);
         frame.statement(new Hold(home, count));
-        length = frame.local(limit.binding);
+        measured = frame.local(limit.binding);
     } else if (is<Location>(limit)) {
-        length = location(frame, page, limit);
+        measured = location(frame, page, limit);
     } else {
-        length = constant(frame.tree, forms, limit);
+        measured = constant(frame.tree, forms, limit);
     }
-    const measured = length;
     if (index === null || measured === null) {
         throw new Error("Missing Rust bound operand");
     }

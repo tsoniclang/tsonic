@@ -562,7 +562,7 @@ Rules 22, 31, 43, 47, 71–72. Build a record in the order in which its fields w
 
 ### Reserved import names
 
-Rules 1, 3, 13 and 15. If the preferred spelling is already occupied, try the emitted item name before adding a distinguishing parent. Qualify the item name itself, never a discarded preference. An authored import alias is a preference subject to exactly the prelude reservation used at a declaration. When the preference is reserved, use the selected declaration spelling and the ordinary import conflict rules. In particular, imports cannot hide Result or None at a generated operation.
+Rules 1, 3, 13 and 15. Only a source rename reported by Program.importName supplies a preferred spelling. An ordinary import or a re-export alone uses the emitted item name. If the preferred spelling is already occupied, try the emitted item name before adding a distinguishing parent. Qualify the item name itself, never a discarded preference. An authored import alias is a preference subject to exactly the prelude reservation used at a declaration. When the preference is reserved, use the selected declaration spelling and the ordinary import conflict rules. In particular, imports cannot hide Result or None at a generated operation.
 
 ### Generic definitions in Rust
 

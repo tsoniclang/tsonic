@@ -631,12 +631,8 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
 export function ownCircle(page: Source, callee: uint32): boolean {
     const own = page.body.id;
     const selection: borrow<Selection> = page.layout.selection;
-    let circle: uint32 | null = null;
-    if (is<Id<InstanceKey>>(own)) {
-        circle = selection.frameCircle(selection.facts.bodies.instance(own));
-    } else if (is<Id<ClosureKey>>(own)) {
-        circle = selection.frameCircle(selection.facts.bodies.closure(own));
-    }
+    const body = is<Id<InstanceKey>>(own) ? selection.facts.bodies.instance(own) : selection.facts.bodies.closure(own);
+    const circle = selection.frameCircle(body);
     const other = selection.frameCircle(callee);
     return circle !== null && other !== null && circle === other;
 }

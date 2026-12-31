@@ -7,6 +7,7 @@
  * A final stable place may pass directly. Restrict field disjointness to different direct fields reached from the same base.
  * Supply the installed arguments for inference and mark calls returning unit from their selected signature.
  * For a final implicit copy, test the original place for disjointness and retain the clone at the call.
+ * Resolve the current body by its instance or closure key before comparing frame circles.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

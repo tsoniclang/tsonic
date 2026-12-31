@@ -290,7 +290,7 @@ export function deliverUnion(
     const saved = use.save;
     const actual = frame.tree.expressionAt(value);
     let type = page.body.expression(use.expression).type;
-    let loan = false;
+    let loan: boolean;
     if (saved !== null && (frame.guardedSave(saved) || (is<Variable>(actual) && actual.name.same(frame.name(saved))))) {
         const binding = page.body.binding(saved);
         type = binding.type;

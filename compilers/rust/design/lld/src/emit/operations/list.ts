@@ -2,6 +2,7 @@ import type { ExpressionRef } from "@core/bodies/structure";
 /** [lld]
  * Owns: Safe slice, bounds and split operations.
  * For one immediate checked read, route the result of the inline safe slice lookup at the selected event. Preserve the length limit for all elements including zero-sized values.
+ * Choose the measured expression once from the selected length form.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 

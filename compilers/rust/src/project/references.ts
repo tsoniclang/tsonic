@@ -95,15 +95,15 @@ export class References implements ImportNames {
         }
         const declaration = rowAt(this.declarations, key);
         const name = this.program.importName(rowAt(this.ids, file), declaration);
-        if (name === null) {
+        if (name === null || !name.renamed) {
             return null;
         }
         const styled =
             this.constants.lookup(path) !== null
-                ? constantWord(name, this.styleNames)
+                ? constantWord(name.text, this.styleNames)
                 : is<Origin>(declaration)
-                  ? valueWord(name, this.styleNames)
-                  : typeWord(name, this.styleNames);
+                  ? valueWord(name.text, this.styleNames)
+                  : typeWord(name.text, this.styleNames);
         return preludeName(styled) ? null : publicIdentifier(styled);
     }
 

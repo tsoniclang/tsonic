@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Imported names by consuming file and selected declaration.
  * Reject reserved alias suggestions before the import planner chooses a consumer spelling.
+ * Use LocalSpelling.text only for an explicit rename. Leave the emitted name to the planner otherwise.
  * Excludes: Parsing imports, inventing aliases from the text of calls or selecting items.
  */
 import { design } from "../../design.js";
