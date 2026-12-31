@@ -17,7 +17,7 @@ import type { OutputModule } from "../selection/modules.js";
 import { ClassItem, Method, ConstantItem, Export, FunctionItem, Reexport } from "../tree/module.js";
 import { Tree } from "../tree/tree.js";
 import { functionNote, typeNotes } from "./attributes.js";
-import { type SelectedBody, Host } from "@program/targets/control/bodies";
+import { type SelectedBody, ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Anonymous, Arrow } from "../tree/expression.js";
 import { writeBody } from "./body.js";
 import { newConstant } from "./values/constant.js";
@@ -89,13 +89,15 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, number
         link.item(new Export(maker.binding, name));
         return;
     }
+    const type = row.signature.result;
+    if (is<ConstructorBody>(source.body.form)) {
+        const owner = program.classLayout(type);
+        if (owner !== null) {
+            annotate(link.tree, program, siteOf(program, owner.origin), classNote, maker.binding.position);
+        }
+    }
     if (!layout.classes.constructs(program, id)) {
         return link.item(maker);
-    }
-    const type = row.signature.result;
-    const owner = program.classLayout(type);
-    if (owner !== null) {
-        annotate(link.tree, program, siteOf(program, owner.origin), classNote, maker.binding.position);
     }
     const count = layout.shapes.object(type).fields.count;
     let fields = new IdList<string>();

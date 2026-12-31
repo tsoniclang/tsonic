@@ -1,3 +1,4 @@
+import type { Fault } from "@types/domains/operators";
 import { fromOrigin } from "../frame/bindings.js";
 import type { Selection } from "@program/targets/control/select";
 import { explicitWork, nativeStep } from "../cleanup/groups.js";
@@ -32,6 +33,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
 import {
+    BoundCheck,
     CopyValue,
     Deref,
     Lend,
@@ -110,7 +112,8 @@ import { buildView } from "../values/view.js";
 import { handoff, holdInputs, invoke, passInputs } from "./calls.js";
 import { closure } from "./closures.js";
 import { appendRange, directList, directObject, installField } from "./construction.js";
-import { checkReads } from "./bounds.js";
+import { replaceable } from "../../layout/model/shape.js";
+import { checkReads, omitted } from "./bounds.js";
 import { inputAt, original, passing } from "./inputs.js";
 import {
     establish,
@@ -299,9 +302,14 @@ export function writeProjection(frame: mut<Frame>, source: Source, use: Use, nod
     } else if (is<Element<Use>>(part)) {
         value = frame.saved(value, source.body.expression(node.base.expression));
         const event = eventAt(source.body, part.bounds);
+        const check: borrow<Fault | BoundCheck | null> = event.check;
+        const reading =
+            is<Lend>(use.access) &&
+            use.mode.read() &&
+            !replaceable(source.program.types, source.body.expression(id).type, use.mode.local());
         const direct =
-            (is<CopyValue>(use.access) || takes(frame, use, takesOriginal)) &&
-            event.check === null &&
+            (is<CopyValue>(use.access) || reading || takes(frame, use, takesOriginal)) &&
+            (check === null || (is<BoundCheck>(check) && omitted(source, check))) &&
             quiet(frame, source, part.bounds);
         const given = direct ? writeWhole(frame, source, part.selector) : writeUse(frame, source, part.selector);
         let index = load(frame, given);

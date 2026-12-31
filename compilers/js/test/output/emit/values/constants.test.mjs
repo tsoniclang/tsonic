@@ -104,7 +104,7 @@ test("a module imports functions and constants of another one", async () => {
     exercise(output, "assert.deepEqual([api.get(), api.last()], [10, 10]);");
     assert.match(
         output.modules.map(file => text(output, file)).join(""),
-        /import \{ [^}]*\bbase\b[^}]* \} from "\.\/module\d+\.mjs";/,
+        /import \{ [^}]*\bbase\b[^}]* \} from "\.\/first\.mjs";/,
     );
 });
 

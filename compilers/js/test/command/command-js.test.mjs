@@ -255,6 +255,13 @@ async function sourceProject(name, source) {
 
 test("source comments stay on the emitted declaration and statement", async () => {
     const at = await sourceProject("notes", [
+        "/** The running count. */",
+        "class Counter {",
+        "    value: int32;",
+        "    /** Start at the given value. */",
+        "    constructor(value: int32) { this.value = value; }",
+        "    current(): int32 { return this.value; }",
+        "}",
         "/** Increase the counter. */",
         "function bump(start: int32): int32 {",
         "    // Keep the initial count.",
@@ -262,12 +269,18 @@ test("source comments stay on the emitted declaration and statement", async () =
         "    return next; // final value",
         "}",
         "export function main(): void {",
-        '    if (bump(41) !== 42) throw new Error("changed value");',
+        "    const first = new Counter(41);",
+        '    if (bump(first.current()) !== 42) throw new Error("changed value");',
         "}",
     ]);
     const result = await command(at, ["build"]);
     assert.equal(result.code, 0, result.errors);
     const text = await readFile(join(at, "out/js/project/main.mjs"), "utf8");
+    assert.equal(text.match(/The running count\./g)?.length, 1);
+    assert.match(
+        text,
+        /\/\*\* The running count\. \*\/\n(?:class Counter \{|\/\*\* Start at the given value\. \*\/\nfunction Counter\()/,
+    );
     assert.match(text, /\/\*\* Increase the counter\. \*\/\nfunction bump\(start\)/);
     assert.match(text, /\/\/ Keep the initial count\.\n    const next = [^\n]+; \/\* upper \\u002a\/ edge \*\//);
     assert.match(text, /return next; \/\* final value \*\//);

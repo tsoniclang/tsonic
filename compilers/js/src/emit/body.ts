@@ -4,6 +4,7 @@ import { keywordThis, TruthLiteral } from "../tree/literal.js";
 import { widthOf } from "@types/domains/numbers";
 import { require128 } from "./values/number.js";
 import { kindTask } from "@types/domains/domains";
+import { siteOf } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
@@ -84,25 +85,40 @@ function parameter(
 ): void {
     const base = frame.homes.name(id);
     const row = source.body.binding(id);
+    let actual = base;
     if (cell(source.program.types, row)) {
         const named = fromOrigin(frame.link, row.name, row.names);
         const incoming = frame.link.tree.bindings.add(named);
         inputs.append(incoming);
-        inputNote(frame.link.tree, source, index, incoming);
-        annotate(frame.link.tree, source.program, row.site, declarationNote, incoming.position);
+        actual = incoming;
         let values = new IdList<Expression>();
         values.append(reference(frame.link.tree, incoming));
         const box = list(frame.link.tree, values);
         frame.statement(new Constant(base, box));
     } else {
         inputs.append(base);
-        inputNote(frame.link.tree, source, index, base);
-        annotate(frame.link.tree, source.program, row.site, declarationNote, base.position);
         const key = frame.homes.key(id);
         if (key !== null) {
             inputs.append(frame.homes.keyName(id));
         }
     }
+    inputNote(frame.link.tree, source, index, actual);
+    const receiver = source.body.signature.receiver;
+    if (receiver !== null && receiver.position === id.position) {
+        const owner = source.program.classLayout(row.type);
+        if (owner !== null) {
+            const site = siteOf(source.program, owner.origin);
+            if (
+                site.start === row.site.start &&
+                site.end === row.site.end &&
+                site.source === row.site.source &&
+                site.instance === row.site.instance
+            ) {
+                return;
+            }
+        }
+    }
+    annotate(frame.link.tree, source.program, row.site, declarationNote, actual.position);
 }
 
 function parameters(frame: mut<Frame>, source: Source): IdList<Binding> {
