@@ -431,7 +431,106 @@ function assertProjected(api, header, cases) {
     }
 }
 
+function resultOrigins(api) {
+    const header = `
+        type Entry = { instance: string, enabled: boolean };
+        class Rows {
+            first: Entry;
+            constructor(name: string) { this.first = { instance: name, enabled: true }; }
+            at(key: string): borrow<Entry, this> { return this.first; }
+            change(this: mut<Rows>, key: string): borrow<Entry, this> {
+                this.first.instance = "next";
+                this.first.enabled = key === "old";
+                return this.first;
+            }
+            retain(key: string): borrow<string, key> { return key; }
+        }
+    `;
+    for (const [call, stable] of [
+        ["rows.at(other.instance)", true],
+        ["rows.at(rows.first.instance)", true],
+        ["rows.change(other.instance)", true],
+        ["rows.change(rows.first.instance)", false],
+        ["rows.retain(other.instance)", false],
+    ]) {
+        const result = call.includes("retain") ? 'found === "old"' : "found.enabled";
+        const receiver = call.includes("change") ? "mut<Rows>" : "Rows";
+        const source =
+            header +
+            `
+            export function run(rows: ${receiver}, other: Entry): boolean {
+                const found = ${call};
+                return ${result};
+            }
+        `;
+        const program = selection(api, { library: true, source }, "run");
+        const body = api.textBody(program, "run", null);
+        const input = body.rows.expressions.find(row => api.variantExpression(row.kind) === "Call").kind.value
+            .inputs[0];
+        assert.equal(input.sourceUnchanged, stable, call);
+        if (stable) {
+            assert.equal(api.variantAccess(input.access), "CopyValue", call);
+            assert.equal(input.save, null, call);
+        }
+        if (call === "rows.change(rows.first.instance)") {
+            assert.ok(input.save, call);
+        }
+    }
+}
+
+function moduleInputs(api) {
+    const header = `
+        class Token implements Copy {
+            text: string;
+            constructor(text: string) { this.text = text; }
+        }
+        type Names = { first: Token };
+        type Table = { names: Names };
+        const token = new Token("first");
+        const table: Table = { names: { first: token } };
+        const tokens: Token[] = [token];
+        function read(t: Token): boolean { return t.text === "first"; }
+    `;
+    function argument(code, arity = 1) {
+        const program = selection(api, { library: true, source: header + code }, "run");
+        const body = api.textBody(program, "run", null);
+        const calls = body.rows.expressions.filter(
+            row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === arity,
+        );
+        assert.equal(calls.length, 1, code);
+        return calls[0].kind.value.inputs[0];
+    }
+    for (const place of ["token", "table.names.first"]) {
+        const input = argument(`export function run(): boolean { return read(${place}); }`);
+        assert.equal(api.variantAccess(input.access), "CopyValue", place);
+        assert.equal(input.sourceUnchanged, true, place);
+        assert.equal(input.save, null, place);
+    }
+    for (const place of ["tokens[i]", "token.clone()"]) {
+        const input = argument(`export function run(i: uint32): boolean { return read(${place}); }`);
+        assert.equal(input.sourceUnchanged, false, place);
+    }
+    const asyncInput = argument(`
+        async function later(t: Token): Task<boolean> { return t.text === "first"; }
+        export async function run(): Task<boolean> { return await later(token); }
+    `);
+    assert.equal(asyncInput.sourceUnchanged, false);
+    const earlier = argument(
+        `
+        function test(t: Token, b: boolean): boolean { return b && t.text === "first"; }
+        function ready(b: boolean): boolean { if (!b) throw new Error("later"); return b; }
+        export function run(b: boolean): boolean { return test(token, ready(b)); }
+    `,
+        2,
+    );
+    assert.equal(api.variantAccess(earlier.access), "CopyValue");
+    assert.equal(earlier.sourceUnchanged, true);
+    assert.equal(earlier.save, null);
+}
+
 export function readInputs(api) {
+    moduleInputs(api);
+    resultOrigins(api);
     laterChoices(api);
     projectedReads(api);
     delayedOwners(api);
@@ -444,7 +543,7 @@ export function readInputs(api) {
     const compare = choose("export function run(x: Tag): boolean { return x.matches(value); }");
     assert.deepEqual(inputs(api, api.textMethod(compare, "matches", null)), [true, true]);
     assert.equal(firstCopy(api, body(compare)).save, null);
-    assert.equal(firstCopy(api, body(compare)).sourceUnchanged, false);
+    assert.equal(firstCopy(api, body(compare)).sourceUnchanged, true);
     const through = choose("export function run(x: Tag): Tag { return x.forward(value); }");
     assert.deepEqual(inputs(api, api.textMethod(through, "forward", null)), [true, false]);
 

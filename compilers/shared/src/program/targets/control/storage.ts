@@ -27,7 +27,7 @@ import {
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { expressionInputs } from "../../../core/bodies/children.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
-import { ArrayBuild, Widen } from "../../../core/operations/build.js";
+import { ArrayBuild, Join, Widen } from "../../../core/operations/build.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import {
@@ -168,12 +168,17 @@ function arm(code: Verified, place: PlaceId, root: SlotId, write: boolean): Type
     if (!is<ArmStep>(first)) {
         return null;
     }
-    for (let i: uint32 = 1; i < steps.count; i += 1) {
+    return plainFields(code, place, 1) ? first.type : null;
+}
+
+export function plainFields(code: Verified, place: PlaceId, first: uint32): boolean {
+    const steps = code.body.place(place).steps;
+    for (let i = first; i < steps.count; i += 1) {
         if (!is<FieldStep>(code.body.step(code.body.at(steps, i)))) {
-            return null;
+            return false;
         }
     }
-    return first.type;
+    return true;
 }
 
 function clean(code: Verified, id: OperationId): boolean {
@@ -963,10 +968,17 @@ export function requiresSave(
             continue;
         }
         const op = code.body.row(next).operation;
-        if (!code.completes(next) || suspends(op) || is<Branch | Loop | Scope | Protect>(op)) {
+        if (!code.completes(next) || suspends(op) || is<Loop | Scope | Protect>(op)) {
             return true;
         }
-        if (is<Copy | Borrow>(op) && !code.fails(next)) {
+        if (
+            is<Branch>(op) &&
+            (!is<Copy>(code.body.row(maker).operation) || !is<Compare | Join>(code.body.row(site).operation))
+        ) {
+            return true;
+        }
+        // Unpin closes a verifier reservation. It emits no release or other work.
+        if (is<Copy | Borrow | Unpin>(op) && !code.fails(next)) {
             continue;
         }
         if (operands === null || !laterSibling(code, operands, maker, site, next)) {

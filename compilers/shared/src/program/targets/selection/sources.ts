@@ -1,21 +1,100 @@
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { Conditional, Projection, Read } from "../../../core/bodies/expressions.js";
+import {
+    type ArmInstalls,
+    Coalesce,
+    Field,
+    Conditional,
+    Projection,
+    Read,
+    ShortCircuit,
+} from "../../../core/bodies/expressions.js";
 import { wholeSlot } from "../../../core/bodies/fillers.js";
 import type { Child } from "../../../core/bodies/links.js";
-import { ExpressionRef, type Point } from "../../../core/bodies/structure.js";
+import { BindingRef, ExpressionRef, type Point } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { Use, slotOf, useTake, useRead, usePut, type Verified } from "../../../core/bodies/verified.js";
 import { RunEnd } from "../../../core/bodies/release.js";
 import { Call } from "../../../core/operations/call.js";
 import { Join } from "../../../core/operations/build.js";
 import { Compare } from "../../../core/operations/compute.js";
-import type { OperationRow } from "../../../core/operations/operation.js";
+import { Choose } from "../../../core/operations/control.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
+import { FieldStep, type PlaceId, TargetStep } from "../../../core/storage/place.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
-import { Slot, type SlotId, isTemporary } from "../../../core/storage/slot.js";
+import { Slot, type SlotId, isTemporary, constantSlot, SlotUse } from "../../../core/storage/slot.js";
 import { is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { rowAt } from "../../../platform/list.js";
+
+export function moduleField(code: Verified, points: PointUses, from: OperationId, place: PlaceId): boolean {
+    const path = code.body.place(place);
+    const holder = path.root;
+    const steps = path.steps;
+    if (!is<Id<Slot>>(holder) || steps.count < 2 || !is<TargetStep>(code.body.step(code.body.at(steps, 0)))) {
+        return false;
+    }
+    const tree = code.body.structure();
+    const node = tree.link(from).point.node;
+    if (!is<ExpressionRef>(node)) {
+        return false;
+    }
+    let at = node.position;
+    for (let i = steps.count; i > 1; i -= 1) {
+        const step = code.body.step(code.body.at(steps, i - 1));
+        const projection = rowAt(tree.expressions, at);
+        if (!is<FieldStep>(step) || !is<Projection<Child>>(projection.kind)) {
+            return false;
+        }
+        if (
+            !is<Field>(projection.kind.part) ||
+            projection.kind.part.position !== step.position ||
+            projection.kind.base.convert !== null
+        ) {
+            return false;
+        }
+        at = projection.kind.base.expression.position;
+    }
+    const base = rowAt(tree.expressions, at);
+    if (!is<Read>(base.kind)) {
+        return false;
+    }
+    const constant = base.kind.root;
+    const acquire = base.kind.acquire;
+    if (is<BindingRef>(constant) || acquire === null || points.count(acquire) !== 1) {
+        return false;
+    }
+    const id = points.operation(acquire, 0);
+    const loan = code.body.row(id).operation;
+    if (!code.reached(id) || !is<Borrow>(loan) || !loan.access.read() || !loan.result.same(holder)) {
+        return false;
+    }
+    const origin = code.body.place(loan.place);
+    const root = origin.root;
+    return origin.steps.count === 0 && !is<Id<Slot>>(root) && root.same(constant);
+}
+
+// A constant can carry a loan directly or inside a field. A temporary
+// must itself hold the read loan. A second dereference needs its own proof.
+export function readHolder(code: Verified, root: SlotId, place: PlaceId): boolean {
+    const slot = code.body.slot(root);
+    const named = is<SlotUse>(slot.role) && slot.role.same(constantSlot);
+    if (!((named && slot.content.owned()) || ((named || isTemporary(slot)) && slot.content.read()))) {
+        return false;
+    }
+    const steps = code.body.place(place).steps;
+    let target = false;
+    for (let i: uint32 = 0; i < steps.count; i += 1) {
+        const step = code.body.step(code.body.at(steps, i));
+        if (is<TargetStep>(step)) {
+            if (target || (i === 0) !== slot.content.read()) {
+                return false;
+            }
+            target = true;
+        }
+    }
+    return target;
+}
 
 export class DeclarationLoans {
     private heads: Uint32Vector;
@@ -58,6 +137,41 @@ export function installedSlot(code: Verified, points: PointUses, point: Point | 
     }
     const slot = wholeSlot(code.body, op.place);
     return slot !== null && isTemporary(code.body.slot(slot)) && code.body.slot(slot).content.owned() ? slot : null;
+}
+
+// Completion of the decision includes the selected arm. Do not treat
+// either arm write as the unique producer, even for a nested choice.
+export function choiceSource(code: Verified, points: PointUses, ref: ExpressionRef, slot: SlotId): OperationId | null {
+    const row = rowAt(code.body.structure().expressions, ref.position);
+    if (is<Conditional<Child>>(row.kind)) {
+        return joined(code, points, slot, row.kind.test.decision, row.kind.installs);
+    }
+    if (is<ShortCircuit<Child>>(row.kind)) {
+        return joined(code, points, slot, row.kind.left.decision, row.kind.installs);
+    }
+    if (is<Coalesce<Child>>(row.kind)) {
+        return joined(code, points, slot, row.kind.left.decision, row.kind.installs);
+    }
+    return null;
+}
+
+function joined(
+    code: Verified,
+    points: PointUses,
+    slot: SlotId,
+    decision: Point | null,
+    installs: ArmInstalls,
+): OperationId | null {
+    if (decision === null || points.count(decision) !== 1) {
+        return null;
+    }
+    const id = points.operation(decision, 0);
+    if (!code.reached(id) || !code.completes(id) || !is<Choose>(code.body.row(id).operation)) {
+        return null;
+    }
+    const yes = installedSlot(code, points, installs.yes);
+    const no = installedSlot(code, points, installs.no);
+    return yes !== null && no !== null && yes.same(slot) && no.same(slot) ? id : null;
 }
 
 function copied(code: Verified, points: PointUses, child: ExpressionRef, slot: SlotId): uint32 | null {
