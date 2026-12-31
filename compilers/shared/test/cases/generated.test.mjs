@@ -68,3 +68,8 @@ test("nested finalizer paths prepare for every target", async () => {
     const { compareFinalizers } = await import("./generated/finalizers.mjs");
     await compareFinalizers(current, { prepareOnly: true }, true);
 });
+
+test("every pair of strict operands prepares in one program", async () => {
+    const { compareOperandOrder } = await import("./generated/operand-order.mjs");
+    await compareOperandOrder(current, { prepareOnly: true });
+});
