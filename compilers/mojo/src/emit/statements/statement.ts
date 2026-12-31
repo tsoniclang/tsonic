@@ -51,6 +51,7 @@ import {
     type ItemDelivery,
     type Suspension,
     type Use,
+    type Event,
 } from "@program/targets/control/events";
 import { readInput, deliveredType, reserveHome, settle } from "../expressions/places.js";
 import {
@@ -885,6 +886,22 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
     return frame.end();
 }
 
+// Whether the way with which the finalizer is entered comes to its end.
+function comes(exit: Event, entered: Outcomes): boolean {
+    const rows: borrow<Outcomes | List<Outcomes>> = exit.outcomes;
+    if (is<Outcomes>(rows) || rowCount(entered.context.waiting) === 0) {
+        return true;
+    }
+    const entry = rowAt(entered.context.waiting, 0).entry;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        if (rowCount(row.context.waiting) !== 0 && rowAt(row.context.waiting, 0).entry === entry) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route: FinalRoute): Block {
     const sequence: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(id).kind;
     if (!is<Sequence>(sequence)) {
@@ -908,8 +925,7 @@ function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route:
     const outer = frame.context;
     frame.begin();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const entered = enter.at(i);
-        if (entered.completed === null && entered.left === null && entered.failed === null) {
+        if (exit.reachable && enter.at(i).completed === null && !comes(exit, enter.at(i))) {
             continue;
         }
         const before = frame.mark();
