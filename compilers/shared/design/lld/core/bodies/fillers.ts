@@ -29,12 +29,16 @@ export function filled(rows: Body | BodyRows, operation: Operation): SlotId | nu
     design();
 }
 
+export interface FillSink {
+    fill(this: mut<this>, slot: SlotId, by: OperationId, alias: boolean): void;
+}
+
 /** [lld]
  * Visit every operation that supplies a slot, including unpacking.
  * A mutable loan of the whole slot is an unknown write at its own site.
  * Consumers account for original inputs and captures independently.
  */
-export function visitFills(rows: BodyRows, visit: (slot: SlotId, by: OperationId, alias: boolean) => void): void {
+export function visitFills<Sink extends FillSink>(rows: BodyRows, sink: mut<Sink>): void {
     design();
 }
 
