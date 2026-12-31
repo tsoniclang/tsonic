@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { run } from "../support/generated-program.mjs";
+
+test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
+    const code = run(`function leaf<T>(x: T, n: int32): int32 { return n; }
+function caller<U>(x: U, n: int32): int32 { return leaf<U>(x, n); }
+function first<A, B>(a: owned<A>, b: B): origins<A, a> { return move(a); }
+export function main(): void {
+    const n = caller<int32>(5, 1) + caller<boolean>(true, 2);
+    const left = first<int32, int32>(3, 6);
+    const right = first<boolean, int32>(true, 7);
+    if (n !== 3 || left !== 3 || !right) throw new Error("type arguments");
+}`);
+    assert.equal([...code.matchAll(/internal static int Leaf</g)].length, 1);
+    assert.match(code, /int Caller<T>\(T x, int n\)/);
+    assert.match(code, /return Leaf<T>\(x, n\)/);
+    assert.match(code, /T1 First<T1, T2>\(T1 a, T2 b\)/);
+});
+
+test("a generic product and its constructor preserve independent field binders", () => {
+    const code = run(`class Pair<A, B> {
+    left: origins<A, a>;
+    right: origins<B, b>;
+    constructor(a: owned<A>, b: owned<B>) {
+        this.left = move(a);
+        this.right = move(b);
+    }
+}
+export function main(): void {
+    const numbers = new Pair<int32, int32>(1, 2);
+    const mixed = new Pair<int32, boolean>(3, true);
+    if (numbers.left !== 1 || numbers.right !== 2 || mixed.left !== 3 || !mixed.right) {
+        throw new Error("fields");
+    }
+}`);
+    assert.equal([...code.matchAll(/internal struct Pair</g)].length, 1);
+    assert.match(code, /struct Pair<T1, T2>/);
+    assert.match(code, /T1 _left;/);
+    assert.match(code, /T2 _right;/);
+    assert.match(code, /internal Pair\(T1 a, T2 b\)/);
+    assert.match(code, /new Pair<int, int>\(1, 2\)/);
+    assert.match(code, /new Pair<int, bool>\(3, true\)/);
+});
+
+test("a generic product over an array carries the selected item policy through its constructor", () => {
+    const code = run(`class Bucket<E> {
+    rows: E[];
+    constructor() { this.rows = []; }
+}
+export function main(): void {
+    let numbers = new Bucket<int32>();
+    let flags = new Bucket<boolean>();
+    numbers.rows.push(12);
+    flags.rows.push(true);
+    if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
+}`);
+    assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
+    assert.match(code, /struct Bucket<T, TItems> where TItems : struct, Items<T>/);
+    assert.match(code, /ListBlock<T, TItems> _rows;/);
+    assert.match(code, /ListBlock<T, TItems>\.Adopt\(\[\]\)/);
+    assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
+    assert.match(code, /new Bucket<bool, PlainItems<bool>>\(\)/);
+});
+
+test("a generic routine keeps its array product and element policy open at every use", () => {
+    const code = run(`class Rows<E> {
+    data: E[];
+    constructor() { this.data = []; }
+}
+function empty<E>(): Rows<E> { return new Rows<E>(); }
+function count<E>(rows: Rows<E>): uint32 { return rows.data.len(); }
+function append<E>(rows: mut<Rows<E>>, item: owned<E>): void { rows.data.push(move(item)); }
+function first<E>(rows: Rows<E>): borrow<E, rows> { return rows.data[0]; }
+function at<E>(rows: Rows<E>, position: uint32): borrow<E, rows> { return rows.data[position]; }
+export function main(): void {
+    let a = empty<int32>();
+    let b = empty<boolean>();
+    append(a, 42);
+    append(b, true);
+    if (count(a) !== 1 || count(b) !== 1 || first(a) !== 42 || !first(b)) throw new Error("rows");
+    if (at(a, 0) !== 42 || !at(b, 0)) throw new Error("at");
+}`);
+    assert.equal([...code.matchAll(/internal struct Rows/g)].length, 1);
+    assert.match(code, /Rows<T, TItems> Empty<T, TItems>\(\)/);
+    assert.match(code, /return new Rows<T, TItems>\(\);/);
+    assert.match(code, /uint Count<T, TItems>\(in Rows<T, TItems> rows\)/);
+    assert.match(code, /void Append<T, TItems>\(ref Rows<T, TItems> rows, T item\)/);
+    // A read of a scalar returns the value, even when its source is borrowed.
+    assert.doesNotMatch(code, /ref readonly (?:T|int|bool) (?:First|At)/);
+    assert.match(code, /T At<T, TItems>\(in Rows<T, TItems> rows, uint position\)/);
+    assert.match(code, /return rows\._data\.Element\(/);
+});
+
+test("a generic routine partitions a scalar read from readonly and writable aggregate places", () => {
+    const code = run(`type Letter = { code: int32 };
+type Flag = { bit: boolean };
+class ItemsBox<E> {
+    items: E[];
+    constructor() { this.items = []; }
+}
+function getEntry<E>(box: ItemsBox<E>, at: uint32): borrow<E, box> { return box.items[at]; }
+function editEntry<E>(box: mut<ItemsBox<E>>, at: uint32): mut<E, box> { return box.items[at]; }
+export function main(): void {
+    let letters = new ItemsBox<Letter>();
+    let flags = new ItemsBox<Flag>();
+    let numbers = new ItemsBox<int32>();
+    letters.items.push({ code: 12 });
+    flags.items.push({ bit: false });
+    numbers.items.push(9);
+    editEntry(letters, 0).code = 21;
+    editEntry(flags, 0).bit = true;
+    if (getEntry(letters, 0).code !== 21 || !getEntry(flags, 0).bit || getEntry(numbers, 0) !== 9) {
+        throw new Error("items");
+    }
+}`);
+    assert.match(code, /ref readonly T GetEntry\w*<T, TItems>\(in ItemsBox<T, TItems> box,/);
+    assert.match(code, /ref T EditEntry\w*<T, TItems>\(ref ItemsBox<T, TItems> box,/);
+    assert.match(code, /int GetEntry\w*\(in ItemsBox<int, PlainItems<int>> box,/);
+});

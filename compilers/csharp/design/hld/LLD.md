@@ -613,3 +613,10 @@ Within a shared layout group partition candidates by their complete
 selected constructor group, including the absence of a constructor.
 Split a member surface with unsupported storage off on its own. A split
 must not disable sharing among the remaining compatible applications.
+
+Partition a routine group by its native signature before choosing the
+member. A scalar read returns by value. A place returned by reference
+keeps the selected ref or ref readonly result. Distinguish these keys
+from a retained loan descriptor and from an erased union loan. Require
+matching parameter modes, open result and storage operations. Propagate
+each split to callers through Definitions.refine.

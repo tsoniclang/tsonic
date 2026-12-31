@@ -4,7 +4,7 @@ import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { Tree } from "../tree/tree.js";
 
-/** [lld] Refine shared Definitions once by CLR representation. Use the selected binder origins for declaration slots and calls. Map every member to its final representative before name allocation. Bind nested applications and their native item policies by open position. Give projected temporaries their selected expression origins. Preserve concrete singleton storage and all selected checks. */
+/** [lld] Refine shared Definitions once by CLR representation. Use the selected binder origins for declaration slots and calls. Map every member to its final representative before name allocation. Distinguish values, mutable or readonly ref returns, retained loans and selected taking reads before sharing. Bind nested applications and their native item policies by open position. Give projected temporaries their selected expression origins. Preserve concrete singleton storage and all selected checks. */
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     design();
 }

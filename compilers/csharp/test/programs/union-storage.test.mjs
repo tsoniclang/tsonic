@@ -5,44 +5,7 @@ import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { application, sdkTargets } from "../support/project.mjs";
-import { host } from "../../build/command-package.mjs";
-
-function run(source, clock = false, probe) {
-    const cwd = temporaryDirectory("union transfer ");
-    mkdirSync(join(cwd, "src"));
-    application(cwd);
-    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    writeFileSync(join(cwd, "src/main.ts"), source);
-    if (clock) {
-        const clockSource = readFileSync(join(host, "../../tests/cost/clock.ts"), "utf8");
-        writeFileSync(
-            join(cwd, "src/Clock.ts"),
-            'import { Clock as Provider } from "./Clock.cs";\n' +
-                clockSource.replace("native({", "native({ binds: Provider.tick,"),
-        );
-        writeFileSync(
-            join(cwd, "src/Clock.cs"),
-            `using System.Threading.Tasks;
-public static class Clock { public static Task tick() => new TaskCompletionSource().Task; }`,
-        );
-    }
-    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    const folder = join(cwd, "out/csharp/generated");
-    const code = readdirSync(folder, { recursive: true })
-        .filter(name => name.endsWith(".cs"))
-        .map(name => readFileSync(join(folder, name), "utf8"))
-        .join("\n");
-    if (probe) {
-        writeFileSync(join(cwd, "Probe.cs"), probe(code));
-    }
-    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
-        cwd,
-        timeout: 60000,
-        encoding: "utf8",
-    });
-    assert.doesNotMatch(report, /warning [A-Z]+[0-9]+/);
-    return code;
-}
+import { run } from "../support/generated-program.mjs";
 
 test("a moved union can be filled again and ended", () => {
     run(`function label(i: string): string | null { return "name" + i; }
@@ -904,47 +867,6 @@ export function main(): void {
     assert.doesNotMatch(code, /ref readonly \S+ saved = ref owner\./);
 });
 
-test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
-    const code = run(`function leaf<T>(x: T, n: int32): int32 { return n; }
-function caller<U>(x: U, n: int32): int32 { return leaf<U>(x, n); }
-function first<A, B>(a: owned<A>, b: B): origins<A, a> { return move(a); }
-export function main(): void {
-    const n = caller<int32>(5, 1) + caller<boolean>(true, 2);
-    const left = first<int32, int32>(3, 6);
-    const right = first<boolean, int32>(true, 7);
-    if (n !== 3 || left !== 3 || !right) throw new Error("type arguments");
-}`);
-    assert.equal([...code.matchAll(/internal static int Leaf</g)].length, 1);
-    assert.match(code, /int Caller<T>\(T x, int n\)/);
-    assert.match(code, /return Leaf<T>\(x, n\)/);
-    assert.match(code, /T1 First<T1, T2>\(T1 a, T2 b\)/);
-});
-
-test("a generic product and its constructor preserve independent field binders", () => {
-    const code = run(`class Pair<A, B> {
-    left: origins<A, a>;
-    right: origins<B, b>;
-    constructor(a: owned<A>, b: owned<B>) {
-        this.left = move(a);
-        this.right = move(b);
-    }
-}
-export function main(): void {
-    const numbers = new Pair<int32, int32>(1, 2);
-    const mixed = new Pair<int32, boolean>(3, true);
-    if (numbers.left !== 1 || numbers.right !== 2 || mixed.left !== 3 || !mixed.right) {
-        throw new Error("fields");
-    }
-}`);
-    assert.equal([...code.matchAll(/internal struct Pair</g)].length, 1);
-    assert.match(code, /struct Pair<T1, T2>/);
-    assert.match(code, /T1 _left;/);
-    assert.match(code, /T2 _right;/);
-    assert.match(code, /internal Pair\(T1 a, T2 b\)/);
-    assert.match(code, /new Pair<int, int>\(1, 2\)/);
-    assert.match(code, /new Pair<int, bool>\(3, true\)/);
-});
-
 test("a terminating type case has no extra block or jump to the end", () => {
     const code = run(`function choose(n: int32 | boolean | null): int32 {
     switch (n) {
@@ -995,48 +917,4 @@ export function main(): void {
 }`);
     assert.doesNotMatch(code, /Loan\.Of\(new Cell<\w+>\(default/);
     assert.match(code, /Present\(default(?:\(UnionLoan\))?\)/);
-});
-
-test("a generic product over an array carries the selected item policy through its constructor", () => {
-    const code = run(`class Bucket<E> {
-    rows: E[];
-    constructor() { this.rows = []; }
-}
-export function main(): void {
-    let numbers = new Bucket<int32>();
-    let flags = new Bucket<boolean>();
-    numbers.rows.push(12);
-    flags.rows.push(true);
-    if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
-}`);
-    assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
-    assert.match(code, /struct Bucket<T, TItems> where TItems : struct, Items<T>/);
-    assert.match(code, /ListBlock<T, TItems> _rows;/);
-    assert.match(code, /ListBlock<T, TItems>\.Adopt\(\[\]\)/);
-    assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
-    assert.match(code, /new Bucket<bool, PlainItems<bool>>\(\)/);
-});
-
-test("a generic routine keeps its array product and element policy open at every use", () => {
-    const code = run(`class Rows<E> {
-    data: E[];
-    constructor() { this.data = []; }
-}
-function empty<E>(): Rows<E> { return new Rows<E>(); }
-function count<E>(rows: Rows<E>): uint32 { return rows.data.len(); }
-function append<E>(rows: mut<Rows<E>>, item: owned<E>): void { rows.data.push(move(item)); }
-function first<E>(rows: Rows<E>): borrow<E, rows> { return rows.data[0]; }
-export function main(): void {
-    let a = empty<int32>();
-    let b = empty<boolean>();
-    append(a, 42);
-    append(b, true);
-    if (count(a) !== 1 || count(b) !== 1 || first(a) !== 42 || !first(b)) throw new Error("rows");
-}`);
-    assert.equal([...code.matchAll(/internal struct Rows/g)].length, 1);
-    assert.match(code, /Rows<T, TItems> Empty<T, TItems>\(\)/);
-    assert.match(code, /return new Rows<T, TItems>\(\);/);
-    assert.match(code, /uint Count<T, TItems>\(in Rows<T, TItems> rows\)/);
-    assert.match(code, /void Append<T, TItems>\(ref Rows<T, TItems> rows, T item\)/);
-    assert.match(code, /ref readonly T First<T, TItems>\(in Rows<T, TItems> rows\)/);
 });

@@ -111,6 +111,7 @@ Check the remaining files against this list in both directions.
         owners.test.mjs
         places.test.mjs
         entry.test.mjs
+        generic-products.test.mjs
         keywords.test.mjs
         programs.test.mjs
         suppliers.test.mjs
@@ -165,6 +166,7 @@ Check the remaining files against this list in both directions.
         CaseFrames.cs
         CaseProvider.cs
         adapter.mjs
+        generated-program.mjs
         build.mjs
         direct.mjs
         executor.mjs

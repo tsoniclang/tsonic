@@ -241,7 +241,13 @@ function parameters(program: Program, selected: Selection, table: ShapeTable, ro
         plan.actuals.push(item.value);
     }
     const result = plan.parameter(program, definitions.result(id));
-    if (result === null || (!result.isEmpty() && (row.result.address || row.result.indirect))) {
+    if (
+        result === null ||
+        (!result.isEmpty() &&
+            ((row.result.address && row.result.refReturn.isEmpty()) ||
+                row.result.keyword === "global::Tsonic.Runtime.UnionLoan" ||
+                row.result.indirect))
+    ) {
         return null;
     }
     plan.result = result;
@@ -382,6 +388,22 @@ function constructorInputs(program: Program, selected: Selection, table: ShapeTa
     }
 }
 
+// The caller must agree on passing and the lifetime of a result. The
+// actual type spelling never forms part of the key for an open position.
+function representation(row: Routine, plan: Parameters): string {
+    let parts: string[] = [
+        row.result.refReturn,
+        plan.result,
+        plan.constraints(),
+        plan.transfer.isEmpty() ? "" : "take",
+    ];
+    for (const slot of row.inputs) {
+        const variable = row.variables[slot];
+        parts.push(variable.mode + (plan.slots.get(slot) ?? variable.type.keyword));
+    }
+    return parts.join("|");
+}
+
 export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
     const definitions: borrow<Definitions> = table.definitions;
     let fields = zeros(program.types.count());
@@ -407,6 +429,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         return;
     }
     let plans = new Map<uint32, Parameters>();
+    let forms = new Map<string, uint32>();
     for (const row of tree.methods) {
         const number = row.method;
         if (
@@ -419,6 +442,11 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         if (plan === null) {
             routines.replace(number, number + 1);
         } else {
+            const form = representation(row, plan);
+            if (!forms.containsKey(form)) {
+                forms.set(form, number + 1);
+            }
+            routines.replace(number, forms[form]);
             plans.set(number, move(plan));
         }
     }
