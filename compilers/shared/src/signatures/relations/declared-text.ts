@@ -1,11 +1,11 @@
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, Error } from "../../platform/core.js";
+import { type uint32, type borrow, Error } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { TypeId, Variable } from "../../types/rows/type-rows.js";
-import { settledType, type TypeSource, writtenType } from "../../types/relations/type-text.js";
+import type { TypeRange, TypeId, Variable } from "../../types/rows/type-rows.js";
+import { TypeWriter, longestText, settledType, type TypeSource, writtenType } from "../../types/relations/type-text.js";
 import type { Headers } from "../contracts/completed.js";
 
 // For a name that the reader does not see.
@@ -64,4 +64,21 @@ export function declaredText(bindings: Bindings, headers: Headers, type: TypeId)
 // The same text for every order of the files and of what is in them.
 export function settledText(bindings: Bindings, headers: Headers, type: TypeId): string {
     return settledType(new DeclaredSource(bindings, headers, null), type);
+}
+
+export function failedCheck(bindings: Bindings, headers: Headers, target: DeclarationId, inputs: TypeRange): string {
+    const types = headers.types();
+    const source = new DeclaredSource(bindings, headers, null);
+    let writer = new TypeWriter<DeclaredSource>(longestText, true);
+    writer.text(source.nameOf(target));
+    writer.text("(");
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        if (i !== 0) {
+            writer.text(", ");
+        }
+        const term = types.argument(inputs, i);
+        writer.type(source, types.calculations.answer(term) ?? term);
+    }
+    writer.text(") returned false");
+    return writer.result();
 }

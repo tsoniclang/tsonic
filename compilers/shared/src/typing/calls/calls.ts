@@ -1,4 +1,3 @@
-import { omissions } from "../../signatures/inputs/kinds.js";
 import { checksMembers } from "./scalar-inputs.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -40,6 +39,7 @@ import { type Receiver, requiredHeader } from "../inference/interfaces.js";
 import {
     Callee,
     classNamed,
+    aliasArguments,
     constructed,
     PartialCall,
     WrittenArguments,
@@ -583,16 +583,12 @@ export class Invocation implements ImplicitlyCopyable {
                 }
                 const supplied = this.supplied;
                 const site = syntax.span(this.call);
-                const defaults = omissions(syntax, owner);
-                let actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(owner, supplied, false).read(context, reports);
+                const actuals = aliasArguments(context, owner, supplied, this.call, reports);
                 if (actuals === null) {
                     return null;
                 }
-                if (!context.headers.complete(defaults, actuals, reports, site)) {
-                    return null;
-                }
                 const application = new Application(owner, null).bind(context.headers, actuals, site, reports);
-                if (application === null || !application.checks(context.headers, owner, context.declaration, site, reports)) {
+                if (application === null || !application.scope().checks(context.headers, owner, context.declaration, site, reports)) {
                     return null;
                 }
                 const result = application.project(context.headers, target, site, reports);

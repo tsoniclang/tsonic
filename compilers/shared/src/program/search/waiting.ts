@@ -1,4 +1,3 @@
-import { acceptsAnswer } from "../evaluation/outcomes.js";
 import { bind } from "../projection/applications.js";
 import { SelectedCall, StaticCalculation, StaticValue } from "../../types/rows/type-rows.js";
 import { Request } from "../../types/rows/environments.js";
@@ -302,18 +301,14 @@ function missing(
             return null;
         }
         const term = use.requireTrue
-            ? context.projectCheck(headers, use.term, application.site, reports)
+            ? context.scope().projectCheck(headers, use.term, application.site, reports)
             : context.project(headers, use.term, application.site, reports);
         if (term === null) {
             return null;
         }
         if (use.requireTrue) {
-            const request = new Request(term, use.environment, use.node, application.site, true);
-            if (headers.types().calculations.answer(term) === null) {
-                return request;
-            }
-            if (!acceptsAnswer(bindings, headers, request, reports)) {
-                return null;
+            if (!headers.types().satisfied(term)) {
+                return new Request(term, use.environment, use.node, application.site, true);
             }
             continue;
         }

@@ -77,7 +77,16 @@
               "code": "BODY02",
               "at": "5",
               "start": 205,
-              "end": 206
+              "end": 206,
+              "expected": "Refined",
+              "actual": "Int32",
+              "related": [
+                {
+                  "at": "Month",
+                  "start": 197,
+                  "end": 202
+                }
+              ]
             }
           ]
         },
@@ -87,9 +96,18 @@
           "refused": [
             {
               "code": "BODY02",
-              "at": "m;",
+              "at": "m",
               "start": 213,
-              "end": 215
+              "end": 214,
+              "expected": "UInt8",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "uint8",
+                  "start": 178,
+                  "end": 183
+                }
+              ]
             }
           ]
         },
@@ -101,7 +119,16 @@
               "code": "CALL03",
               "at": "Month(1)",
               "start": 201,
-              "end": 209
+              "end": 209,
+              "expected": "Numeric",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "uint16",
+                  "start": 194,
+                  "end": 200
+                }
+              ]
             }
           ]
         },
@@ -113,7 +140,16 @@
               "code": "CALL03",
               "at": "Month(1)",
               "start": 205,
-              "end": 213
+              "end": 213,
+              "expected": "UInt8",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "Month",
+                  "start": 199,
+                  "end": 204
+                }
+              ]
             }
           ]
         },
@@ -122,10 +158,12 @@
           "library": true,
           "refused": [
             {
-              "code": "BODY02",
-              "at": "m + m",
+              "code": "BODY03",
+              "at": "m",
               "start": 213,
-              "end": 218
+              "end": 214,
+              "expected": "Numeric",
+              "actual": "Refined"
             }
           ]
         },
@@ -134,10 +172,19 @@
           "library": true,
           "refused": [
             {
-              "code": "BODY02",
-              "at": "Month(1) === 1",
-              "start": 195,
-              "end": 209
+              "code": "BODY03",
+              "at": "1",
+              "start": 208,
+              "end": 209,
+              "expected": "Refined",
+              "actual": "Int32",
+              "related": [
+                {
+                  "at": "Month(1)",
+                  "start": 195,
+                  "end": 203
+                }
+              ]
             }
           ]
         },
@@ -186,7 +233,16 @@
               "code": "BODY02",
               "at": "Month(3)",
               "start": 307,
-              "end": 315
+              "end": 315,
+              "expected": "Refined",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "Other",
+                  "start": 299,
+                  "end": 304
+                }
+              ]
             }
           ]
         },
@@ -231,7 +287,16 @@
               "code": "BODY02",
               "at": "Between<1, 12>(5)",
               "start": 309,
-              "end": 326
+              "end": 326,
+              "expected": "Refined",
+              "actual": "Refined",
+              "related": [
+                {
+                  "at": "Between<0, 11>",
+                  "start": 292,
+                  "end": 306
+                }
+              ]
             }
           ]
         }

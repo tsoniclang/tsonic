@@ -485,6 +485,15 @@ export class Types {
         return is<StaticValue>(shape) ? shape.domain : null;
     }
 
+    satisfied(term: TypeId): boolean {
+        const answer = this.calculations.answer(term);
+        if (answer === null) {
+            return false;
+        }
+        const value = this.staticValue(answer);
+        return !is<string>(value) && (value.booleanValue() ?? false);
+    }
+
     staticValue(term: TypeId): Scalar | string {
         const shape = this.at(term).shape;
         if (!is<StaticValue>(shape)) {

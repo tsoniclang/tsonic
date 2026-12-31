@@ -149,10 +149,17 @@
           "graph": true,
           "refused": [
             {
-              "code": "BOUND01",
-              "at": "row.clone()",
+              "code": "CAP04",
+              "at": "row",
               "start": 295,
-              "end": 306
+              "end": 298,
+              "related": [
+                {
+                  "at": "clone",
+                  "start": 299,
+                  "end": 304
+                }
+              ]
             }
           ]
         },
@@ -163,9 +170,18 @@
           "refused": [
             {
               "code": "CALL03",
-              "at": "T>",
+              "at": "T",
               "start": 234,
-              "end": 236
+              "end": 235,
+              "expected": "Int32",
+              "actual": "Union",
+              "related": [
+                {
+                  "at": "n: int32",
+                  "start": 160,
+                  "end": 168
+                }
+              ]
             }
           ]
         },

@@ -1,5 +1,4 @@
-import { type StaticAtom, staticTrueArgument, staticFalseArgument } from "../../syntax/tokens/leaves.js";
-import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.js";
+import { checkLiteral } from "../inputs/static.js";
 import { Family, TypeBinder, ConstantValue } from "../../names/declarations/symbol.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
@@ -7,7 +6,7 @@ import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { IdList } from "../../base/identity/list.js";
-import { TextLiteral, Identifier } from "../../syntax/nodes/production.js";
+import { Identifier } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
@@ -42,7 +41,7 @@ import {
 } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
-import { kindString, kindBoolean, kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
+import { kindFloat64, kindInt32, kindNever, kindUInt32, staticKind } from "../../types/domains/domains.js";
 import type { CallableHeader } from "../../signatures/types/publication.js";
 import { noArguments, StaticCalculation, StaticValue, SelectedCall, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -387,15 +386,12 @@ class Spine {
                 term = context.headers.typeAt(source.declaration.site);
             } else if (is<ConstantValue>(constant)) {
                 term = context.headers.term(constant.owner);
-            } else if (isStaticLiteral(syntax, node)) {
-                const bool = is<StaticAtom>(data) && (data.same(staticTrueArgument) || data.same(staticFalseArgument));
-                const fallback = is<TextLiteral>(data) ? kindString : bool ? kindBoolean : kindInt32;
-                const domain = request.expected ?? context.headers.types().existingPrimitive(fallback);
-                term = staticLiteral(syntax, context.headers.editTypes(), node, domain, reports);
+            } else {
+                term = checkLiteral(context, node, request.expected, reports);
             }
             const type = term === null ? null : context.headers.types().staticDomain(term);
             if (term === null || type === null) {
-                reports.report(Finding.plain(issueKIND03, syntax.span(node), null));
+                reports.report(Finding.plain(issueKIND03, context.bindings.syntax().span(node), null));
                 this.calls.stack.results.append(faulty(context, rows, node));
             } else {
                 this.calls.stack.results.append(rows.expression(node, type, new StaticRead(term, node)));

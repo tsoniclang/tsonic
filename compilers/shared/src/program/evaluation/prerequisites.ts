@@ -690,7 +690,7 @@ export class Order {
                     return false;
                 }
                 let headers = tasks.view();
-                const selected = declareCheck(bindings, headers, need.site, reports);
+                const selected = declareCheck(bindings, headers, need.site, refinement(bindings, need.owner), reports);
                 if (is<Unresolved>(selected)) {
                     return this.wait(tasks, selected);
                 }
@@ -914,7 +914,7 @@ export class Order {
             const node = tasks.types().calculations.checks.at(i);
             while (true) {
                 let headers = tasks.view();
-                const result = declareCheck(bindings, headers, node, reports);
+                const result = declareCheck(bindings, headers, node, null, reports);
                 if (!is<Unresolved>(result)) {
                     if (!result) {
                         return false;

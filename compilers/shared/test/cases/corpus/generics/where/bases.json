@@ -78,7 +78,16 @@
               "code": "BODY02",
               "at": "0",
               "start": 346,
-              "end": 347
+              "end": 347,
+              "expected": "Variable",
+              "actual": "Int32",
+              "related": [
+                {
+                  "at": "K",
+                  "start": 335,
+                  "end": 336
+                }
+              ]
             }
           ]
         },
@@ -90,7 +99,16 @@
               "code": "BODY02",
               "at": "base(k)",
               "start": 350,
-              "end": 357
+              "end": 357,
+              "expected": "Variable",
+              "actual": "BaseProjection",
+              "related": [
+                {
+                  "at": "K",
+                  "start": 339,
+                  "end": 340
+                }
+              ]
             }
           ]
         },
@@ -99,10 +117,13 @@
           "library": true,
           "refused": [
             {
-              "code": "BODY02",
-              "at": "k + k",
+              "code": "BODY03",
+              "at": "k",
               "start": 350,
-              "end": 355
+              "end": 351,
+              "expected": "Numeric",
+              "actual": "Variable",
+              "reason": "K has no +. Add the bound Add."
             }
           ]
         },
@@ -112,9 +133,16 @@
           "refused": [
             {
               "code": "BOUND01",
-              "at": "scalar(Month(5))",
-              "start": 269,
-              "end": 285
+              "at": "Month(5)",
+              "start": 276,
+              "end": 284,
+              "related": [
+                {
+                  "at": "K extends uint8 | uint16",
+                  "start": 171,
+                  "end": 195
+                }
+              ]
             }
           ]
         }

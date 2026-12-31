@@ -1,4 +1,3 @@
-import { Specialization } from "../headers/specialize.js";
 import { reduce } from "./reduction.js";
 import { Premises } from "../types/annotations.js";
 import type { MethodPair } from "../contracts/interfaces.js";
@@ -41,7 +40,7 @@ import {
     type TypeRange,
     Variable,
 } from "../../types/rows/type-rows.js";
-import { Filled, tuple } from "../contracts/applications.js";
+import { Actuals, Filled, tuple } from "../contracts/applications.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ConstructorUse } from "../inputs/kinds.js";
 
@@ -315,8 +314,8 @@ export function admitsMethod(
     // These variables cannot see either set of written obligations.
     const required = headers.editTypes().environment(pair.required, parameters, null);
     const candidate = headers.editTypes().environment(pair.candidate, parameters, null);
-    const left = new Specialization(enclosing, required, null);
-    const right = new Specialization(null, candidate, null);
+    const left = new Actuals(enclosing, required);
+    const right = new Actuals(null, candidate);
     for (let index: uint32 = 0; ; index += 1) {
         const expected = headers.types().calculations.deferred(pair.required, index);
         const actual = headers.types().calculations.deferred(pair.candidate, index);
@@ -596,7 +595,7 @@ export function checkApplications(
         const scope = headers.editTypes().environment(owner, args, null);
         if (application.use() && headers.types().calculations.deferred(owner, 0) !== null) {
             const consumer = bindings.ownerOf(application.target);
-            const selected = new Specialization(null, scope, null);
+            const selected = new Actuals(null, scope);
             if (consumer !== null && !selected.checks(headers, owner, consumer, syntax.span(application.target), reports)) {
                 return false;
             }

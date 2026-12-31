@@ -424,7 +424,16 @@
               "code": "CALL02",
               "at": "where<same, N>",
               "start": 160,
-              "end": 174
+              "end": 174,
+              "expected": 2,
+              "actual": 1,
+              "related": [
+                {
+                  "at": "same",
+                  "start": 58,
+                  "end": 62
+                }
+              ]
             }
           ]
         },
@@ -436,7 +445,16 @@
               "code": "CALL02",
               "at": "where<positive, N, N>",
               "start": 151,
-              "end": 172
+              "end": 172,
+              "expected": 1,
+              "actual": 2,
+              "related": [
+                {
+                  "at": "positive",
+                  "start": 58,
+                  "end": 66
+                }
+              ]
             }
           ]
         },
@@ -448,7 +466,16 @@
               "code": "CALL03",
               "at": "N",
               "start": 162,
-              "end": 163
+              "end": 163,
+              "expected": "String",
+              "actual": "UInt32",
+              "related": [
+                {
+                  "at": "n: string",
+                  "start": 63,
+                  "end": 72
+                }
+              ]
             }
           ]
         },

@@ -16,11 +16,13 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { ConstantValue, LocalValue, ParameterValue } from "../../names/declarations/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type StaticAtom, staticTrueArgument, staticFalseArgument } from "../../syntax/tokens/leaves.js";
+import { TextLiteral } from "../../syntax/nodes/production.js";
 import { isStaticLiteral, staticLiteral } from "../../signatures/inputs/static.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { kindBoolean, kindRecord, kindUnion, staticKind } from "../../types/domains/domains.js";
+import { kindString, kindInt32, kindBoolean, kindRecord, kindUnion, staticKind } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import {
     StaticCalculation,
@@ -369,6 +371,18 @@ export function associated(context: mut<Context>, node: NodeId, term: TypeId, re
         demand(context, node, projected, false);
     }
     return known;
+}
+
+export function checkLiteral(context: mut<Context>, node: NodeId, expected: TypeId | null, reports: mut<Reports>): TypeId | null {
+    const syntax = context.bindings.syntax();
+    if (!isStaticLiteral(syntax, node)) {
+        return null;
+    }
+    const data = syntax.production(node);
+    const bool = is<StaticAtom>(data) && (data.same(staticTrueArgument) || data.same(staticFalseArgument));
+    const fallback = is<TextLiteral>(data) ? kindString : bool ? kindBoolean : kindInt32;
+    const domain = expected ?? context.headers.types().existingPrimitive(fallback);
+    return staticLiteral(syntax, context.headers.editTypes(), node, domain, reports);
 }
 
 export function checkedTerm(context: mut<Context>, rows: TypedRows, root: ExpressionId): TypeId | null {

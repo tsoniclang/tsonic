@@ -5,7 +5,7 @@ import { Selected } from "../rows/targets.js";
 import { numericChoices } from "../../types/formation/scalar-choices.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueLOCAL03 } from "../../diagnostics/codes.js";
+import { issueKIND01, issueLOCAL03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
 import { Family, BinderValue, LocalValue, ParameterValue, QuotedValue } from "../../names/declarations/symbol.js";
@@ -22,7 +22,7 @@ import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
 import { quoteInitializer, refuseMade } from "../expressions/computed.js";
 import type { Context } from "../context/context.js";
-import { type TypedExpression, type ExpressionId, Faulty } from "../rows/expressions.js";
+import { DirectCall, type TypedExpression, type ExpressionId, Faulty } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import { held } from "../inference/interfaces.js";
 import { Request } from "../choices/operands.js";
@@ -32,6 +32,36 @@ import { checkExpression, selectPath } from "../expressions/spine.js";
 import { checkedTerm, resolvedType } from "../inputs/static.js";
 import { Declaration, Return, type TypedStatement, type StatementId } from "../rows/statements.js";
 import { Grant } from "../places/transfers.js";
+
+// Check a predicate in the declaration's ordinary call context.
+export function predicateTerm(context: mut<Context>, node: NodeId, expected: TypeId, reports: mut<Reports>): TypeId | null {
+    const before = reports.findingCount();
+    let rows = new TypedRows();
+    const result = checkExpression(context, rows, new Request(node, expected, false), reports);
+    if (result === null || reports.findingCount() !== before || reports.stopped()) {
+        return null;
+    }
+    const syntax = context.bindings.syntax();
+    const call = rows.expressions.at(result).meaning;
+    if (!is<DirectCall>(call) || call.quotes !== null ||
+        !context.headers.types().resultType(call.target.header.signature).same(expected)) {
+        reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
+        return null;
+    }
+    const signature = call.target.header.signature;
+    for (let i: uint32 = 0; i < call.count; i += 1) {
+        if (!context.headers.types().input(signature, i).access.read()) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(node), syntax.span(context.bindings.nameNode(call.target.declaration))));
+            return null;
+        }
+    }
+    const term = checkedTerm(context, rows, result);
+    if (term === null || !is<StaticCalculation>(context.headers.types().at(term).shape)) {
+        reports.report(Finding.plain(issueKIND01, context.bindings.syntax().span(node), null));
+        return null;
+    }
+    return term;
+}
 
 // Bind only the checked tree. There is no value or storage for a quotation.
 export function declareQuote(

@@ -5,6 +5,7 @@ import { StaticInput, ConditionInput, ConstructorInput } from "../formation/boun
 import {
     Application,
     Refinement,
+    BaseSet,
     BaseProjection,
     BoundEntry,
     ConstructorType,
@@ -301,6 +302,10 @@ export function assembledType(
     }
     if (is<UnionType>(shape)) {
         return types.union(items, reports, site);
+    }
+    if (is<BaseSet>(shape)) {
+        const members = types.list(items);
+        return types.predicate(new BaseSet(members));
     }
     if (is<RecordType>(shape)) {
         return types.recordOf(shape.names, items);

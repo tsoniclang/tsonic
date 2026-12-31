@@ -233,6 +233,12 @@ export class Preparation {
                 this.kinds.qualify(syntax, input);
             } else if (is<FunctionType>(form)) {
                 this.annotations.loans.authorize(bindings, form.result.of(input), true);
+            } else if (is<Identifier>(form) && form.role.same(typeNameRole)) {
+                // An unadorned name may consume a full list of defaults.
+                const family = bindings.sourceType(input);
+                if (is<DeclaredType>(family) && !this.kinds.expect(syntax, types, input, family.owner, reports)) {
+                    return false;
+                }
             } else if (is<TypeApplication>(form)) {
                 const family = bindings.sourceType(form.head.of(input));
                 if (is<DeclaredType>(family) && !this.kinds.expect(syntax, types, input, family.owner, reports)) {

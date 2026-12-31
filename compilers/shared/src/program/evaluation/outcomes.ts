@@ -1,5 +1,3 @@
-import { DeclaredSource } from "../../signatures/relations/declared-text.js";
-import { TypeWriter, longestText } from "../../types/relations/type-text.js";
 import { SelectedCall, StaticCalculation } from "../../types/rows/type-rows.js";
 import { roleArgument, roleImplicitCopy } from "../../core/storage/origin.js";
 import type { Request } from "../../types/rows/environments.js";
@@ -12,7 +10,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import { LimitIssue, Usage } from "../../diagnostics/refusal.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { declaredText } from "../../signatures/relations/declared-text.js";
+import { declaredText, failedCheck } from "../../signatures/relations/declared-text.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Account, resourceFrames, resourceSteps, type Shortage } from "../../evaluate/state/account.js";
 import { Machine } from "../../evaluate/state/machine.js";
@@ -143,7 +141,7 @@ export function argumentFailure(
     return Finding.compared(new Advice(issueCONST03, null, null, runningValue), site, syntax.span(caller), move(rest));
 }
 
-/** [lld] Consume a required answer at its use. A cached false is still a failure. */
+/* Consume a required answer at its use. A cached false is still a failure. */
 export function acceptsAnswer(bindings: Bindings, headers: Headers, request: Request, reports: mut<Reports>): boolean {
     if (!request.requireTrue) {
         return true;
@@ -153,23 +151,11 @@ export function acceptsAnswer(bindings: Bindings, headers: Headers, request: Req
     const shape = types.at(request.term).shape;
     const related = bindings.syntax().span(request.node);
     if (answer !== null && is<StaticCalculation>(shape) && is<SelectedCall>(shape.operation)) {
-        const value = types.staticValue(answer);
-        if (!is<string>(value) && (value.booleanValue() ?? false)) {
+        if (types.satisfied(request.term)) {
             return true;
         }
-        const source = new DeclaredSource(bindings, headers, null);
-        let writer = new TypeWriter<DeclaredSource>(longestText, true);
-        writer.text(source.nameOf(shape.operation.target));
-        writer.text("(");
-        for (let i: uint32 = 0; i < shape.operands.count; i += 1) {
-            if (i !== 0) {
-                writer.text(", ");
-            }
-            const term = types.argument(shape.operands, i);
-            writer.type(source, types.calculations.answer(term) ?? term);
-        }
-        writer.text(") returned false");
-        reports.report(Finding.hinted(issueCONST03, request.site, related, writer.result()));
+        const text = failedCheck(bindings, headers, shape.operation.target, shape.operands);
+        reports.report(Finding.hinted(issueCONST03, request.site, related, text));
     } else {
         reports.report(Finding.plain(issueCONST03, request.site, related));
     }

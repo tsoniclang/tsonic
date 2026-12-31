@@ -5,6 +5,10 @@ import { subjectOf, subjectScope, subjectType, type Subject } from "./bounds.js"
 import { ScalarSet, noScalars } from "../builtins/open-numbers.js";
 import { conditionTerms, BaseProjection, BaseSet, Equal, Either, Together, type TypeId } from "../rows/type-rows.js";
 
+export function scalarBase(types: Types, type: TypeId): boolean {
+    return ScalarSet.member(types.kind(type)) !== null;
+}
+
 function intersect(left: ScalarSet | null, right: ScalarSet | null): ScalarSet | null {
     if (left === null || right === null) {
         return left ?? right;

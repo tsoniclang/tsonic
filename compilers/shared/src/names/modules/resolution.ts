@@ -331,7 +331,7 @@ export class VisibleNames {
     }
 
     // Notes that the declaration needs an answer while the compiler runs.
-    /** [lld] Give a description operand the same visible graph and ast family as an explicit call. */
+    /* Give a description operand the same visible graph and ast family as an explicit call. */
     description(this: mut<VisibleNames>, site: NodeId): void {
         this.quote(site);
         const file = this.syntax.language();

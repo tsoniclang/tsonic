@@ -1,15 +1,11 @@
 import { Local } from "../../typing/rows/locals.js";
 import { DeclaredSource } from "../../signatures/relations/declared-text.js";
 import { Specialization } from "../../signatures/headers/specialize.js";
-import { expressionBody } from "../../typing/bodies/fragment.js";
-import { refinement } from "../../signatures/inputs/inputs.js";
+import { expressionBody, predicateTerm } from "../../typing/bodies/fragment.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { issueKIND01 } from "../../diagnostics/codes.js";
 import { DirectCall, Read, ScalarView, SuccessfulGuard, ErrorValue, type TypedExpression } from "../../typing/rows/expressions.js";
-import { checkedTerm } from "../../typing/inputs/static.js";
-import { checkExpression } from "../../typing/expressions/spine.js";
-import { Request as ExpressionRequest } from "../../typing/choices/operands.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { fit } from "../../types/formation/static.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
@@ -325,13 +321,14 @@ export class Question implements ImplicitlyCopyable {
 }
 
 // Checks a local or a request by itself. The body around it reports what is wrong there.
-/** [lld] Select an ordinary read-only boolean call once in its declaration scope.
+/* Select an ordinary read-only boolean call once in its declaration scope.
  * Publish only the selected term. Inference may ask for a missing result first.
  */
 export function declareCheck(
     bindings: Bindings,
     headers: mut<Headers>,
     node: NodeId,
+    marker: NodeId | null,
     reports: mut<Reports>,
 ): boolean | Unresolved {
     const syntax = bindings.syntax();
@@ -346,36 +343,16 @@ export function declareCheck(
     const expected = headers.types().existingPrimitive(kindBoolean);
     let context = new Context(bindings, headers, bodies, trials, new Unit(owner, null, expected));
     context.asked = true;
-    let rows = new TypedRows();
-    const result = checkExpression(context, rows, new ExpressionRequest(node, expected, false), reports);
+    const term = predicateTerm(context, node, expected, reports);
     const pending = context.trials.unresolved(reports);
     if (pending !== null) {
         traces.drop(context.headers, reports);
         return pending;
     }
-    const call = result === null ? null : rows.expressions.at(result).meaning;
-    const term = result === null ? null : checkedTerm(context, rows, result);
-    if (reports.findingCount() !== before || reports.stopped()) {
-        traces.keep(context.headers, reports);
-        return false;
-    }
-    if (term === null || !is<DirectCall>(call) || call.quotes !== null ||
-        !is<StaticCalculation>(context.headers.types().at(term).shape) ||
-        !context.headers.types().resultType(call.target.header.signature).same(expected)) {
-        traces.keep(context.headers, reports);
-        reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
-        return false;
-    }
-    const signature = call.target.header.signature;
-    for (let i: uint32 = 0; i < call.count; i += 1) {
-        if (!context.headers.types().input(signature, i).access.read()) {
-            traces.keep(context.headers, reports);
-            reports.report(Finding.plain(issueKIND01, syntax.span(node), bindings.syntax().span(bindings.nameNode(call.target.declaration))));
-            return false;
-        }
-    }
     traces.keep(context.headers, reports);
-    const marker = refinement(bindings, owner);
+    if (term === null || reports.findingCount() !== before || reports.stopped()) {
+        return false;
+    }
     if (marker !== null && marker.same(node)) {
         const row = context.headers.types().at(term).shape;
         if (!is<StaticCalculation>(row) || !is<SelectedCall>(row.operation)) {

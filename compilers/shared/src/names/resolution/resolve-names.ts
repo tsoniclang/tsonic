@@ -39,7 +39,7 @@ import {
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { SlashLiteral } from "../../syntax/nodes/pattern.js";
 import { Parts } from "../../syntax/nodes/parts.js";
-import { Identifier } from "../../syntax/nodes/production.js";
+import { Identifier, TextLiteral } from "../../syntax/nodes/production.js";
 import { Block, CaseTest, ForEach, ForLoop, Handler } from "../../syntax/nodes/statement.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import {
@@ -303,7 +303,7 @@ export class Resolver {
 
     // A type binder can head a static member call or a conversion. It is never a
     // stand-alone value. Locals and parameters keep their priority.
-    private value(owner: DeclarationId, site: NodeId): ValueBinding | null {
+    private value(this: mut<Resolver>, owner: DeclarationId, site: NodeId): ValueBinding | null {
         const value = this.names.value(owner, site);
         if (site.position === 0 || is<LocalValue | ParameterValue | BinderValue>(value)) {
             return value;
@@ -334,6 +334,9 @@ export class Resolver {
         if (value === null && call) {
             const alias = this.names.typeMeaning(owner, site);
             if (is<DeclaredType>(alias) && is<TypeAlias>(this.names.syntax.production(alias.site))) {
+                // A scalar conversion can require the predicate on a known argument
+                // before the function is translated for the first time.
+                this.names.rows.required.insert(owner.position, 0, 0);
                 return new BinderValue(alias.site);
             }
         }
@@ -870,7 +873,9 @@ export class Resolver {
             if (is<TypeBinder>(type) && this.names.rows.inputs.staticBound(syntax, type.declaration.site) !== null) {
                 continue;
             }
-            if (type !== null && this.names.rows.inputs.source(syntax, argument) === null) {
+            if (!is<StaticAtom | NegativeArgument | TextLiteral>(form) &&
+                !this.names.rows.inputs.computed(argument) &&
+                this.names.rows.inputs.source(syntax, argument) === null) {
                 this.names.description(argument);
             }
         }

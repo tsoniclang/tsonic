@@ -44,6 +44,7 @@ import {
     kindList,
     kindNominal,
     kindRecord,
+    kindRefined,
     kindSlice,
     kindUnion,
     kindVoid,
@@ -539,6 +540,11 @@ export class TypeSearch {
                     ),
                 );
             }
+        } else if (kind.same(kindRefined)) {
+            if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) {
+                return false;
+            }
+            appendRow(inside, new Visit(types.representation(type), position, "base", false));
         } else if (kind.same(kindList) || kind.same(kindArray)) {
             if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) {
                 return false;

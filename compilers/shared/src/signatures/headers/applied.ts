@@ -8,39 +8,13 @@ import { type ExternalRules, type RulesId } from "../../source/external.js";
 import type { Span } from "../../source/span.js";
 import { kindNever } from "../../types/domains/domains.js";
 import type { Environment } from "../../types/rows/environments.js";
-import { StaticCalculation, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import type { Actuals } from "../contracts/applications.js";
+import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { carriesWork, refusedInput, refusedRest, Value } from "../descriptions/callbacks.js";
 import type { Headers } from "../contracts/completed.js";
 import { Given, refusedType } from "../relations/crossing.js";
 import { Place } from "../types/publication.js";
 import { Supply } from "../inputs/supply.js";
-
-// The arguments of the class and those of the operation.
-export class Actuals implements ImplicitlyCopyable {
-    readonly enclosing: Environment | null;
-    readonly callable: Environment | null;
-
-    constructor(enclosing: Environment | null, callable: Environment | null) {
-        this.enclosing = enclosing;
-        this.callable = callable;
-    }
-
-    project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
-        if (!headers.types().open(template)) {
-            const types = headers.types();
-            return is<StaticCalculation>(types.at(template).shape)
-                ? (types.calculations.answer(template) ?? template)
-                : template;
-        }
-        const enclosing = this.enclosing;
-        const outer = enclosing === null ? template : headers.project(enclosing, template, reports, site);
-        const callable = this.callable;
-        if (outer === null || callable === null || !headers.types().open(outer)) {
-            return outer;
-        }
-        return headers.project(callable, outer, reports, site);
-    }
-}
 
 export class AppliedOperation implements ImplicitlyCopyable {
     readonly rules: RulesId;

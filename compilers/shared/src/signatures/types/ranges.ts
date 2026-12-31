@@ -5,7 +5,7 @@ import { Assumption, ConditionInput } from "../../types/formation/bounds.js";
 import { Equation } from "../../types/formation/equations.js";
 import { parameters as inputRange, headOf, typeParameterCount } from "../../names/bindings/inputs.js";
 import { refinement } from "../inputs/inputs.js";
-import { ScalarSet } from "../../types/builtins/open-numbers.js";
+import { scalarBase } from "../../types/formation/scalar-choices.js";
 import { fit } from "../../types/formation/static.js";
 import { move, is, type mut, type uint32, type ImplicitlyCopyable, Error } from "../../platform/core.js";
 import { WrittenRange, Preparation, Requests, argumentRole, localRole } from "./requests.js";
@@ -397,7 +397,7 @@ export class Ranges {
             let members = new IdList<TypeRow>();
             for (let i: uint32 = 0; i < types.memberCount(subject); i += 1) {
                 const member = types.member(subject, i);
-                if (ScalarSet.member(types.kind(member)) === null) {
+                if (!scalarBase(types, member)) {
                     reports.report(Finding.plain(issueKIND01, syntax.span(syntax.child(node, 1)), null));
                     return null;
                 }
@@ -978,7 +978,7 @@ export class Ranges {
                     return false;
                 }
                 const scalar = this.annotations.get(base);
-                if (scalar === null || ScalarSet.member(types.kind(scalar)) === null) {
+                if (scalar === null || !scalarBase(types, scalar)) {
                     reports.report(Finding.plain(issueKIND01, syntax.span(base), null));
                     return false;
                 }

@@ -1,8 +1,8 @@
 import { comptime, where } from "lang:comptime";
 import { TypeAst, TypeReference, FunctionAst, BasicType, ClassType, RecordType } from "foreign";
 class Pair<T> {
-    readonly a: T;
-    readonly b: T;
+    readonly a: origins<T, a>;
+    readonly b: origins<T, b>;
     constructor(a: owned<T>, b: owned<T>) { this.a = move(a); this.b = move(b); }
 }
 function sameFields(t: TypeAst): boolean {
