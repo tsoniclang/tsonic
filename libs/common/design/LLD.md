@@ -213,8 +213,11 @@ In `src/collections/buckets.js.ts` keep the engine index parameterized
 by K. Its private platform declaration in `libs/platform/js/src/buckets.ts`
 applies the same base condition to its existing scalar choices. Do not
 import common into platform. The engine accepts keys and returns slot
-numbers. The typed row supplies the key to the iterator. No unchecked
-value comes back from the engine. Rust, C# and Mojo retain the shared
+numbers. The typed row supplies the key to the iterator. Under the
+shared supply rule, the base bound lets the engine read the scalar.
+Its hidden storage retains existing K values. Creating or updating
+the index cannot supply a new K. Retention and escape still follow
+the stored argument. Rust, C# and Mojo retain the shared
 bucket and row implementations.
 
 Keep K on the row, every query and update, and the existing iteration

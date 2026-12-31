@@ -192,6 +192,13 @@ selected bodies in addition to their results.
   inputs, callback arguments, nested fields, closed generic deliveries
   and raw reads against the equivalent base deliveries. On Mojo check
   device writes and host construction after receiving the base.
+- Fold identical text as plain string and as two different named types.
+  Select all three arms of the same union on each host. Compare with
+  dynamic construction and check that standalone text keeps base layout.
+- Accept an external index that stores a base-bounded parameter and
+  returns only positions. Refuse a concrete named field supplied by
+  native code, a writable named input, an incoming callback argument
+  and an actual native result of that named type.
 - Follow `RefinedType.base` and compare references for an alias, its
   base and a second refinement. Reject a graph missing the arm or
   substituting an unrelated reference for the base field.

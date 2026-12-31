@@ -1,7 +1,6 @@
 /** [lld]
  * Owns: `Evidence` describes the source and constants. `constantType(id)` gives the type at the use. The shared
- *   `core/storage/constant.storedType(row)` reads the type carried by the row, with null only for text. In that case
- *   use the prepared string type.
+ *   `core/storage/constant.storedType(row)` reads the semantic type carried by the row, including text.
  * Excludes: Reports
  */
 

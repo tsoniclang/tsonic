@@ -1,11 +1,19 @@
 /** [lld]
  * Owns: Propagate the directions in which callable values cross external and entry boundaries
  * Excludes: Native calls
- * An incoming value must have an authorized producer. Reject incoming
- * refined scalars at external results, writable inputs and callback
- * arguments. Follow the existing direction and stored parts of the
- * closed type, reversing direction at calls. Type exposure alone does
- * not supply a value. Typed moves of existing elements preserve identity.
+ * Check supply separately from retention and escape. Follow incoming
+ * results, writes, concrete fields and callback arguments, reversing
+ * direction at calls. Reject every path where native code can supply a
+ * refined scalar, including through a closed application.
+ *
+ * Keep the declared parameter along the path. A base bound permits
+ * reading the underlying scalar. It gives no way to construct the
+ * parameter from that scalar. Hidden storage of such a parameter can
+ * retain and move existing typed values. Constructing or mutating its
+ * container does not itself supply the element. Keep the storage edge
+ * for retention and escape. Check actual deliveries independently.
+ * A declared Month result, writable Month, concrete Month field or
+ * Month supplied to a callback still needs a producer.
  */
 
 import { design } from "../../design.js";

@@ -190,6 +190,11 @@ export class TypeContents {
     }
 }
 
+/** [lld]
+ * Unwrap the single component of a union constant and select the arm
+ * by storedType. A string and two different checked text types can all
+ * hold the same text. Never select by their common representation.
+ */
 export function activeType(program: Program, type: TypeId, value: ConstantId): TypeId | null {
     design();
 }
