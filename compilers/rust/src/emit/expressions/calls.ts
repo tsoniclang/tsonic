@@ -43,9 +43,10 @@ import {
     Builtin,
     Dispatch,
     Field,
+    Global,
     Indirect,
-    Load,
     Invoke,
+    Load,
     Variable,
     Chosen,
     IfValue,
@@ -59,7 +60,7 @@ import { Hold, Store } from "../../tree/statement.js";
 import { ArrowForm } from "../../tree/type.js";
 
 // Only plain Rust places can be observed at the call without running work.
-function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Binding> | null {
+function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Binding> | Global | null {
     const row = frame.tree.expressionAt(value);
     if (is<Address>(row)) {
         return directBase(frame, row.place, changing);
@@ -69,6 +70,9 @@ function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Bi
     }
     if (is<Field>(row) && row.storage === "direct") {
         return directBase(frame, row.object, changing);
+    }
+    if (is<Global>(row) && !row.lazy && !changing) {
+        return row;
     }
     if (!is<Variable>(row) || row.take || (!changing && row.write) || frame.tree.mixed(row.name)) {
         return null;
@@ -93,13 +97,16 @@ export function directInput(
     if (base === null) {
         return false;
     }
+    if (is<Global>(base)) {
+        return true;
+    }
     const receiver: borrow<Use | null> = call.receiver;
     const offset: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         if (is<Deferred>(prior.activation)) {
             const other = directBase(frame, values.at(i), prior.mode.mutable());
-            if (other === null || base.same(other)) {
+            if (other === null || (!is<Global>(other) && base.same(other))) {
                 return false;
             }
         }
