@@ -7,8 +7,28 @@ import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { ExpressionRef, Point } from "../../../core/bodies/structure.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { Verified } from "../../../core/bodies/verified.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { PlaceId } from "../../../core/storage/place.js";
 import type { SlotId } from "../../../core/storage/slot.js";
 import type { mut, uint32 } from "../../../platform/core.js";
+
+/** [lld]
+ * Recognize the temporary read loan introduced by a module field access.
+ * Match the checked dereference and every plain field to the written
+ * projections and the base Read. Require its reached borrow of that very
+ * whole constant into this temporary. Exclude indices and user aliases.
+ */
+export function moduleField(code: Verified, points: PointUses, from: OperationId, place: PlaceId): boolean {
+    design();
+}
+
+/** [lld]
+ * Recognize an immutable local or temporary holding a checked read loan,
+ * with exactly one dereference at the holder or at its loan field.
+ */
+export function readHolder(code: Verified, root: SlotId, place: PlaceId): boolean {
+    design();
+}
 
 /** [lld] Index all direct source places of each approved declaration in one list per slot. */
 export class DeclarationLoans {
@@ -35,6 +55,16 @@ export class DeclarationLoans {
 
 /** [lld] Resolve a reached installation of a whole temporary to its slot. */
 export function installedSlot(code: Verified, points: PointUses, point: Point | null): SlotId | null {
+    design();
+}
+
+/** [lld]
+ * Return the decision whose completion supplies the result of a conditional,
+ * short circuit or coalescing expression. Require two reached installations
+ * into the requested whole temporary. Publication checks their correspondence
+ * to the two blocks. This identifies an interval boundary only.
+ */
+export function choiceSource(code: Verified, points: PointUses, ref: ExpressionRef, slot: SlotId): OperationId | null {
     design();
 }
 

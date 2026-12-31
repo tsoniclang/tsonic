@@ -128,7 +128,7 @@ export class BodyNames {
         design();
     }
 
-    /** [lld] Use value for the implicit predicate input. A traversal names its sequence or index from its source. Use capture, receiver or result roles for their own storage. Match an argument borrow to the operand that supplies the slot, keeping it distinct from the call result. Source identifies the producer when present or the body for input roles. */
+    /** [lld] Use value for the implicit predicate input. A traversal names its sequence or index from its source. Use capture, receiver or result roles for their own storage. Match an argument borrow to the operand that supplies the slot, keeping it distinct from the call result. Suggest count for the hidden length measured before an index or insertion check. Preserve the expression name for the result of an explicit length call. Source identifies the producer when present or the body for input roles. */
     binding(points: PointUses, slot: SlotId, source: OperationId | BodyId): Suggestion {
         design();
     }

@@ -340,6 +340,7 @@ function checkMeasurement(api, body, event, base, selector) {
     assert.ok(measured.at.phase < event.point.phase);
     assert.equal(api.phaseName(body.event(measured.at).phase), "Invoke");
     assert.deepEqual(measured.binding.owner, base.expression.owner);
+    assert.equal(api.bindingAt(body.sample, measured.binding).suggestion, "count");
     assert.equal(api.variantLimit(bound.index), "Location");
     assert.deepEqual(bound.index.value.path, []);
     assert.deepEqual(bound.index.value.root.value, selector.save);
