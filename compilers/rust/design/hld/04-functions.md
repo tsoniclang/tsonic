@@ -77,7 +77,7 @@ sequence entry functions close the implementation before the module's ordinary
 producer and traversal workers. Preserve their original module and unique local
 identity in `tree/expression` and `printer/frame`.
 
-**Output policy 6.** Record the self parameter once in the selected routine name, shared by the
+**[Rule 21](../../../shared/design/hld/output.md#declarations).** Record the self parameter once in the selected routine name, shared by the
 definition and calls across modules. Use receiver syntax for an inherent method
 when Rust lookup selects that method. Print the receiver first, omitting the
 explicit reborrow that Rust supplies. With a consuming trait candidate
