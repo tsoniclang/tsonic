@@ -785,3 +785,11 @@ returns the new integer, derive the old one modulo the same width without
 a second read. No fallback may mix atomic and plain access. Keep live
 interior and projected references stable or reconstruct only from retained
 backing and already evaluated coordinates. Never re-run a projection.
+
+## Output files and names
+
+Shared supplies the logical package and source path without the final TypeScript extension. A target adds its project root, required escaping and file extension. Each emitted source module keeps its own file. Place authored types and their closed applications at the declaration, including when another module exports them. A shape without a declaring module can use native support storage.
+
+Keep authored names. For an anonymous shape prefer a selected alias, then a local alias, then its field names. Only applications that meet in one native scope need their closed arguments to distinguish them. The selected body names each saved value from its originating binding, member, call or element, otherwise from its purpose. An added input starts with its role, for example `executor`. A spelling never justifies an extra copy or alters when an expression runs.
+
+A writer knows which names meet after native spelling. Reserve authored names first. A lone name stays plain. Two generated counters become `counter_1` and `counter_2`. Beside an authored `count` the next is `count_2`. Skip reserved and occupied spellings, using declaration and closed argument order within that scope. Neither physical paths nor traversal order contribute to names.

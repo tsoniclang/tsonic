@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { compilerModule } from "./load.mjs";
 
 // The build tool only serializes the selected files. The running compiler
 // chooses the module graph, representation, names and binding conventions.
@@ -54,9 +55,10 @@ export async function writeCompiler(directory, { project, site }, provider) {
     await mkdir(directory);
     const write = (file, bytes) => writeFile(join(directory, file), bytes, { flag: "wx" });
     for (const file of project.files) {
-        if (!/^module[0-9]+\.mjs$/.test(file.path)) {
+        if (!compilerModule(file.path)) {
             throw Error("Invalid compiler file " + file.path);
         }
+        await mkdir(dirname(join(directory, file.path)), { recursive: true });
         await write(file.path, file.text);
     }
     await mkdir(join(directory, "platform"));
