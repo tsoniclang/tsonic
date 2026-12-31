@@ -3,6 +3,7 @@
  * Excludes: Calculating observable, throwing or suspending ends.
  */
 
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { design } from "../../design.js";
 import type { ClassLayout } from "@core/storage/layout";
 import { type origins, type uint32 } from "@platform/core";
@@ -21,6 +22,8 @@ export function providerOwns(layout: ClassLayout): boolean {
 
 /** [lld] Which types have a planned release. A type that copies implicitly never has one, also if its address leads back to a type that owns it. */
 export class Releasing {
+    /** [lld] One for precisely the closed types requiring a planned end, excluding automatic destruction. Share this set with the projection of replacements behind loans. */
+    readonly needsPlan: Uint32Vector;
     /** [lld] Native whole-value owners selected for release. */
     readonly owners: origins<Owners, selection>;
 

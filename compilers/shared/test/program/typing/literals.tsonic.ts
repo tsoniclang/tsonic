@@ -60,7 +60,7 @@ function inspect(bindings: Bindings, name: string, reports: mut<Reports>): strin
     const context = new Context(bindings, headers, arrows, trials, new Unit(bindings.declarationAt(0), null, null));
     const types = context.headers.types();
     const count = types.count();
-    const value = fitNumber(context, data.value.of(node), type, reports);
+    const value = fitNumber(context, data.value.of(node), type, reports, false);
     if (value === null) {
         return reports.latestCode().name;
     }

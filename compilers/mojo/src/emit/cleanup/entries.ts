@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { samePoint, type Point, type BindingRef } from "@core/bodies/structure";
 import { type Departure, EntryKey } from "@program/targets/control/events";
 import { Variable, Assign } from "../../tree/statement.js";
@@ -17,8 +18,8 @@ import { writeOrdered } from "./ordered.js";
 import { writeStep } from "./general.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 
-export function projectCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
-    return body.cleanup(retained);
+export function projectCleanup(body: SelectedBody, retained: List<BindingRef>, through: Uint32Vector): Cleanup {
+    return body.cleanup(retained, through);
 }
 
 export function flagField(scope: uint32, position: uint32): string {

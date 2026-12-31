@@ -228,7 +228,7 @@ Nested handlers at the same block depth share the outer declaration list. A bran
 
 Use `Optional[T]` for a whole saved position that can be vacant. Initialize once, project only while present and take or clear at the checked end. Keep native field moves for a complete decomposition with ordinary destruction. A partially moved aggregate is not a full optional. Its remaining fields still follow the checked plan.
 
-**Writing work.** Choose the retained physical homes from the ordered binding list. Project body.cleanup(retained) once before visiting statements. The [native exit rules](writer.md#choosing-the-native-exit) cover every scope, handler, local replacement and finalizer. The [file example](body-readings.md#3-three-uses-of-a-file) shares one fallible release.
+**Writing work.** Choose the retained physical homes from the ordered binding list. Project body.cleanup(retained, needsPlan) once before visiting statements. The [native exit rules](writer.md#choosing-the-native-exit) cover every scope, handler, local replacement and finalizer. The [file example](body-readings.md#3-three-uses-of-a-file) shares one fallible release.
 
 - Enter at the projected key with the actual waiting and closing context. Distinguish a null region from a local entry and NoWork from an absent or impossible event outcome.
 - At OrderedStart enter the specified suffix. Test each enabled end against the entry snapshot, consume its duty first and preserve the last failure through all later ends.

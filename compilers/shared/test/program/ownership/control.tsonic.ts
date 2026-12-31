@@ -70,7 +70,7 @@ function planFor(body: SelectedBody, mode: string): Cleanup {
     for (let i: uint32 = 0; i < count; i += 1) {
         appendRow(kept, new BindingRef(body.owner, i));
     }
-    return body.cleanup(kept);
+    return body.cleanup(kept, null);
 }
 
 export function ticketControl(mode: string): boolean {

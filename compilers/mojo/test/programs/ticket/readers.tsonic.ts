@@ -89,7 +89,7 @@ function ticket(body: SelectedBody): boolean {
 
 function stores(body: SelectedBody, expected: uint32): boolean {
     const kept = createList<BindingRef>();
-    const cleanup = body.cleanup(kept);
+    const cleanup = body.cleanup(kept, null);
     let ends: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(cleanup.regions); i += 1) {
         const region = rowAt(cleanup.regions, i);

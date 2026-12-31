@@ -1,3 +1,4 @@
+import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { CallableLink, Dispatch } from "../../../src/program/targets/selection/dispatch.js";
 import { Id } from "../../../src/base/identity/id.js";
 import type { ClosureKey, ExternalKey, InstanceId, ModuleConstantId } from "../../../src/core/storage/key.js";
@@ -267,15 +268,23 @@ export function checkEmission(record: Emission): void {
 }
 
 export function textCleanup(body: SelectedBody): Cleanup {
-    return body.cleanup(createList<BindingRef>());
+    return body.cleanup(createList<BindingRef>(), null);
+}
+
+export function textLoanCleanup(body: SelectedBody, size: uint32, type: uint32 | null): Cleanup {
+    let through = zeros(size);
+    if (type !== null) {
+        through.replace(type, 1);
+    }
+    return body.cleanup(createList<BindingRef>(), through);
 }
 
 export function textRetainedCleanup(body: SelectedBody, retained: List<BindingRef>): Cleanup {
-    return body.cleanup(retained);
+    return body.cleanup(retained, null);
 }
 
 export function textFullCleanup(body: SelectedBody): Cleanup {
-    return body.cleanup(allBindings(body));
+    return body.cleanup(allBindings(body), null);
 }
 
 export function textInstance(selection: Selection, instance: InstanceId): borrow<SelectedBody, selection> {

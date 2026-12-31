@@ -122,7 +122,7 @@ export function cleanupOf(rows: Sample, all: boolean): Cleanup {
             appendRow(retain, new BindingRef(body.owner, i));
         }
     }
-    return body.cleanup(retain);
+    return body.cleanup(retain, null);
 }
 
 export function statementKind(row: Statement): string {

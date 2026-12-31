@@ -468,7 +468,10 @@ test("a spread can widen a field only at its own projection", () => {
         const conversion = rows.operations.rows.findIndex(row => row.operation.value.from && row.operation.value.to);
         assert.ok(conversion >= 0);
         const tree = rows.state.value;
-        const field = tree.expressions[tree.links[conversion].point.node.value.position].kind.value.part.value;
+        // The spread owns the conversion. The read of the field has the type before it.
+        const from = rows.operations.rows[conversion].operation.value.from.position;
+        const field = tree.expressions.find(row => row.type.position === from && row.kind.value.part).kind.value.part
+            .value;
         assert.equal(field.position, 1);
         field.position = 0;
     });

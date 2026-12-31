@@ -77,7 +77,7 @@ export class Releasing {
     // By type: one if its destructor is right, and the plan says when it runs.
     private readonly own: Uint32Vector;
     // A native container can call a destructor, but has no way to run a release of the program.
-    private readonly needsPlan: Uint32Vector;
+    readonly needsPlan: Uint32Vector;
 
     constructor(program: Program, selection: Selection) {
         let own = countedTypes(program, selection);
@@ -128,6 +128,7 @@ export class Releasing {
             const native = owners.has(type) && deep.at(position) === 0;
             if (native || foreignClassName(program, type) !== null) {
                 ended.replace(position, 1);
+                deep.replace(position, 0);
             }
         }
         this.needsPlan = move(deep);
@@ -139,7 +140,7 @@ export class Releasing {
         return this.owners.has(type);
     }
     requiresPlan(type: TypeId): boolean {
-        return this.needsPlan.at(type.position) !== 0 && !this.whole(type);
+        return this.needsPlan.at(type.position) !== 0;
     }
     // Whether the destructor of Mojo does the release, at the moment that the plan says.
     whole(type: TypeId): boolean {

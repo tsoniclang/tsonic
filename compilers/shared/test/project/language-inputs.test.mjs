@@ -786,13 +786,15 @@ test("a generated worker refusal names the registration, transfer and thread-bou
         const driver = `import { attr, native } from "lang:attributes";
 attr(native({ thread: "${thread}", requires: "nothing", fails: false, reenters: false }));
 declare function tied(): void;
-export function drive(job: owned<once<() => void>>): void {
+export function work(job: owned<once<() => void>>): void {
     /* 🦀 */ tied();
     job();
 }
+export function drive(job: owned<once<() => void>>): void {}
 export function drive(job: owned<once<() => Task<void>>>): void {}`;
         const p = begin("export function main(): void {}", ["lang:all"], { "launch.ts": driver });
         api.addDriver(p, "launch", "app", "launch.ts", "drive");
+        api.addDriver(p, "worker", "app", "launch.ts", "work");
         const result = api.checkSource(p);
         const issue = result.issue;
         const details = JSON.stringify([issue, result.diagnostics, result.limit]);
@@ -804,7 +806,7 @@ export function drive(job: owned<once<() => Task<void>>>): void {}`;
         assert.deepEqual(result.diagnostics, []);
         assert.deepEqual([issue?.code, issue?.field, issue?.module], ["IN10", "SEND01", "launch.ts"], details);
         assert.equal(issue.site.site.path, "<generated driver>");
-        assert.match(issue.site.value, /drive\(move\(job\)\)/);
+        assert.match(issue.site.value, /work\(move\(job\)\)/);
         const related = issue.related;
         assert.equal(related.site.path, "src/launch.ts");
         assert.equal(related.site.line, 4);
