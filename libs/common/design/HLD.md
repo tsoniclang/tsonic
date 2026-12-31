@@ -32,6 +32,10 @@ native coordinate system. Start at the validated boundary on every target.
 Advancing a search through a text must never rescan an earlier prefix.
 Only common code constructs a position.
 
+Text comparison orders Unicode scalars. The selected scan may use a
+platform primitive that returns the same order over borrowed inputs.
+Evaluation uses the ordinary scalar walk.
+
 ### Incremental hashes
 
 Keep one bounded state per stream. A copy can receive different bytes.

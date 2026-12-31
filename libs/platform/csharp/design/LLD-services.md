@@ -105,6 +105,13 @@ travels by move and is disposed in place without interface conversion.
   a start at or beyond the end or a miss. Use IndexOf(char) on the
   borrowed suffix and add the starting offset to a hit. Retain neither
   span. Position checks, choice of search and case policy stay in ets.
+  For compareScalars borrow two visible ReadOnlySpan<char> inputs on any
+  thread. Neither input escapes. The operation cannot fail or reenter.
+  Skip their common UTF-16 prefix with CommonPrefixLength. Order a proper
+  prefix first. At the first mismatch, a high surrogate starts a scalar
+  above every BMP scalar. Matching high surrogates leave two low units
+  whose order is the scalar order. Otherwise compare the two different
+  units directly. Return −1, 0 or 1 without allocating or normalizing.
 * Hash.cs publishes one process key from RandomNumberGenerator through
   CLR type initialization. The map owns hashing and collision policy.
   Inline unitWord aggressively. Read at most two UTF-16 code units by

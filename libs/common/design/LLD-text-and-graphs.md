@@ -16,7 +16,11 @@ and index. Read error.message directly. Import exchange separately from common:o
   Each selected unit module declares the encoding as a constant.
   Evaluation, C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
   The platform provides unit access, unit scans and construction. Count bytes,
-  validate UTF-8, compare scalars and handle case in the package.
+  validate UTF-8 and handle case in the package. For compare, text/scan
+  walks the two scalar streams until they differ or one ends. C# selects
+  the equivalent platform:text comparison on two borrowed spans. Both
+  forms return −1, 0 or 1 and preserve scalar order across the boundary
+  between the basic and supplementary planes.
   Retain the existing Unicode 17 tables and the context for final sigma.
 * Forward find without a position constructs the start once. The overload
   with a position checks its text even for an empty needle or a start at
