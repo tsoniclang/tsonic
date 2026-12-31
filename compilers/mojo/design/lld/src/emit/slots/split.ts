@@ -1,3 +1,4 @@
+/** [lld] Consult the same selected order at the split and at the first whole use. */
 /** [lld]
  * Owns: Taking a record apart before one of its fields leaves for good, and the variables of the fields that are there on some ways only.
  * Excludes: The place of the split, which `selection/splits` decides, and pattern declarations.

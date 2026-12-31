@@ -103,7 +103,6 @@ export class Link {
     private structs: Uint32Vector;
     // The first native reference to each function descriptor in this module.
     descriptors: IdList<TypeRow>;
-    initializers: IdList<TypeRow>;
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
     private readonly nothing: Run<Type>;
@@ -133,7 +132,6 @@ export class Link {
         this.runtimeNames = new TextIndex(0xffff_fff0);
         this.runtimeBindings = new IdList<Binding>();
         this.instances = zeros(program.instances());
-        this.initializers = new IdList<TypeRow>();
         this.constants = zeros(program.constants());
         this.values = zeros(program.values());
         this.closures = zeros(program.closures());

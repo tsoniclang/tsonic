@@ -1,3 +1,4 @@
+/** [lld] Attach the published label to the actual for or while after writing a source loop, including a counted loop, a traversal or a producer. */
 /** [lld]
  * Owns: The single recursive dispatcher for selected statements.
  * Data and work: A protected step can catch failures of the running body. A failure on close passes handlers
@@ -46,6 +47,11 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 
 /** [lld] Search the remaining runtime arms on a miss. A single key uses its own decision and a group uses Arm.decision after the reached keys have joined. Evaluate a guard only on a hit. Complete its decision only when reached, then the enclosing decision, after the chosen block or remaining search returns normally. An arm without a guard whose decision is `settled` is written directly and ends the search, or is left out, and its test stays only as an effect. Rust and C# decide the same way. An arm without a key and without a guard is the rest and is written without a test. */
 function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subject: LabelSubject, at: uint32): void {
+    design();
+}
+
+/** [lld] Give the last emitted native loop a leading source label when present. */
+function loopLabel(frame: mut<Frame>, label: string | null): void {
     design();
 }
 

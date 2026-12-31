@@ -1,3 +1,4 @@
+/** [lld] An implicitly copied union returned on loan stays a read until a consuming observation copies it. The transfer of the result does not take the source of the loan. */
 /** [lld] Reuse the existing temporary on a same-type owning save when a scalar value or the result of an explicit transfer has no independent storage or cleanup obligation. Bind the saved reference to the existing home and preserve all events. */
 /** [lld]
  * For each read of a mutable scalar, inspect the enclosing loop boundaries for the shared proof of this exact private induction binding. It stays fixed for the iteration. Never infer a proof for other mutable storage.

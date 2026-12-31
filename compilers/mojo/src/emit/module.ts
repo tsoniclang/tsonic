@@ -3,7 +3,6 @@ import { Host } from "@program/targets/control/bodies";
 import type { Facts } from "@program/targets/selection/facts";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { Program } from "@program/rows/program";
-import type { TypeId } from "@types/rows/type-rows";
 import { writeBody } from "./body.js";
 import { TextConstant } from "@core/storage/constant";
 import type { InstanceId, ModuleConstantId } from "@core/storage/key";
@@ -67,13 +66,7 @@ export class Descriptors {
         this.needed = zeros(count);
     }
 
-    initializer(this: mut<Descriptors>, type: TypeId): void {
-        this.needed.replace(type.position, 1);
-    }
     collect(this: mut<Descriptors>, link: Link): void {
-        for (let i: uint32 = 0; i < link.initializers.count(); i += 1) {
-            this.initializer(link.initializers.at(i));
-        }
         for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
             this.needed.replace(link.descriptors.at(i).position, 1);
         }
