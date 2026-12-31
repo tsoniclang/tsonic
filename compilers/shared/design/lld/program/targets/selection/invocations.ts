@@ -20,6 +20,7 @@
  * Excludes: Choosing a native calling convention
  */
 
+import type { ExternalId } from "../../../core/storage/key.js";
 import { design } from "../../../design.js";
 import { Id } from "../../../base/identity/id.js";
 import { type Uint32Vector } from "../../../base/identity/uint32-vector.js";
@@ -49,6 +50,10 @@ export class Reached {
         design();
     }
     value(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] Read the selected external node in this closed reachability graph. */
+    external(id: ExternalId): boolean {
         design();
     }
     requirement(id: Id<Requirement>): boolean {
