@@ -12,6 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
  * Preserve the evaluation order of a compound decision as a chain. Bind an equivalent stable leaf for a proven read on the outcome requiring all tests, including a pattern already used on the lazy path. Each operand retains its polarity and its original work.
  * Use shared suggestions for a checked payload and retain alternatives for later scope resolution.
  * Preserve the loaded loan form of a checked union arm. Differentiating this from a borrowed box determines the interface address.
+ * Supply the selected type names when requesting arm names, including record aliases and intrinsic scalars.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
  */
 import { design } from "../../../design.js";

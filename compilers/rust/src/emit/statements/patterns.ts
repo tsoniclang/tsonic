@@ -430,7 +430,13 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             return null;
         }
     }
-    const choices = armNames(page.program, owner.type, arm, page.body.expression(use.expression).names);
+    const choices = armNames(
+        page.program,
+        page.layout.selection.facts.names,
+        owner.type,
+        arm,
+        page.body.expression(use.expression).names,
+    );
     const hint = primaryWord(choices);
     if (value === null) {
         // Find the test before allocating a new name. The right operand may

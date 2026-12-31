@@ -72,7 +72,7 @@ export function go(flag: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /::String\(\(\*item\)\.clone\(\)\)/);
+    assert.match(text, /::String\(\(\*string\)\.clone\(\)\)/);
     assert.doesNotMatch(text, /let payload =/);
     assert.match(text, /unreachable!\("excluded union arm"\)/);
 });
@@ -85,7 +85,7 @@ test("a generic conversion can leave a bare payload or a tagged union", async ()
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /\n    Some\(b\.unwrap\(\)\)\n\}/);
-    assert.match(text, /Some\((?:KOrT2|T2OrK)::(K|T2)\((?:k|t2|item)\)\) => (?:KOrT2|T2OrK)::\1/);
+    assert.match(text, /Some\((?:KOrT2|T2OrK)::(K|T2)\((?:k|t2)\)\) => (?:KOrT2|T2OrK)::\1/);
 });
 
 test("widening a read loan keeps the borrowed object address", () => {

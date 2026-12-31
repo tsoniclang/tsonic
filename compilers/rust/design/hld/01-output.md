@@ -594,7 +594,7 @@ A checked arm of an existing loan union already carries the selected reference. 
 
 ### Locals of projections
 
-Rule 16. Use the ordered names of a selected binding or expression. When an arm, field or other synthetic role introduces storage, ask shared for its candidates at that projection. Keep the candidates until the function knows its occupied words. Only then escape Rust syntax and resolve clashes. A binding whose entire scope is one immediate match result can use its first legal arm word. Destructuring a named field binds that field directly. Carry the chosen name on the Rust pattern so the matching operation and its result cannot diverge.
+Rule 16. Use the ordered names of a selected binding or expression. When an arm, field or other synthetic role introduces storage, ask shared for its candidates at that projection with the same selected type names used by the body. Keep the candidates until the function knows its occupied words. Only then escape Rust syntax and resolve clashes. A binding whose entire scope is one immediate match result can use its first legal arm word. Destructuring a named field binds that field directly. Carry the chosen name on the Rust pattern so the matching operation and its result cannot diverge.
 
 ### Anonymous constants with a borrowed result
 

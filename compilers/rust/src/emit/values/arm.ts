@@ -34,7 +34,7 @@ import type { PackedPlacement } from "@core/storage/packed";
 import { is } from "@platform/core";
 
 export function armWord(forms: Forms, union: TypeId, arm: TypeId): string {
-    const names = armNames(forms.program, union, arm, null);
+    const names = armNames(forms.program, forms.layout.selection.facts.names, union, arm, null);
     return identifier(publicWord(localWord(names, 0) ?? primaryWord(valueRole.names(null))));
 }
 

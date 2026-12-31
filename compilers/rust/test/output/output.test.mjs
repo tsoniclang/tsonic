@@ -283,7 +283,7 @@ test("a tagged scalar and text union has named Rust payloads", () => {
     assert.match(code, /String\(Text\)/);
     assert.match(code, /if let [\w:]+::Int32\((\w+)\) = &x \{\s+return \*\1;/);
     assert.doesNotMatch(code, /unreachable!\(\)|let payload =/);
-    assert.match(code, /::Int32\(\*item\)/);
+    assert.match(code, /::Int32\(\*int32\)/);
     checkClient(project, "assert_eq!(library::run(43), 42);");
 });
 
@@ -293,7 +293,7 @@ test("widening a nullable union maps every source payload once", () => {
         export function run(n: int32): boolean { return mixed(n) !== null; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /Some\(item\) => Some\((?:Int32OrString|StringOrInt32)::Int32\(item\)\)/);
+    assert.match(code, /Some\(int32\) => Some\((?:Int32OrString|StringOrInt32)::Int32\(int32\)\)/);
     assert.match(code, /None => None/);
 });
 

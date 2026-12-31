@@ -45,7 +45,7 @@ test("a conditional binds its tested payload once and keeps the other expression
         }
     `);
     assert.match(body, /match &?a \{\s*Some\((\w+)\) => \1\.x \+ \1\.y,/);
-    assert.match(body, /::Point\((\w+)\) => \1\.x \+ \1\.y,/);
+    assert.match(body, /::Point\(point\) => point\.x \+ point\.y,/);
     assert.doesNotMatch(body, /unreachable!|matches!|\.unwrap\(/);
     checkClient(project, "assert_eq!(library::run(true)?,42);assert!(library::run(false).is_err());");
 });

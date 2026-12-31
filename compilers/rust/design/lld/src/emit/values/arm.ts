@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: Projection and packing of Rust enum payloads.
  * Choose the first legal shared arm name for a single immediate pattern.
+ * Supply the selected type names when requesting arm names, including record aliases and intrinsic scalars.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
