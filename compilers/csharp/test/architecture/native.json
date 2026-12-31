@@ -21,7 +21,7 @@
     ["runtime/storage/Ref.cs", 3, "c44c6e9fb76221833bd04694229ad8367281c6f08fee682b867863fdf1f840e1", "Claude and Ada, 31 December 2026, B-2944 and A-3554, scoped read-only reference joins"],
     ["runtime/storage/Pending.cs", 72, "96eedabc97c5bc7ec1916b3c792969f265d436b8d83d9631d9f2d0c19f930aa6", "Claude and Ada, 29 December 2026, A-2830"],
     ["runtime/async/Native.cs", 102, "c0df26d1f49178e4796651f2ffe11ee57d6c8d2f80a2c523a918ed6036e8349a", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
-    ["runtime/async/Wait.cs", 105, "4d123f2ff360a1674bab4bdfe806e6a4256c0bf295dd5cfc1ce2a752cf8f9db3", "Claude and Ada, 29 December 2026, A-2829 and 508, package frames and late result delivery"],
+    ["runtime/async/Wait.cs", 105, "56aecd9c0b2450aaedad1b598b7dc089e37c03dcde97776558403f6d30097a91", "Juno design 012 and Ada source 026, 31 December 2026. Value awaiter with one shared gate only when pending."],
     ["runtime/async/Registration.cs", 65, "7c602386b5a037f6e56a0bc4bb67083feb36d01ec2a7376f6b19d446c94a8253", "Claude and Ada, 29 December 2026, A-2822"],
     ["runtime/collections/Slice.cs", 117, "b6f6eedb40dd9f6cb2ce56273e7c032d8eebd7f26482085069b50b8416d6f252", "Claude and Ada, 29 December 2026, A-2817"],
     ["runtime/numbers/Number.cs", 90, "d0ffad98f035a0fa0fc9277ece2c8c58cd493a1aaa3bbfe5c377af12e1076f9f", "Claude and Ada, 30 December 2026, A-3269. Checked numeric conversion at its original site, and the power of whole numbers."],

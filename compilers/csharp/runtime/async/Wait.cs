@@ -80,26 +80,26 @@ internal abstract class Gate : ICriticalNotifyCompletion
     }
 }
 
-internal sealed class Wait<T, Policy> : Gate
-    where T : struct where Policy : struct, ReleaseItem<T>
+internal sealed class ChildGate(Flow owner, Flow child) : Gate(owner)
 {
-    private readonly Execution<T, Policy> child;
-    private readonly bool pending;
     internal override Flow Child => child;
     protected override Flow TakeOutstanding() => child;
+    internal Closed? Interruption => closing ? new Closed(failure) : null;
+}
 
-    internal Wait(Flow owner, Execution<T, Policy> child) : base(owner)
-    {
-        this.child = child;
-        pending = !child.Ready;
-    }
-
+internal readonly struct Wait<T, Policy>(Flow owner, Execution<T, Policy> child) : ICriticalNotifyCompletion
+    where T : struct where Policy : struct, ReleaseItem<T>
+{
+    private readonly ChildGate? gate = child.Ready ? null : new(owner, child);
     public Wait<T, Policy> GetAwaiter() => this;
-    public bool IsCompleted => !pending;
+    public bool IsCompleted => gate == null;
+    public void OnCompleted(Action next) => UnsafeOnCompleted(next);
+    public void UnsafeOnCompleted(Action next) =>
+        (gate ?? throw new InvalidOperationException("Wait already complete")).UnsafeOnCompleted(next);
 
     public T GetResult()
     {
-        if (closing) throw new Closed(failure);
+        if (gate?.Interruption is Closed close) throw close;
         return child.Read();
     }
 }
