@@ -1,6 +1,7 @@
 /** [lld]
  * Declare separate fields provisionally. Installation and observation determine which need space.
  * Owns: The receiver of a constructor whose fields arrive one by one.
+ * Allocate constructor parts with the same original field types that the struct definition uses.
  * Excludes: The installation of one value into a field.
  */
 

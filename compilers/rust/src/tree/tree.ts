@@ -1,3 +1,4 @@
+import type { CheckedPayload } from "./statement.js";
 import {
     Assign,
     Declare,
@@ -79,6 +80,12 @@ export class Tree {
     fields: Rows<string>;
     parents: Rows<string>;
     comments: Rows<string>;
+    payloads: Rows<CheckedPayload>;
+    payloadIndex: PairIndex;
+    checkedPayload(test: Id<Expression>): CheckedPayload | null {
+        const key = this.payloadIndex.lookup(test.position, 0);
+        return key === null ? null : this.payloads.row(key);
+    }
     notes: PairIndex;
     noteLines: Rows<Run<string>>;
     private labels: TextIndex;
@@ -468,6 +475,8 @@ export class Tree {
         this.parents = new Rows<string>();
         this.labels = new TextIndex(0xffff_fff0);
         this.comments = new Rows<string>();
+        this.payloads = new Rows<CheckedPayload>();
+        this.payloadIndex = new PairIndex();
         this.notes = new PairIndex();
         this.noteLines = new Rows<Run<string>>();
         this.attributes = new Rows<Mark>();

@@ -3,6 +3,7 @@
  * Read the type and loan form of the actual operand. A saved conversion supplies its target directly.
  * Match a noncopyable source by reference for an implicit narrowed result. Copy only surviving arms.
  * Consult the selected Rust local mode when reading a binding. Use as_ref for a plain optional address and copy a bitwise payload without calling Clone.
+ * A reference to a temporary option needs its owner until the last use, including the direct as_ref conversion. Materialize the temporary before choosing the conversion.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 

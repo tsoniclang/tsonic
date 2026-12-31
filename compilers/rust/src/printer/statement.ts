@@ -22,6 +22,8 @@ import type { Block } from "../tree/block.js";
 import {
     collecting,
     evaluate,
+    presentPattern,
+    payloadPattern,
     testedPattern,
     setFlag,
     grow,
@@ -75,8 +77,6 @@ import {
     type Statement,
     Store,
 } from "../tree/statement.js";
-import type { Binding } from "../tree/binding.js";
-import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
@@ -886,32 +886,6 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
     out.text("}");
 }
 
-function presentPattern(out: mut<Writer>, tree: Tree, names: Run<Binding>): void {
-    out.text("if let ");
-    for (let side: uint32 = 0; side < 2; side += 1) {
-        if (side === 1) {
-            out.text(" = ");
-        }
-        if (names.count > 1) {
-            out.text("(");
-        }
-        for (let i: uint32 = 0; i < names.count; i += 1) {
-            if (i !== 0) {
-                out.text(", ");
-            }
-            out.text(side === 0 ? "Some(" : "&");
-            out.text(binding(tree, tree.bindings.item(names, i)));
-            if (side === 0) {
-                out.text(")");
-            }
-        }
-        if (names.count > 1) {
-            out.text(")");
-        }
-    }
-    out.text(" ");
-}
-
 function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     if (is<Choice>(row)) {
         out.text("'choice");
@@ -922,6 +896,26 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     const test = tree.expressionAt(row.test);
     if (is<Literal>(test) && test.type.name === "bool") {
         return block(out, tree, test.bits.word3 === 0 ? row.no : row.yes);
+    }
+    const payload = tree.checkedPayload(row.test);
+    if (payload !== null) {
+        const chosen = payload.taken ? row.yes : row.no;
+        const other = payload.taken ? row.no : row.yes;
+        const guard = row.guard && chosen.count === 0;
+        payloadPattern(out, tree, payload, guard);
+        if (guard) {
+            out.text(" else ");
+            block(out, tree, other);
+            out.text(";");
+            return;
+        }
+        out.text(" ");
+        block(out, tree, chosen);
+        if (other.count !== 0) {
+            out.text(" else ");
+            block(out, tree, other);
+        }
+        return;
     }
     const inverse = row.yes.count === 0 && row.no.count !== 0;
     const present = row.present;

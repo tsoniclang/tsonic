@@ -1,4 +1,4 @@
-import { appliedType, fieldStorage } from "./generic.js";
+import { IdList } from "@base/identity/list";
 import { type Carrier, carrierWord } from "@types/rows/carrier";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -177,7 +177,17 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         const path = forms.layout.structs.path(id);
         tree.usage.name(path);
         if (forms.layout.families.applied(id)) {
-            return appliedType(tree, forms, id, path);
+            let args = new IdList<Type>();
+            for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
+                const child = valueRow(tree, forms, program.types.argument(id, i));
+                if (child === null) {
+                    return null;
+                }
+                args.append(child);
+            }
+            let applied = new Type(path, null, null, null);
+            applied.actuals = tree.types.run(args);
+            return applied;
         }
         let item = new Type(path, null, null, null);
         item.lifetimes = forms.layout.lifetimeCount(id);
@@ -286,7 +296,6 @@ export function fieldType(tree: mut<Tree>, forms: Forms, owner: TypeId, position
     if (type === null) {
         return null;
     }
-    type = fieldStorage(tree, forms, owner, position, type);
     if (forms.layout.selection.independentField(key)) {
         type.permanent = true;
         return type;

@@ -2,6 +2,7 @@
  * Derive getter suffixes from the selected field name, omitting the raw identifier prefix inside a longer word.
  * Owns: The struct of a class or a record with its release.
  * Print one struct per representative, with its own parameters on fields.
+ * Apply the original field declaration at the struct once the closed storage and lifetime are known.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

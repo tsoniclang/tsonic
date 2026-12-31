@@ -4,6 +4,7 @@
  * Record a reference returned by a field projection or call at its production.
  * Coalescing to a read of a payload converts an owned optional into its read view before the match.
  * Mark a saved fallback owner before entering its arm. Preserve acquire and installation events.
+ * At a selected payload projection, first check for the binding of the proven edge.
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 

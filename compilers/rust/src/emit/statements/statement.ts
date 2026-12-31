@@ -1,4 +1,4 @@
-import { boundProven, presentHomes } from "./patterns.js";
+import { boundProven, presentHomes, enterDecision } from "./patterns.js";
 import type { CountedLoop } from "@program/targets/selection/counting";
 import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
 import { separateRounds, tested } from "../expressions/separate.js";
@@ -434,9 +434,10 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     const formed = frame.crossValue(at, condition, false);
     const test = tested(frame, page, at, formed);
     const incoming = frame.assembled;
+    enterDecision(frame, at, test);
     const first = frame.tree.expressions.count();
     const yes = block(frame, page, node.yes);
-    const present = presentHomes(frame, page, test, first);
+    const present = frame.tree.checkedPayload(test) === null ? presentHomes(frame, page, test, first) : null;
     const afterYes = frame.assembled;
     frame.assembled = incoming;
     const no =
@@ -448,6 +449,13 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     }
     let branch = new If(test, yes, no);
     branch.present = present;
+    branch.guard =
+        present === null &&
+        ((no.count === 0 && !completes(frame, page, node.yes)) ||
+            (yes.count === 0 && node.no !== null && !completes(frame, page, node.no)));
+    if (!branch.guard) {
+        frame.closedPatterns.insert(test.position, 0, 1);
+    }
     frame.statement(branch);
     if (at !== null) {
         point(frame, page, at);

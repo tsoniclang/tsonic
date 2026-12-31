@@ -64,14 +64,15 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn take\(self\)/);
     assert.match(code, /fn advance\(mut self\)/);
     assert.match(code, /fn get[^(]*\(&(?:'\w+ )?self\) -> &/);
-    const names = [...code.matchAll(/fn (choose_(?:int32|boolean))\(/g)].map(match => match[1]);
-    assert.equal(new Set(names).size, 2);
+    assert.equal(code.match(/fn choose<T>\(/g)?.length, 1);
+    assert.match(code, /c\.choose::<i32>\(2i32\)/);
+    assert.match(code, /c\.choose::<bool>\(true\)/);
     const folder = application(project);
     const child = execute(folder, build(folder, false), []);
     assert.equal(child.status, 0, child.stderr);
 });
 
-test("a source suffix stays reserved across closed routines and a keyword keeps its spelling", () => {
+test("a source suffix stays reserved alongside a generic routine and a keyword keeps its spelling", () => {
     const { project, diagnostic } = emit(`
         function score<T>(x: T, n: int32): int32 { return n; }
         function score_2(): int32 { return 7; }
@@ -79,7 +80,10 @@ test("a source suffix stays reserved across closed routines and a keyword keeps 
         export function run(): int32 { return match(score<int32>(0, 2) + score<boolean>(true, 3) + score_2()); }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    for (const name of ["score_int32", "score_2", "score_boolean", "r#match"]) {
+    assert.equal(body.match(/pub fn score<T>\(/g)?.length, 1);
+    assert.match(body, /score::<i32>\(0i32, 2i32\)/);
+    assert.match(body, /score::<bool>\(true, 3i32\)/);
+    for (const name of ["score_2", "r#match"]) {
         assert.ok(body.includes("pub fn " + name + "("), body);
         assert.equal(body.split(name + "(").length, 3, body);
         assert.ok(!body.includes("crate::main::" + name + "("), body);
@@ -91,7 +95,7 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     const { project, diagnostic } = emit(`
         function pass<T>(value: owned<T>): T { return move(value); }
         function relay<T>(value: owned<T>): T { return pass<T>(move(value)); }
-        function second<A, B>(x: A, y: owned<B>): B { return move(y); }
+        function second<A, B>(x: A, y: owned<B>): origins<B, y> { return move(y); }
         export function run(): int32 {
             const x = relay<int32>(second<int32, int32>(1, 41));
             const b = relay<boolean>(second<boolean, boolean>(false, true));
@@ -106,5 +110,22 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     assert.match(code, /relay::<bool>/);
     assert.match(code, /relay::<i32>/);
     assert.doesNotMatch(code, /T: (?:Copy|Clone)/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("generic reads split value and address conventions and keep the same split at callers", () => {
+    const { project, diagnostic } = emit(`
+        function score<T>(x: T, n: int32): int32 { return n; }
+        function call<T>(x: T, n: int32): int32 { return score<T>(x,n); }
+        export function run(): int32 {
+            return call<int32>(1, 20) + call<boolean>(false, 19) + call<string>("text",3);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(body.match(/pub fn score\w*<T>\(/g)?.length, 1);
+    assert.equal(body.match(/pub fn call\w*<T>\(/g)?.length, 1);
+    assert.match(body, /fn score_string\((?:#\[allow\(unused_variables\)\]\s*)?x: &Text,/);
+    assert.match(body, /fn call_string\(x: &Text,/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

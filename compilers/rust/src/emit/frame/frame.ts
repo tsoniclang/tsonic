@@ -97,6 +97,8 @@ class FlagWrite implements ImplicitlyCopyable {
 }
 
 export class Frame {
+    decisions: PairIndex;
+    closedPatterns: PairIndex;
     requirements: PairIndex;
     initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
@@ -241,6 +243,8 @@ export class Frame {
     }
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
+        this.decisions = new PairIndex();
+        this.closedPatterns = new PairIndex();
         this.requirements = new PairIndex();
         this.initialRead = null;
         this.suggestion = null;

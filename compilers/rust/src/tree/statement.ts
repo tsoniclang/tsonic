@@ -134,13 +134,36 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+export class CheckedPayload implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly tag: VariantPath | null;
+    readonly name: Id<Binding>;
+    readonly byReference: boolean;
+    readonly taken: boolean;
+    constructor(
+        value: Id<Expression>,
+        tag: VariantPath | null,
+        name: Id<Binding>,
+        byReference: boolean,
+        taken: boolean,
+    ) {
+        this.value = value;
+        this.tag = tag;
+        this.name = name;
+        this.byReference = byReference;
+        this.taken = taken;
+    }
+}
+
 export class Branch implements ImplicitlyCopyable {
+    guard: boolean;
     present: Run<Binding> | null;
     readonly test: Id<Expression>;
     readonly yes: Block;
     readonly no: Block;
 
     constructor(test: Id<Expression>, yes: Block, no: Block) {
+        this.guard = false;
         this.present = null;
         this.test = test;
         this.yes = yes;

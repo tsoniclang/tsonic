@@ -5,6 +5,7 @@
  * Owns: Rust statements and typed transfers to enclosing labels.
  * Print one gap between surviving statements when requested, before leading comments. Keep trailing comments after the last output of their source statement.
  * A range may absorb its initializer only when neither a trailing note nor a leading note on the loop would be lost.
+ * A terminating guard introduces its payload in the surrounding block. A normal match introduces it only in the selected arm.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

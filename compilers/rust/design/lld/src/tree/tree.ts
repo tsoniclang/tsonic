@@ -1,7 +1,9 @@
+import type { CheckedPayload } from "./statement.js";
 import type { Run } from "./run.js";
 /** [lld]
  * Owns: One complete Rust module, native names and expression rows.
  * Index leading lines, trailing lines and a requested break by emitted statement identity. An absent entry requires no storage.
+ * Index bindings of checked variants by the Rust test expression. A test has at most one selected native pattern.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -54,6 +56,11 @@ export class Tree {
     parents: Rows<string>;
     /** [lld] Original lines with the appropriate Rust line or documentation delimiter. */
     comments: Rows<string>;
+    payloads: Rows<CheckedPayload>;
+    payloadIndex: PairIndex;
+    checkedPayload(test: Id<Expression>): CheckedPayload | null {
+        design();
+    }
     notes: PairIndex;
     noteLines: Rows<Run<string>>;
     /** [lld] Record an authored label separately from value identifiers to keep implicit destinations disjoint. */

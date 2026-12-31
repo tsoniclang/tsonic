@@ -389,6 +389,13 @@ export function convertUnion(
     ) {
         return frame.expression(new Method(source.value, "unwrap"));
     }
+    let origin = source.value;
+    if (reference && is<Cloned | Invoke | Fallible | TailValue | IfValue>(frame.tree.expressionAt(origin))) {
+        // The loans of the arms last as long as the copy that they refer to.
+        const home = frame.fresh();
+        frame.statement(new Hold(home, origin));
+        origin = frame.tree.read(home);
+    }
     const single = optionalPayload(page.program, target);
     if (
         source.type.same(target) &&
@@ -397,21 +404,14 @@ export function convertUnion(
         page.layout.pointer(single, readPassing)
     ) {
         if (read && !source.loan) {
-            return frame.expression(new Method(source.value, "as_ref"));
+            return frame.expression(new Method(origin, "as_ref"));
         }
         if (!read && source.loan && page.program.implicit(single)) {
-            return frame.expression(new Method(source.value, page.layout.bitwise(single) ? "copied" : "cloned"));
+            return frame.expression(new Method(origin, page.layout.bitwise(single) ? "copied" : "cloned"));
         }
     }
     let maps = new IdList<Mapping>();
     let partial = false;
-    let origin = source.value;
-    if (reference && is<Cloned | Invoke | Fallible | TailValue | IfValue>(frame.tree.expressionAt(origin))) {
-        // The loans of the arms last as long as the copy that they refer to.
-        const home = frame.fresh();
-        frame.statement(new Hold(home, origin));
-        origin = frame.tree.read(home);
-    }
     for (let i: uint32 = 0; i < page.program.types.memberCount(source.type); i += 1) {
         const arm = page.program.types.member(source.type, i);
         if (!contains(page.program, target, arm)) {

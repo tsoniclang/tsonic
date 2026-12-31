@@ -10,7 +10,7 @@ import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { kindCallable, kindInterface, kindList, kindNominal, kindSlice, kindUnion } from "@types/domains/domains";
-import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import { pointer } from "./loan.js";
 
@@ -40,7 +40,13 @@ function layoutCounts(groups: Representatives, size: uint32, types: IdList<TypeR
 function mentions(program: Program, type: TypeId, owner: TypeId, position: uint32): boolean {
     const shape = program.types.at(type).shape;
     if (is<Variable>(shape)) {
-        return !shape.asked && shape.declaration.same(program.types.nominalOwner(owner)) && shape.position === position;
+        const nominal = program.types.at(owner).shape;
+        return (
+            !shape.asked &&
+            is<ClassType>(nominal) &&
+            shape.declaration.same(nominal.declaration) &&
+            shape.position === position
+        );
     }
     const kind = program.types.kind(type);
     if (kind.same(kindList) || kind.same(kindNominal)) {

@@ -1,4 +1,4 @@
-import { structParameters } from "./generic.js";
+import { structParameters, fieldStorage } from "./generic.js";
 import type { OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -179,7 +179,8 @@ function structure(
         if (form === null) {
             return internal("field type", site);
         }
-        types.append(tree.types.add(form));
+        const storage = fieldStorage(tree, typesOf, type, j, form);
+        types.append(tree.types.add(storage));
     }
     const run = tree.types.run(types);
     const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);

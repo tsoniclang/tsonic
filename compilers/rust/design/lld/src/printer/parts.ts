@@ -1,6 +1,10 @@
+import type { Binding } from "../tree/binding.js";
+import type { Run } from "../tree/run.js";
+import type { CheckedPayload } from "../tree/statement.js";
 /** [lld]
  * Discard the supplied value at its installation if no separate field will hold it. Keep all evaluation effects.
  * Owns: Binding patterns for records and sequences.
+ * Render the pattern and scrutinee of a selected payload without repeating the original test.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -53,5 +57,15 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
 }
 
 export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
+    design();
+}
+
+/** [lld] Print the binding and its single subject either as a guard or a conditional. */
+export function payloadPattern(out: mut<Writer>, tree: Tree, row: CheckedPayload, guard: boolean): void {
+    design();
+}
+
+/** [lld] Print a simultaneous test of several present locals. */
+export function presentPattern(out: mut<Writer>, tree: Tree, names: Run<Binding>): void {
     design();
 }

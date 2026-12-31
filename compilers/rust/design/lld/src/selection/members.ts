@@ -2,6 +2,7 @@ import type { Families } from "../layout/definitions.js";
 /** [lld]
  * Owns: Selected class, union and routine names, including loan companions and per-enum case collisions.
  * Reserve and claim names only for final representatives. Reuse their exact positions for later applications.
+ * Use the declaration stem for a generic group when concrete specializations coexist.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 

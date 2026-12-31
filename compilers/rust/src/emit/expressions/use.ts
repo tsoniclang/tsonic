@@ -232,7 +232,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return lendAtActivation(frame, page, use, selectedPlace);
     }
     if (is<CopyValue>(use.access)) {
-        requireCopy(frame, page, use);
+        requireCopy(frame.requirements, page, use);
     }
     const stable = use.sourceUnchanged && use.mode.read();
     if (!stable && is<MoveValue>(use.access)) {

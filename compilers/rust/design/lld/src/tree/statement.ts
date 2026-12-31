@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Rust statements, labelled joins and explicit execution boundaries.
+ * A checked payload records its scrutinee, optional variant path, binding, reference form and selected outcome. A guard requires an empty continuation arm and a terminating opposite arm.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -129,7 +130,25 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+export class CheckedPayload implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly tag: VariantPath | null;
+    readonly name: Id<Binding>;
+    readonly byReference: boolean;
+    readonly taken: boolean;
+    constructor(
+        value: Id<Expression>,
+        tag: VariantPath | null,
+        name: Id<Binding>,
+        byReference: boolean,
+        taken: boolean,
+    ) {
+        design();
+    }
+}
+
 export class Branch implements ImplicitlyCopyable {
+    guard: boolean;
     /** [lld] The immutable option homes borrowed as Some patterns on entry to the true arm, in operand order. */
     present: Run<Binding> | null;
     readonly test: Id<Expression>;

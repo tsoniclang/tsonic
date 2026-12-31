@@ -1,5 +1,10 @@
+import type { Point } from "@core/bodies/structure";
+import type { Use } from "@program/targets/control/events";
+import type { ArmSource } from "../values/arm.js";
+import type { TypeId } from "@types/rows/type-rows";
 /** [lld]
  * Owns: Rust pattern bindings for the true arm of an optional test.
+ * Use a narrowing only at its own selected decision and outcome, and only at an identical native place. Bind once, preserving the original loan form.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
  */
 import { design } from "../../../design.js";
@@ -18,5 +23,20 @@ export function presentHomes(frame: mut<Frame>, page: Source, test: ExpressionId
 
 /** [lld] A proven bound is unconditional. A test-only bound can be omitted only outside test output. */
 export function boundProven(page: Source, check: Fault | BoundCheck | null): boolean {
+    design();
+}
+
+/** [lld] Index a native branch by the identity of the shared decision. */
+export function enterDecision(frame: mut<Frame>, point: Point | null, test: ExpressionId): void {
+    design();
+}
+/** [lld] Read a proven, stable arm through the pattern binding. Otherwise use the selected general arm operation. */
+export function projectedArm(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    owner: ArmSource,
+    arm: TypeId,
+): ExpressionId | null {
     design();
 }

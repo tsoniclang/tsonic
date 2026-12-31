@@ -357,7 +357,7 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
     assert.match(body, /\.r#match/);
 });
 
-test("closed classes share the type namespace with keywords and reserved suffixes", () => {
+test("a shared class keeps both type arguments alongside keywords and reserved suffixes", () => {
     const { project, diagnostic } = emit(
         `
         class Cell<T> {
@@ -376,13 +376,20 @@ test("closed classes share the type namespace with keywords and reserved suffixe
     );
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub struct CellInt32 \{/);
-    assert.match(types, /pub struct CellBoolean \{/);
+    assert.equal(types.match(/pub struct Cell<T> \{/g)?.length, 1);
+    assert.match(types, /impl<T> Cell<T> \{/);
+    assert.match(types, /fn new\(x: T\) -> Cell<T>/);
+    assert.match(types, /Cell::new\(4i32\)/);
+    assert.match(types, /Cell::new\(true\)/);
+    assert.doesNotMatch(types, /Cell(?:Int32|Boolean)/);
     assert.match(types, /pub struct Cell2;/);
     assert.match(types, /pub struct Match;/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /\bCell2::new\(\)/);
     assert.match(body, /\bMatch::new\(\)/);
+    const folder = application(project);
+    const child = execute(folder, build(folder, false), []);
+    assert.equal(child.status, 0, child.stderr);
 });
 
 test("module basenames reserve authored suffixes, escape keywords and keep numeric filenames", () => {
@@ -838,4 +845,42 @@ fn main() {
     assert_eq!(library::pick(&row, false, false), 0);
 }`,
     );
+});
+
+test("a successful optional edge shares its payload after an early return", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = { left: uint32, right: uint32 };
+        function total(pair: Pair | null): uint32 {
+            if (pair === null) { return 0; }
+            return pair.left + pair.right;
+        }
+        export function run(): uint32 {
+            const pair: Pair = {left: 19, right: 23};
+            return total(pair) + total(null);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /let Some\((\w+)\) = pair else \{[\s\S]*?\1\.left \+ \1\.right/);
+    assert.doesNotMatch(code, /\.unwrap\(\)|unreachable!\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::run(),42); }");
+});
+
+test("a tested enum lends a single pattern binding in the selected arm", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = { left: uint32, right: uint32 };
+        function total(pair: Pair | string): uint32 {
+            if (is<Pair>(pair)) { return pair.left + pair.right; }
+            return 0;
+        }
+        export function run(): uint32 {
+            const pair: Pair = {left: 19, right: 23};
+            return total(pair) + total("other");
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /if let \w+::Pair\((\w+)\) = pair \{[\s\S]*?\1\.left \+ \1\.right/);
+    assert.doesNotMatch(code, /unreachable!\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::run(),42); }");
 });

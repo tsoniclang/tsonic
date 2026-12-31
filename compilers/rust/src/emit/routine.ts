@@ -116,7 +116,7 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
     if (is<Id<InstanceKey>>(id)) {
-        bindRoutine(frame, page, item, id);
+        bindRoutine(frame.tree, frame.requirements, page, item, id);
         item.leading = sourceNotes(frame, page, page.body.definition.site, false, true);
         item.trailing = sourceNotes(frame, page, page.body.definition.site, true, true);
     }

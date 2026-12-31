@@ -1,3 +1,5 @@
+import type { Run } from "../tree/run.js";
+import type { CheckedPayload } from "../tree/statement.js";
 import {
     type Assign,
     type Attempt,
@@ -426,4 +428,49 @@ export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
         endTail(out, row.executor);
     }
     out.text(")");
+}
+
+export function payloadPattern(out: mut<Writer>, tree: Tree, row: CheckedPayload, guard: boolean): void {
+    out.text(guard ? "let " : "if let ");
+    const tag = row.tag;
+    if (tag === null || tag.optional) {
+        out.text("Some(");
+    }
+    if (tag !== null) {
+        out.path(tag.path);
+        out.text("(");
+    }
+    out.text(binding(tree, row.name));
+    out.text(")");
+    if (tag !== null && tag.optional) {
+        out.text(")");
+    }
+    out.text(row.byReference ? " = &" : " = ");
+    scrutinee(out, tree, row.value);
+}
+
+export function presentPattern(out: mut<Writer>, tree: Tree, names: Run<Binding>): void {
+    out.text("if let ");
+    for (let side: uint32 = 0; side < 2; side += 1) {
+        if (side === 1) {
+            out.text(" = ");
+        }
+        if (names.count > 1) {
+            out.text("(");
+        }
+        for (let i: uint32 = 0; i < names.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            out.text(side === 0 ? "Some(" : "&");
+            out.text(binding(tree, tree.bindings.item(names, i)));
+            if (side === 0) {
+                out.text(")");
+            }
+        }
+        if (names.count > 1) {
+            out.text(")");
+        }
+    }
+    out.text(" ");
 }

@@ -1,3 +1,12 @@
+import { ExpressionRef, type Point } from "@core/bodies/structure";
+import { MoveValue, type Use } from "@program/targets/control/events";
+import { type ArmSource, armPath, selectArm } from "../values/arm.js";
+import { Forms } from "../types/typing.js";
+import { optionalPayload } from "@program/types/type-contents";
+import { nullable, absence } from "../../layout/union.js";
+import { readPassing, type TypeId } from "@types/rows/type-rows";
+import { CheckedPayload } from "../../tree/statement.js";
+import { Field, Load, VariantPath } from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -8,7 +17,7 @@ import type { Fault } from "@types/domains/operators";
 import { BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
 import type { Frame, ExpressionId } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Binding } from "../../tree/binding.js";
+import { Binding } from "../../tree/binding.js";
 import type { Run } from "../../tree/run.js";
 import type { Tree } from "../../tree/tree.js";
 import { Binary, type Expression, Matches, Method, Negated, Payload, Variable } from "../../tree/expression.js";
@@ -127,4 +136,116 @@ export function presentHomes(frame: mut<Frame>, page: Source, test: ExpressionId
 
 export function boundProven(page: Source, check: Fault | BoundCheck | null): boolean {
     return is<BoundCheck>(check) && (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test));
+}
+
+// A point is local to this routine. Statement and expression positions have
+// distinct domains, and two phases at the same occurrence are distinct.
+function occurrence(point: Point): uint32 {
+    const node = point.node;
+    return is<ExpressionRef>(node) ? node.position * 2 : node.position * 2 + 1;
+}
+
+export function enterDecision(frame: mut<Frame>, point: Point | null, test: ExpressionId): void {
+    if (point !== null) {
+        frame.decisions.insert(occurrence(point), point.phase, test.position);
+    }
+}
+
+function testPlace(tree: Tree, test: ExpressionId): ExpressionId | null {
+    const row = tree.expressionAt(test);
+    if (is<Negated>(row)) {
+        return testPlace(tree, row.value);
+    }
+    if (is<Matches>(row) && !is<boolean>(row.tags) && row.tags.count === 1) {
+        return row.value;
+    }
+    if (is<Method>(row) && (row.name === "is_some" || row.name === "is_none")) {
+        return row.value;
+    }
+    return null;
+}
+
+// The shared decision proves the arm. The Rust subject must still have the
+// same storage after conversions and temporaries have been introduced.
+function samePlace(tree: Tree, a: ExpressionId, b: ExpressionId): boolean {
+    const x = tree.expressionAt(a);
+    const y = tree.expressionAt(b);
+    if (is<Field>(x) && is<Field>(y)) {
+        return (
+            x.storage === "direct" && y.storage === "direct" && x.name === y.name && samePlace(tree, x.object, y.object)
+        );
+    }
+    if (is<Load>(x) && is<Load>(y) && x.safe && y.safe) {
+        return samePlace(tree, x.pointer, y.pointer);
+    }
+    if (!is<Variable>(x) || !is<Variable>(y) || !x.name.same(y.name) || x.write || x.take || y.write || y.take) {
+        return false;
+    }
+    const binding = tree.bindings.at(x.name);
+    return !binding.manual && binding.capture === null && !tree.mixed(x.name) && !tree.inlined(x.name);
+}
+
+function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, arm: TypeId): ExpressionId | null {
+    const proof = page.body.expression(use.expression).narrowing;
+    if (
+        proof === null ||
+        owner.write ||
+        use.mode.mutable() ||
+        is<MoveValue>(use.access) ||
+        absence(page.program, arm) ||
+        page.layout.boxes.has(arm)
+    ) {
+        return null;
+    }
+    const pos = frame.decisions.lookup(occurrence(proof.decision), proof.decision.phase);
+    if (pos === null || frame.closedPatterns.lookup(pos, 0) !== null) {
+        return null;
+    }
+    const test = new Id<Expression>(pos);
+    const value = testPlace(frame.tree, test);
+    if (value === null || !samePlace(frame.tree, value, owner.value)) {
+        return null;
+    }
+    const selected = frame.tree.checkedPayload(test);
+    if (selected !== null) {
+        if (selected.taken !== proof.taken) {
+            return null;
+        }
+        const read = frame.tree.read(selected.name);
+        return frame.tree.dereference(read);
+    }
+    const single = optionalPayload(page.program, owner.type);
+    if (single !== null && !single.same(arm)) {
+        return null;
+    }
+    const forms = new Forms(page.program, page.layout);
+    const tag =
+        single !== null
+            ? null
+            : new VariantPath(
+                  armPath(frame.tree, forms, owner.type, arm, owner.loan),
+                  nullable(page.program, owner.type),
+              );
+    const name = frame.tree.bindings.add(new Binding(null, "payload", false, null));
+    const address = !owner.loan || !page.layout.pointer(arm, readPassing);
+    frame.tree.markReference(name);
+    const pattern = new CheckedPayload(value, tag, name, address, proof.taken);
+    const key = frame.tree.payloads.add(pattern);
+    frame.tree.payloadIndex.insert(pos, 0, key.position);
+    const read = frame.tree.read(name);
+    return frame.tree.dereference(read);
+}
+
+export function projectedArm(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    owner: ArmSource,
+    arm: TypeId,
+): ExpressionId | null {
+    const selected = checked(frame, page, use, owner, arm);
+    if (selected !== null) {
+        return selected;
+    }
+    return selectArm(frame.tree, new Forms(page.program, page.layout), owner, arm);
 }

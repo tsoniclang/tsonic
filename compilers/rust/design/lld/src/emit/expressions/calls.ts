@@ -4,6 +4,7 @@
  * The call takes an unsaved direct local or direct field without a hold when its native base is independent of preceding deferred places. Preserve the base through checks, owner separations and retained borrows.
  * A hold before activation keeps a stable read of an owned union by reference, including its last use.
  * Pass the actual arguments of each call to a shared routine. A shared caller uses the original argument origins.
+ * A final stable place may pass directly. Restrict field disjointness to different direct fields reached from the same base.
  * Excludes: Choosing suppliers or repeating argument preparation.
  */
 

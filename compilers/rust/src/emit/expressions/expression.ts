@@ -1,3 +1,4 @@
+import { projectedArm } from "../statements/patterns.js";
 import { inputHome } from "../frame/bindings.js";
 import { bound } from "../values/text.js";
 import { Id } from "@base/identity/id";
@@ -95,7 +96,7 @@ import { bound as checkBound, selector } from "../operations/list.js";
 import { awaitValue } from "../suspension/resume.js";
 import { captureSlot } from "../types/environment.js";
 import { Forms } from "../types/typing.js";
-import { ArmSource, common, selectArm } from "../values/arm.js";
+import { ArmSource, common } from "../values/arm.js";
 import { zeroArray } from "../values/array.js";
 import { constant } from "../values/constant.js";
 import { arithmetic, checked, convert, logicalRight, relation, single } from "../values/number.js";
@@ -291,7 +292,7 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
     const loan = storedView(page, node.base);
     const owner = new ArmSource(type, value, loan, node.base.mode.mutable());
     if (is<ArmValue>(part)) {
-        return selectArm(frame.tree, forms, owner, part.type);
+        return projectedArm(frame, page, use, owner, part.type);
     }
     if (is<SharedField>(part)) {
         return common(frame.tree, forms, owner, part);

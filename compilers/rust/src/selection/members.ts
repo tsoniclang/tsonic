@@ -349,7 +349,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
         const form = formOf(selection, id);
         const short = spelling(instance, form);
         const stem =
-            plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
+            plain.repeated(scope, short) && !families.generic(id) && !is<ConstructorBody>(form)
+                ? selection.facts.names.instance(id)
+                : short;
         reserve(words, module, home, valueWord(stem, modules.styleNames));
     }
     for (let i: uint32 = 0; i < rowCount(selection.facts.demand); i += 1) {
@@ -377,7 +379,9 @@ export function itemNames(program: Program, output: Selected, modules: OutputMod
             body.binding(receiver).type.same(applied);
         const short = spelling(instance, form);
         const stem =
-            plain.repeated(scope, short) && !is<ConstructorBody>(form) ? selection.facts.names.instance(id) : short;
+            plain.repeated(scope, short) && !families.generic(id) && !is<ConstructorBody>(form)
+                ? selection.facts.names.instance(id)
+                : short;
         const name = words.claim(scope, valueWord(stem, modules.styleNames));
         names.add(id, new RoutineName(module, functionName(id), home, name, method));
     }

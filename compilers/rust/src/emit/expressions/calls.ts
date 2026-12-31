@@ -1,3 +1,4 @@
+import type { Tree } from "../../tree/tree.js";
 import { callTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -82,6 +83,32 @@ function directBase(frame: Frame, value: ExpressionId, changing: boolean): Id<Bi
     return slot.manual || slot.capture !== null || slot.redirected || slot.parts !== null ? null : row.name;
 }
 
+// Shared excludes mutation of a live selected loan. Rust can see
+// disjointness directly for sibling fields, including behind a reborrow.
+function fieldRoot(tree: Tree, id: ExpressionId): ExpressionId {
+    const row = tree.expressionAt(id);
+    if (is<Address>(row)) {
+        return fieldRoot(tree, row.place);
+    }
+    if (is<Load>(row) && row.safe) {
+        return fieldRoot(tree, row.pointer);
+    }
+    return id;
+}
+function disjoint(tree: Tree, a: ExpressionId, b: ExpressionId): boolean {
+    const x = tree.expressionAt(fieldRoot(tree, a));
+    const y = tree.expressionAt(fieldRoot(tree, b));
+    if (!is<Field>(x) || !is<Field>(y) || x.storage !== "direct" || y.storage !== "direct") {
+        return false;
+    }
+    const left = tree.expressionAt(fieldRoot(tree, x.object));
+    const right = tree.expressionAt(fieldRoot(tree, y.object));
+    if (is<Variable>(left) && is<Variable>(right) && left.name.same(right.name)) {
+        return x.name !== y.name;
+    }
+    return disjoint(tree, x.object, y.object);
+}
+
 // Earlier deferred operands take their references at handoff. In Rust the
 // first such reference can prevent reading the place for a later argument.
 export function directInput(
@@ -94,8 +121,7 @@ export function directInput(
     const stableAddress =
         is<MoveValue>(use.access) &&
         use.sourceUnchanged &&
-        use.mode.read() &&
-        is<Address>(frame.tree.expressionAt(value));
+        ((use.mode.read() && is<Address>(frame.tree.expressionAt(value))) || (use.last && !use.mode.mutable()));
     if ((!stableAddress && !is<CopyValue | Lend>(use.access)) || use.convert !== null || use.separated !== null) {
         return false;
     }
@@ -116,7 +142,10 @@ export function directInput(
         const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         if (is<Deferred>(prior.activation)) {
             const other = directBase(frame, values.at(i), prior.mode.mutable());
-            if (other === null || (!is<Global>(other) && base.same(other))) {
+            if (
+                other === null ||
+                (!is<Global>(other) && base.same(other) && !disjoint(frame.tree, value, values.at(i)))
+            ) {
                 return false;
             }
         }
@@ -547,7 +576,7 @@ function application(
             frame.recurse();
         }
         let invocationRow = new Invoke(page.layout.routines.at(destination), args, fails);
-        invocationRow.actuals = callTypes(frame, page, call.invoke, destination);
+        invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination);
         result = frame.expression(invocationRow);
     } else {
         const path = is<Id<ClosureKey>>(destination)

@@ -1,3 +1,4 @@
+import { fieldStorage } from "../types/generic.js";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
@@ -118,6 +119,7 @@ export function declareReceiver(frame: mut<Frame>, page: Source, receiver: Bindi
             throw new Error("Missing Rust constructor field type");
         }
         const slot = frame.part(receiver, i);
-        frame.statement(new Declare(new Parameter(slot, type)));
+        const storage = fieldStorage(frame.tree, forms, owner, i, type);
+        frame.statement(new Declare(new Parameter(slot, storage)));
     }
 }
