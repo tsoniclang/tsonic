@@ -396,6 +396,7 @@ export const portable = [
     "signatures/descriptions/callbacks.ts",
     "signatures/types/capabilities.ts",
     "signatures/inputs/categories.ts",
+    "signatures/inputs/class-contents.ts",
     "signatures/contracts/completed.ts",
     "signatures/types/computed.ts",
     "signatures/relations/conditions.ts",

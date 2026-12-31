@@ -1,5 +1,5 @@
 /** [lld]
- * Owns: the category of each library class, whether its head and fields agree, and its device representation when one
+ * Owns: the category of each library class, whether its head agrees with the declared facts, and its device representation when one
  *   is declared
  * Excludes: layout
  * Read the single recursive domain of each binder before comparing it with a required library or
@@ -19,7 +19,6 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
-import type { Annotations } from "./type-syntax.js";
 
 export class ClassRule implements ImplicitlyCopyable {
     readonly category: Category;
@@ -91,15 +90,6 @@ export function fieldElement(types: Types, field: TypeId): TypeId {
 }
 
 export function addressField(bindings: Bindings, types: Types, element: TypeId): boolean {
-    design();
-}
-
-export function checkContents(
-    bindings: Bindings,
-    types: mut<Types>,
-    annotations: Annotations,
-    reports: mut<Reports>,
-): boolean {
     design();
 }
 
