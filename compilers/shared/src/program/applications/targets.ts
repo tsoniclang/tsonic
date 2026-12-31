@@ -58,7 +58,9 @@ export class ResolvedTargets implements Targets {
     }
 
     copy(type: TypeId, converting: boolean): InstanceId | CopyTarget | null {
-        return this.demand.symbolic ? new CopyTarget(type, converting) : this.demand.followed.clones.at(type, converting);
+        return this.demand.symbolic
+            ? new CopyTarget(type, converting)
+            : this.demand.followed.clones.at(type, converting);
     }
 
     resize(list: TypeId): InstanceId | null {

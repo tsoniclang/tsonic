@@ -23,7 +23,14 @@ import { receiverNameRole } from "../../syntax/tokens/leaves.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { Entry, FunctionType, GroupedType, IntersectionType, TypeApplication, TypeParameter } from "../../syntax/nodes/type-syntax.js";
+import {
+    Entry,
+    FunctionType,
+    GroupedType,
+    IntersectionType,
+    TypeApplication,
+    TypeParameter,
+} from "../../syntax/nodes/type-syntax.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { beside, nameId, type DeclarationId } from "../declarations/declaration.js";
 import {
@@ -226,7 +233,7 @@ export class Inputs {
             return null;
         }
         const end = syntax.subtreeEnd(bound);
-        for (let next = bound.position; next < end; ) {
+        for (let next = bound.position; next < end;) {
             const atom = conjunct(syntax, next);
             const head = headOf(syntax, atom);
             if (head.position >= this.types.count()) {

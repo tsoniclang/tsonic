@@ -335,7 +335,10 @@ export function matchesConversion(program: Program, code: Verified, id: Operatio
     }
     // The only scalar view is an explicit transfer between a refinement
     // and its exact base. In particular two siblings cannot convert.
-    const view = !op.from.same(op.to) && row.access.owned() && code.body.row(id).origin.role.same(roleTransfer) &&
+    const view =
+        !op.from.same(op.to) &&
+        row.access.owned() &&
+        code.body.row(id).origin.role.same(roleTransfer) &&
         (program.types.representation(op.from).same(op.to) || program.types.representation(op.to).same(op.from));
     if (view || contractConversion(program.types, op.to, op.from)) {
         return arms.count === 1 && code.at(arms, 0).same(op.from) && !row.absent && sameTypeId(row.payload, op.from);

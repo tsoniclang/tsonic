@@ -27,7 +27,16 @@ import {
     copyable,
     implicitlyCopyable,
 } from "../../names/declarations/standard.js";
-import { conditionTerms, Capability, BaseSet, Either, Equal, Together, type TypeId, type TypeRow } from "../rows/type-rows.js";
+import {
+    conditionTerms,
+    Capability,
+    BaseSet,
+    Either,
+    Equal,
+    Together,
+    type TypeId,
+    type TypeRow,
+} from "../rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
 

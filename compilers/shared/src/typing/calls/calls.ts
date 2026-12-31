@@ -575,7 +575,9 @@ export class Invocation implements ImplicitlyCopyable {
             if (target !== null && is<TypeAlias>(syntax.production(value.site))) {
                 const owner = context.bindings.ownerOf(value.site);
                 if (owner === null || !context.headers.types().kind(target).same(kindRefined)) {
-                    reports.report(Finding.expected(issueBODY05, syntax.span(name), syntax.span(value.site), "Callable"));
+                    reports.report(
+                        Finding.expected(issueBODY05, syntax.span(name), syntax.span(value.site), "Callable"),
+                    );
                     return null;
                 }
                 if (!this.runtimeArity(syntax, callee, 1, reports)) {
@@ -588,7 +590,10 @@ export class Invocation implements ImplicitlyCopyable {
                     return null;
                 }
                 const application = new Application(owner, null).bind(context.headers, actuals, site, reports);
-                if (application === null || !application.scope().checks(context.headers, owner, null, context.declaration, site, reports)) {
+                if (
+                    application === null ||
+                    !application.scope().checks(context.headers, owner, null, context.declaration, site, reports)
+                ) {
                     return null;
                 }
                 const result = application.project(context.headers, target, site, reports);

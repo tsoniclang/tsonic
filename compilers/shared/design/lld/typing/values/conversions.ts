@@ -38,7 +38,12 @@ export class ScalarCall implements ImplicitlyCopyable {
         design();
     }
 
-    select(context: mut<Context>, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    select(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        operand: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         design();
     }
 }

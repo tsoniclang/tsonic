@@ -792,7 +792,13 @@ export class Order {
         return this.initializer(bindings, tasks, next.id, entering, reports);
     }
 
-    private explain(bindings: Bindings, headers: Headers, request: Request, start: uint32, reports: mut<Reports>): void {
+    private explain(
+        bindings: Bindings,
+        headers: Headers,
+        request: Request,
+        start: uint32,
+        reports: mut<Reports>,
+    ): void {
         let current = request.path;
         if (current === null || start === reports.findingCount()) {
             return;
@@ -822,8 +828,11 @@ export class Order {
                 }
                 continue;
             }
-            if (is<StaticValue>(tasks.types().at(request.term).shape) ||
-                tasks.types().open(request.term) || (!request.requireTrue && request.environment.actuals.open)) {
+            if (
+                is<StaticValue>(tasks.types().at(request.term).shape) ||
+                tasks.types().open(request.term) ||
+                (!request.requireTrue && request.environment.actuals.open)
+            ) {
                 continue;
             }
             const step = Question.required(bindings, request);

@@ -373,7 +373,12 @@ export function associated(context: mut<Context>, node: NodeId, term: TypeId, re
     return known;
 }
 
-export function checkLiteral(context: mut<Context>, node: NodeId, expected: TypeId | null, reports: mut<Reports>): TypeId | null {
+export function checkLiteral(
+    context: mut<Context>,
+    node: NodeId,
+    expected: TypeId | null,
+    reports: mut<Reports>,
+): TypeId | null {
     const syntax = context.bindings.syntax();
     if (!isStaticLiteral(syntax, node)) {
         return null;

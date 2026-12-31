@@ -400,7 +400,11 @@ export class Images {
                 this.items.append(mapped(this.cache, scope, types.argument(call.actuals, i)));
             }
             const actuals = types.list(this.items);
-            const closed = types.refined(shape.base, new SelectedCall(call.target, receiver, actuals, call.selection), inputs);
+            const closed = types.refined(
+                shape.base,
+                new SelectedCall(call.target, receiver, actuals, call.selection),
+                inputs,
+            );
             const origin = types.calculations.origin(type);
             if (origin !== null) {
                 types.calculations.locate(closed, origin);

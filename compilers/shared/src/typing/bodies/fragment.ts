@@ -16,7 +16,14 @@ import type { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localConst } from "../../syntax/tokens/operation-roles.js";
 import { Local } from "../../syntax/nodes/statement.js";
-import { ownedPassing, type TypeId, type TypeRow, StaticCalculation, StaticValue, SelectedCall } from "../../types/rows/type-rows.js";
+import {
+    ownedPassing,
+    type TypeId,
+    type TypeRow,
+    StaticCalculation,
+    StaticValue,
+    SelectedCall,
+} from "../../types/rows/type-rows.js";
 import { declare } from "../statements/assignment.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
@@ -34,7 +41,12 @@ import { Declaration, Return, type TypedStatement, type StatementId } from "../r
 import { Grant } from "../places/transfers.js";
 
 // Check a predicate in the declaration's ordinary call context.
-export function predicateTerm(context: mut<Context>, node: NodeId, expected: TypeId, reports: mut<Reports>): TypeId | null {
+export function predicateTerm(
+    context: mut<Context>,
+    node: NodeId,
+    expected: TypeId,
+    reports: mut<Reports>,
+): TypeId | null {
     const before = reports.findingCount();
     let rows = new TypedRows();
     const result = checkExpression(context, rows, new Request(node, expected, false), reports);
@@ -43,15 +55,24 @@ export function predicateTerm(context: mut<Context>, node: NodeId, expected: Typ
     }
     const syntax = context.bindings.syntax();
     const call = rows.expressions.at(result).meaning;
-    if (!is<DirectCall>(call) || call.quotes !== null ||
-        !context.headers.types().resultType(call.target.header.signature).same(expected)) {
+    if (
+        !is<DirectCall>(call) ||
+        call.quotes !== null ||
+        !context.headers.types().resultType(call.target.header.signature).same(expected)
+    ) {
         reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
         return null;
     }
     const signature = call.target.header.signature;
     for (let i: uint32 = 0; i < call.count; i += 1) {
         if (!context.headers.types().input(signature, i).access.read()) {
-            reports.report(Finding.plain(issueKIND01, syntax.span(node), syntax.span(context.bindings.nameNode(call.target.declaration))));
+            reports.report(
+                Finding.plain(
+                    issueKIND01,
+                    syntax.span(node),
+                    syntax.span(context.bindings.nameNode(call.target.declaration)),
+                ),
+            );
             return null;
         }
     }
@@ -341,7 +362,11 @@ function checkedCall(
             subjects.append(value);
             const query = context.headers.editTypes().environment(family.first, subjects, null);
             const completed = new Specialization(null, query, null).signature(
-                context.bindings, context.headers, signature, syntax.span(site), reports,
+                context.bindings,
+                context.headers,
+                signature,
+                syntax.span(site),
+                reports,
             );
             if (completed === null) {
                 return null;

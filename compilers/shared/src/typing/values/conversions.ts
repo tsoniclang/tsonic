@@ -18,7 +18,13 @@ import { convertingTo, type NumericConversion } from "../../types/domains/operat
 import { type TypeId, type TypeRow, Refinement, StaticCalculation } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { ScalarView, Conversion, type ExpressionId, OpenCalculation, type TypedExpression } from "../rows/expressions.js";
+import {
+    ScalarView,
+    Conversion,
+    type ExpressionId,
+    OpenCalculation,
+    type TypedExpression,
+} from "../rows/expressions.js";
 import { term } from "../places/findings.js";
 import { writtenNumber } from "./literals.js";
 
@@ -67,7 +73,12 @@ export class ScalarCall implements ImplicitlyCopyable {
         this.target = target;
     }
 
-    select(context: mut<Context>, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    select(
+        context: mut<Context>,
+        rows: mut<TypedRows>,
+        operand: ExpressionId,
+        reports: mut<Reports>,
+    ): ExpressionId | null {
         const types = context.headers.types();
         const value = rows.expressions.at(operand);
         const origin = types.at(value.type).shape;
@@ -76,7 +87,15 @@ export class ScalarCall implements ImplicitlyCopyable {
             const projected = context.headers.editTypes().baseOf(value.type);
             if (scalarChoices(context.headers.types(), context.declared(projected)) === null) {
                 const syntax = context.bindings.syntax();
-                reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee), "Scalar", term(context, value.type)));
+                reports.report(
+                    Finding.difference(
+                        issueCALL03,
+                        syntax.span(value.node),
+                        syntax.span(this.callee),
+                        "Scalar",
+                        term(context, value.type),
+                    ),
+                );
                 return null;
             }
             return rows.expression(this.site, projected, new ScalarView(operand, null));
@@ -88,14 +107,24 @@ export class ScalarCall implements ImplicitlyCopyable {
         if (is<Refinement>(result)) {
             if (!value.type.same(result.base)) {
                 const syntax = context.bindings.syntax();
-                reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee),
-                    term(context, result.base), term(context, value.type)));
+                reports.report(
+                    Finding.difference(
+                        issueCALL03,
+                        syntax.span(value.node),
+                        syntax.span(this.callee),
+                        term(context, result.base),
+                        term(context, value.type),
+                    ),
+                );
                 return null;
             }
             const valueAtUse = rows.known.constant(rows.expressions, operand);
-            const known = valueAtUse !== null
-                ? context.headers.editTypes().constant(valueAtUse)
-                : rows.known.settled(operand) ? checkedTerm(context, rows, operand) : null;
+            const known =
+                valueAtUse !== null
+                    ? context.headers.editTypes().constant(valueAtUse)
+                    : rows.known.settled(operand)
+                      ? checkedTerm(context, rows, operand)
+                      : null;
             let required: TypeId | null = null;
             if (known !== null) {
                 let inputs = new IdList<TypeRow>();

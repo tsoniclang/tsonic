@@ -230,9 +230,10 @@ class Expressions {
             }
         }
         const copied = is<Transfer>(op) && !op.moving ? op.operand : null;
-        const input = is<ScalarView>(op) && op.required === null && frame.targets.kind(row.type).same(kindRefined)
-            ? op.operand
-            : copied;
+        const input =
+            is<ScalarView>(op) && op.required === null && frame.targets.kind(row.type).same(kindRefined)
+                ? op.operand
+                : copied;
         if (input !== null) {
             const target = frame.targets.copy(row.type, is<ScalarView>(op));
             if (target !== null) {

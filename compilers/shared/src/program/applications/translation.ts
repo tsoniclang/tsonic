@@ -5,7 +5,14 @@ import { expressionBody, predicateTerm } from "../../typing/bodies/fragment.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { issueKIND01 } from "../../diagnostics/codes.js";
-import { DirectCall, Read, ScalarView, SuccessfulGuard, ErrorValue, type TypedExpression } from "../../typing/rows/expressions.js";
+import {
+    DirectCall,
+    Read,
+    ScalarView,
+    SuccessfulGuard,
+    ErrorValue,
+    type TypedExpression,
+} from "../../typing/rows/expressions.js";
 import { TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { fit } from "../../types/formation/static.js";
 import type { BodyStamps } from "../../core/bodies/structure.js";
@@ -13,7 +20,16 @@ import { chargeBodies } from "../../diagnostics/dimensions.js";
 import { cloneBody, type Components } from "../../lowering/places/clones.js";
 import { kindError, kindString, kindBoolean, kindNominal, kindUnion } from "../../types/domains/domains.js";
 import type { SubstitutionMark } from "../../types/relations/requirements.js";
-import { type TypeId, type TypeRow, SelectedCall, StaticCalculation, Refinement, StaticValue, ownedPassing, readPassing } from "../../types/rows/type-rows.js";
+import {
+    type TypeId,
+    type TypeRow,
+    SelectedCall,
+    StaticCalculation,
+    Refinement,
+    StaticValue,
+    ownedPassing,
+    readPassing,
+} from "../../types/rows/type-rows.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { Constant } from "../../core/storage/constant.js";
@@ -419,7 +435,12 @@ export function ask(
     }
     const body = is<ModuleConstant>(data)
         ? initializer(context, node, data, reports)
-        : question(context, node, step.request !== null && step.request.requireTrue ? step.request.term : null, reports);
+        : question(
+              context,
+              node,
+              step.request !== null && step.request.requireTrue ? step.request.term : null,
+              reports,
+          );
     if (step.needed && is<TypeApplication>(data) && !is<Unresolved>(body)) {
         traces.keep(headers, reports);
     } else {
@@ -530,7 +551,11 @@ function conversionBody(
     }
     const environment = headers.editTypes().environment(predicate.target, parameters, predicate.self);
     const applied = new Specialization(null, environment, null).signature(
-        bindings, headers, header, bindings.syntax().span(node), reports,
+        bindings,
+        headers,
+        header,
+        bindings.syntax().span(node),
+        reports,
     );
     if (applied === null) {
         return null;
@@ -579,7 +604,13 @@ function conversionBody(
     const no = expressionBody(rows, node, throwValue);
     const branch = rows.statement(node, new Branch(test, yes, no));
     const root = expressionBody(rows, node, branch);
-    return new TypedBody(move(rows), root, new BodyResult(owner, ownedPassing, false), null, new BodyEnd(false, null, null));
+    return new TypedBody(
+        move(rows),
+        root,
+        new BodyResult(owner, ownedPassing, false),
+        null,
+        new BodyEnd(false, null, null),
+    );
 }
 
 export function components(

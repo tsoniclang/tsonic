@@ -291,13 +291,27 @@ export class Apply implements ImplicitlyCopyable {
             return faulty(context, rows, node);
         }
         const chosen = target.target;
-        if (!context.tried && !context.asked && context.headers.types().calculations.deferred(chosen.declaration, 0) !== null) {
+        if (
+            !context.tried &&
+            !context.asked &&
+            context.headers.types().calculations.deferred(chosen.declaration, 0) !== null
+        ) {
             let parameters = new IdList<TypeRow>();
             for (let i: uint32 = 0; i < chosen.actuals.count; i += 1) {
                 parameters.append(context.headers.types().argument(chosen.actuals, i));
             }
-            const bound = new Application(chosen.declaration, chosen.owner).bind(context.headers, parameters, site, reports);
-            if (bound === null || !bound.scope().checks(context.headers, chosen.declaration, chosen.owner, context.declaration, site, reports)) {
+            const bound = new Application(chosen.declaration, chosen.owner).bind(
+                context.headers,
+                parameters,
+                site,
+                reports,
+            );
+            if (
+                bound === null ||
+                !bound
+                    .scope()
+                    .checks(context.headers, chosen.declaration, chosen.owner, context.declaration, site, reports)
+            ) {
                 return faulty(context, rows, node);
             }
         }

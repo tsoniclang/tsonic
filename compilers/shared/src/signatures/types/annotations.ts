@@ -692,7 +692,7 @@ export class SignatureFormation {
             for (let i: uint32 = 0; i < boundCount(syntax, binder); i += 1) {
                 const bound = boundAt(syntax, binder, i);
                 const end = syntax.subtreeEnd(bound);
-                for (let pos = bound.position; pos < end; ) {
+                for (let pos = bound.position; pos < end;) {
                     const atom = conjunct(syntax, pos);
                     pos = syntax.subtreeEnd(atom);
                     const role = bindings.coreType(headOf(syntax, atom));
@@ -730,7 +730,7 @@ export class SignatureFormation {
                 for (let i: uint32 = 0; i < count; i += 1) {
                     const root = boundAt(syntax, binder, i);
                     const end = syntax.subtreeEnd(root);
-                    for (let nextAtom = root.position; nextAtom < end; ) {
+                    for (let nextAtom = root.position; nextAtom < end;) {
                         const site = conjunct(syntax, nextAtom);
                         nextAtom = syntax.subtreeEnd(site);
                         const role = bindings.coreType(headOf(syntax, site));

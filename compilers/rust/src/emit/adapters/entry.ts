@@ -107,7 +107,8 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     }
     const origins = forms.program.types.binding(signature.origins);
     const optional = optionalLoan(tree, result);
-    const nested = origins.count() !== 0 && !loan && !optional && scalarType(forms.program.types.storageKind(id)) === null;
+    const nested =
+        origins.count() !== 0 && !loan && !optional && scalarType(forms.program.types.storageKind(id)) === null;
     const mode = loan ? "loan" : optional ? "optional" : nested ? "bound" : "value";
     let output = loan ? tied(result) : optional ? new Type("optional-bound", result.inner, null, null) : result;
     if (output === null) {

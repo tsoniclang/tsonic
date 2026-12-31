@@ -4,7 +4,16 @@ import type { Span } from "../../source/span.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import type { Subject } from "../../types/formation/bounds.js";
-import { noArguments, StaticCalculation, SelectedCall, type TypeId, type TypeRange, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import {
+    noArguments,
+    StaticCalculation,
+    SelectedCall,
+    type TypeId,
+    type TypeRange,
+    type TypeList,
+    type TypeRow,
+    Variable,
+} from "../../types/rows/type-rows.js";
 import { is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -120,7 +129,9 @@ export class Actuals implements ImplicitlyCopyable {
                 return null;
             }
             const inputs = headers.editTypes().list(values);
-            path = headers.editTypes().calculations.through(new CheckApplication(step.owner, type, inputs, step.site, path));
+            path = headers
+                .editTypes()
+                .calculations.through(new CheckApplication(step.owner, type, inputs, step.site, path));
         }
         return path;
     }
@@ -150,7 +161,9 @@ export class Actuals implements ImplicitlyCopyable {
                 return false;
             }
             if (!headers.types().open(term)) {
-                headers.editTypes().calculations.request(new Request(term, use.environment, use.node, site, true, path));
+                headers
+                    .editTypes()
+                    .calculations.request(new Request(term, use.environment, use.node, site, true, path));
             } else if (!owner.same(consumer)) {
                 let inputs = new IdList<TypeRow>();
                 for (let slot: uint32 = 0; ; slot += 1) {

@@ -296,7 +296,14 @@ export class Demand {
         return root;
     }
 
-    copy(this: mut<Demand>, headers: Headers, type: TypeId, converting: boolean, node: NodeId, reports: mut<Reports>): boolean {
+    copy(
+        this: mut<Demand>,
+        headers: Headers,
+        type: TypeId,
+        converting: boolean,
+        node: NodeId,
+        reports: mut<Reports>,
+    ): boolean {
         if (this.symbolic || this.followed.clones.has(type, converting)) {
             return true;
         }
@@ -626,7 +633,10 @@ export class Demand {
                 }
             }
             const site = this.span(row.node);
-            const converting = is<ScalarView>(meaning) && meaning.required === null && headers.types().kind(row.type).same(kindRefined);
+            const converting =
+                is<ScalarView>(meaning) &&
+                meaning.required === null &&
+                headers.types().kind(row.type).same(kindRefined);
             const copy = converting ? row.type : requestedCopy(headers, row);
             if (copy !== null && !this.copy(headers, copy, converting, row.node, reports)) {
                 return false;

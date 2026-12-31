@@ -319,7 +319,8 @@ export function admitsMethod(
     for (let index: uint32 = 0; ; index += 1) {
         const expected = headers.types().calculations.deferred(pair.required, index);
         const actual = headers.types().calculations.deferred(pair.candidate, index);
-        const a = expected !== null && expected.requireTrue ? left.projectCheck(headers, expected.term, at, reports) : null;
+        const a =
+            expected !== null && expected.requireTrue ? left.projectCheck(headers, expected.term, at, reports) : null;
         const b = actual !== null && actual.requireTrue ? right.projectCheck(headers, actual.term, at, reports) : null;
         if (a === null && b === null) {
             break;
@@ -596,7 +597,10 @@ export function checkApplications(
         if (application.use() && headers.types().calculations.deferred(owner, 0) !== null) {
             const consumer = bindings.ownerOf(application.target);
             const selected = new Actuals(null, scope);
-            if (consumer !== null && !selected.checks(headers, owner, null, consumer, syntax.span(application.target), reports)) {
+            if (
+                consumer !== null &&
+                !selected.checks(headers, owner, null, consumer, syntax.span(application.target), reports)
+            ) {
                 return false;
             }
         }

@@ -131,7 +131,14 @@ export class Request implements ImplicitlyCopyable {
     readonly requireTrue: boolean;
     readonly path: uint32 | null;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean, path: uint32 | null) {
+    constructor(
+        term: TypeId,
+        environment: Environment,
+        node: NodeId,
+        site: Span,
+        requireTrue: boolean,
+        path: uint32 | null,
+    ) {
         this.path = path;
         this.requireTrue = requireTrue;
         this.term = term;

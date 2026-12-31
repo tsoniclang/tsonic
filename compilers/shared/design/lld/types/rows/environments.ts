@@ -100,7 +100,14 @@ export class Request implements ImplicitlyCopyable {
 
     readonly path: uint32 | null;
 
-    constructor(term: TypeId, environment: Environment, node: NodeId, site: Span, requireTrue: boolean, path: uint32 | null) {
+    constructor(
+        term: TypeId,
+        environment: Environment,
+        node: NodeId,
+        site: Span,
+        requireTrue: boolean,
+        path: uint32 | null,
+    ) {
         design();
     }
 }

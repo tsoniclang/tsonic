@@ -313,8 +313,12 @@ function missing(
         }
         if (use.requireTrue) {
             if (!headers.types().satisfied(term)) {
-                const path = context.scope().checkPath(headers, use, key.declaration(), key.owner, application.site, reports);
-                return path === null ? null : new Request(term, use.environment, use.node, application.site, true, path);
+                const path = context
+                    .scope()
+                    .checkPath(headers, use, key.declaration(), key.owner, application.site, reports);
+                return path === null
+                    ? null
+                    : new Request(term, use.environment, use.node, application.site, true, path);
             }
             continue;
         }

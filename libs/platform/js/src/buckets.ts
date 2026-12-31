@@ -43,7 +43,9 @@ attr(
     },
 );
 export declare class KeyIndex<
-    K extends base<string | boolean | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128>,
+    K extends base<
+        string | boolean | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128
+    >,
 >
     implements Unsafe<Send>, Unsafe<Sync>
 {

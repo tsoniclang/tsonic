@@ -64,7 +64,10 @@ function mixedKind(bindings: Bindings, root: NodeId): NodeId | null {
         } else {
             if (mixed) {
                 const role = bindings.coreType(headOf(syntax, site));
-                if (role !== null && (role.isWhere() || role.isCondition() || role.isConstructorBound() || role.isComptimeOperation())) {
+                if (
+                    role !== null &&
+                    (role.isWhere() || role.isCondition() || role.isConstructorBound() || role.isComptimeOperation())
+                ) {
                     return site;
                 }
             }
@@ -360,7 +363,7 @@ export class Kinds {
         for (let i: uint32 = 0; i < count; i += 1) {
             const root = boundAt(syntax, binder, i);
             const end = syntax.subtreeEnd(root);
-            for (let next = root.position; next < end; ) {
+            for (let next = root.position; next < end;) {
                 const atom = conjunct(syntax, next);
                 next = syntax.subtreeEnd(atom);
                 const role = inputs.bindings.coreType(headOf(syntax, atom));

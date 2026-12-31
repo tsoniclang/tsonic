@@ -873,9 +873,11 @@ export class Resolver {
             if (is<TypeBinder>(type) && this.names.rows.inputs.staticBound(syntax, type.declaration.site) !== null) {
                 continue;
             }
-            if (!is<StaticAtom | NegativeArgument | TextLiteral>(form) &&
+            if (
+                !is<StaticAtom | NegativeArgument | TextLiteral>(form) &&
                 !this.names.rows.inputs.computed(argument) &&
-                this.names.rows.inputs.source(syntax, argument) === null) {
+                this.names.rows.inputs.source(syntax, argument) === null
+            ) {
                 this.names.description(argument);
             }
         }
