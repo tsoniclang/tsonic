@@ -24,6 +24,7 @@ export class Group {
         design();
     }
 
+    /** [lld] Use the ordinary named type projection for Object parameters. Generate distinct input forms only for real choices of arity or representation. */
     read(this: mut<Group>, scope: Scope, owner: string, method: uint32, project: boolean): void {
         design();
     }

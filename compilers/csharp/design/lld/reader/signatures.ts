@@ -16,7 +16,6 @@ export function optional(source: Assembly, method: uint32, count: uint32): uint3
 
 export class Parameters {
     lists: boolean;
-    objectInput: boolean;
     vectorInput: boolean;
     readonly omitted: uint32;
     readonly spread: uint32 | null;

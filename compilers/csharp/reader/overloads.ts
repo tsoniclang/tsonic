@@ -15,21 +15,6 @@ import {
     genericParameters,
 } from "./signatures";
 
-function objectInput(sig: Signature, omitted: uint32): boolean {
-    let found = false;
-    for (let i: uint32 = 0; i < sig.inputs.len() - omitted; i += 1) {
-        const part: borrow<Type> = sig.inputs[i];
-        if (part.name !== "System.Object" || part.reference) {
-            continue;
-        }
-        if (found) {
-            return false;
-        }
-        found = true;
-    }
-    return found;
-}
-
 export class Group {
     items: Item[];
     bindings: SourceBinding[];
@@ -135,11 +120,6 @@ export class Group {
                 const ordinary = methodItem(scope, owner, method, sig, new Parameters(n, null));
                 const offer = ordinary.vectors && !params;
                 this.add(move(ordinary));
-                if (objectInput(sig, n)) {
-                    let handles = new Parameters(n, null);
-                    handles.objectInput = true;
-                    this.add(methodItem(scope, owner, method, sig, move(handles)));
-                }
                 if (offer) {
                     let lists = new Parameters(n, null);
                     lists.lists = true;

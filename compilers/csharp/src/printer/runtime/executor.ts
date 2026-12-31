@@ -71,3 +71,7 @@ export function withCaller(needed: boolean, args: string): string {
     }
     return args.isEmpty() ? "__executor" : "__executor, " + args;
 }
+
+export function workerCaller(needed: boolean): string {
+    return needed ? "null!, " : "";
+}

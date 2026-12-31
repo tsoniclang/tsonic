@@ -1,3 +1,4 @@
+import { workerCaller } from "./runtime/executor.js";
 import { printRawCall } from "./machine/pointer.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
@@ -231,7 +232,7 @@ function importField(symbols: Symbols, row: Adapter, field: Transport, from: str
 function capability(
     input: Transport,
     i: uint32,
-    caller: string,
+    needed: boolean,
     inputs: mut<string[]>,
     before: mut<string[]>,
 ): boolean {
@@ -241,6 +242,7 @@ function capability(
         return false;
     }
     if (form === "Fresh") {
+        const caller = needed ? "__executor, " : "";
         before.push(`var read${i} = a${i};`);
         before.push(
             `global::System.Action<${input.native}>? body${i} = token => D${callback}(${caller}read${i}, global::Tsonic.Runtime.Foreign.Create(token));`,
@@ -255,7 +257,10 @@ function capability(
     const worker = `global::Tsonic.Runtime.Dedicated<${unit}, global::Tsonic.Runtime.PlainItems<${unit}>>`;
     before.push(`global::System.Func<global::System.Action>? start${i} = () => {`);
     before.push(`    var job = a${i}.Take();`);
-    before.push(`    return ${worker}.StartScoped(() => { D${callback}(job); return default; }, () => job.End());`);
+    const caller = workerCaller(needed);
+    before.push(
+        `    return ${worker}.StartScoped(() => { D${callback}(${caller}job); return default; }, () => job.End());`,
+    );
     before.push("};");
     inputs.push(`new global::Tsonic.Native.BoundedJob(ref start${i})`);
     return true;
@@ -273,7 +278,7 @@ function prepare(symbols: Symbols, row: Adapter, inputs: mut<string[]>, before: 
         const callback = input.callback;
         const needed = callback !== null && symbols.executor.callback(callback);
         const caller = needed ? "__executor, " : "";
-        if (capability(input, i, caller, inputs, before)) {
+        if (capability(input, i, needed, inputs, before)) {
             continue;
         }
         if (input.conversion === "Fields") {
