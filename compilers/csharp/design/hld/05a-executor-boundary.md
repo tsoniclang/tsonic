@@ -86,10 +86,23 @@ Keep the returned owner unchanged. Failure in a later input and submission
 rejection retire it once on their respective routes. On acceptance the
 receiver owns completion. A worker gets its own executor only through
 launch. A callback with no such work can run without one.
-If other suppliers widen the dispatch signature to take an executor,
-pass null in the unused position for both ordinary and bounded jobs.
-Launch has enclosed any job that reads an executor. The immediate
-scope body still runs on the caller and takes its selected inputs.
+The immediate scope body runs on the caller and takes its selected inputs.
+Plain jobs pass no executor. If other suppliers widen a job signature,
+emit an overload without the hidden parameter using only the arms
+that need no executor. Use the same dispatch keys and receiver policy.
+An argumentless CLR delegate needs no executor for argument conversion.
+Shared selection rejects a demanded job with no worker entry or an
+unresolved supplier. Never substitute a null executor.
+
+For a bounded receiver submission, use the selected
+`Invocation.scopedWorker` at that call site. Pass its static method as
+the last managed adapter input when present. Keep it out of the CLR
+provider signature. A single adapter can receive both kinds of job.
+On the dedicated worker, move the binding into that method for an
+independent executor. The method owns cleanup even on failure. Without
+that method, dispatch the job directly and end the binding after it
+returns or fails. Rejection before entry ends the original binding.
+No worker captures the submitting executor.
 
 ## 3. Slots
 
@@ -121,6 +134,10 @@ Preserve the one claim across wrapper creation and dispatch. At a
 bounded join the borrowed locations remain live until all workers
 finish on every path. Check two failed workers and a failed scope body.
 Observe all joins and the first failed worker in registration order.
+Check scoped jobs together with a plain job of the same type. Read an
+executor slot directly, through a helper, and in a nested scoped job.
+Each worker must see its own initial value. Check that the submitting
+executor still sees its original value after every join.
 
 ## Bounded native inputs
 

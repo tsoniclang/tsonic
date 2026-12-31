@@ -319,20 +319,24 @@ function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tre
         shared = append(parts, shared, frameMethod(symbols, root));
     }
     let groups: string[][] = [];
-    callbacks(groups, tree);
+    let workers = new Set<uint32>();
+    callbacks(groups, tree, workers);
     for (const group of groups) {
         shared = append(parts, shared, group);
     }
     for (const row of tree.dispatches) {
         lines = [];
-        dispatch(symbols, lines, row, tree);
+        dispatch(symbols, lines, row, tree, false);
+        if (!row.executor.isEmpty() && workers.contains(row.id) && (row.slot === null || row.slot === 0)) {
+            dispatch(symbols, lines, row, tree, true);
+        }
         shared = append(parts, shared, lines);
     }
 }
 
-function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: Tree): void {
+function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: Tree, plain: boolean): void {
     let parameters: string[] = [];
-    if (!row.executor.isEmpty()) {
+    if (!plain && !row.executor.isEmpty()) {
         parameters.push(row.executor + " __executor");
     }
     parameters.push("global::Tsonic.Runtime.Binding target");
@@ -351,16 +355,20 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     lines.push("    {");
     if (row.managed) {
         const tail = native.len() === 0 ? "" : ", " + native.join(", ");
-        const invoke = `InvokeDelegate${row.id}(${withCaller(!row.executor.isEmpty(), "target" + tail)});`;
+        const caller = !row.executor.isEmpty() && native.len() !== 0;
+        const invoke = `InvokeDelegate${row.id}(${withCaller(caller, "target" + tail)});`;
         const action = output === "void" ? invoke + " return;" : "return " + invoke;
         lines.push(`        if (target.Key == global::Tsonic.Runtime.Binding.DelegateTag) { ${action} }`);
     }
-    const single = row.targets.len() + row.adapters.len() === 1;
+    const single = !plain && row.targets.len() + row.adapters.len() === 1;
     if (!single) {
         lines.push("        switch (target.Key)");
         lines.push("        {");
     }
     for (const id of row.adapters) {
+        if (plain && symbols.executor.adapters.contains(id)) {
+            continue;
+        }
         const passed = withCaller(symbols.executor.adapters.contains(id), native.join(", "));
         const call = `N${id}(${passed});`;
         const action = output === "void" ? call + " return;" : "return " + call;
@@ -372,6 +380,9 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     }
     for (let i: uint32 = 0; i < row.targets.len(); i += 1) {
         const method = row.targets[i];
+        if (plain && symbols.executor.methods.contains(method)) {
+            continue;
+        }
         let armIndex = method;
         let prefix = row.environments.contains(method) ? "target" : "";
         if (slot !== null) {
