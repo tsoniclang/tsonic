@@ -21,7 +21,7 @@ export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
     design();
 }
 
-/** [lld] Schedule one typed receiver in its recursive release group, or call a nonrecursive end directly. */
+/** [lld] Schedule one typed receiver in its recursive release group, or call a nonrecursive end directly. An inline UnsafeCell in the group contributes only its Value place. Schedule its element in the same walk so the push clears that field before running the child. No wrapper action or nested driver is needed. */
 export function stepRelease(
     steps: EndStack,
     type: TypeId,

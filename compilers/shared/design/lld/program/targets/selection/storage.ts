@@ -195,7 +195,10 @@ export class StorageUses {
  * require the containing binding's address on that account.
  *
  * Seed lasting projections from returned, captured, suspended and escaping
- * views and uses requiring a stable element address. Follow the selected
+ * views and uses requiring a stable element address. Include slice input
+ * slots at entry to a body with a suspension frame or a lazy producer.
+ * Leave suspended, escapes and ordinary synchronous reads unchanged.
+ * Follow the selected
  * loan edges back once through fields and calls. Mark all lists, fixed
  * arrays and slices on those paths. A slice must preserve the backing it
  * supplies even when only a subview survives. Retain backing on uncertainty.
