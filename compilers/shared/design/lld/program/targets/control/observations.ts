@@ -318,9 +318,10 @@ export class Observations {
      * Apply the ordinary use decision. If a later strict operand has a
      * saved observation, also preserve earlier effects and failures at
      * their observations using beforeSavedOperand. Leave the actual
-     * handoff, activation, support and access unchanged. If an earlier
-     * effectful value needs saving and has neither a stable input nor
-     * a verified home, return null to stop publication at that expression.
+     * handoff, activation, support and access unchanged. Stability of
+     * storage cannot postpone a call or a bounds check while computing
+     * the value. An ordering save takes precedence over sourceUnchanged.
+     * If the required save lacks a verified home, stop publication.
      */
     ordered(child: Child, savedLater: boolean): Use | null {
         design();
