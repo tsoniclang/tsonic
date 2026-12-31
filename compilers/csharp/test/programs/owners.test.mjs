@@ -841,10 +841,10 @@ export async function main(): Task<void> {
 }
 `);
     const code = moduleSource(cwd);
-    assert.match(code, /int readNow\((?:scoped )?global::System\.ReadOnlySpan<int> data\)/);
-    assert.match(code, /forward\([^)]*Slice<int> early, Slice<int> late, int n\)/);
-    assert.match(code, /readBoth\([^)]*Slice<int> early, Slice<int> late, int n\)/);
-    assert.match(code, /await [^.]+\.Wait\(flow\);\s*return \(first \+ last\);/);
+    assert.match(code, /int ReadNow\((?:scoped )?global::System\.ReadOnlySpan<int> data\)/);
+    assert.match(code, /Forward\([^)]*Slice<int> early,\s+Slice<int> late,\s+int n\)/);
+    assert.match(code, /ReadBoth\([^)]*Slice<int> early,\s+Slice<int> late,\s+int n\)/);
+    assert.match(code, /int last = late\.At\(1U\);[^}]*await \w+\.Wait\(ref flow\);\s*return first \+ last;/);
     assert.doesNotMatch(code, /internal (?:global::System\.)?(?:ReadOnly)?Span<int> \w+;/);
 });
 

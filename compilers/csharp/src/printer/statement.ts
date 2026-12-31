@@ -41,12 +41,19 @@ export function extent(symbols: Symbols, slot: uint32): string {
     return symbols.slots[slot] + (home !== null && home === "list" ? ".Count" : ".Length");
 }
 
-export function statement(symbols: Symbols, row: Routine, value: Statement, indent: string | null): string {
+export function statement(
+    symbols: Symbols,
+    row: Routine,
+    value: Statement,
+    indent: string | null,
+    branchPrefix: string,
+): string {
     if (is<Declare | Evaluate | Assign>(value)) {
         return component(symbols, row, value, indent) + ";";
     }
     if (is<If>(value)) {
-        return `if (${lineValue(symbols, row, value.condition, "if (", indent)})`;
+        const lead = branchPrefix + "if (";
+        return lead + lineValue(symbols, row, value.condition, lead, indent) + ")";
     }
     if (is<While>(value)) {
         return value.after ? "do" : `while (${lineValue(symbols, row, value.condition, "while (", indent)})`;

@@ -13,6 +13,7 @@ import { distinct, identifierKey } from "../../tree/item.js";
 import {
     type Expression,
     Invoke,
+    Literal,
     Reference,
     Await,
     TextCall,
@@ -352,6 +353,9 @@ export function discard(frame: mut<Frame>, value: uint32): void {
     }
     const type = frame.routine.expressionTypes[value];
     const item: borrow<Expression> = frame.routine.expressions[value];
+    if (is<Literal>(item) && item.type.keyword === "bool") {
+        return;
+    }
     if (type.keyword === "void" || is<Invoke | Await | TextCall | MachineUnit | CollectionCall>(item)) {
         frame.emit(new Evaluate(value));
     } else {

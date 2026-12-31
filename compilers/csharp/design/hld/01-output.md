@@ -359,6 +359,14 @@ statement. Include indentation, the enclosing statement and any task
 retention suffix when deciding whether it fits. Render a nested operand
 with its original precedence and evaluation order. A compact block
 candidate stays flat until the block printer decides whether it fits.
+Print an otherwise unadorned alternative containing only a branch as
+`else if` at the current indentation. Keep the block for a label,
+a continuation target, a note, an extra statement or a protected scope.
+Preserve both branches and their original source mappings. A type test
+with a statically known answer still evaluates its operand once. When
+control has already chosen the only reachable path, drop the unused
+Boolean literal.
+
 Measure expressions in their statement context. When a choice does
 not fit, align its two alternatives below the condition, preserving
 both ref markers for a ref choice. For a chain of the same lazy Boolean

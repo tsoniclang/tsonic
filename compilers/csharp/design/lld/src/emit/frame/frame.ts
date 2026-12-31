@@ -200,7 +200,7 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     design();
 }
 
-/** [lld] Execute a discarded value exactly once. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */
+/** [lld] Execute a discarded value exactly once. A Boolean literal has no effect left to evaluate. Use a discard assignment for a value and a call statement for void, respecting already performed calls. */
 export function discard(frame: mut<Frame>, value: uint32): void {
     design();
 }

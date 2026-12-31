@@ -330,13 +330,12 @@ function render(
             if (!map.root.isEmpty() && mapped(row, value)) {
                 map.place(lines, row.sites[id]);
             }
-            lines.push(prefix + statement(symbols, row, value, prefix));
+            lines.push(prefix + statement(symbols, row, value, prefix, next.text));
         }
         if (is<If>(value)) {
             const other = value.no;
             if (other !== null) {
-                braces(stack, row, prefix, other);
-                stack.push(new Piece(prefix, "else", null));
+                alternative(stack, row, prefix, other);
             }
             braces(stack, row, prefix, value.yes);
         } else if (is<While>(value)) {
@@ -391,6 +390,21 @@ class Piece {
         this.append = false;
         this.site = null;
     }
+}
+
+function alternative(stack: mut<Piece[]>, row: Routine, indent: string, block: uint32): void {
+    const body = row.blocks[block];
+    if (body.nodes.len() === 1 && body.label.isEmpty() && body.advance.isEmpty()) {
+        const id = body.nodes[0];
+        if (is<If>(row.statements[id]) && !row.statementNotes.containsKey(id)) {
+            let branch = new Piece(indent, "else ", id);
+            branch.owner = row.method;
+            stack.push(move(branch));
+            return;
+        }
+    }
+    braces(stack, row, indent, block);
+    stack.push(new Piece(indent, "else", null));
 }
 
 function pushNodes(stack: mut<Piece[]>, row: Routine, indent: string, block: uint32): void {
@@ -498,7 +512,7 @@ function simpleBlock(symbols: Symbols, row: Routine, index: uint32): string | nu
             return null;
         }
     }
-    const text = statement(symbols, row, first, null);
+    const text = statement(symbols, row, first, null, "");
     return nodes.len() === 1 ? "{ " + text + " }" : "{ " + text + " throw; }";
 }
 

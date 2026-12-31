@@ -9,7 +9,7 @@ import {
     Reference,
     Literal,
     TextLiteral,
-    Syntax,
+    localLiteral,
     runtimeCall,
     readUnion,
     ArmTest,
@@ -50,7 +50,7 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
         if (!is<Reference | Literal | TextLiteral>(expression)) {
             discard(frame, value);
         }
-        return frame.add(new Syntax([match ? "true" : "false"], []));
+        return frame.add(localLiteral(new Type("bool"), 0, match ? 1 : 0));
     }
     let result = new ArmTest(new Child(tagSource(frame, value)));
     for (let i: uint32 = 0; i < rowCount(node.types); i += 1) {

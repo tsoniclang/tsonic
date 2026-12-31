@@ -10,7 +10,7 @@ export function tagSource(frame: Frame, value: uint32): uint32 {
     design();
 }
 
-/** [lld] Use the closed tag, null test or proven discriminant without boxing. A conversion between tagged layouts preserves the discriminant. For an immediate test, read its operand once without constructing another payload. Keep all prior observations, saves and cleanups. */
+/** [lld] Use the closed tag, null test or proven discriminant without boxing. A fixed type test consumes its observable operand once and supplies a typed Boolean literal. A conversion between tagged layouts preserves the discriminant. For an immediate test, read its operand once without constructing another payload. Keep all prior observations, saves and cleanups. */
 export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, value: uint32): uint32 {
     design();
 }

@@ -527,3 +527,26 @@ export function main(): void {
         [],
     );
 });
+
+test("a plain alternative continues as else if while work before a test stays inside the block", () => {
+    const code = run(`function classify(n: int32): int32 {
+    let result: int32 = 0;
+    if (n === 0) result = 1;
+    else if (n === 1) result = 2;
+    else if (n === 2) result = 3;
+    else {
+        const remaining = n - 2;
+        if (remaining === 1) result = 4;
+        else result = 5;
+    }
+    return result;
+}
+export function main(): void {
+    if (classify(0) !== 1 || classify(1) !== 2 || classify(2) !== 3 || classify(3) !== 4 || classify(4) !== 5)
+        throw new Error("branch");
+}`);
+    const body = code.match(/int Classify\([^]*?\n    \}/)?.[0];
+    assert.ok(body);
+    assert.equal(body.match(/^ {8}else if \(/gm)?.length, 2, body);
+    assert.match(body, /else\n {8}\{\n {12}int remaining = n - 2;\n {12}if /);
+});

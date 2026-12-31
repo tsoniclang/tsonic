@@ -79,6 +79,7 @@ export function actions(symbols: mut<Symbols>, lines: mut<string[]>, row: Routin
 /** [lld] One native statement to print, or literal syntax already determined by its parent. */
 class Piece {
     readonly indent: string;
+    /** [lld] Literal text for a fragment, or the else prefix of a chained branch. */
     readonly text: string;
     readonly node: uint32 | null;
     /** [lld] The method containing this node. Literal pieces need no owner. */
@@ -119,6 +120,11 @@ function render(
     stack: mut<Piece[]>,
     from: Origin,
 ): void {
+    design();
+}
+
+/** [lld] Chain only a single If with no statement notes, label or continuation in the alternative. Keep the child method on its own node and visit its operands, mapping and body normally. In every other case keep the braced alternative. */
+function alternative(stack: mut<Piece[]>, row: Routine, indent: string, block: uint32): void {
     design();
 }
 
