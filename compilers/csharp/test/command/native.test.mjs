@@ -910,3 +910,32 @@ export function main(): void {
         timeout: 90000,
     });
 });
+
+test("common text compares scalar order and keeps language equality", () => {
+    const cwd = temporaryDirectory("scalar order ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { compare } from "common:text";
+function order(a: string, b: string): void {
+    if (a === b || a.compare(b) !== -1 || b.compare(a) !== 1) throw new Error("order");
+    const copy = a + "";
+    if (copy !== a || a.compare(copy) !== 0) throw new Error("equality");
+}
+export function main(): void {
+    order("", "x");
+    order("é🌙", "é🌙!");
+    order("p\uE000", "p𐀀");
+    order("p𐏿", "p𐐀");
+    order("p𐀀", "p𐀁");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    assert.match(moduleSource(cwd), /\bcompareScalars\(/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
+});

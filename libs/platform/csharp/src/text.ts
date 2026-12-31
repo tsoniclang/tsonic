@@ -15,6 +15,11 @@ attr(native({ binds: Text.scalarAt, thread: "any", requires: "nothing", fails: f
     offset: native({ escapes: "no" }),
 });
 export declare function scalarAt(text: string, offset: uint32): uint32 | null;
+attr(native({ binds: Text.compareScalars, thread: "any", requires: "nothing", fails: false, reenters: false }), {
+    left: native({ escapes: "no" }),
+    right: native({ escapes: "no" }),
+});
+export declare function compareScalars(left: string, right: string): int32;
 attr(native({ binds: Text.findUnit, thread: "any", requires: "nothing", fails: false, reenters: false }), {
     text: native({ escapes: "no" }),
     part: native({ escapes: "no" }),

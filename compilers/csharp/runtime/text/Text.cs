@@ -32,17 +32,6 @@ internal partial struct Text
     internal static bool Equal(Text first, Text second) =>
         first.units == second.units && first.Data.SequenceEqual(second.Data);
 
-    internal static int Compare(Text left, Text right)
-    {
-        var a = left.Data;
-        var b = right.Data;
-        int at = a.CommonPrefixLength(b);
-        if (at == a.Length || at == b.Length) return a.Length.CompareTo(b.Length);
-        if (char.IsHighSurrogate(a[at]) != char.IsHighSurrogate(b[at]))
-            return char.IsHighSurrogate(a[at]) ? 1 : -1;
-        return a[at] < b[at] ? -1 : 1;
-    }
-
     private static Text Allocate(ulong length, out Span<char> destination, ulong reserve = 0)
     {
         if (length > (uint)Array.MaxLength) Environment.FailFast("Tsonic storage exhausted");

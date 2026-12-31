@@ -545,7 +545,7 @@ function binaryExpression(symbols: Symbols, row: Routine, value: Binary, wrapped
         if (value.operator === "!=") {
             return `!${symbols.support("Text")}.Equal(${first}, ${other})`;
         }
-        return `(${symbols.support("Text")}.Compare(${first}, ${other}) ${value.operator} 0)`;
+        throw new Error("Unexpected ordered text comparison");
     }
     if (value.pointerIdentity) {
         const prefix = value.operator === "==" ? "" : "!";

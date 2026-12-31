@@ -46,3 +46,25 @@ foreach (string text in new[] { "", "aé海😀", "\ud800", "\udc00", "x\ud800�
 `,
     );
 });
+
+test("text order compares scalars on borrowed UTF-16 ranges", () => {
+    const root = process.env.TSONIC_LIBRARIES ?? "../../libs";
+    run(
+        [resolve(root, "platform/csharp/src/native/Text.cs")],
+        String.raw`using System;
+using Tsonic.Platform;
+static void Ordered(string a, string b) {
+    var x = ("z" + a + "!").AsSpan(1, a.Length);
+    var y = ("a" + b + "?").AsSpan(1, b.Length);
+    if (Text.compareScalars(x, y) != -1 || Text.compareScalars(y, x) != 1 ||
+        Text.compareScalars(x, a.AsSpan()) != 0) throw new Exception("scalar order");
+}
+Ordered("", "a");
+Ordered("x🌙", "x🌙z");
+Ordered("p\uE000", "p\U00010000");
+Ordered("p\U000103ff", "p\U00010400");
+Ordered("p\U00010000", "p\U00010001");
+Ordered("p\u00E9", "p\uFFFF");
+`,
+    );
+});
