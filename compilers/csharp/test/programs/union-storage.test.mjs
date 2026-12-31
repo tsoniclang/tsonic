@@ -112,6 +112,41 @@ export async function main(): Task<void> {
     assert.doesNotMatch(code, /UnionLoan\.From\(global::Tsonic\.Runtime\.Loan\.Snapshot\(/);
 });
 
+test("confined union element loans use the checked index once and retained reads keep their descriptor", () => {
+    const code = run(`type Item = string | int32 | boolean;
+function position(count: mut<int32>, index: int32): int32 { count += 1; return index; }
+function at(items: Item[], count: mut<int32>, index: int32): int32 {
+    const entry: borrow<Item> = items[position(count, index)];
+    if (is<string>(entry)) return 1;
+    if (is<boolean>(entry)) return 2;
+    return entry;
+}
+function first(items: Slice<Item>): boolean {
+    const head: borrow<Item> = items[0];
+    return is<boolean>(head);
+}
+async function tick(): Task<void> {}
+async function later(items: owned<Item[]>): Task<boolean> {
+    const pending: borrow<Item> = items[0];
+    await tick();
+    return is<string>(pending);
+}
+export async function main(): Task<void> {
+    let items: Item[] = ["s", true, 37];
+    let count: int32 = 0;
+    if (at(items, count, 2) !== 37 || count !== 1 || !first(items.slice(1))) throw new Error("read");
+    try { at(items, count, 3); throw new Error("missing bound"); }
+    catch (error) { if (error.message !== "The index is out of range") throw move(error); }
+    if (count !== 2) throw new Error("bound selector");
+    items = ["other", false, 41];
+    if (at(items, count, 2) !== 41 || count !== 3 || !await later(move(items))) throw new Error("replacement or suspension");
+}`);
+    assert.match(code, /ref readonly \w+ entry = ref items\.Element\(/);
+    assert.match(code, /ref readonly \w+ head = ref items\.Element\(/);
+    assert.match(code, /UnionLoan pending\b/);
+    assert.doesNotMatch(code, /ref readonly \w+ pending = ref/);
+});
+
 test("a forwarded union remains protected through the return edge", () => {
     const code = run(`function name(n: string): string | null { return "row" + n; }
 function forward(n: string): string | null { return name(n); }

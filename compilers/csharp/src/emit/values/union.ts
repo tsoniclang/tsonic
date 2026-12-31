@@ -136,7 +136,8 @@ export function bindUnionLocal(frame: mut<Frame>, source: Source, use: Use, valu
             !binding.storage.requiresBacking &&
             type.union &&
             type.keyword === armType(source.layout.shapes, binding.type).keyword &&
-            is<Reference | FieldAccess>(place)
+            (is<Reference | FieldAccess>(place) ||
+                (is<Syntax>(place) && place.projection && place.children.len() === 2))
         ) {
             const slot = frame.homes.local(local);
             let reference = new Variable(type, "in ", binding.scope.position);
