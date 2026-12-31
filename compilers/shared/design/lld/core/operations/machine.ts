@@ -119,6 +119,11 @@ export class Atomic implements ImplicitlyCopyable {
     constructor(action: AtomicKind) {
         design();
     }
+
+    /** [lld] The same atomic action, including each memory order or its unresolved type argument. Compare exchange has separate success and failure orders. */
+    same(other: Atomic): boolean {
+        design();
+    }
 }
 
 class ListMethod implements ImplicitlyCopyable {

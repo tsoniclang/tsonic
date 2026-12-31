@@ -53,8 +53,11 @@ export class Suggestion implements ImplicitlyCopyable {
 
 /** [lld] A purpose of a synthetic local, independent of which target needs it. */
 export class ValueRole implements ImplicitlyCopyable {
+    private readonly word: string;
+    private readonly prefix: string | null;
     constructor(word: string, prefix: string | null) {
-        design();
+        this.word = word;
+        this.prefix = prefix;
     }
     /** [lld] Use the related program word to qualify the role when available. Otherwise use just the role. */
     names(subject: Suggestion | null): Suggestion {
