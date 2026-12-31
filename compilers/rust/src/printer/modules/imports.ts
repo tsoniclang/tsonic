@@ -344,7 +344,9 @@ function fits(
             return i > last && width + newline <= 120;
         }
         width += unitLength(text);
-        if (i === rowCount(entries)) break;
+        if (i === rowCount(entries)) {
+            break;
+        }
         const edge: borrow<Boundary | null> = rowAt(entries, i).boundary;
         if (i > last && edge !== null && (edge.edge === betweenItems || edge.edge === closeGroup)) {
             return width + 1 <= 120;
@@ -371,7 +373,9 @@ class Lines {
         let first: uint32 = 0;
         while (true) {
             const newline = findUnits(value, "\n", first);
-            if (newline === null) break;
+            if (newline === null) {
+                break;
+            }
             first = newline + 1;
             this.column = 0;
         }
