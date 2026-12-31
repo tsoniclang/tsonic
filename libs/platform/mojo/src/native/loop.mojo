@@ -1,6 +1,7 @@
 # Shared 26. Slot keys are supplied by the checked caller. They are local
 # to the process, actual thread or particular executor selected at reserve.
 from std.ffi import _Global
+from std.memory import ArcPointer
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 from tsonic_runtime.block import Block
@@ -178,21 +179,24 @@ trait Entry(Deinitable, Movable):
 
 
 struct Executor(Movable):
-    var state: Pointer[_State, MutUntrackedOrigin]
+    var state: ArcPointer[_State]
 
     def __init__(out self):
-        # Reservation pointers stay valid if the driver moves this owner.
-        self.state = unsafe_alloc[_State](1)
-        self.state.unsafe_write(_State())
+        self.state = ArcPointer(_State())
 
-    def __deinit__(deinit self):
-        self.state.unsafe_deinit_pointee()
-        self.state.unsafe_free()
+    def __init__(out self, var state: ArcPointer[_State]):
+        self.state = state^
+
+    def retained(self) -> Self:
+        # Only an escaping edge that needs this executor takes a count.
+        return Self(self.state.copy())
 
     def enter[F: Entry, //](self, var body: F) raises Failure:
         body^.invoke(self)
 
     def close(mut self) raises Failure:
+        # Only the driver closes, on the executor thread. Mark closed before
+        # running ends, which may themselves attempt to reserve a slot.
         if self.state[].closed:
             return
         self.state[].closed = True
@@ -261,9 +265,11 @@ def reserve_thread[S: AnyType, //, H: Movable, T: Movable](
 def reserve_executor[S: AnyType, //, H: Movable, T: Movable](
     scope: S, key: UInt32, executor: Executor
 ) raises Failure -> Reservation[H, T]:
+    # The caller lends the executor until publication or abandonment of
+    # this reservation. A reservation never keeps a count of its own.
     if executor.state[].closed:
         raise Failure("The executor has closed", "")
     var slot = executor.state[].slots.reserve[_Cell[H, T]](key)
     # Leave room for every nested, still uncommitted initializer.
     executor.state[].ends.reserve(len(executor.state[].slots.entries))
-    return Reservation[H, T](slot, executor.state, key)
+    return Reservation[H, T](slot, Pointer(to=executor.state[]).unsafe_origin_cast[MutUntrackedOrigin](), key)
