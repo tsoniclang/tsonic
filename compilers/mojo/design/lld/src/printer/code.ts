@@ -1,3 +1,4 @@
+/** [lld] The shared families are free of end obligations. Bind that fact as Deinitable alongside the native move or copy requirement so a list of elements has a destructor. */
 import type { Run } from "../tree/run.js";
 /** [lld] A requested blank precedes the leading comments of a surviving statement only after an earlier statement of that same block. */
 /** [lld] Enter type parameters before value parameters, and keep the same bindings throughout the declaration. */

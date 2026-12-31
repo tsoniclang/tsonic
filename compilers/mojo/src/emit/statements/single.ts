@@ -8,9 +8,8 @@ import { rowAt } from "@platform/list";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { kindNever } from "@types/domains/domains";
 import { complete } from "../cleanup/entries.js";
-import { received } from "../expressions/use.js";
-import { required, writeExpression, writeUse } from "../expressions/expression.js";
-import { lendInitial, readInput, deliveredType, reserveHome, settle } from "../expressions/places.js";
+import { required, initialValue, writeExpression, writeUse } from "../expressions/expression.js";
+import { readInput, deliveredType, reserveHome, settle } from "../expressions/places.js";
 import { take } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
@@ -47,10 +46,8 @@ export function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementR
         if (source === null) {
             return;
         }
-        if (lendInitial(reading, frame, node.binding, initial, source)) {
-            complete(reading, frame, initial.observe);
-        } else {
-            const value = received(reading, frame, initial, source, false);
+        const value = initialValue(reading, frame, node.binding, initial, source);
+        if (value !== null) {
             const input = deliveredType(reading, initial);
             const target = reading.body.binding(node.binding);
             const loan = !target.mode.owned() && !target.mode.mutable();

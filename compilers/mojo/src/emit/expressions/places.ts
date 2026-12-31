@@ -378,8 +378,19 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         return;
     }
     const held = heldAs(frame.link, binding.type, binding.mode);
-    const given = holding(frame.link, value, held);
     const field = form.field;
+    if (
+        field === null &&
+        !frame.kept(id) &&
+        !(frame.body.canSuspend && binding.declaration !== null) &&
+        !held.same(heldValue) &&
+        staysPlace(reading, frame, id, value)
+    ) {
+        // A reference leaves no extra pointer to keep the owner alive.
+        referenceLocal(frame, id, value);
+        return;
+    }
+    const given = holding(frame.link, value, held);
     if (
         field === null &&
         frame.outer.at(id.position) === 0 &&
@@ -396,11 +407,7 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
-        if (!held.same(heldValue) && staysPlace(reading, frame, id, value)) {
-            // Mojo keeps a value alive as long as a named pointer to it can meet a loan without an origin. A reference does not do
-            // that.
-            referenceLocal(frame, id, value);
-        } else if (!held.same(heldValue)) {
+        if (!held.same(heldValue)) {
             // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
             const plain = binding.mode.mutable() && !frame.link.inDevice();
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));

@@ -1,3 +1,5 @@
+import type { BindingRef } from "@core/bodies/structure";
+/** [lld] Pass a declaration’s evaluated operand to the initial loan decision before ordinary delivery. A null initial value here denotes the reference already bound. Evaluate a directly delivered empty list once and complete its installation. */
 /** [lld] Use the selected receiver binding for the element type of a constructed generic list. */
 /** [lld]
  * Keep a prepared array element in its live temporary. Consume it only in the array literal.
@@ -41,6 +43,16 @@ import type { Block } from "../../tree/block.js";
 import type { Expression } from "../../tree/expression.js";
 
 /** [lld] Visit this child at its source position. A Lend with an owned Use.save fills that backing before observing the loan. Use the saved place directly and never move the backing into the borrower. Apply observe, save, selectors, support, activation, decision and handoff as given. When a collection receiver is itself the selected save, the constructed home already exists. Pass that home to the consumer once. Carry an owned saved argument by move at handoff. A SelectOnly use of a saved result or a constructed receiver selects its home even if the home holds an owned value. Only a consuming use may move it. A void or stopped child has no native value. A stored loan or loan-returning call supplies its exposed place. Preserve the address of a selected loan field for installation. Observe an optional arm through value() on a read. A moving use takes the initialized arm once through take(). The projection delivers the owned result and observe must not take it again. Save a successful call result before its invoke cleanup can name the saved binding. Preserve the point order of invocation, observation and handoff. A wait with a driver-owned home completes invocation directly. For a copied observation lent through a saved read, install the selected wholeBacking owner first. Borrow only that saved place. An owned operand with a read destination must likewise supply addressable storage. A selected save can be a wider owner than the operand. Convert to its actual declared union at the saving site, before a loan is taken. Use a named whole backing for a copied or moved value passed as a loan even with no separate saved operand. Preserve its lifetime through the last access. */
+export function initialValue(
+    reading: Reading,
+    frame: mut<Frame>,
+    id: BindingRef,
+    use: Use,
+    source: ExpressionId,
+): ExpressionId | null {
+    design();
+}
+
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     design();
 }

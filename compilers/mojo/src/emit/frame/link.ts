@@ -182,7 +182,7 @@ export class Link {
 
     private variable(this: mut<Link>, type: TypeId, index: uint32): Id<Binding> {
         let binding = new Binding(index === 0 ? "Element" : concat("Element", decimal(index + 1)));
-        binding.constraint = this.program.implicit(type) ? "ImplicitlyCopyable" : "Movable";
+        binding.constraint = this.names.families.constraint(this.program, type);
         return this.tree.bindings.add(binding);
     }
 

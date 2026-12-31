@@ -1,3 +1,4 @@
+/** [lld] Build the protected block once. Reuse a multi-statement invocation directly. Introduce an assignment only when a single expression produces a result. */
 import { Block } from "../../tree/block.js";
 /** [lld] An invocation is a value expression, a statement block for a void operation, or no operation. Protect the entire invocation at the selected event. Only after success enter replacement cleanup. */
 import { design } from "../../../design.js";

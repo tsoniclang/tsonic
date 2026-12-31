@@ -238,6 +238,28 @@ function givenMode(reading: Reading, call: Invocation): PassingMode {
     return access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
 }
 
+function protectedBody(
+    frame: mut<Frame>,
+    block: Block | null,
+    value: ExpressionId | null,
+    result: ExpressionId | null,
+    stops: boolean,
+): Block {
+    if (block !== null) {
+        return block;
+    }
+    if (value === null) {
+        throw new Error("Missing invocation");
+    }
+    frame.begin();
+    if (result === null) {
+        frame.statement(callStatement(value, stops));
+    } else {
+        frame.statement(new Assign(result, value));
+    }
+    return frame.end();
+}
+
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,
@@ -290,30 +312,17 @@ export function callResult(
         (grouped(reading, frame, event) || !passThrough(reading, frame, failure.transfer)) &&
         (block !== null || result !== null)
     ) {
-        let nativeCall: Block;
-        if (block !== null) {
-            nativeCall = block;
-        } else if (result !== null) {
-            const actual = result;
-            if (returns) {
-                const name = frame.link.tree.bindings.add(temporary("result", 1));
-                const form = contentType(frame.link, type, mode);
-                frame.statement(new Variable(name, form, null));
-                result = reference(frame.link.tree, name);
-                named = true;
-            } else {
-                result = null;
-            }
-            frame.begin();
-            if (result === null) {
-                frame.statement(callStatement(actual, stops));
-            } else {
-                frame.statement(new Assign(result, actual));
-            }
-            nativeCall = frame.end();
+        const actual = result;
+        if (returns) {
+            const name = frame.link.tree.bindings.add(temporary("result", 1));
+            const form = contentType(frame.link, type, mode);
+            frame.statement(new Variable(name, form, null));
+            result = reference(frame.link.tree, name);
+            named = true;
         } else {
-            throw new Error("Missing invocation");
+            result = null;
         }
+        const nativeCall = protectedBody(frame, block, actual, result, stops);
         const handler = failureHandler(reading, frame, event, failure.transfer, native);
         frame.statement(new Protect(nativeCall, handler, null));
     } else {

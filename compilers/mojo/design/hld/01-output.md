@@ -4,7 +4,7 @@
 
 ## Native generic declarations
 
-Rule 62 uses the [shared writer interface](../../../shared/design/hld/writers.md). Start from the host selection once. Refine its representatives by the native storage and passing requirements, including the distinction between a value, a whole view and a pointer. Split an owner when its selected constructors or methods cannot share a native declaration. Public concrete names, native entries and device specializations must keep their selected ABI. The representative chooses the declaration and its module. Each reference supplies its own arguments.
+Rule 62 uses the [shared writer interface](../../../shared/design/hld/writers.md). Start from the host selection once. Refine its representatives by the native storage and passing requirements, including the distinction between a value, a whole view and a pointer. Split an owner when its selected constructors or operations taking the owner apart cannot share a native declaration. An ordinary method specific to one application can be an ordinary function whose first input names that application. Keep the struct generic. A method emitted outside the struct declares the owner's parameters on the function and receives them at the call. Distinguish native implicit copies, explicit copies and move-only arguments. Public concrete names, native entries and device specializations must keep their selected ABI. The representative chooses the declaration and its module. Each reference supplies its own arguments. Shared can group only arguments without a release obligation. Encode this as a Deinitable bound so that an ordinary field containing a list has a native destructor.
 
 Use the original declared type at each field, binding, call and result to distinguish a parameter from a fixed type. An owned list of elements uses the native list of the parameter. A parameter inside the struct belongs to Self. A function parameter belongs to the function. Preserve the selected copy, transfer or read when forming that value. Do not add open types to the cache for closed native types.
 
@@ -397,7 +397,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `definitions.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |

@@ -1,11 +1,13 @@
+import { plainType } from "./shape.js";
+import { kindStaticValue } from "@types/domains/domains";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { move, type mut, type origins, type uint32 } from "@platform/core";
+import { is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host } from "@program/targets/control/bodies";
+import { Host, ConstructorBody } from "@program/targets/control/bodies";
 import { Definitions, type Representatives } from "@program/targets/definitions";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "./class.js";
@@ -39,10 +41,15 @@ function step(index: mut<PairIndex>, previous: uint32, part: uint32): uint32 {
 }
 
 function argument(program: Program, layout: Layout, type: TypeId): uint32 {
-    if (layout.reads(type) || layout.changes(type) || program.types.at(type).open) {
+    if (
+        layout.reads(type) ||
+        layout.changes(type) ||
+        program.types.at(type).open ||
+        program.types.kind(type).same(kindStaticValue)
+    ) {
         return 0;
     }
-    return program.implicit(type) ? 1 : 2;
+    return plainType(program, type) ? 1 : program.implicit(type) ? 2 : 3;
 }
 
 function layoutKey(program: Program, layout: Layout, index: mut<PairIndex>, type: TypeId): uint32 {
@@ -96,8 +103,8 @@ function routineKey(program: Program, layout: Layout, index: mut<PairIndex>, id:
     return key;
 }
 
-// A constructor or member is part of the declaration of its owner. An
-// incompatible member splits the owner and, through refine, its callers.
+// Ordinary methods may specialize the first input outside a generic struct.
+// Only an initializer or a partial move must be part of the struct itself.
 function separateMembers(program: Program, layout: Layout, groups: Representatives, keys: mut<Uint32Vector>): boolean {
     const shapes = layoutCounts(groups, keys.count());
     const calls = routineCounts(groups, program.instances());
@@ -113,8 +120,12 @@ function separateMembers(program: Program, layout: Layout, groups: Representativ
         const size = shapes.at(groups.layout(owner).position);
         const first = groups.routine(new Id<InstanceKey>(i));
         if (size > 1 && calls.at(first.position) !== size) {
-            keys.replace(owner.position, owner.position + 1);
-            changed = true;
+            const body = layout.selected.body(i, new Host());
+            const receiver = body.signature.receiver;
+            if (is<ConstructorBody>(body.form) || (receiver !== null && body.binding(receiver).storage.partial)) {
+                keys.replace(owner.position, owner.position + 1);
+                changed = true;
+            }
         }
     }
     return changed;
@@ -166,6 +177,14 @@ export class Families {
         this.groups = move(groups);
         this.source = move(source);
     }
+    member(id: InstanceId, owner: TypeId): boolean {
+        const size = this.shapes.at(this.groups.layout(owner).position);
+        return size === 1 || this.calls.at(this.groups.routine(id).position) === size;
+    }
+    constraint(program: Program, type: TypeId): string {
+        return plainType(program, type) ? "ImplicitlyCopyable" : program.implicit(type) ? "Copyable" : "Movable";
+    }
+
     routine(id: InstanceId): boolean {
         return this.calls.at(this.groups.routine(id).position) > 1;
     }

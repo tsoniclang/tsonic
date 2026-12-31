@@ -1,8 +1,9 @@
+import { kindList } from "@types/domains/domains";
 import type { InstallValue } from "@program/targets/control/cleanup";
 import { immediateInstall } from "../cleanup/entries.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { AppendRange, Cast, Coalesce, Conditional, Read } from "@core/bodies/expressions";
+import { Initializer, AppendRange, Cast, Coalesce, Conditional, Read } from "@core/bodies/expressions";
 import type { Construct, ExpressionKind, Interpolate } from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
@@ -91,6 +92,39 @@ export function growsInside(reading: Reading, frame: Frame, id: ExpressionRef): 
     return (
         is<Store<Use>>(node) &&
         !reading.body.expression(node.place.expression).type.same(reading.body.expression(id).type)
+    );
+}
+
+export function fixedLiteral(reading: Reading, node: Construct<Use>): boolean {
+    if (rowCount(node.parts) === 0 || reading.body.binding(node.receiver).storage.partial) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        if (!is<Initializer<Use>>(rowAt(node.parts, i))) {
+            return false;
+        }
+    }
+    return true;
+}
+export function emptyLiteral(frame: Frame, node: Construct<Use>, use: Use | null): boolean {
+    if (
+        rowCount(node.parts) !== 0 ||
+        use === null ||
+        !use.mode.owned() ||
+        use.convert !== null ||
+        frame.body.canSuspend ||
+        frame.kept(node.receiver) ||
+        frame.outer.at(node.receiver.position) !== 0
+    ) {
+        return false;
+    }
+    const receiver = frame.body.binding(node.receiver);
+    const saved = use.save;
+    return (
+        frame.link.program.types.kind(receiver.type).same(kindList) &&
+        !receiver.storage.partial &&
+        !frame.link.layout.releasing.has(receiver.type) &&
+        (saved === null || (saved.position === node.receiver.position && samePoint(use.handoff, use.observe)))
     );
 }
 

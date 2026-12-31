@@ -1,3 +1,4 @@
+/** [lld] Only a constructor or an operation which must run on the actual self can force separation of an owner. Permit specialized ordinary functions on the closed receiver. Compare the native move and copy contracts of arguments including the silent scalar case. */
 /** [lld] Refine common host definitions by native representation, ownership, parameter constraints and links. A difference may separate candidates, never join them. Keep the final representative and multiplicity for each definition. A singleton has no Mojo type parameters. */
 import { design } from "../../design.js";
 import type { InstanceId } from "@core/storage/key";
@@ -12,6 +13,12 @@ export class Families {
     readonly source: origins<Definitions, program | layout>;
     readonly groups: Representatives;
     constructor(program: Program, layout: Layout, defined: Uint32Vector, visible: Uint32Vector) {
+        design();
+    }
+    member(id: InstanceId, owner: TypeId): boolean {
+        design();
+    }
+    constraint(program: Program, type: TypeId): string {
         design();
     }
     routine(id: InstanceId): boolean {

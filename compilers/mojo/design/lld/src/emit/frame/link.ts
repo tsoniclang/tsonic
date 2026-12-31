@@ -1,3 +1,4 @@
+/** [lld] Select native constraints from the same representation requirement used when separating declarations. */
 import type { Run } from "../../tree/run.js";
 /** [lld] Intern functions and types by their final representative. Keep the actual arguments of individual references separate from that binding. */
 /** [lld] Preserve the exported symbol. Apply the type convention to imported type aliases and the value convention to imported operations and constants. */

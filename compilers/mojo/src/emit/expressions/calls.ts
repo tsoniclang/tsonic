@@ -24,7 +24,7 @@ import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { heldRead, holding, exposed, heldAs, heldValue } from "../frame/held.js";
 import type { Reading } from "../frame/source.js";
-import { cellInput, valueType, declaredType, contentType } from "../types/typing.js";
+import { cellInput, declaredType, contentType } from "../types/typing.js";
 import { temporary } from "../../tree/binding.js";
 import { Specialize, type Expression } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
@@ -189,6 +189,15 @@ export function prepareCall(
         if (frame.link.names.families.routine(target)) {
             const key = frame.link.program.instance(target).application;
             let argumentsList = new IdList<Type>();
+            const owner = key.owner;
+            if (owner !== null) {
+                const declared = source === null ? null : source.owner;
+                for (let i: uint32 = 0; i < frame.link.program.types.argumentCount(owner); i += 1) {
+                    const open = declared === null ? null : frame.link.program.types.argument(declared, i);
+                    const actual = frame.link.program.types.argument(owner, i);
+                    argumentsList.append(declaredType(frame.link, open, actual));
+                }
+            }
             for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
                 const open = source === null ? null : frame.link.program.types.argument(source.actuals, i);
                 const actual = frame.link.program.at(key.actuals, i);

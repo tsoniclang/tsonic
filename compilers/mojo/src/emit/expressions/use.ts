@@ -1,3 +1,4 @@
+import { emptyLiteral } from "./growth.js";
 import { fieldChoice } from "../values/fields.js";
 import { ArmValue, Literal, Projection, Cast, Construct, FunctionValue, Call } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -52,7 +53,7 @@ export function received(
             if (use.convert !== null) {
                 complete(reading, frame, use.convert);
             }
-            return consumes ? movedOut(frame.link, node.type, value) : value;
+            return consumes && !emptyLiteral(frame, kind, use) ? movedOut(frame.link, node.type, value) : value;
         }
     }
     // Extraction is the transfer. The projected payload no longer names a place.

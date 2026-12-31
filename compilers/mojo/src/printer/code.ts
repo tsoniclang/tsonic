@@ -86,6 +86,8 @@ export class Code {
                 throw new Error("Missing type parameter constraint");
             }
             this.text.intrinsic(constraint);
+            this.text.out.text(" & ");
+            this.text.intrinsic("Deinitable");
         }
         this.text.out.text("]");
     }

@@ -1,3 +1,5 @@
+import type { Families } from "../layout/definitions.js";
+/** [lld] Place a method on a generic owner only if it has one body for the whole owner group. Keep a narrower specialization as a function with its receiver input. */
 /** [lld] Reserve the selected field names in the scope of the struct. Apply value spelling to authored methods and requirements. */
 import type { RecordUses } from "./constructors.js";
 /** [lld] Reserve a consuming method only when selected operations can unpack this type. */
@@ -27,7 +29,7 @@ function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean 
 
 /** [lld] Use the selected host form for each eligible receiver. Only Ordinary can enter method selection. Link selected methods in stable source order before resolving collisions. Keep an authored end hook as a native method on its owner. Call it through that receiver at the selected end. */
 export class Methods {
-    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses) {
+    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses, families: Families) {
         design();
     }
 

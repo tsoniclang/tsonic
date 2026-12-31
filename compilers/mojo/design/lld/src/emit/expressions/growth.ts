@@ -1,3 +1,4 @@
+/** [lld] Select fixed array literals by their initialization shape. Permit an empty list expression only on direct owned delivery with no partial storage, suspended receiver, cleanup or later save. */
 /** [lld] Fixed growth outside a generic constructor uses the selected closed list type. */
 /** [lld]
  * Owns: An existing list or text that takes over the parts of its own replacement.
@@ -29,6 +30,13 @@ export const growsPlace: uint32 = 1;
 export const growsArm: uint32 = 2;
 
 /** [lld] The form for a list whose first part spreads the granted list. A list with elements of a planned release stays fresh. */
+export function fixedLiteral(reading: Reading, node: Construct<Use>): boolean {
+    design();
+}
+export function emptyLiteral(frame: Frame, node: Construct<Use>, use: Use | null): boolean {
+    design();
+}
+
 export function growsList(reading: Reading, frame: Frame, id: ExpressionRef, node: Construct<Use>): uint32 {
     design();
 }

@@ -126,6 +126,7 @@ test("one list layout and host body serve distinct native element types", () => 
         class Rows<T> {
             items: T[];
             constructor() { this.items = []; }
+            used(): boolean { return this.items.len() !== 0; }
         }
         function empty<T>(): Rows<T> { return new Rows<T>(); }
         function add<T>(rows: mut<Rows<T>>, item: owned<T>): void {
@@ -138,7 +139,7 @@ test("one list layout and host body serve distinct native element types", () => 
             add(integers, 12);
             add(flags, true);
             add(flags, false);
-            if (count(integers) !== 1 || count(flags) !== 2) throw new Error("length");
+            if (!integers.used() || count(integers) !== 1 || count(flags) !== 2) throw new Error("length");
             if (integers.items[0] !== 12 || !flags.items[0] || flags.items[1]) throw new Error("value");
         }
     `;
@@ -151,6 +152,8 @@ test("one list layout and host body serve distinct native element types", () => 
     }
     assert.match(code, /empty\[Int32\]\(\)/);
     assert.match(code, /empty\[Bool\]\(\)/);
+    assert.match(code, /def used\([^)]*Rows\[Int32\]/);
+    assert.doesNotMatch(code, /import .*\blendmut\b/);
     assert.equal(runOutput(files, "generic-rows"), "");
 });
 

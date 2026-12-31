@@ -1,3 +1,4 @@
+import { ClassType } from "@types/rows/type-rows";
 import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -182,11 +183,14 @@ export function declaredType(link: mut<Link>, source: TypeId | null, type: TypeI
     if (is<Variable>(shape)) {
         const owner = link.genericOwner;
         const routine = link.genericRoutine;
-        const belongs =
-            owner !== null ? link.program.types.nominalOwner(owner).same(shape.declaration) : routine !== null;
+        let belongs = routine !== null;
+        if (owner !== null) {
+            const subject = link.program.types.at(owner).shape;
+            belongs = is<ClassType>(subject) && subject.declaration.same(shape.declaration);
+        }
         if (!shape.asked && belongs && shape.position < scope.count) {
             const binding = link.tree.bindings.item(scope, shape.position);
-            return link.plain(new VariableName(binding, owner !== null));
+            return link.plain(new VariableName(binding, owner !== null && routine === null));
         }
     }
     if (link.program.types.kind(source).same(kindList)) {

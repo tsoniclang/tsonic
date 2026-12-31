@@ -1,3 +1,4 @@
+/** [lld] Allocate kernel host names after the host functions and types have claimed their names. Keep one name per selected launch. */
 import { Families } from "../layout/definitions.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 /** [lld] Allocate the function name only on the final host representative. Resolve every closed reference through that representative. Keep the exposed layout set with its names. */

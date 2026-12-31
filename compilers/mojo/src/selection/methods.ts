@@ -1,3 +1,4 @@
+import type { Families } from "../layout/definitions.js";
 import { sourceOrder } from "./modules.js";
 import type { RecordUses } from "./constructors.js";
 import { Host, Ordinary, type Storage } from "@program/targets/control/bodies";
@@ -109,7 +110,7 @@ export class Methods {
     private offsets: Uint32Vector;
     private requirements: List<string>;
 
-    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses) {
+    constructor(program: Program, layout: Layout, structs: OutputStructs, records: RecordUses, families: Families) {
         this.heads = zeros(program.types.count());
         this.next = zeros(program.instances());
         this.names = createList<string | null>();
@@ -128,7 +129,7 @@ export class Methods {
                 !program.kernels.deviceOnly(i) &&
                 layout.selected.facts.kernels.hostInstance(i) === null;
             const type = eligible ? subject(program, layout, id, structs) : null;
-            if (type === null) {
+            if (type === null || !families.member(id, type)) {
                 appendRow<string | null>(this.names, null);
                 continue;
             }

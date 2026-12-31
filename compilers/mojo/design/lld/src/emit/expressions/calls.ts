@@ -1,3 +1,4 @@
+/** [lld] Supply the receiver’s closed parameters to a generic host method emitted as a free function. */
 /** [lld] Supply the actuals of each selected generic callee using the call site in its original body. A constructor specializes the struct, not the constructor name. */
 /** [lld]
  * Owns: The native call boundary after child evaluation.

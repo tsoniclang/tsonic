@@ -1,3 +1,4 @@
+/** [lld] Decide whether the binding can be a reference before requesting a pointer-producing helper. An operand bound directly has no pointer conversion or import. */
 /** [lld] A selected declaration loan may name the same native place when both representations agree. Share the ordinary reference declaration path and retain the selected copy if the source is a computed value or a loan view. */
 /** [lld] An implicitly copied union returned on loan stays a read until a consuming observation copies it. The transfer of the result does not take the source of the loan. */
 /** [lld] Reuse the existing temporary on a same-type owning save when a scalar value or the result of an explicit transfer has no independent storage or cleanup obligation. Bind the saved reference to the existing home and preserve all events. */

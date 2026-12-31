@@ -65,3 +65,19 @@ export class RecordInputs {
         design();
     }
 }
+
+/** [lld] Preserve a saved or literal leading operand. Hold other values until the group is ready. */
+export function listOperand(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Keep each prepared fixed array element in its own named home up to literal consumption. An existing temporary move already has such a home. */
+export function arrayOperand(
+    reading: Reading,
+    frame: mut<Frame>,
+    use: Use,
+    element: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}

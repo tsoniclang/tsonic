@@ -97,7 +97,7 @@ export class OutputNames {
         const families = new Families(program, layout, order.types, visible);
         const structs = new OutputStructs(program, order, layout, names, families);
         this.visible = move(visible);
-        const methods = new Methods(program, layout, structs, records);
+        const methods = new Methods(program, layout, structs, records, families);
         this.records = move(records);
         this.modules = new OutputModules(program, order, structs);
         let stems = new Stems();
@@ -159,21 +159,7 @@ export class OutputNames {
         this.frames = new FrameNames(program, order, layout, names);
         this.functions = move(functions);
         this.structs = move(structs);
-        this.hosts = createList<string>();
-        for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
-            appendRow(this.hosts, "");
-        }
-        const selected: borrow<SelectedKernels> = order.selection.facts.kernels;
-        for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
-            const index = selected.hosts.at(i).position;
-            const number = selected.hostNumber(index);
-            if (number < order.selection.facts.bodies.count) {
-                continue;
-            }
-            const body = order.selection.body(number, new Host());
-            const name = names.free(homeOf(program, body).position, "launch");
-            exchangeRow(this.hosts, index, name);
-        }
+        this.hosts = hostNames(program, order, names);
         this.methods = move(methods);
         this.constructors = move(constructors);
     }
@@ -265,4 +251,23 @@ export function checkPublic(program: Program, order: OutputOrder): Refusal | nul
         }
     }
     return null;
+}
+
+function hostNames(program: Program, order: OutputOrder, names: mut<TakenNames>): List<string> {
+    let hosts = createList<string>();
+    for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
+        appendRow(hosts, "");
+    }
+    const selected: borrow<SelectedKernels> = order.selection.facts.kernels;
+    for (let i: uint32 = 0; i < selected.hosts.count(); i += 1) {
+        const index = selected.hosts.at(i).position;
+        const number = selected.hostNumber(index);
+        if (number < order.selection.facts.bodies.count) {
+            continue;
+        }
+        const body = order.selection.body(number, new Host());
+        const name = names.free(homeOf(program, body).position, "launch");
+        exchangeRow(hosts, index, name);
+    }
+    return move(hosts);
 }

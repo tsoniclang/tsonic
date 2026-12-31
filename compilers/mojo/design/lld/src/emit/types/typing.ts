@@ -1,3 +1,5 @@
+/** [lld] Identify the owner declaration from its selected class shape. */
+/** [lld] Qualify owner parameters by Self only when physically inside the generic struct. A free method has a local type scope. */
 /** [lld] Walk the declared type and the closed type together. A variable is identified by declaration and position, never by its substituted value. Specialize a generic class at each use. Keep open types out of the closed cache. */
 /** [lld] Use executor for the implicit executor argument. Retain loop when required by the fixed native frame protocol. */
 /** [lld]
