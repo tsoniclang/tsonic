@@ -15,7 +15,8 @@ import { Frame } from "./frame/frame.js";
 import { Reading, selectedBody } from "./frame/source.js";
 import { bindInputs, sourceRoutine } from "./routine.js";
 import { orderOf } from "../selection/order.js";
-import { splitsOf } from "../selection/splits.js";
+import { Loose, splitsOf } from "../selection/splits.js";
+import { joinParts, openParts } from "./slots/split.js";
 import { writeStatement } from "./statements/statement.js";
 import { writeSuspended } from "./types/activation.js";
 import type { Selection } from "@program/targets/control/select";
@@ -34,12 +35,14 @@ export function writeBody(
     let storage = homes(link, body);
     const kept = retained(body, storage);
     const cleanup = projectCleanup(body, kept, link.layout.releasing.needsPlan);
-    guardFlagged(link, body, cleanup, storage);
+    let loose = new Loose();
+    guardFlagged(link, body, cleanup, storage, loose);
     let order = orderOf(body);
     guardJumps(link, body, order, storage);
     const reading = new Reading(program, body, move(cleanup));
     let frame = new Frame(link, body, move(storage), reading.cleanup);
-    frame.splits = splitsOf(body, order);
+    frame.splits = splitsOf(body, order, loose);
+    frame.loose = move(loose);
     frame.order = move(order);
     frame.begin();
     const inputs = bindInputs(reading, frame);
@@ -57,7 +60,11 @@ export function writeBody(
             : method0(frame.link.tree, from, "copy");
         settle(reading, frame, init.home, value);
     }
+    openParts(reading, frame);
     writeStatement(reading, frame, body.root);
+    if (frame.passes()) {
+        joinParts(reading, frame);
+    }
     frame.emission.check();
     const code = frame.end();
     if (is<Task>(body.form) && (body.signature.fails || frame.raises)) {

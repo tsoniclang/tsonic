@@ -1,3 +1,4 @@
+import { wholeParts } from "../slots/split.js";
 import { samePoint, BindingRef } from "@core/bodies/structure";
 import {
     EndValue,
@@ -172,7 +173,10 @@ export function writeEnd(
         return false;
     }
     let item: ExpressionId;
-    if (replacing) {
+    const whole = wholeParts(frame, end.type, end.value);
+    if (whole !== null) {
+        item = whole;
+    } else if (replacing) {
         item = runtimeCall(frame.link, runtimeTakefrom, place);
     } else if (is<BindingRef>(root) && rowCount(end.value.path) === 0 && frame.kept(root)) {
         const home = frame.home(root);
