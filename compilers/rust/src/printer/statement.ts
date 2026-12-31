@@ -14,7 +14,7 @@ import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
 import { ArmPrinter } from "./access.js";
 import { endCall, endTail } from "./release/header.js";
-import { opening, jump, stepLabel } from "./loop.js";
+import { opening, jump, rangeHead, stepLabel } from "./loop.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
@@ -109,6 +109,14 @@ function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail
             break;
         }
         out.line();
+        if (is<Hold>(row) && i + 1 < body.count) {
+            const loop = tree.statement(body, i + 1);
+            if (is<Repeat>(loop) && rangeHead(out, tree, row, loop)) {
+                block(out, tree, loop.body);
+                i += 1;
+                continue;
+            }
+        }
         if (tail && i + 1 === body.count && is<Return>(row)) {
             returned(out, tree, row, true);
         } else {
@@ -453,7 +461,11 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     block(out, tree, row.body);
     if (row.step.count !== 0) {
         out.line();
-        block(out, tree, row.step);
+        if (row.step.count === 1 && is<Store>(tree.statement(row.step, 0))) {
+            statement(out, tree, tree.statement(row.step, 0));
+        } else {
+            block(out, tree, row.step);
+        }
     }
     out.depth -= 1;
     out.line();
