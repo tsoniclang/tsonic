@@ -18,9 +18,10 @@ internal abstract class Flow
     internal abstract void Finish();
     internal abstract Fault? Discard(bool interrupted);
 
-    internal void CheckOwner()
+    internal void CheckOwner() => CheckOwner(owner);
+    internal static void CheckOwner(int thread)
     {
-        if (Environment.CurrentManagedThreadId != owner)
+        if (Environment.CurrentManagedThreadId != thread)
         {
             throw new InvalidOperationException("Task on a different thread");
         }
@@ -85,9 +86,21 @@ internal abstract class Flow
 internal class Execution<T, Policy>(Policy policy = default) : Flow
     where T : struct where Policy : struct, ReleaseItem<T>
 {
-    internal void Release(ref T result) => policy.Release(ref result);
-    private Task<T> body = null!;
-    internal override bool Ready => body.IsCompleted;
+    private Policy release = policy;
+    internal void Release(ref T result) => release.Release(ref result);
+    internal Task<T> Body { get; private set; } = null!;
+    internal override bool Ready => Body.IsCompleted;
+
+    // The call to the local async function is evaluated before its caller
+    // reads the execution it may have created at its first pending wait.
+    internal static Job<T, Policy> Start(Task<T> task, Execution<T, Policy>? flow, Policy policy = default)
+    {
+        if (flow == null) return new(task, policy);
+        flow.release = policy;
+        return flow.Attach(task);
+    }
+
+    internal Execution(Task<T> completed, Policy policy) : this(policy) => Body = completed;
     private Root? registration;
 
     // This root drives a pending job without consuming its outcome.
@@ -109,15 +122,15 @@ internal class Execution<T, Policy>(Policy policy = default) : Flow
         finally { root.End(); }
     }
 
-    protected void SetBody(Task<T> value) => body = value;
+    protected void SetBody(Task<T> value) => Body = value;
 
     internal Job<T, Policy> Attach(Task<T> value)
     {
-        body = value;
+        Body = value;
         return new(this);
     }
 
-    internal T Read() => body.GetAwaiter().GetResult();
+    internal T Read() => Body.GetAwaiter().GetResult();
 
     internal override void Finish()
     {
@@ -125,13 +138,15 @@ internal class Execution<T, Policy>(Policy policy = default) : Flow
         Release(ref result);
     }
 
-    internal override Fault? Discard(bool interrupted)
+    internal override Fault? Discard(bool interrupted) => Discard(Body, release, interrupted);
+
+    internal static Fault? Discard(Task<T> task, Policy policy, bool interrupted)
     {
         T result;
-        try { result = Read(); }
+        try { result = task.GetAwaiter().GetResult(); }
         catch (Closed close) { return close.Failure; }
         catch (Fault error) { return interrupted ? error : null; }
-        try { Release(ref result); }
+        try { policy.Release(ref result); }
         catch (Fault error) { return error; }
         return null;
     }

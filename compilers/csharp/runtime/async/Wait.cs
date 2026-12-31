@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 
 namespace Tsonic.Runtime;
 
@@ -87,11 +88,9 @@ internal sealed class ChildGate(Flow owner, Flow child) : Gate(owner)
     internal Closed? Interruption => closing ? new Closed(failure) : null;
 }
 
-internal readonly struct Wait<T, Policy>(Flow owner, Execution<T, Policy> child) : ICriticalNotifyCompletion
-    where T : struct where Policy : struct, ReleaseItem<T>
+internal readonly struct Wait<T>(Task<T> child, ChildGate? gate) : ICriticalNotifyCompletion where T : struct
 {
-    private readonly ChildGate? gate = child.Ready ? null : new(owner, child);
-    public Wait<T, Policy> GetAwaiter() => this;
+    public Wait<T> GetAwaiter() => this;
     public bool IsCompleted => gate == null;
     public void OnCompleted(Action next) => UnsafeOnCompleted(next);
     public void UnsafeOnCompleted(Action next) =>
@@ -100,6 +99,6 @@ internal readonly struct Wait<T, Policy>(Flow owner, Execution<T, Policy> child)
     public T GetResult()
     {
         if (gate?.Interruption is Closed close) throw close;
-        return child.Read();
+        return child.GetAwaiter().GetResult();
     }
 }

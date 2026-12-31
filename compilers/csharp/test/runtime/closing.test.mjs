@@ -151,7 +151,48 @@ class Probe
             throw new Exception("pending wait lost its gate");
     }
 
-    static void Main() { ChildFirstAction(); Depth(); Occupancy(); Completed(); Waits(); }
+    static void LazyOwner()
+    {
+        Execution<int, PlainItems<int>>? flow = null;
+        var child = new Execution<int, PlainItems<int>>();
+        var pending = child.Attach(Block(child));
+        async Task<int> Run()
+        {
+            var first = new Job<int, PlainItems<int>>(Task.FromResult(3));
+            if (await first.Wait(ref flow) != 3 || flow != null) throw new Exception("eager execution");
+            try { return await pending.Wait(ref flow); }
+            finally { trace += "P"; }
+        }
+        trace = "";
+        var job = Execution<int, PlainItems<int>>.Start(Run(), flow);
+        if (flow?.Current == null) throw new Exception("lost second wait");
+        job.End();
+        job.End();
+        if (trace != "P") throw new Exception(trace);
+
+        var stored = new Job<int, Item>(Task.FromResult(5));
+        var owned = stored.Retain((_, _) => throw new Exception("ready task scheduled"));
+        stored.End();
+        try { owned.End(); throw new Exception("lost release failure"); }
+        catch (Fault e) when (e.Message == "unread") {}
+        owned.End();
+        if (trace != "P5") throw new Exception(trace);
+        var failed = new Job<int, Item>(Task.FromException<int>(new Fault("stored")));
+        failed.End();
+        if (trace != "P5") throw new Exception("released a missing result");
+
+        var bound = new Job<int, PlainItems<int>>(Task.FromResult(11));
+        bool rejected = false;
+        var thread = new System.Threading.Thread(() => {
+            try { bound.Wait(ref flow); }
+            catch (InvalidOperationException) { rejected = true; }
+        });
+        thread.Start();
+        thread.Join();
+        if (!rejected || bound.Wait(ref flow).GetResult() != 11) throw new Exception("thread ownership");
+    }
+
+    static void Main() { ChildFirstAction(); Depth(); Occupancy(); Completed(); Waits(); LazyOwner(); }
 }`;
 
 const requests = `using System;

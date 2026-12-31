@@ -101,10 +101,12 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         const result = symbols.spelling(typeName(row.outcome));
         const task = "global::System.Threading.Tasks.Task";
         const policy = symbols.executor.policy(row.result.policy);
-        lines.push(`        var flow = new ${symbols.spelling(row.result.runner)}(${policy});`);
-        lines.push(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${names.join(", ")}))); }`);
+        const release = policy.isEmpty() ? "" : ", " + policy;
         lines.push(
-            `        catch (${symbols.support("Fault")} error) { return flow.Attach(${task}.FromException<${result}>(error)); }`,
+            `        try { return new(${task}.FromResult(Ready${row.method}(${names.join(", ")}))${release}); }`,
+        );
+        lines.push(
+            `        catch (${symbols.support("Fault")} error) { return new(${task}.FromException<${result}>(error)${release}); }`,
         );
         lines.push("    }");
         lines.push(`    private static ${result} Ready${row.method}(${args.join(", ")})`);
@@ -445,8 +447,10 @@ function environment(lines: mut<string[]>, row: Routine): void {
 function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree: Tree): void {
     const policy = symbols.executor.policy(row.result.policy);
     const result = symbols.spelling(typeName(row.outcome));
-    lines.push(`        var ${row.flow} = new ${symbols.spelling(row.result.runner)}(${policy});`);
-    lines.push(`        return ${row.flow}.Attach(${row.execute}());`);
+    const owner = symbols.spelling(row.result.runner);
+    const release = policy.isEmpty() ? "" : ", " + policy;
+    lines.push(`        ${owner}? ${row.flow} = null;`);
+    lines.push(`        return ${owner}.Start(${row.execute}(), ${row.flow}${release});`);
     lines.push(`        async global::System.Threading.Tasks.Task<${result}> ${row.execute}()`);
     lines.push("        {");
     control(symbols, lines, row, "            ", tree);

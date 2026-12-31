@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Threading.Tasks;
 
 namespace Tsonic.Runtime;
 
@@ -8,7 +9,19 @@ namespace Tsonic.Runtime;
 internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
 {
     private Execution<T, Policy>? execution;
+    private Task<T>? completed;
+    private readonly int owner;
+    private readonly Policy policy;
+
     internal Job(Execution<T, Policy> body) => execution = body;
+    internal Job(Task<T> task, Policy policy = default)
+    {
+        if (!task.IsCompleted) throw new InvalidOperationException("Pending task without an execution");
+        completed = task;
+        owner = Environment.CurrentManagedThreadId;
+        this.policy = policy;
+    }
+
     internal Job<T, Policy> Take()
     {
         var saved = this;
@@ -16,23 +29,59 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
         return saved;
     }
 
+    private Job<T, Policy> Consume()
+    {
+        if (execution is { } flow)
+        {
+            flow.CheckOwner();
+            flow.Retire();
+        }
+        else
+        {
+            if (completed == null) throw new InvalidOperationException("Task already consumed");
+            Flow.CheckOwner(owner);
+        }
+        return Take();
+    }
+
+    // Publication and background roots drive their own flow.
     private Execution<T, Policy> Detach()
     {
-        var body = execution ?? throw new InvalidOperationException("Task already consumed");
-        body.CheckOwner();
-        body.Retire();
-        execution = null;
-        return body;
+        var job = Consume();
+        return job.execution ?? new(job.completed!, job.policy);
     }
 
     internal void End()
     {
-        if (execution != null) Detach().Close();
+        if (execution == null && completed == null) return;
+        var job = Consume();
+        if (job.execution is { } flow) flow.Close();
+        else if (Execution<T, Policy>.Discard(job.completed!, job.policy, false) is Fault failure) throw failure;
     }
 
-    internal Wait<T, Policy> Wait(Flow caller) => new(caller, Detach());
+    private Task<T> TakeForWait(out Flow? pending)
+    {
+        var job = Consume();
+        pending = job.execution is { Ready: false } child ? child : null;
+        return job.completed ?? job.execution!.Body;
+    }
+
+    internal Wait<T> Wait(Flow caller)
+    {
+        var task = TakeForWait(out var pending);
+        return new(task, pending == null ? null : new ChildGate(caller, pending));
+    }
+
+    internal Wait<T> Wait<U, Release>(ref Execution<U, Release>? caller)
+        where U : struct where Release : struct, ReleaseItem<U>
+    {
+        var task = TakeForWait(out var pending);
+        return new(task, pending == null ? null : new ChildGate(caller ??= new(), pending));
+    }
+
     internal Job<T, Policy> Retain(Action<Root, bool> admit)
     {
+        if (completed != null) return Consume();
         var body = execution ?? throw new InvalidOperationException("Task already consumed");
         try { body.Retain(admit); }
         catch (Exception failure)
@@ -41,7 +90,7 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
             try { End(); }
             catch (Fault release) { outcome = release; }
             if (outcome == null) { throw; }
-            return new Execution<T, Policy>().Attach(System.Threading.Tasks.Task.FromException<T>(outcome));
+            return new(Task.FromException<T>(outcome));
         }
         return Take();
     }
