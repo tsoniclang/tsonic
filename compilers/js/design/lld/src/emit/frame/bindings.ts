@@ -18,7 +18,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
 
 /** [lld] Native expressions indexed by this body's stamped binding references. */
 export class Homes {
-    /** [lld] Visit SelectedBody.bindings once in BindingRef order, including implicit inputs and generated storage. Allocate names, cells, parameter keys and guarded holes. Bind signature.captures to Link.creation coordinates in order, including the key for an address. Defer declarations to their actual scopes. */
+    /** [lld] Visit SelectedBody.bindings once in BindingRef order, including implicit inputs and generated storage. Keep authored names. For unnamed storage take suggestion and firstSuffix from the selected binding. Allocate cells, parameter keys and guarded holes. Bind signature.captures to Link.creation coordinates in order, including the key for an address. Defer declarations to their actual scopes. */
     constructor(link: mut<Link>, source: Source) {
         design();
     }

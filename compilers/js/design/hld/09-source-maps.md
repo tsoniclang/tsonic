@@ -11,7 +11,7 @@ How an error and a debugger show the lines of the `.ts` files. The output has a 
 | printer/mapping | the field `mappings`: segments from the text of the output to marks, in the form of the standard | positions in the output: `printer/writer` |
 | project/files | `JavaScriptFile { path, text, sources, mappings }`. Ordered list of source paths for a mapped module, possibly empty. Null for declarations, start.mjs and unmapped language files. | |
 | project/start | `startModule` writes `start.mjs` and enables source maps before the first import | |
-| command/maps | the text of `moduleN.mjs.map`, and the last line of the module that names it | |
+| command/maps | the text of `<package>/<source>.mjs.map`, and the last line of the module that names it | |
 
 ## 2. Marks
 
@@ -43,11 +43,11 @@ A segment that has the mark of the one before it is left out only within one lin
 
 ## 3. Files of the output
 
-`module3.mjs` ends with `//# sourceMappingURL=module3.mjs.map`. The map is
+`shop/orders/lines.mjs` ends with `//# sourceMappingURL=lines.mjs.map`. The map is
 
     { "version": 3, "sources": ["../../src/main.ts"], "names": [], "mappings": "…" }
 
-- `sources` lists paths relative to the output folder, including paths into node_modules. Keep indices in mark order as above. No embedded source text.
+- `sources` lists paths relative to the containing map directory, including paths into node_modules. Keep indices in mark order as above. No embedded source text.
 - For every mapped module write the map even if no segment has a source. Count encoding, bytes, loading and stack translation as costs. A map adds no check at each call.
 - The manifest does not name the maps. The exchange of the output folder treats them like every other file.
 
@@ -58,7 +58,7 @@ A segment that has the mark of the one before it is left out only within one lin
     #!/usr/bin/env node
     import { setSourceMapsSupport } from "node:module";
     setSourceMapsSupport(true, { nodeModules: true });
-    const { main } = await import("./module0.mjs");
+    const { main } = await import("./project/main.mjs");
     main();
 
 Node reads the comment of a module only when it compiles the module, so the call stands before the `import()`. For a [selected start](10-machine.md#application-entry), import its private binding instead and call it once in the same position. With `nodeModules` the modules of an installed library are included.

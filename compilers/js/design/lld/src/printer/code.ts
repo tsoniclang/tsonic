@@ -22,6 +22,11 @@ export class Code {
     declare(this: mut<Code>, binding: Id<Binding>): void {
         design();
     }
+    /** [lld] Resolve this entire declaration group before printing any reference. */
+    assign(this: mut<Code>, mark: uint32): void {
+        design();
+    }
+
     name(this: mut<Code>, binding: Id<Binding>): void {
         design();
     }
