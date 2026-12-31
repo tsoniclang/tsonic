@@ -3,6 +3,7 @@ import type { Growth, MachineElement } from "./instruction.js";
 import {
     Interior,
     type MachineOp,
+    ReplaceValue,
     Storage,
     interiorAccess,
     interiorInspect,
@@ -74,6 +75,11 @@ export class Instruction implements ImplicitlyCopyable {
         this.element = element;
         this.place = place;
         this.growth = growth;
+    }
+
+    // Rust warns where nobody takes the value that a replacement gives back.
+    mustUse(): boolean {
+        return is<ReplaceValue>(this.operation);
     }
 }
 

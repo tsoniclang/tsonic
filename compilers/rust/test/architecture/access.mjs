@@ -27,7 +27,7 @@ const owners = new Map([
     ["Defer", ["releases/step", "types/environment"]],
     ["VerifiedAccess", ["tree/tree", "operations/list", "values/union"]],
     ["Cast", ["values/number", "adapters/conversion"]],
-    ["Convention", ["routine", "adapters/foreign"]],
+    ["Convention", ["body", "adapters/foreign"]],
 ]);
 
 function numeric(type) {

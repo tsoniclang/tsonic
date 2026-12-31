@@ -1,4 +1,3 @@
-import { ReplaceValue } from "@core/operations/machine";
 import {
     type Assign,
     type Attempt,
@@ -364,7 +363,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     }
     if (
         is<Address | Load | Negated | Minus | Method | Global | Binary>(value) ||
-        (is<Instruction>(value) && is<ReplaceValue>(value.operation))
+        (is<Instruction>(value) && value.mustUse())
     ) {
         out.text("let _ = ");
     }
