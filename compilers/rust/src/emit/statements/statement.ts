@@ -1,3 +1,4 @@
+import { boundProven, presentHomes } from "./patterns.js";
 import type { CountedLoop } from "@program/targets/selection/counting";
 import { contextIndex, eventAt, outcomesAt, written, writtenExit, writtenReturn } from "../frame/events.js";
 import { separateRounds, tested } from "../expressions/separate.js";
@@ -66,16 +67,13 @@ import {
     Offer as YieldValue,
 } from "../../tree/statement.js";
 import {
-    BoundCheck,
     CatchAt,
     FinalizeAt,
     type ItemDelivery,
     type Outcome,
     Path,
-    Proven,
     Raise,
     type Suspension,
-    TestOnly,
     type Use,
 } from "@program/targets/control/events";
 import { Id } from "@base/identity/id";
@@ -104,7 +102,6 @@ import {
     Traversal,
     Update,
 } from "@core/bodies/statements";
-import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import {
@@ -366,9 +363,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
 function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, node: PatternCheck<Use>): void {
     const limit = operand(frame, page, node.limit);
     const event = eventAt(page.body, node.check);
-    const check: borrow<Fault | BoundCheck | null> = event.check;
-    const proven =
-        is<BoundCheck>(check) && (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !page.layout.test));
+    const proven = boundProven(page, event.check);
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (!proven && is<Path>(outcome)) {
         frame.begin();
@@ -458,7 +453,9 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     const formed = frame.crossValue(at, condition, false);
     const test = tested(frame, page, at, formed);
     const incoming = frame.assembled;
+    const first = frame.tree.expressions.count();
     const yes = block(frame, page, node.yes);
+    const present = presentHomes(frame, page, test, first);
     const afterYes = frame.assembled;
     frame.assembled = incoming;
     const no =
@@ -468,7 +465,9 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     if (node.no !== null && !completes(frame, page, node.no)) {
         frame.assembled = afterYes;
     }
-    frame.statement(new If(test, yes, no));
+    let branch = new If(test, yes, no);
+    branch.present = present;
+    frame.statement(branch);
     if (at !== null) {
         point(frame, page, at);
     }

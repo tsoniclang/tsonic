@@ -27,7 +27,7 @@ export function run(count: int32, fail: boolean): int32 {
     assert.match(types, /items\.next_back\(\)/);
     assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
     const module = project.files.find(file => file.path === "app/main.rs");
-    assert.match(module.text, /tsonic_runtime::Release::release\(/);
+    assert.match(module.text, /\bRelease::release\(/);
     runClient(
         project,
         `

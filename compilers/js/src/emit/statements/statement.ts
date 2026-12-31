@@ -97,7 +97,7 @@ import { content, fieldRow } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
 import { arrive, depart, jump, usedLabel } from "./exits.js";
-import { replace } from "./stores.js";
+import { directPrevious, replace } from "./stores.js";
 import { chooseLoops, loopTest, request, exhaustionWork, exhaust, close } from "./iteration.js";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
@@ -108,7 +108,9 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     frame.enterLevel(row.site);
     frame.link.from(source.program, row.site);
     if (frame.depth <= 384) {
+        const start = frame.start();
         selected(frame, source, id);
+        frame.annotate(source.program, row.site, start);
     }
     frame.leaveLevel();
 }
@@ -403,7 +405,11 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
         const event = eventAt(source.body, previous.old);
         const type = source.body.binding(previous.saved).type;
         const input = is<Observe>(event.phase) ? copied(frame.link, source.layout, type, old) : old;
-        declare(frame, source, previous.saved, new Stored(input, null));
+        if (directPrevious(frame, source, node)) {
+            frame.homes.alias(previous.saved, input, null, input);
+        } else {
+            declare(frame, source, previous.saved, new Stored(input, null));
+        }
         complete(frame, source, previous.old);
     }
     const condition = node.condition;
@@ -444,7 +450,8 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     const point = eventAt(source.body, node.compute);
     const protects = explicitWork(frame, source, point, failed);
     // JavaScript reads the old value before the right operand, so only a statement between them needs a name.
-    const old = right.count() === 0 && !protects ? before : frame.keep(before, "old");
+    const inline = right.count() === 0 || (frame.link.tree.inert(before) && frame.link.tree.checksOnly(right));
+    const old = inline && !protects ? before : frame.keep(before, "old");
     for (let i: uint32 = 0; i < right.count(); i += 1) {
         frame.include(right.at(i));
     }
@@ -589,7 +596,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     }
     const items = frame.leave();
     const code = frame.link.tree.block(items);
-    const loop = usedLabel(frame, id, false);
+    const loop = usedLabel(frame, id, false, node.label);
     if (node.testAfterBody && condition !== null) {
         frame.statement(new DoWhile(loop, code, condition));
     } else {
@@ -597,7 +604,9 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
             frame.statement(header);
             header = null;
         }
-        frame.statement(new Repeat(loop, condition, step, code, header));
+        const proof = source.body.statement(id).counted;
+        const count = header !== null && condition !== null && step !== null && proof !== null && proof.step === 1;
+        frame.statement(new Repeat(loop, condition, count ? null : step, code, header));
     }
     complete(frame, source, node.onBreak);
 }
@@ -656,8 +665,9 @@ export function writeTraversal(
     loopBody(frame, source, id, node.body, node.onContinue);
     const body = frame.leave();
     const block = frame.link.tree.block(body);
-    const exit = usedLabel(frame, id, false);
-    const separate = !heading.controlled && exit !== null && exhaustionWork(frame, source, node);
+    const jumped = frame.labels.lookup(id.position, 0) !== null;
+    const exit = usedLabel(frame, id, false, node.label);
+    const separate = !heading.controlled && jumped && exhaustionWork(frame, source, node);
     if (separate) {
         frame.enter();
     }
@@ -724,7 +734,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
         if (error !== null && !boxed) {
             name = frame.homes.name(error);
         } else if (boxed || guarded || bypass !== null) {
-            name = frame.link.tree.bindings.add(new Binding("caught"));
+            name = frame.link.tree.bindings.add(new Binding("caught", 1));
         }
         frame.enter();
         if (bypass !== null && name !== null) {
@@ -820,7 +830,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     if (end.count() === 0) {
         frame.effect(offer);
     } else {
-        const resumed = frame.link.tree.bindings.add(new Binding("resumed"));
+        const resumed = frame.link.tree.bindings.add(new Binding("resumed", 1));
         const no = frame.link.tree.addExpression(new TruthLiteral(false));
         frame.statement(new Variable(resumed, no));
         const flag = reference(frame.link.tree, resumed);
@@ -929,7 +939,7 @@ export function loopBody(
     writeStatement(frame, source, body);
     complete(frame, source, onContinue);
     const items = frame.leave();
-    const step = usedLabel(frame, id, true);
+    const step = usedLabel(frame, id, true, null);
     if (step !== null) {
         const code = frame.link.tree.block(items);
         frame.statement(new Group(step, code));

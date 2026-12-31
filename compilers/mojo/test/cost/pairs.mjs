@@ -150,8 +150,9 @@ async function measured(group, functions) {
     const { folder } = await pair(group);
     if (group === "growth") {
         const source = readFileSync(join(folder, "tsonic_program/project/main.mojo"), "utf8");
-        assert.match(source, /output \+= piece/);
-        assert.match(source, /this\.output \+= piece/);
+        assert.match(source, /\n        output\.write\(piece\)/);
+        assert.match(source, /\n        self\.output\.write\(piece\)/);
+        assert.doesNotMatch(source, /exchangeplace\(/);
         assert.doesNotMatch(source, /\bjoin\(/);
     }
     write(folder, "measure.mojo", measurement(functions));

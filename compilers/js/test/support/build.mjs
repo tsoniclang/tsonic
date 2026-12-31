@@ -1,5 +1,5 @@
 import { copyFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const texts = project => Object.fromEntries(project.files.map(({ path, text }) => [path, text]));
@@ -14,6 +14,7 @@ export async function store(project, providers = {}) {
         await writeFile(join(parent, name), text);
     }
     for (const { path, text } of project.files) {
+        await mkdir(join(out, dirname(path)), { recursive: true });
         await writeFile(join(out, path), text);
     }
     for (const name of project.runtime) {

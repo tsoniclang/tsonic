@@ -16,7 +16,7 @@ import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { JavaScriptRequest } from "../src/selection/request";
 import {
     createChoices,
@@ -153,7 +153,7 @@ function write(project: JavaScriptProject, output: mut<Output>, folder: string):
             continue;
         }
         output.text(file.path, file.text + mapComment(file.path));
-        output.text(mapPath(file.path), mapText(real, sources, file.mappings));
+        output.text(mapPath(file.path), mapText(join(real, dirname(file.path)), sources, file.mappings));
     }
     for (let position: uint32 = 0; position < rowCount(project.runtime); position += 1) {
         const name = rowAt(project.runtime, position);

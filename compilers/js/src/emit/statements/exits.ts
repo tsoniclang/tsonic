@@ -20,7 +20,7 @@ export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<La
     if (known !== null) {
         return new Id<Label>(known);
     }
-    const name = frame.link.tree.labels.add(new Label());
+    const name = frame.link.tree.labels.reserve();
     frame.labels.insert(id.position, step ? 1 : 0, name.position);
     return name;
 }
@@ -90,7 +90,12 @@ export function arrive(
     }
 }
 
-export function usedLabel(frame: Frame, id: StatementRef, step: boolean): Id<Label> | null {
+export function usedLabel(frame: mut<Frame>, id: StatementRef, step: boolean, wanted: string | null): Id<Label> | null {
     const known = frame.labels.lookup(id.position, step ? 1 : 0);
-    return known === null ? null : new Id<Label>(known);
+    if (known === null) {
+        return wanted === null ? null : frame.link.tree.labels.add(new Label(wanted));
+    }
+    const target = new Id<Label>(known);
+    frame.link.tree.labels.complete(target, new Label(wanted));
+    return target;
 }

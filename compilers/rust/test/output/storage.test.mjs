@@ -129,7 +129,7 @@ test("a returned task starts without an ambient loop", () => {
     `);
     assert.equal(diagnostic, null);
     assert.doesNotMatch(project.files.find(file => file.path === "lib.rs").text, /start::require/);
-    assert.ok(project.files.some(file => file.text.includes("task::started(")));
+    assert.ok(project.files.some(file => /\bstarted\(/.test(file.text)));
 });
 
 test("recursive constant arms allocate the same blocks as runtime values", () => {
@@ -260,7 +260,7 @@ test("Rust callers retain the release obligation until transfer or drop", () => 
     `);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /tsonic_runtime::Owned::new\(result,/);
+    assert.match(root, /\bOwned::new\(result,/);
     assert.match(root, /::consume\(a0\.transfer\(\)\)/);
     assert.match(project.files.find(file => file.path === "app/main.rs").text, /pub\(crate\) id:/);
 });

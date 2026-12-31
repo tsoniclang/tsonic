@@ -58,7 +58,7 @@ function flagged(entry: Entry, limits: Uint32Vector | null): boolean {
     design();
 }
 
-/** [lld] Given an effective key from Cleanup.first or Entry.success, follow resolved success references. A native finally handles only the ordered suffix open in this lexical frame, and a native loop handles the end of its source with its flags. Null limits admit only NoWork. */
+/** [lld] Given an effective key from Cleanup.first or Entry.success, follow resolved success references. A native finally handles only the ordered suffix open in this lexical frame, and a native loop handles its sole source end, whether ordered or a proven terminal action. Null limits admit only NoWork. */
 export function silentChain(cleanup: Cleanup, key: EntryKey, limits: Uint32Vector | null): boolean {
     design();
 }

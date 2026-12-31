@@ -211,7 +211,7 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 
 The exits of `Protect` are types of their own, so an empty one cannot be expressed.
 
-**Bindings, not names.** `emit` creates a binding with the name that the programmer wrote, or `null` for a temporary. It refers to the binding by its id. It never builds a name, checks for a conflict or looks for a free prefix.
+**Binding identity.** `emit` attaches the authored spelling or an ordered set of names from the shared value origin to each binding. All uses refer to that binding by id. The printer resolves lexical collisions. Loop labels use their own active nesting scope. A labelled loop keeps its source label even if no jump refers to it. The printer keeps generated labels clear of all authored labels, and chooses the target of each jump by identity.
 
 ## 5. Printer
 
@@ -232,7 +232,19 @@ The only code that produces JavaScript text.
 
 **Statement order.** Emit a common cleanup continuation at its selected join. Print the statements of each block in order at their actual depth. Start or end the mapped range for each occurrence at its generated position.
 
+**Updates and exits.** A direct arithmetic, bitwise or shift assignment that reads the same lexical binding first uses its compound operator. Keep every conversion around a result and every separate read needed before an effect. A property or index can involve an observable lookup. Only omit a bare return at the end of the outer routine body. Every nested exit still transfers control, including through cleanup.
+
+**Loop counters.** Use the implicit native increment only for shared's proven CountedLoop with unit step, an emitted header variable, a simple comparison and a single step expression. The initializer and comparison keep their original evaluation and source marks. A null proof uses the ordinary loop, including wrapping.
+
+**Element selection.** Consume a single-use selector directly when its bounds event is quiet and the target emits no check. Respect the shared proof and test policy. Evaluate a checked selector once before the check and reuse that value for the access.
+
+**Numeric expressions.** Widening an integer to BigInt needs no reduction when the destination contains the entire source range. Use the opposite strict equality operator to negate an equality test. Preserve relational tests with NaN and the sign of zero wherever observable.
+
 **Parentheses.** Printed only where they are needed. Special cases of the JavaScript grammar: a statement that begins with `{` or `function`, an arrow body that begins with `{`, `??` beside `&&` or `||`, a negative left operand of `**`, a number before a dot, `yield` and assignment as operands.
+
+**Source comments.** Shared selects comments by source site, including whether they follow a statement. Attach them to the native declaration, field or parameter that survives selection. For one statement lowered to several, put leading comments before the first and trailing comments after the last. Keep documented class and constructor sites separate. If the constructor becomes a free function, print the class documentation before the constructor documentation on that function. An implicit receiver has the site of its class and carries none of that documentation. Omit comments of absent items. Print each line through the writer so indentation and map positions agree. Use JSDoc for documentation, safe block comments in parameter lists and line comments on ordinary statements. A comment never changes control flow or introduces a directive.
+
+**Class methods.** Resolve method names on their own prototype before checking interface delivery. Reserve fields and all unique authored method names first. Only competing closed methods need shared instance names. The definition, calls, cleanup and dispatch use that one choice.
 
 **Members.** `object.name` if the name is a valid identifier name, otherwise `object["name"]`. In an object literal the field `__proto__` is written `["__proto__"]`, because the plain form sets the prototype.
 
@@ -242,20 +254,45 @@ Requests for a helper enter the module's queue once, with the origin of the requ
 
 ## 6. Names
 
-**Names.** The wanted name is kept if it is a valid identifier, is not the root of an intrinsic and is not used by another binding that is visible at that point. If it is only taken, a number is added: `value_1`. If it is not a valid identifier, the binding gets a generated name like a temporary: `$1`, `$2`.
+**Bindings.** Keep the authored name of each declaration, parameter, field and local.
+Use the selected name of a closed function or class in its defining module. A single
+application keeps its name. Applications that need distinguishing use the shared type
+arguments. A method has its own class scope. A public alias remains a separate export.
 
-All names of a scope are given when the scope is entered: first the module, then the parameters of a function, then every block with all its declarations. An arrow can refer to a binding that is declared later in an enclosing block, so that binding has its name before the arrow is printed and no inner binding can take it. When a block ends, its names are free again, so two loops one after the other can both use `i`. The result depends only on the tree.
+For each required save try shared candidates in order. Keep a supplied authored
+spelling unchanged. Join generated words in lower camel case for functions and
+values and upper camel case for types. If two generated values both need the
+same name, try later choices before numbering the first choice. For storage introduced
+only by JavaScript use its role, such as `key`, `result` or `error`. Before printing
+a scope, collect its declarations, including later declarations captured by a closure.
+The emitter records which module bindings each source routine references. A routine includes its nested closures. An authored local may shadow a module binding unused by that routine. When the routine uses both, give a generated import an alias before renaming the local. Distinct local bindings within one routine still obey the open lexical scopes, including forward captures.
+The emitter stores native spellings in the tree. The printer has no dependency
+on the program. Reserve legal authored names first, then distinct first choices.
+On conflict, try each later spelling before numbering. Recheck first choices
+after alternatives are allocated. A unique generated name stays plain. Two generated
+counters in one scope become `counter_1` and `counter_2`. A save of an authored
+`count` beside it becomes `count_2`. Skip occupied spellings, strict module words
+and intrinsic roots. Resolve ties in declaration order. Release reservations on scope
+exit, including the suffix counters, so independent functions and loops reuse names.
 
 **Output modules and link names**
 
 The [library manifest](07-command.md#5-manifest) records the public
 names and passing conventions. For library declarations see [TypeScript callers](#typescript-callers-of-a-library).
 
-**Output modules.** A module becomes a file if a selected export belongs to it or if it defines a function or a module constant that is needed. The files are `module0.mjs`, `module1.mjs` and so on in the order of the program.
+**Output modules.** A module becomes a file if a selected export belongs to it or if it defines a function or a module constant that is needed. Use the shared package and logical source path with the JavaScript extension.
+For example, `shop/orders/lines.ts` produces `shop/orders/lines.mjs`. Keep classes
+and their methods with the defining source. Erased types add no runtime declarations.
+Keep `start.mjs` and `runtime/` at the output root. Reserve these and the manifest and
+handle names before assigning package directories. If a package collides, rename
+its first component consistently for all its files. Form relative module URLs from
+the importing directory, including re-exports and links to runtime and native files.
+Leave bare package names and absolute URLs unchanged. The manifest records paths
+relative to the output root. Neither physical source paths nor module numbers name files.
 
 **Link names.** The name that a module exports is data of the tree (`Export { binding, name }`), and importers use the same text. The name inside the module can differ. So modules can be printed in any order.
 
-Reserve P24 public names first. Keep the first exported spelling for internal imports from the defining module. Assign private cross-module names to functions then constants in program order. Qualify a class constant as `Math_PI`. For a private conflict or `then` add a suffix such as `size_1`.
+Reserve P24 public names first. Keep the first exported spelling for internal imports from the defining module. Assign private cross-module names to functions then constants in program order. Qualify a class constant as `Math_PI`. For a private conflict or `then` add a suffix such as `size_2`.
 
 `site`, the constant with package and path for faults, exists if the module contains a check.
 
@@ -452,8 +489,8 @@ The type functions of `emit/adapters/helper` are not exported. Each module has i
 
 ### TypeScript callers of a library
 
-For each root with selected entries, `project/declarations` writes one `moduleN.d.ts` beside
-`moduleN.mjs`. Use the same publication rows and passing modes as the manifest, including
+For each root with selected entries, `project/declarations` writes one `.d.ts` beside
+the matching `.mjs`. Use the same publication rows and passing modes as the manifest, including
 renames and re-exports. Each library export in the manifest names its `types` file.
 A package author points the corresponding `exports` condition `types` there before
 `import`. The build leaves the author's package file alone. A sibling `.d.mts` forwards
@@ -461,7 +498,10 @@ direct imports of the `.mjs` to the same declarations. Keep these files in `proj
 modules go in `project.files`. Applications have an empty declaration list.
 
 Use [part 2](02-values.md) layouts and P24 `names` for selected roots, aliases and stable identities.
-Use `selected(root)` and `alias(type)`. Emit companion aliases in source order. Use `code(type)` including shared collision extensions for branded identities. Discovery numbers stay private.
+Use `selected(root)` and `alias(type)`. Emit companion aliases in source order. Use `code(type)` only as the quoted identity of a brand. Name the handle from the selected type.
+Keep the identity independent of its local spelling. Form declaration references from the
+directory of their own file, including references to the shared handles file. Use authored
+parameter names when available and protect them from generated keys. Discovery numbers stay private.
 When a public word cannot bind a type or changes how TypeScript reads a type reference,
 declare a fresh local type and export it under the public word. References use that local.
 A function and type with the same public spelling share a binding and one export clause.
@@ -480,7 +520,7 @@ Write other types structurally. Do not copy source comments. A thrown failure ad
 
 Describe the selected shapes once per declaration file. Reuse existing aliases. At a repeated structural object or a recursive edge, bind a fresh private name and print references. Bind it before printing its children. Use an interface for a recursive record where a bare alias would refer to itself. Walk with an explicit work list. Each selected shape and outgoing field contributes at most once per distinct passing form. Shared subtrees cannot cause exponential expansion.
 
-For `class Folder { children: Folder[]; }` in a public result with ordinary fields, an unnamed shape can use `interface $Folder { children: $Folder[] }`. No additional JS export. No depth cutoff to unknown. This does not legalize a transparent recursive source alias. An invalid exposure follows section 8. A required layout missing from Program stops generation.
+For `class Folder { children: Folder[]; }` in a public result with ordinary fields, an unnamed shape can use `interface Folder { children: Folder[] }`. No additional JS export. No depth cutoff to unknown. This does not legalize a transparent recursive source alias. An invalid exposure follows section 8. A required layout missing from Program stops generation.
 
 ### The interface of the package
 

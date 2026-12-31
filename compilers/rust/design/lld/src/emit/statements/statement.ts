@@ -89,6 +89,7 @@ function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Spl
 }
 
 /** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. */
+/** [lld] After the true block, select borrowed patterns from its expression interval before emitting the false block. */
 function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Branch<Use>): void {
     design();
 }

@@ -10,15 +10,14 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { signalReplacement, writtenSignal, ConstructorBody } from "@program/targets/control/bodies";
 import type { Form } from "@program/targets/control/bodies";
-import { StepRef, Guarded, Install } from "@program/targets/control/cleanup";
-import type { Work, Entry, InstallValue } from "@program/targets/control/cleanup";
+import type { InstallValue } from "@program/targets/control/cleanup";
 import { Deref, Guard } from "@program/targets/control/events";
 import type { Use, Location } from "@program/targets/control/events";
 import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeCall, runtimeCall3, runtimeCall2 } from "../adapters/apply.js";
 import { viewed } from "../adapters/view.js";
-import { entryBlock, complete, assignPlace } from "../cleanup/entries.js";
+import { entryBlock, complete, assignPlace, immediateInstall } from "../cleanup/entries.js";
 import { inGroup, Installation } from "../cleanup/route.js";
 import { required } from "../expressions/expression.js";
 import { readInput, deliveredType, projectField, settle } from "../expressions/places.js";
@@ -172,7 +171,10 @@ function replaceAt(
             }
             const input = work.source;
             if (input === null) {
-                if (optional !== null || !immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position))) {
+                if (
+                    optional !== null ||
+                    !immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position), false)
+                ) {
                     const named = frame.temporary(value, false);
                     given = owned ? movedOut(frame.link, target, named) : named;
                 }
@@ -282,19 +284,6 @@ export function splitOwner(
     const dynamic = reading.program.types.kind(type).same(kindList);
     const empty = runtimeCall(frame.link, dynamic ? runtimeSpentlist : runtimeForget, moved);
     frame.statement(new Evaluate(empty, true));
-}
-
-function immediateInstall(reading: Reading, entry: Entry): boolean {
-    const start = entry.start;
-    if (!is<StepRef>(start) || rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0) {
-        return false;
-    }
-    const step = rowAt(rowAt(reading.cleanup.generals, start.plan.position).steps, start.position);
-    if (is<Guarded>(step) || rowCount(step.before) !== 0 || step.failure !== null) {
-        return false;
-    }
-    const work: borrow<Work> = step.work;
-    return is<Install>(work) && work.entry.position === entry.key.position;
 }
 
 export function storeInput(reading: Reading, frame: mut<Frame>, node: Store<Use>, value: ExpressionId): ExpressionId {

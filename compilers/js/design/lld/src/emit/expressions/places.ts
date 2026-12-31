@@ -58,7 +58,7 @@ function lentName(frame: mut<Frame>, source: Source, use: Use, value: Stored): S
     design();
 }
 
-/** [lld] Whether the consumer uses this copied or moved value at once and its type has no observable end. A lent value needs the wider mark, no cell and no location. */
+/** [lld] Whether the consumer uses this copied or moved value at once and the binding needs no separate end, including when a native loop consumes and closes it. A lent value needs the wider mark, no cell and no location. */
 function taken(frame: Frame, source: Source, use: Use, id: BindingRef): boolean {
     design();
 }

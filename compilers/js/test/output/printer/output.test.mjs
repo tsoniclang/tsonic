@@ -164,15 +164,15 @@ test("names stay as written unless they collide", () => {
     ]);
     assert.equal(
         text,
-        "const value = 1;\n\nfunction Math_1(value_1) {\n    const value_2 = value_1;\n    const $1 = value;\n" +
-            "    const $2 = value_2;\n    return $2;\n}\n",
+        "const value = 1;\n\nfunction Math_2(value_2) {\n    const value_3 = value_2;\n    const await_2 = value;\n" +
+            "    const value_4 = value_3;\n    return value_4;\n}\n",
     );
 });
 
 test("only typed arrays used by the emitter reserve their names", () => {
     for (const spelling of ["Float32Array", "Float64Array", "Int32Array", "BigUint64Array"]) {
         const text = print(api, [{ kind: "constant", binding: name(spelling), value: integer(1) }]);
-        const emitted = spelling.startsWith("Float") ? spelling : spelling + "_1";
+        const emitted = spelling.startsWith("Float") ? spelling : spelling + "_2";
         assert.equal(text, `const ${emitted} = 1;\n`);
     }
 });
@@ -267,13 +267,13 @@ test("a chain of 100,000 operators needs no deep stack", () => {
 test("a program starts with main, and one that gives a task ends with it", () => {
     const first = '#!/usr/bin/env node\nimport { setSourceMapsSupport } from "node:module";\n',
         maps = "setSourceMapsSupport(true, { nodeModules: true });\n";
-    const load = 'const { main } = await import("./module0.mjs");\n';
-    const plain = api.start("module0.mjs", "main", false);
+    const load = 'const { main } = await import("./project/main.mjs");\n';
+    const plain = api.start("project/main.mjs", "main", false);
     assert.deepEqual(
         [api.filePath(plain, 0), api.fileText(plain, 0), api.runtimeCount(plain)],
         ["start.mjs", first + maps + load + "main();\n", 0],
     );
-    const waiting = api.start("module0.mjs", "main", true);
+    const waiting = api.start("project/main.mjs", "main", true);
     assert.equal(api.fileText(waiting, 0), first + maps + load + "await main();\n");
     api.useRuntime(waiting);
     const names = Array.from({ length: api.runtimeCount(waiting) }, (_, position) =>
@@ -320,6 +320,7 @@ test("a test prepared inside else uses its own block and name", () => {
     const { text } = api.print(b);
     assert.equal((text.match(/else \{/g) ?? []).length, 1000);
     assert.equal((text.match(/const item(?:_\d+)? = false;/g) ?? []).length, 1000);
-    assert.match(text, /if \(item_999\) \{\s+return 999;/);
+    assert.doesNotMatch(text, /\bitem_1\b/);
+    assert.match(text, /if \(item_1000\) \{\s+return 999;/);
     assert.match(text, /return 1000;/);
 });

@@ -9,6 +9,11 @@ import type { Use } from "@program/targets/control/events";
 import type { Point } from "@core/bodies/structure";
 import type { Address, Stored } from "../frame/address.js";
 
+/** [lld] Recognize an immediate first read of the saved text in a compound store. Keep all later operand work under the usual interpolation ordering. */
+export function directPrevious(frame: Frame, source: Source, node: Store<Use>): boolean {
+    design();
+}
+
 /** [lld] Write a replacement without losing the selected location or duplicating its installation. */
 /** [lld] Read Outcomes.replacement. Install directly with no plan or a sole unconditional Install for this entry with no samples, changes or successor work. Otherwise run that entry, including installation after a failed old end. Arrival cannot install again. */
 export function replace(

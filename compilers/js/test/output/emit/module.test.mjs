@@ -23,8 +23,27 @@ test("a module imports its runtime files once, and only what it uses", async () 
         project.files.find(file => file.path === project.exports.find(e => e.name === name).module).text;
     assert.doesNotMatch(moduleOf("same"), /import/);
     const second = moduleOf("sum");
-    assert.equal(second.match(/import .* from "\.\/runtime\/fault\.mjs";/g).length, 1);
+    assert.equal(second.match(/import .* from "\.\.\/runtime\/fault\.mjs";/g).length, 1);
     assert.equal(second.match(/const site = /g).length, 1);
+});
+
+test("authored labels survive on loops and traversals without changing jump targets", async () => {
+    const { text, api } = await run(`
+        export function walk(values:int32[]):int32 {
+            let sum = 0;
+            rows: for (let i:int32 = 0; i < 2; i += 1) {
+                loop: for (const n of values) {
+                    if (n < 0) break rows;
+                    sum += n;
+                }
+            }
+            return sum;
+        }`);
+    assert.match(text, /rows: for \(/);
+    assert.match(text, /loop: for \(/);
+    assert.match(text, /break rows;/);
+    assert.equal(api.walk([1, 3, -2]), 4);
+    assert.equal(api.walk([1, 3]), 8);
 });
 
 test("a program without checks needs no runtime file", async () => {
@@ -245,8 +264,8 @@ test("long expressions around closures in closures do not add up", async () => {
 
 test("bounds and division by zero share one named import and keep their separate failure sites", async () => {
     const { text, api } = await run("export function read(xs:int32[],i:uint32):int32 {return 2 / xs[i]}");
-    assert.match(text, /^import \{ bounds, divisor \} from "\.\/runtime\/fault\.mjs";/);
-    assert.equal(text.match(/from "\.\/runtime\/fault\.mjs"/g).length, 1);
+    assert.match(text, /^import \{ bounds, divisor \} from "\.\.\/runtime\/fault\.mjs";/);
+    assert.equal(text.match(/from "\.\.\/runtime\/fault\.mjs"/g).length, 1);
     assert.equal(api.read([1], 0), 2);
     assert.throws(() => api.read([], 0), { category: "Bounds" });
     assert.throws(() => api.read([0], 0), { category: "ZeroDivisor" });

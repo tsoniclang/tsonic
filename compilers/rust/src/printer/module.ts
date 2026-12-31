@@ -410,27 +410,19 @@ export class Draft {
     readonly prefix: string;
     private readonly path: string;
     private readonly header: string;
-    private readonly body: Parts;
-    private variants: List<RustVariant>;
-    private statics: List<string>;
-    private authored: List<Authored>;
+    body: Parts;
+    variants: List<RustVariant>;
+    statics: List<string>;
+    authored: List<Authored>;
 
-    constructor(
-        prefix: string,
-        path: string,
-        header: string,
-        body: owned<Parts>,
-        variants: owned<List<RustVariant>>,
-        statics: owned<List<string>>,
-        authored: owned<List<Authored>>,
-    ) {
+    constructor(prefix: string, path: string, header: string) {
         this.prefix = prefix;
         this.path = path;
         this.header = header;
-        this.body = move(body);
-        this.variants = move(variants);
-        this.statics = move(statics);
-        this.authored = move(authored);
+        this.body = new Parts();
+        this.variants = createList<RustVariant>();
+        this.statics = createList<string>();
+        this.authored = createList<Authored>();
     }
 
     finish(this: owned<Draft>, tail: Parts | null): RustFile {
@@ -491,8 +483,6 @@ export function definitions(
 }
 
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
-    let variants = createList<RustVariant>();
-    let statics = createList<string>();
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
@@ -503,7 +493,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
     }
-    const header = out.finish();
+    let draft = new Draft(concat("crate::", prefix), path, out.finish());
     out.parts = new Parts();
     for (let i: uint32 = 0; i < tree.bindings.count(); i += 1) {
         const id = new Id<Binding>(i);
@@ -534,7 +524,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             out.bind(concat("VALUE_", decimal(item.index)));
             storage(out, tree, item);
             if (item.lazy) {
-                appendRow(statics, name);
+                appendRow(draft.statics, name);
             }
         } else if (is<Notice>(item)) {
             out.text("// deprecated ");
@@ -565,7 +555,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
                 const arm = tree.variants.at(tree.variants.item(arms, j));
                 let payload = new Writer(blocks);
                 printType(payload, tree, arm.type);
-                appendRow(variants, new RustVariant(owner, arm.name, payload.finish()));
+                appendRow(draft.variants, new RustVariant(owner, arm.name, payload.finish()));
             }
         } else if (is<Struct>(item)) {
             if (!tree.usage.names(concat("crate::", concat(prefix, item.name)))) {
@@ -593,20 +583,14 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
         scope(out, tree, "");
     }
     const empty = createList<Authored>();
+    const rest = new Parts();
     const authored = move(out.authored);
     out.authored = move(empty);
-    const rest = new Parts();
     const body = move(out.parts);
     out.parts = move(rest);
-    return new Draft(
-        concat("crate::", prefix),
-        path,
-        header,
-        move(body),
-        move(variants),
-        move(statics),
-        move(authored),
-    );
+    draft.authored = move(authored);
+    draft.body = move(body);
+    return move(draft);
 }
 
 // The implementations that classes promise stand apart from their structs,

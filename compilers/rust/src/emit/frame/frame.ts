@@ -47,7 +47,7 @@ import {
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Emission, SelectedBody } from "@program/targets/control/bodies";
 import type { Block } from "../../tree/block.js";
-import type { Home } from "./bindings.js";
+import { type Home, Origins } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
 import { Address, Element, type Expression, Field, Load, Optional, Truth, Variable } from "../../tree/expression.js";
@@ -97,7 +97,7 @@ class FlagWrite implements ImplicitlyCopyable {
 export class Frame {
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;
-    origins: PairIndex;
+    origins: Origins;
     growing: Growing | null;
     emission: Emission;
     tree: mut<Tree, tree>;
@@ -237,7 +237,7 @@ export class Frame {
 
     constructor(tree: mut<Tree>, body: SelectedBody, cleanup: Cleanup, storage: owned<List<Home>>) {
         this.suggestion = null;
-        this.origins = new PairIndex();
+        this.origins = new Origins();
         this.first = tree.bindings.count() - rowCount(storage);
         this.tree = tree;
         this.owner = body.owner.serial;
@@ -642,7 +642,7 @@ export class Frame {
         const id = this.tree.bindings.add(new Binding(null, null, false, null));
         const expression = this.suggestion;
         if (expression !== null) {
-            this.origins.insert(id.position, 0, expression.position);
+            this.origins.add(id, expression);
         }
         return id;
     }

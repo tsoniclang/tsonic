@@ -161,7 +161,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Remap>(row)) {
         remap(out, tree, row);
     } else if (is<Extract>(row) || is<Matches>(row)) {
-        selection(out, tree, id, row);
+        new ArmPrinter(expression).selection(out, tree, id, row);
     } else if (is<Optional | Payload>(row)) {
         shape(out, tree, id, row);
     } else if (is<Filled>(row)) {
@@ -378,6 +378,10 @@ function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
 }
 function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vector): void {
     if (is<Address>(row)) {
+        const place = tree.expressionAt(row.place);
+        if (!row.mutable && is<Load>(place) && place.safe && is<Payload>(tree.expressions.at(row.place))) {
+            return expression(out, tree, place.pointer);
+        }
         if (new ArmPrinter(expression).reach(out, tree, row.place, row.mutable)) {
             return;
         }
@@ -609,43 +613,6 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.text(")");
     } else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) {
         out.text("?");
-    }
-}
-function selection(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Matches | Extract): void {
-    if (is<Matches>(row)) {
-        const tags = row.tags;
-        if (is<boolean>(tags)) {
-            const operand = tree.expressionAt(row.value);
-            if (is<Optional>(operand) && operand.value === null) {
-                return out.text(tags ? "true" : "false");
-            }
-            out.text("{ let _ = &");
-            expression(out, tree, row.value);
-            out.text(tags ? "; true }" : "; false }");
-            return;
-        }
-        out.text("matches!(");
-        expression(out, tree, row.value);
-        out.text(", ");
-        for (let i: uint32 = 0; i < tags.count; i += 1) {
-            if (i !== 0) {
-                out.text(" | ");
-            }
-            pattern(out, tree.tags.at(tree.tags.item(tags, i)), false);
-        }
-        out.text(")");
-        return;
-    }
-    if (!row.consume) {
-        return new ArmPrinter(expression).place(out, tree, id);
-    }
-    out.text(row.boxed ? "(match " : "match ");
-    expression(out, tree, row.value);
-    out.text(" { ");
-    pattern(out, row.tag, true);
-    out.text(" => payload, _ => unreachable!() }");
-    if (row.boxed) {
-        out.text(").into_inner()");
     }
 }
 function remap(out: mut<Writer>, tree: Tree, row: Remap): void {

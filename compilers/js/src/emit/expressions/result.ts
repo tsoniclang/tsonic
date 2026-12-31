@@ -32,15 +32,15 @@ import { Binding } from "../../tree/binding.js";
 import { Assign } from "../../tree/expression.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 
-function variable(frame: mut<Frame>): ExpressionId {
-    const id = frame.link.tree.bindings.add(new Binding(null));
+function variable(frame: mut<Frame>, name: Binding): ExpressionId {
+    const id = frame.link.tree.bindings.add(name);
     frame.statement(new Variable(id, null));
     return reference(frame.link.tree, id);
 }
 
-export function temporary(frame: mut<Frame>, keyed: boolean): Stored {
-    const base = variable(frame);
-    return new Stored(base, keyed ? variable(frame) : null);
+export function temporary(frame: mut<Frame>, keyed: boolean, name: Binding): Stored {
+    const base = variable(frame, name);
+    return new Stored(base, keyed ? variable(frame, new Binding("key", 1)) : null);
 }
 
 export function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored, value: Stored): void {
@@ -85,7 +85,7 @@ export function consumed(frame: mut<Frame>, source: Source, type: TypeId, callee
         items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
         result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
     } else {
-        result = temporary(frame, value.key !== null);
+        result = temporary(frame, value.key !== null, new Binding("result", 1));
         assign(frame, items, result, value);
     }
     const body = frame.link.tree.block(items);
@@ -124,7 +124,7 @@ export function protectedOperation(
             items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
             result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
         } else {
-            result = temporary(frame, value.key !== null);
+            result = temporary(frame, value.key !== null, new Binding("result", 1));
             assign(frame, items, result, value);
         }
         let block = frame.link.tree.block(items);

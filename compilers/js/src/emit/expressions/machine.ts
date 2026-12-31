@@ -176,7 +176,7 @@ function cloneAction(frame: mut<Frame>, source: Source, clone: InstanceId): Expr
     if (!source.layout.selection.facts.needsExecutor(source.layout.selection.facts.bodies.instance(clone))) {
         return call;
     }
-    const seed = frame.link.tree.bindings.add(new Binding("seed"));
+    const seed = frame.link.tree.bindings.add(new Binding("seed", 1));
     let inputs = new IdList<Binding>();
     inputs.append(seed);
     const value = reference(frame.link.tree, seed);

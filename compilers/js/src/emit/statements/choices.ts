@@ -23,7 +23,7 @@ function matchKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>): Expression
         const raw = writeUse(frame, source, use);
         return decision(frame, source, use, raw, false).value;
     }
-    const matched = frame.link.tree.bindings.add(new Binding("matched"));
+    const matched = frame.link.tree.bindings.add(new Binding("matched", 1));
     frame.statement(new Variable(matched, null));
     const flag = reference(frame.link.tree, matched);
     let rest: Block | null = null;
@@ -67,7 +67,7 @@ export function comparison(
     const found = guard === null ? match : frame.keep(match, "matched");
     let accepted = found;
     if (guard !== null) {
-        const take = frame.link.tree.bindings.add(new Binding("accepted"));
+        const take = frame.link.tree.bindings.add(new Binding("accepted", 1));
         const no = frame.link.tree.addExpression(new TruthLiteral(false));
         frame.statement(new Variable(take, no));
         accepted = reference(frame.link.tree, take);

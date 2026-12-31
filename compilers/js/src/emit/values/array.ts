@@ -86,8 +86,8 @@ function zero(tree: mut<Tree>, element: Shape): ExpressionId {
 
 // Build rows in their own lexical scope, at the original expression site.
 function rows(tree: mut<Tree>, shape: ArrayShape, array: ExpressionId, inner: ExpressionId): ExpressionId {
-    const result = tree.bindings.add(new Binding("rows"));
-    const index = tree.bindings.add(new Binding("i"));
+    const result = tree.bindings.add(new Binding("rows", 1));
+    const index = tree.bindings.add(new Binding("i", 1));
     const value = reference(tree, result);
     const i = reference(tree, index);
     const length = integer(tree, shape.length);

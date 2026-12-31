@@ -19,7 +19,7 @@ import type { Reading } from "../frame/source.js";
 import type { LabelSubject } from "./choices.js";
 import { Block } from "../../tree/block.js";
 
-/** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. Record each test at its own operation with decide. Only shared grants implicit sequencing credit. A skipped form gets no credit. */
+/** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. Record each test at its own operation with decide. Only shared grants implicit sequencing credit. A skipped form gets no credit. Attach the selected non-sequence site to the native span only when that span exists. */
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     design();
 }

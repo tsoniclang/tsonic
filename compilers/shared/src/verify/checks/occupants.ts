@@ -3,6 +3,8 @@ import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { FieldStep, type PlaceId } from "../../core/storage/place.js";
+import { type OperationId, type OperationRow } from "../../core/operations/operation.js";
+import { Write } from "../../core/operations/transfer.js";
 import {
     Action,
     type ActionId,
@@ -12,6 +14,14 @@ import {
     type Route,
     type Work,
     ByFlag,
+    Conditional,
+    FirstStore,
+    type FlagId,
+    Occupied,
+    Replace,
+    type Replacement,
+    type ReplacementId,
+    type Start,
     FlagChange,
     Install,
     Lose,
@@ -21,7 +31,7 @@ import {
 import { Value } from "../../core/bodies/ways.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../../core/storage/slot.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 
 export const localDuty: uint32 = 1;
 export const retainedDuty: uint32 = 2;
@@ -198,10 +208,87 @@ export class Occupants {
         }
     }
 
+    private guard(
+        this: mut<Occupants>,
+        code: Verified,
+        flag: FlagId,
+        slot: SlotId | null,
+        place: PlaceId | null,
+    ): void {
+        if (slot === null) {
+            const path = place === null ? null : this.part(code, place);
+            if (path !== null) {
+                const old = this.parts.insert(path, 0, flag.position + 1);
+                if (old !== null && old !== flag.position + 1) {
+                    this.valid = false;
+                }
+            }
+            return;
+        }
+        const owner = this.guardedSlots.at(flag.position);
+        if (owner !== 0 && owner !== slot.position + 1) {
+            this.valid = false;
+        }
+        this.guardedSlots.replace(flag.position, slot.position + 1);
+        const prior = this.flags.at(slot.position);
+        if (prior !== 0 && prior !== flag.position + 1) {
+            this.valid = false;
+        }
+        this.flags.replace(slot.position, flag.position + 1);
+        const input = slot.position < this.base && is<InputSlot | CaptureSlot>(code.body.slot(slot).role);
+        if (code.flag(flag).start !== input) {
+            this.valid = false;
+        }
+    }
+
+    // A replacement can sample occupancy even when no hook is owed.
+    // The write determines the destination, including a constructor field.
+    private replacement(this: mut<Occupants>, code: Verified, write: OperationId, key: ReplacementId): void {
+        const prior = code.replacement(key);
+        if (!is<Conditional>(prior)) {
+            return;
+        }
+        const op = code.body.row(write).operation;
+        const yes = code.replacement(prior.yes);
+        if (!is<Write>(op) || !is<Occupied>(yes) || !is<FirstStore>(code.replacement(prior.no))) {
+            this.valid = false;
+            return;
+        }
+        const root = code.body.place(op.place).root;
+        if (!is<Id<Slot>>(root) || !root.same(code.remaining(yes.parts).source)) {
+            this.valid = false;
+            return;
+        }
+        const slot = positionOf(code, op.place, this.receiver);
+        this.guard(code, prior.flag, slot, op.place);
+    }
+
+    private replacementFlags(this: mut<Occupants>, code: Verified): void {
+        for (let i: uint32 = 0; i < code.facts.replaced.count(); i += 1) {
+            const start = new Id<Start>(i);
+            const prior = code.facts.replaced.at(start);
+            if (prior !== null) {
+                const site = code.start(start).site;
+                if (!is<Replace>(site)) {
+                    this.valid = false;
+                    return;
+                }
+                this.replacement(code, site.write, prior);
+            }
+        }
+        const frames: borrow<PairIndex> = code.facts.frameWrites;
+        for (let i: uint32 = 0; i < frames.count(); i += 1) {
+            this.replacement(code, new Id<OperationRow>(frames.leftAt(i)), new Id<Replacement>(frames.valueAt(i)));
+        }
+    }
+
     initial(this: mut<Occupants>, code: Verified, duties: Uint32Vector): uint32 {
         this.indexChanges(code);
         if (this.receiver !== null) {
             this.fieldFlags(code);
+        }
+        if (code.flagCount() !== 0 && code.replacementCount() !== 0) {
+            this.replacementFlags(code);
         }
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const work = code.action(new Id<Action>(i)).work;
@@ -214,30 +301,7 @@ export class Occupants {
             if (flag === null) {
                 continue;
             }
-            if (slot === null) {
-                const path = release === null ? null : this.part(code, release.place);
-                if (path !== null) {
-                    const old = this.parts.insert(path, 0, flag.position + 1);
-                    if (old !== null && old !== flag.position + 1) {
-                        this.valid = false;
-                    }
-                }
-                continue;
-            }
-            const owner = this.guardedSlots.at(flag.position);
-            if (owner !== 0 && owner !== slot.position + 1) {
-                this.valid = false;
-            }
-            this.guardedSlots.replace(flag.position, slot.position + 1);
-            const prior = this.flags.at(slot.position);
-            if (prior !== 0 && prior !== flag.position + 1) {
-                this.valid = false;
-            }
-            this.flags.replace(slot.position, flag.position + 1);
-            const input = slot.position < this.base && is<InputSlot | CaptureSlot>(code.body.slot(slot).role);
-            if (code.flag(flag).start !== input) {
-                this.valid = false;
-            }
+            this.guard(code, flag, slot, release === null ? null : release.place);
         }
         let retained: uint32 = 0;
         let root: uint32 = 0;

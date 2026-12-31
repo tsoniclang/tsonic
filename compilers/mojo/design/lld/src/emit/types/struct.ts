@@ -2,6 +2,7 @@
  * Owns: Type declarations, consuming methods and requested structural initializers.
  * Data and work: Give an empty reference owner an addressable byte. Initialize the byte in every constructor.
  *   It is not a source field and carries no release.
+ * Retain the source lines of classes, fields, constructors and methods by native row.
  * Excludes: Analyzing constructions through proof slots.
  */
 

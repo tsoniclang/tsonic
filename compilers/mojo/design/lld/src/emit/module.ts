@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Produce module trees and collect the declarations requested by those trees.
+ * Attach source lines to the definition of each selected function, constant and constant maker.
  * Excludes: Running the body writer as a discovery pass.
  */
 

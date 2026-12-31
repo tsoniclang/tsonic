@@ -17,12 +17,13 @@ import type { OutputModule } from "../selection/modules.js";
 import { ClassItem, Method, ConstantItem, Export, FunctionItem, Reexport } from "../tree/module.js";
 import { Tree } from "../tree/tree.js";
 import { functionNote, typeNotes } from "./attributes.js";
-import { type SelectedBody, Host } from "@program/targets/control/bodies";
+import { type SelectedBody, ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Anonymous, Arrow } from "../tree/expression.js";
 import { writeBody } from "./body.js";
 import { newConstant } from "./values/constant.js";
 import { writeHelpers } from "./adapters/helper.js";
-import { itemSite, Link } from "./frame/link.js";
+import { classNote, declarationNote, fieldNote } from "../tree/mark.js";
+import { annotate, itemSite, Link } from "./frame/link.js";
 import { projectCleanup } from "./cleanup/entries.js";
 import { selectedBody, Source } from "./frame/source.js";
 
@@ -63,10 +64,13 @@ function closures(link: mut<Link>, program: Program, layout: Layout): void {
 function routineOf(link: mut<Link>, program: Program, source: Source, id: InstanceId): FunctionItem {
     link.begin(program, id);
     const body: borrow<SelectedBody> = source.body;
+    link.tree.routine = body.number;
     const written = writeBody(link, source);
     const binding = link.host(program, body.number);
     functionNote(link.tree, program, id, binding);
+    annotate(link.tree, program, itemSite(program, id), declarationNote, binding.position);
     closures(link, program, source.layout);
+    link.tree.routine = null;
     return new FunctionItem(binding, written.form, written.routine);
 }
 
@@ -87,14 +91,26 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, number
         link.item(new Export(maker.binding, name));
         return;
     }
+    const type = row.signature.result;
+    if (is<ConstructorBody>(source.body.form)) {
+        const owner = program.classLayout(type);
+        if (owner !== null) {
+            annotate(link.tree, program, siteOf(program, owner.origin), classNote, maker.binding.position);
+        }
+    }
     if (!layout.classes.constructs(program, id)) {
         return link.item(maker);
     }
-    const type = row.signature.result;
     const count = layout.shapes.object(type).fields.count;
     let fields = new IdList<string>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        fields.append(link.tree.properties.add(fieldRow(source, type, i).name));
+        const field = fieldRow(source, type, i);
+        const property = link.tree.properties.add(field.name);
+        fields.append(property);
+        const origin = field.origin;
+        if (origin !== null) {
+            annotate(link.tree, program, siteOf(program, origin), fieldNote, property.position);
+        }
         if (fieldKeyed(source, type, i)) {
             fields.append(link.tree.properties.add(keyField(source, type, i)));
         }
@@ -104,7 +120,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, number
         const method = new Id<InstanceKey>(cursor - 1);
         const inside = routineSource(program, layout, method.position);
         const body = routineOf(link, program, inside, method);
-        methods.append(link.tree.methods.add(new Method(layout.classes.name(program, method), body)));
+        methods.append(link.tree.methods.add(new Method(layout.classes.name(method), body)));
     }
     const properties = link.tree.properties.run(fields);
     const members = link.tree.methods.run(methods);
@@ -116,6 +132,7 @@ function writeGlobal(link: mut<Link>, program: Program, layout: Layout, id: Modu
     link.begin(program, id);
     const value = newConstant(link, program, layout, row.value);
     const binding = link.constantBinding(program, id);
+    annotate(link.tree, program, itemSite(program, id), declarationNote, binding.position);
     link.item(new ConstantItem(binding, value));
 }
 

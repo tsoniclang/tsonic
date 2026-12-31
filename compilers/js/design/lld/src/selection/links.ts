@@ -1,12 +1,12 @@
 import { design } from "../../design.js";
 import type { InstanceId, ModuleConstantId } from "@core/storage/key";
 import { type List } from "@platform/list";
-import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { JavaScriptRequest } from "./request.js";
 import type { ModuleId } from "@source/project";
 import { type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "@platform/core";
 import type { FunctionLinks } from "./library.js";
+import type { Layout } from "../layout/layout.js";
 import type { OutputModules } from "./modules.js";
 
 export class ImportLink implements ImplicitlyCopyable {
@@ -32,7 +32,7 @@ export function constantName(program: Program, id: ModuleConstantId): string {
 
 /** [lld] Assign ES bindings from selected definitions, public names and original module identities. */
 export class Links {
-    /** [lld] Use the selected class layout name for constructor bindings and the ordinary source name otherwise. Public aliases stay separate. */
+    /** [lld] Use the selected class name for constructors and the selected instance name for functions. Resolve module references from the importing file. Public aliases stay separate. */
     localName(id: InstanceId): string {
         design();
     }
@@ -42,8 +42,8 @@ export class Links {
 
     constructor(
         program: Program,
-        publications: List<Entry>,
         request: JavaScriptRequest,
+        layout: Layout,
         modules: owned<OutputModules>,
         functions: owned<FunctionLinks>,
     ) {

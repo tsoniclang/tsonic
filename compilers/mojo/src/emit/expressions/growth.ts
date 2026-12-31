@@ -1,10 +1,12 @@
+import type { InstallValue } from "@program/targets/control/cleanup";
+import { immediateInstall } from "../cleanup/entries.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { AppendRange, Cast, Coalesce, Conditional, Read } from "@core/bodies/expressions";
 import type { Construct, ExpressionKind, Interpolate } from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
 import type { StatementKind } from "@core/bodies/statements";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, samePoint } from "@core/bodies/structure";
 import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
 import type { borrow, mut, uint32 } from "@platform/core";
@@ -65,8 +67,19 @@ function formOf(reading: Reading, frame: Frame, store: StatementRef | null, id: 
         return way;
     }
     const event = eventAt(reading.body, node.replace);
-    const ends = outcomesAt(event, frame.contextAt(event)).replacement !== null;
-    return ends || rowCount(frame.nativeRoutes) !== 0 || growsInside(reading, frame, id) ? growsArm : growsPlace;
+    if (rowCount(frame.nativeRoutes) !== 0 || growsInside(reading, frame, id)) {
+        return growsArm;
+    }
+    const replacement = outcomesAt(event, frame.contextAt(event)).replacement;
+    if (replacement === null) {
+        return growsPlace;
+    }
+    const entry = rowAt(reading.cleanup.entries, replacement.position);
+    const work: borrow<InstallValue | null> = entry.install;
+    if (work === null || !samePoint(work.at, node.install) || !immediateInstall(reading, entry, true)) {
+        return growsArm;
+    }
+    return growsPlace;
 }
 
 export function growsInside(reading: Reading, frame: Frame, id: ExpressionRef): boolean {

@@ -13,6 +13,7 @@ export class PrintedModule {
     }
 }
 
+/** [lld] Print class comments before constructor comments also when the constructor is a free function. */
 export function printModule(tree: Tree): PrintedModule {
     design();
 }

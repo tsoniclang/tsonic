@@ -238,12 +238,8 @@ export function addressEnd(out: mut<Writer>, name: string): void {
     } else if (name === "raw-constant") {
         out.text(".cast_mut().cast())");
     } else if (name === "raw-store") {
-        out.text(".map_or(");
-        out.path("core::ptr::null_mut");
-        out.text("(), |p| p.as_ptr().cast())");
+        out.text(".map_or(core::ptr::null_mut(), |p| p.as_ptr().cast())");
     } else if (name === "raw-store-const") {
-        out.text(".map_or(");
-        out.path("core::ptr::null");
-        out.text("(), |p| p.as_ptr().cast_const().cast())");
+        out.text(".map_or(core::ptr::null(), |p| p.as_ptr().cast_const().cast())");
     }
 }

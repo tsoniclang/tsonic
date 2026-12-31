@@ -18,6 +18,11 @@ export class ExportedNames {
         this.taken = new PairIndex();
     }
 
+    has(module: ModuleId, name: string): boolean {
+        const word = this.words.lookup(name);
+        return word !== null && this.taken.lookup(module.position, word) !== null;
+    }
+
     // False if the module exports something else under this name.
     take(this: mut<ExportedNames>, module: ModuleId, name: string): boolean {
         const word = this.words.intern(name);

@@ -1,4 +1,5 @@
 import type { ExpressionId } from "../frame/expression.js";
+import type { Binding } from "../../tree/binding.js";
 import type { Point } from "@core/bodies/structure";
 import type { TypeId } from "@types/rows/type-rows";
 import { design } from "../../../design.js";
@@ -10,7 +11,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Use, Event } from "@program/targets/control/events";
 /** [lld] Allocate a result for two native branches or a protected evaluation. Pair a returned base with its key. */
-export function temporary(frame: mut<Frame>, keyed: boolean): Stored {
+export function temporary(frame: mut<Frame>, keyed: boolean, name: Binding): Stored {
     design();
 }
 /** [lld] Save the delivered result, including its key, in this branch before leaving it. */

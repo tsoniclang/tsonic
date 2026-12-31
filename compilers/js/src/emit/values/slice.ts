@@ -75,7 +75,7 @@ export class Whole implements ImplicitlyCopyable {
         frame.enter();
         const a = frame.link.tree.addExpression(new Element(this.data, first));
         const b = frame.link.tree.addExpression(new Element(this.data, second));
-        const kept = frame.keep(a, null);
+        const kept = frame.keep(a, "slice");
         const put = frame.link.tree.addExpression(new Assign(a, b));
         frame.statement(new Evaluate(put));
         const back = frame.link.tree.addExpression(new Assign(b, kept));

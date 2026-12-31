@@ -2,11 +2,12 @@ import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { type RuntimeFunction } from "../../runtime/catalog.js";
+import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Assign, Element, type Expression } from "../../tree/expression.js";
+import { Assign, Element, type Expression, Reference } from "../../tree/expression.js";
 import {
     Variable,
     Caught,
@@ -19,14 +20,15 @@ import {
     Finalized,
 } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
-import type { Link } from "./link.js";
+import { annotate as attach, type Link } from "./link.js";
+import { afterNote, beforeNote } from "../../tree/mark.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";
 import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Emission } from "@program/targets/control/bodies";
 import type { Guard } from "@program/targets/control/events";
 import { TruthLiteral } from "../../tree/literal.js";
-import type { SourceSite } from "@program/rows/program";
-import type { Homes } from "./bindings.js";
+import type { Program, SourceSite } from "@program/rows/program";
+import { type Homes, fromOrigin } from "./bindings.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class FaultSite implements ImplicitlyCopyable {
@@ -41,7 +43,7 @@ export class FaultSite implements ImplicitlyCopyable {
 
 // try { … } catch (error) { throw errorFrom(error); }
 export function receipt(link: mut<Link>, body: Block): Protect {
-    const caught = link.tree.bindings.add(new Binding("error"));
+    const caught = link.tree.bindings.add(new Binding("error", 1));
     const thrown = reference(link.tree, caught);
     const error = link.nativeError(thrown);
     let handler = new IdList<Statement>();
@@ -149,14 +151,14 @@ export class Frame {
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const binding = this.link.tree.bindings.add(new Binding("pending"));
+        const binding = this.link.tree.bindings.add(new Binding("pending", 1));
         this.selectors.insert(body.position, 0, binding.position);
         this.pending.append(binding);
         return binding;
     }
 
     guard(this: mut<Frame>, guard: Guard, initial: boolean | null): void {
-        const id = this.link.tree.bindings.add(new Binding("live"));
+        const id = this.link.tree.bindings.add(new Binding("live", 1));
         this.guards.insert(guard.scope.position, guard.position, rowCount(this.flags));
         appendRow(this.flags, new LiveFlag(id, initial));
     }
@@ -169,6 +171,18 @@ export class Frame {
         let row: mut<LiveFlag> = editRow(this.flags, position);
         row.used = true;
         return row.id;
+    }
+
+    start(): uint32 {
+        return this.statements.count();
+    }
+
+    annotate(this: mut<Frame>, program: Program, site: SourceSite, start: uint32): void {
+        const end = this.statements.count();
+        if (end > start && rowCount(program.comments(site)) !== 0) {
+            attach(this.link.tree, program, site, beforeNote, this.statements.at(start).position);
+            attach(this.link.tree, program, site, afterNote, this.statements.at(end - 1).position);
+        }
     }
 
     enterLevel(this: mut<Frame>, site: SourceSite): void {
@@ -193,8 +207,27 @@ export class Frame {
         return reference(this.link.tree, binding);
     }
 
-    name(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
-        const binding = this.link.tree.bindings.add(new Binding(wanted));
+    name(this: mut<Frame>, value: ExpressionId, wanted: string): ExpressionId {
+        if (this.link.tree.isName(value)) {
+            const row = this.link.tree.expressions.at(value);
+            if (is<Reference>(row)) {
+                const stem = this.link.tree.bindings.at(row.binding).wanted;
+                return this.store(value, new Binding(stem, 2));
+            }
+        }
+        return this.store(value, new Binding(wanted, 1));
+    }
+
+    saved(this: mut<Frame>, value: ExpressionId, origin: SelectedExpression): ExpressionId {
+        if (this.link.tree.repeatable(value)) {
+            return value;
+        }
+        const named = fromOrigin(this.link, null, origin.names);
+        return this.store(value, named);
+    }
+
+    private store(this: mut<Frame>, value: ExpressionId, saved: Binding): ExpressionId {
+        const binding = this.link.tree.bindings.add(saved);
         this.link.tree.settle(binding);
         this.append(new Constant(binding, value));
         return reference(this.link.tree, binding);
@@ -223,7 +256,7 @@ export class Frame {
     }
 
     // The value under a name, so that it can be used more than once.
-    keep(this: mut<Frame>, value: ExpressionId, wanted: string | null): ExpressionId {
+    keep(this: mut<Frame>, value: ExpressionId, wanted: string): ExpressionId {
         if (this.link.tree.repeatable(value)) {
             return value;
         }
@@ -260,7 +293,7 @@ export class Frame {
     keys(this: mut<Frame>): ExpressionId {
         let known = this.keyArray;
         if (known === null) {
-            known = this.link.tree.bindings.add(new Binding("keys"));
+            known = this.link.tree.bindings.add(new Binding("keys", 1));
             this.keyArray = known;
             this.link.tree.settle(known);
         }

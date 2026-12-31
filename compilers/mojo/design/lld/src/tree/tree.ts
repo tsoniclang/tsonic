@@ -1,3 +1,5 @@
+import type { List } from "@platform/list";
+import { Comments } from "./comments.js";
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import { type ImplicitlyCopyable, type mut, type uint32, is } from "@platform/core";
@@ -34,7 +36,12 @@ export class NativeForm implements ImplicitlyCopyable {
 }
 
 export class Tree {
+    declarations: Comments<Binding>;
+    members: Comments<Method>;
+    properties: Comments<StructField>;
+    remarks: Comments<Statement>;
     bindings: Rows<Binding>;
+    alternatives: List<string>;
     expressions: Rows<Expression>;
     parameters: Rows<Parameter>;
     fields: Rows<StructField>;
@@ -87,6 +94,10 @@ export class Tree {
         design();
     }
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
+        design();
+    }
+    /** [lld] Keep statement identity, including comments, when a block is included in another one. */
+    statementId(block: Block, position: uint32): Id<Statement> {
         design();
     }
     statement(block: Block, position: uint32): Statement {

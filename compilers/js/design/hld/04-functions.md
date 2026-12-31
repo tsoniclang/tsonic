@@ -62,6 +62,12 @@ Use the selected instance identity. Allocate one stable property per specializat
 
 ## 4. Order of reading
 
+Name a home from the selected binding. Reuse the parameter itself unless a second
+location has distinct storage duties. Keep a single read in place when intervening
+effects, checks, writes and lifetime cannot change the result. For a required save
+use the selected expression origin or the specific JavaScript storage role. Names
+never establish that two evaluations are interchangeable.
+
 Assign parameter, capture, implicit and local homes in `SelectedBody.bindings` order. Declare at the owning child. Choose const for one value, let for a changing binding and a stable cell for an address. Preserve per-iteration lexical identity. A binding name is only a spelling hint.
 
 Read each Use at its parent. Evaluate callee, receiver and arguments in order. Respect `observe`, `save`, `activation`, `last` and `handoff` separately. Before appending a later child's statements, bind the outstanding earlier expressions in order. Keep conditional prefixes local. No later statement may move a saved selector or change an earlier observation.
@@ -96,12 +102,9 @@ A whole exchange names its place directly. A local without a cell is its own pla
 
 ### Copies of inputs
 
-An input with CopyValue access needs a copy only if the original or the copy can change while the other one is read. Pass the original to a direct host instance if all of these hold:
+For a direct host instance combine the selected input's sourceUnchanged and the formal's readOnlyInput. Only a copied value without release work may rely on this proof. Retain the observation, save, conversion and handoff events. Shared owns the proof, including other arguments and possible aliases.
 
-1. The formal has `Storage.readOnlyInput` and the type has no observable end. The instance finishes before the call returns, so it is not the body of a task or a sequence.
-2. The value is read from a module constant whose loan does not escape, or from a local or an input of this body that is not captured and has no address, through fields and loans only.
-3. No other input of the call lends the same root for a change or takes it. If the path leads through a loan, no other input is lent for a change or moved at all. An input that takes the last use of a value that copies does not count if its own formal has `Storage.readOnlyInput`: JavaScript passes the same object, and nobody changes it.
-4. Each later input is a literal, a read, a field, or a scalar operation or comparison of these. Such an input cannot change the original before the call.
+A fixed scalar task input and its initial unboxed home can share one native binding. A replacement, distinct location, cell or release obligation keeps separate storage.
 
 For `see(b.p)` write `see(b.p)`. For `both(p, change(p))` copy the first input.
 
@@ -165,9 +168,14 @@ Use an ordinary arrow for an environment with no physical end. Elide a probe onl
 
 Use the selected delivery for an incompatible interface. Emit one ordinary constant table per delivery, shared by its values. Private member names use the checked requirement position. Pass the receiver explicitly to these free functions. The wrapper has only data properties.
 
-    const circleMethods = { $m0: draw, release: close };
+    const circleMethods = { draw: draw, release: close };
     const shape = { value: circle, methods: circleMethods };
-    shape.methods.$m0(shape.value, 3);
+    shape.methods.draw(shape.value, 3);
+
+Use the requirement name at the contract position for the table and the call.
+Resolve overloads and conflicts with `release`, `step`, `then` and `__proto__`
+in the same order on both sides. Position selects the operation even when its name
+must change.
 
 Evaluate the wrapper once. Pass a mutable loan as the original base and key, including a replaceable value field. A read passes the value. Use the delivery's actual end for an owner and preserve the backing for a loan. Never install a method by mutating a prototype. See J9 for past cost observations. Measure this form with the same workloads.
 

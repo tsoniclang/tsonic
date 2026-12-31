@@ -9,7 +9,7 @@ function example(source) {
     return { project, body };
 }
 
-test("an update reads the old scalar before the right side and installs only on success", () => {
+test("an isolated scalar uses a compound update that installs only on success", () => {
     const { project, body } = example(`
         function right(fail: boolean): int32 {
             if (fail) throw new Error("failed");
@@ -601,7 +601,7 @@ test("a checked local loan retains its chosen element when the index changes", (
             at = 0;
             a += 4;
         }`);
-    assert.equal(body.match(/\bcheck/g)?.length, 1);
+    assert.equal(body.match(/\bcheck\w*\(/g)?.length, 1);
     assert.match(body, /= &mut .+\[\w+ as usize\]/);
     assert.doesNotMatch(body, /&raw|\*mut i32|unsafe \{/);
 });
@@ -891,4 +891,37 @@ test("intact and separated arrivals both end all fields with locally handled fai
             return a + 10 * b + 100 * c + 1000 * d + 10000 * source + 100000 * tag;
         }`);
     checkClient(project, "assert_eq!(library::run(false), 120021); assert_eq!(library::run(true), 22111);");
+});
+
+test("two optional locals lend their payloads in the true arm in source order", () => {
+    const { body, project } = example(`
+        function read(n: int32): int32 | null { if (n < 0) return null; return n; }
+        export function sum(a: int32, b: int32): int32 {
+            const left = read(a);
+            const right = read(b);
+            if (left !== null && right !== null) return left + right;
+            return 0;
+        }`);
+    assert.match(
+        body,
+        /let left = read\(a\);[\s\S]*let right = read\(b\);[\s\S]*if let \(Some\(left\), Some\(right\)\) = \(&left, &right\)/,
+    );
+    assert.doesNotMatch(body, /unreachable!\(\)/);
+    checkClient(
+        project,
+        "assert_eq!(library::sum(2, 5), 7); assert_eq!(library::sum(-1, 2), 0); assert_eq!(library::sum(2, -1), 0);",
+    );
+});
+
+test("an optional condition never speculates a failing right operand", () => {
+    const { project } = example(`
+        function later(): boolean { throw new Error("ran"); }
+        export function skipped(n: int32 | null): int32 {
+            if (n !== null && later()) return n;
+            return 0;
+        }`);
+    checkClient(
+        project,
+        "assert_eq!(library::skipped(None).unwrap(), 0); assert!(library::skipped(Some(1)).is_err());",
+    );
 });

@@ -1,5 +1,22 @@
+import type { Run } from "./run.js";
 import { design } from "../../design.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
+
+export const declarationNote: uint32 = 0;
+export const classNote: uint32 = 1;
+export const fieldNote: uint32 = 2;
+export const beforeNote: uint32 = 3;
+export const afterNote: uint32 = 4;
+
+/** [lld] One comment attached to a surviving native item, without source delimiters. */
+export class Comment implements ImplicitlyCopyable {
+    readonly doc: boolean;
+    readonly lines: Run<string>;
+
+    constructor(doc: boolean, lines: Run<string>) {
+        design();
+    }
+}
 
 export class Mark implements ImplicitlyCopyable {
     /** [lld] The file that a source map names. */

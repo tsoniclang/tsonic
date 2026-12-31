@@ -1,6 +1,9 @@
+import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
+import { appendText, appendScalar, createText, finishText } from "@platform/unicode";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { Suggestion } from "@program/targets/selection/suggestions";
 import type { BindingRef } from "@core/bodies/structure";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { createList, type List, rowAt, rowCount } from "@platform/list";
@@ -18,8 +21,45 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     return body.binding(id);
 }
 
-function allocate(link: mut<Link>, wanted: string | null, fixed: boolean): Id<Native> {
-    const id = link.tree.bindings.add(new Native(wanted));
+function spelling(names: Suggestion, choice: uint32): string {
+    const exact = names.authored(choice);
+    if (exact !== null) {
+        return exact;
+    }
+    const words = names.words(choice);
+    let text = createText();
+    for (let i: uint32 = 0; i < rowCount(words); i += 1) {
+        const word = rowAt(words, i);
+        const first = scalarAt(word, 0);
+        if (i !== 0 && first !== null && first >= 97 && first <= 122) {
+            appendScalar(text, first - 32);
+            appendText(text, sliceUnits(word, 1, unitLength(word)) ?? "");
+        } else {
+            appendText(text, word);
+        }
+    }
+    return finishText(text);
+}
+
+export function fromOrigin(link: mut<Link>, authored: string | null, names: Suggestion): Native {
+    if (authored !== null) {
+        let local = new Native(authored, null);
+        local.routine = link.tree.routine;
+        return local;
+    }
+    let result = new Native(spelling(names, 0), names.authored(0) === null ? 1 : 2);
+    if (names.count() > 1) {
+        let choices = new IdList<string>();
+        for (let i: uint32 = 1; i < names.count(); i += 1) {
+            choices.append(link.tree.spellings.add(spelling(names, i)));
+        }
+        result.alternatives = link.tree.spellings.run(choices);
+    }
+    return result;
+}
+
+function allocate(link: mut<Link>, binding: Native, fixed: boolean): Id<Native> {
+    const id = link.tree.bindings.add(binding);
     if (fixed) {
         link.tree.settle(id);
     }
@@ -131,14 +171,15 @@ export class Homes {
             ) {
                 base = link.tree.addExpression(keywordThis);
             } else {
-                const name = allocate(link, row.name, boxed || fixed);
+                const native = fromOrigin(link, row.name, row.names);
+                const name = allocate(link, native, boxed || fixed);
                 names.replace(i, name.position + 1);
                 if (row.name === null && !boxed) {
                     free.replace(i, 1);
                 }
                 base = reference(link.tree, name);
                 if (keyed) {
-                    const keyName = allocate(link, "key", fixed);
+                    const keyName = allocate(link, new Native("key", 1), fixed);
                     keyNames.replace(i, keyName.position + 1);
                     key = reference(link.tree, keyName);
                 }
