@@ -492,7 +492,7 @@ test("the program rejects duplicate exported symbols across library roots", () =
     assert.deepEqual(new Set([issue.site.module, issue.related[0].module]), new Set(["one.ts", "two.ts"]));
 });
 
-test("only the small receiver gets an automatic hint beside a task, a generator and a free entry", () => {
+test("each small synchronous function gets one hint, and the step of a task or a generator gets none", () => {
     const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
 
 class Item { next(n: int32): int32 { return n + 1; } }
@@ -502,7 +502,12 @@ export function run(n: int32): int32 { return new Item().next(n); }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /#\[inline\]\s+pub\(crate\) fn next\(&self, n: i32\)/);
-    assert.equal(code.match(/#\[inline(?:\(always\))?\]\s+pub\b/g)?.length, 1);
+    assert.match(code, /#\[inline\]\s+pub fn run\(n: i32\)/);
+    assert.doesNotMatch(code, /#\[inline(?:\(always\))?\]\s+#\[inline/);
+    assert.doesNotMatch(
+        code,
+        /#\[inline(?:\(always\))?\]\s+(?:pub(?:\(crate\))? )?(?:async fn|fn (?:poll|step|resume)\b)/,
+    );
 });
 
 test("the byte count of a temporary slice allocates nothing", () => {

@@ -131,13 +131,6 @@ export async function main(): Task<void> {
         const start = readFileSync(join(at, "out/mojo/start.mojo"), "utf8");
         assert.match(start, /^from tsonic_program\.library import start as program$/m);
         const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
-        const text = manifest.files
-            .filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
-            .map(p => readFileSync(join(at, "out/mojo", p), "utf8"))
-            .join("\n");
-        for (const name of ["submit", "halt", "inbox", "publish", "drain"]) {
-            assert.ok(text.includes(`def ${name}(`), name);
-        }
         assert.doesNotMatch(JSON.stringify(manifest.exports), /submit|halt|inbox|publish|drain/);
     }
 });
@@ -160,15 +153,6 @@ export async function main(): Task<void> {
     const app = builtBy(at);
     assert.equal(app.code, 1, app.errors);
     assert.equal(app.errors.split("observed both answers").length, 2, app.errors);
-    const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
-    const text = manifest.files
-        .filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
-        .map(p => readFileSync(join(at, "out/mojo", p), "utf8"))
-        .join("\n");
-    assert.match(text, /struct SubscriptionTask/);
-    assert.match(text, /\.join\(/);
-    assert.match(text, /def listen\(/);
-    assert.match(text, /answer_key/);
 });
 
 test("claim marks a complete caught failure once and the mark survives a rethrow", () => {

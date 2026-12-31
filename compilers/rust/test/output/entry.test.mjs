@@ -1,4 +1,5 @@
 import { emitText } from "./source.mjs";
+import { stagePlatform } from "../programs/applications/packages.mjs";
 import { caseApi, shared } from "../support/adapter.mjs";
 import { emitClient, frameModule } from "../support/boundary/frame.mjs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -318,13 +319,9 @@ attr({ get: inline });
 class Count { get():int32 {return 1;} }
 export function run():int32 {return new Count().get();}`);
     assert.equal(diagnostic, null);
-    assert.equal(
-        project.files
-            .map(f => f.text)
-            .join("")
-            .match(/#\[inline\]/g)?.length,
-        1,
-    );
+    const code = project.files.map(f => f.text).join("");
+    assert.match(code, /#\[inline\]\s+pub\(crate\) fn get\(/);
+    assert.doesNotMatch(code, /#\[inline\]\s+#\[inline/);
 });
 
 test("an exported task finishes its initial read at call and stays on its loop thread", () => {
@@ -354,6 +351,7 @@ path = "main.rs"
 tsonic_runtime = { path = ${JSON.stringify(runtime)} }
 `,
     );
+    stagePlatform(dir, runtime);
     const client = (code, action) => {
         writeFileSync(join(dir, "main.rs"), code);
         return execute(dir, "cargo", [action, "--bin", "client", "--offline", "--quiet"]);

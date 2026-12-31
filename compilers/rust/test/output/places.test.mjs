@@ -67,7 +67,7 @@ test("a text update appends in place", () => {
             return text;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /Text::extend\(&mut text, &\*x\);/);
+    assert.match(body, /Text::extend\(&mut text, &x\);/);
     checkClient(project, 'assert_eq!(library::join(&Text::literal("!")), Text::literal("before!"));');
 });
 
