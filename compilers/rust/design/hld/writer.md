@@ -704,3 +704,10 @@ This choice affects references in the file only. Keep export paths,
 provider keys, manifest spellings, usage and native embedding identities
 unchanged. Never search completed Rust for identifiers. See the
 [file planner](../lld/src/printer/modules/imports.ts) and [module writer](../lld/src/printer/modules/module.ts).
+
+For strict reads across a choice, test both a comparison and a text
+join. A loan of an existing field must not move it, even when the
+other operand chooses between two values. The same rule applies to a
+local used again after the join. Where an arm can change the field,
+keep the snapshot taken before evaluating the test. Observe only the
+selected arm. An owner produced for a loan retains its own end.

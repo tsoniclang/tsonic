@@ -979,3 +979,53 @@ test("discarding a borrowed copy observes its call once and preserves failure", 
     assert.doesNotMatch(source, /Clone::clone\([^;]*::inspect\(/);
     checkClient(project, "assert_eq!(library::run(false), 1); assert_eq!(library::run(true), 11);");
 });
+
+test("stable text operands lend across a choice without moving the field or the local", () => {
+    const { project, diagnostic } = emit(`
+type Info={name:string};
+function same(x:Info,flag:boolean):boolean {
+    return x.name===(flag?"a":"b");
+}
+function joinName(x:Info,flag:boolean):string {
+    const name=flag?"first":"second";
+    const line=name+x.name+(flag?"!":"?");
+    return line+name;
+}
+export function run(flag:boolean):string{
+    const x:Info={name:"a"};
+    if(same(x,flag)!==flag)return "wrong";
+    return joinName(x,flag);
+}`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.doesNotMatch(body, /Clone::clone|\.clone\(\)|let \w+ = x\.name;/);
+    checkClient(
+        project,
+        `
+        assert_eq!(library::run(true).as_str(), "firsta!first");
+        assert_eq!(library::run(false).as_str(), "seconda?second");
+    `,
+    );
+});
+
+test("a text snapshot precedes the choice when one arm changes the observed field", () => {
+    const { project, diagnostic } = emit(`
+type Info={name:string};
+function replace(x:mut<Info>):string {
+    x.name="new";
+    return x.name;
+}
+export function run(flag:boolean):string{
+    let x:Info={name:"old"};
+    const line=x.name+(flag?replace(x):"!");
+    return line+x.name;
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(
+        project,
+        `
+        assert_eq!(library::run(true).as_str(), "oldnewnew");
+        assert_eq!(library::run(false).as_str(), "old!old");
+    `,
+    );
+});
