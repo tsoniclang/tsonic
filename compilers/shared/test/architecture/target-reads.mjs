@@ -31,6 +31,7 @@ allow("base/order/order", `nextMergeWidth OrderedPositions`);
 allow("base/order/range", `fits`);
 allow("base/order/stack", `editLast`);
 allow("base/text/digits", `digit base appendNumber numberEnd numberedName`);
+allow("base/text/name-style", "pascalCase camelCase snakeCase upperSnakeCase");
 allow("base/text/scalar-rows", `numberAt rowOf has`);
 allow("base/text/text-index", `TextIndex`);
 allow("platform/bits", `NumericBits`);
@@ -353,7 +354,7 @@ const fields = new Map([
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
-        words(`main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name types modules module instances instance closure closures entries
+        words(`main driverRoots driverModule packed addressCount address at entry alias attributes kernels aliases site comments position name importName types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies implicit threadPromise sendable shareable callableOnce threadQualified threadBound`),
     ],

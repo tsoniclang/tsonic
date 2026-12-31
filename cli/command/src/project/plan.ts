@@ -52,6 +52,7 @@ export class Plan implements Entries {
     readonly output: string;
     readonly test: boolean;
     readonly build: boolean;
+    styleNames: boolean;
     entries: Entry[];
     imports: WrapperImport[];
     linux: boolean | null;
@@ -62,6 +63,7 @@ export class Plan implements Entries {
     constructor(folder: string, source: string, output: string, test: boolean, build: boolean) {
         this.test = test;
         this.build = build;
+        this.styleNames = true;
         this.folder = folder;
         this.source = source;
         this.output = output;

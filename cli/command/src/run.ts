@@ -177,6 +177,10 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         request.test,
         request.command === "build",
     );
+    const style = own.truth("styleNames");
+    if (style !== null) {
+        plan.styleNames = style.value;
+    }
     target.configure(own, plan);
     const writes = settings.main !== null || plan.entries.len() > 0;
     checkEntries(settings, plan, own);
