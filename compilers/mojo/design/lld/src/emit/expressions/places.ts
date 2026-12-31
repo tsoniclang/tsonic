@@ -137,6 +137,28 @@ function stableScalar(reading: Reading, frame: Frame, use: Use, id: BindingRef, 
     design();
 }
 
+/** [lld] Keep an evaluated operand before subsequent native preparation. Preserve its place or selected save. A final transfer still belongs to the consumer. */
+export function earlier(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    use: Use,
+    value: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Evaluate preceding operands before statements for the next one. Visit the unfinished suffix in reverse insertion order at the same boundary. */
+export function beforeParts(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    parts: List<Use> | Call<Use, Invocation>,
+    items: mut<IdList<Expression>>,
+): void {
+    design();
+}
+
 /** [lld] Give the result of a call a name in front of the ends written since `start`, because the call runs before them. Move an owned result out of that name. Nothing is written if no end follows. */
 export function called(
     frame: mut<Frame>,

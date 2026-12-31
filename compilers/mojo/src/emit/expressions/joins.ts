@@ -1,3 +1,5 @@
+import type { Coalesce } from "@core/bodies/expressions";
+import { complete } from "../cleanup/entries.js";
 import { type Projection } from "@core/bodies/expressions";
 import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import { type mut, Error, type borrow, is } from "@platform/core";
@@ -143,4 +145,25 @@ export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef 
     }
     const place = frame.local(taken);
     return afterEmpty(frame, place, other);
+}
+
+export function simpleArm(frame: Frame, body: Block, result: ExpressionId): ExpressionId | null {
+    if (body.count !== 1) {
+        return null;
+    }
+    const row = frame.link.tree.statement(body, 0);
+    return is<Assign>(row) && row.target.same(result) ? row.value : null;
+}
+
+export function completePresent(reading: Reading, frame: mut<Frame>, node: Coalesce<Use>): void {
+    if (node.acquire !== null) {
+        complete(reading, frame, node.acquire);
+    }
+    if (node.installs.yes !== null) {
+        complete(reading, frame, node.installs.yes);
+    }
+    const decision = node.left.decision;
+    if (decision !== null) {
+        complete(reading, frame, decision);
+    }
 }

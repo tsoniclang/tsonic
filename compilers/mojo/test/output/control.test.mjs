@@ -89,11 +89,14 @@ export function collect(n: int32): int32 {
     const { files } = projectsOf({ source, library: true }).projects[0];
     const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
     assert.match(entry, /struct score_frame\(Suspended\):/);
-    // The child never waits, so it needs no frame. Between its waits the frame keeps the input and nothing else.
-    assert.match(entry, /comptime Executor = Executor\n    var base: Base\[Int32\]\n    var local_1: Int32\n\n/);
+    // The child has no frame. The parent holds its input and the outstanding child task.
+    assert.match(
+        entry,
+        /comptime Executor = Executor\n    var base: Base\[Int32\]\n    var n_2: Int32\n    var first: Keep\[Task\[Int32\]\]\n\n/,
+    );
     assert.doesNotMatch(entry, /seed_frame|_frame\[/);
     assert.match(entry, /struct generate_frame\(Stepped\):/);
-    assert.match(entry, /var local_1: Keep\[List\[Int32\]\]/);
+    assert.match(entry, /var values: Keep\[List\[Int32\]\]/);
     assert.doesNotMatch(entry, /Keep\[Pointer\[List\[Int32\]/);
     const out = runOutput(
         files,
@@ -234,7 +237,8 @@ export function main(): void {
     // One body of each function serves elements and locals, and no element is written back.
     assert.equal(code.match(/def (?:pair|fail)\w*\(/g).length, 2);
     // Mojo cannot tell two elements of one list apart. One of them is lent first, and nothing else needs a pointer.
-    const lent = /var t_\d+: Pointer\[Int32, MutUnsafeAnyOrigin\] = lendmut\((?:(?:xs|array)\[UInt32\(\d\)\]|t_\d+)\)/g;
+    const lent =
+        /var pointer(?:_\d+)?: Pointer\[Int32, MutUnsafeAnyOrigin\] = lendmut\((?:(?:xs|array)\[UInt32\(\d\)\]|item_\d+|x)\)/g;
     assert.equal(code.match(lent).length, 5);
     assert.doesNotMatch(code.replace(lent, ""), /Pointer\[|UnsafeAnyOrigin|\bxs\[[^\]]+\] = /);
     assert.equal(runOutput(files, "elements"), "");
@@ -373,8 +377,8 @@ export function main(): void {
     const { files } = projectsOf({ source }).projects[0];
     const code = files.find(f => f.path.endsWith("/entry.mojo")).text;
     const body = name => code.split("def " + name + "(")[1].split("\ndef ")[0];
-    assert.match(body("choose"), /if Int32\(1\) == n:[\s\S]*elif n == Int32\(2\):[\s\S]*else:\s+count \+= Int32\(1\)/);
-    assert.match(body("assigned"), /if n == Int32\(1\):[\s\S]*elif n == Int32\(2\):[\s\S]*else:/);
+    assert.match(body("choose"), /if 1 == n:[\s\S]*elif n == 2:[\s\S]*else:\s+count \+= 1/);
+    assert.match(body("assigned"), /if n == 1:[\s\S]*elif n == 2:[\s\S]*else:/);
     assert.doesNotMatch(code, /match /);
     assert.equal(runOutput(files, "ordered-cases"), "");
 });
@@ -414,9 +418,9 @@ export function main(): void {
 `;
     const input = { "main.ts": source };
     const app = await emitInstalled("index-alternatives", input);
-    const home = "tsonic_program/@tsonic/common@0_3_0:node_modules/@tsonic/common/index";
+    const home = "tsonic_program/@tsonic/common/index";
     const code = generated(app) + generated(app, "tsonic_types") + generated(app, home);
-    const names = new Set([...code.matchAll(/\bstruct (Index_[0-9a-f]{8})\(/g)].map(found => found[1]));
+    const names = new Set([...code.matchAll(/\bstruct (Index[24])\(/g)].map(found => found[1]));
     assert.equal(names.size, 2);
     for (const name of names) {
         assert.equal(code.split("struct " + name + "(").length, 2);
@@ -429,7 +433,7 @@ export function main(): void {
     const library = await emitInstalled("index-library", input, ["read", "flag"]);
     const types = generated(library, "tsonic_types");
     assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
-    assert.match(generated(library, home), /struct Index_[0-9a-f]{8}\(.*\):\s+var at: UInt32/);
+    assert.match(generated(library, home), /struct Index[24]\(.*\):\s+var at: UInt32/);
 });
 
 test("ordered text parts retain widths, spelling, aliasing and failure order", () => {
@@ -959,4 +963,46 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source, boundary: true }).projects[0];
     assert.equal(runOutput(files, "pending-displacement"), "");
+});
+
+test("a later native preparation cannot pass the first call or its failure", () => {
+    const source = `
+import { record, notes } from "./boundary";
+class Row { path: string; constructor(path: owned<string>) { this.path = move(path); } }
+function shown(path: string, fail: boolean): string {
+    if (path === "a") { record(1); if (fail) throw new Error("first"); return "A"; }
+    record(2);
+    if (fail) throw new Error("second");
+    return "B";
+}
+function both(a: string, b: string): string { return \`\${a}\${b}\`; }
+function render(path: string, other: Row, first: boolean, second: boolean): string {
+    return \`Both \${shown(path, first)} and \${shown(other.path, second)}\`;
+}
+function check(two: boolean): void {
+    const events = notes();
+    if (events.len() !== (two ? 2 : 1) || events[0] !== 1 || (two && events[1] !== 2)) throw new Error("order");
+}
+export function main(): void {
+    const row = new Row("b");
+    const path = "a";
+    if (render(path, row, false, false) !== "Both A and B") throw new Error("text");
+    check(true);
+    try { render(path, row, true, true); throw new Error("not thrown"); }
+    catch (e) { if (e.message !== "first") throw move(e); }
+    check(false);
+    try { render(path, row, false, true); throw new Error("not thrown"); }
+    catch (e) { if (e.message !== "second") throw move(e); }
+    check(true);
+    if (both(shown(path, false), shown(row.path, false)) !== "AB") throw new Error("call");
+    check(true);
+    const names: string[] = [shown(path, false), shown(row.path, false)];
+    if (names[0] !== "A" || names[1] !== "B") throw new Error("list");
+    check(true);
+    if (shown(path, false) === shown(row.path, false)) throw new Error("compare");
+    check(true);
+}
+`;
+    const { files } = projectsOf({ source, boundary: true }).projects[0];
+    assert.equal(runOutput(files, "native-order"), "");
 });

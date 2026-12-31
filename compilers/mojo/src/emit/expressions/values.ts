@@ -22,10 +22,9 @@ import type { ExpressionRef } from "@core/bodies/structure";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { Error, is } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
 import { Forward } from "@program/targets/control/bodies";
 import type { Submissions, Invocation } from "@program/targets/control/bodies";
-import { MoveValue, SelectOnly, CopyValue, Lend } from "@program/targets/control/events";
+import { MoveValue, SelectOnly, Lend } from "@program/targets/control/events";
 import type { Suspension, Use } from "@program/targets/control/events";
 import { opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { kindUnion, kindString, floating, kindArray, kindList } from "@types/domains/domains";
@@ -37,7 +36,6 @@ import {
     takeOwner,
     deliveredType,
     deliveredRead,
-    readsOriginal,
     readInput,
     projectField,
     backingOwner,
@@ -65,7 +63,6 @@ import { view } from "../values/view.js";
 import { fieldAt } from "../../layout/class.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
-import { plainType } from "../../layout/shape.js";
 import { absence } from "../../layout/union.js";
 import type { Expression } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
@@ -308,15 +305,4 @@ export function computedValue(reading: Reading, use: Use): boolean {
 
 export function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
     return filled(frame, reading.body.expression(id).type);
-}
-
-export function readsPlaces(reading: Reading, frame: Frame, node: Call<Use, Invocation>): boolean {
-    for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
-        const input = rowAt(node.inputs, i);
-        const type = reading.body.expression(input.expression).type;
-        if (is<CopyValue>(input.access) && !plainType(reading.program, type) && readsOriginal(reading, frame, input)) {
-            return true;
-        }
-    }
-    return false;
 }

@@ -19,7 +19,7 @@ import type { ClosureId } from "@core/storage/key";
 import { CallSignature } from "@core/storage/signature";
 import { is } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
-import { rowAt, rowCount } from "@platform/list";
+import { rowAt, rowCount, type List } from "@platform/list";
 import { Callable } from "@program/targets/control/bodies";
 import type { Invocation, Storage, Target } from "@program/targets/control/bodies";
 import {
@@ -67,6 +67,9 @@ import { fieldName, fieldAt } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
 import { scalar, dispatched, onlyArm } from "../../layout/union.js";
+import type { IdList } from "@base/identity/list";
+import type { Expression } from "../../tree/expression.js";
+import { AbsentLiteral } from "../../tree/literal.js";
 import { Binary, Invoke, Load, Member, Receiver, Reference, Subscript, Take } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
@@ -209,6 +212,59 @@ export function copiedRead(
 export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value: ExpressionId): ExpressionId {
     settle(reading, frame, id, value);
     return frame.local(id);
+}
+
+// Keep an evaluated operand before subsequent native preparation. Preserve its place or selected save. A final transfer still belongs to the consumer.
+export function earlier(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    use: Use,
+    value: ExpressionId,
+): ExpressionId {
+    if (frame.written() === start || use.save !== null || use.place !== null) {
+        return value;
+    }
+    const row = frame.link.tree.expressions.at(value);
+    const form = frame.link.tree.form(value);
+    if (form.literal || form.place.followed || is<Take>(row) || is<AbsentLiteral>(row)) {
+        return value;
+    }
+    if (use.mode.mutable() || readCarrier(reading, use)) {
+        return called(frame, deliveredType(reading, use), use.mode, start, value);
+    }
+    const named = frame.answered(start, value);
+    return use.mode.owned() && !still(frame.link.program, deliveredType(reading, use))
+        ? take(frame.link.tree, named)
+        : named;
+}
+
+export function beforeParts(
+    reading: Reading,
+    frame: mut<Frame>,
+    start: uint32,
+    parts: List<Use> | Call<Use, Invocation>,
+    items: mut<IdList<Expression>>,
+): void {
+    if (frame.written() === start) {
+        return;
+    }
+    for (let i = items.count(); i > 0; i -= 1) {
+        const position = i - 1;
+        const item = items.at(position);
+        if (is<Call<Use, Invocation>>(parts)) {
+            const receiver: borrow<Use | null> = parts.receiver;
+            if (position === 0 && receiver !== null) {
+                items.replace(position, earlier(reading, frame, start, receiver, item));
+            } else {
+                const input = rowAt(parts.inputs, receiver === null ? position : position - 1);
+                items.replace(position, earlier(reading, frame, start, input, item));
+            }
+        } else {
+            const input = rowAt(parts, position);
+            items.replace(position, earlier(reading, frame, start, input, item));
+        }
+    }
 }
 
 // The call runs before the ends that follow it, so its result gets a name in front of them.

@@ -77,6 +77,16 @@ For `Pair(owner, fail())`, if MoveValue precedes fail the prepared owner follows
 | `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, o]` with the actual read or change origin o | a part, or the whole |
 
 - Reuse a prefix for growth only at its Event.giveTo store.
+Keep each native preparation at its operand. If a later operand needs a statement, first evaluate the pending earlier expressions in source order. A selected save already owns that evaluation. A prepared place, literal or final transfer out of its home needs no second evaluation. Apply the rule to the callee, receiver, arguments, text parts, indices and both sides of an eager operation. A conditional arm keeps its own preparations. Never move an end, activate a loan early or take a prepared owner before its handoff.
+
+For example, when the second interpolation needs a native check, the first call has to precede that check.
+
+```mojo
+var first = shown(path)
+var second = shown(paths[checked])
+return String("Both ", first, " and ", second)
+```
+
 - Visit Call.callee, then Call.receiver, then Call.inputs in order. A receiver does not shift the formal positions in Invocation.suppliers or Submissions.launches.
 - A result that is a loan has the form of [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets): a `Pointer` with the access that the signature states, the loan of a union, a view, or the value of a number.
 - Prepare disjoint projected addresses from the granted supports before using `mut`. Never lend a whole base instead of its two disjoint parts.

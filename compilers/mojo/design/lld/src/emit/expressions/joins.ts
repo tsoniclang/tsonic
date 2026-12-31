@@ -73,3 +73,13 @@ export function movedArm(reading: Reading, use: Use): BindingRef | null {
 export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef | null, other: Block): Block {
     design();
 }
+
+/** [lld] An arm can use an expression only when its entire body assigns the result once. */
+export function simpleArm(frame: Frame, body: Block, result: ExpressionId): ExpressionId | null {
+    design();
+}
+
+/** [lld] For a choice with no reachable fallback, complete the acquisition, present installation and decision in order. */
+export function completePresent(reading: Reading, frame: mut<Frame>, node: Coalesce<Use>): void {
+    design();
+}

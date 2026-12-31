@@ -85,8 +85,3 @@ export function computedValue(reading: Reading, use: Use): boolean {
 export function writeFill(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Fill): ExpressionId | null {
     design();
 }
-
-/** [lld] Whether a call reads the place of an input that a later change could reach. */
-export function readsPlaces(reading: Reading, frame: Frame, node: Call<Use, Invocation>): boolean {
-    design();
-}
