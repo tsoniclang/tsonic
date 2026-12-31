@@ -13,7 +13,7 @@ import { type ExpressionId, reference, load, member } from "../frame/expression.
 import { BindingRef } from "@core/bodies/structure";
 import { insideArray, insideField, storedField, packedLoan } from "../values/packed.js";
 import { typedInput } from "../values/union.js";
-import { Read } from "@core/bodies/expressions";
+import type { Compare, Read } from "@core/bodies/expressions";
 import { copiedArm } from "../values/arm.js";
 import { scalar } from "../../layout/union.js";
 import { still } from "../slots/moved.js";
@@ -148,5 +148,16 @@ export function readsOriginal(reading: Reading, frame: Frame, use: Use): boolean
 
 /** [lld] The loan of the original place in the type of the input. A narrower value gets no copy of its own for that. */
 export function originalRead(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Compare a loan of a value that can be absent with a present value: `x is not None and x.value()[] == "one"`, and the negation for the other relation. A literal other than `null` counts as present whatever its checked type is. Null for every other comparison. */
+export function presentCompare(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Compare<Use>,
+    left: ExpressionId,
+    right: ExpressionId,
+): ExpressionId | null {
     design();
 }

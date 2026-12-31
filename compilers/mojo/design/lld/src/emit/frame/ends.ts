@@ -4,9 +4,16 @@
  */
 
 import { design } from "../../../design.js";
+import type { Id } from "@base/identity/id";
+import type { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import type { Statement } from "../../tree/statement.js";
 import type { Link } from "./link.js";
+
+/** [lld] Whether every `break` out of the loop around this block has an assignment to the signal directly before it. The signal then needs no value before the loop. */
+export function signals(link: Link, block: Block, signal: Id<Binding>): boolean {
+    design();
+}
 
 /** [lld] Whether native control reaches the place behind this block. An empty block passes. */
 export function passes(link: Link, block: Block): boolean {

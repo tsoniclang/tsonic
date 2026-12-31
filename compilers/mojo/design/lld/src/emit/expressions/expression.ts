@@ -84,8 +84,14 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] A run of alternative keys is one short-circuit search. Evaluate the next key only on a miss and complete the reached tests in reverse order before the joint decision. */
-export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, at: uint32, found: ExpressionId): void {
+/** [lld] A run of alternative keys is one short-circuit search. Evaluate the next key only on a miss and complete the reached tests in reverse order before the joint decision. The first key gives the result its name, and a later one assigns to it. */
+export function writeKeys(
+    reading: Reading,
+    frame: mut<Frame>,
+    keys: List<Use>,
+    at: uint32,
+    found: ExpressionId | null,
+): ExpressionId {
     design();
 }
 
