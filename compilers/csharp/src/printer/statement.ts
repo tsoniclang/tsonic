@@ -164,7 +164,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     const policy = value.policy;
     if (policy !== null) {
         const args = withCaller(symbols.executor.releases.contains(policy), "ref " + place);
-        return collect(symbols, `M0.R${policy}.End(${args});`, value.collect);
+        return collect(symbols, `CompilerServices.R${policy}.End(${args});`, value.collect);
     }
     const group = value.group;
     const hook = value.hook;
@@ -174,8 +174,8 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         const stored = value.storedReceiver;
         const receiver = stored !== null ? "__releaseHome" : "ref " + place;
         const args = withCaller(symbols.executor.methods.contains(hook), member ? "" : receiver);
-        const owner = member ? place : "M0";
-        call = `${owner}.${symbols.method(hook)}(${args});`;
+        const target = member ? place + "." + symbols.method(hook) : symbols.qualified(hook);
+        call = `${target}(${args});`;
         if (!member && stored !== null) {
             const type = symbols.spelling(typeName(stored));
             const home = `${symbols.support("Loan")}.Of(new ${symbols.support("Cell")}<${type}>(__releasePlace))`;
@@ -183,7 +183,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         }
     }
     if (group !== null) {
-        const action = value.binding ? symbols.support("Binding") : `M0.S${group}`;
+        const action = value.binding ? symbols.support("Binding") : `CompilerServices.S${group}`;
         if (value.push) {
             return `Work<${action}>.Push(ref pending, ref ${place});`;
         }

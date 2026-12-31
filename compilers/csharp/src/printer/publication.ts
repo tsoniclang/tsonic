@@ -200,7 +200,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
     if (plan.writes.len() !== 0) {
         output.calls.push("            try {");
     }
-    const call = `M0.${symbols.method(row.id)}(${plan.args.join(", ")})`;
+    const call = `${symbols.qualified(row.id)}(${plan.args.join(", ")})`;
     const transfer = row.result.handleId !== null;
     if (row.result.needsFrame) {
         output.calls.push(
@@ -309,7 +309,7 @@ function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, n
         lines.push("    }");
     }
     lines.push("    public void Dispose() {");
-    lines.push(`        if (Encoded_Cell.Detach(out var value)) Encoded_Program.M0.R${id}.End(ref value);`);
+    lines.push(`        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.R${id}.End(ref value);`);
     lines.push("    }");
     lines.push("}");
 }

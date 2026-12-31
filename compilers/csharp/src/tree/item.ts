@@ -1,3 +1,4 @@
+import { numberedName } from "@base/text/digits";
 import type { Attribute } from "./attribute.js";
 import type { Type } from "./type.js";
 
@@ -56,7 +57,7 @@ export function distinct(stem: string, taken: mut<Set<string>>): string {
         return stem;
     }
     for (let n: uint32 = 2; ; n += 1) {
-        const next = `${stem}_${n}`;
+        const next = numberedName(stem, n);
         if (taken.insert(next)) {
             return next;
         }

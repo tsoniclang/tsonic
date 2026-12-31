@@ -48,12 +48,12 @@ export class ExecutorInputs {
     }
 
     policy(id: uint32 | null): string {
-        return id !== null && this.releases.contains(id) ? `new M0.R${id}(__executor)` : "";
+        return id !== null && this.releases.contains(id) ? `new CompilerServices.R${id}(__executor)` : "";
     }
 
     delegate(id: uint32): string {
         const value = this.policy(id);
-        return value.isEmpty() ? `M0.R${id}.End` : value + ".Release";
+        return value.isEmpty() ? `CompilerServices.R${id}.End` : value + ".Release";
     }
 
     callback(id: uint32): boolean {

@@ -8,7 +8,6 @@ import { selectName } from "../src/selection/public/exports";
 import { jsonOf } from "@command/package/metadata";
 import { isFile } from "@command/package/sources";
 import { readFileSync } from "node:fs";
-import { content } from "../reader/packages/digest";
 import { Output } from "@command/output/output";
 import { installed } from "@command/package/npm";
 import { projectReady, setup } from "./setup";
@@ -93,7 +92,6 @@ export class CSharp implements Target {
                 output.uses(path);
             }
         }
-        options.digest = fingerprint;
         for (const module of this.references.modules) {
             for (const row of module.items) {
                 if (row.link.sites === 0) {
@@ -173,8 +171,4 @@ function report(refused: Refusal, output: mut<Output>): void {
     } else {
         output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
     }
-}
-
-function fingerprint(text: string): string {
-    return content(text.toBytes());
 }

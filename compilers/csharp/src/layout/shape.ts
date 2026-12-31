@@ -191,6 +191,9 @@ export function prepareShapes(
     let used = new Set<string>();
     reserveStorage(used);
     reserveRuntime(used);
+    let products: TypeId[] = [];
+    let stems = new Set<string>();
+    let repeated = new Set<string>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {
@@ -199,8 +202,17 @@ export function prepareShapes(
         if (!program.types.withoutAbsence(type).same(type)) {
             continue;
         }
-        aggregates.push(calculate(shapes, type, productName(shapes, type, used)));
-        indices.replace(i, aggregates.len());
+        const stem = className(selected.facts.names.plainType(type));
+        if (!stems.insert(stem)) {
+            repeated.insert(stem);
+        }
+        products.push(type);
+    }
+    for (const type of products) {
+        const plain = selected.facts.names.plainType(type);
+        const name = repeated.contains(className(plain)) ? selected.facts.names.type(type) : plain;
+        aggregates.push(calculate(shapes, type, productName(name, used)));
+        indices.replace(type.position, aggregates.len());
     }
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const plain = program.types.withoutAbsence(new Id<TypeRow>(i));
@@ -506,7 +518,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
 function policy(part: Type): string {
     const id = part.policy;
     if (id !== null) {
-        return `M0.R${id}`;
+        return `CompilerServices.R${id}`;
     }
     if (part.storage()) {
         return `StoredItems<${part.keyword}>`;
@@ -637,16 +649,11 @@ export function managedType(): Type {
     return new Type("global::Tsonic.Runtime.Managed");
 }
 
-function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): string {
-    const row = shapes.program.classLayout(id);
-    const alias = shapes.selected.facts.names.alias(id);
-    const source =
-        row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
-    const name = source.isEmpty() ? `T${id.position}` : source;
+function productName(name: string, taken: mut<Set<string>>): string {
     // Only generated siblings or a product's own nested declarations
     // share its declaration space. The names of the runtime are taken already.
     if (
-        name === "M0" ||
+        name === "CompilerServices" || name === "FaultSites" ||
         name === "Start" ||
         name === "Data" ||
         name === "ExportCalls" ||

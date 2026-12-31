@@ -10,14 +10,14 @@ internal sealed partial class Fault : Exception
 
     internal Fault AtThrow(uint site)
     {
-        Origin ??= M0.CheckSite(site);
+        Origin ??= FaultSites.CheckSite(site);
         return this;
     }
     private readonly Text message;
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static Fault At(uint site, string text) => new(text, site);
-    private Fault(string text, uint site) : this(text) { Origin = M0.CheckSite(site); }
+    private Fault(string text, uint site) : this(text) { Origin = FaultSites.CheckSite(site); }
 
     // The filter runs before unwinding a provider's finally blocks.
     internal static bool Capture(Exception error, out Fault saved)
@@ -30,7 +30,7 @@ internal sealed partial class Fault : Exception
     internal Fault(Text owned, Exception? cause = null, uint? site = null) : base(null, cause)
     {
         message = owned;
-        if (site.HasValue) Origin = M0.CheckSite(site.Value);
+        if (site.HasValue) Origin = FaultSites.CheckSite(site.Value);
     }
     internal Fault(string value) : this(Text.Import(value)) {}
     internal Text Read() => message;

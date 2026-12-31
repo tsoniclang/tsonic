@@ -26,7 +26,7 @@ export function frameMethod(symbols: Symbols, root: RootCalls): string[] {
         "        }",
         `        var poll = ${binding}.Import(${poll});`,
         `        var end = ${binding}.Import(${end});`,
-        `        var rights = M0.${symbols.method(root.body)}(${invoke});`,
+        `        var rights = ${symbols.qualified(root.body)}(${invoke});`,
         `        root.Install(rights.${stop}, ${cancel}, rights.${wake}, ${notify});`,
         "    }",
     ];

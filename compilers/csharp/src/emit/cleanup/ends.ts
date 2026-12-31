@@ -52,7 +52,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             const type = end.type.position;
             frame.routine.endPolicies.push(type);
             const extra = source.layout.shapes.selected.facts.needsExecutorRelease(end.type) ? "__executor, " : "";
-            const code = frame.add(new Syntax([`M0.R${type}.End(${extra}ref `, ")"], [value]));
+            const code = frame.add(new Syntax([`CompilerServices.R${type}.End(${extra}ref `, ")"], [value]));
             frame.emit(new Evaluate(code));
             return;
         }

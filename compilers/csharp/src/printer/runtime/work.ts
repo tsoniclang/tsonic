@@ -21,7 +21,7 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     }
     lines.push(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
     const element = row.element;
-    const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `M0.S${element ?? 0}`;
+    const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `CompilerServices.S${element ?? 0}`;
     if (element !== null) {
         lines.push(`        if (v0.Count() != 0) Work<${action}>.Push(ref pending, ref v0.DetachLast());`);
         lines.push(`        else { v0.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);

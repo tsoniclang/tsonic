@@ -19,7 +19,7 @@ function fields(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         const slot = row.variables[index];
         const suffix = slot.mode === "" ? "" : ".Value";
         lines.push(
-            `        private ref ${typeName(slot.type)} ${symbols.slots[index]} => ref context.Data<E${row.method}>().f${i}${suffix};`,
+            `        private ref ${typeName(slot.type)} ${symbols.slots[index]} => ref context.Data<CompilerServices.E${row.method}>().f${i}${suffix};`,
         );
     }
 }
@@ -61,7 +61,7 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
           ? `Iterator<${row.result.item}>`
           : row.result.runner;
     const parameter = policy.isEmpty() ? "" : `(${row.executor} caller)`;
-    const init = policy.isEmpty() ? "" : `(new M0.R${row.result.policy ?? 0}(caller))`;
+    const init = policy.isEmpty() ? "" : `(new CompilerServices.R${row.result.policy ?? 0}(caller))`;
     lines.push(`    private sealed class A${row.method}${parameter} : ${symbols.spelling(base)}${init}`);
     lines.push("    {");
     fields(symbols, lines, row);

@@ -1,3 +1,9 @@
+import { Id } from "@base/identity/id";
+import type { TypeRow } from "@types/rows/type-rows";
+import type { ModuleKey } from "@source/project";
+import type { TypeNames } from "@program/types/public-names";
+import { className } from "../layout/platform.js";
+import { reserveRuntime } from "../tree/names.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct, distinct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
@@ -23,6 +29,10 @@ export class Symbols {
     readonly storedReceivers: Set<uint32>;
     readonly environmentEnds: Set<uint32>;
     readonly methods: Map<uint32, string>;
+    readonly files: Map<uint32, string>;
+    readonly owners: Map<uint32, string>;
+    readonly homes: Map<uint32, uint32>;
+    readonly containers: Map<uint32, string>;
     rows: Map<uint32, uint32>;
     backing: string[];
     patternLocal: string;
@@ -36,7 +46,44 @@ export class Symbols {
     constants: Map<uint32, string>;
     private offsets: Map<uint32, uint32>;
 
-    constructor(tree: Tree, types: Struct[], runtime: boolean) {
+    constructor(tree: Tree, types: Struct[], runtime: boolean, naming: TypeNames) {
+        let homes = new Map<uint32, uint32>();
+        let modules = new Set<uint32>();
+        let reserved = new Set<string>();
+        reserveRuntime(reserved);
+        for (const name of "Start Data CompilerServices ExportCalls ProcessCells RawLayouts RawStorage RawAddress NativeSymbols".split(" ")) {
+            reserved.insert(name);
+        }
+        for (const item of types) {
+            reserved.insert(item.type.keyword);
+            const home = naming.home(new Id<TypeRow>(item.id));
+            if (home !== null) {
+                homes.set(item.id,home.position);
+                modules.insert(home.position);
+            }
+        }
+        for (const row of tree.methods) {
+            if (!row.lexical) {
+                modules.insert(row.sourceModule);
+            }
+        }
+        let files = new Map<uint32,string>();
+        let owners = new Map<uint32,string>();
+        let paths = new Set<string>();
+        let scopes = new Map<uint32,Set<string>>();
+        for (const id of modules) {
+            const path = distinct(safePath(naming.path(new Id<ModuleKey>(id))),paths);
+            const parts = path.split("/");
+            const owner = distinct(className(parts[parts.len()-1]),reserved);
+            files.set(id,path);
+            owners.set(id,owner);
+            let scope = new Set<string>();
+            scope.insert(owner);
+            scopes.set(id,move(scope));
+        }
+        this.homes = move(homes);
+        this.files = move(files);
+        this.owners = move(owners);
         this.executor = new ExecutorInputs(tree);
         this.root = tree.root;
         this.runtime = runtime;
@@ -71,10 +118,21 @@ export class Symbols {
         let members = new Set<uint32>();
         let storedReceivers = new Set<uint32>();
         let names = new Map<uint32, string>();
-        let taken = new Set<string>();
-        taken.insert("M0");
-        if (tree.root !== null) {
-            taken.insert("AdmitRoot");
+        let containers = new Map<uint32,string>();
+        let scopedNames = new Set<string>();
+        let repeated = new Set<string>();
+        for (const row of tree.methods) {
+            if (!row.lexical && (row.receiver === null || row.explicitReceiver)) {
+                const owner = this.owners.get(row.sourceModule);
+                if (owner === null) {
+                    throw new Error("Missing C# module");
+                }
+                containers.set(row.method,owner);
+                const key = owner + "." + row.authored;
+                if (!scopedNames.insert(key)) {
+                    repeated.insert(key);
+                }
+            }
         }
         for (const row of tree.methods) {
             const formal = row.receiver;
@@ -98,15 +156,21 @@ export class Symbols {
                 }
                 names.set(row.method, row.authored);
             } else {
-                names.set(row.method, distinct(row.authored, taken));
+                const owner = containers.get(row.method);
+                if (owner === null) {
+                    throw new Error("Missing C# declaration scope");
+                }
+                const extended = repeated.contains(owner + "." + row.authored) && !row.application.isEmpty();
+                names.set(row.method, distinct(extended ? row.application : row.authored, scopes[row.sourceModule]));
             }
         }
         for (const row of tree.methods) {
             if (!row.authored.isEmpty()) {
                 continue;
             }
-            names.set(row.method, distinct(`F${row.method}`, taken));
+            names.set(row.method, distinct("closure", scopes[row.sourceModule]));
         }
+        this.containers = move(containers);
         this.methods = move(names);
         this.members = move(members);
         this.storedReceivers = move(storedReceivers);
@@ -129,7 +193,7 @@ export class Symbols {
         this.defaults = ["v0 = default!"];
         this.constants = new Map<uint32, string>();
         for (const item of tree.constants) {
-            this.constants.set(item.id, `M0.C${item.id}.Storage`);
+            this.constants.set(item.id, `CompilerServices.C${item.id}.Storage`);
         }
         this.positions(tree);
     }
@@ -216,8 +280,17 @@ export class Symbols {
             throw new Error("Missing selected pending frame");
         }
         return root.executor.isEmpty()
-            ? "M0.AdmitRoot"
-            : "(root, independent) => M0.AdmitRoot(__executor, root, independent)";
+            ? "CompilerServices.AdmitRoot"
+            : "(root, independent) => CompilerServices.AdmitRoot(__executor, root, independent)";
+    }
+
+    qualified(id: uint32): string {
+        const owner = this.containers.get(id);
+        if (owner === null) {
+            throw new Error("Missing C# static method owner");
+        }
+        const prefix = this.scope.contains(owner) || this.hidden.contains(owner) ? "global::Tsonic.Generated." : "";
+        return prefix + owner + "." + this.method(id);
     }
 
     method(id: uint32): string {
@@ -275,7 +348,7 @@ export class Symbols {
         if (offset === null) {
             throw new Error("Missing check site range");
         }
-        return `global::Tsonic.Runtime.M0.SiteBase + ${offset + index}U`;
+        return `global::Tsonic.Runtime.FaultSites.SiteBase + ${offset + index}U`;
     }
 }
 
@@ -300,4 +373,24 @@ function conflicts(tree: Tree, types: Struct[]): Set<string> {
         }
     }
     return move(hidden);
+}
+
+// Shared supplies logical components. A package cannot inject a rooted
+// path or a directory change into the native project.
+function safePath(path: string): string {
+    let parts: string[] = [];
+    for (const part of path.split("/")) {
+        let leaf = "";
+        for (const character of part) {
+            const code = character.code;
+            const invalid = code < 32 || code === 34 || code === 42 || code === 58 || code === 60 ||
+                code === 62 || code === 63 || code === 92 || code === 124;
+            leaf += invalid ? "_" : (fromCode(code) ?? "_");
+        }
+        if (leaf.isEmpty() || leaf === "." || leaf === "..") {
+            leaf = "_";
+        }
+        parts.push(leaf);
+    }
+    return parts.join("/");
 }

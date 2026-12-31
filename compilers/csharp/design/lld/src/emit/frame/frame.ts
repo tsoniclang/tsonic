@@ -30,6 +30,9 @@ export class Growing implements ImplicitlyCopyable {
 
 /** [lld] One native routine, its current lexical block and the exact selected cleanup context. */
 export class Frame {
+    /** [lld] The shared value origin while emitting an expression. Restore the enclosing origin on return. Use the reason for target-only saves. */
+    suggestion: string;
+    firstSuffix: uint32;
     /** [lld] Restored by each store after its value, so a nested store never sees the outer one. */
     growing: Growing | null;
     /** [lld] The value of the store holds only what comes after the old list. The installation consumes the mark. */

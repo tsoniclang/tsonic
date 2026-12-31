@@ -200,7 +200,7 @@ export class Homes {
         } else if (is<Ordinary>(body.form)) {
             for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
                 const slot = this.local(rowAt(signature.captures, i));
-                const field = `context.Data<E${routine.method}>().f${i}`;
+                const field = `context.Data<CompilerServices.E${routine.method}>().f${i}`;
                 if (routine.variables[slot].mode.isEmpty()) {
                     routine.variables[slot].name = field;
                 } else {

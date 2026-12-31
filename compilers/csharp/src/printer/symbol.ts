@@ -15,7 +15,7 @@ export function nativeSymbols(symbols: Symbols, rows: Routine[]): string {
     if (lines.len() === 0) {
         return "";
     }
-    return "namespace Tsonic.Generated;\ninternal static partial class M0\n{\n" + lines.join("\n") + "\n}\n";
+    return "namespace Tsonic.Generated;\ninternal static partial class CompilerServices\n{\n" + lines.join("\n") + "\n}\n";
 }
 
 function nativeSymbol(symbols: Symbols, lines: mut<string[]>, row: Routine, name: string): void {
@@ -32,6 +32,6 @@ function nativeSymbol(symbols: Symbols, lines: mut<string[]>, row: Routine, name
     const truth = row.result.keyword === "bool";
     const convert = truth ? " ? (byte)1 : (byte)0" : "";
     lines.push(
-        `    public static ${truth ? "byte" : typeName(row.result)} Symbol${row.method}(${parameters.join(", ")}) => M0.${symbols.method(row.method)}(${args.join(", ")})${convert};`,
+        `    public static ${truth ? "byte" : typeName(row.result)} Symbol${row.method}(${parameters.join(", ")}) => ${symbols.qualified(row.method)}(${args.join(", ")})${convert};`,
     );
 }

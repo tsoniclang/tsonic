@@ -64,6 +64,8 @@ export class Routine {
     execute: string;
     symbol: string | null;
     sourceModule: uint32;
+    application: string;
+    caller: string;
     receiver: uint32 | null;
     returnsReceiver: boolean;
     explicitReceiver: boolean;
@@ -144,6 +146,8 @@ export class Routine {
         this.taken = new Set<string>();
         this.executor = "";
         this.authored = "";
+        this.application = "";
+        this.caller = "executor";
         this.lexical = false;
         this.flow = "";
         this.execute = "";
@@ -179,6 +183,8 @@ export class Routine {
 }
 
 export class Variable implements ImplicitlyCopyable {
+    suggestion: string;
+    firstSuffix: uint32;
     name: string;
     type: Type;
     optional: string;
@@ -193,6 +199,8 @@ export class Variable implements ImplicitlyCopyable {
     constructor(type: Type, mode: string, scope: uint32) {
         this.type = type;
         this.name = "";
+        this.suggestion = "";
+        this.firstSuffix = 1;
         this.optional = "";
         this.captured = false;
         this.localStorage = mode.isEmpty();

@@ -2,7 +2,7 @@ import { CSharpFile } from "./files.js";
 
 // LLD 5 §11. A selected start owns the executor. Plain main needs none.
 export function startModule(method: string, fails: boolean): CSharpFile {
-    const call = `M0.${method}();`;
+    const call = `${method}();`;
     const entry = fails
         ? `try
         {

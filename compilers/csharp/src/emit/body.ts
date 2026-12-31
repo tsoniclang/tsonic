@@ -5,6 +5,7 @@ import { replace } from "lang:storage";
 import { Requirements } from "../layout/requirements.js";
 import type { Signature } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
+import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
 import { kindVoid, kindNever } from "@types/domains/domains";
@@ -51,6 +52,10 @@ export function writeBody(
     const name = body.definition.name;
     if (name !== null && !name.isEmpty()) {
         routine.authored = className(name);
+        const identity = body.id;
+        if (is<Id<InstanceKey>>(identity) && rowCount(body.definition.actuals) !== 0) {
+            routine.application = className(selected.facts.names.instance(identity));
+        }
     }
     routine.constructs = is<ConstructorBody>(body.form);
     routine.fallible = signature.fails;

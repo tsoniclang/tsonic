@@ -4,8 +4,7 @@ import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
 import type { Placement, Struct } from "../tree/item.js";
 
-export function printTypes(
-    declarations: Struct[],
+export function printLayouts(
     widths: Set<uint32>,
     rawAddress: boolean,
     views: string,
@@ -27,59 +26,62 @@ export function printTypes(
             lines.push("}");
         }
     }
-    for (const item of declarations) {
-        const placement: borrow<Placement | null> = item.placement;
-        if (placement !== null) {
-            const abi = "global::System.Runtime.InteropServices";
-            lines.push(
-                `[${abi}.StructLayout(${abi}.LayoutKind.Explicit, Size = ${placement.size}, Pack = ${placement.alignment})]`,
-            );
-        }
-        const stored = item.type.retained && item.type.copyMethod();
-        const policy = stored
-            ? ` : StoredValue<${item.type.keyword}>`
-            : item.unionPattern
-              ? " : global::System.Runtime.CompilerServices.IUnion"
-              : "";
-        if (item.unionPattern) {
-            lines.push("[global::System.Runtime.CompilerServices.Union]");
-        }
-        lines.push(`${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}`);
-        lines.push("{");
-        if (placement !== null) {
-            packedFields(lines, item, placement);
-        } else if (item.tags.len() !== 0) {
-            variant(lines, item);
-        } else if (item.type.separate) {
-            backing(lines, item);
-        } else {
-            for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
-                const prefix = "    " + attributes(item.attributes, i);
-                if (item.fields[i].cell) {
-                    lines.push(
-                        `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};`,
-                    );
-                } else if (item.properties.contains(i)) {
-                    lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
-                } else {
-                    lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};`);
-                }
+    return lines.len() === 1 ? "" : lines.join("\n") + "\n";
+}
+
+export function printType(item: Struct): string {
+    let lines: string[] = [];
+    const placement: borrow<Placement | null> = item.placement;
+    if (placement !== null) {
+        const abi = "global::System.Runtime.InteropServices";
+        lines.push(
+            `[${abi}.StructLayout(${abi}.LayoutKind.Explicit, Size = ${placement.size}, Pack = ${placement.alignment})]`,
+        );
+    }
+    const stored = item.type.retained && item.type.copyMethod();
+    const policy = stored
+        ? ` : StoredValue<${item.type.keyword}>`
+        : item.unionPattern
+          ? " : global::System.Runtime.CompilerServices.IUnion"
+          : "";
+    if (item.unionPattern) {
+        lines.push("[global::System.Runtime.CompilerServices.Union]");
+    }
+    lines.push(`${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}`);
+    lines.push("{");
+    if (placement !== null) {
+        packedFields(lines, item, placement);
+    } else if (item.tags.len() !== 0) {
+        variant(lines, item);
+    } else if (item.type.separate) {
+        backing(lines, item);
+    } else {
+        for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
+            const prefix = "    " + attributes(item.attributes, i);
+            if (item.fields[i].cell) {
+                lines.push(
+                    `${prefix}internal global::Tsonic.Runtime.Cell<${item.fields[i].keyword}> ${item.names[i]};`,
+                );
+            } else if (item.properties.contains(i)) {
+                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
+            } else {
+                lines.push(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};`);
             }
         }
-        if (placement === null && !item.type.separate && item.alignment > 1) {
-            const width = item.alignment === 8 ? "ulong" : item.alignment === 4 ? "uint" : "ushort";
-            lines.push(`    private ${width} alignment;`);
-        }
-        if (stored) {
-            const name = item.type.keyword;
-            lines.push(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
-            lines.push(`    public static void Release(ref ${name} value) => value.End();`);
-        }
-        if (item.type.retained && item.tags.len() === 0) {
-            recordStorage(lines, item);
-        }
-        lines.push("}");
     }
+    if (placement === null && !item.type.separate && item.alignment > 1) {
+        const width = item.alignment === 8 ? "ulong" : item.alignment === 4 ? "uint" : "ushort";
+        lines.push(`    private ${width} alignment;`);
+    }
+    if (stored) {
+        const name = item.type.keyword;
+        lines.push(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
+        lines.push(`    public static void Release(ref ${name} value) => value.End();`);
+    }
+    if (item.type.retained && item.tags.len() === 0) {
+        recordStorage(lines, item);
+    }
+    lines.push("}");
     return lines.join("\n") + "\n";
 }
 

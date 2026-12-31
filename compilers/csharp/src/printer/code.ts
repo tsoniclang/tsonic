@@ -106,7 +106,7 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
         return `${symbols.support("UnionLoan")}.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
     }
     const base = value.constant
-        ? (symbols.constants.get(value.slot) ?? `M0.C${value.slot}.Storage`)
+        ? (symbols.constants.get(value.slot) ?? `CompilerServices.C${value.slot}.Storage`)
         : symbols.slots[value.slot];
     if (!value.constant && symbols.nullable.contains(value.slot) && value.fields.len() !== 0) {
         return base + ".GetValueOrDefault()";
@@ -182,7 +182,7 @@ export function projection(symbols: Symbols, row: Routine | null, base: string, 
 export function invocation(symbols: Symbols, row: Routine, value: Invoke): string {
     if (value.native && value.modes.len() !== 0 && value.modes[0] === "project") {
         const owner = operand(symbols, row, value.arguments[0]);
-        return `${symbols.support("Loan")}.From(${owner}, M0.N${value.method})`;
+        return `${symbols.support("Loan")}.From(${owner}, CompilerServices.N${value.method})`;
     }
     let args: string[] = [];
     if (!value.lexical && value.requiresExecutor) {
@@ -214,7 +214,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
     }
     const worker = value.scopedWorker;
     if (worker !== null) {
-        args.push(`M0.${symbols.method(worker)}`);
+        args.push(`${symbols.qualified(worker)}`);
     }
     const slot = value.slot;
     const name = value.lexical
@@ -224,12 +224,12 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
           : ctor !== null
             ? "new " + ctor
             : slot !== null
-              ? `M0.I${value.method}_${slot}`
+              ? `CompilerServices.I${value.method}_${slot}`
               : value.native
-                ? `M0.N${value.method}`
+                ? `CompilerServices.N${value.method}`
                 : !value.direct
-                  ? `M0.D${value.method}`
-                  : `M0.${symbols.method(value.method)}`;
+                  ? `CompilerServices.D${value.method}`
+                  : `${symbols.qualified(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     if (value.retainsTask) {
         return `${call}.Retain(${symbols.admission()})`;
@@ -586,7 +586,7 @@ function environment(symbols: Symbols, row: Routine, value: Environment): string
         const input = symbols.slots[value.captures[i]];
         fields.push(`f${i} = ${input}`);
     }
-    const type = `M0.E${value.method}`;
+    const type = `CompilerServices.E${value.method}`;
     const data = `new ${type} { ${fields.join(", ")} }`;
     if (symbols.environmentEnds.contains(value.method)) {
         return `${symbols.support("Binding")}.Box<${type}, ${type}>(${value.method}U, ${data})`;
@@ -626,12 +626,12 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
                 const stored = symbols.storedReceivers.contains(id);
                 if (member || caller || stored) {
                     const prefix = caller ? "" : "static ";
-                    const target = member ? "seed." : "M0.";
+                    const target = member ? "seed." + name : symbols.qualified(id);
                     const input = stored ? symbols.support("Loan") + ".Snapshot(seed)" : "in seed";
                     const args = withCaller(caller, member ? "" : input);
-                    layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}${name}(${args})`;
+                    layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}(${args})`;
                 } else {
-                    layout.clone = "M0." + name;
+                    layout.clone = symbols.qualified(id);
                 }
             }
             return listAction(op, layout, args, site);
@@ -701,7 +701,7 @@ function viewBinding(symbols: Symbols, value: View): string {
         return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
     }
     const argument = value.type.storage() ? source + ".Take()" : source;
-    const types = `${symbols.spelling(typeName(value.type))}, M0.S${value.concrete}`;
+    const types = `${symbols.spelling(typeName(value.type))}, CompilerServices.S${value.concrete}`;
     return `${symbols.support("Binding")}.Box<${types}>(${value.armIndex}U, ${argument})`;
 }
 
