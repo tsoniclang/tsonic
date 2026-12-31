@@ -4,7 +4,7 @@ import type { Construct } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 
-/** [lld] Select a fixed array, list or managed storage from the admitted layout. Carry the native extent only for sequence storage. Record positions stay field indices. */
+/** [lld] Select a fixed array, list or managed storage from the admitted layout. Carry the native extent only for sequence storage. Keep the selected receiver binding for an open factory. Record positions stay field indices. */
 export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, values: uint32[]): uint32 {
     design();
 }

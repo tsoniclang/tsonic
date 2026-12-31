@@ -93,6 +93,8 @@ export class SourceFiles {
     readonly files: Map<uint32, string>;
     spaces: Map<uint32, string>;
     products: Map<string, string>;
+    /** [lld] Namespace of each generic head, also needed when nested in an argument. */
+    families: Map<string, string>;
     owners: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
     constructor(

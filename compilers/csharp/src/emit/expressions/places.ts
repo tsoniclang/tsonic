@@ -139,7 +139,9 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
         return frame.add(new Syntax(["", ".Copy()"], [item]));
     }
     if (type.storage() && is<MoveValue>(use.access) && use.place !== null) {
-        return frame.add(new Syntax(["", ".Take()"], [item]));
+        let transfer = new Syntax(["", ".Take()"], [item]);
+        transfer.transfer = true;
+        return frame.add(move(transfer));
     }
     return item;
 }

@@ -38,7 +38,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     const stored = item.type.retained && item.type.copyMethod();
     const policy = stored
-        ? ` : StoredValue<${item.type.keyword}>`
+        ? ` : StoredValue<${item.definition}>`
         : item.unionPattern
           ? " : global::System.Runtime.CompilerServices.IUnion"
           : "";
@@ -46,7 +46,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal struct ${item.definition}${policy}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${item.definition}${policy}${item.constraints}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {
@@ -77,7 +77,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         lines.push(`    private ${width} alignment;`);
     }
     if (stored) {
-        const name = item.type.keyword;
+        const name = item.definition;
         lines.push(`    public static ${name} Duplicate(${name} value) => value.Copy();`);
         lines.push(`    public static void Release(ref ${name} value) => value.End();`);
     }
@@ -224,7 +224,7 @@ function endCondition(item: Struct): string {
 }
 
 function recordStorage(lines: mut<string[]>, item: Struct): void {
-    const name = item.type.keyword;
+    const name = item.definition;
     lines.push(`    internal ${name} Take() { var value = this; this = default; return value; }`);
     if (item.type.copyMethod()) {
         lines.push(`    internal readonly ${name} Copy()`);

@@ -126,6 +126,7 @@ export class SourceFiles {
     readonly files: Map<uint32, string>;
     spaces: Map<uint32, string>;
     products: Map<string, string>;
+    families: Map<string, string>;
     owners: Map<uint32, string>;
     readonly homes: Map<uint32, uint32>;
     constructor(
@@ -136,6 +137,7 @@ export class SourceFiles {
         this.files = move(files);
         this.spaces = new Map<uint32, string>();
         this.products = new Map<string, string>();
+        this.families = new Map<string, string>();
         this.owners = move(owners);
         this.homes = move(homes);
     }

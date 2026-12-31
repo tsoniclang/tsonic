@@ -34,7 +34,7 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
     design();
 }
 
-/** [lld] Retain a shared nominal family only for compatible placement, fields and selected member definitions. Non-uniform native storage and receiver sets stay concrete. */
+/** [lld] Retain a shared nominal family only for compatible placement, fields and selected member definitions. Resolve each paired element and policy only after allocating aggregate names. Partition the candidates by the selected constructor group. Non-uniform native storage and receiver sets stay concrete without splitting compatible siblings. */
 export function prepareShapes(
     program: Program,
     selected: Selection,

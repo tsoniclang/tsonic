@@ -78,7 +78,8 @@ export function operand(symbols: Symbols, row: Routine | null, value: Operand): 
                     elements.push(operand(symbols, row, item));
                 }
                 const method = value.type.inlineStorage.isEmpty() ? "Adopt" : "Create";
-                return `${symbols.spelling(value.type.keyword)}.${method}([${elements.join(", ")}])`;
+                const block = value.parameter.isEmpty() ? value.type.keyword : value.parameter;
+                return `${symbols.spelling(block)}.${method}([${elements.join(", ")}])`;
             }
             const policy = symbols.executor.policy(value.type.policy);
             const suffix = policy.isEmpty() ? "" : ", " + policy;
@@ -247,7 +248,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
           : member
             ? `${operand(symbols, row, value.arguments[0])}.${symbols.method(value.method)}`
             : ctor !== null
-              ? "new " + symbols.spelling(ctor)
+              ? "new " + symbols.spelling(value.constructed.isEmpty() ? ctor : value.constructed)
               : slot !== null
                 ? `CompilerServices.I${value.method}_${slot}`
                 : value.native
@@ -255,7 +256,7 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke): strin
                   : !value.direct
                     ? `CompilerServices.D${value.method}`
                     : `${symbols.qualified(value.method)}`;
-    const call = `${name}${value.typeArguments}(${args.join(", ")})`;
+    const call = `${name}${symbols.spelling(value.typeArguments)}(${args.join(", ")})`;
     if (value.retainsTask) {
         return `${call}.Retain(${symbols.admission()})`;
     }
@@ -357,6 +358,13 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
         return childCode(symbols, row, value.index);
     }
     if (is<Syntax>(value)) {
+        if (value.transfer && !row.transfer.isEmpty()) {
+            const source = value.children[0];
+            const type = row.expressionTypes[source];
+            if (!type.parameter.isEmpty() && !type.parameter.contains("<")) {
+                return `${row.transfer}(ref ${childCode(symbols, row, source)})`;
+            }
+        }
         let text = value.parts[0];
         for (let i: uint32 = 0; i < value.children.len(); i += 1) {
             text += childCode(symbols, row, value.children[i]) + value.parts[i + 1];

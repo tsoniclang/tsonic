@@ -774,9 +774,10 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
 function importType(file: mut<Imports>, modules: SourceFiles, type: string): void {
     const exact = modules.products.get(type);
     if (exact !== null) {
-        file.products.set(type, exact);
+        if (!type.contains("<")) {
+            file.products.set(type, exact);
+        }
         file.usingNames.insert(exact);
-        return;
     }
     if (!type.contains("<") && !type.contains("[") && !type.contains("?")) {
         return;
@@ -786,8 +787,11 @@ function importType(file: mut<Imports>, modules: SourceFiles, type: string): voi
         const c = character.code;
         if (c === 60 || c === 62 || c === 44 || c === 91 || c === 93 || c === 32 || c === 63) {
             if (!name.isEmpty()) {
+                const family = c === 60 ? modules.families.get(name) : null;
                 const space = modules.products.get(name);
-                if (space !== null) {
+                if (family !== null) {
+                    file.usingNames.insert(family);
+                } else if (space !== null) {
                     file.products.set(name, space);
                     file.usingNames.insert(space);
                 }

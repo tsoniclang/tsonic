@@ -104,6 +104,19 @@ export function invoke(
     return ready;
 }
 
+export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRef, value: uint32): void {
+    const caller = source.body.id;
+    if (
+        is<Id<InstanceKey>>(caller) &&
+        (rowCount(source.body.definition.actuals) !== 0 || source.body.definition.owner !== null)
+    ) {
+        const open = source.layout.shapes.table.definitions.expression(caller, id);
+        if (open !== null && source.program.types.open(open)) {
+            frame.routine.expressionTypes[value].origin = open.position;
+        }
+    }
+}
+
 function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): void {
     const caller = source.body.id;
     if (is<Id<InstanceKey>>(caller) && rowCount(source.body.definition.actuals) !== 0) {

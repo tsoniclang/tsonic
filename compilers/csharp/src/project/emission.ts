@@ -523,6 +523,9 @@ function sourceFiles(
         if (home !== null) {
             const space = result.spaces[home];
             result.products.set(item.type.keyword, space);
+            if (item.definition.contains("<")) {
+                result.families.set(item.definition.split("<")[0], space);
+            }
             occupied.insert(space + "." + item.type.keyword);
         }
     }

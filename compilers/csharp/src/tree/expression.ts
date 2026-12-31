@@ -146,6 +146,7 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
+    constructed: string;
     openArguments: uint32[];
     typeArguments: string;
     readonly requiresExecutor: boolean;
@@ -161,6 +162,7 @@ export class Invoke {
     modes: string[];
     callOnly: boolean;
     constructor(method: uint32, requiresExecutor: boolean) {
+        this.constructed = "";
         this.openArguments = [];
         this.typeArguments = "";
         this.requiresExecutor = requiresExecutor;
@@ -215,10 +217,12 @@ export class MachineUnit {
 }
 
 export class Syntax {
+    transfer: boolean;
     readonly parts: string[];
     readonly children: uint32[];
     projection: boolean;
     constructor(parts: owned<string[]>, children: owned<uint32[]>) {
+        this.transfer = false;
         this.projection = false;
         this.parts = move(parts);
         this.children = move(children);
@@ -303,6 +307,8 @@ export class Cast {
 }
 
 export class Aggregate {
+    receiver: uint32 | null;
+    parameter: string;
     fill: boolean;
     extent: uint32 | null;
     indices: uint32[];
@@ -311,6 +317,8 @@ export class Aggregate {
     items: Operand[];
     constructor(type: Type) {
         this.type = type;
+        this.receiver = null;
+        this.parameter = "";
         this.indices = [];
         this.fill = false;
         this.extent = null;

@@ -1,3 +1,4 @@
+import type { Definitions } from "@program/targets/definitions";
 import type { ShapeTable } from "../layout/size.js";
 import { Id } from "@base/identity/id";
 import { zeros } from "@base/identity/uint32-vector";
@@ -7,10 +8,11 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
-import type { Definitions } from "@program/targets/definitions";
+import { kindList } from "@types/domains/domains";
+import type { Product } from "../layout/products.js";
 import { Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { scalarName } from "../layout/shape.js";
-import { Invoke, type Expression } from "../tree/expression.js";
+import { Aggregate, Invoke, Syntax, type Expression } from "../tree/expression.js";
 import { distinct } from "../tree/item.js";
 import { Direct, type Routine } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
@@ -21,6 +23,10 @@ class Parameters {
     actuals: string[];
     slots: Map<uint32, string>;
     result: string;
+    products: Map<uint32, string>;
+    policies: Map<uint32, string>;
+    expressions: Map<uint32, string>;
+    transfer: string;
 
     constructor(owner: uint32) {
         this.owner = owner;
@@ -28,12 +34,93 @@ class Parameters {
         this.actuals = [];
         this.slots = new Map<uint32, string>();
         this.result = "";
+        this.products = new Map<uint32, string>();
+        this.policies = new Map<uint32, string>();
+        this.expressions = new Map<uint32, string>();
+        this.transfer = "";
+    }
+
+    // Each argument of an applied product is traced to a declaration
+    // position. The closed application supplies the actual storage policy.
+    collect(this: mut<Parameters>, program: Program, open: TypeId | null, product: Product | null): boolean {
+        if (open === null || product === null || !program.types.open(open)) {
+            return true;
+        }
+        const count = program.types.argumentCount(open);
+        if (count !== product.names.len()) {
+            return false;
+        }
+        let parts: string[] = [];
+        let slots: uint32[] = [];
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const arg = program.types.argument(open, i);
+            const shape = program.types.at(arg).shape;
+            if (
+                !is<Variable>(shape) ||
+                shape.asked ||
+                shape.declaration.position !== this.owner ||
+                shape.position >= this.names.len()
+            ) {
+                return false;
+            }
+            const position = shape.position;
+            parts.push(this.names[position]);
+            slots.push(position);
+            this.actuals[position] = product.actuals[i];
+        }
+        let at = count;
+        for (const slot of product.policies) {
+            const position = slots[slot];
+            this.policies.set(position, product.actuals[at]);
+            parts.push(this.names[position] + "Items");
+            at += 1;
+        }
+        this.products.set(open.position, product.stem + "<" + parts.join(", ") + ">");
+        return true;
+    }
+
+    constraints(): string {
+        let where = "";
+        for (const slot of this.policies) {
+            const name = this.names[slot.key];
+            where += ` where ${name} : struct where ${name}Items : struct, Items<${name}>`;
+        }
+        return where;
+    }
+
+    declaration(): string {
+        let names: string[] = [];
+        for (const name of this.names) {
+            names.push(name);
+        }
+        for (const slot of this.policies) {
+            names.push(this.names[slot.key] + "Items");
+        }
+        return "<" + names.join(", ") + ">";
     }
 
     // An empty answer is a fixed type. An unknown open shape forces a split.
     parameter(program: Program, open: TypeId | null): string | null {
         if (open === null || !program.types.open(open)) {
             return "";
+        }
+        const applied = this.products.get(open.position);
+        if (applied !== null) {
+            return applied;
+        }
+        if (program.types.kind(open).same(kindList)) {
+            const element = program.types.argument(open, 0);
+            const part = program.types.at(element).shape;
+            if (
+                !is<Variable>(part) ||
+                part.asked ||
+                part.declaration.position !== this.owner ||
+                !this.policies.containsKey(part.position)
+            ) {
+                return null;
+            }
+            const name = this.names[part.position];
+            return `ListBlock<${name}, ${name}Items>`;
         }
         const shape = program.types.at(open).shape;
         if (
@@ -47,7 +134,7 @@ class Parameters {
         return this.names[shape.position];
     }
 
-    arguments(program: Program, types: uint32[]): string | null {
+    arguments(program: Program, types: uint32[], target: Parameters | null): string | null {
         let parts: string[] = [];
         for (let i: uint32 = 0; i < types.len(); i += 1) {
             const type = new Id<TypeRow>(types[i]);
@@ -65,11 +152,41 @@ class Parameters {
                 parts.push(name);
             }
         }
+        if (target !== null) {
+            for (const slot of target.policies) {
+                if (slot.key >= types.len()) {
+                    return null;
+                }
+                const arg = program.types.at(new Id<TypeRow>(types[slot.key])).shape;
+                if (!is<Variable>(arg) || !this.policies.containsKey(arg.position)) {
+                    return null;
+                }
+                parts.push(this.names[arg.position] + "Items");
+            }
+        }
         return "<" + parts.join(", ") + ">";
     }
 }
 
-function parameters(program: Program, selected: Selection, definitions: Definitions, row: Routine): Parameters | null {
+function binderOwner(program: Program, type: TypeId | null): uint32 | null {
+    if (type === null || !program.types.open(type)) {
+        return null;
+    }
+    const shape = program.types.at(type).shape;
+    if (is<Variable>(shape)) {
+        return shape.asked ? null : shape.declaration.position;
+    }
+    for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
+        const owner = binderOwner(program, program.types.argument(type, i));
+        if (owner !== null) {
+            return owner;
+        }
+    }
+    return null;
+}
+
+function parameters(program: Program, selected: Selection, table: ShapeTable, row: Routine): Parameters | null {
+    const definitions: borrow<Definitions> = table.definitions;
     const id = new Id<InstanceKey>(row.method);
     if (
         row.receiver !== null ||
@@ -87,16 +204,9 @@ function parameters(program: Program, selected: Selection, definitions: Definiti
     if (body.definition.owner !== null || count === 0) {
         return null;
     }
-    let owner: uint32 | null = null;
-    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-        const declared = definitions.binding(id, new BindingRef(body.owner, i));
-        if (declared !== null) {
-            const variable = program.types.at(declared).shape;
-            if (is<Variable>(variable) && !variable.asked) {
-                owner = variable.declaration.position;
-                break;
-            }
-        }
+    let owner = binderOwner(program, definitions.result(id));
+    for (let i: uint32 = 0; owner === null && i < rowCount(body.bindings); i += 1) {
+        owner = binderOwner(program, definitions.binding(id, new BindingRef(body.owner, i)));
     }
     if (owner === null) {
         return null;
@@ -110,41 +220,102 @@ function parameters(program: Program, selected: Selection, definitions: Definiti
     for (let i: uint32 = 0; i < count; i += 1) {
         const arg = rowAt(body.definition.actuals, i);
         const name = scalarName(program.types.kind(arg));
-        if (name === null) {
-            return null;
-        }
-        plan.actuals.push(name);
+        plan.actuals.push(name ?? "");
         plan.names.push(distinct(count === 1 ? "T" : `T${i + 1}`, taken));
     }
+    if (!plan.collect(program, definitions.result(id), table.products.get(body.signature.result.type.position))) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const ref = new BindingRef(body.owner, i);
+        if (!plan.collect(program, definitions.binding(id, ref), table.products.get(body.binding(ref).type.position))) {
+            return null;
+        }
+    }
+    for (const actual of plan.actuals) {
+        if (actual.isEmpty()) {
+            return null;
+        }
+    }
+    for (const item of plan.policies) {
+        plan.actuals.push(item.value);
+    }
     const result = plan.parameter(program, definitions.result(id));
-    if (result === null || (!result.isEmpty() && !row.result.scalar)) {
+    if (result === null || (!result.isEmpty() && (row.result.address || row.result.indirect))) {
         return null;
     }
     plan.result = result;
-    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-        const ref = new BindingRef(body.owner, i);
-        const name = plan.parameter(program, definitions.binding(id, ref));
+    for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
+        const origin = row.variables[i].type.origin;
+        const open =
+            i < rowCount(body.bindings)
+                ? definitions.binding(id, new BindingRef(body.owner, i))
+                : origin === null
+                  ? null
+                  : new Id<TypeRow>(origin);
+        const name = plan.parameter(program, open);
         if (name === null) {
             return null;
         }
         if (!name.isEmpty()) {
             const variable = row.variables[i];
-            if (!variable.type.scalar || variable.type.address || !variable.backing.isEmpty()) {
+            if (variable.type.indirect || variable.type.address || !variable.backing.isEmpty()) {
                 return null;
             }
             plan.slots.set(i, name);
         }
     }
-    for (const item of row.expressions) {
+    if (!expressionNames(program, row, plan)) {
+        return null;
+    }
+    if (!plan.transfer.isEmpty()) {
+        plan.transfer = distinct("Take", taken);
+    }
+    return move(plan);
+}
+
+function expressionNames(program: Program, row: Routine, plan: mut<Parameters>): boolean {
+    for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
+        const item: borrow<Expression> = row.expressions[i];
+        const origin = row.expressionTypes[i].origin;
+        if (origin !== null) {
+            const name = plan.parameter(program, new Id<TypeRow>(origin));
+            if (name === null) {
+                return false;
+            }
+            if (!name.isEmpty()) {
+                plan.expressions.set(i, name);
+            }
+        }
+        if (is<Syntax>(item) && item.transfer) {
+            const name = plan.expressions.get(item.children[0]);
+            if (name !== null && !name.contains("<")) {
+                plan.transfer = "Take";
+            }
+        }
         if (
             is<Invoke>(item) &&
             item.openArguments.len() !== 0 &&
-            plan.arguments(program, item.openArguments) === null
+            plan.arguments(program, item.openArguments, null) === null
         ) {
-            return null;
+            return false;
         }
     }
-    return move(plan);
+    return true;
+}
+
+function applyNames(row: mut<Routine>, plan: Parameters): void {
+    row.parameters = plan.declaration();
+    row.constraints = plan.constraints();
+    row.transfer = plan.transfer;
+    row.result.parameter = plan.result;
+    for (const slot of plan.slots) {
+        row.variables[slot.key].type.parameter = slot.value;
+    }
+    for (const part of plan.expressions) {
+        row.expressionTypes[part.key].parameter = part.value;
+        setFactory(row.expressions[part.key], part.value);
+    }
 }
 
 function setArguments(item: mut<Expression>, text: string): void {
@@ -166,9 +337,17 @@ function applications(program: Program, plans: Map<uint32, Parameters>, row: mut
         }
         let text = "<" + target.actuals.join(", ") + ">";
         if (item.openArguments.len() !== 0 && member !== null) {
-            text = member.arguments(program, item.openArguments) ?? text;
+            text = member.arguments(program, item.openArguments, target) ?? text;
         }
         setArguments(row.expressions[i], text);
+    }
+}
+
+function setFactory(item: mut<Expression>, name: string): void {
+    if (is<Aggregate>(item)) {
+        item.parameter = name;
+    } else if (is<Invoke>(item)) {
+        item.constructed = name;
     }
 }
 
@@ -184,6 +363,16 @@ function constructorInputs(program: Program, selected: Selection, table: ShapeTa
     }
     row.constructorName = product.stem;
     const id = new Id<InstanceKey>(row.method);
+    for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
+        const item: borrow<Expression> = row.expressions[i];
+        if (is<Aggregate>(item)) {
+            const origin = item.receiver;
+            if (origin !== null) {
+                const open = table.definitions.binding(id, new BindingRef(body.owner, origin));
+                setFactory(row.expressions[i], product.parameter(program, open) ?? "");
+            }
+        }
+    }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const ref = new BindingRef(body.owner, i);
         if (!body.binding(ref).type.same(owner)) {
@@ -226,7 +415,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         ) {
             continue;
         }
-        let plan = parameters(program, selected, definitions, row);
+        let plan = parameters(program, selected, table, row);
         if (plan === null) {
             routines.replace(number, number + 1);
         } else {
@@ -254,11 +443,7 @@ export function specialize(program: Program, selected: Selection, table: ShapeTa
         tree.methods[i].representative = primary;
         if (number === primary) {
             const plan: borrow<Parameters> = plans[number];
-            tree.methods[i].parameters = "<" + plan.names.join(", ") + ">";
-            tree.methods[i].result.parameter = plan.result;
-            for (const slot of plan.slots) {
-                tree.methods[i].variables[slot.key].type.parameter = slot.value;
-            }
+            applyNames(tree.methods[i], plan);
         }
     }
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {

@@ -9,6 +9,18 @@ export class Product {
     stem: string;
     names: string[];
     actuals: string[];
+    policies: Set<uint32>;
+    /** [lld] Preserve the positional binder of a dynamic block field and its selected item policy. */
+    slot(program: Program, type: TypeId): uint32 | null {
+        design();
+    }
+    /** [lld] Use one constrained policy per distinct array element binder, ordered after the value binders. */
+    parameters(): string {
+        design();
+    }
+    constraints(): string {
+        design();
+    }
     constructor(primary: uint32, owner: uint32) {
         design();
     }

@@ -119,6 +119,7 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
+    constructed: string;
     openArguments: uint32[];
     typeArguments: string;
     /** [lld] Use the selected external demand for adapters and Invocation.requiresExecutor for other calls. A lexical function closes over the caller. Synthetic ends and reports use their selected callee contract. */
@@ -175,6 +176,7 @@ export class MachineUnit {
 
 /** [lld] Native member access, index, conversion or call. Spelling fragments alternate with child indices. No statement or shared row is stored here. */
 export class Syntax {
+    transfer: boolean;
     readonly parts: string[];
     readonly children: uint32[];
     /** [lld] A place step has its receiver first and optionally a checked index. Other fragments cannot extend a stored path. */
@@ -251,6 +253,8 @@ export class Cast {
 }
 
 export class Aggregate {
+    receiver: uint32 | null;
+    parameter: string;
     fill: boolean;
     extent: uint32 | null;
     indices: uint32[];

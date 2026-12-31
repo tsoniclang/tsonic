@@ -582,3 +582,34 @@ Namespace lookup for program imports includes sibling namespaces of
 the emitted runtime and native libraries. Reserve their roots under
 Tsonic as well as those declared by the program. Qualify a directive
 from the global namespace when a nearer sibling would capture it.
+
+For a nominal field declared as a growable array of a type parameter,
+bind the element at its declaration position and bind its Items policy
+at the same position. The Items constraint belongs on the declaring
+struct or method. Close the pair from the element layout after allocating
+all aggregate names. Keep each distinct shared layout and routine group.
+Neither the selected payload's closed name nor the release method's name
+is evidence for sharing. A field that holds its element directly still
+requires a uniform field representation, including its cleanup.
+
+Use the open binding of an array initializer receiver for both its local
+and its factory. A saved projection uses the expression origin at the
+point where its value was produced. An open use of a nominal application
+has to resolve to the same generic family as the closed occurrence.
+Carry the open type on the typed tree until the native refinement has
+selected a representative. Use the constructed type for closed consumers
+and the open self type inside the declaration. Import each nominal type
+in the arguments as well as the outer declaration.
+
+When a shared routine owns an open element, a selected taking read must
+clear exactly the transferred place. In C# a type parameter cannot
+invoke the concrete product's Take method. Use a typed local function
+that reads and clears a ref argument at that same evaluation point,
+only in a representative with such a transfer. The value-type constraint
+comes from the closed element representation. A fixed binding that
+happens to have the same closed type keeps its own storage operations.
+
+Within a shared layout group partition candidates by their complete
+selected constructor group, including the absence of a constructor.
+Split a member surface with unsupported storage off on its own. A split
+must not disable sharing among the remaining compatible applications.

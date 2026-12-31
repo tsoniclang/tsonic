@@ -8,6 +8,11 @@ import { design } from "../../../design.js";
 import type { Invoke } from "../../tree/expression.js";
 import type { ExpressionRef, Point } from "@core/bodies/structure";
 
+/** [lld] Attach the shared open expression identity to the chosen value before saving its type on a temporary. */
+export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRef, value: uint32): void {
+    design();
+}
+
 /** [lld] Use the prepared callee, receiver and inputs. Apply the shared transfer point once after all children succeed. Select each formal callback from its suppliers and distinct call and end executor needs. For Call.bounds use the already evaluated list and position of the insertion. Read the bound policy and the selected measurement. Check the inclusive end position before transfer and leave all preparations with the caller on failure. Omit the comparison for proven or disabled test-only checks. */
 export function handoff(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, values: uint32[]): void {
     design();

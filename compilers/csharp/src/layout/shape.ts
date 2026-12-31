@@ -249,8 +249,7 @@ export function prepareShapes(
             }
             const stem = names[primary];
             families[type.position].stem = stem;
-            const closed = stem + "<" + families[type.position].actuals.join(", ") + ">";
-            aggregates.push(calculate(shapes, type, closed));
+            aggregates.push(calculate(shapes, type, stem));
             indices.replace(type.position, aggregates.len());
             continue;
         }
@@ -273,9 +272,20 @@ export function prepareShapes(
             indices.replace(i, indices.at(plain.position));
         }
     }
-    table.products = move(families);
     table.indices = move(indices);
     table.aggregates = move(aggregates);
+    const complete = new Shapes(program, table, selected, owners, declarations);
+    let closed = new Map<uint32, Type>();
+    for (const type of products) {
+        if (families.containsKey(type.position)) {
+            const name = closeProduct(complete, families, type);
+            closed.set(table.indices.at(type.position) - 1, calculate(complete, type, name));
+        }
+    }
+    for (const entry of closed) {
+        table.aggregates[entry.key] = entry.value;
+    }
+    table.products = move(families);
     return move(table);
 }
 
@@ -570,14 +580,18 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
 }
 
 function policy(part: Type): string {
+    return itemPolicy(part, part.keyword);
+}
+
+function itemPolicy(part: Type, name: string): string {
     const id = part.policy;
     if (id !== null) {
         return `CompilerServices.R${id}`;
     }
     if (part.storage()) {
-        return `StoredItems<${part.keyword}>`;
+        return `StoredItems<${name}>`;
     }
-    return `PlainItems<${part.keyword}>`;
+    return `PlainItems<${name}>`;
 }
 
 export function storage(shapes: Shapes, type: TypeId): boolean {
@@ -735,20 +749,35 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
     }
     let product = new Product(primary, shape.declaration.position);
     for (let i: uint32 = 0; i < count; i += 1) {
-        const actual = shapes.program.types.argument(id, i);
-        const name = scalarName(shapes.program.types.kind(actual));
-        if (name === null) {
-            return null;
-        }
         product.names.push(count === 1 ? "T" : `T${i + 1}`);
-        product.actuals.push(name);
     }
     const fields = fieldRun(shapes.program, id);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = fieldAt(shapes.program, id, i);
-        if (
-            product.parameter(shapes.program, field.declared) === null ||
+        const open = field.declared;
+        if (open !== null && shapes.program.types.kind(open).same(kindList)) {
+            const position = product.slot(shapes.program, shapes.program.types.argument(open, 0));
+            if (position === null || !shapes.program.types.kind(field.type).same(kindList)) {
+                return null;
+            }
+            product.policies.insert(position);
+        } else if (
+            product.parameter(shapes.program, open) === null ||
             scalarName(shapes.program.types.kind(field.type)) === null
+        ) {
+            return null;
+        }
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const actual = shapes.program.types.argument(id, i);
+        const kind = shapes.program.types.kind(actual);
+        if (scalarName(kind) !== null) {
+            continue;
+        }
+        if (
+            !product.policies.contains(i) ||
+            identity(shapes.program, actual) ||
+            (!ownStruct(shapes.program, actual) && !kind.same(kindUnion) && !kind.same(kindString))
         ) {
             return null;
         }
@@ -756,11 +785,43 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
     return move(product);
 }
 
+// Type arguments are proper subterms. Nominal fields (which may be
+// recursive) are never followed here. Calculate policy from the closed
+// element even when another family supplies its C# spelling.
+function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type: TypeId): string {
+    const key = type.position;
+    if (families[key].actuals.len() === 0) {
+        let actuals: string[] = [];
+        let policies = new Map<uint32, string>();
+        const count = shapes.program.types.argumentCount(type);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const actual = shapes.program.types.argument(type, i);
+            const part = elementType(shapes, actual);
+            if (part === null) {
+                throw new Error("Missing element layout for a selected product argument");
+            }
+            const name = families.containsKey(actual.position) ? closeProduct(shapes, families, actual) : part.keyword;
+            actuals.push(name);
+            if (families[key].policies.contains(i)) {
+                policies.set(i, itemPolicy(part, name));
+            }
+        }
+        for (const slot of families[key].policies) {
+            actuals.push(policies[slot]);
+        }
+        families[key].actuals = move(actuals);
+    }
+    return families[key].stem + "<" + families[key].actuals.join(", ") + ">";
+}
+
 // One CLR type has one set of instance members. Keep applications separate
 // if a selected constructor or method would require a second declaration.
-function memberGroups(shapes: Shapes, candidates: Map<uint32, Product>, blocked: mut<Set<uint32>>): void {
+function memberGroups(
+    shapes: Shapes,
+    candidates: Map<uint32, Product>,
+    blocked: mut<Set<uint32>>,
+): Map<uint32, uint32> {
     let constructors = new Map<uint32, uint32>();
-    let constructed = new Set<uint32>();
     for (let i: uint32 = 0; i < shapes.program.instances(); i += 1) {
         if (!shapes.selected.facts.index.body(i)) {
             continue;
@@ -771,21 +832,19 @@ function memberGroups(shapes: Shapes, candidates: Map<uint32, Product>, blocked:
             continue;
         }
         const product: borrow<Product | null> = candidates.get(owner.position);
-        if (product === null || blocked.contains(product.primary)) {
+        if (product === null || blocked.contains(owner.position)) {
             continue;
         }
         const id = new Id<InstanceKey>(i);
-        const primary = shapes.table.definitions.groups.routine(id).position;
         if (
             !is<ConstructorBody>(body.form) ||
             rowCount(body.definition.actuals) !== 0 ||
-            (constructors.get(product.primary) ?? primary) !== primary ||
-            !constructed.insert(owner.position)
+            constructors.containsKey(owner.position)
         ) {
-            blocked.insert(product.primary);
+            blocked.insert(owner.position);
             continue;
         }
-        constructors.set(product.primary, primary);
+        constructors.set(owner.position, shapes.table.definitions.groups.routine(id).position + 1);
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const ref = new BindingRef(body.owner, j);
             if (body.binding(ref).type.same(owner)) {
@@ -793,16 +852,12 @@ function memberGroups(shapes: Shapes, candidates: Map<uint32, Product>, blocked:
             }
             const open = shapes.table.definitions.binding(id, ref);
             if (product.parameter(shapes.program, open) === null) {
-                blocked.insert(product.primary);
+                blocked.insert(owner.position);
                 break;
             }
         }
     }
-    for (const candidate of candidates) {
-        if (constructors.containsKey(candidate.value.primary) && !constructed.contains(candidate.key)) {
-            blocked.insert(candidate.value.primary);
-        }
-    }
+    return move(constructors);
 }
 
 function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
@@ -814,27 +869,49 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
             shared.insert(primary);
         }
     }
-    let result = new Map<uint32, Product>();
+    let candidates = new Map<uint32, Product>();
     if (shared.len() === 0) {
-        return move(result);
+        return move(candidates);
     }
-    let blocked = new Set<uint32>();
     for (const type of products) {
         const primary = groups.layout(type).position;
         if (shared.contains(primary)) {
             let product = application(shapes, type, primary);
-            if (product === null) {
-                blocked.insert(primary);
-            } else {
-                result.set(type.position, move(product));
+            if (product !== null) {
+                candidates.set(type.position, move(product));
             }
         }
     }
-    memberGroups(shapes, result, blocked);
+    let blocked = new Set<uint32>();
+    const constructors = memberGroups(shapes, candidates, blocked);
+    let leaders = new Map<uint32, Map<uint32, uint32>>();
+    let result = new Map<uint32, Product>();
     for (const type of products) {
-        if (blocked.contains(groups.layout(type).position)) {
-            result.remove(type.position);
+        if (blocked.contains(type.position) || !candidates.containsKey(type.position)) {
+            continue;
         }
+        const group = groups.layout(type).position;
+        const member = constructors.get(type.position) ?? 0;
+        if (!leaders.containsKey(group)) {
+            leaders.set(group, new Map<uint32, uint32>());
+        }
+        const leader = leaders[group].get(member);
+        if (leader === null) {
+            leaders[group].set(member, type.position);
+            continue;
+        }
+        if (!result.containsKey(leader)) {
+            let first = application(shapes, new Id<TypeRow>(leader), leader);
+            if (first === null) {
+                throw new Error("Missing selected product representative");
+            }
+            result.set(leader, move(first));
+        }
+        let next = application(shapes, type, leader);
+        if (next === null) {
+            throw new Error("Missing selected product application");
+        }
+        result.set(type.position, move(next));
     }
     return move(result);
 }

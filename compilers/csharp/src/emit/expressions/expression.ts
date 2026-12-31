@@ -77,6 +77,7 @@ import {
     handoff,
     invoke,
     argumentBody,
+    recordOrigin,
 } from "./calls.js";
 import { dispatchKey } from "../../layout/view.js";
 import { retainedLoan, storedInput } from "../../layout/loan.js";
@@ -186,6 +187,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     } else if (is<ShortCircuit<Use> | Coalesce<Use>>(node)) {
         value = finishValue(frame, source, node.left.decision, value, writable ? "ref " : "");
     }
+    recordOrigin(frame, source, id, value);
     frame.names = priorNames;
     frame.line = previous;
     frame.site = site;

@@ -996,3 +996,47 @@ export function main(): void {
     assert.doesNotMatch(code, /Loan\.Of\(new Cell<\w+>\(default/);
     assert.match(code, /Present\(default(?:\(UnionLoan\))?\)/);
 });
+
+test("a generic product over an array carries the selected item policy through its constructor", () => {
+    const code = run(`class Bucket<E> {
+    rows: E[];
+    constructor() { this.rows = []; }
+}
+export function main(): void {
+    let numbers = new Bucket<int32>();
+    let flags = new Bucket<boolean>();
+    numbers.rows.push(12);
+    flags.rows.push(true);
+    if (numbers.rows[0] !== 12 || !flags.rows[0]) throw new Error("rows");
+}`);
+    assert.equal([...code.matchAll(/internal struct Bucket/g)].length, 1);
+    assert.match(code, /struct Bucket<T, TItems> where TItems : struct, Items<T>/);
+    assert.match(code, /ListBlock<T, TItems> _rows;/);
+    assert.match(code, /ListBlock<T, TItems>\.Adopt\(\[\]\)/);
+    assert.match(code, /new Bucket<int, PlainItems<int>>\(\)/);
+    assert.match(code, /new Bucket<bool, PlainItems<bool>>\(\)/);
+});
+
+test("a generic routine keeps its array product and element policy open at every use", () => {
+    const code = run(`class Rows<E> {
+    data: E[];
+    constructor() { this.data = []; }
+}
+function empty<E>(): Rows<E> { return new Rows<E>(); }
+function count<E>(rows: Rows<E>): uint32 { return rows.data.len(); }
+function append<E>(rows: mut<Rows<E>>, item: owned<E>): void { rows.data.push(move(item)); }
+function first<E>(rows: Rows<E>): borrow<E, rows> { return rows.data[0]; }
+export function main(): void {
+    let a = empty<int32>();
+    let b = empty<boolean>();
+    append(a, 42);
+    append(b, true);
+    if (count(a) !== 1 || count(b) !== 1 || first(a) !== 42 || !first(b)) throw new Error("rows");
+}`);
+    assert.equal([...code.matchAll(/internal struct Rows/g)].length, 1);
+    assert.match(code, /Rows<T, TItems> Empty<T, TItems>\(\)/);
+    assert.match(code, /return new Rows<T, TItems>\(\);/);
+    assert.match(code, /uint Count<T, TItems>\(in Rows<T, TItems> rows\)/);
+    assert.match(code, /void Append<T, TItems>\(ref Rows<T, TItems> rows, T item\)/);
+    assert.match(code, /ref readonly T First<T, TItems>\(in Rows<T, TItems> rows\)/);
+});

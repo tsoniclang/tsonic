@@ -73,6 +73,8 @@ export class Routine {
     application: string;
     representative: uint32;
     parameters: string;
+    constraints: string;
+    transfer: string;
     constructorName: string;
     caller: string;
     receiver: uint32 | null;
@@ -165,6 +167,8 @@ export class Routine {
         this.application = "";
         this.representative = method;
         this.parameters = "";
+        this.constraints = "";
+        this.transfer = "";
         this.constructorName = "";
         this.caller = "executor";
         this.lexical = false;

@@ -34,6 +34,7 @@ export class Notes {
 
 export class Struct {
     definition: string;
+    constraints: string;
     duplicate: boolean;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;

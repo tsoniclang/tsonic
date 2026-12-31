@@ -40,6 +40,7 @@ export class Notes {
 
 export class Struct {
     definition: string;
+    constraints: string;
     duplicate: boolean;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
@@ -57,6 +58,7 @@ export class Struct {
 
     constructor(type: Type) {
         this.definition = type.keyword;
+        this.constraints = "";
         this.duplicate = false;
         this.type = type;
         this.placement = null;

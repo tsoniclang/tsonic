@@ -41,6 +41,7 @@ export function array(frame: mut<Frame>, source: Source, node: Construct<Use>, v
         return frame.add(new Syntax(move(parts), move(children)));
     }
     let result = new Aggregate(type);
+    result.receiver = node.receiver.position;
     const id = source.body.binding(node.receiver).type;
     const kind = source.program.types.kind(id);
     if (kind.same(kindArray)) {
