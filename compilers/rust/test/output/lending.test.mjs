@@ -208,6 +208,45 @@ export function run(i: uint32): int32 {
     assert.ok(check >= 0 && check < call && call < store, text);
 });
 
+// cli/command/src/project/availability.ts, Coverage.reach. Make name() observable.
+test("a failed package lookup skips the next argument and the deferred insert", () => {
+    const { project, diagnostic } = emit(`
+class Libraries {
+    readonly packages: string[];
+    constructor() { this.packages = ["app"]; }
+}
+class Target {
+    calls: int32;
+    constructor() { this.calls = 0; }
+    name(this: mut<Target>): string { this.calls += 1; return "app"; }
+}
+class Coverage {
+    inserts: int32;
+    constructor() { this.inserts = 0; }
+    insert(this: mut<Coverage>, owner: uint32, module: string, entry: string, name: string): int32 {
+        this.inserts += 1;
+        return owner === 0 && module === "main" && entry === name ? 1 : 0;
+    }
+    reach(this: mut<Coverage>, owner: uint32, module: string, libraries: Libraries, target: mut<Target>): int32 {
+        const root = this.insert(owner, module, libraries.packages[owner], target.name());
+        return root;
+    }
+}
+export function run(owner: uint32): int32 {
+    const libraries = new Libraries();
+    let target = new Target();
+    let coverage = new Coverage();
+    try {
+        const root = coverage.reach(owner, "main", libraries, target);
+        return root + coverage.inserts + target.calls;
+    } catch {
+        return coverage.inserts + target.calls;
+    }
+}`);
+    assert.equal(diagnostic, null);
+    checkClient(project, "assert_eq!(library::run(1), 0); assert_eq!(library::run(0), 3);");
+});
+
 test("an immediate interface argument borrows the object inside its box", () => {
     const { project, diagnostic } = emit(`
 interface Source { next(): int32; }
