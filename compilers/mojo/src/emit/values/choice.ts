@@ -91,8 +91,12 @@ function viewArm(link: mut<Link>, union: TypeId, arm: TypeId, inside: boolean): 
     let position: uint32 = 0;
     for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
         const before = link.program.types.member(union, i);
-        if (before.same(arm)) break;
-        if (!absence(link.program, before) && !loanForm(link.program, before, false).whole) position += 1;
+        if (before.same(arm)) {
+            break;
+        }
+        if (!absence(link.program, before) && !loanForm(link.program, before, false).whole) {
+            position += 1;
+        }
     }
     const target = valueType(link, arm);
     const origin = link.plain(readOrigin(position));
@@ -102,7 +106,9 @@ function viewArm(link: mut<Link>, union: TypeId, arm: TypeId, inside: boolean): 
 function selector(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId, view: boolean): ExpressionId {
     const inside = view && is<Receiver>(link.tree.expressions.at(value));
     const prior = link.inside;
-    if (inside) link.inside = true;
+    if (inside) {
+        link.inside = true;
+    }
     const type = view ? viewArm(link, union, arm, inside) : choiceArm(link, union, arm);
     link.inside = prior;
     return typeValue(link.tree, type);

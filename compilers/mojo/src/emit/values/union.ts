@@ -250,7 +250,9 @@ function eachArm(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId)
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
-        if (!hasArm(link, to, arm)) continue;
+        if (!hasArm(link, to, arm)) {
+            continue;
+        }
         const empty = absence(link.program, arm);
         let item: ExpressionId;
         if (empty) {

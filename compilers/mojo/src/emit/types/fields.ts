@@ -277,11 +277,15 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
                     const name = itemName(link, type, arm);
                     origins.append(link.plain(new InteriorOrigin(name, boxed, scheduled, null)));
                 }
-                if (count === 0 && changes) origins.append(link.plain(originChange));
+                if (count === 0 && changes) {
+                    origins.append(link.plain(originChange));
+                }
             }
             count += 1;
         }
-        if (native) continue;
+        if (native) {
+            continue;
+        }
         link.inside = true;
         const fieldName = itemName(link, type, arm);
         const content = link.layout.boxes.has(arm) ? boxedType(link, type, arm) : valueType(link, arm);
