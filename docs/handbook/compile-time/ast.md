@@ -40,7 +40,7 @@ export function unit(): string {
 }
 ```
 
-A `BasicType` names a number type, `boolean`, `string` or `null`. The `comptime` expression leaves an ordinary string for the running program.
+A [named scalar](../generics/where.md#name-a-checked-scalar) has a `RefinedType` description. Its `base` refers to the underlying scalar. A `BasicType` names a number type, `boolean`, `string` or `null`. The `comptime` expression leaves an ordinary string for the running program.
 
 ## Read one level at a time
 
