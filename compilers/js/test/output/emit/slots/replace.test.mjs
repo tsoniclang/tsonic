@@ -35,7 +35,7 @@ test("replace writes the place itself, without a pair for its loan", () => {
     through("take", "this.count");
     through("outside", "x[key]");
     through("lent", "x[key]");
-    through("element", "xs[key][i]");
+    through("element", "xs[i]");
 });
 
 test("a discarded exchange writes the selected place once without reading it", async () => {
