@@ -18,9 +18,11 @@ and index. Read error.message directly. Import exchange separately from common:o
   The platform provides unit access, unit scans and construction. Count bytes,
   validate UTF-8, compare scalars and handle case in the package.
   Retain the existing Unicode 17 tables and the context for final sigma.
-* Forward find validates the starting position even for an empty needle
-  or a start at the end. An empty needle returns the supplied position.
-  Pass the nonempty search to text/scan. Its ordinary implementation
+* Forward find without a position constructs the start once. The overload
+  with a position checks its text even for an empty needle or a start at
+  the end. Both pass a valid position to the same private search. It returns
+  that position for an empty needle and passes a nonempty search to
+  text/scan. Its ordinary implementation
   uses the same Needle search from the supplied position, including
   during evaluation. On C# alone, a one-unit needle uses findUnit on
   the suffix from that position. Return null on a miss. Rebuild a hit

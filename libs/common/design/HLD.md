@@ -23,9 +23,10 @@ Use the target's own supported operation when it has all required behavior. Othe
 
 ### Text positions
 
-Common code validates positions and chooses the search algorithm. A single
-native unit has no nonempty proper prefix. Forward search can locate that
-unit directly in the borrowed text and return its absolute offset. The
+Common code validates caller-supplied positions and chooses the search
+algorithm. The start built from the searched text is valid by construction.
+A single native unit has no nonempty proper prefix. Forward search can
+locate that unit directly in the borrowed text and return its absolute offset. The
 selected platform can provide this unit operation when it preserves the
 native coordinate system. Start at the validated boundary on every target.
 Advancing a search through a text must never rescan an earlier prefix.
