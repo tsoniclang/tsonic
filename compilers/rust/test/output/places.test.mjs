@@ -759,7 +759,8 @@ test("a field read on only one arm still ends once at the common exit", () => {
 });
 
 test("a conditional holder retains both fields across disjoint reads after the loan ends", () => {
-    const { project, body } = example(`import { drop } from "lang:classes";
+    for (const refill of [false, true]) {
+        const { project, body } = example(`import { drop } from "lang:classes";
         class Ticket {
             closes: mut<int32, closes>;
             tag: int32;
@@ -785,12 +786,16 @@ test("a conditional holder retains both fields across disjoint reads after the l
             let source: int32 = 0;
             let a: int32 = 0;
             let b: int32 = 0;
+            let c: int32 = 0;
+            let d: int32 = 0;
+            let alternate: int32 = 0;
             let seen: int32 = 0;
             {
                 let bundle = new Bundle(source, new Ticket(a, 4), new Ticket(b, 7));
                 bundle.bump();
                 if (mode < 0) {
                     seen = finish(move(bundle));
+                    ${refill ? "if (mode < -1) bundle = new Bundle(alternate, new Ticket(c, 2), new Ticket(d, 3));" : ""}
                 } else if (mode === 0) {
                     source += 1;
                     seen = bundle.left.tag;
@@ -800,15 +805,17 @@ test("a conditional holder retains both fields across disjoint reads after the l
                 }
                 source += 1;
             }
-            return 1000 * a + 100 * b + 10 * source + seen;
+            return 100000 * c + 10000 * d + 1000 * a + 100 * b + 10 * source + seen;
         }`);
-    assert.doesNotMatch(body, /unsafe \{/);
-    checkClient(
-        project,
-        `
+        assert.doesNotMatch(body, /unsafe \{/);
+        checkClient(
+            project,
+            `
+        assert_eq!(library::run(-2), ${refill ? 111121 : 1121});
         assert_eq!(library::run(-1), 1121);
         assert_eq!(library::run(0), 1134);
         assert_eq!(library::run(1), 1147);
     `,
-    );
+        );
+    }
 });

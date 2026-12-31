@@ -50,7 +50,17 @@ import type { Block } from "../../tree/block.js";
 import type { Home } from "./bindings.js";
 import type { Tree } from "../../tree/tree.js";
 import { Id } from "@base/identity/id";
-import { Address, Cloned, Element, type Expression, Field, Load, Truth, Variable } from "../../tree/expression.js";
+import {
+    Address,
+    Cloned,
+    Element,
+    type Expression,
+    Field,
+    Load,
+    Optional,
+    Truth,
+    Variable,
+} from "../../tree/expression.js";
 import { ArmAccess, HeldArms, armPrefix, armRows, writesArm } from "./arms.js";
 import { SeparatedFields } from "./separated.js";
 import type { PassingMode } from "@types/rows/type-rows";
@@ -383,6 +393,9 @@ export class Frame {
                 this.continues.replace(label, 2);
             }
         }
+        if (is<Storage>(value)) {
+            this.separated.storage(value.variable.name);
+        }
         this.pending.append(this.tree.addStatement(value, depth));
         const last = this.settled.count() - 1;
         const written = this.tree.expressions.count();
@@ -391,7 +404,17 @@ export class Frame {
     // A name for the field, which every later use in this block starts at.
     separateField(this: mut<Frame>, root: BindingRef, field: uint32): Id<Binding> {
         const optional = this.optionalSlot(root);
-        const name = this.tree.bindings.add(new Binding(null, "field", optional, null));
+        const saved = optional ? this.separated.reserved(root.position, field) : null;
+        const name = saved ?? this.tree.bindings.add(new Binding(null, "field", optional, null));
+        if (optional && saved === null) {
+            this.tree.markWrite(name);
+            const holder = this.name(root);
+            const empty = this.expression(new Optional(null));
+            const declaration = this.tree.addStatement(new Hold(name, empty), this.loops.count());
+            if (!this.separated.reserve(root.position, field, name, holder, declaration)) {
+                this.pending.append(declaration);
+            }
+        }
         this.separated.add(root.position, field, name);
         return name;
     }
@@ -450,11 +473,13 @@ export class Frame {
     }
     enterBranch(this: mut<Frame>, inside: boolean): void {
         if (inside) {
+            this.separated.divide();
             this.branches += 1;
         }
     }
     leaveBranch(this: mut<Frame>, inside: boolean): void {
         if (inside) {
+            this.separated.join();
             this.branches -= 1;
         }
     }
@@ -544,6 +569,9 @@ export class Frame {
             const row = this.tree.statementAt(this.pending.at(i));
             if (!is<HoldArm>(row) || this.tree.holds.at(row.match).parts.count !== 0) {
                 block.append(this.pending.at(i));
+                if (is<Storage>(row)) {
+                    this.separated.declarations(row.variable.name, block);
+                }
             }
         }
         return move(block);

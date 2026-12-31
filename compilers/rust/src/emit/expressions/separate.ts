@@ -5,7 +5,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import type { Binding } from "../../tree/binding.js";
-import { Method, Optional, type Expression } from "../../tree/expression.js";
+import { Method, type Expression } from "../../tree/expression.js";
 import { Assign, Branch, Hold } from "../../tree/statement.js";
 import { ownerValue } from "./places.js";
 import { Forms } from "../types/typing.js";
@@ -36,9 +36,6 @@ function separateOptional(frame: mut<Frame>, page: Source, event: Event, root: B
             continue;
         }
         const name = frame.separateField(root, step.index);
-        frame.tree.markWrite(name);
-        const empty = frame.expression(new Optional(null));
-        frame.statement(new Hold(name, empty));
         names.append(name);
         const object = frame.tree.read(prior);
         values.append(fieldPlace(frame.tree, forms, object, type, step.index));
