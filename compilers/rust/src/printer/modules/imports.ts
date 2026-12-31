@@ -325,13 +325,7 @@ class Imports {
 
 // A group is measured in resolved pieces, without looking at an assembled Rust file.
 // Stop at the first forced break or the next separator after the group closes.
-function fits(
-    entries: List<Part>,
-    values: List<string>,
-    tail: string,
-    position: uint32,
-    column: uint32,
-): boolean {
+function fits(entries: List<Part>, values: List<string>, tail: string, position: uint32, column: uint32): boolean {
     const last = rowAt(entries, position).last;
     let width = column + unitLength(rowAt(values, position));
     for (let i = position + 1; i <= rowCount(entries); i += 1) {
