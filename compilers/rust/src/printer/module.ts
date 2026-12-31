@@ -315,8 +315,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.executorName();
         out.text(".clone(); ");
     }
-    out.text("tsonic_runtime::sequence::");
-    out.text(row.effects.waits ? "async_sequence" : "sequence");
+    out.path(row.effects.waits ? "tsonic_runtime::sequence::async_sequence" : "tsonic_runtime::sequence::sequence");
     out.text("(move |ts0_items| produce_");
     out.text(row.item.worker);
     out.text("(ts0_items");
@@ -505,7 +504,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     const header = out.finish();
     out.parts = new Parts();
     for (let i: uint32 = 0; i < tree.bindings.count(); i += 1) {
-        out.parts.shadow(tree.bindings.row(i).spelling);
+        const bindingRow = tree.bindings.row(i);
+        const local = bindingRow.local;
+        out.parts.shadow(local !== null && local.authored ? local.word : bindingRow.spelling);
     }
     queues(out, tree);
     const calls = tree.driver;

@@ -17,7 +17,8 @@ export function size(s: string, t: string, local: boolean): uint32 {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     const signature = code.match(/pub fn size\([^)]+\)/)?.[0];
-    assert.equal(signature?.match(/&\s*tsonic_runtime::Text/g)?.length, 2, code);
+    assert.match(code, /use tsonic_runtime::Text;/);
+    assert.equal(signature?.match(/&\s*Text/g)?.length, 2, code);
     runClient(
         project,
         `

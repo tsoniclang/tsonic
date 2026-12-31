@@ -90,7 +90,8 @@ export function run(): Task<int32> {
 }`,
         false,
     );
-    assert.match(task.code, /tsonic_runtime::task::started\(/);
+    assert.match(task.code, /use tsonic_runtime::task::started;/);
+    assert.match(task.code, /\bstarted\(/);
 });
 
 test("a private call keeps a failure from release at the end of its scope", () => {
@@ -132,7 +133,7 @@ export function main(): void {
     const text = "aa";
     if (text.replaceAll(new RegExp("a"), m => "b") !== "bb") throw new Error("pattern");
 }`);
-    assert.match(code, /::replaceAll\w*\(/);
+    assert.match(code, /\breplaceAll\w*\(/);
     run(project);
 });
 
@@ -203,7 +204,7 @@ export function main(): void {
     if (call(a) !== 1 || call(b) !== 4 || call(c) !== 6) throw new Error("mixed");
 }`);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /let a = [\w:]+::Plain\(crate::main::one\);\s*let b = [\w:]+::Plain\(closure_\d+\);/);
+    assert.match(body, /let a = [\w:]+::Plain\(one\);\s*let b = [\w:]+::Plain\(closure_\d+\);/);
     assert.match(body, /-> [\w:]+ \{\s*[\w:]+::Captures\d+\(/);
     assert.doesNotMatch(body, /Box::new\(|try_release|expect\(/);
     run(project);
@@ -218,7 +219,7 @@ export function main(): void {
     const choose = true;
     if (text.replaceAll(new RegExp("a"), m => choose ? "b" : "c") !== "bb") throw new Error("callback");
 }`);
-    assert.match(code, /::replaceAll\w*\(/);
+    assert.match(code, /\breplaceAll\w*\(/);
     assert.match(code, /\.call\(/);
     assert.doesNotMatch(code, /by\.environment\(\)/);
     run(project);
@@ -238,7 +239,7 @@ export function main(): void {
 }`);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pub type Function_\d+ = fn\(\) -> i32;/);
-    assert.doesNotMatch(types, /Stored\(|impl tsonic_runtime::(?:Try)?Release/);
+    assert.doesNotMatch(types, /Stored\(|impl (?:tsonic_runtime::)?(?:Try)?Release/);
     assert.doesNotMatch(body, /\.call\(|::Plain|try_release\(|\.environment\(/);
     assert.match(body, /\(holder\.f\)\(\)/);
     run(project);
@@ -256,7 +257,7 @@ export function main(): void {
 }`);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(types, /pub type Function_\d+ = fn\(\) -> Result<i32,/);
-    assert.match(body, /\|\| Ok\(crate::/);
+    assert.match(body, /\|\| Ok\(one\(/);
     assert.doesNotMatch(body, /::Plain|\.call\(|LazyLock|::Fixed/);
     run(project);
 });
@@ -274,7 +275,7 @@ export function main(): void {
     const second = run({ shell: null });
     if (!is<string>(first) || first !== "ok" || !is<boolean>(second) || !second) throw new Error("loan");
 }`);
-    assert.match(code, /fn select\(shell: Option<crate::tsonic_types::Union_\d+_Loan<'_>>/);
+    assert.match(code, /fn select\(shell: Option<Union_\d+_Loan<'_>>/);
     assert.match(code, /matches!\(shell,/);
     run(project);
 });

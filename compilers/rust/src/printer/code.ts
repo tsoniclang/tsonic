@@ -566,7 +566,8 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         if (row.target.access !== "call") {
             return nativeMember(out, tree, row);
         }
-        out.text(row.inputs.count === 0 ? "tsonic_runtime::native(|| " : "tsonic_runtime::native(move || ");
+        out.path("tsonic_runtime::native");
+        out.text(row.inputs.count === 0 ? "(|| " : "(move || ");
         if (row.premise === null) {
             nativePath(out, tree, row);
         } else if (row.inputs.count === 0) {
@@ -1032,7 +1033,8 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     out.text(binding(tree, row.local));
     out.text(" = ");
     if (row.held) {
-        out.text(row.endExecutor ? "tsonic_runtime::OwnedWith::new(" : "tsonic_runtime::function::Held::new(");
+        out.path(row.endExecutor ? "tsonic_runtime::OwnedWith::new" : "tsonic_runtime::function::Held::new");
+        out.text("(");
     }
     expression(out, tree, row.source);
     if (row.endExecutor) {

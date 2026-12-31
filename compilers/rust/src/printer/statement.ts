@@ -660,7 +660,8 @@ function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
     const prefix = out.inPrefix;
     const ready = out.inReady;
     out.text(prefix ? "break 'prefix core::ops::ControlFlow::Break(" : ready ? "break 'ready " : "return ");
-    out.text("tsonic_runtime::task::Delivery::");
+    out.path("tsonic_runtime::task::Delivery");
+    out.text("::");
     if (row.closed) {
         out.text(row.failed ? "Closed(Err(ts0_error))" : "Closed(Ok(()))");
     } else if (row.failed) {

@@ -41,7 +41,7 @@ test("selected class methods share paths across direct and interface calls", () 
     const { project, diagnostic } = emit(source, true);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /impl crate::main::Counter \{/);
+    assert.match(code, /impl Counter \{/);
     assert.match(code, /fn new\(/);
     assert.match(code, /fn read\(&self\)/);
     assert.match(code, /fn add\(&mut self, /);
@@ -67,7 +67,8 @@ test("a source suffix stays reserved across closed routines and a keyword keeps 
     const body = project.files.find(file => file.path === "app/main.rs").text;
     for (const name of ["score_int32", "score_2", "score_boolean", "r#match"]) {
         assert.ok(body.includes("pub fn " + name + "("), body);
-        assert.ok(body.includes("crate::main::" + name + "("), body);
+        assert.equal(body.split(name + "(").length, 3, body);
+        assert.ok(!body.includes("crate::main::" + name + "("), body);
     }
     assert.match(body, /fn score_2\(\) -> i32/);
 });

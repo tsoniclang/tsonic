@@ -309,7 +309,7 @@ test("source inputs and locals keep spelling across a Rust keyword and a write",
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /firstValue: i32/);
     assert.match(code, /let mut r#match = firstValue;/);
-    assert.match(code, /::bump\(&mut r#match\)/);
+    assert.match(code, /\bbump\(&mut r#match\)/);
 });
 
 test("the loop index leaves an input named at visible", () => {
@@ -372,8 +372,8 @@ test("closed classes share the type namespace with keywords and reserved suffixe
     assert.match(types, /pub struct Cell_2;/);
     assert.match(types, /pub struct r#match;/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /::Cell_2::new\(\)/);
-    assert.match(body, /::r#match::new\(\)/);
+    assert.match(body, /\bCell_2::new\(\)/);
+    assert.match(body, /\br#match::new\(\)/);
 });
 
 test("module basenames reserve authored suffixes, escape keywords and keep numeric filenames", () => {

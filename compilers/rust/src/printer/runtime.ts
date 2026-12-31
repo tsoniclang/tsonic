@@ -124,7 +124,8 @@ function lanes(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
         return;
     }
     const gather = row.key === "simd.gather";
-    out.text(gather ? "tsonic_runtime::slice::gather(" : "tsonic_runtime::slice::load(");
+    out.path(gather ? "tsonic_runtime::slice::gather" : "tsonic_runtime::slice::load");
+    out.text("(");
     out.text(first);
     out.text(", ");
     if (gather && input(tree, row, 1).type.name !== "&") {
@@ -192,10 +193,11 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
 }
 
 export function atomicEnd(out: mut<Writer>, row: AtomicMethod): void {
-    out.text(concat("std::sync::atomic::Ordering::", row.success));
+    out.path(concat("std::sync::atomic::Ordering::", row.success));
     const failure = row.failure;
     if (failure !== null) {
-        out.text(concat(", std::sync::atomic::Ordering::", failure));
+        out.text(", ");
+        out.path(concat("std::sync::atomic::Ordering::", failure));
     }
     out.text(")");
     if (row.name === "compare_exchange") {

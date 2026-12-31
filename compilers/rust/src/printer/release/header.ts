@@ -163,6 +163,7 @@ export function tied(tree: Tree, name: string): boolean {
     return false;
 }
 
+/** All Step implementations use the lifetime of the same work queue, including callable values. */
 export function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
     return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)));
 }

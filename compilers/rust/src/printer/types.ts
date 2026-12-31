@@ -708,7 +708,8 @@ export function functionItem(out: mut<Writer>, row: FunctionValue): void {
 
 export function jobStart(out: mut<Writer>, consuming: boolean, exclusive: boolean): void {
     const action = consuming ? "consuming(" : exclusive ? "exclusive(" : "new(";
-    out.text(concat("tsonic_runtime::scope::Job::", action));
+    out.path("tsonic_runtime::scope::Job");
+    out.text(concat("::", action));
 }
 
 export function jobCall(out: mut<Writer>, row: JobValue): void {
@@ -799,8 +800,12 @@ function sequenceAlias(out: mut<Writer>, tree: Tree, type: Type): boolean {
 }
 
 export function beginTask(out: mut<Writer>, completion: boolean): void {
-    out.text("tsonic_runtime::task::");
-    out.text(completion ? "started_with(tsonic_runtime::native_future(" : "started(");
+    out.path(completion ? "tsonic_runtime::task::started_with" : "tsonic_runtime::task::started");
+    out.text("(");
+    if (completion) {
+        out.path("tsonic_runtime::native_future");
+        out.text("(");
+    }
 }
 
 // A fallible table can contain a plain implementation.

@@ -1,4 +1,4 @@
-import { decimal } from "../platform/format.js";
+import { concat, decimal } from "../platform/format.js";
 import {
     successOrder,
     Storage,
@@ -124,23 +124,22 @@ export class MachinePrinter {
         if (storageFree.same(a)) {
             out.text("drop");
         } else {
-            out.text("tsonic_runtime::machine::");
             if (storageAllocate.same(a)) {
-                out.text("allocate");
+                out.path("tsonic_runtime::machine::allocate");
             } else if (storageCapacity.same(a)) {
-                out.text("capacity");
+                out.path("tsonic_runtime::machine::capacity");
             } else if (storagePut.same(a)) {
-                out.text("put");
+                out.path("tsonic_runtime::machine::put");
             } else if (storageRead.same(a)) {
-                out.text("read");
+                out.path("tsonic_runtime::machine::read");
             } else if (storageEdit.same(a)) {
-                out.text("edit");
+                out.path("tsonic_runtime::machine::edit");
             } else if (storageTake.same(a) || storageEnd.same(a)) {
-                out.text("take");
+                out.path("tsonic_runtime::machine::take");
             } else if (storageTransfer.same(a)) {
-                out.text("transfer");
+                out.path("tsonic_runtime::machine::transfer");
             } else if (storageSlide.same(a)) {
-                out.text("slide");
+                out.path("tsonic_runtime::machine::slide");
             }
         }
         this.finishOperation(out, tree, row);
@@ -164,7 +163,7 @@ export class MachinePrinter {
         } else if (interiorExclusive.same(a)) {
             out.path("std::cell::UnsafeCell::get_mut");
         } else {
-            out.text(interiorAccess.same(a) ? "tsonic_runtime::machine::access" : "tsonic_runtime::machine::inspect");
+            out.path(interiorAccess.same(a) ? "tsonic_runtime::machine::access" : "tsonic_runtime::machine::inspect");
         }
         this.finishOperation(out, tree, row);
     }
@@ -256,8 +255,8 @@ export class MachinePrinter {
         const clone = row.growth;
         if (clone === null && !row.element.executor) {
             const policy = row.element.policy;
-            out.text("tsonic_runtime::list::");
-            out.text(policy === 2 ? "resize_try" : policy === 1 ? "resize_releasing" : "resize");
+            const name = policy === 2 ? "resize_try" : policy === 1 ? "resize_releasing" : "resize";
+            out.path(concat("tsonic_runtime::list::", name));
             this.argumentsTo(out, tree, row, false);
             if (policy === 2 && propagate) {
                 out.text("?");
@@ -370,7 +369,7 @@ export class MachinePrinter {
                 this.input(out, tree, row, 0);
                 return out.text(").drain(..).rev() {}");
             }
-            out.text(policy === 2 ? "tsonic_runtime::list::clear_try" : "tsonic_runtime::list::clear_releasing");
+            out.path(policy === 2 ? "tsonic_runtime::list::clear_try" : "tsonic_runtime::list::clear_releasing");
         } else {
             return this.resize(out, tree, row, propagate);
         }
@@ -382,11 +381,9 @@ export class MachinePrinter {
 
     private slice(out: mut<Writer>, tree: Tree, row: Instruction, op: SliceAction, propagate: boolean): void {
         const count = row.inputs.count;
-        out.text("tsonic_runtime::slice::");
-        out.text(count === 1 ? "whole" : count === 2 ? "from" : "part");
-        if (slicePartToChange.same(op.action)) {
-            out.text("_mut");
-        }
+        const name = count === 1 ? "whole" : count === 2 ? "from" : "part";
+        const path = concat("tsonic_runtime::slice::", name);
+        out.path(slicePartToChange.same(op.action) ? concat(path, "_mut") : path);
         this.argumentsTo(out, tree, row, count !== 1);
         if (count !== 1 && propagate) {
             out.text("?");
