@@ -26,6 +26,7 @@ export function unionMembers(
     lines: mut<string[]>,
     name: string,
     tags: uint32[],
+    names: string[],
     fields: string[],
     nested: boolean,
 ): void {

@@ -2,7 +2,7 @@ import { design } from "../../design.js";
 import type { Symbols } from "./types.js";
 import { type Adapter, Transport } from "../tree/binding.js";
 
-export function converted(input: Transport, name: string): string {
+export function converted(symbols: Symbols, input: Transport, name: string): string {
     design();
 }
 

@@ -252,6 +252,18 @@ Keep receiver methods on their structs. Only target support belongs in
 `CompilerServices`, shapes without a source in `Layouts` and check locations
 in `Tsonic.Runtime.FaultSites`. Count output folders in relative source maps.
 
+Preserve names of declared union aliases. For an anonymous union name
+the carrier by its payload types, for example `OptionalPosition` or
+`TextOrCount`. Group nullable and non-null carriers before reserving
+declared aliases. Allocate all declared type names ahead of anonymous
+carriers. Bound generated carrier and field stems to 96 Unicode scalars
+including More, leaving room in the CLR identifier for a suffix. Use the closed
+type's lower camel case spelling for a payload field. The same arm has
+one spelling across all carriers that share its tag. Allocate suffixes
+only for actual identifier collisions. Tags remain the numeric values
+selected by shared. Names do not affect layout, narrowing or public
+conversion methods.
+
 Preserve authored spelling, using @ for a C# keyword. The leading @ is
 syntax only. Compare module names against methods, types and local names
 by identifier, including when a value hides a module. Reserve authored names

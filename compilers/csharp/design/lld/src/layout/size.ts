@@ -25,6 +25,7 @@ export class ShapeTable {
     readonly platformEnd: Uint32Vector;
     indices: Uint32Vector;
     aggregates: Type[];
+    payloads: Map<uint32, string>;
 
     constructor(program: Program, selected: Selection) {
         design();
