@@ -906,7 +906,7 @@ export function main(): void {
 test("a repeated generic routine distinguishes open parameters from fixed slots and nested applications", () => {
     const code = run(`function leaf<T>(x: T, n: int32): int32 { return n; }
 function caller<U>(x: U, n: int32): int32 { return leaf<U>(x, n); }
-function first<A, B>(a: A, b: B): A { return a; }
+function first<A, B>(a: owned<A>, b: B): origins<A, a> { return move(a); }
 export function main(): void {
     const n = caller<int32>(5, 1) + caller<boolean>(true, 2);
     const left = first<int32, int32>(3, 6);
@@ -917,4 +917,29 @@ export function main(): void {
     assert.match(code, /int Caller<T>\(T x, int n\)/);
     assert.match(code, /return Leaf<T>\(x, n\)/);
     assert.match(code, /T1 First<T1, T2>\(T1 a, T2 b\)/);
+});
+
+test("a generic product and its constructor preserve independent field binders", () => {
+    const code = run(`class Pair<A, B> {
+    left: origins<A, a>;
+    right: origins<B, b>;
+    constructor(a: owned<A>, b: owned<B>) {
+        this.left = move(a);
+        this.right = move(b);
+    }
+}
+export function main(): void {
+    const numbers = new Pair<int32, int32>(1, 2);
+    const mixed = new Pair<int32, boolean>(3, true);
+    if (numbers.left !== 1 || numbers.right !== 2 || mixed.left !== 3 || !mixed.right) {
+        throw new Error("fields");
+    }
+}`);
+    assert.equal([...code.matchAll(/internal struct Pair</g)].length, 1);
+    assert.match(code, /struct Pair<T1, T2>/);
+    assert.match(code, /T1 _left;/);
+    assert.match(code, /T2 _right;/);
+    assert.match(code, /internal Pair\(T1 a, T2 b\)/);
+    assert.match(code, /new Pair<int, int>\(1, 2\)/);
+    assert.match(code, /new Pair<int, bool>\(3, true\)/);
 });

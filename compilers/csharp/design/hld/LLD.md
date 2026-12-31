@@ -518,3 +518,22 @@ When emitting an instance member, include the fields and method group
 names of the declaring type in simple-name lookup. A matching member
 hides an imported static method even with a different argument count.
 Use the static method's full owner in that case.
+
+For nominal definitions plan the common name before selecting physical
+types. Keep the constructed spelling at every closed use. Give an inline
+product a common declaration only when its field origins, storage,
+placement and whole constructor group agree. Check the receiver owner and
+all constructor inputs by binder. Emit the constructor under the bare
+declaration name and give the struct its parameter list. A constructor
+of a different application still creates that closed application. A
+product with a different native member surface must be split before
+allocating any name. Keep the physical layout entry for each demand.
+
+For local names plan the C# declaration spaces of the emitted control
+tree. Assign the parent space before its children. A sibling branch can
+reuse a name. A declaration and all its descendants cannot. Keep switch
+sections in the shared switch space unless they have explicit braces.
+Reserve authored names and backed or captured homes first. Try all words
+supplied by the selected binding, then the physical field supplying a
+read. Number only unresolved conflicts, starting with the second use.
+Use the union of visible spellings when checking static name lookup.

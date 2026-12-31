@@ -38,6 +38,12 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         }
         let names = new Set<string>();
         names.insert(payload.keyword);
+        const family = layout.shapes.table.products.get(id.position);
+        if (family !== null) {
+            names.insert(family.stem);
+            declaration.definition = family.stem + "<" + family.names.join(", ") + ">";
+            declaration.duplicate = family.primary !== id.position;
+        }
         if (payload.separate) {
             names.insert("Fields");
             names.insert("data");
@@ -55,7 +61,10 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
                     declaration.fieldNotes.set(i, move(notes));
                 }
             }
-            const value = fieldStorage(layout, id, i);
+            let value = fieldStorage(layout, id, i);
+            if (family !== null) {
+                value.parameter = family.parameter(program, field.declared) ?? "";
+            }
             declaration.names.push(
                 distinct(
                     field.name.isEmpty() ? `f${i}` : fieldSpelling(field.name, layout.shapes.table.styleNames),

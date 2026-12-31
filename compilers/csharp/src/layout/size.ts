@@ -1,3 +1,4 @@
+import type { Product } from "./products.js";
 import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
 import { Addressed } from "./address.js";
@@ -188,6 +189,7 @@ function joinNullable(
 // physical payload of an identity object can itself need backing even
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
+    products: Map<uint32, Product>;
     readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
     readonly addressed: Addressed;
@@ -245,6 +247,7 @@ export class ShapeTable {
         this.indices = zeros(0);
         this.aggregates = [];
         this.payloads = new Map<uint32, string>();
+        this.products = new Map<uint32, Product>();
     }
 }
 

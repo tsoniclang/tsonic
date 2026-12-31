@@ -100,7 +100,8 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     const ctor = member && row.constructs;
     const signature =
         ctor && receiver !== null
-            ? (args.len() === 0 ? "public " : "internal ") + row.variables[receiver].type.keyword
+            ? (args.len() === 0 ? "public " : "internal ") +
+              (row.constructorName.isEmpty() ? row.variables[receiver].type.keyword : row.constructorName)
             : `internal ${modifier}${type} ${symbols.method(row.method)}${row.parameters}`;
     const backing = ctor && receiver !== null && row.variables[receiver].type.separate ? " : this()" : "";
     lines.push(
@@ -274,7 +275,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, types: Struct[]):
     }
     for (const item of types) {
         const home = symbols.modules.homes.get(item.id);
-        if (home !== null) {
+        if (home !== null && !item.duplicate) {
             symbols.active = home;
             const members: borrow<string[] | null> = symbols.bodies.get(item.type.keyword);
             parts[positions[home]].members.push(printType(item, members, symbols));

@@ -1,3 +1,4 @@
+import type { ShapeTable } from "../layout/size.js";
 import { Id } from "@base/identity/id";
 import { zeros } from "@base/identity/uint32-vector";
 import { BindingRef } from "@core/bodies/structure";
@@ -171,15 +172,42 @@ function applications(program: Program, plans: Map<uint32, Parameters>, row: mut
     }
 }
 
-export function specialize(program: Program, selected: Selection, definitions: Definitions, tree: mut<Tree>): void {
+function constructorInputs(program: Program, selected: Selection, table: ShapeTable, row: mut<Routine>): void {
+    const body = selected.body(row.method, new Host());
+    const owner = body.definition.owner;
+    if (owner === null) {
+        return;
+    }
+    const product = table.products.get(owner.position);
+    if (product === null) {
+        return;
+    }
+    row.constructorName = product.stem;
+    const id = new Id<InstanceKey>(row.method);
+    for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+        const ref = new BindingRef(body.owner, i);
+        if (!body.binding(ref).type.same(owner)) {
+            const open = table.definitions.binding(id, ref);
+            row.variables[i].type.parameter = product.parameter(program, open) ?? "";
+        }
+    }
+}
+
+export function specialize(program: Program, selected: Selection, table: ShapeTable, tree: mut<Tree>): void {
+    const definitions: borrow<Definitions> = table.definitions;
     let fields = zeros(program.types.count());
     let routines = zeros(program.instances());
     for (let i: uint32 = 0; i < fields.count(); i += 1) {
-        fields.replace(i, i);
+        const product = table.products.get(i);
+        fields.replace(i, product === null ? i : product.primary);
     }
     let candidates = new Set<uint32>();
-    for (const row of tree.methods) {
-        if (row.method < program.instances()) {
+    for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+        if (tree.methods[i].constructs && tree.methods[i].method < program.instances()) {
+            constructorInputs(program, selected, table, tree.methods[i]);
+        }
+        const row: borrow<Routine> = tree.methods[i];
+        if (row.method < program.instances() && row.constructorName.isEmpty()) {
             const primary = definitions.groups.routine(new Id<InstanceKey>(row.method)).position;
             if (primary !== row.method) {
                 candidates.insert(primary);

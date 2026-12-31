@@ -1,3 +1,10 @@
+import type { Representatives } from "@program/targets/definitions";
+import { Product } from "./products.js";
+import { ClassType } from "@types/rows/type-rows";
+import { BindingRef } from "@core/bodies/structure";
+import type { InstanceKey } from "@core/storage/key";
+import { rowCount } from "@platform/list";
+import { Host, ConstructorBody } from "@program/targets/control/bodies";
 import { carrierName, payloadNames } from "./union.js";
 import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
@@ -231,7 +238,22 @@ export function prepareShapes(
         }
         products.push(type);
     }
+    let families = productsOf(shapes, products);
+    let names = new Map<uint32, string>();
     for (const type of products) {
+        if (families.containsKey(type.position)) {
+            const primary = families[type.position].primary;
+            if (!names.containsKey(primary)) {
+                const name = selected.facts.names.plainType(type);
+                names.set(primary, productName(title(name, styleNames), used));
+            }
+            const stem = names[primary];
+            families[type.position].stem = stem;
+            const closed = stem + "<" + families[type.position].actuals.join(", ") + ">";
+            aggregates.push(calculate(shapes, type, closed));
+            indices.replace(type.position, aggregates.len());
+            continue;
+        }
         const chosen = aliases.get(type.position) ?? type;
         const plain = selected.facts.names.plainType(chosen);
         const name = repeated.contains(className(title(plain, styleNames))) ? selected.facts.names.type(chosen) : plain;
@@ -251,6 +273,7 @@ export function prepareShapes(
             indices.replace(i, indices.at(plain.position));
         }
     }
+    table.products = move(families);
     table.indices = move(indices);
     table.aggregates = move(aggregates);
     return move(table);
@@ -699,4 +722,119 @@ function productName(name: string, taken: mut<Set<string>>): string {
         taken.insert(name);
     }
     return distinct(className(name), taken);
+}
+
+function application(shapes: Shapes, id: TypeId, primary: uint32): Product | null {
+    if (identity(shapes.program, id) || separate(shapes, id)) {
+        return null;
+    }
+    const count = shapes.program.types.argumentCount(id);
+    const shape = shapes.program.types.at(id).shape;
+    if (!is<ClassType>(shape)) {
+        return null;
+    }
+    let product = new Product(primary, shape.declaration.position);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const actual = shapes.program.types.argument(id, i);
+        const name = scalarName(shapes.program.types.kind(actual));
+        if (name === null) {
+            return null;
+        }
+        product.names.push(count === 1 ? "T" : `T${i + 1}`);
+        product.actuals.push(name);
+    }
+    const fields = fieldRun(shapes.program, id);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = fieldAt(shapes.program, id, i);
+        if (
+            product.parameter(shapes.program, field.declared) === null ||
+            scalarName(shapes.program.types.kind(field.type)) === null
+        ) {
+            return null;
+        }
+    }
+    return move(product);
+}
+
+// One CLR type has one set of instance members. Keep applications separate
+// if a selected constructor or method would require a second declaration.
+function memberGroups(shapes: Shapes, candidates: Map<uint32, Product>, blocked: mut<Set<uint32>>): void {
+    let constructors = new Map<uint32, uint32>();
+    let constructed = new Set<uint32>();
+    for (let i: uint32 = 0; i < shapes.program.instances(); i += 1) {
+        if (!shapes.selected.facts.index.body(i)) {
+            continue;
+        }
+        const body = shapes.selected.body(i, new Host());
+        const owner = body.definition.owner;
+        if (owner === null) {
+            continue;
+        }
+        const product: borrow<Product | null> = candidates.get(owner.position);
+        if (product === null || blocked.contains(product.primary)) {
+            continue;
+        }
+        const id = new Id<InstanceKey>(i);
+        const primary = shapes.table.definitions.groups.routine(id).position;
+        if (
+            !is<ConstructorBody>(body.form) ||
+            rowCount(body.definition.actuals) !== 0 ||
+            (constructors.get(product.primary) ?? primary) !== primary ||
+            !constructed.insert(owner.position)
+        ) {
+            blocked.insert(product.primary);
+            continue;
+        }
+        constructors.set(product.primary, primary);
+        for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
+            const ref = new BindingRef(body.owner, j);
+            if (body.binding(ref).type.same(owner)) {
+                continue;
+            }
+            const open = shapes.table.definitions.binding(id, ref);
+            if (product.parameter(shapes.program, open) === null) {
+                blocked.insert(product.primary);
+                break;
+            }
+        }
+    }
+    for (const candidate of candidates) {
+        if (constructors.containsKey(candidate.value.primary) && !constructed.contains(candidate.key)) {
+            blocked.insert(candidate.value.primary);
+        }
+    }
+}
+
+function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
+    let shared = new Set<uint32>();
+    const groups: borrow<Representatives> = shapes.table.definitions.groups;
+    for (const type of products) {
+        const primary = groups.layout(type).position;
+        if (type.position !== primary) {
+            shared.insert(primary);
+        }
+    }
+    let result = new Map<uint32, Product>();
+    if (shared.len() === 0) {
+        return move(result);
+    }
+    let blocked = new Set<uint32>();
+    for (const type of products) {
+        const primary = groups.layout(type).position;
+        if (shared.contains(primary)) {
+            let product = application(shapes, type, primary);
+            if (product === null) {
+                blocked.insert(primary);
+            } else {
+                result.set(type.position, move(product));
+            }
+        }
+    }
+    memberGroups(shapes, result, blocked);
+    for (const type of products) {
+        if (blocked.contains(groups.layout(type).position)) {
+            result.remove(type.position);
+        }
+    }
+    return move(result);
 }

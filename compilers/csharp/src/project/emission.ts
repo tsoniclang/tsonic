@@ -185,7 +185,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         exports.len() === 0 ? "" : space,
         options.styleNames,
     );
-    specialize(program, selected, table.definitions, tree);
+    specialize(program, selected, table, tree);
     let symbols = new Symbols(tree, types, project.runtime.len() !== 0, move(modules));
     symbols.collect(tree, types);
     planImports(program, symbols, types, selected.facts.names, options.styleNames);
@@ -263,7 +263,7 @@ function writeTypes(
         layouts.push(support);
     }
     for (const item of types) {
-        if (!symbols.modules.homes.containsKey(item.id)) {
+        if (!item.duplicate && !symbols.modules.homes.containsKey(item.id)) {
             const members: borrow<string[] | null> = symbols.bodies.get(item.type.keyword);
             layouts.push(printType(item, members, symbols));
         }

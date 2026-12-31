@@ -39,6 +39,8 @@ export class Notes {
 }
 
 export class Struct {
+    definition: string;
+    duplicate: boolean;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
@@ -54,6 +56,8 @@ export class Struct {
     unionPattern: boolean;
 
     constructor(type: Type) {
+        this.definition = type.keyword;
+        this.duplicate = false;
         this.type = type;
         this.placement = null;
         this.notes = new Notes();

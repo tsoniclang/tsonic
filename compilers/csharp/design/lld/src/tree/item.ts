@@ -33,6 +33,8 @@ export class Notes {
 }
 
 export class Struct {
+    definition: string;
+    duplicate: boolean;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;

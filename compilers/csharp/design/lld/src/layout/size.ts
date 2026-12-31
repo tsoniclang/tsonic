@@ -1,3 +1,4 @@
+import type { Product } from "./products.js";
 import { Definitions } from "@program/targets/definitions";
 import { design } from "../../design.js";
 import { Addressed } from "./address.js";
@@ -20,6 +21,7 @@ function joinNullable(
 
 /** [lld] Choose one CLR layout per closed representation. Use binding.storage.requiresBacking. Never propagate list needs across loans. */
 export class ShapeTable {
+    products: Map<uint32, Product>;
     readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
     readonly addressed: Addressed;

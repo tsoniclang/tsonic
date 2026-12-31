@@ -46,7 +46,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
         lines.push("[global::System.Runtime.CompilerServices.Union]");
     }
     lines.push(
-        `${attributes(item.attributes, null)}internal struct ${item.type.keyword}${policy}${trailing(item.notes, "")}`,
+        `${attributes(item.attributes, null)}internal struct ${item.definition}${policy}${trailing(item.notes, "")}`,
     );
     lines.push("{");
     if (placement !== null) {

@@ -74,6 +74,7 @@ export class Routine {
     application: string;
     representative: uint32;
     parameters: string;
+    constructorName: string;
     caller: string;
     /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;
