@@ -1,4 +1,5 @@
 import {
+    Error,
     type borrow,
     is,
     move,
@@ -7,10 +8,14 @@ import {
     type owned,
     type uint32,
 } from "../platform/core.js";
-import { startsAt, validLabel } from "../platform/strings.js";
-import type { SourceText } from "../platform/text.js";
+import { scalarAt, sliceUnits, startsAt, validLabel } from "../platform/strings.js";
+import { type SourceText, unitWidth } from "../platform/text.js";
 import type { Id } from "../base/identity/id.js";
 import type { IdList } from "../base/identity/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { zeros } from "../base/identity/uint32-vector.js";
+import { numberedName } from "../base/text/digits.js";
+import { TextIndex } from "../base/text/text-index.js";
 import { compareScalars } from "../base/text/text-order.js";
 
 export type ModuleId = Id<ModuleKey>;
@@ -31,6 +36,81 @@ export function libraryReservation(name: string): string | null {
     }
     const reserved = name === "tsonic" || startsAt(name, 0, "tsonic/") || startsAt(name, 0, "tsonic:");
     return reserved ? "Names that begin with tsonic belong to no library." : null;
+}
+
+// The leading @ belongs to the scope. The next @ introduces the version
+// and optional installation location. Neither is a directory component.
+function packagePart(instance: string): string {
+    let at: uint32 = 0;
+    while (true) {
+        const scalar = scalarAt(instance, at);
+        if (scalar === null) {
+            return instance;
+        }
+        if (scalar === 64 && at !== 0) {
+            return sliceUnits(instance, 0, at) ?? instance;
+        }
+        at += unitWidth(scalar);
+    }
+}
+
+export class PackageNames {
+    private readonly paths: List<string>;
+
+    constructor(instances: List<string>) {
+        const count = rowCount(instances);
+        let keys = new TextIndex(count);
+        let names = new TextIndex(0xffff_ffff);
+        let base = zeros(count);
+        let packageOf = zeros(count);
+        let copies = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const instance = rowAt(instances, i);
+            const before = keys.count();
+            const key = keys.intern(instance);
+            if (key === null) {
+                throw new Error("More package instances than modules");
+            }
+            packageOf.replace(i, key);
+            if (key === before) {
+                const root = names.intern(packagePart(instance));
+                if (root === null) {
+                    throw new Error("Package name table exhausted");
+                }
+                base.replace(key, root);
+                const total = copies.at(root) + 1;
+                copies.replace(root, total);
+            }
+        }
+        let next = zeros(names.count());
+        let chosen = createList<string>();
+        for (let i: uint32 = 0; i < keys.count(); i += 1) {
+            const root = base.at(i);
+            const stem = names.key(root);
+            let name = stem;
+            if (copies.at(root) > 1) {
+                let suffix = next.at(root);
+                while (names.lookup(name) !== null) {
+                    suffix += 1;
+                    name = numberedName(stem, suffix);
+                }
+                next.replace(root, suffix);
+                if (names.intern(name) === null) {
+                    throw new Error("Package name table exhausted");
+                }
+            }
+            appendRow(chosen, name);
+        }
+        let paths = createList<string>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            appendRow(paths, rowAt(chosen, packageOf.at(i)));
+        }
+        this.paths = move(paths);
+    }
+
+    at(position: uint32): string {
+        return rowAt(this.paths, position);
+    }
 }
 
 export class ModuleKey implements ImplicitlyCopyable {
