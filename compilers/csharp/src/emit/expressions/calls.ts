@@ -14,6 +14,7 @@ import {
     TestOnly,
     MeasuredLength,
     type Event,
+    type Outcome,
     Suspension,
     Path,
     type Location,
@@ -39,7 +40,15 @@ import { extentOf } from "../values/array.js";
 import { completeAt, enterCleanup, failAt, completedAt } from "../cleanup/entries.js";
 import { MachineTarget } from "@core/operations/machine";
 import { emitMachine } from "./machine.js";
-import { Invoke, Child, Syntax, Reference, type Expression, BoundFailure } from "../../tree/expression.js";
+import {
+    Invoke,
+    Child,
+    Syntax,
+    Reference,
+    type Expression,
+    BoundFailure,
+    CheckedElement,
+} from "../../tree/expression.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import { mode } from "../frame/bindings.js";
@@ -542,6 +551,57 @@ export function argumentBody(source: Source, node: Call<Use, Invocation>): uint3
     return null;
 }
 
+function nativeBound(source: Source, event: Event, failure: boolean): boolean {
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const choice = event.at(rowAt(groups, i).representative);
+        const outcome: borrow<Outcome | null> = failure ? choice.failed : choice.completed;
+        if (
+            choice.replacement !== null ||
+            (is<Path>(outcome) && !is<Arrive>(source.cleanup.first(outcome.transfer.entry)))
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function checkedElement(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    receiver: uint32,
+    index: uint32,
+    writable: boolean,
+): uint32 | null {
+    const type = frame.routine.expressionTypes[receiver];
+    const check: borrow<Fault | BoundCheck | null> = event.check;
+    if (
+        !is<BoundCheck>(check) ||
+        check.inclusive ||
+        !is<MeasuredLength>(check.length) ||
+        !event.reachable ||
+        frame.storedResult ||
+        frame.waiting.len() !== 0 ||
+        (!type.block && !type.view) ||
+        type.stackOnly ||
+        !type.inlineStorage.isEmpty() ||
+        !type.listForm.isEmpty()
+    ) {
+        return null;
+    }
+    const length = check.length;
+    const measurement = eventAt(source.body, length.at);
+    if (!nativeBound(source, measurement, false) || !nativeBound(source, event, true)) {
+        return null;
+    }
+    completeAt(frame, source, length.at);
+    nativeAt(frame, source, event, signalFailed);
+    frame.requests.runtime.faults = true;
+    const result = frame.value(new CheckedElement(receiver, index), mark(source, event.site));
+    return writable ? frame.hold(result, "ref ", frame.names) : result;
+}
+
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
     nativeAt(frame, source, event, signalFailed);
     const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -564,8 +624,9 @@ export function checkBound(frame: mut<Frame>, source: Source, event: Event, inde
             return;
         }
     }
-    const op = !is<BoundCheck>(check) || check.inclusive ? " > (uint)" : " >= (uint)";
-    const condition = frame.add(new Syntax(["(uint)", op, ""], [index, length]));
+    const op = !is<BoundCheck>(check) || check.inclusive ? " > " : " >= ";
+    const cast = frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
+    const condition = frame.add(new Syntax([cast, op, ""], [index, length]));
     const fault = frame.routine.child();
     frame.routine.enter(fault);
     frame.requests.runtime.faults = true;

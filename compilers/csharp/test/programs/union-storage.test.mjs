@@ -108,8 +108,8 @@ export async function main(): Task<void> {
     items = ["other", false, 41];
     if (at(items, count, 2) !== 41 || count !== 3 || !await later(move(items))) throw new Error("replacement or suspension");
 }`);
-    assert.match(code, /ref readonly \w+ entry = ref items\.Element\(/);
-    assert.match(code, /ref readonly \w+ head = ref items\.Element\(/);
+    assert.match(code, /ref readonly \w+ entry = ref items\.At\(/);
+    assert.match(code, /ref readonly \w+ head = ref items\.At\(/);
     assert.match(code, /UnionLoan pending\b/);
     assert.doesNotMatch(code, /ref readonly \w+ pending = ref/);
 });

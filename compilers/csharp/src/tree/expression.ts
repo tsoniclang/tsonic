@@ -269,6 +269,7 @@ export type Expression =
     | Syntax
     | Conditional
     | Await
+    | CheckedElement
     | BoundFailure
     | TaskStart
     | AsyncReader
@@ -447,6 +448,15 @@ export class TaskStart {
     readonly task: uint32;
     constructor(task: uint32) {
         this.task = task;
+    }
+}
+
+export class CheckedElement {
+    readonly receiver: uint32;
+    readonly index: uint32;
+    constructor(receiver: uint32, index: uint32) {
+        this.receiver = receiver;
+        this.index = index;
     }
 }
 

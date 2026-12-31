@@ -19,7 +19,7 @@ export function extentOf(frame: mut<Frame>, collection: uint32): uint32 {
     design();
 }
 
-/** [lld] Index a native home or consume a slot from the runtime block. Mark an indexed projection only for an array, span or ref-returning element. The CLR List indexer and TakeAt yield values. */
+/** [lld] Index a native home with its actual selector type, omitting an identity unsigned conversion, or consume a slot from the runtime block. Mark an indexed projection only for an array, span or ref-returning element. The CLR List indexer and TakeAt yield values. */
 export function elementOf(
     frame: mut<Frame>,
     collection: uint32,

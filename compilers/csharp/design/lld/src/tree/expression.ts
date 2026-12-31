@@ -214,6 +214,7 @@ export type Expression =
     | Syntax
     | Conditional
     | Await
+    | CheckedElement
     | BoundFailure
     | TaskStart
     | AsyncReader
@@ -362,6 +363,15 @@ export class TaskStart {
 }
 
 /** [lld] A bounds failure at the supplied expression site, before the invalid access. */
+/** [lld] A one-time ref projection over a runtime list block or slice. The node site belongs to the check. */
+export class CheckedElement {
+    readonly receiver: uint32;
+    readonly index: uint32;
+    constructor(receiver: uint32, index: uint32) {
+        design();
+    }
+}
+
 export class BoundFailure {}
 
 /** [lld] Attach a runtime type to a static operation, keeping its receiver out of the syntax fragments. The first fragment begins with the member separator. */

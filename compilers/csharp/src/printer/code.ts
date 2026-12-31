@@ -7,6 +7,7 @@ import {
     Conditional,
     Await,
     BoundFailure,
+    CheckedElement,
     TaskStart,
     AsyncReader,
 } from "../tree/expression.js";
@@ -411,6 +412,12 @@ export function expression(symbols: Symbols, row: Routine, value: Expression, si
     }
     if (is<Conditional>(value)) {
         return choiceCode(symbols, row, value, false);
+    }
+    if (is<CheckedElement>(value)) {
+        const receiver = childCode(symbols, row, value.receiver);
+        const index = childCode(symbols, row, value.index);
+        const cast = row.expressionTypes[value.index].keyword === "uint" ? "" : "(uint)";
+        return `${receiver}.At(${cast}${index}${siteArgument(site)})`;
     }
     if (is<BoundFailure>(value)) {
         return `${symbols.support("Fault")}.At(${symbols.support("Messages")}.Bounds${siteArgument(site)})`;

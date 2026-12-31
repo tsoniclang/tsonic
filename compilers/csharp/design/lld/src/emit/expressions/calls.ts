@@ -58,6 +58,23 @@ export function finishObservation(frame: mut<Frame>, source: Source, use: Use, v
     design();
 }
 
+/** [lld] All contexts of this event must allow immediate native execution of the selected outcome, with no replacement or pending cleanup. */
+function nativeBound(source: Source, event: Event, failure: boolean): boolean {
+    design();
+}
+
+/** [lld] Combine the private measurement and bounds event with a confined list or slice element ref. Exclude stored selectors, explicit cleanup, conditional native continuations and non-runtime layouts. Bind a writable ref at the check before any later computation. */
+export function checkedElement(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    receiver: uint32,
+    index: uint32,
+    writable: boolean,
+): uint32 | null {
+    design();
+}
+
 /** [lld] Check the evaluated operands at the original fault site only for the selected policy. Preserve the unsigned boundary and inclusion rule. A split with its own possible failure checks through the end. Record a native or impossible failure at the bound itself, even when a proof removes the check. */
 export function checkBound(frame: mut<Frame>, source: Source, event: Event, index: uint32, length: uint32): void {
     design();

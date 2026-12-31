@@ -323,6 +323,8 @@ fault handler. Outer close translation and all following actions stay in place.
 Print a direct counted loop with a C# for header when initialization,
 condition and advance each fit the header and no cleanup, suspension or
 transfer must intervene. Keep compound updates on ordinary scalar locals.
+Keep the native unsigned selector when its type is already `uint`.
+A signed index still needs conversion for the unsigned comparison.
 Never evaluate a destination twice or change overflow checks. Group by
 precedence and retain parentheses that determine the selected operation.
 Separate methods with a blank line. Use the runtime import for unambiguous

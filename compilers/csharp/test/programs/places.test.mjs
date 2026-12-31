@@ -382,7 +382,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const method = moduleSource(cwd).match(/internal static int sum\(uint index, int stop\)[^]*?^    \}/m)[0];
     assert.match(method, /Arc(?:_\d+)? [^;]*\bpart\b/);
-    assert.match(method, /part = items\.Element\(\(uint\)\w+\)\.clone\(\);/);
+    assert.match(method, /part = items\.At\(\w+(?:, "[^"]+")?\)\.clone\(\);/);
     assert.match(method, /finally \{ part\.release\(\); \}/);
     assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}/);
     assert.equal(method.split("Messages.Bounds)").length - 1, 1);

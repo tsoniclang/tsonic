@@ -92,7 +92,7 @@ export function main(): void {
     // A read of a scalar returns the value, even when its source is borrowed.
     assert.doesNotMatch(code, /ref readonly (?:T|int|bool) (?:First|At)/);
     assert.match(code, /T At<T, TItems>\(in Rows<T, TItems> rows, uint position\)/);
-    assert.match(code, /return rows\._data\.Element\(/);
+    assert.match(code, /return rows\._data\.At\(/);
 });
 
 test("a generic routine partitions a scalar read from readonly and writable aggregate places", () => {
@@ -375,4 +375,38 @@ export function main(): void {
     if (numbers.rows[0] !== 5 || flags.rows[0]) throw new Error("new");
 }`);
     assert.match(code, /ListBlock<T, TItems> \w+ = ListBlock<T, TItems>\.Adopt\(\[\]\)/);
+});
+
+test("runtime indexed reads check a single selector against the live list or slice length before later operands", () => {
+    const code = run(`class Table {
+    values: int32[];
+    constructor() { this.values = [2, 3, 4]; }
+}
+function selectIndex(hits: mut<int32>, index: uint32): uint32 { hits += 1; return index; }
+function next(hits: mut<int32>): int32 { hits += 10; return 5; }
+function read(table: Table, i: uint32, hits: mut<int32>): int32 {
+    return table.values[selectIndex(hits, i)] + next(hits);
+}
+function write(table: mut<Table>, i: uint32, hits: mut<int32>): void {
+    table.values[selectIndex(hits, i)] = next(hits);
+}
+function part(items: Slice<int32>, i: uint32): int32 { return items[i]; }
+export function main(): void {
+    let table = new Table();
+    table.values.pop();
+    let hits: int32 = 0;
+    try { read(table, 2, hits); throw new Error("missed read"); }
+    catch (error) { if (error.message !== "The index is out of range") throw move(error); }
+    if (hits !== 1) throw new Error("read order");
+    try { write(table, 2, hits); throw new Error("missed write"); }
+    catch (error) { if (error.message !== "The index is out of range") throw move(error); }
+    if (hits !== 2) throw new Error("write order");
+    write(table, 1, hits);
+    if (read(table, 1, hits) !== 10 || hits !== 24) throw new Error("value");
+    try { part(table.values.slice(1), 1); throw new Error("missed slice"); }
+    catch (error) { if (error.message !== "The index is out of range") throw move(error); }
+}`);
+    assert.match(code, /\bvalues\.At\(|\._values\.At\(/);
+    assert.match(code, /items\.At\(i\b/);
+    assert.doesNotMatch(code, /\.At\(\(uint\)/);
 });

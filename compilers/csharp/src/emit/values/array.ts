@@ -101,14 +101,15 @@ export function elementOf(
     if (type.listForm === "array") {
         return frame.add(placeStep(["", "[(int)", "]"], [collection, index]));
     }
+    const cast = frame.routine.expressionTypes[index].keyword === "uint" ? "" : "(uint)";
     if (take && type.block) {
-        return frame.add(new Syntax(["", ".TakeAt((uint)", ")"], [collection, index]));
+        return frame.add(new Syntax(["", ".TakeAt(" + cast, ")"], [collection, index]));
     }
     if (!type.inlineStorage.isEmpty()) {
         const member = writable || type.writableView ? ".Part()" : ".ReadPart()";
         return frame.add(placeStep(["", member + "[(int)", "]"], [collection, index]));
     }
-    return frame.add(placeStep(["", ".Element((uint)", ")"], [collection, index]));
+    return frame.add(placeStep(["", ".Element(" + cast, ")"], [collection, index]));
 }
 
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
