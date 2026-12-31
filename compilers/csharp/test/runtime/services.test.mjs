@@ -59,6 +59,11 @@ static void Ordered(string a, string b) {
     if (Text.compareScalars(x, y) != -1 || Text.compareScalars(y, x) != 1 ||
         Text.compareScalars(x, a.AsSpan()) != 0) throw new Exception("scalar order");
 }
+var origin = "ababa".AsSpan();
+if (Text.compareScalars(origin, origin) != 0 ||
+    Text.compareScalars(origin[..3], origin[2..]) != 0 ||
+    Text.compareScalars(origin[..3], origin[1..4]) != -1 ||
+    Text.compareScalars(origin[..3], origin) != -1) throw new Exception("span identity");
 Ordered("", "a");
 Ordered("x🌙", "x🌙z");
 Ordered("p\uE000", "p\U00010000");

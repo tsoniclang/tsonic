@@ -107,7 +107,8 @@ travels by move and is disposed in place without interface conversion.
   span. Position checks, choice of search and case policy stay in ets.
   For compareScalars borrow two visible ReadOnlySpan<char> inputs on any
   thread. Neither input escapes. The operation cannot fail or reenter.
-  Skip their common UTF-16 prefix with CommonPrefixLength. Order a proper
+  Equal span lengths and the same first reference prove equality.
+  Otherwise skip the common UTF-16 prefix with CommonPrefixLength. Order a proper
   prefix first. At the first mismatch, a high surrogate starts a scalar
   above every BMP scalar. Matching high surrogates leave two low units
   whose order is the scalar order. Otherwise compare the two different
