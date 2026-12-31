@@ -167,7 +167,7 @@ export class TicketTree {
             null,
             input,
             new LoopTest(false, new Point(id, 2)),
-            new LoopControl(body, new Point(id, 1), new Point(id, 3)),
+            new LoopControl(body, new Point(id, 1), new Point(id, 3), null),
             null,
         );
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), move(kind), null));

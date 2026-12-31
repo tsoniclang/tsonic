@@ -249,7 +249,13 @@ export class Walk implements ImplicitlyCopyable {
         return delivery(frame, new Origin(local.site, roleWritten), slot, value);
     }
 
-    close(frame: mut<Frame>, protocol: owned<Protocol<Child>>, item: BindingRef, deliver: Point): void {
+    close(
+        frame: mut<Frame>,
+        protocol: owned<Protocol<Child>>,
+        item: BindingRef,
+        deliver: Point,
+        label: string | null,
+    ): void {
         const branch = frame.occurrences.branch();
         const onContinue = frame.builder.point(new Resume());
         const round = frame.end();
@@ -273,7 +279,7 @@ export class Walk implements ImplicitlyCopyable {
                 item,
                 deliver,
                 this.exhausted,
-                new LoopControl(branch, onContinue, onBreak),
+                new LoopControl(branch, onContinue, onBreak, label),
             ),
             null,
         );
@@ -348,5 +354,5 @@ export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: 
     frame.occurrences.endExpression(frame.builder, use, ownedPassing, null);
     const result = offer(frame, origin, origin, value);
     frame.occurrences.endStatement(frame.builder, move(result));
-    walk.close(frame, new Producer(), binding, deliver);
+    walk.close(frame, new Producer(), binding, deliver, null);
 }
