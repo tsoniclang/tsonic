@@ -16,7 +16,7 @@ export function reachPlace(frame: mut<Frame>, page: Source, use: Use, value: Exp
     design();
 }
 
-/** [lld] Whether a saved value needs no name of its own: a literal or an unchanging local, a grown value, or the loan of a complete list
+/** [lld] Whether a saved value needs no name of its own: a scalar literal including absence, an unchanging numeric local, a grown value, or the loan of a complete list
  * that would otherwise move into the future of an async body together with its owner. Called for each finished use by
  * expressions/expression. */
 export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {

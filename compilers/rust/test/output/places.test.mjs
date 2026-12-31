@@ -943,3 +943,28 @@ test("a joint fixed literal and its proven read stay in order with a later check
     assert.match(body, /\bcheck/);
     checkClient(project, "assert_eq!(library::through(3), 34); assert_eq!(library::through(4), -1);");
 });
+
+test("a discarded result and a widened absence keep their effects without inventing a local", () => {
+    const { body, project } = example(`
+        type Count = { n: int32 };
+        function values(counter: mut<Count>): int32[] {
+            counter.n += 1;
+            return [counter.n];
+        }
+        function absent(counter: mut<Count>): null {
+            counter.n += 2;
+            return null;
+        }
+        function widen(counter: mut<Count>): int32 | null {
+            return absent(counter);
+        }
+        export function count(): int32 {
+            let counter: Count = { n: 0 };
+            values(counter);
+            const payload = widen(counter);
+            if (payload !== null) return 0;
+            return counter.n;
+        }`);
+    assert.doesNotMatch(body, /let (?:mut )?[a-zA-Z]\w*(?:: [^;=]+)? = (?:values|absent)\(/);
+    checkClient(project, "assert_eq!(library::count(), 3);");
+});

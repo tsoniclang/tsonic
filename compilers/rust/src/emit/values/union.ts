@@ -1,4 +1,4 @@
-import { Hold } from "../../tree/statement.js";
+import { Evaluate, Hold } from "../../tree/statement.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
     Call,
@@ -339,8 +339,7 @@ export function convertUnion(
         if (is<Optional>(at) && at.value === null) {
             return source.value;
         }
-        const name = frame.fresh();
-        let absenceValue = new Hold(name, source.value);
+        let absenceValue = new Evaluate(source.value);
         absenceValue.annotation = valueType(frame.tree, forms, source.type);
         frame.statement(absenceValue);
         return frame.expression(new Optional(null));

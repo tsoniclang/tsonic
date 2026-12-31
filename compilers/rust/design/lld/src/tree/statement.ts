@@ -79,6 +79,10 @@ export class Assign implements ImplicitlyCopyable {
 
 export class Evaluate implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
+    /** [lld] Keep the original type when the expression needs a context even though its result is discarded. */
+    annotation: Type | null;
+    /** [lld] Rust requires an explicit use of this result even with no following read. */
+    mustUse: boolean;
 
     constructor(value: Id<Expression>) {
         design();

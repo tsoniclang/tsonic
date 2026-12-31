@@ -788,7 +788,14 @@ function writeCall(
     const saved = use.save;
     if (saved !== null && samePoint(use.observe, node.invoke)) {
         // The completion can release this very home. There is no second observation.
-        bindValue(frame, page, saved, checked, false);
+        const type = page.body.binding(saved).type;
+        if (use.discarded && !page.layout.ends(type) && !page.layout.releasing.throws(type)) {
+            let effect = new Evaluate(checked);
+            effect.mustUse = nullable(page.program, type) || absence(page.program, type);
+            frame.statement(effect);
+        } else {
+            bindValue(frame, page, saved, checked, false);
+        }
         proceed(frame, page, node.invoke);
         if (!samePoint(use.handoff, node.invoke)) {
             proceed(frame, page, use.handoff);

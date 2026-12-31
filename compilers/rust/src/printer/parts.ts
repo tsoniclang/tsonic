@@ -355,6 +355,13 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
 
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     const value = tree.expressionAt(row.value);
+    const type = row.annotation;
+    if (type !== null) {
+        out.text("let _: ");
+        printType(out, tree, type);
+        out.text(" = ");
+        return expression(out, tree, row.value);
+    }
     if (is<Optional>(value) && value.value === null) {
         out.text("()");
         return;
@@ -366,6 +373,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
         return;
     }
     if (
+        row.mustUse ||
         is<Address | Load | Negated | Minus | Method | Global | Binary>(value) ||
         (is<Instruction>(value) && value.mustUse())
     ) {

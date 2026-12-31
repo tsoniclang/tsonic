@@ -78,7 +78,6 @@ export function deliverUnion(
     design();
 }
 
-/** [lld] Convert the stored enum to the selected view or owner at a cast, save, iteration delivery or handoff. Keep only the selected arms. At widening from absence retain the source computation exactly once and create None with the new type. */
 /** [lld] Called by writeCall behind the failure check. The type of the signature and the type of the expression can be
  * different unions, or one arm of the other. */
 export function resultUnion(
@@ -91,6 +90,7 @@ export function resultUnion(
     design();
 }
 
+/** [lld] Convert the stored enum at a cast, save, iteration delivery or handoff. At widening from absence, evaluate nonliteral input once at the source type with a typed wildcard. Supply None at the target type. */
 export function convertUnion(
     frame: mut<Frame>,
     page: Source,

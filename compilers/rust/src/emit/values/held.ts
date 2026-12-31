@@ -1,3 +1,4 @@
+import { absence } from "../../layout/union.js";
 import { rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
@@ -53,7 +54,7 @@ export function inPlace(frame: Frame, page: Source, use: Use, temporary: Binding
     return stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressionAt(value)) || carried(frame, value);
 }
 
-// Whether a saved number is its source itself: a literal, or a local which never changes and has no address.
+// A literal absence or a numeric value with no changing address can stand for the save itself.
 function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
     const saved = page.body.binding(temporary);
     const row = page.body.expression(use.expression);
@@ -73,10 +74,10 @@ function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
     ) {
         return false;
     }
-    if (!page.program.types.kind(row.type).numeric()) {
-        return false;
-    }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (!page.program.types.kind(row.type).numeric()) {
+        return is<Literal>(kind) && absence(page.program, row.type);
+    }
     if (is<Literal>(kind)) {
         return true;
     }

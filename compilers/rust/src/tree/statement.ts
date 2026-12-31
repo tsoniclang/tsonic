@@ -78,9 +78,13 @@ export class Assign implements ImplicitlyCopyable {
 
 export class Evaluate implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
+    annotation: Type | null;
+    mustUse: boolean;
 
     constructor(value: Id<Expression>) {
         this.value = value;
+        this.annotation = null;
+        this.mustUse = false;
     }
 }
 

@@ -42,6 +42,7 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
     design();
 }
 
+/** [lld] Preserve effects at the selected point. Print a call as a statement, a required use as a wildcard, and a context-dependent discarded value with its source type. Keep a moving discard of a place scoped. */
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     design();
 }
