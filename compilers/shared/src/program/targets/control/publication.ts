@@ -1,7 +1,7 @@
 import { Narrowings } from "./narrowing.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { Body } from "../../../core/bodies/body.js";
-import { zeros } from "../../../base/identity/uint32-vector.js";
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { behind } from "../../../core/bodies/fillers.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import type { Block } from "../../../core/storage/block.js";
@@ -100,7 +100,7 @@ import { Advance, Choose as Decision } from "../../../core/operations/control.js
 import { taskPrefix } from "./reachability.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import { roleImplicitCopy, roleResult } from "../../../core/storage/origin.js";
-import { type borrow, is, move, type owned, type uint32 } from "../../../platform/core.js";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../../platform/list.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { siteOf } from "../../rows/program.js";
@@ -144,7 +144,7 @@ import { Departures } from "./departures.js";
 import type { ItemDelivery, Suspension, Use } from "./events.js";
 import { Counting, type CountedLoop } from "../selection/counting.js";
 import type { Observations } from "./observations.js";
-import { deviceText, invocation } from "./invocations.js";
+import { deviceText, invocation, savesWithin, strictOperands } from "./invocations.js";
 
 type SourceExpression = ExpressionKind<Child, ProofTarget, Pause> | OpenScalar | OpenQuotation;
 type ClosedExpression = ExpressionKind<Use, Invocation, Suspension>;
@@ -172,26 +172,6 @@ function operands(view: Observations, children: List<Child>): List<Use> {
     let result = createList<Use>();
     for (let i: uint32 = 0; i < rowCount(children); i += 1) {
         appendRow(result, view.use(rowAt(children, i)));
-    }
-    return move(result);
-}
-
-// Work backwards only to decide which earlier evaluations precede a
-// saved observation. Hand the original order to every target.
-function strictOperands(view: Observations, children: List<Child>): List<Use> | null {
-    let pending = createList<Use>();
-    let saved = false;
-    for (let i = rowCount(children); i !== 0; i -= 1) {
-        const item = view.ordered(rowAt(children, i - 1), saved);
-        if (item === null) {
-            return null;
-        }
-        saved = saved || item.save !== null;
-        appendRow(pending, move(item));
-    }
-    let result = createList<Use>();
-    while (rowCount(pending) !== 0) {
-        appendRow(result, popRow(pending));
     }
     return move(result);
 }
@@ -511,7 +491,12 @@ function initializer(view: Observations, value: Initializer<Child>): Initializer
     return new Initializer<Use>(value.position, view.use(value.value), view.point(value.install));
 }
 
-function construct(view: Observations, id: ExpressionRef, value: Construct<Child>): Construct<Use> | SelectionIssue {
+function construct(
+    view: Observations,
+    known: mut<Uint32Vector>,
+    id: ExpressionRef,
+    value: Construct<Child>,
+): Construct<Use> | SelectionIssue {
     let parts = createList<ConstructionPart<Use>>();
     let saved: Point | null = null;
     for (let i = rowCount(value.parts); i !== 0; i -= 1) {
@@ -522,7 +507,7 @@ function construct(view: Observations, id: ExpressionRef, value: Construct<Child
             if (input === null) {
                 return missingObservation(view, id);
             }
-            saved = later || input.save !== null ? item.install : null;
+            saved = later || (i > 1 && savesWithin(view, known, input)) ? item.install : null;
             appendRow<ConstructionPart<Use>>(
                 parts,
                 new Initializer<Use>(item.position, move(input), view.point(item.install)),
@@ -622,28 +607,24 @@ function missingObservation(view: Observations, id: ExpressionRef): SelectionIss
 
 function callExpression(
     view: Observations,
+    known: mut<Uint32Vector>,
     id: ExpressionRef,
     op: InvocationNode<Child, ProofTarget>,
-    suppliers: Suppliers,
-    storage: StorageUses,
-): ClosedExpression | SelectionIssue | null {
-    const call = invocation(view, id, suppliers, storage);
-    if (call === null || is<SelectionIssue>(call)) {
-        return call;
-    }
-    const inputs = strictOperands(view, op.inputs);
+    call: owned<Invocation>,
+): ClosedExpression | SelectionIssue {
+    const inputs = strictOperands(view, known, op.inputs);
     if (inputs === null) {
         return missingObservation(view, id);
     }
     let saved = false;
-    for (let i: uint32 = 0; !saved && i < rowCount(inputs); i += 1) {
-        saved = rowAt(inputs, i).save !== null;
+    for (let i: uint32 = 0; (op.receiver !== null || op.callee !== null) && !saved && i < rowCount(inputs); i += 1) {
+        saved = savesWithin(view, known, rowAt(inputs, i));
     }
     const receiver = op.receiver === null ? null : view.ordered(op.receiver, saved);
     if (op.receiver !== null && receiver === null) {
         return missingObservation(view, id);
     }
-    saved = saved || (receiver !== null && receiver.save !== null);
+    saved = saved || (op.callee !== null && receiver !== null && savesWithin(view, known, receiver));
     const callee = op.callee === null ? null : view.ordered(op.callee, saved);
     if (op.callee !== null && callee === null) {
         return missingObservation(view, id);
@@ -663,12 +644,13 @@ function callExpression(
 
 function expression(
     exits: Departures,
+    known: mut<Uint32Vector>,
     id: ExpressionRef,
-    op: SourceExpression,
     suppliers: Suppliers,
     storage: StorageUses,
 ): ClosedExpression | SelectionIssue | null {
     const view: borrow<Observations> = exits.view;
+    const op: borrow<SourceExpression> = rowAt(view.code.body.structure().expressions, id.position).kind;
     if (is<OpenQuotation | OpenScalar>(op)) {
         return null;
     }
@@ -701,7 +683,7 @@ function expression(
     }
     if (is<Scalar<Child>>(op)) {
         const right = optional(view, op.right);
-        const left = view.ordered(op.left, right !== null && right.save !== null);
+        const left = view.ordered(op.left, right !== null && savesWithin(view, known, right));
         if (left === null) {
             return missingObservation(view, id);
         }
@@ -712,7 +694,7 @@ function expression(
     }
     if (is<Compare<Child>>(op)) {
         const right = view.use(op.right);
-        const left = view.ordered(op.left, right.save !== null);
+        const left = view.ordered(op.left, savesWithin(view, known, right));
         if (left === null) {
             return missingObservation(view, id);
         }
@@ -746,20 +728,24 @@ function expression(
         );
     }
     if (is<Construct<Child>>(op)) {
-        return construct(view, id, op);
+        return construct(view, known, id, op);
     }
     if (is<Fill>(op)) {
         return new Fill();
     }
     if (is<Interpolate<Child>>(op)) {
-        const parts = strictOperands(view, op.parts);
+        const parts = strictOperands(view, known, op.parts);
         return parts === null ? missingObservation(view, id) : new Interpolate<Use>(move(parts));
     }
     if (is<FunctionValue<Child>>(op)) {
         return new FunctionValue<Use>(op.functionId, operands(view, op.captures), view.point(op.complete));
     }
     if (is<InvocationNode<Child, ProofTarget>>(op)) {
-        return callExpression(view, id, op, suppliers, storage);
+        const call = invocation(view, id, suppliers, storage);
+        if (call === null || is<SelectionIssue>(call)) {
+            return call;
+        }
+        return callExpression(view, known, id, op, move(call));
     }
     if (is<Start<Child>>(op)) {
         return new Start<Use>(view.use(op.task), op.background);
@@ -997,6 +983,7 @@ export function publishBody(
     }
     const narrowings = new Narrowings(view);
     let expressions = createList<Expression>();
+    let known = zeros(rowCount(tree.expressions));
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const key = new ExpressionRef(tree.owner, i);
         const row = rowAt(tree.expressions, i);
@@ -1009,7 +996,7 @@ export function publishBody(
         ) {
             return new SelectionIssue(null, "Mismatched result installation on a choice arm", site, null);
         }
-        const kind = expression(exits, key, form, suppliers, storage);
+        const kind = expression(exits, known, key, suppliers, storage);
         if (is<SelectionIssue>(kind)) {
             return kind;
         }

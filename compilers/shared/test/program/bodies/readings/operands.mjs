@@ -49,7 +49,75 @@ function choiceAfterRead(api) {
     }
 }
 
+// The second work can fail. Saving that nested base must not put it
+// ahead of the first shape, even when the outer right result stays inline.
+function nestedObservation(api) {
+    const header = `
+        class Kinds {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            shape(index: int32): int32 {
+                if (index === 1) { throw new Error("first shape"); }
+                return this.n;
+            }
+        }
+        type Work = { kinds: Kinds };
+        class Formation {
+            data: Work;
+            constructor(n: int32) { this.data = { kinds: new Kinds(n) }; }
+            work(index: int32): borrow<Work, this> {
+                if (index === 2) { throw new Error("second work"); }
+                return this.data;
+            }
+        }
+        function earlier(n: int32): int32 {
+            if (n === 1) { throw new Error("first value"); }
+            return n;
+        }
+        function pair(a: int32, b: int32): int32 { return a + b; }
+    `;
+    const right = "f.work(j).kinds.shape(j)";
+    for (const [kind, type, text] of [
+        ["Compare", "boolean", `f.work(i).kinds.shape(i) !== ${right}`],
+        ["Scalar", "int32", `earlier(i) + ${right}`],
+        ["Call", "int32", `pair(earlier(i), ${right})`],
+    ]) {
+        const source =
+            header +
+            `
+            export function run(f: Formation, i: int32, j: int32): ${type} {
+                return ${text};
+            }
+        `;
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+        const parent = result(api, body);
+        assert.equal(api.variantExpression(parent), kind, text);
+        const [first, second] = kind === "Call" ? parent.value.inputs : [parent.value.left, parent.value.right];
+        const receiver = api.textExpression(body, second.expression).kind.value.receiver;
+        const base = api.textExpression(body, receiver.expression).kind.value.base;
+        assert.ok(base.save, text);
+        assert.ok(first.save, text);
+        assert.notDeepEqual(first.observe, first.handoff, text);
+        if (kind !== "Call") {
+            assert.equal(second.save, null, text);
+        }
+    }
+    // When both inner results can stay inline, no new save is needed.
+    const source =
+        header +
+        `
+        export function run(i: int32, j: int32): boolean {
+            return earlier(i) !== earlier(earlier(j));
+        }
+    `;
+    const body = api.textBody(selection(api, { library: true, source }, "run"), "run", null);
+    const comparison = result(api, body).value;
+    assert.equal(comparison.left.save, null);
+    assert.equal(comparison.right.save, null);
+}
+
 export function directOperands(api) {
+    nestedObservation(api);
     choiceAfterRead(api);
     const source = `
         class Box {

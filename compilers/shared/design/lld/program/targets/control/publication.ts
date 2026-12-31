@@ -8,7 +8,13 @@
  *
  * For strict operands of a scalar, comparison, call, interpolation or shared array build,
  * determine saved observations from right to left, including callee
- * and receiver. Use Observations.ordered for each. Publish operands in
+ * and receiver. A later operand includes its entire evaluation. An
+ * observation saved inside its receiver, selector, argument or branch
+ * can precede its own unsaved result. Complete earlier effects first.
+ * Index these observations by occurrence using the ordinary use decision.
+ * An extra save required by ordering itself already has a later save
+ * inside the same expression. Do not move a save out of its branch.
+ * Use Observations.ordered for each. Publish operands in
  * their original order. Reject a missing required observation with a
  * SelectionIssue at the strict expression. A conditional arm is not a strict sibling and
  * a construction installs each item at its checked point. Group only
