@@ -16,6 +16,10 @@ export class LocalName implements ImplicitlyCopyable {
 // A storage key and a printable local name have distinct uses.
 export class Binding implements ImplicitlyCopyable {
     rebound: boolean;
+    spelling: string;
+    redirected: boolean;
+    suggestion: string;
+    firstSuffix: uint32;
     readonly wanted: string | null;
     readonly local: LocalName | null;
 
@@ -26,6 +30,10 @@ export class Binding implements ImplicitlyCopyable {
 
     constructor(parts: Id<Binding> | null, wanted: string | LocalName | null, manual: boolean, capture: Member | null) {
         this.rebound = false;
+        this.spelling = "";
+        this.redirected = false;
+        this.firstSuffix = 1;
+        this.suggestion = is<string>(wanted) ? wanted : is<LocalName>(wanted) ? wanted.word : "value";
         this.parts = parts;
         this.capture = capture;
         this.local = is<LocalName>(wanted) ? wanted : null;

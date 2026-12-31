@@ -14,7 +14,7 @@ import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
 import { ArmPrinter } from "./access.js";
 import { endCall, endTail } from "./release/header.js";
-import { opening, jump, stepLabel } from "./loop.js";
+import { opening, jump, rangeHead, stepLabel } from "./loop.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
@@ -93,10 +93,14 @@ export class Statements implements BlockPrinter {
 }
 
 export function block(out: mut<Writer>, tree: Tree, body: Block): void {
-    routineBlock(out, tree, body, false);
+    contents(out, tree, body, false, false);
 }
 
 export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: boolean): void {
+    contents(out, tree, body, unit, true);
+}
+
+function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail: boolean): void {
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
@@ -105,7 +109,19 @@ export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: bo
             break;
         }
         out.line();
-        statement(out, tree, row);
+        if (is<Hold>(row) && i + 1 < body.count) {
+            const loop = tree.statement(body, i + 1);
+            if (is<Repeat>(loop) && rangeHead(out, tree, row, loop)) {
+                block(out, tree, loop.body);
+                i += 1;
+                continue;
+            }
+        }
+        if (tail && i + 1 === body.count && is<Return>(row)) {
+            returned(out, tree, row, true);
+        } else {
+            statement(out, tree, row);
+        }
     }
     out.depth -= 1;
     out.line();
@@ -351,7 +367,7 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Evaluate>(row)) {
         evaluate(out, tree, row);
     } else if (is<Return>(row)) {
-        returned(out, tree, row);
+        returned(out, tree, row, false);
     } else if (is<Branch | Choice>(row)) {
         return branch(out, tree, row);
     } else if (is<Repeat>(row)) {
@@ -445,7 +461,11 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     block(out, tree, row.body);
     if (row.step.count !== 0) {
         out.line();
-        block(out, tree, row.step);
+        if (row.step.count === 1 && is<Store>(tree.statement(row.step, 0))) {
+            statement(out, tree, tree.statement(row.step, 0));
+        } else {
+            block(out, tree, row.step);
+        }
     }
     out.depth -= 1;
     out.line();
@@ -514,25 +534,23 @@ function unitChain(out: mut<Writer>, tree: Tree, row: UnitChain): void {
     out.text(name);
 }
 
-function returned(out: mut<Writer>, tree: Tree, row: Return): void {
+function returned(out: mut<Writer>, tree: Tree, row: Return, tail: boolean): void {
     const value = row.value;
+    if (!tail) {
+        out.text(value === null && !row.success && !row.failure ? "return" : "return ");
+    }
     if (row.direct && value !== null) {
-        out.text("return ");
         printExpression(out, tree, value, false);
         return;
     }
-    out.text("return");
     if (row.failure) {
-        out.text(" Err(");
+        out.text("Err(");
     } else if (row.success) {
-        out.text(" Ok(");
+        out.text("Ok(");
     }
     if (value === null && row.failure) {
         out.text("ts0_error");
     } else if (value !== null) {
-        if (!row.success && !row.failure) {
-            out.text(" ");
-        }
         expression(out, tree, value);
     } else if (row.success) {
         out.text("()");

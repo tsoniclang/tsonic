@@ -20,6 +20,12 @@ export class LocalName implements ImplicitlyCopyable {
 export class Binding implements ImplicitlyCopyable {
     /** [lld] The incoming value moves to a local whose carried lifetimes are inferred in the body. */
     rebound: boolean;
+    /** [lld] Final spelling is independent of storage, liveness and inlining. */
+    spelling: string;
+    /** [lld] An initial acquisition still appears before a redirected continuation. */
+    redirected: boolean;
+    suggestion: string;
+    firstSuffix: uint32;
     readonly wanted: string | null;
     readonly local: LocalName | null;
 

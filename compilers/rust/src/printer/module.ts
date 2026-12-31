@@ -5,7 +5,7 @@ import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
 import { binding, functionSpelling, lifetimeArguments, lifetimeName, typeSpelling } from "./names.js";
 import { TextIndex } from "@base/text/text-index";
-import { appendRow, createList, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../platform/format.js";
 import { enumeration } from "./enum.js";
@@ -124,6 +124,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
                         : "self",
             );
         } else if (row.hasExecutor && i + 1 === row.inputs.count) {
+            out.callerName = binding(tree, input.name);
             out.beginExecutor();
             out.text(": ");
             printType(out, tree, input.type);
@@ -173,6 +174,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.hasExecutor) {
         out.endExecutor();
     }
+    out.callerName = "executor";
     if (symbol !== null) {
         fixedExport(out, tree, row, symbol);
     }
@@ -291,7 +293,9 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
 function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(" { ");
     if (row.hasExecutor) {
-        out.text("let ts0_executor = ");
+        out.text("let ");
+        out.executorName();
+        out.text(" = ");
         out.executorName();
         out.text(".clone(); ");
     }
@@ -378,6 +382,38 @@ export function requiresBoundary(tree: Tree): boolean {
     return false;
 }
 
+export function definitions(
+    file: mut<RustFile>,
+    tree: Tree,
+    rows: List<Struct | NativeAlias | Trait | SliceView>,
+    prefix: string,
+): void {
+    if (rowCount(rows) === 0) {
+        return;
+    }
+    const statements = new Statements();
+    const blocks = new NestedBlocks(statements);
+    let out = new Writer(blocks);
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        if (is<Struct>(row)) {
+            if (!tree.usage.names(concat(prefix, row.name))) {
+                continue;
+            }
+            out.line();
+            structure(out, tree, row);
+        } else if (is<Trait>(row)) {
+            trait(out, tree, row);
+        } else if (is<SliceView>(row)) {
+            sliceView(out, tree, row);
+        } else {
+            nativeAlias(out, tree, row);
+        }
+        out.line();
+    }
+    file.text = concat(file.text, out.finish());
+}
+
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
     let variants = createList<RustVariant>();
     let statics = createList<string>();
@@ -400,6 +436,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
         const item = tree.items.row(i);
         if (is<ThreadImplementation>(item)) {
             continue;
+        }
+        if (is<Routine>(item) && out.lineNumber > 1) {
+            out.line();
         }
         if (is<StaticValue>(item)) {
             const name = concat(prefix, concat("VALUE_", decimal(item.index)));
@@ -474,7 +513,7 @@ export function printThreads(tree: Tree, path: string): RustFile | null {
     let any = false;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<ThreadImplementation>(item) && tree.usage.names(concat("crate::tsonic_types::", item.name))) {
+        if (is<ThreadImplementation>(item) && tree.usage.names(item.name)) {
             threadImplementation(out, tree, item);
             any = true;
         }
@@ -722,9 +761,9 @@ function childModule(out: mut<Writer>, item: Module): void {
     // must be able to construct and use the deprecated item.
     out.text("#[allow(deprecated)]");
     out.line();
-    out.text('#[path = "');
-    out.text(item.path);
-    out.text('"] mod ');
+    out.text("#[path = ");
+    quote(out, item.path);
+    out.text("] mod ");
     out.text(item.name);
     out.text(";");
 }
@@ -768,7 +807,7 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
                     out.text(" = ");
                     printType(out, tree, representation);
                 } else {
-                    out.text("#[allow(deprecated)] pub use crate::tsonic_types::");
+                    out.text("#[allow(deprecated)] pub use ");
                     out.text(row.target);
                     out.text(" as ");
                     out.text(name);

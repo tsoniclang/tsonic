@@ -4,8 +4,21 @@
  */
 
 import { design } from "../../design.js";
+import type { mut } from "@platform/core";
+import type { List } from "@platform/list";
+import type { NativeAlias, Struct, Trait, SliceView } from "../tree/item.js";
 import { RustFile } from "./files.js";
 import type { Tree } from "../tree/tree.js";
+
+/** [lld] Once usage is complete, print selected type definitions from the type tree in their source file. */
+export function definitions(
+    file: mut<RustFile>,
+    tree: Tree,
+    rows: List<Struct | NativeAlias | Trait | SliceView>,
+    prefix: string,
+): void {
+    design();
+}
 
 export function requiresBoundary(tree: Tree): boolean {
     design();

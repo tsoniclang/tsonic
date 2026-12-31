@@ -215,7 +215,7 @@ class One implements Source { constructor() {} next(): int32 { return 1; } }
 function read(s: Source): int32 { return s.next(); }
 export function run(): int32 { const s: Source = new One(); return read(s); }`);
     assert.equal(diagnostic, null);
-    const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+    const code = project.files.find(f => f.path === "app/main.rs").text;
     assert.match(code, /::read\(&\*s\)/);
 });
 
@@ -237,7 +237,7 @@ export function list(items: Rows): borrow<string, items> { return first(items); 
     const types = project.files.find(f => f.path === "tsonic_types.rs").text;
     assert.match(
         types,
-        /fn call_1<'a>\(&'a self, a0: u32\) -> Result<&'a [^{]*\{ crate::tsonic_types::Rows::at\(self, a0\) \}/,
+        /fn call_1<'a>\(&'a self, a0: u32\) -> Result<&'a [^{]*\{ crate::main::Rows::at\(self, a0\) \}/,
     );
     assert.doesNotMatch(types, /unsafe \{/);
 });
@@ -245,7 +245,7 @@ export function list(items: Rows): borrow<string, items> { return first(items); 
 test("a checked read of never keeps its nonreturning continuation", () => {
     const { project, diagnostic } = emit("export function read(xs: never[]): int32 { return xs[0]; }");
     assert.equal(diagnostic, null);
-    const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+    const code = project.files.find(f => f.path === "app/main.rs").text;
     assert.match(code, /slice::check\([^;]*\)\?;\s*match xs\[0u32 as usize\] \{\}/);
     checkClient(project, `assert_eq!(library::read(&vec![]).unwrap_err().place(), "main.ts:1:51");`);
 });
@@ -253,7 +253,7 @@ test("a checked read of never keeps its nonreturning continuation", () => {
 test("a raw address of the original pointer accesses no storage", () => {
     const { project, diagnostic } = emit("export function pass(x: mut<int32>): mut<int32> { return x; }");
     assert.equal(diagnostic, null);
-    const code = project.files.find(f => f.path === "tsonic_program/m0.rs").text;
+    const code = project.files.find(f => f.path === "app/main.rs").text;
     assert.match(code, /return (?:x|&mut \*x);/);
 });
 
@@ -382,7 +382,7 @@ test("a local text lends through widening only for an implicit stable copy", () 
 function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount(); }
 export function run(): uint32 { let x = "foo"; return measure(${argument}); }`);
         assert.equal(diagnostic, null);
-        const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+        const text = project.files.find(file => file.path === "app/main.rs").text;
         assert.equal(/Clone::clone/.test(text), kept, text);
         if (kept) {
             assert.match(
@@ -434,7 +434,7 @@ class Vector {
 function load(n: int32): Vector { return new Vector(n); }
 export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    const text = project.files.find(file => file.path === "app/main.rs").text;
     const loaded = [...text.matchAll(/(_v\d+) = crate::main::load\((\d+)i32\)/g)];
     assert.deepEqual(
         loaded.map(match => match[2]),
@@ -458,7 +458,7 @@ type Pair = { first: string; second: string };
 function same(a: string, b: string): boolean { return a === b; }
 export function run(p: Pair): boolean { return same(p.first, p.second); }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(text, /\.first/);
     assert.match(text, /\.second/);
     assert.doesNotMatch(text, /unsafe \{ &\(\*_v/);
@@ -470,7 +470,7 @@ type Pair = { a: int32; b: int32 };
 function add(a: mut<int32>, b: mut<int32>): void { a = a + b; }
 export function run(p: mut<Pair>): void { add(p.a, p.b); }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(text, /::add\(&mut p\.a, (?:&mut p\.b|_v\d+)\)/);
     assert.doesNotMatch(text, /&raw mut/);
 });
@@ -480,7 +480,7 @@ test("an empty constructor returns a literal without uninitialized storage", () 
 class Empty { constructor() {} }
 export function run(): Empty { return new Empty(); }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(text, /return crate::tsonic_types::Empty;/);
     assert.match(project.files.map(file => file.text).join("\n"), /pub struct Empty;/);
     assert.doesNotMatch(text, /Space::|\.read\(\)/);
@@ -492,7 +492,7 @@ class Row { n: int32; constructor() { this.n = 1; } }
 function read(x: Row | null): int32 { return x === null ? 0 : x.n; }
 export function run(x: Row): int32 { return read(x); }`);
     assert.equal(diagnostic, null);
-    const code = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /::read\(Some\(x\)\)/);
     assert.doesNotMatch(code, /new_unchecked|NonNull/);
 });
@@ -676,7 +676,7 @@ export function many(xs: string[], name: string): int32 {
     return count;
 }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const text = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(text, /Clone::clone/);
     checkClient(
         project,
@@ -794,7 +794,7 @@ export function run(): string {
     return before + after + conditional(true, "q") + conditional(false, "q") + (is<string>(word) ? word : "-");
 }`);
     assert.equal(diagnostic, null);
-    const text = project.files.find(row => row.path.endsWith("/m0.rs")).text;
+    const text = project.files.find(row => row.path === "app/main.rs").text;
     assert.doesNotMatch(text, /Clone::clone\(&item\)/);
     checkClient(project, 'assert_eq!(library::run()?.as_str(), "aaaazqqa-b");');
 });
@@ -869,7 +869,7 @@ test("discarding a borrowed copy observes its call once and preserves failure", 
             return count;
         }`);
     assert.equal(diagnostic, null);
-    const source = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const source = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(source, /Clone::clone\([^;]*::inspect\(/);
     checkClient(project, "assert_eq!(library::run(false), 1); assert_eq!(library::run(true), 11);");
 });

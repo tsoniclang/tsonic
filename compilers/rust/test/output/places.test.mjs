@@ -5,7 +5,7 @@ import { checkClient, emit } from "./source.mjs";
 function example(source) {
     const { project, diagnostic } = emit(source);
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     return { project, body };
 }
 

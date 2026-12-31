@@ -1,3 +1,4 @@
+import { numberedName } from "@base/text/digits";
 import { rustUnstable, combiningOrder, pairOffsets, pairTails } from "./identifiers.js";
 import { has, numberAt, rowOf } from "@base/text/scalar-rows";
 import { Error, type mut, type uint32 } from "@platform/core";
@@ -121,6 +122,10 @@ export function validModulePrefix(text: string): boolean {
     );
 }
 
+export function requirementName(name: string): string {
+    return name === "end" ? "ts0_end" : publicIdentifier(name);
+}
+
 export function publicIdentifier(text: string): string {
     return identifier(publicWord(text));
 }
@@ -155,10 +160,12 @@ export class RustNames {
     private reserved: TextIndex;
     private used: TextIndex;
     private next: Uint32Vector;
+    private counts: Uint32Vector;
 
     constructor() {
         this.reserved = new TextIndex(0xffff_fff0);
         this.used = new TextIndex(0xffff_fff0);
+        this.counts = new Uint32Vector(0xffff_fff0);
         this.next = new Uint32Vector(0xffff_fff0);
     }
 
@@ -168,6 +175,23 @@ export class RustNames {
             throw new Error("Rust name limit");
         }
         this.next.extend(index + 1);
+        this.counts.extend(index + 1);
+        const count = this.counts.at(index) + 1;
+        this.counts.replace(index, count);
+    }
+
+    repeated(scope: string, source: string): boolean {
+        const index = this.reserved.lookup(concat(scope, concat("::", publicWord(source))));
+        return index !== null && this.counts.at(index) > 1;
+    }
+
+    generated(this: mut<RustNames>, scope: string, source: string, firstSuffix: uint32): string {
+        const key = concat(scope, concat("::", publicWord(source)));
+        const index = this.reserved.lookup(key);
+        if (index !== null && this.counts.at(index) > 1 && this.next.at(index) === 0) {
+            this.next.replace(index, this.used.lookup(key) === null ? firstSuffix : 2);
+        }
+        return this.claim(scope, source);
     }
 
     occupy(this: mut<RustNames>, scope: string, name: string): void {
@@ -189,7 +213,7 @@ export class RustNames {
         }
         let suffix = this.next.at(index);
         for (;;) {
-            const name = suffix === 0 ? word : concat(word, concat("_", decimal(suffix)));
+            const name = suffix === 0 ? word : numberedName(word, suffix);
             const key = concat(prefix, name);
             const available = suffix === 0 || this.reserved.lookup(key) === null;
             suffix = suffix === 0 ? 2 : suffix + 1;

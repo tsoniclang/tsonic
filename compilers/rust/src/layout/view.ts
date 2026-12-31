@@ -1,14 +1,8 @@
 import type { TypeId } from "@types/rows/type-rows";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 
-export function viewName(id: TypeId): string {
-    return concat("View_", decimal(id.position));
-}
+import type { StructNames } from "./class.js";
 
-export function viewPath(id: TypeId): string {
-    return concat("crate::tsonic_types::", viewName(id));
-}
-
-export function readPath(id: TypeId): string {
-    return concat(viewPath(id), "_Read");
+export function readPath(names: StructNames, id: TypeId): string {
+    return concat(names.path(id), "_Read");
 }

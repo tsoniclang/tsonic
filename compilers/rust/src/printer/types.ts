@@ -283,7 +283,7 @@ function environmentEnd(out: mut<Writer>, form: ArrowForm): void {
         }
         out.text(">");
     } else if (executor !== null) {
-        out.text(concat(", ts0_executor: &", executor));
+        out.text(concat(", executor: &", executor));
     }
     out.text(") -> Result<(), tsonic_runtime::Failure>");
 }
@@ -317,7 +317,7 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(" { tsonic_runtime::Step::step(self.0, steps) } }");
     } else {
         out.text(
-            row.form.executor === null ? " { self.0.try_release() } }" : " { self.0.try_release_with(ts0_executor) } }",
+            row.form.executor === null ? " { self.0.try_release() } }" : " { self.0.try_release_with(executor) } }",
         );
     }
     out.line();
@@ -754,8 +754,7 @@ function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean
 export function published(tree: Tree, name: string): string {
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         const row = tree.publicNames.row(i);
-        const path = concat("crate::tsonic_types::", row.target);
-        if (name === path) {
+        if (name === row.target) {
             return concat("crate::types::", row.name);
         }
     }
@@ -819,13 +818,13 @@ export function closeCall(out: mut<Writer>, effect: boolean | TaskStart, executo
 // The task keeps this function until its result is claimed or ended. A result that needs an executor takes a clone along.
 function releaseArgument(out: mut<Writer>, release: uint32, executor: string | null): void {
     if (release === 3) {
-        out.text(", { let ts0_executor = ");
+        out.text(", { let executor = ");
         if (executor === null) {
             out.executorName();
         } else {
             out.text(executor);
         }
-        out.text(".clone(); move |value| tsonic_runtime::TryReleaseWith::try_release_with(value, &ts0_executor) }");
+        out.text(".clone(); move |value| tsonic_runtime::TryReleaseWith::try_release_with(value, &executor) }");
     } else if (release === 2) {
         out.text(", tsonic_runtime::TryRelease::try_release");
     } else {

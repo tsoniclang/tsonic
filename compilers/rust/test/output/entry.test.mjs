@@ -57,7 +57,7 @@ export function run(): int32 { return consume(new Item()); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.match(text, /fn call_0\(self: Box<Self>\)/);
-    assert.match(text, /crate::tsonic_types::Item::take\(\*self\)/);
+    assert.match(text, /crate::main::Item::take\(\*self\)/);
 });
 
 test("a separate Rust caller constructs a public record and implements an interface", () => {
@@ -441,7 +441,7 @@ export function pick(k: int32): int32 {
     return value + 1;
 }`);
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(
         body,
         /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if crate::\w+::later\(k\)\? \{\s*value = 42i32;/,
@@ -693,7 +693,7 @@ export function f(): int32 { return f(); }
 export function fail(): never { throw new Error("stop"); }
 export function g(): int32 { return f(); }`);
     assert.equal(diagnostic, null);
-    const module = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const module = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(module.match(/allow\(unconditional_recursion\)/g)?.length, 1, module);
     runClient(project, "fn main() { assert!(library::fail().is_err()); }");
 });
