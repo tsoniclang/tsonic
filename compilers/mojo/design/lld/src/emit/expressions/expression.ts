@@ -142,7 +142,7 @@ function writeConditional(
     design();
 }
 
-/** [lld] Return the decisive left answer directly. Evaluate the right use and its ends only on the other edge. If the right entry is unreachable, leave the observed left value directly. The branch matching decisive uses the saved left and its installation. Only the opposite branch observes the right. Use installs by truth of the left, including a proved single branch. */
+/** [lld] When only a right assignment remains, form a lazy native conjunction or disjunction and evaluate it before any following ends. Retain an explicit result through a wait or any other branch work. Return the decisive left answer directly. Evaluate the right use and its ends only on the other edge. If the right entry is unreachable, leave the observed left value directly. The branch matching decisive uses the saved left and its installation. Only the opposite branch observes the right. Use installs by truth of the left, including a proved single branch. */
 function writeShortCircuit(
     reading: Reading,
     frame: mut<Frame>,

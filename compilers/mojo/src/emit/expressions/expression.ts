@@ -111,8 +111,8 @@ import type { Block } from "../../tree/block.js";
 import { Choice, Subscript, Take } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
-import { operatorIs, operatorIsNot } from "../../tree/operator.js";
-import { Assign, If, Evaluate, Variable } from "../../tree/statement.js";
+import { operatorIs, operatorIsNot, operatorAnd, operatorOr } from "../../tree/operator.js";
+import { Assign, If, Evaluate, Variable, Inferred } from "../../tree/statement.js";
 
 export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): ExpressionId | null {
     return receiveUse(reading, frame, use, false);
@@ -425,8 +425,8 @@ function writeShortCircuit(
         }
         return left;
     }
-    const result = pauses(frame, id) ? frame.choice(left) : frame.temporary(left, false);
-    const condition = node.decisive ? negated(frame.link.tree, result) : result;
+    const name = pauses(frame, id) ? null : frame.proposed(reading.body.expression(id).names);
+    const result = name === null ? frame.choice(left) : reference(frame.link.tree, name);
     const join = new Join(result, false, id, node.right.mode);
     const start = frame.mark();
     const other = branchValue(reading, frame, join, node.right, taken);
@@ -436,6 +436,20 @@ function writeShortCircuit(
     }
     const keep = frame.end();
     const end = frame.mark();
+    if (name !== null) {
+        const right = simpleArm(frame, other, result);
+        if (right !== null && keep.count === 0 && start === end) {
+            const operation = node.decisive ? operatorOr : operatorAnd;
+            const value = binary(frame.link.tree, operation, left, right);
+            const before = frame.written();
+            if (point !== null) {
+                complete(reading, frame, point);
+            }
+            return frame.answered(before, value);
+        }
+        frame.statement(new Inferred(name, left, false));
+    }
+    const condition = node.decisive ? negated(frame.link.tree, result) : result;
     resumed(frame, start, end, new If(condition, other, keep));
     if (point !== null) {
         complete(reading, frame, point);

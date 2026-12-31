@@ -2,9 +2,9 @@ import { writtenSignal, signalReplacement } from "@program/targets/control/bodie
 import { bindParts, splitOwner, replace, storeInput } from "./stores.js";
 import { checkedOperation, checkSplit } from "./exits.js";
 import { complete } from "../cleanup/entries.js";
-import { type StatementRef } from "@core/bodies/structure";
+import { BindingRef, type StatementRef } from "@core/bodies/structure";
 import { decide, failing, handled } from "../frame/signals.js";
-import { impossibleSignal, type Invocation } from "@program/targets/control/bodies";
+import { impossibleSignal, type Invocation, type Storage } from "@program/targets/control/bodies";
 import { movedOut } from "../slots/moved.js";
 import { kindSlice } from "@types/domains/domains";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
@@ -183,6 +183,39 @@ function scalarInput(reading: Reading, use: Use): boolean {
     return is<Literal>(kind) || is<Read>(kind);
 }
 
+// The checked scalar save may share an unaliased local register across the right operand.
+function privateUpdate(reading: Reading, frame: Frame, node: Update<Use>, saved: BindingRef): boolean {
+    const place = reading.body.expression(node.place.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = place.kind;
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
+        return false;
+    }
+    const source = reading.body.binding(kind.root);
+    const destination = reading.body.binding(saved);
+    if (!source.mode.owned() || !source.type.same(destination.type) || source.declaration === null) {
+        return false;
+    }
+    const current: borrow<Storage> = source.storage;
+    const next: borrow<Storage> = destination.storage;
+    return (
+        !current.addressRequired &&
+        !current.captured &&
+        !current.sharedCell &&
+        !current.suspended &&
+        !current.escapes &&
+        !current.storedLoan &&
+        !current.requiresBacking &&
+        !frame.kept(kind.root) &&
+        !next.addressRequired &&
+        !next.captured &&
+        !next.sharedCell &&
+        !next.suspended &&
+        !next.escapes &&
+        !next.requiresBacking &&
+        !frame.kept(saved)
+    );
+}
+
 export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     const place = required(reading, frame, node.place);
     const base = reading.body.expression(node.place.expression);
@@ -199,7 +232,15 @@ export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRe
     const saved = node.saved;
     let left = target;
     if (saved !== null) {
-        left = save(reading, frame, saved, target);
+        if (
+            !packed &&
+            is<Reference>(frame.link.tree.expressions.at(target)) &&
+            privateUpdate(reading, frame, node, saved)
+        ) {
+            frame.bind(saved, target);
+        } else {
+            left = save(reading, frame, saved, target);
+        }
     } else if (packed || !simple) {
         left = frame.temporary(target, false);
     }

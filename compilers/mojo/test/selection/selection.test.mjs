@@ -725,3 +725,29 @@ export function run(value: int32): int32 { let cell = new Cell(value); const sou
     assert.match(code, /struct Reader\[origin_r: ImmOrigin, origin_m: MutOrigin\]/);
     assert.match(code, /reader: Reader\[ImmUnsafeAnyOrigin, MutUnsafeAnyOrigin\]/);
 });
+
+test("optionals from separate calls keep their calls before the native conjunction", () => {
+    const program = checked(`function find(value: int32): int32 | null { return value < 0 ? null : value; }
+export function run(a: int32, b: int32): int32 {
+    const start = find(a);
+    const end = find(b);
+    if (start !== null && end !== null) { return start + end; }
+    return -1;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /var start: [^\n]+ = find\(a\)\n    var end: [^\n]+ = find\(b\)\n    if start and end:/);
+});
+
+test("a compound update can reuse a private local across a call but saves a borrowed place", () => {
+    const program = checked(`function measure(value: int32): int32 { return value; }
+export function run(initial: int32, other: mut<int32>): int32 {
+    let count = initial;
+    count += measure(initial);
+    other += measure(initial);
+    return count;
+}`);
+    const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /count \+= measure\(initial\)/);
+    assert.doesNotMatch(code, /other \+= measure\(initial\)/);
+    assert.match(code, / = other\n[^]*measure\(initial\)/);
+});

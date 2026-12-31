@@ -483,3 +483,14 @@ for an immutable loan. Never add a copy operation to a ticket.
         return self.subject[].next(n)
 
 The requirement and the implementing method each keep their name in their own struct. A native callback field uses the selected requirement name. Keep a module function when the receiver has no native method form or the function itself is a value. Dispatch uses the same selected method as a direct call.
+
+## Short conditions and local updates
+
+    var start = find(line, "{")
+    var end = find(line, "}")
+    if start and end:
+        size += width(start.value(), end.value())
+
+Keep both declared calls in order. A short circuit with no suspension and no other statements on either edge uses the native lazy operator. A direct test of an optional checks presence even when the payload is zero. Keep an explicit result and distinct branches for any extra work on either edge.
+
+A private scalar local can supply its own old value for a compound update when its storage cannot be reached or changed during evaluation of the right operand. Preserve the old value in separate storage for mutable aliases, captures, packed places, suspension and externally visible storage. A potentially failing right operand still completes before the update takes effect.

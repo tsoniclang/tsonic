@@ -1,3 +1,4 @@
+import { operatorAnd, operatorIsNot } from "../tree/operator.js";
 import type { Parameter } from "../tree/type.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -621,6 +622,32 @@ export class Code {
         this.expression(value, choiceStrength);
     }
 
+    // An Optional in a condition tests presence, including a present zero.
+    private optional(id: Id<Expression>): Id<Expression> | null {
+        const row = this.tree.expressions.at(id);
+        if (!is<Binary>(row) || row.operator.text !== operatorIsNot.text) {
+            return null;
+        }
+        if (!is<AbsentLiteral>(this.tree.expressions.at(row.right))) {
+            return null;
+        }
+        return is<Reference>(this.tree.expressions.at(row.left)) ? row.left : null;
+    }
+
+    private condition(this: mut<Code>, test: Id<Expression>): void {
+        const row = this.tree.expressions.at(test);
+        if (is<Binary>(row) && row.operator.text === operatorAnd.text) {
+            const left = this.optional(row.left);
+            const right = this.optional(row.right);
+            if (left !== null && right !== null) {
+                this.expression(left, accessStrength);
+                this.text.out.text(" and ");
+                return this.expression(right, accessStrength);
+            }
+        }
+        this.expression(test, choiceStrength);
+    }
+
     // An else that holds only another if continues the chain.
     private branch(this: mut<Code>, first: If): void {
         let row = first;
@@ -629,7 +656,7 @@ export class Code {
             first.compileTime || is<TruthLiteral>(this.tree.expressions.at(first.test)) ? "comptime if " : "if ",
         );
         while (true) {
-            this.expression(row.test, choiceStrength);
+            this.condition(row.test);
             this.text.out.text(":");
             const no = row.no;
             if (no === null && row.yes.count === 1 && !this.tree.remarks.has(this.tree.statementId(row.yes, 0))) {
