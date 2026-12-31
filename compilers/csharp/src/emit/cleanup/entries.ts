@@ -24,7 +24,6 @@ import {
     Path,
     type Outcome,
     type Event,
-    FinalizeAt,
 } from "@program/targets/control/events";
 import { ContentCall } from "./general.js";
 import { rowAt, rowCount, type List } from "@platform/list";
@@ -37,7 +36,7 @@ import { type Point, BindingRef } from "@core/bodies/structure";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { location } from "../expressions/places.js";
 import { constantOperand } from "../values/constant.js";
-import { suffix } from "./ordered.js";
+import { selectNative, suffix } from "./ordered.js";
 
 export function projectCleanup(body: SelectedBody, homes: Homes): Cleanup {
     return body.cleanup(retained(homes), null);
@@ -50,7 +49,7 @@ export function enterCleanup(
     installation: uint32 | ContentCall | null,
 ): void {
     if (is<Departure>(start)) {
-        selectNative(frame, start);
+        selectNative(frame, start, true);
     }
     const first = source.cleanup.first(is<Departure>(start) ? start.entry : start);
     if (is<Arrive>(first)) {
@@ -327,21 +326,4 @@ export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, re
     suffix(frame, source, region, start.index, rowCount(region.ends));
     frame.routine.leave();
     frame.emit(new Try(body, null, handler, null));
-}
-
-export function selectNative(frame: mut<Frame>, departure: Departure): void {
-    if (frame.waiting.len() === 0) {
-        return;
-    }
-    for (let i: uint32 = 0; i <= rowCount(departure.continuation); i += 1) {
-        const destination = i === 0 ? departure.arrival : rowAt(departure.continuation, i - 1);
-        if (is<FinalizeAt>(destination)) {
-            const selector: uint32 | null = frame.waiting.get(destination.body.position);
-            if (selector !== null) {
-                const home = frame.add(new Reference(selector));
-                const index = frame.add(new Syntax([`${destination.context}U`], []));
-                frame.emit(new Assign(home, index, "="));
-            }
-        }
-    }
 }

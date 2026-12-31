@@ -56,6 +56,47 @@ export ${async ? "async " : ""}function run(): ${async ? "Task<int32[]>" : "int3
 }
 
 export function* exitCases() {
+    for (const async of [false, true]) {
+        const call = async ? "await work(finishItem, failFirst);" : "work(finishItem, failFirst);";
+        yield {
+            name: "throwing ordered end selects outer cleanup on " + (async ? "task" : "ordinary") + " exit",
+            boundary: true,
+            source: `${prelude}
+class Transaction {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @finish end(this: owned<Transaction>): void { note(this.id); }
+}
+type Owner = Item | Transaction | null;
+function make(finishItem: boolean): Owner {
+    if (finishItem) return new Transaction(1);
+    return new Item(2, false);
+}
+function step(failFirst: boolean): void {
+    note(3);
+    if (failFirst) throw new Error("step");
+}
+${async ? "async " : ""}function work(finishItem: ${async ? "owned<boolean>" : "boolean"}, failFirst: ${async ? "owned<boolean>" : "boolean"}): ${async ? "Task<void>" : "void"} {
+    let owner: Owner = make(finishItem);
+    try {
+        const cursor = started(start());
+        if (is<Transaction>(owner)) move(owner).end();
+        step(failFirst);
+    } finally {}
+}
+export ${async ? "async " : ""}function run(finishItem: ${async ? "owned<boolean>" : "boolean"}, failFirst: ${async ? "owned<boolean>" : "boolean"}): ${async ? "Task<int32[]>" : "int32[]"} {
+    try { ${call} } catch (error) { if (error.message === "close") note(99); }
+    return notes();
+}`,
+            calls: [
+                { call: "run", with: [false, false], gives: [3, 2, 99] },
+                { call: "run", with: [false, true], gives: [3, 2, 99] },
+                { call: "run", with: [true, false], gives: [1, 3, 99] },
+                { call: "run", with: [true, true], gives: [1, 3, 99] },
+            ],
+        };
+    }
+
     for (const kind of ["ordinary", "async", "generator"]) {
         for (const action of ["return", "break", "continue", "throw"]) {
             for (const depth of [1, 2]) {
