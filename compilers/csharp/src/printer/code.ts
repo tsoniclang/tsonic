@@ -522,10 +522,10 @@ function rounded(symbols: Symbols, type: Type, input: string): string {
 }
 
 export function tagged(symbols: Symbols, type: Type, armIndex: uint32, value: string): string {
-    if (armIndex === 0) {
-        return `default(${symbols.spelling(type.keyword)})`;
-    }
     const name = symbols.spelling(type.keyword);
+    if (armIndex === 0) {
+        return symbols.absent.contains(type.keyword) ? name + ".Absent" : `default(${name})`;
+    }
     const fieldName = symbols.arm(armIndex);
     const field = type.separate ? `.Case${armIndex} { Item` : ` { ${fieldName}`;
     return `new ${name} { Tag = ${symbols.tag(armIndex)}, Data = new ${name}.Payload${field} = ${value} } }`;

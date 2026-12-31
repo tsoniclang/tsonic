@@ -178,7 +178,7 @@ export function main(): void {
     ];
     assert.equal(shared.length, 1);
     const [, body] = shared[0];
-    assert.match(body, /value\.b\.End\(\)[^]*value\.a\.End\(\)/);
+    assert.match(body, /value\._b\.End\(\)[^]*value\._a\.End\(\)/);
     assert.match(body, /throw releaseError/);
     const calls = /CompilerServices\.ReleasePair\.End\((?:executor, )?ref /g;
     assert.ok(code.match(calls).length >= 2);
@@ -202,7 +202,7 @@ export function main(): void {
 }`);
     const methods = [...code.matchAll(/public static void End\(ref Label value\)\s*\{([^]*?)\n        \}/g)];
     assert.equal(methods.length, 1);
-    assert.match(methods[0][1], /value\.second\.end\(\);\s*value\.first\.end\(\);/);
+    assert.match(methods[0][1], /value\._second\.End\(\);\s*value\._first\.End\(\);/);
     assert.doesNotMatch(methods[0][1], /try |catch |releaseError/);
 });
 
@@ -405,7 +405,7 @@ internal static class Probe {
     assert.deepEqual(new Set(arms), new Set(names));
     assert.match(
         code,
-        /public (Both)\(\) \{ data = new Storage\(\); \}\s+internal readonly ref (Wide) _first => ref data\._first;\s+internal readonly ref \2 _second => ref data\._second;/,
+        /public (Both)\(\) \{ data = new\(\); \}\s+internal readonly ref (Wide) _first => ref data\.Value\._first;\s+internal readonly ref \2 _second => ref data\.Value\._second;/,
     );
 });
 
@@ -1028,4 +1028,29 @@ export function main(): void {
     assert.match(code, /using Runtime = global::Tsonic\.Runtime;/);
     assert.match(code, /Runtime\.Text Read\(Runtime\.Text value\)/);
     assert.doesNotMatch(code, /global::Tsonic\.Runtime\.Text Read/);
+});
+
+test("absent literals in calls and stores need no temporary homes", () => {
+    const code = run(`type NumberRow = { count: int32 };
+type Option = NumberRow | null;
+class Slot {
+    current: Option;
+    constructor() { this.current = { count: 5 }; }
+}
+function score(row: Option): int32 { if (row === null) return 0; return row.count; }
+function choose(keep: boolean, row: NumberRow): Option {
+    if (!keep) return null;
+    return row.clone();
+}
+export function main(): void {
+    let slot = new Slot();
+    if (score(slot.current) !== 5 || score(null) !== 0) throw new Error("initial");
+    slot.current = null;
+    if (score(slot.current) !== 0) throw new Error("missing");
+    const row: NumberRow = { count: 17 };
+    if (score(choose(false, row)) !== 0 || score(choose(true, row)) !== 17) throw new Error("choice");
+}`);
+    assert.match(code, /internal static \w+ Absent => default;/);
+    assert.match(code, /return \w+\.Absent;/);
+    assert.doesNotMatch(code, /\bbyte \w+ = 0;/);
 });

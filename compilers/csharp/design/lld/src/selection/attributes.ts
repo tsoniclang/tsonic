@@ -8,6 +8,7 @@ import type { Struct } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { CSharpOptions } from "./options.js";
 
+/** [lld] Only unaddressed scalars and managed handles can use value properties on a type with no record construction. Respect every explicit native field, packed layout and attribute. */
 export function applyAttributes(
     program: Program,
     options: CSharpOptions,

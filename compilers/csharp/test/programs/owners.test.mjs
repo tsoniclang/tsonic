@@ -816,7 +816,7 @@ export function main(): void {
 `);
     assert.match(
         moduleSource(cwd),
-        /Work<CompilerServices\.Unwind\w*Chain\w*>\.Push\(ref pending, ref [^;]+\.child\.Value\);/,
+        /Work<CompilerServices\.UnwindOptionalChain>\.Push\(ref pending, ref [^;]+\._child\.Value\);/,
     );
 });
 

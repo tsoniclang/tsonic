@@ -3,6 +3,7 @@ import { design } from "../../design.js";
 import type { Struct } from "../tree/item.js";
 
 /** [lld] Use the file spelling for field types. Follow the selected placement. Inline union payloads have typed fields. A separate union stores a single link to the active typed arm. Its ref projection names the field of that arm. Materialize only the selected arm on a checked copy or read from a loan. Preserve independent backing on copy, transfer on move and no allocation at tag zero. */
+/** [lld] Store the fields of a separate record in a single strongly typed CLR box. Each ref projection goes to the same storage, and a cleared record has no box. Noncopyable payloads need only value access to their tag and reference, never to their inline fields. */
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     design();
 }

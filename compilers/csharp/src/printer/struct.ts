@@ -124,8 +124,16 @@ function packedFields(lines: mut<string[]>, item: Struct, placement: Placement, 
 // Only the active arm occupies an indirect payload. Project its field
 // by reference so loans and in-place changes keep the same place.
 function variant(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    lines.push("    internal uint Tag;");
-    lines.push("    internal Payload Data;");
+    let copyable = false;
+    for (const part of item.fields) {
+        copyable = copyable || part.copyMethod();
+    }
+    const access = " { readonly get; set; }";
+    lines.push("    internal uint Tag" + (copyable ? ";" : access));
+    lines.push("    internal Payload Data" + (!copyable && item.type.separate ? access : ";"));
+    if (symbols.absent.contains(item.type.keyword)) {
+        lines.push(`    internal static ${item.type.keyword} Absent => default;`);
+    }
     lines.push(item.type.separate ? "    internal abstract class Payload" : "    internal struct Payload");
     lines.push("    {");
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
@@ -187,7 +195,7 @@ function variantStorage(lines: mut<string[]>, item: Struct, symbols: Symbols): v
 }
 
 function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
-    lines.push("    private sealed class Storage");
+    lines.push("    private struct Storage");
     lines.push("    {");
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const type = symbols.spelling(typeName(item.fields[i]));
@@ -195,12 +203,12 @@ function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
         lines.push(`        ${prefix}internal ${type} ${item.names[i]};`);
     }
     lines.push("    }");
-    lines.push("    private Storage data;");
-    lines.push(`    public ${item.type.keyword}() { data = new Storage(); }`);
+    lines.push("    private global::System.Runtime.CompilerServices.StrongBox<Storage> data;");
+    lines.push(`    public ${item.type.keyword}() { data = new(); }`);
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const type = symbols.spelling(typeName(item.fields[i]));
         const after = fieldComment(lines, item, i);
-        lines.push(`    internal readonly ref ${type} ${item.names[i]} => ref data.${item.names[i]};${after}`);
+        lines.push(`    internal readonly ref ${type} ${item.names[i]} => ref data.Value.${item.names[i]};${after}`);
     }
 }
 

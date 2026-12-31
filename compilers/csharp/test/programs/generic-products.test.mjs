@@ -255,7 +255,7 @@ export function main(): void {
     const third = empty<boolean>();
     if (first.data.len() !== 0 || second.data.len() !== 0 || third.data.len() !== 0) throw new Error("rows");
 }`);
-    assert.equal(code.match(/internal Rows\(\)/g)?.length, 1);
+    assert.equal(code.match(/public Rows\(\)/g)?.length, 1);
     assert.equal(code.match(/internal static Rows<[^>]+> Empty\b/g)?.length, 1);
     assert.match(code, /return new Rows<T, TItems>\(\);/);
     assert.doesNotMatch(code, /static Rows<[^\n]+> Constructor/);

@@ -55,6 +55,8 @@ export class Symbols {
     defaults: string[];
     constants: Map<uint32, string>;
     /** [lld] Module declarations whose selected consumers require the actual location. */
+    /** [lld] Concrete union names for which a body constructs the absent case. */
+    absent: Set<string>;
     constantCells: Set<uint32>;
     constantOwners: Map<uint32, string>;
     supportImports: string;

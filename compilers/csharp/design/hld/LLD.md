@@ -783,3 +783,36 @@ including a collision outside that proved family. Such a factory has
 no enclosing type parameters. Refine its routine key independently.
 An admitted product constructor already uses the product's type and
 item parameters and does not enter free routine specialization.
+
+### Absent values and zero storage
+
+An absence literal has neither a payload nor an effect. A synthetic
+non-addressable local that exists only to supply this literal to an
+immediate optional argument or store does not need a home. Preserve
+named locals, mutable and captured homes, retained loans and all
+observable operations. For a union constructed with its absent case,
+name that case Absent on the value type. It returns the zero union.
+Only declare the case when used. Project a payload only on a branch
+where its tag establishes presence.
+
+Keep the fields of a separately stored record in one value layout.
+Give it a single standard CLR StrongBox, allocated when the record is
+constructed. Each ref projection names a field of the box's value.
+A zero record still has no box. Zeroed storage before a field's first
+write is not a constructed non-null reference. The ref projection,
+take and end protocols are unchanged.
+
+When no arm can be copied, the tag and the reference to a separate
+payload need only value access. They may be auto-properties with a
+readonly getter. Inline payloads remain addressable fields. For a
+record with no constructor or aggregate creation, an unaddressed
+scalar or managed handle can be an auto-property. Keep explicit field requests,
+interop layouts, packed fields, ABI attributes, addressed storage,
+reference cells, parameters of an open layout and owners intact.
+
+The unit for foreign scalar declarations contains only the standard
+generated header and the exact checked declarations. Those signatures
+use intrinsic scalar spellings. They need no product or support imports.
+The unit verifier must reject added directives and nullable warning
+suppression. Derive a release stem for a structural union from its
+alternatives, using the same bounded carrier rule as its storage.

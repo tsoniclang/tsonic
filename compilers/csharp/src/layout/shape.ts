@@ -198,7 +198,10 @@ export function prepareShapes(
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         if (!program.types.open(type)) {
-            const name = selected.facts.names.type(type);
+            const name =
+                program.types.kind(type).same(kindUnion) && selected.facts.names.home(type) === null
+                    ? carrierName(program, selected.facts.names, type)
+                    : selected.facts.names.type(type);
             table.endNames.set(i, distinct(identifierKey(className(title(name, true))), stemsForEnds));
         }
     }
@@ -737,6 +740,7 @@ function productName(name: string, taken: mut<Set<string>>): string {
         name === "RawStorage" ||
         name === "RawAddress" ||
         name === "NativeSymbols" ||
+        name === "Absent" ||
         name === "Payload" ||
         name === "Storage" ||
         name === "Fields"

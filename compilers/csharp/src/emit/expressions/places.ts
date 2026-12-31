@@ -24,7 +24,7 @@ import { BindingRef } from "@core/bodies/structure";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf, partLoan } from "../values/place.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { tagged } from "../../layout/union.js";
+import { tagged, absence } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
 import {
     Conditional as NativeConditional,
@@ -300,6 +300,32 @@ function selectedSave(source: Source, frame: Frame, use: Use, value: uint32): Bi
     return saved;
 }
 
+function absentInput(source: Source, use: Use, saved: BindingRef): boolean {
+    const destination = source.body.binding(saved);
+    const expression = source.body.expression(use.expression);
+    return (
+        absence(source.program, expression.type) &&
+        is<Literal>(expression.kind) &&
+        destination.name === null &&
+        destination.declaration === null &&
+        !destination.mutable &&
+        !destination.storage.captured &&
+        !destination.storage.conditional &&
+        !destination.storage.addressRequired &&
+        !destination.storage.requiresBacking &&
+        !destination.storage.escapes &&
+        !destination.storage.sharedCell &&
+        !destination.storage.suspended &&
+        !retainedLoan(destination.storage) &&
+        rowCount(destination.storage.support) === 0 &&
+        rowCount(use.support) === 0 &&
+        use.wholeBacking === null &&
+        use.activation === null &&
+        use.separated === null &&
+        (absence(source.program, destination.type) || (use.mode.read() && tagged(source.program, destination.type)))
+    );
+}
+
 export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
     const saved = selectedSave(source, frame, use, value);
     if (saved === null) {
@@ -321,6 +347,9 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         }
     }
     const destination = source.body.binding(saved);
+    if (absentInput(source, use, saved)) {
+        return value;
+    }
     const stackOnly = frame.routine.variables[index].type.stackOnly;
     const transientRange = stackOnly && is<Invoke>(actual) && actual.native;
     if (stackOnly) {

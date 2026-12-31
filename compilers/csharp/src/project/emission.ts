@@ -308,7 +308,7 @@ function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): voi
     }
     const imports = foreignCalls(tree.adapters);
     if (!imports.isEmpty()) {
-        project.files.push(new CSharpFile("generated/ForeignCalls.cs", symbols.supportImports + imports));
+        project.files.push(new CSharpFile("generated/ForeignCalls.cs", imports));
     }
 }
 
@@ -612,6 +612,9 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
     for (const file of symbols.modules.files) {
         const id = file.key;
         const space = symbols.modules.spaces[id];
+        for (const name of scopes[""]) {
+            symbols.imports[id].visible.insert(identifierKey(name));
+        }
         let parent = "";
         for (const word of space.split(".")) {
             parent = parent.isEmpty() ? word : parent + "." + word;

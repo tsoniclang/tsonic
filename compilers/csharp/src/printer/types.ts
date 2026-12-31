@@ -62,6 +62,7 @@ export class Symbols {
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
+    absent: Set<string>;
     constantCells: Set<uint32>;
     constantOwners: Map<uint32, string>;
     supportImports: string;
@@ -175,6 +176,7 @@ export class Symbols {
         this.defaults = ["value = default!"];
         this.constants = new Map<uint32, string>();
         this.constantOwners = new Map<uint32, string>();
+        this.absent = new Set<string>();
         this.constantCells = new Set<uint32>();
         this.supportImports = "";
         this.defineConstants(tree, scopes);
@@ -410,6 +412,9 @@ export class Symbols {
             }
             const current = this.containers.get(row.method) ?? "";
             for (const expression of row.expressions) {
+                if (is<Aggregate>(expression) && expression.armIndex !== null && expression.armIndex === 0) {
+                    this.absent.insert(expression.type.keyword);
+                }
                 if (is<Reference>(expression) && expression.constant) {
                     if (expression.lend || (expression.arm !== null && !expression.scalarArm)) {
                         this.constantCells.insert(expression.slot);
