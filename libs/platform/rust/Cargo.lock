@@ -19,6 +19,3 @@ dependencies = [
 [[package]]
 name = "tsonic_runtime"
 version = "0.3.0"
-dependencies = [
- "libc",
-]

@@ -103,7 +103,7 @@ function verify(context, folder, paths, locked = false, allowed = crates) {
 }
 
 test("locked Rust runtime dependencies", context => {
-    verify(context, "runtime", { tsonic_runtime: "runtime" }, true);
+    verify(context, "runtime", { tsonic_runtime: "runtime" }, true, new Map());
 });
 
 test("emitted Rust application dependencies", context => {
