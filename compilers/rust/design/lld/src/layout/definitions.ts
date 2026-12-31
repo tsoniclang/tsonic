@@ -1,6 +1,7 @@
-import type { Releasing } from "@program/targets/releasing";
-import type { origins } from "@platform/core";
+import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Use separate domains for layout and routine keys. Combine corresponding actuals using shared release classes in slot order. Keep queued recursive payloads separate when the queue stores the concrete payload type.
+ * Use the physical end plan prepared before selection. Classify arguments by the release path keys supplied by shared. Test representation and storage independently.
  * Build the target physical release plan once before refinement. Separate a layout when its closed end is active. The same plan drives all later calls and cleanup. Unnamed, saved direct reads use the uniform parameter convention.
  * Keep synchronous static requirements on selected variable receivers. Separate unrepresentable calls before propagating splits. Collect bounds from the final groups only.
  * Use the selected union family for a tagged layout only when its arm types have one complete type argument list. Separate unrepresentable lifetime, owner, release and cleanup forms. Resolve the anchor by the selected arm correspondence.
@@ -15,22 +16,19 @@ import type { IdList } from "@base/identity/list";
 import type { InstanceId } from "@core/storage/key";
 import type { borrow, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { TypeId, TypeRow, Variable } from "@types/rows/type-rows";
 import type { FieldNames } from "./class.js";
-import type { Boxes } from "./box.js";
 
 import type { Bounds } from "./bounds.js";
 
 export class Families {
-    readonly releasing: origins<Releasing, selection>;
+    readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
     readonly groups: Representatives;
-    readonly boxes: Boxes;
     /** [lld] Compute the representation once. Keep the exposed prefix concrete. Request propagation of target splits from shared. */
-    constructor(program: Program, selection: Selection, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
+    constructor(program: Program, ends: EndPlan, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
         design();
     }
     /** [lld] Select an open nominal arm carrying all the enum’s variables in binder order, or its corresponding closed arm. */

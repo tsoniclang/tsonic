@@ -1,5 +1,5 @@
 import type { Families } from "./definitions.js";
-import { Cleanup, type Requirement } from "@core/storage/layout";
+import { type Requirement } from "@core/storage/layout";
 import type { Selection, UnionSupply } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
@@ -8,7 +8,7 @@ import type { Facts } from "@program/targets/selection/facts";
 import { Host, type Signature, type Storage } from "@program/targets/control/bodies";
 import type { Boxes } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
-import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
+import { type FieldName, FieldNames, type StructNames } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Graph } from "@base/order/graph";
 import { Id } from "@base/identity/id";
@@ -18,18 +18,7 @@ import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, t
 import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
-import {
-    kindAsyncSequence,
-    kindCallable,
-    kindInterface,
-    kindNominal,
-    kindArray,
-    kindList,
-    kindSlice,
-    kindSequence,
-    kindTask,
-    kindUnion,
-} from "@types/domains/domains";
+import { kindCallable, kindSlice, kindUnion } from "@types/domains/domains";
 import {
     type PassingMode,
     type TypeId,
@@ -303,28 +292,16 @@ export class Layout {
     lazyConstants: Uint32Vector;
 
     ends(type: TypeId): boolean {
-        return this.releasing.has(type) && this.selection.facts.index.release(type);
-    }
-
-    private caller(type: TypeId): boolean {
-        if (this.selection.facts.driver.executor === null || !this.selection.facts.needsExecutorRelease(type)) {
-            return false;
-        }
-        // Task and producer factories already installed their executor.
-        const kind = this.program.types.kind(type);
-        return !kind.same(kindTask) && !kind.same(kindSequence) && !kind.same(kindAsyncSequence);
+        return this.families.ends.ends(type);
     }
 
     releaseExecutor(type: TypeId): string | null {
         const id = this.selection.facts.driver.executor;
-        return id !== null && this.caller(type) ? this.structs.path(id) : null;
+        return id !== null && this.families.ends.caller(type) ? this.structs.path(id) : null;
     }
 
-    private walks: PairIndex;
-
     stepGroup(type: TypeId): uint32 | null {
-        const group = this.releasing.group(type);
-        return group === null ? null : this.walks.lookup(group, this.caller(type) ? 1 : 0);
+        return this.families.ends.stepGroup(type);
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {
@@ -382,182 +359,20 @@ export class Layout {
         return supply.whole || supply.moved || supply.copied;
     }
 
-    private orderedEnds: Uint32Vector;
-
     nativeEnd(type: TypeId): boolean {
-        return this.ends(type) && this.orderedEnds.at(type.position) === 0;
-    }
-
-    // An erased environment or interface may require a Step implementation
-    // for its payload, even when the concrete owner could descend on its own.
-    private erasedOwner(type: TypeId): boolean {
-        const program: borrow<Program> = this.program;
-        const parents = this.selection.facts.contents.owned();
-        for (let at = parents.first(type.position); at !== 0; at = parents.next(at)) {
-            const owner = new Id<TypeRow>(parents.target(at));
-            const kind = program.types.kind(owner);
-            if (kind.same(kindCallable) || kind.same(kindInterface)) {
-                return true;
-            }
-        }
-        return false;
+        return this.families.ends.nativeEnd(type);
     }
 
     descendingField(type: TypeId): uint32 | null {
-        const program: borrow<Program> = this.program;
-        const fields = program.fieldsOf(type);
-        const group = this.stepGroup(type);
-        if (fields === null || group === null || this.erasedOwner(type)) {
-            return null;
-        }
-        let selected: uint32 | null = null;
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.field(program.at(fields, i));
-            if (!field.content.owned()) {
-                return null;
-            }
-            if (this.bitwise(field.type) && !this.ends(field.type)) {
-                continue;
-            }
-            const child = this.stepGroup(field.type);
-            if (child === null || child !== group || selected !== null) {
-                return null;
-            }
-            if (this.erasedOwner(field.type)) {
-                return null;
-            }
-            if (program.types.kind(field.type).same(kindList)) {
-                if (!program.types.argument(field.type, 0).same(type)) {
-                    return null;
-                }
-            } else {
-                const payload = optionalPayload(program, field.type);
-                if (payload === null || !payload.same(type) || !this.boxes.has(type)) {
-                    return null;
-                }
-            }
-            selected = i;
-        }
-        return selected;
+        return this.families.ends.descendingField(type);
     }
 
     nativeDescent(type: TypeId): boolean {
-        if (
-            !this.ends(type) ||
-            this.releasing.group(type) === null ||
-            this.releasing.throws(type) ||
-            this.releaseExecutor(type) !== null ||
-            this.selection.facts.contents.finish(type) ||
-            this.carriesLoan(type)
-        ) {
-            return false;
-        }
-        const cleanup = this.program.cleanup(type);
-        if (is<Cleanup>(cleanup) && cleanup.hook !== null) {
-            return false;
-        }
-        const position = this.descendingField(type);
-        if (position === null) {
-            return false;
-        }
-        const part = this.selection.fieldExtraction(type, position);
-        return !part.unknown && !part.taken && !part.ended;
+        return this.families.ends.nativeDescent(type);
     }
 
-    // A variant contains just one payload. A plain struct preserves the
-    // reverse source order only if at most one field has an end to run.
-    private fieldDrop(program: Program, type: TypeId): boolean {
-        if (this.releasing.group(type) !== null) {
-            const kind = program.types.kind(type);
-            if (kind.same(kindList)) {
-                return this.nativeDescent(program.types.argument(type, 0));
-            }
-            const member = optionalPayload(program, type);
-            return this.nativeDescent(member ?? type);
-        }
-        if (this.drops(program, type)) {
-            return true;
-        }
-        if (
-            this.releaseExecutor(type) !== null ||
-            this.releasing.throws(type) ||
-            this.selection.facts.contents.finish(type) ||
-            this.carriesLoan(type)
-        ) {
-            return false;
-        }
-        const kind = program.types.kind(type);
-        if (kind.same(kindUnion)) {
-            return true;
-        }
-        if (kind.same(kindArray)) {
-            const length = program.types.size(program.types.extent(type));
-            if (length !== null && length <= 1) {
-                return true;
-            }
-        }
-        if (kind.same(kindList) || kind.same(kindArray)) {
-            return this.nativeDescent(program.types.argument(type, 0));
-        }
-        if (!kind.same(kindNominal) || nativeOwner(program, type)) {
-            return false;
-        }
-        const plan = program.cleanup(type);
-        if (is<Cleanup>(plan) && plan.hook !== null) {
-            return false;
-        }
-        const fields = program.fieldsOf(type);
-        if (fields === null) {
-            return false;
-        }
-        let found = false;
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.field(program.at(fields, i));
-            if (field.content.owned() && this.releasing.has(field.type)) {
-                if (found) {
-                    return false;
-                }
-                found = true;
-            }
-        }
-        return found;
-    }
-
-    // Drop borrows the receiver. No part can require a move from it, and
-    // no reference may depend on extending a checked loan until unwinding.
     drops(program: Program, type: TypeId): boolean {
-        if (this.releaseExecutor(type) !== null) {
-            return false;
-        }
-        if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) {
-            return false;
-        }
-        if (program.implicit(type) || this.carriesLoan(type) || this.selection.facts.contents.finish(type)) {
-            return false;
-        }
-        const cleanup = program.cleanup(type);
-        if (!is<Cleanup>(cleanup) || cleanup.hook === null) {
-            return false;
-        }
-        const fields = program.fieldsOf(type);
-        if (fields === null) {
-            return false;
-        }
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const field = program.field(program.at(fields, i));
-            if (!field.content.owned() || this.releasing.has(field.type)) {
-                return false;
-            }
-            if (!program.implicit(field.type) || !this.bitwise(field.type)) {
-                const part = this.selection.fieldExtraction(type, i);
-                // Replacement without a release is an assignment. Even a
-                // refilled take, however, moves out of the Rust receiver.
-                if (part.taken || part.unknown) {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return this.families.ends.drops(program, type);
     }
 
     plainArrow(program: Program, type: TypeId): boolean {
@@ -626,7 +441,7 @@ export class Layout {
         }
         this.slices = move(slices);
         this.families = context.families;
-        this.boxes = context.families.boxes;
+        this.boxes = context.families.ends.boxes;
         this.test = context.test;
         this.styleNames = context.styleNames;
         this.lazyConstants = zeros(program.constants());
@@ -681,38 +496,14 @@ export class Layout {
         }
         storage.spread(local);
         this.local = move(local);
-        this.releasing = context.families.releasing;
+        this.releasing = context.families.ends.releasing;
         this.environments = new Environments(program, selection, loans, storage);
         this.program = program;
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
-        this.walks = new PairIndex();
-        this.orderedEnds = zeros(program.types.count());
         this.inputForms = new PairIndex();
         this.storedAddresses(program, storage);
         this.planInputs(program);
-        this.planEnds(program);
-    }
-
-    private planEnds(this: mut<Layout>, program: Program): void {
-        // A shared cycle can contain distinct native Step signatures.
-        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            const type = new Id<TypeRow>(i);
-            const group = this.releasing.group(type);
-            if (group !== null) {
-                const context: uint32 = this.caller(type) ? 1 : 0;
-                this.walks.insert(group, context, i);
-            }
-        }
-        // A direct descent compares both ends of a recursive edge. All
-        // group identities must be installed before those comparisons.
-        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-            const type = new Id<TypeRow>(i);
-            if (this.releasing.has(type) && (!this.ends(type) || !this.fieldDrop(program, type))) {
-                this.orderedEnds.replace(i, 1);
-            }
-        }
-        this.selection.facts.contents.owned().spread(this.orderedEnds);
     }
 
     // A read part is a source loan even when its representation is a

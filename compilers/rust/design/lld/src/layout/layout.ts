@@ -1,5 +1,6 @@
 import type { Families } from "./definitions.js";
 /** [lld]
+ * Use the precomputed end plan for native and explicit cleanup, including local calls and implementations. Resolve executor spelling only here after names have been assigned.
  * Borrow the release plan used to select the layout representatives. Never infer a release from reachability alone.
  * Only a retained read binder changes its input mode. A fixed argument follows the selected concrete representation.
  * One input plan chooses an owned small value, a shared generic reference or the natural mode. The same row controls the frame and direct handoff.

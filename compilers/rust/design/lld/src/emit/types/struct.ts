@@ -1,4 +1,5 @@
 /** [lld]
+ * Store only the required release bounds on a generic end implementation. Keep the declaration and its unrelated methods free of them.
  * Place the static trait declarations with the other selected Rust types.
  * Skip a tagged layout whose definition is supplied by its representative.
  * Derive getter suffixes from the selected field name, omitting the raw identifier prefix inside a longer word.

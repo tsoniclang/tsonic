@@ -403,6 +403,22 @@ function retag(tree: mut<Tree>, first: Remap, next: Remap): Remap | null {
     return new Remap(first.value, tree.mappings.run(maps), first.reference, first.partial);
 }
 
+function sharedPayload(frame: mut<Frame>, page: Source, source: ArmSource): ExpressionId {
+    const lent = page.layout.pointer(source.type, readPassing) && !frame.tree.isReference(source.value);
+    let payload = source.value;
+    if (lent && is<Cloned>(frame.tree.expressionAt(payload))) {
+        const owner = frame.fresh();
+        frame.statement(new Hold(owner, payload));
+        payload = frame.tree.read(owner);
+    }
+    const item = frame.tree.expressionAt(payload);
+    const changing = (is<Variable>(item) && frame.lentChange(page, item.name)) || (is<Address>(item) && item.mutable);
+    if (changing) {
+        payload = frame.tree.dereference(payload);
+    }
+    return lent || changing ? frame.expression(new Address(payload, false, true)) : payload;
+}
+
 // The input can be a selected owner even when the cast result is read.
 // Build the source pattern from its storage and the target from this use.
 export function convertUnion(
@@ -437,20 +453,7 @@ export function convertUnion(
                     : place;
             return pack(frame.tree, forms, target, source.type, value);
         }
-        const lent = page.layout.pointer(source.type, readPassing) && !frame.tree.isReference(source.value);
-        let payload = source.value;
-        if (lent && is<Cloned>(frame.tree.expressionAt(payload))) {
-            const owner = frame.fresh();
-            frame.statement(new Hold(owner, payload));
-            payload = frame.tree.read(owner);
-        }
-        const item = frame.tree.expressionAt(payload);
-        const changing =
-            (is<Variable>(item) && frame.lentChange(page, item.name)) || (is<Address>(item) && item.mutable);
-        if (changing) {
-            payload = frame.tree.dereference(payload);
-        }
-        const value = lent || changing ? frame.expression(new Address(payload, false, true)) : payload;
+        const value = sharedPayload(frame, page, source);
         if (optionalPayload(page.program, target) !== null) {
             return frame.expression(new Optional(value));
         }

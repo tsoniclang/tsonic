@@ -1,4 +1,4 @@
-import { structParameters, fieldStorage } from "./generic.js";
+import { structParameters, fieldStorage, releaseParameters } from "./generic.js";
 import type { OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -200,6 +200,9 @@ function structure(
     if (forms.families.applied(type)) {
         const parameters = structParameters(tree, program.types.argumentCount(type));
         row.parameters = parameters;
+        if (method !== null) {
+            row.releaseParameters = releaseParameters(tree, typesOf, type, type);
+        }
         const marker = forms.families.marker(program, forms.fields, type);
         if (marker !== null && parameters !== null) {
             let absent = new IdList<Type>();

@@ -302,13 +302,19 @@ function indexWord(name: string): boolean {
 
 function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
     const release = row.release;
-    const name = concat(row.name, lifetimeArguments(row.form.lifetimes, "'_"));
+    const name = concat(
+        row.name,
+        typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, "'_"), false),
+    );
+    const binders = typeParameters(tree, row.releaseParameters, "", true);
     if (release === null) {
         return;
     }
     if (is<NativeDrop>(release)) {
         out.line();
-        out.text("impl Drop for ");
+        out.text("impl");
+        out.text(binders);
+        out.text(" Drop for ");
         out.text(name);
         out.text(" { fn drop(&mut self) {");
         out.depth += 1;
@@ -347,7 +353,9 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.line();
         out.text("} }");
         out.line();
-        out.text("impl ");
+        out.text("impl");
+        out.text(binders);
+        out.text(" ");
         out.path("tsonic_runtime::Release");
         out.text(" for ");
         out.text(name);
@@ -361,7 +369,9 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         structureStep(out, tree, row.name, row.form.lifetimes, release);
     } else {
         const small = release.actions.count <= smallRelease;
-        releaseHeader(out, name, new ReleaseForm(release.fails, release.executor, release.changes, small));
+        let form = new ReleaseForm(release.fails, release.executor, release.changes, small);
+        form.binders = binders;
+        releaseHeader(out, name, form);
         out.depth += 1;
         out.line();
         cleanupBody(out, tree, release);
@@ -371,13 +381,15 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.endExecutor();
     }
     if (release.certain) {
-        certainRelease(out, name, release.executor);
+        certainRelease(out, name, release.executor, binders);
     }
 }
 
 // The selected end of this value cannot fail, so its one caller that knows this needs no result.
-function certainRelease(out: mut<Writer>, name: string, executor: string | null): void {
-    releaseHeader(out, name, new ReleaseForm(false, executor, false, true));
+function certainRelease(out: mut<Writer>, name: string, executor: string | null, binders: string): void {
+    let form = new ReleaseForm(false, executor, false, true);
+    form.binders = binders;
+    releaseHeader(out, name, form);
     endCall(out, true, executor !== null);
     out.text("self");
     endTail(out, executor !== null);

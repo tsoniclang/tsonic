@@ -171,6 +171,7 @@ export class Packing implements ImplicitlyCopyable {
 }
 
 export class Struct implements ImplicitlyCopyable {
+    releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     marker: string | null;
     phantoms: Run<Type> | null;
@@ -188,6 +189,7 @@ export class Struct implements ImplicitlyCopyable {
         release: Cleanup | NativeDrop | Descent | null,
         attributes: Run<Mark> | null,
     ) {
+        this.releaseParameters = null;
         this.parameters = null;
         this.marker = null;
         this.phantoms = null;
@@ -330,6 +332,7 @@ export class LoanEnum implements ImplicitlyCopyable {
 }
 
 export class Enumeration implements ImplicitlyCopyable {
+    releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     group: uint32 | null;
     lifetime: boolean;
@@ -343,6 +346,7 @@ export class Enumeration implements ImplicitlyCopyable {
 
     executor: string | null;
     constructor(name: string, arms: Run<Variant>, copies: CopyForm, releases: boolean, fails: boolean) {
+        this.releaseParameters = null;
         this.parameters = null;
         this.group = null;
         this.lifetime = false;

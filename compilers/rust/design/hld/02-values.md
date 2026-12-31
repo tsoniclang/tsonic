@@ -13,6 +13,8 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `layout/class` | class identity, native owners and field names | functions of the struct |
 | `layout/union` | native spelling of each part for the manifest, value and loan | deriving the optional payload |
 | `layout/box` | physical indirection on selected inline edges | ownership groups |
+| `layout/ends` | physical releases, recursive queues, native drop | comparing shared release paths |
+| `layout/bounds` | selected static witnesses and forwarded requirements | selecting source methods |
 | `selection/arguments`, `emit/types/typing` | selected Send and Sync bounds on native types | choosing library ownership |
 | `layout/layout` | the answers of all files of the folder | |
 | `emit/types/struct`, `printer/struct` | fields in order, derives, private identity byte, getters and release | layouts |

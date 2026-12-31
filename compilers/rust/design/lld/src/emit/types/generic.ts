@@ -3,6 +3,7 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * Collect a static end bound for a retained argument only when emitting a physical release call. Select ordinary, fallible and executor forms separately. Preserve the Rust type argument order.
  * For each retained parameter attach the selected bounds with arguments substituted in this routine. Within a trait definition substitute by the open contract argument positions.
  * Reconstruct open enum arguments from a corresponding nominal arm that supplies the full binder sequence. Preserve the loan wrapper and optionality of each occurrence. Use the retained arm identity for inference.
  * Filter the routine parameters by variation after refinement. Use the original slot for its name and bounds. In a partially specialized impl retain the entire application with its fixed arguments. Use the same slots for inference and explicit call arguments.
@@ -89,5 +90,10 @@ export function contractType(tree: mut<Tree>, forms: Forms, contract: TypeId, op
 
 /** [lld] Retain the original address or optional wrapper around an applied generic type. */
 export function wrapped(tree: mut<Tree>, storage: Type, value: Type): Type {
+    design();
+}
+
+/** [lld] Bind the end traits on the implementation independently of the arguments on the declaration. */
+export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, anchor: TypeId): Run<Type> | null {
     design();
 }

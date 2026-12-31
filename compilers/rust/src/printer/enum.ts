@@ -112,8 +112,10 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
 }
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    const form = new ReleaseForm(row.fails, row.executor, false, row.arms.count <= smallRelease);
-    releaseHeader(out, row.lifetime ? concat(row.name, "<'_>") : row.name, form);
+    let form = new ReleaseForm(row.fails, row.executor, false, row.arms.count <= smallRelease);
+    form.binders = typeParameters(tree, row.releaseParameters, "", true);
+    const args = typeParameters(tree, row.parameters, row.lifetime ? "<'_" : "", false);
+    releaseHeader(out, concat(row.name, args), form);
     out.text(" match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

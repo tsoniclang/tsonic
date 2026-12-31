@@ -1,3 +1,4 @@
+import type { Layout } from "../../layout/layout.js";
 import { nullable } from "../../layout/union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Host } from "@program/targets/control/bodies";
@@ -26,6 +27,42 @@ import { Forms, valueType } from "./typing.js";
 function parameter(index: uint32): Type {
     const letter = sliceUnits("TUVWXYZABCDEFGHIJKLMNOPQRS", index, index + 1);
     return new Type(letter === null ? concat("T", decimal(index)) : letter, null, null, null);
+}
+
+// Only an actual call to the explicit end trait requires a bound. Native
+// destruction is available at every Rust type and imposes no requirement.
+function endBound(layout: Layout, type: TypeId): string | null {
+    const operation = layout.families.ends.operation(type);
+    if (operation === 0) {
+        return null;
+    }
+    const name = layout.releasing.throws(type) ? "tsonic_runtime::TryRelease" : "tsonic_runtime::Release";
+    const executor = layout.releaseExecutor(type);
+    return executor === null ? name : concat(name, concat("With<", concat(executor, ">")));
+}
+
+export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId, anchor: TypeId): Run<Type> | null {
+    const count = forms.program.types.argumentCount(anchor);
+    let slots = new IdList<Type>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        let slot = parameter(i);
+        if (!forms.layout.nativeEnd(owner) && forms.layout.families.stored(forms.program, anchor, i)) {
+            slot.requirement = endBound(forms.layout, forms.program.types.argument(anchor, i));
+        }
+        slots.append(tree.types.add(slot));
+    }
+    return count === 0 ? null : tree.types.run(slots);
+}
+
+function endOfParameter(page: Source, id: InstanceId, position: uint32): string | null {
+    const app = page.program.instance(id).application;
+    const owner = app.owner;
+    const width: uint32 = owner === null ? 0 : page.program.types.argumentCount(owner);
+    const type =
+        owner !== null && position < width
+            ? page.program.types.argument(owner, position)
+            : page.program.at(app.actuals, position - width);
+    return endBound(page.layout, type);
 }
 
 function bounds(tree: mut<Tree>, page: Source, position: uint32): Run<Type> | null {
@@ -91,6 +128,16 @@ function parameters(
                 slot.requirement = "Copy";
             } else if (requirements.lookup(offset + i, 2) !== null) {
                 slot.requirement = "Clone";
+            }
+        }
+        if (page !== null) {
+            const key = page.body.id;
+            if (is<Id<InstanceKey>>(key)) {
+                const release = endOfParameter(page, key, offset + i);
+                if (release !== null) {
+                    const prior = slot.requirement;
+                    slot.requirement = prior === null ? release : concat(prior, concat(" + ", release));
+                }
             }
         }
         rows.append(tree.types.add(slot));

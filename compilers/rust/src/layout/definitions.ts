@@ -1,8 +1,6 @@
 import { Bounds, slotOf, staticCall } from "./bounds.js";
-import { Releasing } from "@program/targets/releasing";
-import { kindTask, steps } from "@types/domains/domains";
-import type { TypeContents } from "@program/types/type-contents";
-import { type FieldNames, fieldName, nativeOwner } from "./class.js";
+import type { EndPlan } from "./ends.js";
+import { type FieldNames, fieldName } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
 import { tagged } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
@@ -11,7 +9,7 @@ import type { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, type origins, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody } from "@program/targets/control/bodies";
@@ -19,7 +17,7 @@ import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { kindCallable, kindInterface, kindList, kindNominal, kindSlice, kindUnion } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { Boxes, needsClone, placesOf } from "./box.js";
+import type { Boxes } from "./box.js";
 import { pointer, viewAddress } from "./loan.js";
 
 // Count applications, including the first, without scanning unselected bodies.
@@ -110,33 +108,6 @@ function anchorOf(program: Program, open: TypeId): TypeId | null {
         anchor = arm;
     }
     return anchor;
-}
-
-function physicalEnds(program: Program, selection: Selection, boxes: Boxes): origins<Releasing, selection> {
-    let native = zeros(program.types.count());
-    const contents: borrow<TypeContents> = selection.facts.contents;
-    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
-        const type = new Id<TypeRow>(i);
-        const kind = program.types.kind(type);
-        // A copied platform handle has native destruction. It does not
-        // acquire the release trait of an owned resource by being external.
-        const resource = nativeOwner(program, type);
-        const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
-        // A type parameter can put a copied handle and enclosing records
-        // in a group without any corresponding recursive Rust storage.
-        const indirect = kind.same(kindList) || kind.same(kindCallable) || boxes.has(type);
-        if (
-            resource ||
-            (indirect && contents.group(type) !== null && !selection.facts.environmentFree(type)) ||
-            kind.same(kindTask) ||
-            steps(kind) ||
-            kind.same(kindInterface) ||
-            callable
-        ) {
-            native.replace(i, 1);
-        }
-    }
-    return new Releasing(program, selection.facts, native);
 }
 
 function supportedChoice(program: Program, source: Definitions, type: TypeId, boxes: Boxes): boolean {
@@ -364,21 +335,16 @@ function fieldTaken(program: Program, fields: FieldNames, type: TypeId, name: st
 }
 
 export class Families {
-    readonly releasing: origins<Releasing, selection>;
+    readonly ends: borrow<EndPlan, ends>;
     readonly bounds: Bounds;
     readonly source: borrow<Definitions, source>;
     readonly groups: Representatives;
-    readonly boxes: Boxes;
-    private readonly clones: Uint32Vector;
     private readonly routines: Uint32Vector;
     private readonly positions: PairIndex;
     private readonly layouts: Uint32Vector;
 
-    constructor(program: Program, selection: Selection, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
-        const places = placesOf(program, selection.facts.contents);
-        const boxes = new Boxes(places);
-        const releasing = physicalEnds(program, selection, boxes);
-        const clones = needsClone(program, selection, places, boxes);
+    constructor(program: Program, ends: EndPlan, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
+        const selection: borrow<Selection> = ends.selection;
         const initial = layoutCounts(source.groups, program.types.count(), types);
         let layouts = zeros(program.types.count());
         for (let i: uint32 = 0; i < types.count(); i += 1) {
@@ -389,12 +355,12 @@ export class Families {
             }
             if (
                 i < exposed ||
-                (releasing.has(type) && selection.facts.index.release(type)) ||
-                boxes.has(type) ||
+                ends.ends(type) ||
+                ends.boxes.has(type) ||
                 program.implicit(type) !== program.implicit(first) ||
-                clones.at(type.position) !== clones.at(first.position) ||
+                ends.bitwise(type) !== ends.bitwise(first) ||
                 !(tagged(program, type)
-                    ? supportedChoice(program, source, type, boxes)
+                    ? supportedChoice(program, source, type, ends.boxes)
                     : supported(program, selection, source, type))
             ) {
                 layouts.replace(type.position, type.position + 1);
@@ -407,9 +373,7 @@ export class Families {
         const positions = variation(program, groups);
         this.bounds = new Bounds(program, selection, source, groups, positions);
         this.positions = move(positions);
-        this.releasing = move(releasing);
-        this.clones = move(clones);
-        this.boxes = move(boxes);
+        this.ends = ends;
         this.groups = move(groups);
     }
 
@@ -460,7 +424,7 @@ export class Families {
     }
 
     bitwise(type: TypeId): boolean {
-        return this.clones.at(type.position) === 0;
+        return this.ends.bitwise(type);
     }
     varying(id: InstanceId, position: uint32): boolean {
         return this.positions.lookup(this.groups.routine(id).position, position) !== null;

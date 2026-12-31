@@ -91,7 +91,9 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         box.ts                  Types that contain themselves, and which arm of a union is in a block.
         carrier.ts              Typed block, cell and atomic representations.
         class.ts                The struct of a class or a record: fields, what is derived.
+        bounds.ts               Selected static trait witnesses and forwarded generic obligations.
         definitions.ts          Rust storage and signature requirements on shared generic groups.
+        ends.ts                 Physical destruction and native drop decisions before definition selection.
         deliveries.ts           The selected native callable representation.
         driver.ts               Selected hidden argument and its Rust type.
         environment.ts          Rust environment declarations, lifetimes and adapter names.
@@ -966,3 +968,19 @@ involved. Keep the original direct call when the receiver is fixed.
 Refine the group if the selected methods require different conventions,
 if a witness is missing or if the bound cannot express the exact
 operation. A selected dynamic call retains its dynamic interface.
+
+### Release paths of generic definitions
+
+Classify Rust storage before refining definitions. A value with no
+physical release or with ordinary Rust drop on every path contributes
+the native key. Preserve planned calls, including an observable release
+order, failure, an executor input and a recursive queue. Give the physical
+classification to the shared comparison of release paths. Use its keys
+at corresponding type parameter positions in layouts and routines. The
+identity of an application is insufficient to distinguish two paths.
+
+One plan owns native destruction, the selected recursive group, the
+representation of each release call and the distinction between a field
+drop and ordered cleanup. Emission uses that same plan. An unselected
+release supplies no implementation. A selected release does not by itself
+imply an explicit operation at each use.

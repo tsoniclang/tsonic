@@ -1,4 +1,5 @@
 /** [lld]
+ * Store release binders independently of the ordinary declaration. A release requirement belongs on the implementation that calls it.
  * A static trait stores the declaration parameters or the implementation arguments. Only a dynamic trait has an object release entry.
  * The owned and loan enums share their binder list. A missing list preserves a concrete enum.
  * Owns: Items of a module: use, struct, enum, trait, impl, function, constant, static.
@@ -147,6 +148,7 @@ export class Packing implements ImplicitlyCopyable {
 }
 
 export class Struct implements ImplicitlyCopyable {
+    releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     marker: string | null;
     phantoms: Run<Type> | null;
@@ -276,6 +278,7 @@ export class LoanEnum implements ImplicitlyCopyable {
 }
 
 export class Enumeration implements ImplicitlyCopyable {
+    releaseParameters: Run<Type> | null;
     parameters: Run<Type> | null;
     group: uint32 | null;
     lifetime: boolean;

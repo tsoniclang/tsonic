@@ -372,3 +372,43 @@ test("saving shared optional input reborrows a changing address", () => {
     assert.equal(diagnostic, null);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
+
+test("a generic caller transmits both applied static contracts in declaration order", () => {
+    const { project, diagnostic } = emit(`
+        class Entry<K,V> {
+            value: int32;
+            constructor(n:int32) { this.value=n; }
+        }
+        interface Rule<K,V> { apply(this:mut<this>, item:mut<Entry<K,V>>):void; }
+        interface Merge<K,V> { score(item:Entry<K,V>):int32; }
+        class First implements Rule<int32,boolean>, Merge<int32,boolean> {
+            apply(this:mut<First>, item:mut<Entry<int32,boolean>>):void {item.value+=1;}
+            score(item:Entry<int32,boolean>):int32 {return item.value;}
+        }
+        class Second implements Rule<boolean,int32>, Merge<boolean,int32> {
+            apply(this:mut<Second>, item:mut<Entry<boolean,int32>>):void {item.value+=2;}
+            score(item:Entry<boolean,int32>):int32 {return item.value+1;}
+        }
+        function useBoth<K,V,R extends Rule<K,V> & Merge<K,V>>(r:mut<R>, item:mut<Entry<K,V>>):int32 {
+            r.apply(item);
+            return r.score(item);
+        }
+        function via<V,K,R extends Rule<K,V> & Merge<K,V>>(r:mut<R>, item:mut<Entry<K,V>>):int32 {
+            return useBoth<K,V,R>(r,item);
+        }
+        export function run():int32 {
+            let x=new First();
+            let y=new Second();
+            let a=new Entry<int32,boolean>(20);
+            let b=new Entry<boolean,int32>(18);
+            return via<boolean,int32,First>(x,a)+via<int32,boolean,Second>(y,b);
+        }`);
+    assert.equal(diagnostic, null);
+    const texts = project.files.map(f => f.text).join("\n");
+    assert.equal(texts.match(/fn use_both\w*[<(]/g)?.length, 1);
+    assert.equal(texts.match(/fn via\w*[<(]/g)?.length, 1);
+    assert.match(texts, /trait Rule<T, U>/);
+    assert.match(texts, /trait Merge<T, U>/);
+    assert.match(texts, /where V: Rule<U, T> \+ Merge<U, T>/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});

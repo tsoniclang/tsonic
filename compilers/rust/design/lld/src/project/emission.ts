@@ -1,4 +1,5 @@
 /** [lld]
+ * Prepare the physical release classifier before the family choices. Supply it to the naming and emission phases through those choices.
  * Keep the complete public type, including anonymous lifetimes, in manifest metadata for variant consumers.
  * Reserve all source fields per record before selecting any escaped spelling.
  * Owns: One output using a single selection and its published program.

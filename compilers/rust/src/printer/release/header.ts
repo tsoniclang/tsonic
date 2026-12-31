@@ -29,6 +29,7 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
 export const smallRelease: uint32 = 8;
 
 export class ReleaseForm implements ImplicitlyCopyable {
+    binders: string;
     readonly fails: boolean;
     readonly executor: string | null;
     readonly changes: boolean;
@@ -37,6 +38,7 @@ export class ReleaseForm implements ImplicitlyCopyable {
         this.fails = fails;
         this.executor = executor;
         this.changes = changes;
+        this.binders = "";
         this.small = small;
     }
 }
@@ -45,7 +47,9 @@ export class ReleaseForm implements ImplicitlyCopyable {
 export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
     const executor = form.executor;
     out.line();
-    out.text("impl ");
+    out.text("impl");
+    out.text(form.binders);
+    out.text(" ");
     if (executor === null) {
         out.path(form.fails ? "tsonic_runtime::TryRelease" : "tsonic_runtime::Release");
     } else {
