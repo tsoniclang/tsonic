@@ -245,8 +245,8 @@ test("type vocabulary positions follow the standard domains, libraries and built
         assert.equal(group, index < numbers ? "NumericDomain" : index < families ? "Library" : "Builtin", name);
     }
     assert.deepEqual(
-        rows.slice(-4).map(row => row.name),
-        ["kindVariable", "kindApplication", "kindCondition", "kindBoundEntry"],
+        rows.slice(-6).map(row => row.name),
+        ["kindVariable", "kindApplication", "kindCondition", "kindBoundEntry", "kindRefined", "kindBaseProjection"],
     );
     const labels = vocabulary(types).filter(row => row.receiver === "kind" && !row.ctor);
     assert.deepEqual(
