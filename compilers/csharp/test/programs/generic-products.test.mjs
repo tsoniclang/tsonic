@@ -67,6 +67,29 @@ export function main(): void {
     assert.match(code, /c\.Positive\(\)/);
 });
 
+test("nested nominal fields and routine arguments retain the original parameter order", () => {
+    const code = run(`class Key<R> {
+    index: uint32;
+    constructor(at: uint32) { this.index = at; }
+}
+class Place<A, B> {
+    from: Key<B>;
+    to: Key<A>;
+    constructor(left: Key<B>, right: Key<A>) { this.from = left; this.to = right; }
+}
+function distance<K, V>(p: Place<K, V>): uint32 { return p.to.index - p.from.index; }
+export function main(): void {
+    const left = new Place<int32, boolean>(new Key<boolean>(10), new Key<int32>(15));
+    const right = new Place<boolean, int32>(new Key<int32>(14), new Key<boolean>(17));
+    if (distance(left) !== 5 || distance(right) !== 3) throw new Error("nested");
+}`);
+    assert.equal(code.match(/internal struct Place/g)?.length, 1);
+    assert.match(code, /Key<T2> _from;/);
+    assert.match(code, /Key<T1> _to;/);
+    assert.match(code, /Place\(in Key<T2> left, in Key<T1> right\)/);
+    assert.match(code, /Distance<T1, T2>\(in Place<T1, T2> p\)/);
+});
+
 test("a generic product and its constructor preserve independent field binders", () => {
     const code = run(`class Pair<A, B> {
     left: origins<A, a>;

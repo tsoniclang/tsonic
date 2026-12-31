@@ -4,7 +4,10 @@ import type { TypeId } from "@types/rows/type-rows";
 
 /** [lld] An inline product application and its CLR declaration. Positions are the nominal declaration's type parameters, never the actual type ids. */
 export class Product {
-    readonly primary: uint32;
+    /** [lld] Native layout refinement can split an enclosing family when a field has different selected declarations. */
+    primary: uint32;
+    /** [lld] Each nominal origin in an open field records the exact corresponding closed application. */
+    links: Map<uint32, TypeId>;
     readonly owner: uint32;
     stem: string;
     names: string[];
@@ -25,7 +28,27 @@ export class Product {
         design();
     }
     /** [lld] Spell the open self only for the same nominal declaration and an exact ordered correspondence of its type parameter slots. */
+    /** [lld] Match nominal constructors and their arguments recursively. Repeated occurrences must select the same closed type. */
+    connect(this: mut<Product>, program: Program, open: TypeId, closed: TypeId): boolean {
+        design();
+    }
+    /** [lld] Render each dependent nominal with the family's stem, with argument order taken from its own occurrence. */
+    applied(program: Program, open: TypeId | null, families: Map<uint32, Product>): string | null {
+        design();
+    }
     parameter(program: Program, open: TypeId | null): string | null {
+        design();
+    }
+}
+
+/** [lld] One compatible surface of selected constructors and instance methods. Key members by declaration origin within a nominal owner. Extra method demand adds a declaration. A different selected group for the same member splits the surface. */
+export class Members {
+    constructorGroup: uint32;
+    methods: Map<uint32, uint32>;
+    constructor() {
+        design();
+    }
+    join(this: mut<Members>, next: Members): boolean {
         design();
     }
 }

@@ -6,6 +6,7 @@ import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { Struct } from "../../tree/item.js";
 
+/** [lld] Bind each nested nominal field through the selected application of its declared origin. */
 export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>): Struct[] {
     design();
 }

@@ -644,3 +644,14 @@ and storage policy, including when its actual happens to equal an
 argument at another position. Project the same positions at direct
 calls and at forwarded open calls. Derive owner parameters separately
 from the nominal family.
+
+### Dependent nominal layouts under rule 62
+
+Match a nested application to its declared constructor and argument
+positions recursively. Keep the exact closed occurrence for the native
+layout choice. Before allocating names, let shared propagate native
+family splits through the selected fields. Admit the enclosing form only
+when every dependent open layout has a usable declaration. A member or
+routine can then spell a nested type using the selected family's name
+and its own binders. A closed argument in a nested application retains
+the selected CLR spelling even when another argument has the same type.

@@ -3,7 +3,8 @@ import type { Program } from "@program/rows/program";
 import { ClassType, Variable, type TypeId } from "@types/rows/type-rows";
 
 export class Product {
-    readonly primary: uint32;
+    primary: uint32;
+    links: Map<uint32, TypeId>;
     readonly owner: uint32;
     stem: string;
     names: string[];
@@ -12,6 +13,7 @@ export class Product {
 
     constructor(primary: uint32, owner: uint32) {
         this.primary = primary;
+        this.links = new Map<uint32, TypeId>();
         this.owner = owner;
         this.stem = "";
         this.names = [];
@@ -52,6 +54,52 @@ export class Product {
         return result;
     }
 
+    connect(this: mut<Product>, program: Program, open: TypeId, closed: TypeId): boolean {
+        if (!program.types.open(open)) {
+            return open.same(closed);
+        }
+        if (this.slot(program, open) !== null) {
+            return true;
+        }
+        const origin = program.types.at(open).shape;
+        const selected = program.types.at(closed).shape;
+        if (
+            !is<ClassType>(origin) ||
+            !is<ClassType>(selected) ||
+            !origin.declaration.same(selected.declaration) ||
+            program.types.argumentCount(open) !== program.types.argumentCount(closed)
+        ) {
+            return false;
+        }
+        const known = this.links.get(open.position);
+        if (known !== null) {
+            return known.same(closed);
+        }
+        this.links.set(open.position, closed);
+        for (let i: uint32 = 0; i < program.types.argumentCount(open); i += 1) {
+            if (!this.connect(program, program.types.argument(open, i), program.types.argument(closed, i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    applied(program: Program, open: TypeId | null, families: Map<uint32, Product>): string | null {
+        if (open === null || !this.links.containsKey(open.position)) {
+            return this.parameter(program, open);
+        }
+        const nested = families[this.links[open.position].position];
+        let parts: string[] = [];
+        for (let i: uint32 = 0; i < nested.names.len(); i += 1) {
+            const name = this.applied(program, program.types.argument(open, i), families);
+            if (name === null) {
+                return null;
+            }
+            parts.push(name.isEmpty() ? nested.actuals[i] : name);
+        }
+        return nested.stem + "<" + parts.join(", ") + ">";
+    }
+
     parameter(program: Program, open: TypeId | null): string | null {
         if (open === null || !program.types.open(open)) {
             return "";
@@ -80,5 +128,33 @@ export class Product {
         }
         const index = this.slot(program, open);
         return index === null ? null : this.names[index];
+    }
+}
+
+// Disjoint method demand is compatible. Only the same declared member
+// can have competing selected implementations on a nominal family.
+export class Members {
+    constructorGroup: uint32;
+    methods: Map<uint32, uint32>;
+
+    constructor() {
+        this.constructorGroup = 0;
+        this.methods = new Map<uint32, uint32>();
+    }
+
+    join(this: mut<Members>, next: Members): boolean {
+        if (this.constructorGroup !== next.constructorGroup) {
+            return false;
+        }
+        for (const entry of next.methods) {
+            const present = this.methods.get(entry.key);
+            if (present !== null && present !== entry.value) {
+                return false;
+            }
+        }
+        for (const entry of next.methods) {
+            this.methods.set(entry.key, entry.value);
+        }
+        return true;
     }
 }

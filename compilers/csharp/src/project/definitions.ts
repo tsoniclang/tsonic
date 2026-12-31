@@ -9,7 +9,6 @@ import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/control/select";
 import { kindList } from "@types/domains/domains";
-import type { Product } from "../layout/products.js";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { copiedInput, retainedLoan } from "../layout/loan.js";
 import { plainType, scalarName } from "../layout/shape.js";
@@ -47,41 +46,58 @@ class Parameters {
 
     // Each argument of an applied product is traced to a declaration
     // position. The closed application supplies the actual storage policy.
-    collect(this: mut<Parameters>, program: Program, open: TypeId | null, product: Product | null): boolean {
-        if (open === null || product === null || !program.types.open(open)) {
+    collect(this: mut<Parameters>, program: Program, table: ShapeTable, open: TypeId | null, closed: TypeId): boolean {
+        if (open === null || !program.types.open(open)) {
             return true;
         }
         const source = program.types.at(open).shape;
-        if (!is<ClassType>(source) || source.declaration.position !== product.owner) {
+        if (!is<ClassType>(source)) {
             return true;
         }
-        const count = program.types.argumentCount(open);
-        if (count !== product.names.len()) {
+        const product = table.products.get(closed.position);
+        if (
+            product === null ||
+            source.declaration.position !== product.owner ||
+            program.types.argumentCount(open) !== product.names.len()
+        ) {
             return false;
         }
         let parts: string[] = [];
-        let slots: uint32[] = [];
-        for (let i: uint32 = 0; i < count; i += 1) {
+        for (let i: uint32 = 0; i < product.names.len(); i += 1) {
             const arg = program.types.argument(open, i);
             const shape = program.types.at(arg).shape;
-            if (
-                !is<Variable>(shape) ||
-                shape.asked ||
-                shape.declaration.position !== this.owner ||
-                shape.position >= this.names.len()
-            ) {
+            if (is<Variable>(shape)) {
+                if (shape.asked || shape.declaration.position !== this.owner || shape.position >= this.names.len()) {
+                    return false;
+                }
+                this.actuals[shape.position] = product.actuals[i];
+                if (this.fixed.contains(shape.position)) {
+                    this.names[shape.position] = product.actuals[i];
+                }
+                parts.push(this.names[shape.position]);
+            } else {
+                if (!this.collect(program, table, arg, program.types.argument(closed, i))) {
+                    return false;
+                }
+                const name = this.parameter(program, arg);
+                if (name === null) {
+                    return false;
+                }
+                parts.push(name.isEmpty() ? product.actuals[i] : name);
+            }
+        }
+        let at = product.names.len();
+        for (const slot of product.policies) {
+            const arg = program.types.argument(open, slot);
+            const shape = program.types.at(arg).shape;
+            if (!program.types.open(arg)) {
+                parts.push(product.actuals[at]);
+            } else if (is<Variable>(shape)) {
+                this.policies.set(shape.position, product.actuals[at]);
+                parts.push(this.policy(shape.position));
+            } else {
                 return false;
             }
-            const position = shape.position;
-            parts.push(this.names[position]);
-            slots.push(position);
-            this.actuals[position] = product.actuals[i];
-        }
-        let at = count;
-        for (const slot of product.policies) {
-            const position = slots[slot];
-            this.policies.set(position, product.actuals[at]);
-            parts.push(this.policy(position));
             at += 1;
         }
         this.products.set(open.position, product.stem + "<" + parts.join(", ") + ">");
@@ -275,12 +291,12 @@ function parameters(
             plan.names.push(distinct(count === 1 ? "T" : `T${i + 1}`, taken));
         }
     }
-    if (!plan.collect(program, definitions.result(id), table.products.get(body.signature.result.type.position))) {
+    if (!plan.collect(program, table, definitions.result(id), body.signature.result.type)) {
         return null;
     }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const ref = new BindingRef(body.owner, i);
-        if (!plan.collect(program, definitions.binding(id, ref), table.products.get(body.binding(ref).type.position))) {
+        if (!plan.collect(program, table, definitions.binding(id, ref), body.binding(ref).type)) {
             return null;
         }
     }
@@ -488,7 +504,7 @@ function memberInputs(
         return true;
     }
     members[family].set(group, row.method);
-    row.result.parameter = product.parameter(program, table.definitions.result(id)) ?? "";
+    row.result.parameter = product.applied(program, table.definitions.result(id), table.products) ?? "";
     for (let i: uint32 = 0; i < row.variables.len(); i += 1) {
         const origin = row.variables[i].type.origin;
         const open =
@@ -498,7 +514,9 @@ function memberInputs(
                   ? null
                   : new Id<TypeRow>(origin);
         row.variables[i].type.parameter =
-            i === receiver ? product.stem + product.parameters() : (product.parameter(program, open) ?? "");
+            i === receiver
+                ? product.stem + product.parameters()
+                : (product.applied(program, open, table.products) ?? "");
     }
     for (let i: uint32 = 0; i < row.expressions.len(); i += 1) {
         const item: borrow<Expression> = row.expressions[i];
@@ -508,7 +526,7 @@ function memberInputs(
                 ? row.variables[item.receiver].type.parameter
                 : origin === null
                   ? ""
-                  : (product.parameter(program, new Id<TypeRow>(origin)) ?? "");
+                  : (product.applied(program, new Id<TypeRow>(origin), table.products) ?? "");
         if (!name.isEmpty()) {
             row.expressionTypes[i].parameter = name;
             setFactory(row.expressions[i], name);

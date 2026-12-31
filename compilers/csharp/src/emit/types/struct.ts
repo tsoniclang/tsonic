@@ -65,7 +65,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             }
             let value = fieldStorage(layout, id, i);
             if (family !== null) {
-                value.parameter = family.parameter(program, field.declared) ?? "";
+                value.parameter = family.applied(program, field.declared, layout.shapes.table.products) ?? "";
             }
             declaration.names.push(
                 distinct(

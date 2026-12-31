@@ -1,5 +1,5 @@
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { Product } from "./products.js";
+import { Members, Product } from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
@@ -773,11 +773,14 @@ function application(shapes: Shapes, id: TypeId, primary: uint32): Product | nul
                 return null;
             }
             product.policies.insert(position);
-        } else if (
-            product.parameter(shapes.program, open) === null ||
-            scalarName(shapes.program.types.kind(field.type)) === null
-        ) {
-            return null;
+        } else if (open !== null && shapes.program.types.open(open)) {
+            if (product.slot(shapes.program, open) !== null) {
+                if (scalarName(shapes.program.types.kind(field.type)) === null) {
+                    return null;
+                }
+            } else if (!product.connect(shapes.program, open, field.type)) {
+                return null;
+            }
         }
     }
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -824,34 +827,6 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
         families[key].actuals = move(actuals);
     }
     return families[key].stem + "<" + families[key].actuals.join(", ") + ">";
-}
-
-// Disjoint method demand is compatible. Only the same declared member
-// can have competing selected implementations on a nominal family.
-class Members {
-    constructorGroup: uint32;
-    methods: Map<uint32, uint32>;
-
-    constructor() {
-        this.constructorGroup = 0;
-        this.methods = new Map<uint32, uint32>();
-    }
-
-    join(this: mut<Members>, next: Members): boolean {
-        if (this.constructorGroup !== next.constructorGroup) {
-            return false;
-        }
-        for (const entry of next.methods) {
-            const present = this.methods.get(entry.key);
-            if (present !== null && present !== entry.value) {
-                return false;
-            }
-        }
-        for (const entry of next.methods) {
-            this.methods.set(entry.key, entry.value);
-        }
-        return true;
-    }
 }
 
 function memberGroups(
@@ -904,7 +879,11 @@ function memberGroups(
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const ref = new BindingRef(body.owner, j);
             const open = definitions.binding(id, ref);
-            if (product.parameter(shapes.program, open) === null) {
+            if (
+                open !== null &&
+                !product.links.containsKey(open.position) &&
+                product.parameter(shapes.program, open) === null
+            ) {
                 blocked.insert(owner.position);
                 break;
             }
@@ -981,5 +960,59 @@ function productsOf(shapes: Shapes, products: TypeId[]): Map<uint32, Product> {
         }
         result.set(type.position, move(next));
     }
+    refineProducts(shapes, result);
     return move(result);
+}
+
+function refineProducts(shapes: Shapes, families: mut<Map<uint32, Product>>): void {
+    let dependencies = false;
+    for (const family of families) {
+        dependencies = dependencies || family.value.links.len() !== 0;
+    }
+    if (!dependencies) {
+        return;
+    }
+    let keys = zeros(shapes.program.types.count());
+    for (let i: uint32 = 0; i < keys.count(); i += 1) {
+        keys.replace(i, families.containsKey(i) ? families[i].primary : i);
+    }
+    const groups = shapes.table.definitions.refine(keys, zeros(shapes.program.instances()));
+    let shared = new Set<uint32>();
+    let owners: uint32[] = [];
+    for (const family of families) {
+        const leader = groups.layout(new Id<TypeRow>(family.key)).position;
+        owners.push(family.key);
+        if (leader !== family.key) {
+            shared.insert(leader);
+        }
+    }
+    for (const owner of owners) {
+        const leader = groups.layout(new Id<TypeRow>(owner)).position;
+        if (!shared.contains(leader)) {
+            families.remove(owner);
+        } else {
+            families[owner].primary = leader;
+        }
+    }
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const owner of owners) {
+            if (!families.containsKey(owner)) {
+                continue;
+            }
+            let usable = true;
+            for (const link of families[owner].links) {
+                const nested = families.get(link.value.position);
+                if (nested === null || nested.policies.len() !== 0) {
+                    usable = false;
+                    break;
+                }
+            }
+            if (!usable) {
+                families.remove(owner);
+                changed = true;
+            }
+        }
+    }
 }
