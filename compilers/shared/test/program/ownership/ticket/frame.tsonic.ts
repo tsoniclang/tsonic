@@ -3,6 +3,7 @@ import { TicketTree, record } from "./tree.tsonic.js";
 // The exported task needs the package registration as well as the executor.
 // Its two callbacks end here. An independent host supplies the two handles.
 // Only this supporting body uses the verifier. Ticket's facts stay handwritten.
+import { zeros } from "../../../../src/base/identity/uint32-vector.js";
 import { Id } from "../../../../src/base/identity/id.js";
 import { IdList } from "../../../../src/base/identity/list.js";
 import { Body, BodyRows, Result } from "../../../../src/core/bodies/body.js";
@@ -93,7 +94,15 @@ function handles(types: Types, rows: mut<ProgramRows>, site: Origin, result: Typ
         types.ownedBinding(),
     );
     const id = new Id<ExternalKey>(rows.externals.count());
-    rows.externals.append(new External(source, new Overload(null, 0, null), app, signature, move(rules)));
+    rows.externals.append(
+        new External(
+            source,
+            new Overload(null, 0, null, zeros(signature.inputs.count + 1)),
+            app,
+            signature,
+            move(rules),
+        ),
+    );
     return id;
 }
 

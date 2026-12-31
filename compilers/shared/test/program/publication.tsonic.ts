@@ -1,5 +1,6 @@
 import { BodyStamps } from "../../src/core/bodies/structure.js";
 import { proofRows, proofOperation } from "../lowering/proof.tsonic.js";
+import { zeros } from "../../src/base/identity/uint32-vector.js";
 import { Id } from "../../src/base/identity/id.js";
 
 import { Begin, Quoted } from "../../src/core/operations/build.js";
@@ -32,7 +33,13 @@ export function externalAllowed(language: boolean): boolean {
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("ast", true, prior.rules.effects, null, move(inputs));
     rows.externals.append(
-        new External(source, new Overload(null, 0, null), prior.application, prior.signature, move(rules)),
+        new External(
+            source,
+            new Overload(null, 0, null, zeros(prior.signature.inputs.count + 1)),
+            prior.application,
+            prior.signature,
+            move(rules),
+        ),
     );
     let stamps = new BodyStamps();
     addRun(types, t, rows, ticketCode(stamps, t));

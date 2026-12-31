@@ -103,8 +103,12 @@ export function independentMember(assembly: Assembly, selection: Selection, owne
         const type = new Id<TypeRow>(i);
         const layout = program.classLayout(type);
         const fields = program.fieldsOf(type);
-        if (layout !== null && layout.name === owner && fields !== null && position < fields.count) {
-            return selection.independentField(program.at(fields, position));
+        if (fields !== null && position < fields.count) {
+            const id = program.at(fields, position);
+            const name = layout === null ? program.field(id).name : layout.name;
+            if (name === owner) {
+                return selection.independentField(id);
+            }
         }
     }
     throw new Error("Missing callable field");
