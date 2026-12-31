@@ -107,6 +107,7 @@ import {
     directSubjects,
     jointActivation,
     modeOf,
+    unchangedElements,
     unchangedSource,
     separated,
     wholeBacking,
@@ -1026,13 +1027,14 @@ export class Observations {
             unchangedSource(this.code, this.points, this.selected, this.number, kind.source);
         let scalar = false;
         for (let i: uint32 = 0; i < this.points.count(kind.request); i += 1) {
-            const op = this.code.body.row(this.points.operation(kind.request, i)).operation;
+            const request = this.points.operation(kind.request, i);
+            const op = this.code.body.row(request).operation;
             if (is<Advance>(op)) {
                 scalar = is<Scalar>(op.item);
                 stable =
                     scalar ||
                     (is<Element>(op.item) &&
-                        unchangedSource(this.code, this.points, this.selected, this.number, op.source));
+                        unchangedElements(this.code, this.homes.outline, this.selected, this.number, request));
             }
         }
         if (!this.code.body.slot(item).content.owned()) {

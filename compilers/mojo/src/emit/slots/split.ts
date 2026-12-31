@@ -33,8 +33,7 @@ import { FieldPath, type Location } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function splitRecords(reading: Reading, frame: mut<Frame>, statement: StatementRef): void {
-    const order: borrow<Order | null> = frame.order;
-    const joint = order === null ? null : order.whenWhole();
+    const joint = frame.link.names.records.order(frame.body).whenWhole();
     if (joint !== null && joint.position === statement.position) {
         joinParts(reading, frame);
     }
@@ -145,8 +144,8 @@ function keepPart(frame: mut<Frame>, id: BindingRef, field: uint32, home: Expres
 function looseObject(reading: Reading, frame: Frame): BindingRef | null {
     const form: borrow<Form> = reading.body.form;
     const loose: borrow<Loose | null> = frame.loose;
-    const order: borrow<Order | null> = frame.order;
-    if (!is<ConstructorBody>(form) || loose === null || order === null || frame.link.inDevice()) {
+    const order: borrow<Order> = frame.link.names.records.order(frame.body);
+    if (!is<ConstructorBody>(form) || loose === null || frame.link.inDevice()) {
         return null;
     }
     const position = form.receiver.position;
@@ -209,7 +208,6 @@ export function wholeParts(frame: mut<Frame>, type: TypeId, place: Location): Ex
         }
         values.append(movedOut(frame.link, field.type, part));
     }
-    frame.link.initializers.append(type);
     return newObject(frame.link, type, move(values));
 }
 

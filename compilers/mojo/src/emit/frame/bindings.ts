@@ -52,7 +52,7 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     return body.binding(id);
 }
 
-export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<Home> {
+export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
     let result = createList<Home>();
     const suspended = needsFrame(body);
     for (let position: uint32 = 0; position < rowCount(body.bindings); position += 1) {
@@ -67,7 +67,10 @@ export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<H
         const rights: borrow<Storage> = row.storage;
         const field: string | null =
             suspended && frameField(body, position) ? (row.name ?? valueName(row.names, 0)) : null;
-        if ((field !== null && placeOnly(link.program, body, position)) || unread(link, body, order, position)) {
+        if (
+            (field !== null && placeOnly(link.program, body, position)) ||
+            unread(link, body, link.names.records.order(body), position)
+        ) {
             appendRow(result, new Home(null, null, false, false, null));
             continue;
         }
@@ -83,7 +86,7 @@ export function homes(link: mut<Link>, body: SelectedBody, order: Order): List<H
         // An absent arm has nothing to end, and Mojo asks for the end of every value that it follows.
         const absentArm =
             release &&
-            (row.name !== null || order.saved.at(position) !== 0) &&
+            (row.name !== null || link.names.records.order(body).saved.at(position) !== 0) &&
             captureIndex(body.signature, position) === null &&
             union(link, row.type);
         // Mojo follows a variable that it ends by itself on every way. It cannot follow a field of a frame.
@@ -249,7 +252,8 @@ export function guardFlagged(
 }
 
 // The owners that a jump across loops leaves. Mojo does not connect the test behind such a loop with what the loop did.
-export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, storage: mut<List<Home>>): void {
+export function guardJumps(link: mut<Link>, body: SelectedBody, storage: mut<List<Home>>): void {
+    const order = link.names.records.order(body);
     if (order.jumps.count() === 0) {
         return;
     }
@@ -272,17 +276,12 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, st
     guard(link, body, marks, storage);
 }
 
-export function guardFinalizers(
-    link: mut<Link>,
-    body: SelectedBody,
-    cleanup: Cleanup,
-    order: Order,
-    storage: mut<List<Home>>,
-): void {
+export function guardFinalizers(link: mut<Link>, body: SelectedBody, cleanup: Cleanup, storage: mut<List<Home>>): void {
     if (body.canSuspend) {
         return;
     }
     let guarded = zeros(rowCount(storage));
+    const order = link.names.records.order(body);
     for (let i: uint32 = 0; i < rowCount(order.finalizers); i += 1) {
         const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = body.statement(
             rowAt(order.finalizers, i),

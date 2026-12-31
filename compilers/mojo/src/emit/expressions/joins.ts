@@ -18,7 +18,6 @@ import { BindingRef } from "@core/bodies/structure";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { Invocation } from "@program/targets/control/bodies";
 import { MoveValue } from "@program/targets/control/events";
-import type { Order } from "../../selection/order.js";
 import { onlyArm } from "../../layout/union.js";
 import { runtimeKeep } from "../../runtime/catalog.js";
 
@@ -54,8 +53,7 @@ export function joinPlace(
 
 // Whether a branch of this expression waits, so that the step comes back into it.
 export function pauses(frame: Frame, id: ExpressionRef | StatementRef): boolean {
-    const order: borrow<Order | null> = frame.order;
-    return order !== null && order.pauses(id);
+    return frame.link.names.records.order(frame.body).pauses(id);
 }
 
 export class Join {

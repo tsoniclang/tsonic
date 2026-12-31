@@ -22,7 +22,6 @@ import type { Event, Guard, Arrival, EntryKey, Pending } from "@program/targets/
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
 import type { PackedValue } from "../values/packed.js";
-import type { Order } from "../../selection/order.js";
 import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -158,7 +157,7 @@ export class Frame {
     /** [lld] The records with fields that are there on some ways only. */
     loose: Loose | null;
     /** [lld] The loops of this routine with a continue. Null before the walk. */
-    order: Order | null;
+
     /** [lld] The store whose value is being written, if its place may take over the parts. */
     growing: Growing | null;
     /** [lld] The calls that append to that place and wait for the store. */

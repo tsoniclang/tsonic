@@ -11,8 +11,10 @@ import { Outside } from "../types/outside.js";
 import { BodyList } from "../rows/body-list.js";
 import { LoanNodes } from "./nodes.js";
 import type { LoanEdge } from "./table.js";
+import type { Outline } from "../rows/outline.js";
 import type { Program } from "../rows/program.js";
 import type { BodyRows } from "../../core/bodies/body.js";
+import type { OperationId } from "../../core/operations/operation.js";
 import type { PlaceId } from "../../core/storage/place.js";
 export { type LentField } from "./place.js";
 import type { LentField } from "./place.js";
@@ -36,6 +38,15 @@ export class LoanFlow {
 
     /** [lld] Return only the last owned field of this exact place and its closed owner type. */
     terminalField(program: Program, body: uint32, rows: BodyRows, place: PlaceId): LentField | null {
+        design();
+    }
+
+    /** [lld]
+     * For a local traversal count either kind of write in its loop, including
+     * nested blocks. A write from any other body always counts. Visit each
+     * recorded site at most once for a node.
+     */
+    changedDuring(node: uint32, body: uint32, outline: Outline, loop: OperationId): boolean {
         design();
     }
 
