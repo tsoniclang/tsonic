@@ -47,6 +47,11 @@ export function namesNull(reading: Reading, labels: List<ConstantId>): boolean {
     design();
 }
 
+/** [lld] Whether a label is compared with one stored arm of the subject: the subject is a union with fields or a native choice. */
+export function storedArms(reading: Reading, frame: Frame, subject: LabelSubject): boolean {
+    design();
+}
+
 /** [lld] Whether the switch is a native match: the subject is a value of a number, truth value or text, every arm but the last has one label, and the plan has decided no arm. */
 export function nativeMatch(reading: Reading, frame: Frame, node: Choose<Use>, type: TypeId): boolean {
     design();
