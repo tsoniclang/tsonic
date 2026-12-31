@@ -95,7 +95,10 @@ export function expected(items) {
         }
     }
     const maybe = row => (row === null ? null : expression(row));
-    const block = rows => rows.map(statement);
+    // A declaration with neither an initializer nor a reference has no effect.
+    // Assignment targets count as references, including those inside a nested block.
+    const block = rows =>
+        rows.filter(row => row.kind !== "variable" || row.value !== null || named.has(row.binding)).map(statement);
     function statement(row) {
         switch (row.kind) {
             case "variable": {
