@@ -1,3 +1,4 @@
+/** [lld] Declarations, assignments and returns supply a destination type. Calls and discarded values require standalone expressions. */
 /** [lld] Use one parameter list for a declaration. Print any varying types in order, then any required origins, then defaulted origins. A free routine has no struct origins. */
 /** [lld] Plan only the locals and destructuring elements that will be named. An unused initializer still evaluates in order as a discard and occupies no word in the scope. */
 /** [lld] The shared families are free of end obligations. Bind that fact as Deinitable alongside the native move or copy requirement so a list of elements has a destructor. */

@@ -1,3 +1,5 @@
+import { Choice } from "../../tree/expression.js";
+import { AbsentLiteral } from "../../tree/literal.js";
 import type { Coalesce } from "@core/bodies/expressions";
 import { complete } from "../cleanup/entries.js";
 import { type Projection } from "@core/bodies/expressions";
@@ -145,6 +147,26 @@ export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef 
     }
     const place = frame.local(taken);
     return afterEmpty(frame, place, other);
+}
+
+export function choice(
+    frame: mut<Frame>,
+    variable: Variable,
+    test: ExpressionId,
+    yes: ExpressionId,
+    no: ExpressionId,
+): ExpressionId {
+    const first = is<AbsentLiteral>(frame.link.tree.expressions.at(yes));
+    const second = is<AbsentLiteral>(frame.link.tree.expressions.at(no));
+    const plain = frame.link.tree.addExpression(new Choice(test, yes, no));
+    if (!first && !second) {
+        return plain;
+    }
+    const type = typeValue(frame.link.tree, variable.type);
+    const empty = invoke0(frame.link.tree, type);
+    const value = frame.link.tree.addExpression(new Choice(test, first ? empty : yes, second ? empty : no));
+    frame.link.tree.markTyped(value, plain);
+    return value;
 }
 
 export function inlineResult(reading: Reading, join: Join): boolean {

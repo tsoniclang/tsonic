@@ -79,7 +79,7 @@ import {
     heldPart,
     growsList,
 } from "./growth.js";
-import { completePresent, inlineResult, simpleArm } from "./joins.js";
+import { choice, completePresent, inlineResult, simpleArm } from "./joins.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
     earlier,
@@ -144,7 +144,7 @@ import { plainType } from "../../layout/shape.js";
 import { onlyArm } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
-import { Choice, Subscript } from "../../tree/expression.js";
+import { Subscript } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import { AbsentLiteral } from "../../tree/literal.js";
 import { operatorIs, operatorIsNot, operatorAnd, operatorOr } from "../../tree/operator.js";
@@ -433,8 +433,9 @@ function writeConditional(
     if (result !== null && inlineResult(reading, join)) {
         const chosen = simpleArm(frame, first, result);
         const other = simpleArm(frame, second, result);
-        if (chosen !== null && other !== null && frame.takeDeclaration(before) !== null) {
-            const native = frame.link.tree.addExpression(new Choice(condition, chosen, other));
+        const variable = chosen !== null && other !== null ? frame.takeDeclaration(before) : null;
+        if (chosen !== null && other !== null && variable !== null) {
+            const native = choice(frame, variable, condition, chosen, other);
             const at = frame.written();
             if (node.test.decision !== null) {
                 complete(reading, frame, node.test.decision);

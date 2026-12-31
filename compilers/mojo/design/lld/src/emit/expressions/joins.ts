@@ -1,3 +1,4 @@
+import type { Variable } from "../../tree/statement.js";
 /** [lld] The selected order supplies the waits of a branch. */
 /** [lld]
  * Owns: The variable of a choice, its common mode and the value of each arm.
@@ -71,6 +72,17 @@ export function movedArm(reading: Reading, use: Use): BindingRef | null {
 
 /** [lld] One way of the choice has moved the value out of an Optional with a planned release. The other way ends the empty one first. Nothing changes for a local of the source, a loan or a Keep. */
 export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef | null, other: Block): Block {
+    design();
+}
+
+/** [lld] When the declaration of a join goes away, use its native optional type on the empty arm. A typed destination can supply the same type and use plain absence. Keep the condition and both operands lazy in either form. */
+export function choice(
+    frame: mut<Frame>,
+    variable: Variable,
+    test: ExpressionId,
+    yes: ExpressionId,
+    no: ExpressionId,
+): ExpressionId {
     design();
 }
 

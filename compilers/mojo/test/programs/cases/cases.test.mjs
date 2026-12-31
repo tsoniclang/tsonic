@@ -357,8 +357,10 @@ test("a spare element keeps the address computed before the next argument", asyn
     // The index is taken and checked before shift changes j. No call changes the list, so the element is read at the call.
     assert.match(
         text,
-        /var (\w+): UInt32 = index\(\w+\)\s[\s\S]*checkindex\(\1, [\s\S]*var (\w+): UInt32 = shift\(j\)\s[^\n]*`read`\(xs\[\1\], \2\)/,
+        /var (\w+): UInt32 = index\(j\)\s[\s\S]*checkindex\(\1, [^\n]*\)\s+return read\(xs\[\1\], shift\(j\)\)/,
     );
+    assert.equal(text.match(/\bindex\(j\)/g)?.length, 1);
+    assert.equal(text.match(/\bshift\(j\)/g)?.length, 1);
     assert.doesNotMatch(text, /var \w+: String =/);
     const calls = [{ call: "run", with: [["a", "long"], 0], gives: 2 }];
     const row = { name: "saved selector", content: { source, calls, library: true, accepted: ["run"] } };

@@ -60,6 +60,7 @@ export class Tree {
     private lent: PairIndex;
     // The Keep behind an expression that shows its content.
     private keeps: PairIndex;
+    private typed: PairIndex;
     // The names that an expression uses.
     private uses: PairIndex;
     parameters: Rows<Parameter>;
@@ -86,6 +87,7 @@ export class Tree {
         this.texts = new PairIndex();
         this.lent = new PairIndex();
         this.keeps = new PairIndex();
+        this.typed = new PairIndex();
         this.uses = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.fields = new Rows<StructField>();
@@ -112,6 +114,13 @@ export class Tree {
     keptIn(content: Id<Expression>): Id<Expression> | null {
         const home = this.keeps.lookup(content.position, 0);
         return home === null ? null : new Id<Expression>(home);
+    }
+    markTyped(this: mut<Tree>, value: Id<Expression>, short: Id<Expression>): void {
+        this.typed.insert(value.position, 0, short.position);
+    }
+    withTarget(value: Id<Expression>): Id<Expression> {
+        const short = this.typed.lookup(value.position, 0);
+        return short === null ? value : new Id<Expression>(short);
     }
     // Unwrap only the literal constructor for a type already fixed by its context.
     contextual(id: Id<Expression>, expected: string): Id<Expression> {

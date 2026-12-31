@@ -78,7 +78,14 @@ export class Tree {
     keptIn(content: Id<Expression>): Id<Expression> | null {
         design();
     }
-    /** [lld] The creation-time form of this value. */
+    /** [lld] Record the shorter equivalent of a conditional when the surrounding declaration, assignment or return supplies its type. Both spellings evaluate exactly the same selected operands. */
+    markTyped(this: mut<Tree>, value: Id<Expression>, short: Id<Expression>): void {
+        design();
+    }
+    /** [lld] Use the registered form only in a typed destination. */
+    withTarget(value: Id<Expression>): Id<Expression> {
+        design();
+    }
     // Unwrap only the literal constructor for a type already fixed by its context.
     contextual(id: Id<Expression>, expected: string): Id<Expression> {
         design();
