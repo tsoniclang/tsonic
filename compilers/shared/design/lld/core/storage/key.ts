@@ -12,6 +12,19 @@ import { type ImplicitlyCopyable } from "../../platform/core.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 
+/** [lld] Retain the typed interface constraint before choosing a concrete witness. */
+export class RequirementKey implements ImplicitlyCopyable {
+    readonly owner: TypeId;
+    readonly contract: TypeId;
+    readonly member: DeclarationId;
+    readonly actuals: TypeRange;
+    readonly signature: TypeId;
+
+    constructor(owner: TypeId, contract: TypeId, member: DeclarationId, actuals: TypeRange, signature: TypeId) {
+        design();
+    }
+}
+
 export class InstanceKey implements ImplicitlyCopyable {
     readonly owner: TypeId | null;
     readonly actuals: TypeRange;

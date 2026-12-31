@@ -143,6 +143,18 @@ A field of type `List<T>` depends on the selected List definition. A call depend
 Split dependants until stable, including recursive calls. Keep all actuals, type identities and call sites.
 Only the representative supplies text. Every use supplies its own arguments.
 
+An open field can contain a union. Match its alternatives by identity or unique nominal declaration,
+including the arguments of each applied arm. A closed type number orders one union only. Never assume
+that two such orders agree. If substitution collapses arms or loses their correspondence, keep the
+affected definition separate. Separate a method without separating its owner when the fields still agree.
+
+A call through a static interface constraint retains the open receiver, bound, member, signature and
+arguments at the call site. Its closed witnesses may be different methods. A writer can use one bound
+when each witness supplies that contract with the selected effects and calling convention. An indirect
+call, a missing signature or an unrepresentable result does not grant that permission. A type parameter
+alone says nothing about the work done on exit. Compare actual actions and their order, including
+release. A writer may use its native destructor or a static release bound when it preserves that work.
+
 Shared computes these groups once without a target. The groups describe equivalent instances under
 substitution. Each writer decides which permissions to use. To request separate copies, give the shared
 refinement function opaque keys indexed by closed layout and routine. Unequal keys force separation.

@@ -33,7 +33,7 @@ import type { NamedElement } from "../operations/parts.js";
 import type { MemberField, Place, Step, Taken } from "../storage/place.js";
 import { Pool } from "../storage/pool.js";
 import { Run, type BodyPool } from "../storage/run.js";
-import type { InstanceKey } from "../storage/key.js";
+import type { InstanceKey, RequirementKey } from "../storage/key.js";
 import type { Slot, SlotId } from "../storage/slot.js";
 import type { PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
@@ -90,7 +90,7 @@ class Recording {
 }
 
 export class TemplateTypes {
-    calls: List<InstanceKey | null>;
+    calls: List<InstanceKey | RequirementKey | null>;
     readonly owner: BodyStamp;
     readonly slots: IdList<TypeRow>;
     readonly expressions: IdList<TypeRow>;
@@ -98,7 +98,7 @@ export class TemplateTypes {
 
     constructor(source: Body) {
         this.owner = source.rows.owner;
-        this.calls = createList<InstanceKey | null>();
+        this.calls = createList<InstanceKey | RequirementKey | null>();
         const result = source.result;
         this.result = result === null ? null : result.type;
         let slots = new IdList<TypeRow>();

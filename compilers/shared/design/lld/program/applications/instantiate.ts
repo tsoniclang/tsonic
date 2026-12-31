@@ -3,6 +3,9 @@
  * Owns: Reserve the projected calls of a template, and in a second step materialize its closed rows
  * Use the inferred environment of the selected static operation for its instance arguments.
  * Excludes: Typing its syntax
+ * At each original invocation retain either its direct application or the
+ * typed interface requirement from its open target. Scalar families and
+ * indirect calls have no such correspondence. Never infer it from a witness.
  * Retire the separate operators pass. Resolve each reachable requirement once through
  * Projection.method. Intern an instance for a method or retain the selected primitive or dispatch
  * slot directly. Keep copy handling and the ordinary relocation of module constants. Text has no

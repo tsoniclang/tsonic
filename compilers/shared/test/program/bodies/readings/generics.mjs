@@ -144,9 +144,91 @@ export function writtenDefinitions(api) {
     assert.equal(base[left], base[right]);
     assert.notEqual(separated[left], separated[right]);
     assert.deepEqual(base, api.writtenDefinitions(assembly, selected, null, null));
+    boundDefinitions(api);
+    unionDefinitions(api);
     listDefinitions(api);
     literalDefinitions(api);
     checkedOperations(api);
+}
+
+// A constraint selects different concrete methods. A split in a direct
+// callee still propagates, but a witness is called through the open bound.
+function boundDefinitions(api) {
+    const source = `
+        interface Rule { score(): int32; }
+        class First implements Rule { score(): int32 { return 1; } }
+        class Second implements Rule { score(): int32 { return 2; } }
+        function ask<R extends Rule>(rule: R): int32 { return rule.score(); }
+        export function run(): int32 { return ask(new First()) + ask(new Second()); }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    const numbers = name => rows.filter(b => b.definition.name === name).map(b => b.number);
+    const callers = numbers("ask");
+    const methods = numbers("score");
+    assert.equal(callers.length, 2);
+    assert.equal(methods.length, 2);
+    const keys = callers.map(i => api.originalTypes(assembly, selected, i));
+    assert.deepEqual(keys[0], keys[1]);
+    const [input, result, receiver, contract, member, signature, argumentsCount] = keys[0];
+    assert.equal(keys[0].length, 7);
+    assert.equal(receiver, input);
+    assert.notEqual(contract, receiver);
+    assert.notEqual(result, signature);
+    assert.ok(Number.isInteger(member));
+    assert.equal(argumentsCount, 0);
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    assert.notEqual(groups[methods[0] + 1], groups[methods[1] + 1]);
+    assert.equal(groups[callers[0] + 1], groups[callers[1] + 1]);
+    const separate = api.writtenDefinitions(assembly, selected, null, callers[0]);
+    assert.notEqual(separate[callers[0] + 1], separate[callers[1] + 1]);
+}
+
+function unionDefinitions(api) {
+    const source = `
+        class Key<T> { id: int32; constructor(id: int32) { this.id = id; } }
+        class Frame<T> { key: Key<T> | null; constructor() { this.key = null; } }
+        class Stop {}
+        class Stack<T> {
+            values: (Key<T> | null)[];
+            frames: (Stop | Key<T> | Frame<T>)[];
+            constructor() { this.values = []; this.frames = []; }
+            count(): uint32 { return this.frames.len(); }
+        }
+        export function run(): uint32 {
+            const one = new Key<int32>(1);
+            const two = new Frame<boolean>();
+            const three = new Frame<int32>();
+            const four = new Key<boolean>(2);
+            const a = new Stack<int32>();
+            const b = new Stack<boolean>();
+            return a.count() + b.count();
+        }
+    `;
+    const assembly = checked(api, { library: true, source });
+    const selected = api.textSelection(assembly, "run");
+    const rows = api
+        .readings(assembly, selected)
+        .map(({ number, device }) => api.readingBody(selected, number, device));
+    const groups = api.writtenDefinitions(assembly, selected, null, null);
+    const offset = groups[0] + 1;
+    const owners = rows.filter(b => b.definition.name === "constructor").map(b => b.definition.owner.position);
+    const stacks = rows.filter(b => b.definition.name === "count");
+    assert.equal(stacks.length, 2);
+    assert.equal(owners.length, 6);
+    assert.equal(new Set(owners.map(i => groups[offset + i])).size, 3);
+    const [a, b] = stacks.map(row => offset + row.definition.owner.position);
+    assert.equal(groups[a], groups[b]);
+    const separated = api.writtenDefinitions(assembly, selected, null, stacks[1].number);
+    assert.equal(separated[a], separated[b]);
+    // Every varying arm and optional payload remains a layout dependency.
+    for (const type of owners) {
+        const split = api.writtenDefinitions(assembly, selected, type, null);
+        assert.notEqual(split[a], split[b]);
+    }
 }
 
 // The list constructor has an installation and an implicit return. Its caller

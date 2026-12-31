@@ -12,13 +12,21 @@ import { Id } from "../../base/identity/id.js";
 import type { ModuleKey } from "../../source/project.js";
 import { Constants, Remains } from "../evaluation/constants.js";
 import { Bodies } from "../search/bodies.js";
-import type { ExternalKey, InstanceId, ModuleConstantKey } from "../../core/storage/key.js";
-import type { IdList } from "../../base/identity/list.js";
+import {
+    type ExternalKey,
+    type InstanceId,
+    type InstanceKey,
+    type ModuleConstantKey,
+    RequirementKey,
+} from "../../core/storage/key.js";
+import type { TemplateTypes } from "../../core/bodies/body.js";
+import { IdList } from "../../base/identity/list.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, omittedAlias, spelling } from "../../names/declarations/declaration.js";
 import { ConstantValue, DeclaredType, Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
+import { rowAt, rowCount } from "../../platform/list.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { moduleQuotes } from "../applications/translation.js";
 import { checkPairedBodies, compareForms } from "../../signatures/relations/form.js";
@@ -408,6 +416,24 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
                 }
             }
         }
+    }
+    let required = new IdList<Declaration>();
+    // A static bound need never occur as an interface value.
+    for (let i: uint32 = 0; i < rows.instances.count(); i += 1) {
+        const instance = rows.instances.at(new Id<InstanceKey>(i));
+        const template: borrow<TemplateTypes | null> = instance.code.body.rows.template;
+        if (template !== null) {
+            for (let j: uint32 = 0; j < rowCount(template.calls); j += 1) {
+                const key = rowAt(template.calls, j);
+                if (is<RequirementKey>(key)) {
+                    required.append(types.nominalOwner(key.contract));
+                    required.append(key.member);
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < required.count(); i += 1) {
+        name(bindings, required.at(i), rows);
     }
     for (let position: uint32 = 0; position < rows.externals.count(); position += 1) {
         const owner = rows.externals.at(new Id<ExternalKey>(position)).declaringClass;
