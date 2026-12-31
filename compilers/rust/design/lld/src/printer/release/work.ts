@@ -8,11 +8,6 @@ import { type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
-/** [lld] Whether a value on the work stack of the group holds a loan. */
-export function tied(tree: Tree, name: string): boolean {
-    design();
-}
-
 export function queues(out: mut<Writer>, tree: Tree): void {
     design();
 }

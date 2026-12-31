@@ -1,4 +1,5 @@
 /** [lld]
+ * Pass an existing read loan directly for the address of its safely dereferenced payload.
  * Owns: Expressions and functions. Use instructionCast for the precedence of native instructions.
  * Bind a job mutably only for a direct call through an exclusive receiver.
  * Mixed environments hand off their independent closure by value. A boxed

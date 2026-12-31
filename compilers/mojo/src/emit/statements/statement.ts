@@ -1,3 +1,4 @@
+import { attach } from "../frame/comments.js";
 import { Evaluate } from "@core/bodies/statements";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -125,8 +126,15 @@ export function writeStatement(reading: Reading, frame: mut<Frame>, id: Statemen
     if (!reading.body.statement(id).reachable) {
         return;
     }
+    const start = frame.written();
     splitRecords(reading, frame, id);
     writeStatementForm(reading, frame, id);
+    const row = reading.body.statement(id);
+    if (start < frame.written() && !is<Sequence>(row.kind)) {
+        const first = frame.writtenId(start);
+        const last = frame.writtenId(frame.written() - 1);
+        attach(frame.link.tree.remarks, reading.program.comments(row.site), first, last);
+    }
 }
 
 function writeStatementForm(reading: Reading, frame: mut<Frame>, id: StatementRef): void {

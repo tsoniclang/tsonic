@@ -157,7 +157,10 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
     if (!page.body.expression(id).reachable) {
         return frame.expression(new Excluded());
     }
+    const outer = frame.suggestion;
+    frame.suggestion = id;
     const value = dispatch(frame, page, use);
+    frame.suggestion = outer;
     if (value === null || !page.program.types.kind(page.body.expression(id).type).same(kindNever)) {
         return value;
     }
@@ -847,7 +850,7 @@ function writeWait(
     const task = future === null ? operand(frame, page, node.task) : future;
     const supplied = frame.crossValue(node.waiting.point, task, false);
     const value = awaitValue(frame, page, node.waiting, supplied, future !== null);
-    return page.program.types.kind(page.body.expression(id).type).same(kindNever)
+    return value !== null && page.program.types.kind(page.body.expression(id).type).same(kindNever)
         ? frame.expression(new Absurd(value))
         : value;
 }

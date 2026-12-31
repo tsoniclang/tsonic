@@ -24,6 +24,7 @@ import type { BodyId } from "../../../core/storage/key.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { PointUses } from "../../../core/bodies/uses.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Borrow } from "../../../core/operations/transfer.js";
 import { Declare, Store } from "../../../core/bodies/statements.js";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "../../../platform/strings.js";
 import { unitWidth } from "../../../platform/text.js";
@@ -35,7 +36,7 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import { SlotTarget, type Target } from "../../../core/operations/call.js";
 import { ListAction, listLen, MachineTarget, SliceAction, ErrorAction } from "../../../core/operations/machine.js";
 import type { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
-import { InputSlot, CaptureSlot, isLoop, isResult, type SlotId } from "../../../core/storage/slot.js";
+import { InputSlot, CaptureSlot, isLoop, isResult, Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
     type borrow,
     Error,
@@ -465,6 +466,19 @@ export function expressionName(program: Program, code: Verified, points: PointUs
     }
 }
 
+// Argument borrows are installed at the call point. Match the selected
+// slot to the exact operand instead of naming it after the call result.
+function suppliedBy(code: Verified, points: PointUses, child: Child, slot: SlotId): boolean {
+    const uses = points.takes(child.expression);
+    for (let i: uint32 = 0; i < uses.count(); i += 1) {
+        const subject = code.use(uses.at(i)).subject;
+        if (is<Id<Slot>>(subject) && subject.same(slot)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function bindingName(
     program: Program,
     code: Verified,
@@ -492,8 +506,23 @@ export function bindingName(
         return new Suggestion("capture", 1);
     }
     if (is<Id<OperationRow>>(source)) {
-        const node = code.body.structure().link(source).point.node;
+        const tree = code.body.structure();
+        const node = tree.link(source).point.node;
         if (is<ExpressionRef>(node)) {
+            const row = rowAt(tree.expressions, node.position);
+            if (is<Call<Child, Target>>(row.kind) && is<Borrow>(code.body.row(source).operation)) {
+                const receiver = row.kind.receiver;
+                if (receiver !== null && suppliedBy(code, points, receiver, slot)) {
+                    return expressionName(program, code, points, receiver.expression);
+                }
+                for (let i: uint32 = 0; i < rowCount(row.kind.inputs); i += 1) {
+                    const child = rowAt(row.kind.inputs, i);
+                    if (suppliedBy(code, points, child, slot)) {
+                        return expressionName(program, code, points, child.expression);
+                    }
+                }
+                return new Suggestion("input", 1);
+            }
             return expressionName(program, code, points, node);
         }
     }

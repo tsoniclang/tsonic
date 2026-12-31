@@ -14,11 +14,23 @@ export class StructNames {
         design();
     }
 
-    add(this: mut<StructNames>, type: TypeId, word: string): void {
+    add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
+        design();
+    }
+
+    /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */
+    source(type: TypeId): string {
         design();
     }
 
     name(type: TypeId): string {
+        design();
+    }
+    sibling(type: TypeId, name: string): string {
+        design();
+    }
+
+    member(type: TypeId): string {
         design();
     }
     path(type: TypeId): string {

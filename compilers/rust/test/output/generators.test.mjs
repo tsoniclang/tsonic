@@ -85,7 +85,8 @@ test("an infallible async advance still routes close through finally", () => {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /sequence::Items<'_, i32>/);
+    assert.match(code, /use tsonic_runtime::sequence::Items;/);
+    assert.match(code, /\bItems<'_, i32>/);
     assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::(?:local|async_sequence)/);
     // This producer never waits for outside work. Both closing edges
     // still have to enter their own finally, even if no test can stall it.
@@ -186,8 +187,10 @@ export function retry(n: int32): int32 {
     assert.match(code, /async fn produce_f\d+\(/);
     // The request and response are still at Start. No user finally
     // runs there, so their failure destinations need a structural check.
-    const retry = code.slice(code.indexOf("if let Err(ts0_error) = tsonic_runtime::TryRelease"));
-    const end = "tsonic_runtime::TryRelease::try_release";
+    const first = code.search(/if let Err\(ts0_error\) = (?:tsonic_runtime::)?TryRelease::try_release/);
+    assert.notEqual(first, -1);
+    const retry = code.slice(first);
+    const end = "TryRelease::try_release";
     const response = retry.slice(0, retry.indexOf(end, retry.indexOf(end) + 1));
     assert.match(response, /break 'catch\d+ ts0_error;/);
     const request = retry.slice(response.length, retry.indexOf("break 'step"));
@@ -280,9 +283,9 @@ export async function run(bad: boolean): Task<int32> {
     try { return await move(task); } catch (e) { return e.message === "early" ? 5 : 6; }
 }`);
     assert.equal(diagnostic, null);
-    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.equal(code.match(/task::started\(/g)?.length, 1, code);
-    assert.equal(code.match(/tsonic_runtime::receive!\(/g)?.length, 2, code);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(code.match(/\bstarted\(/g)?.length, 1, code);
+    assert.equal(code.match(/\breceive!\(/g)?.length, 2, code);
     assert.doesNotMatch(code, /task::ready|task::begin/);
     runClient(
         project,
@@ -465,9 +468,9 @@ test("a nested immediate task delivers once at each await including failure", ()
             try { return await plus(bad); } catch (e) { return e.message === "early" ? 5 : 6; }
         }`);
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.doesNotMatch(body, /task::(?:local|ready|begin)|pin!|\.wait\(\)/);
-    assert.equal(body.match(/tsonic_runtime::receive!\(/g)?.length, 2, body);
+    assert.equal(body.match(/\breceive!\(/g)?.length, 2, body);
     runClient(
         project,
         `

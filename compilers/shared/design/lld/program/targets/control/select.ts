@@ -1,6 +1,9 @@
 /** [lld]
  * Own the published selection after demand and point coverage succeed.
  * Facts has no dependency on control. No partially built selection escapes.
+ * Publish ordinary host instances once, callees before callers where possible.
+ * After all transfer choices, record each read-only receiver and parameter by
+ * its declared input row. Preserve body numbers, domains and public signatures.
  */
 import type { Id } from "../../../base/identity/id.js";
 import type { PairIndex } from "../../../base/identity/pair-index.js";

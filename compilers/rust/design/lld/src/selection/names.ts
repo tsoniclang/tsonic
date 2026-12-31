@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type mut } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { ClosureId, InstanceId, ExternalId } from "@core/storage/key";
 
@@ -37,6 +37,10 @@ export function validModulePrefix(text: string): boolean {
     design();
 }
 
+export function requirementName(name: string): string {
+    design();
+}
+
 export function publicIdentifier(text: string): string {
     design();
 }
@@ -59,6 +63,16 @@ export class RustNames {
     }
 
     occupy(this: mut<RustNames>, scope: string, name: string): void {
+        design();
+    }
+
+    /** [lld] Count competing stems in this Rust scope before requesting a longer spelling. */
+    repeated(scope: string, source: string): boolean {
+        design();
+    }
+
+    /** [lld] Take the exact word if it is free. The caller tries alternatives before numbering. */
+    available(this: mut<RustNames>, source: string): string | null {
         design();
     }
 

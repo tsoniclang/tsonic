@@ -35,7 +35,7 @@ import { Join } from "../../../core/operations/build.js";
 import { Compare } from "../../../core/operations/compute.js";
 import { Choose, Loop, Protect, Scope } from "../../../core/operations/control.js";
 import { type OperationId, OperationRow } from "../../../core/operations/operation.js";
-import { Copy, Write } from "../../../core/operations/transfer.js";
+import { Borrow, Copy, Write } from "../../../core/operations/transfer.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { roleImplicitCopy } from "../../../core/storage/origin.js";
 import {
@@ -47,7 +47,15 @@ import {
     Place,
     type PlaceId,
 } from "../../../core/storage/place.js";
-import { InputSlot, isTemporary, CaptureSlot, Slot, type SlotId } from "../../../core/storage/slot.js";
+import {
+    InputSlot,
+    isTemporary,
+    CaptureSlot,
+    Slot,
+    type SlotId,
+    constantSlot,
+    SlotUse,
+} from "../../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { kindBoolean, kindChar } from "../../../types/domains/domains.js";
@@ -646,33 +654,68 @@ function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
     return true;
 }
 
-// The copy may read through the incoming right. It cannot keep a local
-// reborrow alive, or carry a loan in the value produced by the copy.
-function protectedRoot(code: Verified, from: OperationId, place: PlaceId): boolean {
+// Return the place whose continued availability protects this read.
+// A named read loan has its own slot as well as the granted backing.
+function protectedRoot(code: Verified, from: OperationId, place: PlaceId): PlaceId | null {
     const view = code.body.place(place);
     const root = view.root;
     const inputs = code.uses(from);
+    let local: PlaceId | null = null;
     let supported = false;
     let read = false;
     for (let j: uint32 = 0; j < inputs.count; j += 1) {
         const use = code.use(code.at(inputs, j));
-        if (use.until.count !== 0) {
-            return false;
-        }
         if (use.support.count === 0) {
+            if (use.until.count !== 0) {
+                return null;
+            }
             continue;
         }
-        if (!is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) {
-            return false;
+        if (local !== null || !is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) {
+            return null;
         }
         for (let k: uint32 = 0; k < use.support.count; k += 1) {
             const right = code.support(code.at(use.support, k));
-            const baseSlot = wholeSlot(code.body, right.backing);
-            if (!right.at.same(place) || baseSlot === null || !baseSlot.same(root)) {
-                return false;
+            if (!right.at.same(place) || right.parent !== null || right.needsParent || right.through.count !== 0) {
+                return null;
             }
-            if (right.parent !== null || right.needsParent || right.through.count !== 0) {
-                return false;
+            const baseSlot = wholeSlot(code.body, right.backing);
+            if (baseSlot === null || !baseSlot.same(root)) {
+                const slot = code.body.slot(root);
+                const grant = right.grant;
+                if (
+                    supported ||
+                    use.support.count !== 1 ||
+                    !right.access.read() ||
+                    !is<SlotUse>(slot.role) ||
+                    !slot.role.same(constantSlot) ||
+                    !slot.content.read() ||
+                    view.steps.count !== 1 ||
+                    !is<TargetStep>(code.body.step(code.body.at(view.steps, 0))) ||
+                    grant === null ||
+                    !code.reached(grant)
+                ) {
+                    return null;
+                }
+                const loan = code.body.row(grant).operation;
+                const backing = code.body.place(right.backing).root;
+                if (
+                    !is<Borrow>(loan) ||
+                    !loan.access.read() ||
+                    !loan.place.same(right.backing) ||
+                    !is<Id<Slot>>(backing) ||
+                    is<CaptureSlot>(code.body.slot(backing).role) ||
+                    !code.body.slot(backing).content.owned()
+                ) {
+                    return null;
+                }
+                // The limit on this read belongs to the original grant. Its
+                // other reads do not extend the life of the copy handed off.
+                local = right.backing;
+                continue;
+            }
+            if (use.until.count !== 0) {
+                return null;
             }
             supported = true;
             if (right.access.read()) {
@@ -680,26 +723,45 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): boole
             }
         }
     }
+    // A Copy also publishes the put into its result.
+    if (local !== null) {
+        return local;
+    }
     if (!is<Id<Slot>>(root)) {
-        return true;
+        return place;
     }
     const slot = code.body.slot(root);
     if (slot.content.owned()) {
-        return !supported;
+        return supported ? null : place;
     }
     if (!is<InputSlot>(slot.role) || view.steps.count === 0) {
-        return false;
+        return null;
     }
     if (!slot.content.read() && !supported) {
-        return false;
+        return null;
     }
     for (let i: uint32 = 0; i < view.steps.count; i += 1) {
         const step = code.body.step(code.body.at(view.steps, i));
         if (i === 0) {
             if (!is<TargetStep>(step)) {
-                return false;
+                return null;
             }
         } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) {
+            return null;
+        }
+    }
+    return place;
+}
+
+function placePreserved(code: Verified, place: PlaceId, by: OperationId): boolean {
+    const view = code.body.place(place);
+    const root = view.root;
+    if (is<Id<Slot>>(root) && !preserved(code, root, by)) {
+        return false;
+    }
+    for (let k: uint32 = 0; k < view.steps.count; k += 1) {
+        const index = selector(code.body.step(code.body.at(view.steps, k)));
+        if (index !== null && !preserved(code, index, by)) {
             return false;
         }
     }
@@ -711,7 +773,11 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId): boole
 export function stableRead(code: Verified, outline: Outline, source: OperationId, handoff: OperationId): boolean {
     const row = code.body.row(source);
     const copy = row.operation;
-    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy) || !protectedRoot(code, source, copy.place)) {
+    if (!is<Copy>(copy) || !row.origin.role.same(roleImplicitCopy)) {
+        return false;
+    }
+    const backing = protectedRoot(code, source, copy.place);
+    if (backing === null) {
         return false;
     }
     const first = outline.spot(source);
@@ -719,8 +785,6 @@ export function stableRead(code: Verified, outline: Outline, source: OperationId
     if (first.block !== last.block || first.position >= last.position) {
         return false;
     }
-    const view = code.body.place(copy.place);
-    const root = view.root;
     for (let i = first.position + 1; i <= last.position; i += 1) {
         const by = outline.operation(code.body, new Spot(first.block, i));
         if (!code.reached(by)) {
@@ -730,14 +794,11 @@ export function stableRead(code: Verified, outline: Outline, source: OperationId
         if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) {
             return false;
         }
-        if (is<Id<Slot>>(root) && !preserved(code, root, by)) {
+        if (
+            !placePreserved(code, copy.place, by) ||
+            (!backing.same(copy.place) && !placePreserved(code, backing, by))
+        ) {
             return false;
-        }
-        for (let k: uint32 = 0; k < view.steps.count; k += 1) {
-            const index = selector(code.body.step(code.body.at(view.steps, k)));
-            if (index !== null && !preserved(code, index, by)) {
-                return false;
-            }
         }
     }
     return true;

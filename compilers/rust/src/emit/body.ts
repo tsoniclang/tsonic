@@ -11,7 +11,7 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import { marks, compatible } from "./attributes.js";
 import { projectCleanup, enterRegion } from "./cleanup/input.js";
 import { declareReceiver } from "./expressions/receiver.js";
-import { homes, retained } from "./frame/bindings.js";
+import { homes, retained, spellings } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
 import type { Link } from "./frame/link.js";
 import { Source, callerLoan, selectedBody } from "./frame/source.js";
@@ -47,6 +47,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
     const attributes = marks(link.tree, link.program, link.layout, origin, null);
     const inline =
         !waits && !yields && !pinned && body.cost <= 64 && link.program.attributes.find(origin, attrInline) === null;
+    const first = link.tree.bindings.count();
     const environment =
         rowCount(signature.captures) === 0
             ? null
@@ -85,6 +86,26 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         const owner = frame.name(home.home);
         let value = frame.local(home.input);
         const destination = page.body.binding(home.home);
+        const input = page.body.binding(home.input);
+        if (
+            input.name !== null &&
+            destination.name !== null &&
+            input.name === destination.name &&
+            input.type.same(destination.type) &&
+            page.program.types.kind(destination.type).numeric() &&
+            !destination.mutable &&
+            !input.mutable &&
+            !destination.mode.mutable() &&
+            !destination.storage.addressRequired &&
+            !destination.storage.captured &&
+            !destination.storage.sharedCell &&
+            !destination.storage.requiresBacking &&
+            !frame.tree.isReference(value) &&
+            !frame.tree.bindings.at(owner).manual
+        ) {
+            frame.tree.redirect(owner, value);
+            continue;
+        }
         if (destination.mode.owned() && frame.tree.isReference(value)) {
             value = frame.tree.dereference(value);
             if (!page.layout.bitwise(destination.type)) {
@@ -109,7 +130,9 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         attributes,
         inline,
     );
-    return sealRoutine(frame, page, block, effects);
+    const row = sealRoutine(frame, page, block, effects);
+    spellings(frame.tree, first, body, frame.first, frame.origins);
+    return row;
 }
 
 export function routine(link: mut<Link>, number: uint32, domain: Domain): Refusal | null {

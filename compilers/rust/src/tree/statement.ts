@@ -131,11 +131,13 @@ export class Choice implements ImplicitlyCopyable {
 }
 
 export class Branch implements ImplicitlyCopyable {
+    present: Run<Binding> | null;
     readonly test: Id<Expression>;
     readonly yes: Block;
     readonly no: Block;
 
     constructor(test: Id<Expression>, yes: Block, no: Block) {
+        this.present = null;
         this.test = test;
         this.yes = yes;
         this.no = no;
@@ -164,12 +166,16 @@ export class Traversal implements ImplicitlyCopyable {
     }
 }
 export class LoopHead implements ImplicitlyCopyable {
+    counter: Id<Binding> | null;
+    counterUsed: boolean;
     readonly prepare: Block;
     readonly test: Id<Expression> | null;
     readonly outer: boolean;
     readonly step: boolean;
 
     constructor(prepare: Block, test: Id<Expression> | null, outer: boolean, step: boolean) {
+        this.counter = null;
+        this.counterUsed = false;
         this.prepare = prepare;
         this.test = test;
         this.outer = outer;

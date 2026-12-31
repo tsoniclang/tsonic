@@ -40,8 +40,8 @@ export function main(): void {
 test("selected class methods share paths across direct and interface calls", () => {
     const { project, diagnostic } = emit(source, true);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
-    const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(code, /impl crate::tsonic_types::Counter \{/);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /impl Counter \{/);
     assert.match(code, /fn new\(/);
     assert.match(code, /fn read\(&self\)/);
     assert.match(code, /fn add\(&mut self, /);
@@ -50,7 +50,7 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn take\(self\)/);
     assert.match(code, /fn advance\(mut self\)/);
     assert.match(code, /fn get[^(]*\(&(?:'\w+ )?self\) -> &/);
-    const names = [...code.matchAll(/fn (choose(?:_2)?)\(/g)].map(match => match[1]);
+    const names = [...code.matchAll(/fn (choose_(?:int32|boolean))\(/g)].map(match => match[1]);
     assert.equal(new Set(names).size, 2);
     const folder = application(project);
     const child = execute(folder, build(folder, false), []);
@@ -64,10 +64,11 @@ test("a source suffix stays reserved across closed routines and a keyword keeps 
         function match(n: int32): int32 { return n; }
         export function run(): int32 { return match(score<int32>(0, 2) + score<boolean>(true, 3) + score_2()); }`);
     assert.equal(diagnostic, null);
-    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    for (const name of ["score", "score_2", "score_3", "r#match"]) {
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    for (const name of ["score_int32", "score_2", "score_boolean", "r#match"]) {
         assert.ok(body.includes("pub fn " + name + "("), body);
-        assert.ok(body.includes("crate::main::" + name + "("), body);
+        assert.equal(body.split(name + "(").length, 3, body);
+        assert.ok(!body.includes("crate::main::" + name + "("), body);
     }
     assert.match(body, /fn score_2\(\) -> i32/);
 });

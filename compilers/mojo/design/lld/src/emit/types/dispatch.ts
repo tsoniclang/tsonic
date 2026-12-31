@@ -19,7 +19,7 @@ export function requirement(link: Link, type: TypeId, position: uint32): CallSig
     design();
 }
 
-/** [lld] A host closure with nonempty signature.captures owns exactly one environment. Take its typed record on the selected consuming end, including a record containing loans alone. A zero-capture alternative holds no object. */
+/** [lld] Use the same read and change origin parameters as the selected layout for receiver views. Their pointer is read-only but their payload can itself contain a change origin. A host closure with nonempty signature.captures owns exactly one environment. Take its typed record on the selected consuming end, including a record containing loans alone. A zero-capture alternative holds no object. */
 export function writeDispatch(link: mut<Link>, type: TypeId): void {
     design();
 }

@@ -773,7 +773,13 @@ export function writeDispatch(link: mut<Link>, type: TypeId): void {
     const form =
         receivers === 0
             ? structForm(link, type, copyBits)
-            : new StructForm(true, false, receivers > 1 ? copySilent : copyBits, null, null);
+            : new StructForm(
+                  readsLoans(link, type),
+                  changesLoans(link, type),
+                  receivers > 1 ? copySilent : copyBits,
+                  null,
+                  null,
+              );
     const all = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
     link.item(new StructItem(binding, form, all, functions, null));

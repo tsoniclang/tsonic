@@ -27,6 +27,7 @@ export function addressStart(out: mut<Writer>, name: string): void {
     design();
 }
 
+/** [lld] Keep both nullable store conversions as complete audited expressions. Qualify the null constructor beside its paired pointer casts. */
 export function addressEnd(out: mut<Writer>, name: string): void {
     design();
 }

@@ -1,6 +1,7 @@
 /** [lld] Reuse the existing temporary on a same-type owning save when a scalar value or the result of an explicit transfer has no independent storage or cleanup obligation. Bind the saved reference to the existing home and preserve all events. */
 /** [lld]
- * An arithmetic expression of immutable scalar reads and literals needs no second home when the native operation is a binary expression and its result has no storage obligations.
+ * For each read of a mutable scalar, inspect the enclosing loop boundaries for the shared proof of this exact private induction binding. It stays fixed for the iteration. Never infer a proof for other mutable storage.
+ * An arithmetic expression of stable scalar reads and literals needs no second home when the native operation is a binary expression and its result has no storage obligations.
  * Owns: Prepared Mojo lvalues and observations.
  * Read an owned copy through the representation of the observed place.
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
@@ -28,7 +29,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     design();
 }
 
-/** [lld] Copy the selected payload from a lent union. Other inputs use their native value copy. */
+/** [lld] Copy the selected payload from a lent union. Materialize a native String from a compile-time text reference at an owned read. Other inputs use their native value copy. */
 export function copiedRead(
     reading: Reading,
     frame: mut<Frame>,

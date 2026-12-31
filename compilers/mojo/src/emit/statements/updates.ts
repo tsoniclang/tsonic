@@ -1,9 +1,10 @@
+import { writtenSignal, signalReplacement } from "@program/targets/control/bodies";
 import { bindParts, splitOwner, replace, storeInput } from "./stores.js";
 import { checkedOperation, checkSplit } from "./exits.js";
 import { complete } from "../cleanup/entries.js";
-import { type StatementRef } from "@core/bodies/structure";
-import { decide, failing } from "../frame/signals.js";
-import { impossibleSignal, type Invocation } from "@program/targets/control/bodies";
+import { BindingRef, type StatementRef } from "@core/bodies/structure";
+import { decide, failing, handled } from "../frame/signals.js";
+import { impossibleSignal, type Invocation, type Storage } from "@program/targets/control/bodies";
 import { movedOut } from "../slots/moved.js";
 import { kindSlice } from "@types/domains/domains";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
@@ -36,7 +37,7 @@ import type { Reading } from "../frame/source.js";
 import { deviceSplit } from "../adapters/slice.js";
 import { arithmetic } from "../values/number.js";
 import { presentTest } from "../values/union.js";
-import { Take } from "../../tree/expression.js";
+import { Member, Reference, type Receiver, Take } from "../../tree/expression.js";
 
 export function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
     const value = required(reading, frame, node.source);
@@ -99,6 +100,10 @@ function storeValue(
 ): void {
     frame.growing = null;
     if (writeGrown(frame)) {
+        const event = eventAt(reading.body, node.replace);
+        if (outcomesAt(event, frame.contextAt(event)).replacement !== null) {
+            handled(reading, frame, event, signalReplacement, writtenSignal);
+        }
         complete(reading, frame, node.install);
         return;
     }
@@ -119,7 +124,10 @@ export function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef
     const packed = frame.packed(place) !== null;
     frame.growing = packed || !node.value.mode.owned() ? null : new Growing(id, place);
     if (previous !== null) {
-        if (!packed) {
+        const target = frame.link.tree.expressions.at(place);
+        const fixed =
+            is<Reference>(target) || (is<Member>(target) && is<Receiver>(frame.link.tree.expressions.at(target.value)));
+        if (!packed && !fixed) {
             place = frame.temporary(place, true);
             frame.growing = node.value.mode.owned() ? new Growing(id, place) : null;
         }
@@ -175,6 +183,39 @@ function scalarInput(reading: Reading, use: Use): boolean {
     return is<Literal>(kind) || is<Read>(kind);
 }
 
+// The checked scalar save may share an unaliased local register across the right operand.
+function privateUpdate(reading: Reading, frame: Frame, node: Update<Use>, saved: BindingRef): boolean {
+    const place = reading.body.expression(node.place.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = place.kind;
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
+        return false;
+    }
+    const source = reading.body.binding(kind.root);
+    const destination = reading.body.binding(saved);
+    if (!source.mode.owned() || !source.type.same(destination.type) || source.declaration === null) {
+        return false;
+    }
+    const current: borrow<Storage> = source.storage;
+    const next: borrow<Storage> = destination.storage;
+    return (
+        !current.addressRequired &&
+        !current.captured &&
+        !current.sharedCell &&
+        !current.suspended &&
+        !current.escapes &&
+        !current.storedLoan &&
+        !current.requiresBacking &&
+        !frame.kept(kind.root) &&
+        !next.addressRequired &&
+        !next.captured &&
+        !next.sharedCell &&
+        !next.suspended &&
+        !next.escapes &&
+        !next.requiresBacking &&
+        !frame.kept(saved)
+    );
+}
+
 export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     const place = required(reading, frame, node.place);
     const base = reading.body.expression(node.place.expression);
@@ -191,7 +232,15 @@ export function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRe
     const saved = node.saved;
     let left = target;
     if (saved !== null) {
-        left = save(reading, frame, saved, target);
+        if (
+            !packed &&
+            is<Reference>(frame.link.tree.expressions.at(target)) &&
+            privateUpdate(reading, frame, node, saved)
+        ) {
+            frame.bind(saved, target);
+        } else {
+            left = save(reading, frame, saved, target);
+        }
     } else if (packed || !simple) {
         left = frame.temporary(target, false);
     }

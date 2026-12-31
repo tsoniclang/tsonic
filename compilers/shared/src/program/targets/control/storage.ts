@@ -3,6 +3,7 @@ import {
     Compare as Comparison,
     Call as Invoke,
     Cast,
+    Construct,
     type ExpressionKind,
     Field,
     Interpolate,
@@ -25,7 +26,7 @@ import {
 import type { PointUses } from "../../../core/bodies/uses.js";
 import { expressionInputs } from "../../../core/bodies/children.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
-import { Widen } from "../../../core/operations/build.js";
+import { ArrayBuild, Widen } from "../../../core/operations/build.js";
 import { Id } from "../../../base/identity/id.js";
 import { filled, type Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
 import { type ActionId, EndRemaining, Install, Lose, Possible, RunEnd } from "../../../core/bodies/release.js";
@@ -661,7 +662,8 @@ function laterSibling(
         return false;
     }
     const row = rowAt(tree.expressions, owner.position);
-    if (!is<Scalar<Child> | Comparison<Child> | Invoke<Child, Target> | Interpolate<Child>>(row.kind)) {
+    const array = is<Construct<Child>>(row.kind) && is<ArrayBuild>(code.body.row(site).operation);
+    if (!array && !is<Scalar<Child> | Comparison<Child> | Invoke<Child, Target> | Interpolate<Child>>(row.kind)) {
         return false;
     }
     // The interval visits only later operations in this block. Strict
@@ -671,7 +673,11 @@ function laterSibling(
         return false;
     }
     const sibling = points.edge(later);
-    return sibling.decision === null && sameNode(sibling.take.node, owner);
+    return (
+        sibling.decision === null &&
+        sameNode(sibling.take.node, owner) &&
+        (!array || samePoint(sibling.take, edge.take))
+    );
 }
 
 // A target may emit a saved observation as a statement. An earlier

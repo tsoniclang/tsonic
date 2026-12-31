@@ -74,6 +74,10 @@ export class Tree {
     heldParts: Rows<HeldPart>;
     tags: Rows<VariantPath>;
 
+    redirect(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
+        design();
+    }
+
     substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
         design();
     }
