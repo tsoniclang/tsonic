@@ -1,4 +1,6 @@
 /** [lld]
+ * Use copy followed by the closed owner stem for an implicit copy routine. A module pattern without a name uses initialize. Preserve absent source identifiers.
+ * The source layer assigns one logical package spelling to all modules of an instance. Keep the full instance for identity and linking.
  * Emit relative paths from logical package and module components. Protect empty and relative components, remove only the final .ts.
  * Choose nominal declaration, selected public alias, local alias, then canonical record fields. Break ties by logical file and source order. Retain the defining module, independent of any re-export.
  * Build stems in type dependency order. Join closed argument names with underscores and bound generated stems to 96 Unicode scalars while building. Never shorten an authored name alone. Identity codes remain separate.

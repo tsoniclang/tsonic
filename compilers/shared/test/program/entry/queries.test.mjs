@@ -853,6 +853,7 @@ test("an alias reaches the layout behind an interface result without creating bo
 });
 
 test("logical paths, declarations and argument names survive selection", () => {
+    assert.deepEqual([...api.packagePaths()], ["@tsonic/common", "lib_2", "lib_2", "lib_3", "lib_4", "lib_1"]);
     const files = {
         "a/leaf.ts": "type Line = {key: string}; export function line(): Line {return {key:'one'};}",
         "b/leaf.ts": "export function pair(): {qty: int32, amount: int32} {return {qty:3, amount:5};}",
