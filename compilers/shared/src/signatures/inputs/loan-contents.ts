@@ -10,6 +10,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { ruleOf } from "./categories.js";
 import { HiddenStorage } from "../../source/facts.js";
 import { externalClass } from "../../syntax/nodes/production.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
@@ -397,6 +398,10 @@ export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>,
             const list = typeParameters(syntax, node);
             if (place !== null && list !== null) {
                 const item = syntax.items.at(place);
+                // Copying a handle names the same allocation. Its independently
+                // retained payload is not a loan of the handle copy.
+                const rule = ruleOf(bindings, id);
+                const handle = rule !== null && rule.handle();
                 if (!reports.admitWork(chargeHeaders, item.count(), syntax.span(node))) {
                     return false;
                 }
@@ -407,6 +412,7 @@ export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>,
                     if (
                         is<HiddenStorage>(fact) &&
                         fact.holds() &&
+                        !(handle && fact.stored()) &&
                         slot < syntax.childCount(list) &&
                         !layouts.loanless(id, slot)
                     ) {
