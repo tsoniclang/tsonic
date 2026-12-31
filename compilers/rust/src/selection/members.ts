@@ -135,7 +135,13 @@ function caseNames(program: Program, stems: TypeNames, root: TypeId, style: bool
     }
 }
 
-function nameUnions(program: Program, selected: Selected, style: boolean, words: mut<RustNames>, output: mut<UnionNames>): void {
+function nameUnions(
+    program: Program,
+    selected: Selected,
+    style: boolean,
+    words: mut<RustNames>,
+    output: mut<UnionNames>,
+): void {
     const stems: borrow<TypeNames> = selected.selection.facts.names;
     const scope = "tsonic_types";
     for (let pass: uint32 = 0; pass < 3; pass += 1) {
@@ -177,7 +183,11 @@ export function structNames(program: Program, selected: Selected | null, modules
         const type = new Id<TypeRow>(i);
         const nominal = program.classLayout(type);
         if (selected === null && nominal !== null) {
-            reserveType(words, "tsonic_types", nominal.form.external === null ? typeWord(nominal.name, style) : nominal.name);
+            reserveType(
+                words,
+                "tsonic_types",
+                nominal.form.external === null ? typeWord(nominal.name, style) : nominal.name,
+            );
         }
         const kind = program.types.kind(type);
         if (kind.same(kindCallable)) {

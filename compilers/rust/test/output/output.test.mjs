@@ -720,12 +720,15 @@ test("the Rust type style applies once to a union and its payloads and can be di
     const api = await import("@tsonic/rust");
     const { sourceProject } = await import("../support/adapter.mjs");
     for (const style of [true, false]) {
-        const source = sourceProject(false, `
+        const source = sourceProject(
+            false,
+            `
             class line_item { n: int32; constructor(n: int32) { this.n = n; } }
             type item_or_text = line_item | string;
             function wrap(n: int32): item_or_text { return new line_item(n); }
-            export function run(n: int32): boolean { return is<line_item>(wrap(n)); }`);
-        const {assembly, diagnostics} = api.checkSource(source);
+            export function run(n: int32): boolean { return is<line_item>(wrap(n)); }`,
+        );
+        const { assembly, diagnostics } = api.checkSource(source);
         assert.ok(assembly, JSON.stringify(diagnostics));
         const options = api.createOptions();
         if (!style) {
@@ -749,11 +752,18 @@ test("two Rust cases named by the same class use their distinguishing source dir
     const { sourceProject } = await import("../support/adapter.mjs");
     const source = sourceProject(false);
     for (const folder of ["left", "right"]) {
-        api.addModule(source, "project", folder + "/frame.ts", Buffer.from(
-            "export class Frame { n: int32; constructor(n: int32) { this.n = n; } }",
-        ));
+        api.addModule(
+            source,
+            "project",
+            folder + "/frame.ts",
+            Buffer.from("export class Frame { n: int32; constructor(n: int32) { this.n = n; } }"),
+        );
     }
-    api.addModule(source, "project", "main.ts", Buffer.from(`
+    api.addModule(
+        source,
+        "project",
+        "main.ts",
+        Buffer.from(`
         import { Frame as First } from "./left/frame";
         import { Frame as Second } from "./right/frame";
         type Either = First | Second;
@@ -761,7 +771,8 @@ test("two Rust cases named by the same class use their distinguishing source dir
             if (n === 0) return new First(n);
             return new Second(n);
         }
-        export function run(n: int32): boolean { return is<First>(make(n)); }`));
+        export function run(n: int32): boolean { return is<First>(make(n)); }`),
+    );
     api.addRoot(source, "project", "main.ts");
     const { assembly, diagnostics } = api.checkSource(source);
     assert.ok(assembly, JSON.stringify(diagnostics));
