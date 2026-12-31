@@ -497,3 +497,20 @@ test("file imports shorten one path once, keep competing items qualified and pre
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
 });
+
+test("a parameter hides an imported generic function without hiding its qualified call", () => {
+    const { project, diagnostic } = emit(
+        `
+function ratio(divide: int32): int32 { return 42 / divide; }
+export function main(): void { if (ratio(7) !== 6) throw new Error("ratio"); }`,
+        true,
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /fn ratio\(divide: i32\)/);
+    assert.doesNotMatch(body, /^use .*::divide;/m);
+    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide, /);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});

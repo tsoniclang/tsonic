@@ -327,9 +327,12 @@ export function main(): Task<void> { return work(); }`,
     );
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
-    assert.match(text, /\bplain\(\|\| \{ ts0_95_::start\(\) \}\)/);
-    const [, language] = text.match(/#\[path = "([^"]+)"\] mod language;/);
-    assert.match(project.files.find(file => file.path === language).text, /crate::main::main\(\)/);
+    assert.match(text, /use tsonic_runtime::start::plain;/);
+    const [, entry] = text.match(/\bplain\(\|\| \{ (\w+)::start\(\) \}\)/);
+    const modules = [...text.matchAll(/#\[path = "([^"]+)"\] mod (\w+);/g)];
+    const [source] = modules.filter(([, , name]) => name === entry);
+    assert.ok(source, text);
+    assert.match(project.files.find(file => file.path === source[1]).text, /\bmain\(\)/);
 });
 
 test("an async interface implementation starts its task at the slot call", () => {

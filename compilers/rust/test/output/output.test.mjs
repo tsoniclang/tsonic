@@ -369,7 +369,7 @@ export function add(n: int32, x: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /let f = [\w:]+::Function_\d+::Captures0\([\w:]+::Captures0 \{ field0: n \}\);/);
+    assert.match(code, /let f = Function_\d+::Captures0\(Captures0 \{ field0: n \}\);/);
     assert.match(code, /match self \{ Self::Plain\(f\) => f\(a0\), Self::Captures0\(environment\) => /);
     assert.doesNotMatch(code, /Box::new\(|Rc::new\(|dyn /);
 });
