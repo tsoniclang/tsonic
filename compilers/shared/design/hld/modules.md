@@ -12,7 +12,7 @@ The last column names the test folder relative to `test`.
 | platform/self | Compiler implementations compiled by the current compiler in a self-build | — | platform |
 | base/identity | Allocates and indexes typed identities and their sets | arena bit-index id list pair-index sets table uint32-vector | model |
 | base/order | Orders graphs and work lists, detects cycles and tracks ranges | circles graph order range stack | model |
-| base/text | Counts and compares text, digits, offsets and scalar rows | digits scalar-rows text-index text-order units | types |
+| base/text | Formats names, counts and compares text, digits, offsets and scalar rows | digits name-style scalar-rows text-index text-order units | types |
 | source | Owns source locations, input facts and project limits | catalog conditions cursor external facts items limits position project span | project |
 | diagnostics | Admits and orders findings, their source evidence and resource refusals | admission charge codes counter detail diagnostics dimensions finding input location made refusal reports withheld | public |
 | syntax/tokens | Reads characters into tokens with their exact spelling and roles | assignment characters declaration-roles labels leaves modifier operation-roles operators scan terminals | syntax |

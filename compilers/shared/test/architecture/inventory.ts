@@ -36,6 +36,7 @@ export const portable = [
     "base/identity/arena.ts",
     "base/order/circles.ts",
     "base/text/digits.ts",
+    "base/text/name-style.ts",
     "base/order/graph.ts",
     "base/identity/list.ts",
     "base/identity/sets.ts",
