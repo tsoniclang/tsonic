@@ -232,7 +232,7 @@ export class Observations {
         this.domain = domain;
         this.owner = owner;
         this.code = code;
-        this.names = new BodyNames(program, selected.names, code);
+        let names = new BodyNames(program, selected.names, code);
         const makers = new Fillers(code.body);
         const points = new PointUses(code, makers);
         let homes = new Homes(program, selected, number, points, makers);
@@ -249,9 +249,11 @@ export class Observations {
                     unresolved = ref;
                     break;
                 }
+                names.choice(points, ref);
                 appendRow<Access>(modes, action);
             }
         }
+        this.names = move(names);
         this.unresolved = unresolved;
         this.modes = move(modes);
         this.homes = move(homes);
