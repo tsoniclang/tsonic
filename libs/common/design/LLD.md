@@ -1225,6 +1225,7 @@ Check monotonic nanosecond addition before insertion. The deadline alone
 carries the requested live claim. The outer wait always answers false.
 A zero delay joins the due queue in entry order after microtasks.
 
+Detach owns a copy of the ticket number. Its returned action has no origin in the caller.
 Detach cancels the exact ticket. Taking it already removed the alarm and
 claim. Closing after signal cannot dispatch twice. Exhaustion or failed
 registration leaves no alarm or claim. Keep the error of the failing

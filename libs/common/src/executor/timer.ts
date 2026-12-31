@@ -2,7 +2,7 @@ import { suspend } from "../tasks";
 import { timerTicket, timer, cancel } from "./loop";
 import type { Action, Deliver } from "./turns";
 
-function detach(id: uint64): Action {
+function detach(id: owned<uint64>): origins<Action, never> {
     return move((): void => {
         cancel(id);
     });
@@ -21,7 +21,7 @@ export function start(delay: uint32, referenced: boolean): Task<void> {
 }
 
 // A race owns the same alarm directly until its first result.
-export function start(delay: uint32, referenced: boolean, deliver: owned<Deliver>): Action {
+export function start(delay: uint32, referenced: boolean, deliver: owned<Deliver>): origins<Action, never> {
     const id = timerTicket();
     const stop = detach(id);
     try {
