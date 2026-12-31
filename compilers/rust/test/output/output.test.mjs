@@ -100,7 +100,7 @@ test("constructors initialize storage before moving the result", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /pub struct Point/);
-    assert.match(code, /part(\d+) = x;[\s\S]*x: part\1\b/);
+    assert.match(code, /(part(?:_\d+)?) = x;[\s\S]*x: \1\b/);
     assert.doesNotMatch(code, /Space::</);
 });
 
@@ -121,7 +121,7 @@ test("hook cleanup follows both the normal and error edges", () => {
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /fn release\(mut self\)/);
     assert.match(code, /Err\(ts0_error\) => \{\s*Release::release\([^;]*\);\s*return Err\(ts0_error\)/);
-    assert.match(code, /Release::release\([^;]*\);\s*return Ok/);
+    assert.match(code, /Release::release\([^;]*\);\s*Ok/);
 });
 
 test("a single complete leaf hook runs by Drop on both returns", () => {
@@ -154,7 +154,7 @@ test("a conditional move leaves only one owner to release", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /let (_v\d+) = live\d+;\s*if \1 \{\s*\{ let _released = ticket\.take\(\)\.unwrap\(\); \};/);
+    assert.match(code, /let (live_\d+) = live;\s*if \1 \{\s*\{ let _released = ticket\.take\(\)\.unwrap\(\); \};/);
     checkClient(project, "library::run(true); library::run(false);");
 });
 
@@ -174,7 +174,7 @@ test("failed construction releases only initialized fields", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /part(\d+) = [^;]+;[\s\S]*divide[\s\S]*name: part\1\b/);
+    assert.match(code, /(part(?:_\d+)?) = [^;]+;[\s\S]*divide[\s\S]*name: \1\b/);
     assert.doesNotMatch(code, /Space::</);
     checkClient(
         project,
@@ -244,7 +244,7 @@ test("fixed literals and zero fill preserve the extent without a Vec", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /let pair = \[part\d+, part\d+\];/);
+    assert.match(code, /let pair = \[part, part_2\];/);
     assert.match(code, /\[i32; 1024\]/);
     assert.match(code, /\[0i32; 1024\]/);
     assert.doesNotMatch(code, /Vec<|vec!\[/);
@@ -354,9 +354,9 @@ function use(value: Read): int32 { return value.number(); }
 export function next(n: int32): int32 { return use(new Value(n)); }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /pub trait View_\d+/);
-    assert.match(code, /impl View_\d+ for /);
-    assert.match(code, /\.call_0\(\)/);
+    assert.match(code, /pub trait Read/);
+    assert.match(code, /impl Read for /);
+    assert.match(code, /\.number\(\)/);
     assert.doesNotMatch(code, /Box::new\(/);
 });
 
@@ -610,7 +610,7 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\(&\*x\.value\)\.call_0\(\)/);
+    assert.match(text, /\(&\*x\.value\)\.number\(\)/);
     checkClient(project, `assert_eq!(library::run(), 7);`);
 });
 

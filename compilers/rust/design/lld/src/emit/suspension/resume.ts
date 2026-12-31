@@ -10,14 +10,14 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Block } from "../../tree/block.js";
 
-/** [lld] Consume one task through the supplied future or handle ABI. Take failure from the operation point, close from pending, and successful completion from resume. */
+/** [lld] Consume one task through the supplied future or handle ABI. Take failure from the operation point, close from pending, and successful completion from resume. A void delivery runs the same events without a native result binding. */
 export function awaitValue(
     frame: mut<Frame>,
     page: Source,
     wait: Suspension,
     task: ExpressionId,
     direct: boolean,
-): ExpressionId {
+): ExpressionId | null {
     design();
 }
 

@@ -185,13 +185,13 @@ export class RustNames {
         return index !== null && this.counts.at(index) > 1;
     }
 
-    generated(this: mut<RustNames>, scope: string, source: string, firstSuffix: uint32): string {
-        const key = concat(scope, concat("::", publicWord(source)));
-        const index = this.reserved.lookup(key);
-        if (index !== null && this.counts.at(index) > 1 && this.next.at(index) === 0) {
-            this.next.replace(index, this.used.lookup(key) === null ? firstSuffix : 2);
+    available(this: mut<RustNames>, source: string): string | null {
+        const key = publicWord(source);
+        if (this.used.lookup(concat("::", key)) !== null) {
+            return null;
         }
-        return this.claim(scope, source);
+        this.occupy("", key);
+        return identifier(key);
     }
 
     occupy(this: mut<RustNames>, scope: string, name: string): void {

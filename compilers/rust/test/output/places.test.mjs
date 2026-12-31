@@ -629,7 +629,10 @@ test("a failed constructor ends either the installed field or the assembled rece
             return pair.second;
         }`);
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
-    assert.match(body, /\{ let _released = (part_\d+); \};[^]*(\w+) = Pair \{ first: \1,[^]*Release::release\(\2\);/);
+    assert.match(
+        body,
+        /\{ let _released = (part(?:_\d+)?); \};[^]*(\w+) = Pair \{ first: \1,[^]*Release::release\(\2\);/,
+    );
 });
 
 test("nested fixed mutable arguments split a repeated outer index only once", () => {

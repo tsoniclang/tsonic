@@ -77,7 +77,7 @@ import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot }
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
-import { byteStep, character, textValue } from "./words.js";
+import { byteStep, character, textValue, template } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 import { rustTightest } from "../tree/operator.js";
@@ -177,7 +177,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) {
         place(out, tree, row);
     } else if (is<Template>(row)) {
-        template(out, tree, row);
+        template(out, tree, row, expression);
     } else if (is<TextValue>(row)) {
         textValue(out, row);
     } else if (is<PendingPart>(row)) {
@@ -956,44 +956,6 @@ function shape(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Optional |
     } else if (is<Payload>(row)) {
         new ArmPrinter(expression).place(out, tree, id);
     }
-}
-function template(out: mut<Writer>, tree: Tree, row: Template): void {
-    // A tuple fixes evaluation order before either sizing or formatting.
-    out.text("{ let ts0_parts = (");
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
-        expression(out, tree, part.value);
-        out.text(",");
-    }
-    out.text("); let mut ts0_text = String::with_capacity(0usize");
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        const part = tree.templateParts.at(tree.templateParts.item(row.parts, i));
-        out.text(".checked_add(");
-        if (part.bound === 0) {
-            out.text("ts0_parts.");
-            out.text(decimal(i));
-            out.text(".as_str().len()");
-        } else {
-            out.text(decimal(part.bound));
-        }
-        out.text(").unwrap_or_else(|| ");
-        out.path("std::process::abort");
-        out.text("())");
-    }
-    out.text("); ");
-    out.path("core::fmt::Write::write_fmt");
-    out.text('(&mut ts0_text, format_args!("');
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        out.text("{}");
-    }
-    out.text('"');
-    for (let i: uint32 = 0; i < row.parts.count; i += 1) {
-        out.text(", ts0_parts.");
-        out.text(decimal(i));
-    }
-    out.text(")).unwrap(); ");
-    out.path("tsonic_runtime::Text::from");
-    out.text("(ts0_text) }");
 }
 function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
     if (is<Tuple>(row)) {

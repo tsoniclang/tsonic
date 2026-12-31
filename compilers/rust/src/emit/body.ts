@@ -131,7 +131,7 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         inline,
     );
     const row = sealRoutine(frame, page, block, effects);
-    spellings(frame.tree, first);
+    spellings(frame.tree, first, body, frame.first, frame.origins);
     return row;
 }
 
