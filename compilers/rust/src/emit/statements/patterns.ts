@@ -213,7 +213,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
             return null;
         }
         const read = frame.tree.read(selected.name);
-        return frame.tree.dereference(read);
+        return frame.tree.loanPlace(read);
     }
     const single = optionalPayload(page.program, owner.type);
     if (single !== null && !single.same(arm)) {
@@ -233,7 +233,7 @@ function checked(frame: mut<Frame>, page: Source, use: Use, owner: ArmSource, ar
     const key = frame.tree.payloads.add(pattern);
     frame.tree.payloadIndex.insert(pos, 0, key.position);
     const read = frame.tree.read(name);
-    return frame.tree.dereference(read);
+    return frame.tree.loanPlace(read);
 }
 
 export function projectedArm(

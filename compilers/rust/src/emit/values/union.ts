@@ -389,6 +389,11 @@ export function convertUnion(
     ) {
         return frame.expression(new Method(source.value, "unwrap"));
     }
+    const single = optionalPayload(page.program, target);
+    const sameOption = source.type.same(target) && single !== null && !page.layout.boxes.has(single);
+    if (sameOption && single !== null && page.layout.bitwise(single) && !page.layout.pointer(single, readPassing)) {
+        return source.value;
+    }
     let origin = source.value;
     if (reference && is<Cloned | Invoke | Fallible | TailValue | IfValue>(frame.tree.expressionAt(origin))) {
         // The loans of the arms last as long as the copy that they refer to.
@@ -396,13 +401,7 @@ export function convertUnion(
         frame.statement(new Hold(home, origin));
         origin = frame.tree.read(home);
     }
-    const single = optionalPayload(page.program, target);
-    if (
-        source.type.same(target) &&
-        single !== null &&
-        !page.layout.boxes.has(single) &&
-        page.layout.pointer(single, readPassing)
-    ) {
+    if (sameOption && single !== null && page.layout.pointer(single, readPassing)) {
         if (read && !source.loan) {
             return frame.expression(new Method(origin, "as_ref"));
         }

@@ -5,6 +5,7 @@ import type { TypeId } from "@types/rows/type-rows";
 /** [lld]
  * Owns: Rust pattern bindings for the true arm of an optional test.
  * Use a narrowing only at its own selected decision and outcome, and only at an identical native place. Bind once, preserving the original loan form.
+ * The loan in a successful pattern is a safe Rust reference. Dereference it for a value and reuse it directly for a read.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
  */
 import { design } from "../../../design.js";

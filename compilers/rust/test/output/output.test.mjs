@@ -262,8 +262,9 @@ test("nullable scalars use Option and test the discriminant before projection", 
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<i32>/);
-    assert.match(code, /if (\w+)\.is_none\(\) \{[\s\S]*\1\.unwrap\(\)/);
-    assert.doesNotMatch(code, /if let None = /);
+    assert.match(code, /let Some\((\w+)\) = &x else \{\s*return -1i32;\s*\};\s*\*\1/);
+    assert.doesNotMatch(code, /if let None = |\.unwrap\(\)|match &/);
+    checkClient(project, "assert_eq!(library::sum(43), 42);");
 });
 
 test("a tagged scalar and text union has named Rust payloads", () => {
@@ -338,7 +339,8 @@ test("a found position is kept and slices the text", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<Position>/);
-    assert.match(code, /\bslice\(value, match found \{/);
+    assert.match(code, /let Some\((\w+)\) = &found else \{[^}]*\};\s*slice\(value, \1\)/);
+    assert.doesNotMatch(code, /match found \{|slice\(value, &\*/);
     checkClient(
         project,
         `assert_eq!(library::tail(&Text::literal("λ😀ok"))?.as_str(), "😀ok");

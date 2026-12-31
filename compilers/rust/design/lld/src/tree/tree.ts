@@ -127,6 +127,11 @@ export class Tree {
         design();
     }
 
+    /** [lld] A checked Rust loan exposes its place. A shared read may pass the pointer itself. Use the same operation for a bound payload and a redirected arm. */
+    loanPlace(this: mut<Tree>, loan: Id<Expression>): Id<Expression> {
+        design();
+    }
+
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
         design();
     }

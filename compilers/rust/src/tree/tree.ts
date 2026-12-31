@@ -192,6 +192,10 @@ export class Tree {
         return this.expressions.add(new Variable(slot));
     }
 
+    loanPlace(this: mut<Tree>, loan: Id<Expression>): Id<Expression> {
+        return this.expressions.add(new Load(loan, true));
+    }
+
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
         const source = this.expressionAt(pointer);
         if (is<Address>(source)) {
@@ -247,7 +251,7 @@ export class Tree {
 
     // A held arm lends its parts at once. A place that named such a part is reached through that loan.
     reachThrough(this: mut<Tree>, place: Id<Expression>, loan: Id<Expression>): void {
-        const whole = this.expressions.add(new Load(loan, true));
+        const whole = this.loanPlace(loan);
         this.lentPlaces.insert(place.position, 0, whole.position);
     }
 
