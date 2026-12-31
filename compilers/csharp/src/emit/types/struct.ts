@@ -2,7 +2,7 @@ import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Runtime } from "../../tree/catalog.js";
-import { className } from "../../layout/platform.js";
+import { valueName } from "../../layout/platform.js";
 import type { Field } from "@core/storage/layout";
 import { largePayload } from "../../layout/size.js";
 import { variant } from "./variant.js";
@@ -56,7 +56,7 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
                 }
             }
             const value = fieldStorage(layout, id, i);
-            declaration.names.push(distinct(field.name.isEmpty() ? `f${i}` : className(field.name), names));
+            declaration.names.push(distinct(field.name.isEmpty() ? `f${i}` : valueName(field.name), names));
             declaration.fields.push(value);
         }
         used.declaration(declaration);

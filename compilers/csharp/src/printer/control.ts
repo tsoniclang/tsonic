@@ -246,7 +246,7 @@ function fragment(lines: mut<string[]>, map: mut<Mapping>, next: Piece): void {
             lines.push(pieces[n]);
         }
     } else {
-        lines.push(prefix + next.text);
+        lines.push(next.indent + next.text);
     }
 }
 

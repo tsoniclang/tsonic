@@ -209,3 +209,8 @@ export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32)
 export function ordinaryLoan(frame: mut<Frame>, value: uint32): uint32 {
     design();
 }
+
+/** [lld] Record each branch result into the same temporary of the current type. Keep all work inside the producing branch. */
+export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
+    design();
+}

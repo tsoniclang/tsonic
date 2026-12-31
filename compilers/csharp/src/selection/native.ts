@@ -17,7 +17,7 @@ import {
     platformOwner,
     storedHandle,
 } from "../layout/class.js";
-import { className, qualified } from "../layout/platform.js";
+import { valueName, qualified } from "../layout/platform.js";
 import { produces, kindRecord, kindList, kindUInt8, kindString, kindSlice } from "@types/domains/domains";
 import {
     storedArgument,
@@ -103,7 +103,7 @@ function productCall(program: Program, row: External, signature: string): boolea
 
 function sourceMember(row: External, link: Supplier): string | null {
     if (row.signature.receiver) {
-        return link.signature === null ? className(row.name) : link.name;
+        return link.signature === null ? valueName(row.name) : link.name;
     }
     if (row.constructs() || link.signature === null) {
         return link.name;

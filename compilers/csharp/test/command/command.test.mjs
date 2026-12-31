@@ -922,3 +922,85 @@ export function main(): void {
     assert.doesNotMatch(code, /^\s*#error|\bData\.S\d+/m);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
+
+test("a text extension alone supplies the runtime for a prepared suffix", () => {
+    const cwd = temporaryDirectory("text extension ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        'export function main():void { let s = "a"; s += "b"; if (s !== "ab") throw new Error("growth"); }',
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.match(code, /Text\.Extend\(ref /);
+    assert.doesNotMatch(code, /Text\.(?:Single|Concat|Part)\b/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 90000,
+    });
+});
+
+test("stored CLR handles compare references without an identity method", () => {
+    const cwd = temporaryDirectory("handle equality ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `import { Allocation } from "common:allocation";
+import { unsafe } from "lang:unsafe";
+
+export function main(): void {
+    const first = unsafe(() => new Allocation<uint32, uint32>(7, 41));
+    const alias = first;
+    const other = unsafe(() => new Allocation<uint32, uint32>(8, 41));
+    const observed: uint32 = unsafe(() => alias.value());
+    const same = first === alias && first !== other;
+    const x = unsafe(() => first.take());
+    const header: uint32 = unsafe(() => alias.header());
+    const a = unsafe(() => alias.release());
+    const y = unsafe(() => other.take());
+    const b = unsafe(() => other.release());
+    if (!same || x !== observed || y !== 41 || a !== 7 || b !== 8 || header !== a) {
+        throw new Error("Allocation identity or ownership");
+    }
+}
+`,
+    );
+    invoke(cwd, "build", 0);
+    const code = moduleSource(cwd);
+    assert.match(code, /Object\.ReferenceEquals\(first, alias\)/);
+    assert.match(code, /!global::System\.Object\.ReferenceEquals\(first, other\)/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});
+
+test("narrowed union loans pass the original active arm to a borrowed argument", () => {
+    const cwd = temporaryDirectory("narrowed borrowed input ");
+    application(cwd);
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
+    writeFileSync(
+        join(cwd, "src/main.ts"),
+        `
+function consume(value: string | int32 | boolean): int32 {
+    if (is<int32>(value)) return value;
+    if (is<boolean>(value)) return value ? 2 : 3;
+    return value === "word" ? 4 : 5;
+}
+function use(value: owned<string | int32 | boolean | null>): int32 {
+    if (value === null) return 1;
+    return consume(value);
+}
+export function main(): void {
+    if (use(null) !== 1 || use(true) !== 2 || use(false) !== 3 || use("word") !== 4 || use(17) !== 17)
+        throw new Error("lost arm");
+}`,
+    );
+    invoke(cwd, "build", 0);
+    const source = moduleSource(cwd);
+    assert.match(source, /consume\(.*UnionLoan\.From\(/);
+    assert.doesNotMatch(source, /Loan\.Snapshot\(\(\w+ switch/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
+});

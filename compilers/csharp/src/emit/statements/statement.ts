@@ -48,8 +48,6 @@ import {
     If,
     Try,
     LocalFunction,
-    type Statement as NativeStatement,
-    Assign as NativeAssign,
     Declare as NativeDeclare,
     Evaluate as NativeEvaluate,
     Case,
@@ -96,6 +94,7 @@ import {
     request,
     cursorItem,
     close,
+    counted,
 } from "./iteration.js";
 import { Type } from "../../tree/type.js";
 import { kindNever, kindVoid } from "@types/domains/domains";
@@ -1026,35 +1025,4 @@ export function protectedRegion(frame: mut<Frame>, source: Source, node: Protect
         guard.reader = move(reader);
     }
     frame.emit(move(guard));
-}
-
-// Only an initializer declared by the loop moves into the header.
-// An assignment to an outer variable must leave its scope unchanged.
-function counted(frame: Frame, first: uint32, last: uint32): boolean {
-    if (frame.routine.statementNotes.containsKey(first) || frame.routine.statementNotes.containsKey(last)) {
-        return false;
-    }
-    const declaration: borrow<NativeStatement> = frame.routine.statements[first];
-    const update: borrow<NativeStatement> = frame.routine.statements[last];
-    if (
-        !is<NativeDeclare>(declaration) ||
-        !is<NativeAssign>(update) ||
-        declaration.usingValue ||
-        declaration.initial === null
-    ) {
-        return false;
-    }
-    const local = frame.routine.variables[declaration.variable];
-    const target: borrow<Expression> = frame.routine.expressions[update.target];
-    return (
-        local.type.scalar &&
-        !local.conditional &&
-        !local.captured &&
-        local.mode.isEmpty() &&
-        local.backing.isEmpty() &&
-        is<Reference>(target) &&
-        target.slot === declaration.variable &&
-        !target.constant &&
-        target.fields.len() === 0
-    );
 }

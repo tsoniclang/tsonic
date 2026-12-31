@@ -82,23 +82,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         const slot = row.variables[id];
         const type = symbols.spelling(typeName(slot.type));
         const argument = `${attributes(row.attributes, i)}${slot.scoped ? "scoped " : ""}${slot.mode}${type} ${slot.name}`;
-        const note: borrow<Notes | null> = row.inputNotes.get(id);
-        if (note === null) {
-            args.push(argument);
-        } else {
-            let before: string[] = [];
-            leading(before, note, "        ", false);
-            const after = trailing(note, "        ");
-            args.push(
-                "\n" +
-                    before.join("\n") +
-                    (before.len() === 0 ? "" : "\n") +
-                    "        " +
-                    argument +
-                    after +
-                    (after.isEmpty() ? "" : "\n        "),
-            );
-        }
+        args.push(parameter(argument, row.inputNotes.get(id)));
         names.push(slot.mode + slot.name);
     }
     const modifier = !member
@@ -492,4 +476,22 @@ function localTask(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tr
     control(symbols, lines, row, "            ", tree);
     lines.push("        }");
     lines.push("    }");
+}
+
+function parameter(argument: string, note: Notes | null): string {
+    if (note === null) {
+        return argument;
+    }
+    let before: string[] = [];
+    leading(before, note, "        ", false);
+    const after = trailing(note, "        ");
+    return (
+        "\n" +
+        before.join("\n") +
+        (before.len() === 0 ? "" : "\n") +
+        "        " +
+        argument +
+        after +
+        (after.isEmpty() ? "" : "\n        ")
+    );
 }

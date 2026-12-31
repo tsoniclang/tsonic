@@ -1,4 +1,4 @@
-import { type Frame, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
+import { type Frame, chosen, callOnly, discard, finishNever, loaded, mark } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type ExpressionRef, BindingRef, type Point } from "@core/bodies/structure";
 import {
@@ -440,21 +440,6 @@ export function writeConditional(
     }
     const result = chosen(frame, yes, first, no, second);
     frame.emit(new If(condition, yes, no));
-    return result;
-}
-
-// Both sides give their value to one local of the current type.
-function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
-    const type = frame.type;
-    const temp = frame.temporary(type, "choice");
-    frame.emit(new Declare(temp, null, false));
-    const result = frame.add(new Reference(temp));
-    frame.routine.enter(yes);
-    frame.emit(new Assign(result, first, "="));
-    frame.routine.leave();
-    frame.routine.enter(no);
-    frame.emit(new Assign(result, second, "="));
-    frame.routine.leave();
     return result;
 }
 

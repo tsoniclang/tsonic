@@ -49,3 +49,8 @@ export class Declarations {
         design();
     }
 }
+
+/** [lld] Encode a value or member name. Escape reserved tokens in every position. Respect ordinary uses of contextual words such as file and required. */
+export function valueName(module: string): string {
+    design();
+}

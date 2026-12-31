@@ -7,7 +7,14 @@ export const invalidIdentifierUnit: uint32 = 0;
 export const identifierStart: uint32 = 1;
 const continuationOnly: uint32 = 2;
 
+// C# keywords and contextual keywords, https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/
 export function className(module: string): string {
+    const name = valueName(module);
+    const types = " file record required scoped ";
+    return types.contains(" " + name + " ") ? "@" + name : name;
+}
+
+export function valueName(module: string): string {
     let name = "";
     for (const character of module) {
         const code = character.code;
@@ -21,7 +28,7 @@ export function className(module: string): string {
         throw new Error("Missing native module name");
     }
     const words =
-        " abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while file record required scoped var ";
+        " abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while __arglist __makeref __reftype __refvalue ";
     return words.contains(" " + name + " ") ? "@" + name : name;
 }
 

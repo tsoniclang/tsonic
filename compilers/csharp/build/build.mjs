@@ -59,6 +59,7 @@ if (cases) {
         const text = await readFile(join(host, path), "utf8");
         sources.set(path, text.replaceAll(`from "${prefix}/src/`, `from "${prefix}/frontend/`));
     }
+    fixtures.set("src/backend/src/layout/platform.ts", ["className", "valueName"]);
     fixtures.set("src/test/program/ownership/ticket.tsonic.ts", ["ticketAssembly"]);
     fixtures.set("src/test/program/ownership/ending.tsonic.ts", ["failingTicketAssembly"]);
 }

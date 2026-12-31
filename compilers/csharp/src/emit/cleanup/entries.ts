@@ -1,7 +1,14 @@
-import { type SelectedBody, signalCompleted, signalFailed } from "@program/targets/control/bodies";
+import {
+    type SelectedBody,
+    signalCompleted,
+    signalFailed,
+    signalReplacement,
+    writtenSignal,
+} from "@program/targets/control/bodies";
 import { type Homes, retained } from "../frame/bindings.js";
 import {
     type Cleanup,
+    NativeGroup,
     Arrive,
     OrderedStart,
     Ordered,
@@ -25,7 +32,7 @@ import { flag, applyChanges, writeEnd } from "./ends.js";
 import { Type } from "../../tree/type.js";
 import { Declare, If, Evaluate, Assign, Raise, Try } from "../../tree/statement.js";
 import { Child, Negated, Syntax, Reference } from "../../tree/expression.js";
-import { type Point, BindingRef } from "@core/bodies/structure";
+import { type Point, BindingRef, samePoint } from "@core/bodies/structure";
 import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { location } from "../expressions/places.js";
 import { constantOperand } from "../values/constant.js";
@@ -156,6 +163,7 @@ export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
         return;
     }
     if (is<Outcomes>(event.outcomes)) {
+        savedInstallation(frame, source, event, 0);
         const path: borrow<Outcome | null> = event.at(0).completed;
         handled(frame, event, 0, signalCompleted, path);
         if (is<Path>(path)) {
@@ -168,13 +176,29 @@ export function completeAt(frame: mut<Frame>, source: Source, at: Point): void {
         const group = rowAt(groups, i);
         const result: borrow<Outcome | null> = event.at(group.representative).completed;
         handled(frame, event, group, signalCompleted, result);
-        if (is<Path>(result)) {
+        if (is<Path>(result) || event.at(group.representative).replacement !== null) {
             const block = frame.routine.child();
             frame.routine.enter(block);
-            enterCleanup(frame, source, result.transfer, null);
+            savedInstallation(frame, source, event, group);
+            if (is<Path>(result)) {
+                enterCleanup(frame, source, result.transfer, null);
+            }
             frame.routine.leave();
             emitGroup(frame, event, group, rowCount(groups), block);
         }
+    }
+}
+
+function savedInstallation(frame: mut<Frame>, source: Source, event: Event, row: uint32 | NativeGroup): void {
+    const index = is<NativeGroup>(row) ? row.representative : row;
+    const key = event.at(index).replacement;
+    if (key === null) {
+        return;
+    }
+    const target: borrow<InstallValue | null> = rowAt(source.cleanup.entries, key.position).install;
+    if (target !== null && target.source !== null && samePoint(event.point, target.at)) {
+        frame.emission.handle(event, row, signalReplacement, writtenSignal);
+        enterCleanup(frame, source, key, null);
     }
 }
 
@@ -272,7 +296,11 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
             const value = frame.add(move(operand));
             frame.emit(new Assign(destination, value, "="));
         }
-        completeAt(frame, source, target.at);
+        // A handoff already owns completion at the same point. A store
+        // supplies its computed operand and has a distinct installation.
+        if (installation !== null) {
+            completeAt(frame, source, target.at);
+        }
     } else {
         writeEnd(frame, source, work);
     }

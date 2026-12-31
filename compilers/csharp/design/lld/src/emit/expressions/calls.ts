@@ -1,3 +1,4 @@
+import type { Type } from "../../tree/type.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
@@ -73,5 +74,10 @@ export function finishValue(
 
 /** [lld] Read the selected target number for a direct method or direct-only closure. An indirect call uses its callable convention and has no single formal body. */
 export function argumentBody(source: Source, node: Call<Use, Invocation>): uint32 | null {
+    design();
+}
+
+/** [lld] Pass address, view and dispatch receivers as values. A read with no addressable place or a direct value representation needs no byref. Otherwise follow the formal access mode. */
+function receiverMode(receiver: Use, type: Type, dispatch: boolean): string {
     design();
 }

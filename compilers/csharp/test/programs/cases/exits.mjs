@@ -132,6 +132,10 @@ export function run(way: int32): int32[] {
         ],
     };
 
+    yield* replacementCases();
+}
+
+function* replacementCases() {
     for (const async of [false, true]) {
         const call = async ? "await work(finishItem, failFirst);" : "work(finishItem, failFirst);";
         yield {

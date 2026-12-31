@@ -356,3 +356,18 @@ export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32)
     frame.requests.runtime.addresses = true;
     frame.emit(new Declare(home, descriptor, false));
 }
+
+// Both sides give their value to one local of the current type.
+export function chosen(frame: mut<Frame>, yes: uint32, first: uint32, no: uint32, second: uint32): uint32 {
+    const type = frame.type;
+    const temp = frame.temporary(type, "choice");
+    frame.emit(new Declare(temp, null, false));
+    const result = frame.add(new Reference(temp));
+    frame.routine.enter(yes);
+    frame.emit(new Assign(result, first, "="));
+    frame.routine.leave();
+    frame.routine.enter(no);
+    frame.emit(new Assign(result, second, "="));
+    frame.routine.leave();
+    return result;
+}

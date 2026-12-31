@@ -1,3 +1,4 @@
+import type { Type } from "../../tree/type.js";
 import { kindNever } from "@types/domains/domains";
 import { sameStruct, tagged } from "../../layout/union.js";
 import { armType } from "../../layout/shape.js";
@@ -159,20 +160,7 @@ function writeInvocation(
         const value = values[first];
         const type = frame.routine.expressionTypes[value];
         code.arguments.push(new Child(value));
-        code.modes.push(
-            type.address ||
-                type.view ||
-                is<DispatchSlot>(target) ||
-                (receiver.mode.read() &&
-                    !type.interior &&
-                    (receiver.place === null ||
-                        type.scalar ||
-                        type.borrowed ||
-                        type.union ||
-                        type.keyword === "global::Tsonic.Runtime.Binding"))
-                ? ""
-                : mode(receiver.mode, type.interior),
-        );
+        code.modes.push(receiverMode(receiver, type, is<DispatchSlot>(target)));
         first += 1;
     }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
@@ -542,4 +530,22 @@ export function finishValue(
     }
     frame.routine.appendPrefix(block);
     return held;
+}
+
+function receiverMode(receiver: Use, type: Type, dispatch: boolean): string {
+    if (type.address || type.view || dispatch) {
+        return "";
+    }
+    if (
+        receiver.mode.read() &&
+        !type.interior &&
+        (receiver.place === null ||
+            type.scalar ||
+            type.borrowed ||
+            type.union ||
+            type.keyword === "global::Tsonic.Runtime.Binding")
+    ) {
+        return "";
+    }
+    return mode(receiver.mode, type.interior);
 }

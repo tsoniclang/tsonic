@@ -246,11 +246,11 @@ function update(symbols: Symbols, row: Routine, slot: uint32, name: string, inde
         return "";
     }
     const local = row.variables[slot];
-    const kind = local.type.keyword;
-    const integer = kind === "int" || kind === "uint" || kind === "long" || kind === "ulong";
+    const keyword = local.type.keyword;
+    const integer = keyword === "int" || keyword === "uint" || keyword === "long" || keyword === "ulong";
     if (
-        (!integer && kind !== "double" && kind !== "float") ||
-        cast.keyword !== kind ||
+        (!integer && keyword !== "double" && keyword !== "float") ||
+        cast.keyword !== keyword ||
         !local.backing.isEmpty() ||
         local.type.address ||
         local.captured ||

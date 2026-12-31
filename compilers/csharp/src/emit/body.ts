@@ -12,7 +12,7 @@ import type { ModuleKey } from "@source/project";
 import { kindVoid, kindNever } from "@types/domains/domains";
 import { ConstructorBody, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { internal } from "../selection/diagnostic.js";
-import { className } from "../layout/platform.js";
+import { valueName } from "../layout/platform.js";
 import { selectedResult } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
@@ -53,14 +53,14 @@ export function writeBody(
     const name = body.definition.name;
     const identity = body.id;
     if (name !== null && !name.isEmpty()) {
-        routine.authored = className(name);
+        routine.authored = valueName(name);
         if (is<Id<InstanceKey>>(identity) && rowCount(body.definition.actuals) !== 0) {
-            routine.application = className(selected.facts.names.instance(identity));
+            routine.application = valueName(selected.facts.names.instance(identity));
         }
     } else if (is<Id<InstanceKey>>(identity)) {
         const suggested = selected.facts.names.instance(identity);
         if (!suggested.isEmpty()) {
-            routine.authored = className(suggested);
+            routine.authored = valueName(suggested);
         }
     }
     routine.constructs = is<ConstructorBody>(body.form);

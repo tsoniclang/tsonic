@@ -124,6 +124,11 @@ writer. No callback or second dispatcher connects the families.
    `printer/code.expression`. Lend the current native routine for child
    indices. No reference to a routine survives a printing call. Use parentheses for the exact precedence and
    association, preserve sites and print authored spelling on every use.
+   Use the fixed C# keyword table at each declaration. Preserve the
+   source spelling where valid. Use a verbatim identifier for a reserved
+   word and for contextual words only in restricted positions. Reuse that
+   decision at every reference. Test the table against the pinned compiler
+   outside user builds.
    Resolve shared module paths and type homes once in project emission.
    Pass the printer only the native file paths, C# owners and type homes
    keyed by the numbers already in the native tree.

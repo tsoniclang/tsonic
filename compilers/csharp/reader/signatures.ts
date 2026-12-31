@@ -423,18 +423,10 @@ export function methodItem(
         item.link.result = "LayoutQuery";
     }
     item.link.waits = result.conversion.startsWith("await(");
-    let text = result.text;
     if (params.outputs.len() > 0) {
         item.rank += 1;
     }
-    if (params.outputs.len() === 1 && text === "void") {
-        text = params.outputs[0].split(": ")[1];
-    } else if (params.outputs.len() > 0) {
-        if (text !== "void") {
-            params.outputs.push("returned: " + text);
-        }
-        text = "{ " + params.outputs.join("; ") + " }";
-    }
+    let text = outputText(result.text, params.outputs);
     const cursor =
         source.framework &&
         (sig.result.name === "System.Collections.IEnumerator" ||
@@ -634,4 +626,17 @@ export function fieldItem(scope: Scope, owner: string, row: uint32): Item {
     item.text = item.key + ": " + result + ";";
     operation(item, source, type, []);
     return move(item);
+}
+
+function outputText(text: string, outputs: mut<string[]>): string {
+    if (outputs.len() === 0) {
+        return text;
+    }
+    if (outputs.len() === 1 && text === "void") {
+        return outputs[0].split(": ")[1];
+    }
+    if (text !== "void") {
+        outputs.push("returned: " + text);
+    }
+    return "{ " + outputs.join("; ") + " }";
 }

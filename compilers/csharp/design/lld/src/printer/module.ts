@@ -1,3 +1,4 @@
+import type { Notes } from "../tree/item.js";
 import { design } from "../../design.js";
 import type { Struct } from "../tree/item.js";
 import { Symbols } from "./types.js";
@@ -56,5 +57,10 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
 
 /** [lld] Print module support and release methods using the same native control printer. For a widened worker dispatch emit the overload without the executor from the same table, including only arms that require no executor. Use the same native delegate call for both overloads of an argumentless job. */
 function helpers(symbols: mut<Symbols>, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
+    design();
+}
+
+/** [lld] Print one input with its own leading and trailing comments. Leave the separator after the closing line comment. */
+function parameter(argument: string, note: Notes | null): string {
     design();
 }

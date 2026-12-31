@@ -79,3 +79,8 @@ export function fieldItem(scope: Scope, owner: string, row: uint32): Item {
 export function changesOwner(source: Assembly, method: uint32): boolean {
     design();
 }
+
+/** [lld] A sole out parameter replaces a void result. Multiple outputs become a product with the method return value last, when present. */
+function outputText(text: string, outputs: mut<string[]>): string {
+    design();
+}

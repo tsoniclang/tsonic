@@ -16,8 +16,8 @@ import { writeUse } from "../expressions/expression.js";
 import { protectedValue, finishValue } from "../expressions/calls.js";
 import { suspend } from "../suspension/resume.js";
 import { Type } from "../../tree/type.js";
-import { Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
-import { Syntax, Reference } from "../../tree/expression.js";
+import { type Statement, Assign, Declare, Evaluate, For, Break, If } from "../../tree/statement.js";
+import { type Expression, Syntax, Reference } from "../../tree/expression.js";
 import { completeAt } from "../cleanup/entries.js";
 import { rowCount, rowAt } from "@platform/list";
 import { signalExhausted, type Storage, signalLeft } from "@program/targets/control/bodies";
@@ -344,4 +344,30 @@ export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop:
     frame.routine.leave();
     const failed = frame.add(new Syntax(["!(", ")"], [test]));
     frame.emit(new If(failed, exit, null));
+}
+
+// Only an initializer declared by the loop moves into the header.
+// An assignment to an outer variable must leave its scope unchanged.
+export function counted(frame: Frame, first: uint32, last: uint32): boolean {
+    if (frame.routine.statementNotes.containsKey(first) || frame.routine.statementNotes.containsKey(last)) {
+        return false;
+    }
+    const declaration: borrow<Statement> = frame.routine.statements[first];
+    const update: borrow<Statement> = frame.routine.statements[last];
+    if (!is<Declare>(declaration) || !is<Assign>(update) || declaration.usingValue || declaration.initial === null) {
+        return false;
+    }
+    const local = frame.routine.variables[declaration.variable];
+    const target: borrow<Expression> = frame.routine.expressions[update.target];
+    return (
+        local.type.scalar &&
+        !local.conditional &&
+        !local.captured &&
+        local.mode.isEmpty() &&
+        local.backing.isEmpty() &&
+        is<Reference>(target) &&
+        target.slot === declaration.variable &&
+        !target.constant &&
+        target.fields.len() === 0
+    );
 }

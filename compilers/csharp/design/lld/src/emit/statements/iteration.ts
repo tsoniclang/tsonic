@@ -98,3 +98,8 @@ export function appendTail(frame: mut<Frame>, base: uint32, home: uint32, first:
 export function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
     design();
 }
+
+/** [lld] A counted header requires an uncommented declaration and an update of that same plain uncaptured scalar slot. Do not narrow an outer declaration scope. */
+export function counted(frame: Frame, first: uint32, last: uint32): boolean {
+    design();
+}

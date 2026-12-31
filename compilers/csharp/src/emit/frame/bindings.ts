@@ -25,7 +25,7 @@ import { type Routine, Variable } from "../../tree/routine.js";
 import type { Program } from "@program/rows/program";
 import { internal } from "../../selection/diagnostic.js";
 import { distinct } from "../../tree/item.js";
-import { className } from "../../layout/platform.js";
+import { valueName } from "../../layout/platform.js";
 import type { PassingMode } from "@types/rows/type-rows";
 import { type StatementKind, Declare } from "@core/bodies/statements";
 import { type Use, type Suspension, type ItemDelivery, Lend } from "@program/targets/control/events";
@@ -80,7 +80,7 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
 function localName(names: Suggestion, position: uint32): string {
     const authored = names.authored(position);
     if (authored !== null) {
-        return className(authored);
+        return valueName(authored);
     }
     const words = names.words(position);
     let name = "";
@@ -101,7 +101,7 @@ function localName(names: Suggestion, position: uint32): string {
             name = word;
         }
     }
-    return className(name);
+    return valueName(name);
 }
 
 export function nameLocal(routine: mut<Routine>, slot: uint32, names: Suggestion | null): void {
@@ -156,7 +156,7 @@ export class Homes {
             let local = bindingSlot(layout, row, type);
             const name = row.name;
             if (name !== null && !name.isEmpty()) {
-                local.name = distinct(className(name), routine.taken);
+                local.name = distinct(valueName(name), routine.taken);
             }
             this.variables.push(routine.variables.len());
             routine.variables.push(local);

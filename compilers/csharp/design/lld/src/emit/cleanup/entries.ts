@@ -1,6 +1,6 @@
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Homes } from "../frame/bindings.js";
-import type { Cleanup, Region, StepRef, Action, Entry, Ordered } from "@program/targets/control/cleanup";
+import type { Cleanup, Region, StepRef, Action, Entry, Ordered, NativeGroup } from "@program/targets/control/cleanup";
 import { design } from "../../../design.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -74,5 +74,10 @@ function action(frame: mut<Frame>, source: Source, row: Action, installation: ui
 
 /** [lld] Use the specified suffix index. Emit compatible using or one finalizer, nesting only for fallible ends with remaining work. Keep the last escaping failure. */
 export function writeOrdered(frame: mut<Frame>, source: Source, entry: Entry, region: Ordered): void {
+    design();
+}
+
+/** [lld] A saved value may be installed at the very point that hands it off. Follow the selected replacement first, including samples and the changes at Install. The caller handles this same point's completion once after the installation. Separately supplied replacements keep their own installation completion. */
+function savedInstallation(frame: mut<Frame>, source: Source, event: Event, row: uint32 | NativeGroup): void {
     design();
 }
