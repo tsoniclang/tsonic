@@ -63,7 +63,7 @@ export function recordField(
     design();
 }
 
-/** [lld] Whether the first operand can fail before the object has any content. */
+/** [lld] Whether the first item of a new collection can fail while nothing is in it. Then the item comes before the collection, because Mojo wants an end of the collection on every way. The question goes into the operands of the item. */
 export function firstFails(reading: Reading, frame: Frame, type: TypeId, part: ConstructionPart<Use>): boolean {
     design();
 }

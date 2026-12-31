@@ -6,7 +6,7 @@ import { loanForm } from "../../layout/loan.js";
 import { absence, armTag, onlyArm, scalar, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { Choice, type Expression, Load } from "../../tree/expression.js";
-import { intrinsicOptional, intrinsicPointer } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicPointer, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 import { operatorIsNot } from "../../tree/operator.js";
@@ -23,6 +23,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { armType, loanType, valueType } from "../types/typing.js";
+import { plainInvoke } from "../adapters/view.js";
 
 // Lowering §30.1. The tag and the field share the closed arm number, not its native spelling.
 
@@ -137,8 +138,11 @@ export function optionalFields(link: mut<Link>, from: TypeId, to: TypeId, value:
     }
     const none = link.tree.addExpression(absent);
     const there = binary(link.tree, operatorIsNot, value, none);
-    const present = integer(link.tree, armTag(link.program, arm));
-    const missing = integer(link.tree, 0);
+    const number = integer(link.tree, armTag(link.program, arm));
+    const zero = integer(link.tree, 0);
+    // Mojo gives a choice between two bare numbers the type `Int`.
+    const present = plainInvoke(link, intrinsicUInt32, number);
+    const missing = plainInvoke(link, intrinsicUInt32, zero);
     let inputs = new IdList<Expression>();
     const tag = link.tree.addExpression(new Choice(there, present, missing));
     inputs.append(tag);

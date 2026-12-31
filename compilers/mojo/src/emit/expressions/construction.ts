@@ -7,7 +7,7 @@ import type {
     FieldGroup,
     Initializer,
 } from "@core/bodies/expressions";
-import type { BindingRef } from "@core/bodies/structure";
+import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
 import { is } from "@platform/core";
 import type { borrow, uint32, mut } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
@@ -32,6 +32,7 @@ import { fieldAt } from "../../layout/class.js";
 import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { Assign, Evaluate } from "../../tree/statement.js";
+import { Cast, Construct, FunctionValue, Literal, Read } from "@core/bodies/expressions";
 
 export function installField(
     reading: Reading,
@@ -127,12 +128,47 @@ export function recordField(
     fields.append(fieldInput(frame.link, type, field.position, given));
 }
 
-export function firstFails(reading: Reading, frame: Frame, type: TypeId, part: ConstructionPart<Use>): boolean {
-    if (!is<Initializer<Use>>(part) || !frame.link.layout.releasing.requiresPlan(type)) {
+// Whether an operand can leave before its value is there.
+function leaves(reading: Reading, id: ExpressionRef): boolean {
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(id).kind;
+    if (is<Read>(kind) || is<Literal>(kind) || is<FunctionValue<Use>>(kind)) {
         return false;
     }
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
-        part.value.expression,
-    ).kind;
-    return is<Call<Use, Invocation>>(kind) && kind.target.fails;
+    if (is<Cast<Use>>(kind)) {
+        return leaves(reading, kind.value.expression);
+    }
+    if (is<Call<Use, Invocation>>(kind)) {
+        if (kind.target.fails) {
+            return true;
+        }
+        const receiver: borrow<Use | null> = kind.receiver;
+        if (receiver !== null && leaves(reading, receiver.expression)) {
+            return true;
+        }
+        for (let i: uint32 = 0; i < rowCount(kind.inputs); i += 1) {
+            if (leaves(reading, rowAt(kind.inputs, i).expression)) {
+                return true;
+            }
+        }
+        return kind.callee !== null;
+    }
+    if (is<Construct<Use>>(kind)) {
+        for (let i: uint32 = 0; i < rowCount(kind.parts); i += 1) {
+            const part = rowAt(kind.parts, i);
+            const source = is<Initializer<Use>>(part) ? part.value.expression : part.source.expression;
+            if (leaves(reading, source)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
+export function firstFails(reading: Reading, frame: Frame, type: TypeId, part: ConstructionPart<Use>): boolean {
+    return (
+        is<Initializer<Use>>(part) &&
+        frame.link.layout.releasing.requiresPlan(type) &&
+        leaves(reading, part.value.expression)
+    );
 }
