@@ -2,7 +2,7 @@
 
 [The checked program](../../shared/design/HLD.md#5-core-program) defines meaning.
 [The target interface](../../shared/design/hld/writers.md) supplies target queries.
-The numbered parts below describe the C# target. The [writer design](hld/LLD.md) links the file inventory and the
+The [source forms](hld/01b-source-forms.md) govern the C# target. The [writer design](hld/LLD.md) links the file inventory and the
 [declaration skeleton](lld/design.ts). [Part 1](hld/01-output.md#1-directory-structure)
 lists the other files.
 

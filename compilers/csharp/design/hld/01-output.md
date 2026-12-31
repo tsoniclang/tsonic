@@ -246,9 +246,11 @@ Use the logical path from shared, with safe relative components. Keep folders an
 case. A path collision after native normalization changes only the colliding
 leaf. Include declarations and closed applications in the file of their
 definition or selected alias, even if it has no functions. A re-export changes
-no owner. Derive the internal static class from the file leaf. Use that owner
-on calls across classes, including callbacks, exports and the application entry.
-Keep receiver methods on their structs. Only target support belongs in
+no owner. Follow [source forms 1–10 and 26–28](01b-source-forms.md).
+Each directory supplies its namespace and each file with free members
+supplies a static class. Use sorted static imports for simple calls and
+qualify only conflicts. Use the same owner plan for callbacks, exports and
+the entry. Put receiver methods in the single definition of their type. Only target support belongs in
 `CompilerServices`, shapes without a source in `Layouts`.
 
 Preserve names of declared union aliases. For an anonymous union name

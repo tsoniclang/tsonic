@@ -14,8 +14,8 @@ import { AboveMinimum, None, Required, Residual, Stated } from "../../../fronten
 import { Element, carrierType } from "../../src/layout/carrier.js";
 import { ListAction, SliceAction } from "../../../frontend/core/operations/machine.js";
 import { machineCall } from "../../src/printer/machine/machine.js";
-import { ExecutorInputs } from "../../src/printer/runtime/executor.js";
-import { Tree } from "../../src/tree/tree.js";
+import { Symbols } from "../../src/printer/types.js";
+import { SourceFiles, Tree } from "../../src/tree/tree.js";
 import { MachineUnit } from "../../src/tree/expression.js";
 import { Indexed, listAction, sliceAction } from "../../src/printer/indexed.js";
 import { Runtime, requireMachine } from "../../src/tree/catalog.js";
@@ -144,7 +144,8 @@ export function fixtureProgram(runtime: string): string {
     checkShapes();
     checkStorage(runtime);
     let used = new Runtime();
-    const executor = new ExecutorInputs(new Tree());
+    const filesById = new SourceFiles(new Map<uint32, string>(), new Map<uint32, string>(), new Map<uint32, uint32>());
+    const symbols = new Symbols(new Tree(), [], true, move(filesById));
     const element = new Element(int32Type, kindInt32, "int", false, false);
     let calls: string[] = [];
     for (let i: uint32 = 0; i < machineCount; i++) {
@@ -172,8 +173,8 @@ export function fixtureProgram(runtime: string): string {
             }
             calls.push(
                 is<ListAction>(op)
-                    ? listAction(method, layout, names, `${i}U`)
-                    : sliceAction(method, layout, names, `${i}U`),
+                    ? listAction(symbols, method, layout, names, "")
+                    : sliceAction(method, layout, names, ""),
             );
             continue;
         }
@@ -182,7 +183,7 @@ export function fixtureProgram(runtime: string): string {
         const method = machineMethod(op);
         requireMachine(used, method);
         const unit = new MachineUnit(method, owner, "int", true);
-        calls.push(machineCall(executor, unit, names, "", false));
+        calls.push(machineCall(symbols.executor, unit, names, "", false));
     }
     const files = runtimeFiles(used);
     return files.join(",") + "\n" + calls.join("\n") + "\n" + messages().text;

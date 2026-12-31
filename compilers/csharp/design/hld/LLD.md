@@ -402,3 +402,28 @@ is needed only by a provider.
 - [Locations, calls and captures](writer/locations.md)
 - [Decisions, failure and cleanup](writer/control.md)
 - [Iteration and suspension](writer/iteration.md)
+
+## Source forms
+
+Apply the [numbered rules and permitted departures](01b-source-forms.md)
+to the entire writer. Each decision below uses the checked facts for this
+emission. Resolve identifiers before writing C# expressions.
+
+| Rows | Decision and owner |
+| --- | --- |
+| 1–5, 26–28, 50, 52 | Project emission assigns the package and directory components, declaration homes and file classes. Symbols binds uses, including callbacks and the entry, by identity. Group imports by the consuming file. Reserve child namespaces, authored types and authored siblings first. Extend conflicting declarations by the shortest distinguishing source word, then role, then a free ordinal. Use parseFunc and piValue for class-name conflicts and frameModule beside frame/. Qualify the call on ambiguous imports, hiding or overload changes. Emit sorted imports once. |
+| 4, 6–7, 36, 49 | Frame binding chooses the receiver from its location and lifetime. Collect instance methods by the selected receiver before printing its fields and body once. A stable borrowed receiver can use extension syntax when the argument order and selected binding are identical. Keep a factory when an ordinary constructor would lose a partial owner. |
+| 8 | Bind a constant to the class of its defining file. Keep first-use materialization separate when effects or dependency order require it. Never run an initializer for an import. |
+| 9–10, 21, 33, 44 | Layout uses the selected public alias, defining home and declaration order from TypeNames. Index facts by type identity even when spellings coincide. Expand illegal open aliases. Constrain generic bodies only on proven common representation, calls, rights, cleanup and cost. Choose closed dispatch for identity-changing boxing. Selection supplies residual operations. |
+| 11–14, 34–35 | Emit a native pattern for disjoint cases. Otherwise use the exact named discriminator and active payload. Reuse a borrowed projection only on the matching stamped decision and taken edge supplied by shared. Invalidation ends reuse. Keep the subject single and each lazy expression on its selected edge. |
+| 15, 40 | Control reconstructs loops from their test, step, exit and continue edges. A stepped continue executes the step once. Use structured control for outer transfers. Native iteration must preserve first advance and child close. |
+| 16–18, 22–24, 36–38, 46, 48 | Expression emission follows the ordered operands and saved places. Use the shared transfer, loan and capture decisions. Retain the smallest binding needed for use count, ordering, failure, address, lifetime, control join, suspension or cleanup. Check destination before replacement. Inline only equivalent text conversions. |
+| 19–20, 25, 37, 40–43 | Control and runtime emission preserve the selected handler and pending outcome through reverse cleanup, including partial fields, temporaries and discarded results. Keep explicit failing and awaited cleanup. Keep a frame for incompatible suspension, cancellation or close. Use the selected thread scope, join, guard and ordered provider. |
+| 29–30, 39, 47, 51, 53 | Literal and machine printers preserve bits, width, overflow and encoding. Native adapters perform the selected conversion once, preserving faults without synthesis of source locations. Reject a missing provider. |
+| 31–32 | Attach notes to surviving declarations, expressions and members. Project configuration owns intentional policy warnings. Remove generated causes of diagnostics. |
+| 45 | Layout selects a value, fixed extent, list, span or durable view from the representation and location proofs. Never copy a reference to manufacture a new identity. |
+
+Validate with colliding declarations, external and local calls, aliases,
+type-only modules, confined and retained receivers, and paired observations
+of evaluation and failure order. Compare complete regenerations byte for
+byte and record departure counts against the same generated compiler.
