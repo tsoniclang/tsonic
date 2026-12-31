@@ -59,21 +59,13 @@ export class Instruction implements ImplicitlyCopyable {
     readonly premise: string | null;
     readonly inputs: Run<Expression>;
     readonly element: MachineElement;
-    readonly place: string;
     readonly growth: Growth | null;
 
-    constructor(
-        operation: MachineOp,
-        inputs: Run<Expression>,
-        element: MachineElement,
-        place: string,
-        growth: Growth | null,
-    ) {
+    constructor(operation: MachineOp, inputs: Run<Expression>, element: MachineElement, growth: Growth | null) {
         this.premise = machinePremise(operation);
         this.operation = operation;
         this.inputs = inputs;
         this.element = element;
-        this.place = place;
         this.growth = growth;
     }
 
@@ -483,11 +475,9 @@ export class Foreign implements ImplicitlyCopyable {
 export class NativeResult implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly error: string;
-    readonly site: string;
-    constructor(value: Id<Expression>, error: string, site: string) {
+    constructor(value: Id<Expression>, error: string) {
         this.value = value;
         this.error = error;
-        this.site = site;
     }
 }
 

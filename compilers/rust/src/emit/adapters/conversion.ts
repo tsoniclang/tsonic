@@ -298,7 +298,7 @@ function iterator(
         if (mode === null || mode === "none" || !errorMode(mode) || rowCount(parts) !== 1 || !is<NativeResult>(call)) {
             return null;
         }
-        value = tree.expressions.add(new NativeResult(value, mode, call.site));
+        value = tree.expressions.add(new NativeResult(value, mode));
         child = rowAt(parts, 0);
     }
     const body = convert(tree, forms, value, child, new Side(item, type, false, side.temporary, null));

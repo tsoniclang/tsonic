@@ -74,7 +74,7 @@ mod tests {
                 panic!("polled during close");
             }, |_| {
                 assert_eq!(seen.replace(1), 0);
-                Err(fault::bounds("close"))
+                Err(fault::Failure::new(crate::Text::literal("The index is out of range"), "close"))
             }));
             let Poll::Ready(Closed(Err(error))) = future.poll(&mut close_context()) else { panic!() };
             assert_eq!(error.place(), "close");

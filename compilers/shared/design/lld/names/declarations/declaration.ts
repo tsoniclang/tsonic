@@ -33,6 +33,11 @@ export function spelling(syntax: Syntax, node: NodeId): string {
     design();
 }
 
+/** [lld] Only a type alias without an item in a described module binds an omitted input. It contributes a type but no module name. */
+export function omittedAlias(syntax: Syntax, definition: NodeId): boolean {
+    design();
+}
+
 export function libraryName(syntax: Syntax, definition: NodeId, name: NodeId): string {
     design();
 }

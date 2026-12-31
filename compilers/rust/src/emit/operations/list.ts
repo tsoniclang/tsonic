@@ -3,7 +3,7 @@ import { AsyncSequence, SequenceBody, Task, nativeSignal, signalFailed } from "@
 import { kindSlice } from "@types/domains/domains";
 import type { ConstantId } from "@core/storage/constant";
 import type { Fault } from "@types/domains/operators";
-import { Address, Variable, Builtin, type Expression, Fallible, Method, TextValue } from "../../tree/expression.js";
+import { Address, Variable, Builtin, type Expression, Fallible, Method } from "../../tree/expression.js";
 import { Hold, Pair } from "../../tree/statement.js";
 import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
@@ -27,7 +27,6 @@ import {
     type Use,
 } from "@program/targets/control/events";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { placeText } from "../frame/link.js";
 
 export function selector(frame: mut<Frame>, page: Source, use: Use, event: Event, index: ExpressionId): ExpressionId {
     const check: borrow<Fault | BoundCheck | null> = event.check;
@@ -94,7 +93,6 @@ export function bound(frame: mut<Frame>, page: Source, event: Event, base: Expre
     let args = new IdList<Expression>();
     args.append(index);
     args.append(measured);
-    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const call = new Builtin(path, frame.tree.expressions.run(args), true);
     const value = frame.expression(call);
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
@@ -130,7 +128,6 @@ export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: 
     args.append(direct ? source : frame.expression(new Address(source, row.source.mode.mutable(), false)));
     args.append(at);
     const event = eventAt(page.body, row.begin);
-    args.append(frame.expression(new TextValue(placeText(page.program, event.site), false)));
     const name = row.mode.mutable() ? "tsonic_runtime::slice::split_mut" : "tsonic_runtime::slice::split";
     const outcome: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).failed;
     if (

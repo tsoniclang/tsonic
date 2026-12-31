@@ -3,19 +3,19 @@
 use crate::{Failure, fault, list};
 
 #[inline]
-pub fn check(index: u32, count: u32, place: &'static str) -> Result<(), Failure> {
-    if index < count { Ok(()) } else { Err(fault::bounds(place)) }
+pub fn check(index: u32, count: u32) -> Result<(), Failure> {
+    if index < count { Ok(()) } else { Err(fault::bounds()) }
 }
 
 #[inline]
-pub fn split_check(index: u32, count: u32, place: &'static str) -> Result<(), Failure> {
-    if index <= count { Ok(()) } else { Err(fault::bounds(place)) }
+pub fn split_check(index: u32, count: u32) -> Result<(), Failure> {
+    if index <= count { Ok(()) } else { Err(fault::bounds()) }
 }
 
 #[inline]
-fn range(start: u32, end: u32, len: usize, place: &'static str) -> Result<std::ops::Range<usize>, Failure> {
-    if start > end { return Err(fault::wrongorder(place)); }
-    split_check(end, list::count(len), place)?;
+fn range(start: u32, end: u32, len: usize) -> Result<std::ops::Range<usize>, Failure> {
+    if start > end { return Err(fault::wrongorder()); }
+    split_check(end, list::count(len))?;
     Ok(start as usize..end as usize)
 }
 
@@ -33,39 +33,39 @@ pub fn whole<T>(items: &[T]) -> &[T] { items }
 pub fn whole_mut<T>(items: &mut [T]) -> &mut [T] { items }
 
 #[inline]
-pub fn part<'a, T>(items: &'a [T], start: u32, end: u32, place: &'static str) -> Result<&'a [T], Failure> {
-    let bounds = range(start, end, items.len(), place)?;
+pub fn part<'a, T>(items: &'a [T], start: u32, end: u32) -> Result<&'a [T], Failure> {
+    let bounds = range(start, end, items.len())?;
     Ok(&items[bounds])
 }
 
 #[inline]
-pub fn part_mut<'a, T>(items: &'a mut [T], start: u32, end: u32, place: &'static str) -> Result<&'a mut [T], Failure> {
-    let bounds = range(start, end, items.len(), place)?;
+pub fn part_mut<'a, T>(items: &'a mut [T], start: u32, end: u32) -> Result<&'a mut [T], Failure> {
+    let bounds = range(start, end, items.len())?;
     Ok(&mut items[bounds])
 }
 
 #[inline]
-pub fn from<'a, T>(items: &'a [T], start: u32, place: &'static str) -> Result<&'a [T], Failure> {
-    split_check(start, list::count(items.len()), place)?;
+pub fn from<'a, T>(items: &'a [T], start: u32) -> Result<&'a [T], Failure> {
+    split_check(start, list::count(items.len()))?;
     Ok(&items[start as usize..])
 }
 
 #[inline]
-pub fn from_mut<'a, T>(items: &'a mut [T], start: u32, place: &'static str) -> Result<&'a mut [T], Failure> {
-    split_check(start, list::count(items.len()), place)?;
+pub fn from_mut<'a, T>(items: &'a mut [T], start: u32) -> Result<&'a mut [T], Failure> {
+    split_check(start, list::count(items.len()))?;
     Ok(&mut items[start as usize..])
 }
 
 #[inline]
-pub fn split<'a, T>(items: &'a [T], at: u32, place: &'static str) -> Result<(&'a [T], &'a [T]), Failure> {
-    split_check(at, list::count(items.len()), place)?;
+pub fn split<'a, T>(items: &'a [T], at: u32) -> Result<(&'a [T], &'a [T]), Failure> {
+    split_check(at, list::count(items.len()))?;
     Ok(halves(items, at))
 }
 
 #[inline]
-pub fn split_mut<'a, T>(items: &'a mut [T], at: u32, place: &'static str)
+pub fn split_mut<'a, T>(items: &'a mut [T], at: u32)
     -> Result<(&'a mut [T], &'a mut [T]), Failure> {
-    split_check(at, list::count(items.len()), place)?;
+    split_check(at, list::count(items.len()))?;
     Ok(halves_mut(items, at))
 }
 
@@ -115,10 +115,10 @@ mod tests {
 
     #[test]
     fn ordering_precedes_bounds() {
-        assert_eq!(part(&[1][..], 3, 2, "p").unwrap_err().message().as_str(), "The end is before the start");
-        assert!(part(&[1][..], 1, 1, "p").unwrap().is_empty());
-        assert!(check(1, 1, "p").is_err());
-        assert!(part(&[1][..], 0, 2, "p").is_err());
+        assert_eq!(part(&[1][..], 3, 2).unwrap_err().message().as_str(), "The end is before the start");
+        assert!(part(&[1][..], 1, 1).unwrap().is_empty());
+        assert!(check(1, 1).is_err());
+        assert!(part(&[1][..], 0, 2).is_err());
     }
 }
 
@@ -129,11 +129,11 @@ mod views {
     #[test]
     fn split_retains_two_disjoint_mutable_regions() {
         let mut source = [1, 2, 3];
-        let (a, b) = split_mut(&mut source[..], 1, "p").unwrap();
+        let (a, b) = split_mut(&mut source[..], 1).unwrap();
         a[0] = 4;
         b[1] = 6;
         assert_eq!(source, [4, 2, 6]);
-        assert!(split(&source[..], 3, "p").is_ok());
-        assert!(split(&source[..], 4, "p").is_err());
+        assert!(split(&source[..], 3).is_ok());
+        assert!(split(&source[..], 4).is_err());
     }
 }

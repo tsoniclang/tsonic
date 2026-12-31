@@ -336,7 +336,7 @@ A slash expression enters as constant data. Write calls, choices and loops of th
         let mut sum: i32 = 0;
         for &row in rows.iter() {
             if row == limit {
-                return Err(Failure::new(Text::literal("limit"), "main.ts:4:31"));
+                return Err(Failure::language(Text::literal("limit")));
             }
             sum += row / 2;
         }

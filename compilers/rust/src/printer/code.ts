@@ -1,3 +1,4 @@
+import { conditional } from "./condition.js";
 import {
     Absurd,
     Chosen,
@@ -73,7 +74,7 @@ import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError
 import type { Id } from "@base/identity/id";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
+import { absentSubject, ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
@@ -87,6 +88,13 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressionAt(id);
+    if (is<Matches | Negated>(row)) {
+        const subject = absentSubject(tree, is<Negated>(row) ? tree.expressionAt(row.value) : row);
+        if (subject !== null) {
+            postfix(out, tree, subject);
+            return out.text(is<Negated>(row) ? ".is_some()" : ".is_none()");
+        }
+    }
     if (is<Chosen>(row)) {
         return out.text("value");
     }
@@ -105,22 +113,13 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         return;
     }
     if (is<TailValue>(row)) {
-        out.text("{");
-        out.depth += 1;
-        out.line();
-        const blocks = out.blocks;
-        blocks.sequence(out, tree, row.before);
-        printExpression(out, tree, row.value, propagate);
-        out.depth -= 1;
-        out.line();
-        out.text("}");
-        return;
+        return tail(out, tree, row, propagate);
     }
     if (is<Fallible>(row)) {
         return fallible(out, tree, row);
     }
     if (is<IfValue>(row)) {
-        return ifValue(out, tree, row, propagate);
+        return conditional(out, tree, row, propagate, printExpression);
     }
     if (is<Instruction>(row)) {
         return new MachinePrinter(expression).instruction(out, tree, row, propagate);
@@ -194,9 +193,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         expression(out, tree, row.value);
         out.text(")");
     } else if (is<Negated>(row)) {
-        out.text("!(");
-        expression(out, tree, row.value);
-        out.text(")");
+        out.text("!");
+        operand(out, tree, row.value, rustTightest);
     } else if (is<Binary>(row)) {
         binary(out, tree, row);
     } else {
@@ -235,41 +233,6 @@ function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {
         out.line();
         out.text("}");
     }
-}
-
-// A call through a chosen function stands on every arm. Its result keeps the failure on every arm or on none.
-function ifValue(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean): void {
-    const yes = row.yes;
-    if (yes === null) {
-        out.text("match ");
-        expression(out, tree, row.test);
-        out.text(row.keepOption ? " { value @ Some(_) => " : " { Some(value) => ");
-        const present = row.present;
-        if (present !== null) {
-            out.text("{ ");
-            const blocks = out.blocks;
-            blocks.sequence(out, tree, present);
-        }
-        const applied = row.applied;
-        if (applied === null) {
-            out.text("value");
-        } else {
-            printExpression(out, tree, applied, propagate);
-        }
-        if (present !== null) {
-            out.text(" }");
-        }
-        out.text(", None => ");
-    } else {
-        out.text("if ");
-        expression(out, tree, row.test);
-        out.text(" { ");
-        printExpression(out, tree, yes, propagate);
-        out.text(" } else { ");
-    }
-    printExpression(out, tree, row.no, propagate);
-    out.text(" }");
-    return;
 }
 
 function pendingPart(out: mut<Writer>, tree: Tree, row: PendingPart): void {
@@ -334,6 +297,7 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32
         return out.text(numberText(row, row.type.name !== "f64" && row.type.name !== "f32"));
     }
     const grouped =
+        (is<Matches>(row) && is<boolean>(row.tags)) ||
         (is<Instruction>(row) && instructionCast(row)) ||
         is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
         (is<Extract>(row) && row.consume) ||
@@ -356,22 +320,30 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
         out.text(")");
         return;
     }
-    const level = row.operator.level();
-    operand(out, tree, row.left, row.operator.compares() ? level + 1 : level);
-    out.text(" ");
-    out.text(row.operator.text);
-    out.text(" ");
     const operator = row.operator.text;
-    if (operator === "&" || operator === "|" || operator === "^") {
-        const right = tree.expressionAt(row.right);
-        if (is<Literal>(right) && is<Variable>(tree.expressionAt(row.left))) {
-            const digits = inferredInteger(right);
-            if (digits !== null) {
-                return out.text(digits);
-            }
-        }
+    const level = row.operator.level();
+    const comparison = row.operator.compares();
+    const bitwise = operator === "&" || operator === "|" || operator === "^";
+    const leftLevel: uint32 = operator === "||" ? 2 : comparison ? level + 1 : level;
+    const rightLevel: uint32 = operator === "||" ? 2 : level + 1;
+    const left = tree.expressionAt(row.left);
+    const right = tree.expressionAt(row.right);
+    const first = comparison && is<Literal>(left) && !is<Literal>(right) ? inferredInteger(left) : null;
+    if (first === null) {
+        operand(out, tree, row.left, leftLevel);
+    } else {
+        out.text(first);
     }
-    operand(out, tree, row.right, level + 1);
+    out.text(" ");
+    out.text(operator);
+    out.text(" ");
+    const typed = (comparison && !is<Literal>(left)) || (bitwise && is<Variable>(left));
+    const last = typed && is<Literal>(right) ? inferredInteger(right) : null;
+    if (last === null) {
+        operand(out, tree, row.right, rightLevel);
+    } else {
+        out.text(last);
+    }
 }
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressionAt(id);
@@ -1047,4 +1019,16 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     out.text("(");
     assembledPart(out, tree, row);
     out.text(")");
+}
+
+function tail(out: mut<Writer>, tree: Tree, row: TailValue, propagate: boolean): void {
+    out.text("{");
+    out.depth += 1;
+    out.line();
+    const blocks = out.blocks;
+    blocks.sequence(out, tree, row.before);
+    printExpression(out, tree, row.value, propagate);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

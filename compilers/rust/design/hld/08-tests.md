@@ -392,7 +392,7 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 | `await child()` and waiting producer | race close with unread, failed and late deliveries. Fail first and later cleanup. Verify residual failure departure, no second close, correct recipient and exhausted requester. |
 | constructor catches, then finishes or escapes | partial order, whole hook after last field, result kept through finally, no extra Complete |
 | work started by task and handler ends | drain or close through quiescence. Check listener, exact stderr line and exit status for an uncaught failure. |
-| each checked Language faults check | exact message at catch and rethrow. Include a foreign lone surrogate and an earlier non-BMP scalar in the source location. |
+| each checked Language faults check | exact message at catch and rethrow. Include a foreign lone surrogate. Check absence of the runtime location and exact positions in compiler diagnostics. |
 
 These are acceptance requirements. Record observed traces and tool versions separately. A missing run remains open.
 

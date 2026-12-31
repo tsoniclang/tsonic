@@ -512,7 +512,7 @@ export function main(): void { if (ratio(7) !== 6) throw new Error("ratio"); }`,
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /fn ratio\(divide: i32\)/);
     assert.doesNotMatch(body, /^use .*::divide;/m);
-    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide, /);
+    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide\)/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
@@ -663,4 +663,56 @@ test("a payload moved out of a local option keeps the owning binding", () => {
         project,
         "fn main() { assert_eq!(library::run(true).unwrap(), 7); assert_eq!(library::run(false).unwrap(), 0); }",
     );
+});
+
+test("conditional work stays on the right of native boolean operators", () => {
+    const { project, diagnostic } = emit(`
+        type Count = { n: int32 };
+        function hit(state: mut<Count>, answer: boolean): boolean {
+            state.n += 1;
+            return answer;
+        }
+        export function score(a: boolean, b: boolean, c: boolean): int32 {
+            let state: Count = { n: 0 };
+            if ((a || hit(state, b)) && hit(state, c)) state.n += 10;
+            return state.n;
+        }
+        export function present(a: int32 | null, b: int32 | null): boolean {
+            return a !== null && b === null;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /\|\|/);
+    assert.match(body, /&&/);
+    assert.doesNotMatch(body, /if if |else \{ false \}/);
+    assert.match(body, /\.is_some\(\) && .*\.is_none\(\)/);
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::score(false, false, true), 1);
+        assert_eq!(library::score(true, false, true), 11);
+        assert_eq!(library::score(false, true, false), 2);
+        assert_eq!(library::score(false, true, true), 12);
+        assert!(library::present(Some(1), None));
+        assert!(!library::present(None, None));
+    }`,
+    );
+});
+
+test("character ranges keep their precedence with a typed peer on either side", () => {
+    const { project, diagnostic } = emit(`
+        export function named(part: string): boolean {
+            for (const ch of part) {
+                const code = ch.code;
+                const letter = (code >= 65 && code <= 90) || (97 <= code && code <= 122);
+                if (!letter && !(code >= 48 && code <= 57) && code !== 43) return false;
+            }
+            return true;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /fn named\(part: &Text\)/);
+    assert.match(body, /let code = ch as u32;/);
+    assert.match(body, /let letter = \(code >= 65 && code <= 90\) \|\| \(97 <= code && code <= 122\);/);
+    assert.match(body, /if !letter && !\(code >= 48 && code <= 57\) && code != 43 \{/);
 });

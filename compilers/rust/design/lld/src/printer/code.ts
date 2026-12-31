@@ -1,4 +1,5 @@
 /** [lld]
+ * Use native prefix precedence for logical negation. Delimit conjunctions within a disjunction. A comparison with a typed peer fixes the integer literal type on either side.
  * Pass an existing read loan directly for the address of its safely dereferenced payload.
  * Call the selected inherent method on its first operand. Rust supplies the reborrow. Keep qualified paths for trait collisions and jointly unpacked receivers.
  * Owns: Expressions and functions. Use instructionCast for the precedence of native instructions.

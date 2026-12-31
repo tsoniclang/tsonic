@@ -86,12 +86,11 @@ import {
     moduleConstant,
 } from "./places.js";
 import { completeReceiver } from "./receiver.js";
-import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject } from "./results.js";
+import { afterValue, checkedValue, decisiveArm, neverBuilt, sameObject, shortCircuit } from "./results.js";
 import { tested } from "./separate.js";
 import { finishUse } from "./use.js";
 import { eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { placeText } from "../frame/link.js";
 import { callerLoan } from "../frame/source.js";
 import type { Source } from "../frame/source.js";
 import { bound as checkBound, selector } from "../operations/list.js";
@@ -203,7 +202,7 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return writeCast(frame, page, use, node);
     }
     if (is<Scalar<Use>>(node)) {
-        return writeScalar(frame, page, id, node);
+        return writeScalar(frame, page, node);
     }
     if (is<Negate<Use>>(node)) {
         return writeNegate(frame, page, id, node);
@@ -316,16 +315,13 @@ function writeTypeTest(frame: mut<Frame>, page: Source, id: ExpressionRef, node:
 }
 
 function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): ExpressionId | null {
-    const id = use.expression;
     const value = operand(frame, page, node.value);
-    const expression = page.body.expression(id);
     const numeric = node.numeric;
     if (numeric !== null) {
-        const place = placeText(page.program, expression.site);
         const at = node.value.handoff;
         const event = eventAt(page.body, at);
         const checked = event.reachable && event.check !== null;
-        const result = convert(frame.tree, numeric, value, place, checked);
+        const result = convert(frame.tree, numeric, value, checked);
         return result === null ? null : checkedValue(frame, page, at, result, false);
     }
     if (node.delivery !== null) {
@@ -334,7 +330,7 @@ function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): 
     return widen(frame, page, node, value, use);
 }
 
-function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
+function writeScalar(frame: mut<Frame>, page: Source, node: Scalar<Use>): ExpressionId | null {
     const left = operand(frame, page, node.left);
     const input: borrow<Use | null> = node.right;
     if (input === null) {
@@ -343,8 +339,7 @@ function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: S
     const right = operand(frame, page, input);
     const computation = eventAt(page.body, node.compute);
     if (computation.reachable && computation.check !== null) {
-        const site = placeText(page.program, page.body.expression(id).site);
-        const result = checked(frame.tree, node.operation, left, right, site);
+        const result = checked(frame.tree, node.operation, left, right);
         if (result !== null) {
             return checkedValue(frame, page, node.compute, result, false);
         }
@@ -424,7 +419,7 @@ export function writeKeys(frame: mut<Frame>, page: Source, item: Arm<Use>, index
     if (index + 1 < rowCount(item.keys)) {
         const hit = frame.expression(new Truth(true));
         const remaining = writeKeys(frame, page, item, index + 1);
-        test = frame.expression(new IfValue(compare, hit, remaining));
+        test = shortCircuit(frame, compare, hit, remaining, true);
     }
     if (item.decision !== null) {
         test = afterValue(frame, page, test, at);
@@ -480,7 +475,7 @@ function writeShortCircuit(
         ? arm(frame, page, node.right, node.installs.no, id)
         : decisiveArm(frame, page, false, node.installs.no);
     frame.closeChoice();
-    const result = frame.expression(new IfValue(test, yes, no));
+    const result = shortCircuit(frame, test, yes, no, node.decisive);
     return afterValue(frame, page, result, at);
 }
 

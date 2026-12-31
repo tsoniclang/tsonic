@@ -265,7 +265,7 @@ fn retained_operations_share_selected_bytes() {
     use crate::{split, words};
     let input = Text::from("  π,λ  ");
     let trimmed = words::trim(&input);
-    let parts = split::split(&trimmed, ',', "split").unwrap();
+    let parts = split::split(&trimmed, ',').unwrap();
     assert!(std::ptr::eq(trimmed.as_str(), &input[2..7]));
     assert!(std::ptr::eq(parts[1].as_str(), &input[5..7]));
 }

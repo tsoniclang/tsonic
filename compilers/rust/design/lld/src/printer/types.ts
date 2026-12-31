@@ -1,4 +1,5 @@
 /** [lld]
+ * Join an unqualified shared reference directly to the referred type. A lifetime or mutability qualifier needs a separator.
  * The parameter preceding a local rebinding is immutable. The local takes the writes.
  * Owns: Types.
  * Excludes: Choosing ownership, control flow or evaluation order.

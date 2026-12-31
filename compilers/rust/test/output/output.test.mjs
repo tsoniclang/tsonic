@@ -50,14 +50,14 @@ test("a moved task can be awaited", () => {
     assert.equal(project.manifest.exports[0].waits, true);
 });
 
-test("checked operations carry the source and propagate errors", () => {
+test("checked operations propagate errors without a source location", () => {
     const { project, diagnostic } = emit("export function div(a: int32, b: int32): int32 { return a / b; }");
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].fails, true);
     checkClient(
         project,
         `assert_eq!(library::div(-9, 2)?, -4);
-        assert_eq!(library::div(3, 0).unwrap_err().place(), "main.ts:1:57");
+        assert_eq!(library::div(3, 0).unwrap_err().to_string(), "Error: Division by zero");
         assert_eq!(library::div(i32::MIN, -1)?, i32::MIN);`,
     );
 });
@@ -79,7 +79,7 @@ test("list growth, bounds and element reads preserve operation order", () => {
         project,
         `assert_eq!(library::last(0)?, 1);
         assert_eq!(library::last(1)?, 2);
-        assert_eq!(library::last(2).unwrap_err().place(), "main.ts:1:82");`,
+        assert_eq!(library::last(2).unwrap_err().to_string(), "Error: The index is out of range");`,
     );
 });
 
@@ -179,7 +179,7 @@ test("failed construction releases only initialized fields", () => {
     checkClient(
         project,
         `assert_eq!(library::read(2)?, 5);
-        assert_eq!(library::read(0).unwrap_err().place(), "main.ts:7:30");`,
+        assert_eq!(library::read(0).unwrap_err().to_string(), "Error: Division by zero");`,
     );
 });
 
@@ -213,7 +213,7 @@ test("a finalizer runs once before returning or propagating an error", () => {
         `let mut log = Vec::new();
         assert_eq!(library::finish(2, &mut log)?, 6);
         assert_eq!(log, [42]);
-        assert_eq!(library::finish(0, &mut log).unwrap_err().place(), "main.ts:3:26");
+        assert_eq!(library::finish(0, &mut log).unwrap_err().to_string(), "Error: Division by zero");
         assert_eq!(log, [42,42]);`,
     );
 });
@@ -262,8 +262,8 @@ test("nullable scalars use Option and test the discriminant before projection", 
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<i32>/);
-    assert.match(code, /if let None = \w+ \{[\s\S]*\.unwrap\(\)/);
-    assert.doesNotMatch(code, /\.is_none\(\)/);
+    assert.match(code, /if (\w+)\.is_none\(\) \{[\s\S]*\1\.unwrap\(\)/);
+    assert.doesNotMatch(code, /if let None = /);
 });
 
 test("a tagged scalar and text union has named Rust payloads", () => {
@@ -292,7 +292,7 @@ test("widening a nullable union maps every source payload once", () => {
     assert.match(code, /None => None/);
 });
 
-test("remove and swap pass their call sites and propagate errors", () => {
+test("remove and swap propagate errors without a site argument", () => {
     const { project, diagnostic } = emit(`
         export function change(n: uint32): int32 {
             let items: int32[] = [1, 2, 3];
@@ -303,11 +303,12 @@ test("remove and swap pass their call sites and propagate errors", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /use tsonic_runtime::list::remove;/);
-    assert.match(code, /\bremove\(.*"main.ts:6:20"/);
+    assert.match(code, /\bremove\([^,]+, \w+\)\??/);
+    assert.doesNotMatch(code, /main\.ts:\d+:\d+/);
     checkClient(
         project,
         `for i in 0..4 { assert_eq!(library::change(i)?, 0); }
-        assert_eq!(library::change(4).unwrap_err().place(), "main.ts:5:13");`,
+        assert_eq!(library::change(4).unwrap_err().to_string(), "Error: The index is out of range");`,
     );
 });
 
@@ -498,7 +499,7 @@ test("only the acknowledged subscript loses its check, and only outside test mod
             project,
             `let xs = vec![3, 8];
         assert_eq!(library::read(&xs, 1, 0)?, 11);
-        assert_eq!(library::read(&xs, 0, 2).unwrap_err().place(), "main.ts:4:46");
+        assert_eq!(library::read(&xs, 0, 2).unwrap_err().to_string(), "Error: The index is out of range");
         ${testBuild ? "assert!(library::read(&xs, 2, 0).is_err());" : ""}`,
         );
     }
@@ -511,7 +512,7 @@ test("a public loan binds only the provider named in its result", () => {
         }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /first<'a>\(a0: &'a Vec<[^>]+>, a1: & Vec<[^>]+>\)/);
+    assert.match(root, /first<'a>\(a0: &'a Vec<[^>]+>, a1: &Vec<[^>]+>\)/);
     assert.match(root, /Result<&'a [^,]+, Failure>/);
     assert.match(root, /let result = crate::main::first\(a0, a1\)\?; ::core::result::Result::Ok\(result\)/);
 });
@@ -635,4 +636,47 @@ test("local and field appends reuse the prefix across completion edges", () => {
     assert.match(code, /Text::extend\(&mut output, piece\);/);
     assert.match(code, /Text::extend\(&mut self\.output, piece\);/);
     assert.doesNotMatch(code.slice(code.indexOf("pub fn localText"), code.indexOf("fn put(")), /Clone::clone/);
+});
+
+test("a later checked operand cannot run before an earlier effect or failure", () => {
+    const { project, diagnostic } = emit(`
+        function visit(log: mut<int32[]>, position: int32, fail: int32): int32 {
+            log.push(position);
+            if (position === fail) {
+                if (position === 1) throw new Error("first");
+                throw new Error("second");
+            }
+            return position;
+        }
+        function pair(a: int32, b: int32): int32 { return a * 10 + b; }
+        export function order(which: int32, fail: int32, log: mut<int32[]>): int32 {
+            if (which === 0) {
+                const text = \`\${visit(log, 1, fail)}:\${visit(log, 2, fail) / 1}\`;
+                return text === "1:2" ? 12 : 0;
+            }
+            if (which === 1) return pair(visit(log, 1, fail), visit(log, 2, fail) / 1);
+            if (which === 2) {
+                const list: int32[] = [visit(log, 1, fail), visit(log, 2, fail) / 1];
+                return pair(list[0], list[1]);
+            }
+            return visit(log, 1, fail) * 10 + visit(log, 2, fail) / 1;
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.doesNotMatch(code, /main\.ts:\d+:\d+/);
+    checkClient(
+        project,
+        `
+        for which in 0..4 {
+            let mut log = Vec::new();
+            assert_eq!(library::order(which, 1, &mut log).unwrap_err().to_string(), "Error: first");
+            assert_eq!(log, [1]);
+            log.clear();
+            assert_eq!(library::order(which, 2, &mut log).unwrap_err().to_string(), "Error: second");
+            assert_eq!(log, [1, 2]);
+            log.clear();
+            assert_eq!(library::order(which, 0, &mut log)?, 12);
+            assert_eq!(log, [1, 2]);
+        }`,
+    );
 });

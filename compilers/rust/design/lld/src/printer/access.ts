@@ -1,4 +1,5 @@
 /** [lld]
+ * A constant test still evaluates its operand. Group its block in an operator.
  * Owns: Scope of a borrowed place and the patterns that reach below an arm of a union.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
@@ -12,6 +13,11 @@ import { type Expression, type Part, type Matches, type Extract } from "../tree/
 import type { Id } from "@base/identity/id";
 import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
+
+/** [lld] A test of the sole absence tag tests its owner once using the native option predicate. Negation selects the complementary predicate. */
+export function absentSubject(tree: Tree, test: Expression): Id<Expression> | null {
+    design();
+}
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 

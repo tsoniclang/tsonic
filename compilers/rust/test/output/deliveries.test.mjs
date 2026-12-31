@@ -173,7 +173,7 @@ function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
 function apply(f: owned<() => int32>): int32 { return f(); }
 export function main(): void { if (apply(make(5)) !== 5) throw new Error("moved read"); }`);
     assert.match(code, /\n    [\w:]+::Captures\d+\(Captures\d+ \{ field0: n \}\)\n\}/);
-    assert.match(code, /environment: & [\w:]*Captures\d+/);
+    assert.match(code, /environment: &[\w:]*Captures\d+/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
     assert.doesNotMatch(code, /\.environment\(\)|&raw mut .*environment/);
     run(project);

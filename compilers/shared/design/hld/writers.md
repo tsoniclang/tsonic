@@ -213,8 +213,17 @@ remains reusable when its full key still matches.
    constants, external links and closed code. For each body start at its
    root block and follow typed children. Use the attached transfers and
    [scoped cleanup](bodies.md#5-one-cleanup-per-scope) for handlers,
-   replacements, failed ends, close and residual work. Preserve the same
-   exits and first-fault locations through native representation choices.
+   replacements, failed ends, close and residual work. Preserve the first
+   failing operation and the same exits through native representation choices.
+
+Keep all locations in the compiler. Each writer makes one decision about
+emitting source locations, off by default. With it off, emit no source
+directives, location comments, site numbers, paths or location tables for
+runtime faults. Pass no placeholder location. Keep each required check at
+the operation it protects, in the same expression when the target permits
+it. A native check suffices only with the same failure and translation.
+Preserve error identity, message, handler and cleanup. Neither authored data
+nor the compiler's own diagnostics depend on this decision.
 
 Shared dispatch supplies every selected function and interface delivery that can reach each type, following reached conversions in their forward direction. Keep the original supplier identity across any number of conversions. Visit each supplier and destination pair once, including on converging paths and cycles. Use `facts.dispatch.callable(i)` for each link below `count()` to obtain the callable type and its selected body number or external identity. Skip other destinations. Use `deliveryId(i)` and `deliveryType(i)` below `deliveryCount()` for each original delivery and the interface view that can receive it. This includes views without methods. For every method shared links its implementation to the corresponding requirement of each view.
 
@@ -329,7 +338,7 @@ and order arguments are absent from the operand run.
 | ListAction | Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve, Resize. Only Resize has `action.clone`, the optional selected instance. Compare the other methods with constants such as `listPush`. Len includes arrays and slices. Swap also accepts their writable views. Reserve consumes an additional count. |
 | SliceAction | Part, PartToChange. The two Halves obligations use the existing two-destination Split operation, with its actual read or change rights. Never return a hidden pair. |
 | ScalarUnit | CharCode, Code8, Code16, FromCode. Preserve early range refusal for a known scalar and the checked conversion edge for a variable. |
-| ErrorAction | Error, NativeError, Message. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim and its original site. Message reads the error of the target and gives a new owned string. Its type is Error, the error is its one read input, and it cannot fail. |
+| ErrorAction | Error, NativeError, Message. Build a normal error from the message or preserve the selected native identity and payload through conversion, including a single claim. Keep the original site in the compiler. Message reads the error of the target and gives a new owned string. Its type is Error, the error is its one read input, and it cannot fail. |
 | ReplaceValue | Swap whole values and their carried origins without intermediate cleanup or failure. No overlapping read of the replacement after transfer. |
 
 The [machine operations](../lld/core/operations/machine.ts) define
@@ -807,6 +816,8 @@ backing and already evaluated coordinates. Never re-run a projection.
 Shared supplies the logical package and source path without the final TypeScript extension. The package component uses the declared name without installation paths or version details. Number copies of a package only when distinct instances occur together and reserve the original names first. A target adds its project root, required escaping and file extension. Each emitted source module keeps its own file. Place authored types and their closed applications at the declaration, including when another module exports them. A shape without a declaring module can use native support storage.
 
 Keep authored names. For an anonymous shape prefer a selected alias, then a local alias, then its field names. Only applications that meet in one native scope need their closed arguments to distinguish them. For a saved call result try its authored destination (local, field or parameter), a noun from the operation, the result type, then the operation followed by the word result. An element can take the singular of its collection. Shared supplies the ordered choices. Keep an authored name intact. Join generated words in the native style of the target. An added input starts with its role, for example `executor`. A spelling never justifies an extra copy or alters when an expression runs.
+
+A retained external adapter uses the written parameter names of its selected overload. Read `External.parameterName` in signature input order. A receiver or an input without a single identifier has no parameter spelling. Choose its native name by role. An internal alias for an omitted input in a described module has no name in the module and cannot supply a type spelling. Identify it from the declaration, never from a prefix.
 
 A writer knows which names meet after native spelling. Reserve authored names first. Try each choice before adding a number. A lone name stays plain. Two generated counters become `counter_1` and `counter_2`. Beside an authored `count` the next is `count_2`. Skip reserved and occupied spellings, using declaration and closed argument order within that scope. Neither physical paths nor traversal order contribute to names.
 

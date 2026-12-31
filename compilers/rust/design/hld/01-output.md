@@ -102,6 +102,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       printer/
         access.ts               Scope of a borrowed place and the patterns that reach below an arm of a union.
         attributes.ts           Print validated Rust attributes and escaped text.
+        condition.ts            Native choices and coalescing expressions.
         code.ts                 Expressions and functions.
         driver.ts               Entry and driver calls with explicit executor arguments.
         enum.ts                 Enums, their loans and the functions for their arms.
@@ -695,3 +696,14 @@ A borrowed optional pattern requires all uses of the option to be borrowed
 payload projections, including uses that share a place with another expression.
 Recursive release queues belong to the types module. Their declarations bind the
 short name there and all references use the ordinary type path and import rules.
+
+### Boolean conditions and narrowed values
+
+The Rust expression tree keeps a selected short circuit as a lazy binary operator.
+An entire right operand, including a block of preparations, belongs on the right.
+The constant result of a skipped operand must have no additional work. When it
+has an installation or cleanup of its own, retain both branches. A pattern that
+binds a tested payload takes precedence over a second test or extraction.
+A condition of a statement and a condition producing a value follow the same
+rules. A binding introduced by a pattern is local to its successful arm. Keep
+ownership, mutable uses, whole-value reads and transfers on their selected paths.

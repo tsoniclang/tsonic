@@ -20,7 +20,7 @@ export function selector(frame: mut<Frame>, page: Source, use: Use, event: Event
 export function bound(frame: mut<Frame>, page: Source, event: Event, base: ExpressionId): void {
     design();
 }
-/** [lld] Use the runtime split with the original site. Pass slice results directly, including borrowed results of a nested call. Route failure at begin and bind the two disjoint parts only on success. */
+/** [lld] Use the runtime split without a location argument. Pass slice results directly, including borrowed results of a nested call. Route failure at begin and bind the two disjoint parts only on success. */
 export function split(frame: mut<Frame>, page: Source, row: Split<Use>, source: ExpressionId, at: ExpressionId): Pair {
     design();
 }

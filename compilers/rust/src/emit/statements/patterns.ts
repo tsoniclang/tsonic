@@ -11,17 +11,12 @@ import type { Source } from "../frame/source.js";
 import type { Binding } from "../../tree/binding.js";
 import type { Run } from "../../tree/run.js";
 import type { Tree } from "../../tree/tree.js";
-import { type Expression, IfValue, Matches, Method, Negated, Payload, Truth, Variable } from "../../tree/expression.js";
+import { Binary, type Expression, Matches, Method, Negated, Payload, Variable } from "../../tree/expression.js";
 
 function collect(tree: Tree, test: ExpressionId, names: mut<IdList<Binding>>): boolean {
     const row = tree.expressionAt(test);
-    if (is<IfValue>(row)) {
-        const yes = row.yes;
-        const no = tree.expressionAt(row.no);
-        if (yes === null || row.present !== null || row.applied !== null || !is<Truth>(no) || no.value) {
-            return false;
-        }
-        return collect(tree, row.test, names) && collect(tree, yes, names);
+    if (is<Binary>(row) && row.operator.text === "&&") {
+        return collect(tree, row.left, names) && collect(tree, row.right, names);
     }
     if (!is<Negated>(row)) {
         return false;

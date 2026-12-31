@@ -316,7 +316,7 @@ test("a fixed gap and short dynamic list retain their separate destinations", ()
     checkClient(
         project,
         `assert_eq!(library::gap(4), 42);
-        assert_eq!(library::rest(vec![1]).unwrap_err().place(), "main.ts:8:29");
+        assert_eq!(library::rest(vec![1]).unwrap_err().to_string(), "Error: The index is out of range");
         assert_eq!(library::rest(vec![1, 2, 3, 4, 5])?, vec![4, 5]);`,
     );
 });
@@ -353,7 +353,7 @@ export function set(a: mut<${type}>, i: uint32): void {
                 project,
                 `let mut a = ${init};
         library::set(&mut a, 2)?;
-        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:3:27");' : ""}
+        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().to_string(), "Error: The index is out of range");' : ""}
         assert_eq!(a, [0, 0, 3, 0]);`,
             );
         }
@@ -421,7 +421,7 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /\bcompareExchange\(\w+, \w+, \w+\) != 1i32/);
+    assert.match(body, /\bcompareExchange\(\w+, \w+, \w+\) != 1/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 
@@ -492,7 +492,7 @@ test("ordered tests run a failing suffix only on a miss", () => {
             else if (later(x) === 3) n = 9;
             return n + 1;
         }`);
-    assert.match(body, /if x == 1i32 \{[\s\S]*if 2i32 == x \{[\s\S]*if later\(x\)\? == 3i32 \{/);
+    assert.match(body, /if x == 1 \{[\s\S]*if 2 == x \{[\s\S]*if later\(x\)\? == 3 \{/);
     checkClient(
         project,
         `

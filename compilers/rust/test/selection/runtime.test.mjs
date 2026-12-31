@@ -193,7 +193,7 @@ test("an external iterator is one stored cursor that closes early exactly once",
         assert.equal(root.match(/sequence::cursor\(Steps\(/g)?.length, 1);
         assert.equal(root.match(/close\(&mut source\)/g)?.length, 1);
         assert.equal(root.includes(") = source.next() else { return Ok(None) }"), fails);
-        assert.equal(root.includes("Failure::from_io(error"), fails);
+        assert.equal(root.includes("Failure::from(error"), fails);
     }
     const rejected = iteratorProgram(body, "iterator(item-io(direct))", false);
     assert.equal(rejected.diagnostic?.code, "RUST_LINK");

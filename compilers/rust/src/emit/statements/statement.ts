@@ -116,7 +116,6 @@ import { Parameter } from "../../tree/type.js";
 import type { Block } from "../../tree/block.js";
 import { fieldPath } from "../../layout/packed.js";
 import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
-import { placeText } from "../frame/link.js";
 import { operand, writeExpression, writeKeys, writeUse } from "../expressions/expression.js";
 import { enterRegion } from "../cleanup/input.js";
 import { suspend } from "../suspension/resume.js";
@@ -369,7 +368,7 @@ function writePatternCheck(frame: mut<Frame>, page: Source, id: StatementRef, no
             written(frame, page, event, signalFailed, outcome);
         }
         const failed = frame.end();
-        frame.statement(new IndexGuard(limit, node.index, failed, placeText(page.program, event.site)));
+        frame.statement(new IndexGuard(limit, node.index, failed));
     } else {
         written(frame, page, event, signalFailed, outcome);
     }
@@ -421,7 +420,7 @@ function writeUpdate(frame: mut<Frame>, page: Source, id: StatementRef, node: Up
     const op = arithmetic(node.operation);
     const value =
         event.check !== null
-            ? checked(frame.tree, node.operation, old, right, placeText(page.program, event.site))
+            ? checked(frame.tree, node.operation, old, right)
             : node.operation.operator.same(opShiftRightUnsigned)
               ? logicalRight(frame.tree, node.operation, old, right)
               : op === null

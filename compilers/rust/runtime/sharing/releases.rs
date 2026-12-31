@@ -151,7 +151,7 @@ mod failures {
 
     #[test]
     fn a_later_failure_replaces_the_previous_error() {
-        let mut pending = Err(crate::fault::bounds("first"));
+        let mut pending = Err(crate::fault::Failure::new(crate::Text::literal("The index is out of range"), "first"));
         remember(&mut pending, Err(Failure::new(Text::literal("failure"), "hook")));
         remember(&mut pending, Ok(()));
         assert_eq!(pending.unwrap_err().place(), "hook");

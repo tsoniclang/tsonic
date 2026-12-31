@@ -55,7 +55,7 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
     design();
 }
 
-/** [lld] Read body.expression(use.expression) and dispatch its selected kind, carrying the exact type, site and events. For a discarded call observed at invocation, retain a saved result for selected cleanup. With no Rust end, emit the checked call directly before proceeding to the completed and handoff edges. Never visit another operand to predict placement. */
+/** [lld] Read body.expression(use.expression) and dispatch its selected kind, carrying the exact type, site and events. For a discarded call observed at invocation, retain a saved result for selected cleanup. With no Rust end, emit the checked call directly before proceeding to the completed and handoff edges. Evaluate successive keys with lazy disjunction, preserving each key’s preparation only on its incoming path. Never visit another operand to predict placement. */
 export function writeExpression(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     design();
 }
@@ -90,8 +90,8 @@ function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): 
     design();
 }
 
-/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and original failure site. */
-function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
+/** [lld] Visit left before the optional right. Render the closed numeric operation with its policy and failure edge. */
+function writeScalar(frame: mut<Frame>, page: Source, node: Scalar<Use>): ExpressionId | null {
     design();
 }
 
