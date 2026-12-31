@@ -90,8 +90,54 @@ function unfilled(out: mut<Writer>, tree: Tree, row: RuntimeOperation, write: Wr
     out.text("); items }");
 }
 
+function lanes(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
+    const first = argument(tree, row, 0);
+    if (row.key === "simd.pack" || row.key === "simd.lanes") {
+        const read = input(tree, row, 0).type.name === "&";
+        out.text(read ? "(*" : "(");
+        out.text(first);
+        out.text(").into()");
+        return;
+    }
+    if (row.key === "simd.store") {
+        out.text("tsonic_runtime::slice::store(");
+        if (input(tree, row, 0).type.name !== "&") {
+            out.text("&");
+        }
+        out.text(first);
+        out.text(", ");
+        out.text(argument(tree, row, 1));
+        out.text(", ");
+        out.text(argument(tree, row, 2));
+        out.text(")");
+        return;
+    }
+    const result = row.element;
+    if (result !== null && result.extent === 0) {
+        out.text("tsonic_runtime::Empty::new()");
+        return;
+    }
+    const gather = row.key === "simd.gather";
+    out.text(gather ? "tsonic_runtime::slice::gather(" : "tsonic_runtime::slice::load(");
+    out.text(first);
+    out.text(", ");
+    if (gather && input(tree, row, 1).type.name !== "&") {
+        out.text("&");
+    }
+    out.text(argument(tree, row, 1));
+    out.text(")");
+}
+
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation, write: Write): void {
-    if (row.key === "memory.list") {
+    if (
+        row.key === "simd.pack" ||
+        row.key === "simd.lanes" ||
+        row.key === "simd.load" ||
+        row.key === "simd.store" ||
+        row.key === "simd.gather"
+    ) {
+        lanes(out, tree, row);
+    } else if (row.key === "memory.list") {
         unfilled(out, tree, row, write);
     } else if (row.key === "target.linux") {
         out.text('cfg!(target_os = "linux")');

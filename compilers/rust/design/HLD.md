@@ -165,9 +165,10 @@ See [part 5 §16](hld/05-tasks-and-threads.md#16-consuming-calls-threads-and-poo
 
 Use the checked program attributes, contracts and Bound with the writer interface's selected kernel plan. Never run a macro to interpret a row.
 
-The packages in `libs/{simd,memory,pointers}` own their Rust implementations.
-Each declares the target in `tsonic.json` and the crate in `Cargo.toml`.
-The Cargo manifest selects the crate root. Shared resolves explicit
+The simd, memory and pointers packages provide Tsonic sources and declare targets
+in `tsonic.json`. Their closed runtime operations follow [part 6B](hld/06b-runtime-roles.md).
+A package with native Rust sources declares a Cargo manifest that selects its crate root.
+Shared resolves explicit
 source imports. The reader matches the resolved path to its public
 module in the Cargo inspection and binds the selected declarations.
 A private import used in a signature refers to the selected standard

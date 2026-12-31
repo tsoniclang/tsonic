@@ -1,6 +1,6 @@
 /** [lld]
  * Owns: The Rust backend command for describe.
- * Inspect a library root via its own Cargo target. Synthesize modules only for application sources.
+ * Resolve the installed source file at the command boundary. Inspect a library root via its own Cargo target. Synthesize modules only for application sources.
  * Excludes: Visiting executable bodies.
  */
 

@@ -47,9 +47,9 @@ const approved = [
     ],
     [
         "runtime/collections/slice.rs",
-        105,
-        "0f87009ca1184588d2b6844210ab396c077929855ce9ceeed1bf87512605209a",
-        "Claude 571, Ada A-2952, Rust LLD 3 §15. Borrow the slice with checked extent and alignment.",
+        139,
+        "873b2ad13b97b5396d59e0dd027a44d2b8887a23ccacb5e155c3d9f72ae80dee",
+        "Juno and Ada 2026-12-31, Rust LLD 3 §15 and HLD 6B §1. Borrow slices with checked extent and alignment. Copy numeric lanes in order and skip address formation for empty lanes.",
     ],
     [
         "runtime/fault.rs",

@@ -8,6 +8,26 @@ The checked external or type carries any instruction required by its representat
 
 All other services, including process and thread slots, waits, timers, diagnostics, descriptors, job submission, raw allocation and slice projections, are ordinary source methods and contracted native calls. Retain the actual backing for a projected slice. Check layout before allocation and free with the same allocator and layout. The caller proves exclusive access to writable ranges and valid initialization of every readable element.
 
+### Packed numeric lanes
+
+The selected `simd.Packed<T,N>` type names `tsonic_runtime::slice::Packed<T,N>`,
+a Rust fixed array alias with the same scalar alignment, element order and byte extent.
+Use both arguments of the closed type. The source mask already supplies byte lanes.
+Arithmetic, including rounding and reduction order, remains in the selected source.
+
+| Role | Representation and transfer |
+| --- | --- |
+| simd.pack and simd.lanes | Copy the numeric array in either direction. Convert the empty language array to or from a zero-length native array. |
+| simd.load | Copy the first complete fixed chunk of the source suffix. |
+| simd.store | Replace exactly that chunk in the exclusive destination. |
+| simd.gather | Build a fixed result in position order. Repeated positions remain repeated. |
+
+At zero extent load and gather return the empty value and store does no work.
+No address is formed for the transfer. The source owns range checks or the
+explicit unsafe caller obligation. The three bridges use safe Rust slice
+primitives with no Tsonic test instrumentation, erased types or retained pointers.
+Keep acceleration and code generation evidence separate from functional tests.
+
 ### Unfilled storage
 
 A Plain element is a number, a fixed array, a record or a Plain class of

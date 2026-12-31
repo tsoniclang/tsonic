@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Closed runtime operation expression.
+ * Copy snapshots, use whole-chunk slice operations and gather in lane order. Zero extent needs no slice access.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

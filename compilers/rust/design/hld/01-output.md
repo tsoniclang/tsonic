@@ -265,6 +265,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.mjs            owners of native access and calling conventions
       output/
         lending.test.mjs      explicit copies and read loans
+        owner-boundaries.test.mjs   thread promises with safe sibling modules
         places.test.mjs       direct places from part 3 and ordered tests from part 4
         entry.test.mjs        ordered calls and a single borrowed result per projection
         offsets.test.mjs      scalar boundaries through ordinary text library calls
@@ -490,7 +491,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `async/task.rs` | Native futures are lazy. Start at Call and retain the outcome until wait or close. |
 | `async/traversal.rs` | A consumer exit has to close the producer before the checked destination resumes. |
 | `collections/list.rs` | Keep only size checks, controlled allocation, and ordered or failing ends missing from Vec. |
-| `collections/slice.rs` | Translate bounds and split failures at their original sites. Direct Rust slices replace unchecked projections. |
+| `collections/slice.rs` | Represent closed numeric lanes by a fixed array. Transfer whole contiguous ranges and gather in position order. Translate bounds and split failures at their original sites. Direct Rust slices replace unchecked projections. |
 | `numbers/number.rs` | Built-in conversions and arithmetic do not record Tsonic fault sites or all domain checks. |
 | `numbers/number_text.rs` | Join needs shortest spelling in the original numeric domain. |
 | `numbers/small.rs` | Round to the selected 16-bit format once. |
