@@ -310,3 +310,28 @@ test("a read-only choice keeps the carrier of an optional and the reference to a
     assert.match(code, /ref both = /);
     assert.equal(runOutput(files, "read-choices"), "");
 });
+
+test("owned field moves split fresh results and keep earlier observations valid", () => {
+    const source = `
+        class Row implements Copy {
+            text: string;
+            label: string;
+            constructor(text: string, label: string) { this.text = text; this.label = label; }
+        }
+        function make(): Row { return new Row("word", "name"); }
+        function select(first: boolean): string {
+            const row = make();
+            const text = row.text;
+            if (text === "") return "";
+            return first && text === "word" ? row.label : text;
+        }
+        export function main(): void {
+            const word = make().text;
+            if (word !== "word" || select(true) !== "name" || select(false) !== word) throw new Error("field");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(entry, /\.unpack\(\)/);
+    assert.doesNotMatch(entry.slice(entry.indexOf("def main_entry")), /\w+\.text\^/);
+    assert.equal(runOutput(files, "saved-record-projection"), "");
+});

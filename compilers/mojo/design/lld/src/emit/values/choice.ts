@@ -1,3 +1,4 @@
+/** [lld] An owned Optional promoted to a wider choice must be consumed on both paths. In the absent branch explicitly end the empty Optional before returning the absence arm. Only the present branch extracts its payload. */
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { type mut } from "@platform/core";

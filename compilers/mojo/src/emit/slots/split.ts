@@ -46,7 +46,7 @@ export function splitRecords(reading: Reading, frame: mut<Frame>, statement: Sta
 }
 
 // var kind, code = report^.unpack()
-function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void {
+export function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void {
     const type = reading.body.binding(id).type;
     const home = rowAt(frame.storage, id.position);
     const name = frame.link.names.methods.transfer(type);

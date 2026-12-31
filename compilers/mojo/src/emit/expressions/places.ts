@@ -367,6 +367,15 @@ export function lendInitial(
     ) {
         return false;
     }
+    const place: borrow<Location | null> = reading.body.expression(use.expression).place;
+    if (
+        place !== null &&
+        is<BindingRef>(place.root) &&
+        reading.body.binding(place.root).storage.partial &&
+        frame.unfinished(place.root, 0) === null
+    ) {
+        return false;
+    }
     if (reading.program.types.kind(local.type).same(kindUnion) && readCarrier(reading, frame, use)) {
         frame.views.replace(id.position, 1);
     }

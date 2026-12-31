@@ -11,7 +11,7 @@ import { Choice, Subscript, Take, Unary } from "../../tree/expression.js";
 import { type AbsentLiteral, absent } from "../../tree/literal.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Return, type Statement } from "../../tree/statement.js";
+import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { conventionOwn, conventionRead, Outcome, Parameter, Type } from "../../tree/type.js";
 import {
     binary,
@@ -187,6 +187,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     const optional = onlyArm(link.program, from) !== null;
     const typed = fieldChoice(link, to) && !recordChoice(link, to);
     const narrow = onlyArm(link.program, to) !== null;
+    let statements = new IdList<Statement>();
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
@@ -214,16 +215,20 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
         } else {
             one = typed ? insertField(link, to, false, arm, item) : makeChoice(link, to, arm, item);
         }
-        if (result === null) {
+        if (optional && absence(link.program, arm)) {
+            const missing = link.tree.addExpression(new Unary(operatorNot, value));
+            let empty = new IdList<Statement>();
+            const consumed = take(link.tree, value);
+            const end = method0(link.tree, consumed, "deinit_assert_empty");
+            empty.append(link.tree.addStatement(new Evaluate(end, true)));
+            empty.append(link.tree.addStatement(new Return(one)));
+            const branch = link.tree.block(empty);
+            statements.append(link.tree.addStatement(new If(missing, branch, null)));
+        } else if (result === null) {
             result = one;
         } else {
-            // An Optional converts to a condition. The other forms compare a tag or a type.
             let test = value;
-            if (optional) {
-                if (absence(link.program, arm)) {
-                    test = link.tree.addExpression(new Unary(operatorNot, value));
-                }
-            } else if (fields && !recordChoice(link, from)) {
+            if (fields && !recordChoice(link, from)) {
                 const tag = member(link.tree, value, "tag");
                 const code = armTag(link.program, arm);
                 const expected = integer(link.tree, code);
@@ -244,7 +249,6 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     );
     const parameters = link.tree.parameters.run(inputs);
     const output = valueType(link, to);
-    let statements = new IdList<Statement>();
     statements.append(link.tree.addStatement(new Return(result)));
     const body = link.tree.block(statements);
     link.item(new FunctionItem(binding, new Routine(parameters, new Outcome(output, null), body, false, null)));

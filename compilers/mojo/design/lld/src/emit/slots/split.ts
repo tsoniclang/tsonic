@@ -10,9 +10,14 @@ import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Location } from "@program/targets/control/events";
 import type { ExpressionId } from "../frame/expression.js";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
+
+/** [lld] Split a followed record once into the same field homes for a statement or a just-evaluated projection base. Only the latter can split a fresh saved result, since its home does not exist on entry to the statement. */
+export function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void {
+    design();
+}
 
 /** [lld] Use bindParts to emit the consuming call for each record of this statement that Mojo follows, that has the consuming method and no planned whole release, and that is still whole. Give each field to the frame. A field with a flag gets a Keep. */
 export function splitRecords(reading: Reading, frame: mut<Frame>, statement: StatementRef): void {

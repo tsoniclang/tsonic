@@ -1,3 +1,4 @@
+/** [lld] A permanent move from a saved expression result splits its owned record after evaluating the base and before selecting its field. Use the same field homes as for a named local. Keep field reads and refilled places intact. */
 /** [lld] Include the frame representation in the decision whether the value is a fresh owner. */
 /** [lld] For a zero-filled value preserve its original type when a host parameter is in scope. */
 /** [lld] For a narrowing of an implicitly copied read, select the arm through a read even when the place stores an owner. Copy the selected result, without taking the place. */

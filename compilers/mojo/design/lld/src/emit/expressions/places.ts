@@ -1,3 +1,4 @@
+/** [lld] The source proof that a local may be lent does not extend the lifetime of a native field across an unpack. Retain the selected value for a local initialized from a record still due to split. A field already in its own home may be lent normally. */
 /** [lld] Keep a proven local initialized by Lend or implicit copy as a reference to its stable place. Record a read carrier for a union independently of the declared value mode. Resolve subsequent reads and projections from that same binding. */
 /** [lld] A read join has a loan carrier even when no single place describes the result. Supply its payload once at owned observation. Before later operand effects, preserve the address of a standing read exactly as for a mutable place. An owned expression still requires its value. */
 /** [lld] Decide whether the binding can be a reference before requesting a pointer-producing helper. An operand bound directly has no pointer conversion or import. */

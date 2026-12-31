@@ -1,3 +1,4 @@
+import { splitRecord } from "../slots/split.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import {
@@ -130,8 +131,16 @@ export function projected(
     const type = reading.body.expression(node.base.expression).type;
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     if (is<Field>(part)) {
-        const value =
-            ownPart(reading, frame, node.base, part.position) ?? projectField(frame, type, part.position, base);
+        const saved = node.base.save;
+        if (saved !== null && use !== null && is<MoveValue>(use.access) && !frame.link.inDevice()) {
+            const owner = reading.body.binding(saved);
+            if (owner.mode.owned() && owner.storage.partial && owner.type.same(type)) {
+                splitRecord(reading, frame, saved);
+            }
+        }
+        const home =
+            saved === null ? ownPart(reading, frame, node.base, part.position) : frame.unfinished(saved, part.position);
+        const value = home ?? projectField(frame, type, part.position, base);
         const kind = reading.program.types.kind(type);
         if (kind.same(kindList) || kind.same(kindArray)) {
             return value;
