@@ -58,7 +58,9 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
     if (is<ForEach>(value)) {
         const collection = childCode(symbols, row, value.collection);
         const prefix = value.asynchronous ? "await " : "";
-        return `${prefix}foreach (${value.byRef ? "ref readonly " : ""}var ${symbols.slots[value.variable]} in ${collection})`;
+        const item = row.variables[value.variable].type;
+        const type = item.scalar && !item.address ? symbols.spelling(typeName(item)) : "var";
+        return `${prefix}foreach (${value.byRef ? "ref readonly " : ""}${type} ${symbols.slots[value.variable]} in ${collection})`;
     }
     if (is<Switch>(value)) {
         return `switch (${childCode(symbols, row, value.subject)})`;

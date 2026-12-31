@@ -76,6 +76,51 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
     return result;
 }
 
+function bindingName(binding: Binding, position: uint32): string {
+    const authored = binding.names.authored(position);
+    if (authored !== null) {
+        return className(authored);
+    }
+    const words = binding.names.words(position);
+    let name = "";
+    for (let i: uint32 = 0; i < rowCount(words); i += 1) {
+        const word = rowAt(words, i);
+        if (i !== 0) {
+            for (const character of word) {
+                const code = character.code;
+                if (code >= 97 && code <= 122) {
+                    name += fromCode(code - 32) ?? "";
+                    name += word.slice(word.start().next() ?? word.end(), word.end());
+                } else {
+                    name += word;
+                }
+                break;
+            }
+        } else {
+            name = word;
+        }
+    }
+    return className(name);
+}
+
+function nameBinding(routine: mut<Routine>, slot: uint32, binding: Binding): void {
+    const stem = bindingName(binding, 0);
+    const name = distinct(stem, routine.taken);
+    routine.variables[slot].name = name;
+    routine.variables[slot].suggestion = stem;
+    routine.variables[slot].firstSuffix = binding.firstSuffix;
+    if (binding.names.count() > 1) {
+        let alternatives: string[] = [];
+        for (let i: uint32 = 1; i < binding.names.count(); i += 1) {
+            const other = bindingName(binding, i);
+            if (other !== stem) {
+                alternatives.push(other);
+            }
+        }
+        routine.alternatives.set(slot, move(alternatives));
+    }
+}
+
 export class Homes {
     variables: uint32[];
     functions: Map<uint32, uint32>;
@@ -121,11 +166,7 @@ export class Homes {
         for (let i: uint32 = 0; i < routine.variables.len(); i += 1) {
             if (routine.variables[i].name.isEmpty()) {
                 const binding = body.binding(new BindingRef(body.owner, i));
-                const stem = className(binding.suggestion);
-                const name = distinct(stem, routine.taken);
-                routine.variables[i].name = name;
-                routine.variables[i].suggestion = stem;
-                routine.variables[i].firstSuffix = binding.firstSuffix;
+                nameBinding(routine, i, binding);
             }
         }
         const signature: borrow<Signature> = body.signature;

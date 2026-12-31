@@ -281,6 +281,13 @@ C# evaluation of the left operand snapshots the old value before the right.
 Keep the separate snapshot when the right operand needs a statement or
 the old value needs its own location.
 
+Use foreach over an owned synchronous producer when the native cursor
+can transfer its one claim to the enumerator, the item can be a readonly
+iteration variable, and no selected transfer must run at the request or
+close. This consumes the cursor. Only a traversal which rereads a collection
+requires that collection to stay unchanged. Preserve explicit close work,
+borrowed places, mutable items and suspended cleanup in their own form.
+
 Print a direct counted loop with a C# for header when initialization,
 condition and advance each fit the header and no cleanup, suspension or
 transfer must intervene. Keep compound updates on ordinary scalar locals.

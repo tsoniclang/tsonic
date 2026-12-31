@@ -20,6 +20,16 @@ export function listHome(layout: Layout, binding: Binding, type: Type): Type {
 }
 
 /** [lld] Native local, parameter, retained owner or cell at each binding. Treat an escaping struct receiver like any other retained input. Give its static helper an explicit Loan<T> parameter so projections retain the original owner without capturing a struct this or a byref. For a direct closure refer to each captured field through the context parameter. A nested local function can capture this parameter safely. Use the field as backing for a borrowed capture. Lexical routines already have the selected spelling in their caller. */
+/** [lld] Emit the shared authored spelling exactly, or join the ordered words in camel case. Escape the resulting C# identifier once. */
+function bindingName(binding: Binding, position: uint32): string {
+    design();
+}
+
+/** [lld] Keep the first suggestion and the distinct alternatives of a generated binding, in shared order, for collision resolution among live declarations. */
+function nameBinding(routine: mut<Routine>, slot: uint32, binding: Binding): void {
+    design();
+}
+
 /** [lld] Use the shared binding name if present and its suggestion for necessary storage. Preserve the same name when selecting a stored or copied input. Reserve authored spellings before generated names. */
 export class Homes {
     /** [lld] Native variable index per selected binding position. No proof positions enter this table. */

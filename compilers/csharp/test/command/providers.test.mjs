@@ -499,7 +499,8 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.match(code, /IEnumerator<int> Items\d+\(/);
-    assert.match(code, /yield return i;[^]*?i = \(i \+ 1\);/);
+    assert.match(code, /for \(int i = 0; i < count; i\+\+\)[^]*?yield return i;/);
+    assert.match(code, /foreach \(int item in /);
     assert.doesNotMatch(code, /Owner\.Create<Slots>|Interrupted/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

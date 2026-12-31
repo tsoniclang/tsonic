@@ -601,8 +601,18 @@ export function writeTraversal(
     const storage = frame.routine.expressionTypes[sourceValue];
     const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.inlineStorage.isEmpty();
     const liveSpan = is<Elements>(protocol) && span && source.body.canSuspend;
+    // A synchronous consumed cursor transfers its only claim to the
+    // enumerator. Collection loops instead need a stable source.
+    const consumes =
+        is<Producer>(protocol) &&
+        node.source.mode.owned() &&
+        node.waiting === null &&
+        node.close === null &&
+        !source.body.canSuspend &&
+        !element.storage.captured;
     const each =
-        node.deliver.sourceUnchanged &&
+        (node.deliver.sourceUnchanged || consumes) &&
+        !element.mutable &&
         nativeRequest(source, node) &&
         !liveSpan &&
         !element.storage.addressRequired &&
