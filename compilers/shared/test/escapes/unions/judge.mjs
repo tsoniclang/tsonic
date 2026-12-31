@@ -29,9 +29,10 @@ function within(type, value) {
 
 class Judge extends Machine {
     // `cut` is the suspension at which the body is closed, or 0.
-    constructor(text, cut) {
+    constructor(text, cut, inlineReady) {
         super(text);
         this.cut = cut;
+        this.inlineReady = inlineReady;
         this.paused = 0;
         this.findings = [];
         this.written = null;
@@ -78,7 +79,13 @@ class Judge extends Machine {
 
     // While one body waits, each of the other tasks goes on by one step, in the order in which they were started.
     *await(task) {
+        // JavaScript queues a continuation even for a settled task. A native
+        // await can consume the result or failure immediately. Pending tasks
+        // use the same scheduler and retain their suspension points.
         do {
+            if (this.inlineReady && task.state !== "ready") {
+                break;
+            }
             yield null;
             if (!this.turning) {
                 this.turning = true;
@@ -235,8 +242,8 @@ class Judge extends Machine {
     }
 }
 
-function once(text, cut, given) {
-    const machine = new Judge(text, cut);
+function once(text, cut, given, inlineReady) {
+    const machine = new Judge(text, cut, inlineReady);
     let gives = null;
     try {
         gives = { gives: machine.run("run", given) };
@@ -252,15 +259,15 @@ function once(text, cut, given) {
 }
 
 // What `run` gives for each input below `ways`, and the first thing that is wrong, or null.
-export function judge(text, ways) {
+export function judge(text, ways, { inlineReady = false } = {}) {
     const gives = [];
     let wrong = null;
     for (let way = 0; way < ways; way += 1) {
-        const whole = once(text, 0, [way]);
+        const whole = once(text, 0, [way], inlineReady);
         gives.push(whole.gives);
         wrong ??= whole.findings.length === 0 ? null : `${whole.findings[0]} (${way})`;
         for (let cut = 1; cut <= whole.paused && wrong === null; cut += 1) {
-            const { findings } = once(text, cut, [way]);
+            const { findings } = once(text, cut, [way], inlineReady);
             if (findings.length !== 0) {
                 wrong = `${findings[0]} (${way}, closed at ${cut})`;
             }

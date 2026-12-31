@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { collect, stagePlatform } from "../programs/applications/packages.mjs";
-import { emitClient, frameModule } from "../support/boundary/frame.mjs";
+import { emitUniform, frameModule } from "../support/boundary/frame.mjs";
 import { sourceProject } from "../support/adapter.mjs";
 import * as api from "@tsonic/rust";
 import { execute, target } from "../support/build.mjs";
@@ -127,13 +127,14 @@ function compile(group, selected) {
     if (group === "waits" && selected.some(name => turns[name] > 0)) {
         const tick = api
             .externals(result.assembly.program)
-            .findIndex(site => site.instance === "app" && site.source === "clock.ts" && site.name === "tick");
-        assert.notEqual(tick, -1);
-        api.linkApplication(options, result.assembly.program, tick, "crate::clock::tick");
+            .find(site => site.instance === "app" && site.source === "clock.ts" && site.name === "tick");
+        assert.ok(tick);
+        api.linkFunction(options, tick.id, "crate::clock::tick");
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", "failure", null, "safe");
     }
-    const emitted = emitClient(result.assembly, options);
+    // The platform, clock and driver all use one binding per declaration.
+    const emitted = emitUniform(result.assembly, options);
     assert.equal(emitted.diagnostic, null, JSON.stringify(emitted.diagnostic));
     if (group === "waits") {
         const root = emitted.project.files.find(file => file.path === "lib.rs");
