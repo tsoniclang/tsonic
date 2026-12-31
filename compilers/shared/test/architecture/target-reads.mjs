@@ -209,7 +209,7 @@ allow(
     "core/bodies/structure",
     `BodyStamp StatementRef ExpressionRef BindingRef ScopeRef Occurrence Point Enter SelectPlace Observe
     Check Convert Acquire Activate Handoff Invoke Install Test Request Deliver Suspend Resume Close
-    Leave Complete Phase samePoint sameNode`,
+    Leave Complete ProofOnly Phase samePoint sameNode`,
 );
 allow(
     "core/bodies/expressions",
@@ -342,7 +342,7 @@ const fields = new Map([
     ],
     ["CallbackExecutor", words("fresh")],
     ["SourceType", words("instance module exported")],
-    ["DemandIndex", words("body entry external constant delivery ownsDelivery release")],
+    ["DemandIndex", words("body entry external constant constantCount constantAt delivery ownsDelivery release")],
     ["ThreadPromise", words("count parameter capability")],
     [
         "Program",
