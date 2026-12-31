@@ -101,7 +101,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 /** [lld] Evaluate once. Carry a result through cleanup, keeping its support and displacement work until arrival. If an operand aborts before the return handoff or leaves only a void CLR effect where a result is required, stop at finishNever instead of emitting an empty return. For a routine returning Loan<T>, evaluate the return operand once with writeStoredLoan and transport the descriptor by value through any finalizer. */
-/** [lld] Mark a direct ref result during evaluation. If the conditional already returned in both arms, account for the departure once without another return. A surrounding finally remains outside the arms. Never move a remaining cleanup after a return. */
+/** [lld] Mark a direct ref result during evaluation. If the conditional already returned in both arms, account for the departure once without another return. A surrounding finally remains outside the arms. Never move a remaining cleanup after a return. If the leave cannot deliver this value and its type differs from the caller result, evaluate it without conversion, perform the same departure and retain its pending home. A void result then uses an empty return. For another result use the shared displacedExit so native finally runs without entering a handler or manufacturing a result. */
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
     design();
 }

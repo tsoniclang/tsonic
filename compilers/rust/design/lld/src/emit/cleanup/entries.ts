@@ -63,7 +63,7 @@ export function writeOrdered(frame: mut<Frame>, page: Source, entry: Entry, orde
     design();
 }
 
-/** [lld] At a grouped site emit one match on the innermost waiting route for a replacement, failure, leave, local finalizer completion or cancellation. Stage a return operand before the choice. Each way of a waiting offer ends the binding under which it offers the value. */
+/** [lld] At a grouped site emit one match on the innermost waiting route for a replacement, failure, leave, local finalizer completion or cancellation. Stage a return operand before the choice. Each way of a waiting offer ends the binding under which it offers the value. A waiting offer occurs only in a protected body or handler, never in a finalizer. */
 export function splitSignal(
     frame: mut<Frame>,
     page: Source,

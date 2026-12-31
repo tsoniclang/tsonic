@@ -106,7 +106,7 @@ function writeTraversal(
     design();
 }
 
-/** [lld] Protect the body with its actual handler, including entry on a failed end. Write the finalizer once. Use nativeGroups for local work. Resume the exact incoming route after its residual cleanup and preserve a locally caught error. A return, break or continue cannot leave a finalizer. An error or throwing call in the finalizer replaces the pending transfer and releases a displaced owner. Await and yield suspend in the saved context. Native finalizer selection does not test whether the finalizer has outward transfers because lexical rules already refuse returns and jumps from the finalizer. */
+/** [lld] Protect the body with its actual handler, including entry on a failed end. Write the finalizer once. Use nativeGroups for local work. Resume the exact incoming route after its residual cleanup and preserve a locally caught error. A return, break or continue cannot leave a finalizer. An error or throwing call in the finalizer replaces the pending transfer and releases a displaced owner. Await suspends in the saved context under CLOSE01. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function. Native finalizer selection does not test whether the finalizer has outward transfers and emits no split for an abandoned return, break or continue because lexical rules already refuse them. Keep every split and selector needed for errors and ends. */
 function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node: Protected): void {
     design();
 }
@@ -136,7 +136,7 @@ function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node:
     design();
 }
 
-/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the ordinary traversal for a delegate and the paused close on rejection. */
+/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the ordinary traversal for a delegate and the paused close on rejection. Offer occurs only in a protected body or handler, never in a finalizer. */
 function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }

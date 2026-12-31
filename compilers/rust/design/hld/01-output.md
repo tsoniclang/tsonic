@@ -56,7 +56,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         statements/
           chain.ts                The failing calls at the end of a block, joined before its last release.
           exits.ts                Rust transfers out of lexical constructs and through a saved finalizer.
-          finalizers.ts           Errors and suspensions that leave a finalizer, and a pending return that only passes through it.
+          finalizers.ts           Errors that leave a finalizer, waits that suspend it and returns that pass through it.
           iteration.ts            Native phases of a traversal, including the close edge.
           statement.ts            The single recursive dispatcher for selected statements.
           stores.ts               The replacement cut and the single installation into a prepared place.

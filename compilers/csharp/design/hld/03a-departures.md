@@ -119,8 +119,7 @@ may itself have a duty. A source finalizer cannot return, break or
 continue out of it, including on unreachable code. A yield in a
 finalizer is refused unless it belongs to another function, even on
 unreachable code. An error or throwing call in the finalizer replaces
-the pending return, break
-or continue and ends a displaced return owner at its residual entry. A
+the pending return, break or continue and ends a displaced return owner at its residual entry. A
 locally handled error preserves the outer transfer. An await in a
 finalizer uses the ordinary CLR suspension under CLOSE01. When the
 selected residual work after the finalizer differs by incoming reason,
@@ -132,3 +131,15 @@ residual work once. Consult the matching `Context.waiting` entry and
 loss and residual work before delivery. Preserve the original exception
 and site when forwarding an unchanged failure. No result, error or
 transfer is boxed to carry it through this selection.
+
+An inferred result includes only values that can reach the caller.
+For example, in a function that catches the error from
+`try { return mark(); } finally { throw new Error("x"); }` and returns
+an integer, `mark()` may produce text. When the leave has no
+`Outcomes.delivered`, evaluate the operand in its own type and keep
+its pending owner through cleanup. No conversion to the caller's
+result is due. A void method can use an empty return. If the pending
+operand cannot serve as a native return, branch out of the protected
+scopes to one unreachable end of the routine. CLR runs the intervening
+finalizers on the way out. Their failure prevents arrival. Do not raise
+an exception at the return site, which could enter a local handler.

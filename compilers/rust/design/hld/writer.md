@@ -333,7 +333,7 @@ Emit a common Rust block for each shared suffix. A branch to a later join is a b
 
 For a failure use Path.transfer.entry and the projected Entry.failure. EnterCleanup enters exactly the indicated entry and scope. Handler binds the failure at the named catch. Preserve the original site. An absent outcome denotes no such signal, Impossible has no executable edge, ContinueHere enters next, and Path takes its departure.
 
-At arrive deliver to the designated Point, CatchAt, FinalizeAt or Finish. Preserve Waiting.pending, resume and enclosing close points during a finalizer. If it completes normally, restore the surviving continuation. When the finalizer transfers by an error, follow the supplied displaced-payload end and new destination. A return, break or continue cannot leave the finalizer. Await and yield suspend in the saved context. Use return, break or continue directly only when they cross exactly this work from a protected body or a local loop.
+At arrive deliver to the designated Point, CatchAt, FinalizeAt or Finish. Preserve Waiting.pending, resume and enclosing close points during a finalizer. If it completes normally, restore the surviving continuation. When the finalizer transfers by an error, follow the supplied displaced-payload end and new destination. A return, break or continue cannot leave the finalizer. An await suspends in the saved context under CLOSE01. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function. Yields in a protected body and handler keep their ordinary suspension. Use return, break or continue directly only when they cross exactly this work from a protected body or a local loop.
 
 Bind the incoming error at the catch block itself with `let e = 'catchN: { … };`. Use the source declaration origin there. With no authored catch parameter use the labelled block as a statement and discard its value. Do not predeclare a local and generate a separate assignment. A later source assignment keeps its own origin.
 
@@ -389,7 +389,7 @@ Use Cleanup.first for direct returns, replacement failure, common ends and child
 
 ### Native continuations
 
-Each route retains the supplied FinalizeAt and the native continuation. During a finalizer restore that entry for its statements, including nested suspensions, then restore the enclosing context. Raise and Closing with a failure payload both carry the error through every pause and resumption. A successful close carries none. Preserve the distinction at the final return so a failed close goes to the closer.
+Each route retains the supplied FinalizeAt and the native continuation. During a finalizer restore that entry for its statements, including nested awaits under CLOSE01, then restore the enclosing context. Raise and Closing with a failure payload both carry the error through every pause and resumption. A successful close carries none. Preserve the distinction at the final return so a failed close goes to the closer.
 
 Write one lexical finalizer. Its active entries are the FinalizeAt destinations registered by this protected region. At each event Cleanup.nativeGroups identifies the local work that can be written once. One group requires no selection. For distinct work use the pending route's checked entry at this event, keeping the original continuation and payload. A native selector uses the existing route number and cannot consume the saved result. Do not construct a second table of native destinations.
 
@@ -408,7 +408,7 @@ match _ts0_pending20 {
 }
 ```
 
-A first match over the number with the ends and a second one with the departures would make rustc treat `a4` as moved behind both, since it does not connect the two. Use splitSignal only where a group leaves the finalizer on a way of its own. This holds for every body, also for a sequence and a task.
+A first match over the number with the ends and a second one with the departures would make rustc treat `a4` as moved behind both, since it does not connect the two. Use splitSignal only where a group leaves the finalizer on a way of its own. Keep that split for an error or an end. An abandoned return, break or continue cannot leave a finalizer, so it needs no split. This holds for every body, also for a sequence and a task.
 
 Departures that wait in the same context of a finalizer have the same continuation. They share one route and so one arm. The number alone selects nothing that the context does not. A true resumesWaiting keeps only the residual cleanup and uses the saved continuation. Neither form may run both the representative end and another group's end.
 

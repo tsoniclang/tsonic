@@ -66,7 +66,7 @@ export class Frame {
     readonly storage: List<Home>;
     /** [lld] Selected waiting and closing context for this native arm. */
     context: FinalizeAt | null;
-    /** The item that a yield hands over while it waits. The sequence ends it, also when it closes. */
+    /** The item that a yield outside a finalizer hands over while it waits. The sequence ends it, also when it closes. */
     offered: BindingRef | null;
     /** [lld] Keep the full pending tuple for any selector emitted inside the current finalizer. */
     usesPending: boolean;

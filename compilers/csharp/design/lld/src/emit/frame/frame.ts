@@ -56,6 +56,8 @@ export class Frame {
     /** [lld] A void call already emitted by its failure region. The enclosing Evaluate consumes the same expression once. */
     performed: uint32 | null;
     nextLabel: uint32;
+    /** [lld] Shared impossible destination for a permanently displaced value that cannot be a CLR return. Allocated only on first use. */
+    displacedExit: uint32 | null;
     switches: uint32[];
     protectedScopes: Set<uint32>;
     /** [lld] Active Sequence.enter selectors by finalizer body. A native finalizer requests one only for differing emitted work. */

@@ -230,7 +230,7 @@ while i < n:
 
 With such a `continue`, or when the body waits, a flag tells the first round, and step and posttest stand at the head of the round behind `if not first:`. `selection/order` tells which loops have a `continue`. A jump over loops carries its selected destination through intervening scopes. Use a flag only for the intervening loops Mojo cannot label.
 
-At a departure save the pending payload and follow the supplied arrival and continuation after cleanup. Keep close distinct from break and failure. At a finalizer resume the saved transfer unless an error in the finalizer replaces it. Await and yield suspend there. A return, break or continue cannot leave the finalizer.
+At a departure save the pending payload and follow the supplied arrival and continuation after cleanup. Keep close distinct from break and failure. At a finalizer resume the saved transfer unless an error in the finalizer replaces it. An await suspends there under CLOSE01. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function. A yield in a protected body or handler remains supported. A return, break or continue cannot leave the finalizer.
 
 ## 9. Loops over values
 

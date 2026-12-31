@@ -181,7 +181,7 @@ Otherwise use part 4 §7 for the entire interface. Retain the table for exposed 
 
 ## 8. Control flow
 
-Use native blocks and transfers whenever they preserve the [selected exits](03-loans-and-releases.md#7-releases). Keep any return value whose loss is observable through the pending finally. A catch binds the delivered error only on a handler edge. A return, break or continue cannot leave a finalizer. A throw in a finalizer follows its own selected failure and replaces the pending transfer. Await and yield in a finalizer use ordinary suspension. A close does not enter a skipped handler. Carry breaks and continues to the supplied destinations when they leave a loop or switch outside the finalizer, labelling an enclosing native loop when required.
+Use native blocks and transfers whenever they preserve the [selected exits](03-loans-and-releases.md#7-releases). Keep any return value whose loss is observable through the pending finally. A catch binds the delivered error only on a handler edge. A return, break or continue cannot leave a finalizer. A throw in a finalizer follows its own selected failure and replaces the pending transfer. An await in a finalizer uses ordinary suspension under CLOSE01. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function. A yield in a protected body or handler uses ordinary suspension. A close does not enter a skipped handler. Carry breaks and continues to the supplied destinations when they leave a loop or switch outside the finalizer, labelling an enclosing native loop when required.
 
 ### Choices
 

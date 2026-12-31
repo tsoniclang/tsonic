@@ -134,9 +134,9 @@ Both the hook and the log end can fail through cleanup.
 
 A finalizer is written once, also where several ways enter it. Each event in it is recorded for every one of these ways. If each way goes on with the next text, nothing more is written. If the ways end different values or arrive at different places, one match on the way that is waiting selects between them:
 
-    try { …; return; } finally { …; yield 74; }
+    try { …; return; } finally { …; await tick(); }
 
-The wait at `yield` is left by a normal arrival or by a close, and the two ways into the finalizer own different values at a close. So the wait is recorded for both ways, and the match stands only on the edge of the close. At each arm the offered value has the binding of that way.
+The await follows CLOSE01 and preserves the binding of the pending value on each route.
 
     class Tx { id: int32; log: Log; name: string; @drop close(this: mut<this>): void { … } }
 
@@ -189,7 +189,7 @@ A native panic is outside source failure. Use the panic policy of part 6. No pan
 
 ## 8. Releases that fail
 
-Protected saves an enclosing waiting or closing context until the supplied arrival. A caught failure can return to that context. A return, break or continue cannot leave the finalizer. An error or throwing call in the finalizer replaces the pending transfer and uses the displaced-payload end selected by shared. Await and yield inside the finalizer suspend in the saved context and resume there. An ordinary end in a throwing function with PassOn uses `?`. Never use this shorthand for a local handler, mandatory replacement, close or explicit residual work.
+Protected saves an enclosing waiting or closing context until the supplied arrival. A caught failure can return to that context. A return, break or continue cannot leave the finalizer. An error or throwing call in the finalizer replaces the pending transfer and uses the displaced-payload end selected by shared. An await inside the finalizer suspends in the saved context and resumes there under CLOSE01. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function. An ordinary end in a throwing function with PassOn uses `?`. Never use this shorthand for a local handler, mandatory replacement, close or explicit residual work.
 The end of a value that can fail needs an explicit call. It does not require a storage wrapper. Use an ordinary Rust binding, a separate binding per unfinished field or an `Option<T>` for genuinely conditional ownership. Consume the old binding and install a replacement even when the old end failed. Keep only the last escaping failure and perform each required change at its event. Never implement this with raw storage, an uninitialized read, a dummy occupant, a panic in Drop or a stack of closures. For a suspension carry the same typed pending outcome and live values in part 5.
 
 For Clear detach the live prefix before any end, keeping capacity. For a shrinking Resize detach only the suffix. End each detached value from last to first, replacing the saved failure only on a later failure. A handler observes the resulting length even after a failed end. Storage.End empties the selected slot before beginning the same work. No transferred value can also be released by the source.
@@ -312,7 +312,7 @@ An empty wrapper has no remaining duty. Captures held by native code obey the sa
 
 ## 13. Departure and release rows
 
-[Rows 31–37](body-answers.md#transfers-and-delivery) and [the transfer rules](writer.md#4-scope-and-transfer) cover all entry forms, changes, conditions, replacements and residual paths. A move into a pending return transfers the duty into the held payload. An error in a finalizer can replace it. A return, break or continue cannot leave the finalizer. Await and yield suspend there. A close can interrupt the finalizer. Select the supplied context in each case, including when the same lexical statement occurs on both paths.
+[Rows 31–37](body-answers.md#transfers-and-delivery) and [the transfer rules](writer.md#4-scope-and-transfer) cover all entry forms, changes, conditions, replacements and residual paths. A move into a pending return transfers the duty into the held payload. An error in a finalizer can replace it. A return, break or continue cannot leave the finalizer. An await suspends there under CLOSE01. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function. A yield in a protected body or handler remains supported. A close can interrupt the finalizer. Select the supplied context in each case, including when the same lexical statement occurs on both paths.
 
 ## 14. Rights and backing
 

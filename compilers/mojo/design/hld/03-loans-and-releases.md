@@ -304,7 +304,7 @@ it crosses which stand outside of the outermost of these loops. An owner
 with a planned release always counts. Another one counts when these
 loops move it or write into it. The home of such an owner is a `Keep`.
 
-**A failing release on a jump.** Follow the failed departure to its handler or finalizer with the remaining owners. End a displaced result only at its supplied end. A finalizer cannot return, break or continue out of it. Its error can replace a pending jump. Await and yield suspend in the finalizer and later resume the saved transfer.
+**A failing release on a jump.** Follow the failed departure to its handler or finalizer with the remaining owners. End a displaced result only at its supplied end. A finalizer cannot return, break or continue out of it. Its error can replace a pending jump. An await suspends in the finalizer under CLOSE01 and later resumes the saved transfer. A yield in a finalizer is refused by FINALLY02 unless it belongs to another function, even in unreachable code and in an async sequence. A yield in a protected body or handler remains supported.
 
 **Inputs in a `Space`.** The routine prologue places each parameter in its selected native home.
 
