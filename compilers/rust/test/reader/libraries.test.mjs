@@ -159,18 +159,21 @@ test("the invoking workspace member supplies Cargo configuration to each signatu
         assert.equal(rows[0], "");
         assert.ok(rows.includes("original"));
         assert.equal(rows.includes("switched"), visible);
-        return request(app, "dep", app, [])[1];
+        const rows = request(app, "dep", app, []);
+        assert.equal(rows[0], "");
+        assert.ok(!rows.join("").includes("test_mode"));
+        return rows.slice(12, 12 + Number(rows[11]));
     }
     const first = inspect(false);
     mkdirSync(join(app, ".cargo"));
     const config = join(app, ".cargo/config.toml");
     writeFileSync(config, '[build]\nrustdocflags=["--cfg","test_mode"]\n');
     const enabled = inspect(true);
-    assert.notEqual(enabled, first);
+    assert.notDeepEqual(enabled, first);
     assert.ok(enabled.includes(realpathSync(config)));
-    assert.equal(inspect(true), enabled);
+    assert.deepEqual(inspect(true), enabled);
     writeFileSync(config, "[build]\nrustdocflags=[]\n");
-    assert.notEqual(inspect(false), enabled);
+    assert.deepEqual(inspect(false), enabled);
 });
 
 test("the dependency file names each source, and a broken source gives no document", () => {
@@ -202,6 +205,42 @@ test("application probe reads only selected native files and leaves the manifest
     assert.equal(readFileSync(join(folder, "Cargo.toml"), "utf8"), manifest);
     assert.equal(readFileSync(join(folder, "Cargo.lock"), "utf8"), lock);
     assert.match(documentation(folder, "", folder, ["bad name", "src/render.rs"])[0], /Invalid native/);
+});
+
+test("native inspection selects renamed workspace dependencies, their features, build scripts and a procedural macro", () => {
+    const root = temporaryDirectory("rust native workspace ");
+    function write(file, content) {
+        mkdirSync(join(root, file, ".."), { recursive: true });
+        writeFileSync(join(root, file), content);
+    }
+    const manifest = name => '[package]\nname="' + name + '"\nversion="1.0.0"\nedition="2024"\n';
+    write("Cargo.toml", '[workspace]\nmembers=["app","dep","derive"]\nresolver="3"\n');
+    write("dep/Cargo.toml", manifest("dep") + '[features]\ndefault=["wrong"]\nwrong=[]\nright=[]\n');
+    write("dep/src/lib.rs", '#[cfg(all(feature="right", not(feature="wrong")))] pub fn selected() {}');
+    write("dep/build.rs", "fn main() {}");
+    write("derive/Cargo.toml", manifest("decoration") + "[lib]\nproc-macro=true\n");
+    write(
+        "derive/src/lib.rs",
+        "extern crate proc_macro; use proc_macro::TokenStream; #[proc_macro_attribute] pub fn keep(_:TokenStream,item:TokenStream)->TokenStream { item }",
+    );
+    write(
+        "app/Cargo.toml",
+        manifest("app") +
+            '[dependencies]\nrenamed={package="dep",path="../dep",default-features=false,features=["right"]}\ndecoration={path="../derive"}\n',
+    );
+    write("app/src/main.rs", "invalid application");
+    write("app/src/native.rs", "#[decoration::keep] pub fn through_macro() { renamed::selected() }");
+    const app = join(root, "app");
+    execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: app });
+    begin();
+    const modules = ["app_native", "src/native.rs"];
+    const result = documentation(app, "", app, modules);
+    assert.equal(result[0], "");
+    assert.ok(result.includes("through_macro"));
+    const used = inputs(app, "", app, modules);
+    assert.equal(used[0], "");
+    assert.ok(used.includes("script"));
+    assert.ok(used.includes("products"));
 });
 
 // Run the reader as a Tsonic client. The installed JS command reads only these modules.

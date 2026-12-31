@@ -235,8 +235,14 @@ test("a build script that declares nothing depends on every file of its package"
         write => {
             write("math/build.rs", "fn main() {}");
             write("math/notes/first.txt", "1");
+            write("math/sample/b", "abc");
+            write("math/sample/a", "");
         },
-        (build, write) => {
+        (build, write, app) => {
+            const entry = readFileSync(entryOf(app, "calc"), "utf8");
+            // SHA-256 of "abc" and of the directory listing a, zero byte, b.
+            assert.ok(entry.includes("file\tba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\t"));
+            assert.ok(entry.includes("file\t59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138\t"));
             write("math/notes/first.txt", "2");
             assert.deepEqual(build(), ["calc"]);
             write("math/notes/second.txt", "1");

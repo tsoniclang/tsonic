@@ -13,6 +13,20 @@ const text = file => readFileSync(file, "utf8");
 const json = file => JSON.parse(text(file));
 const registry = "registry+https://github.com/rust-lang/crates.io-index";
 const crates = new Map([["libc", "https://github.com/rust-lang/libc"]]);
+// Only the native compiler reads Rustdoc JSON. Its ordered object representation uses indexmap.
+const commandCrates = new Map([
+    ...crates,
+    ["serde_json", "https://github.com/serde-rs/json"],
+    ...["serde", "serde_core", "serde_derive"].map(name => [name, "https://github.com/serde-rs/serde"]),
+    ["indexmap", "https://github.com/indexmap-rs/indexmap"],
+    ["equivalent", "https://github.com/indexmap-rs/equivalent"],
+    ["hashbrown", "https://github.com/rust-lang/hashbrown"],
+    ["memchr", "https://github.com/BurntSushi/memchr"],
+    ...["itoa", "proc-macro2", "syn", "quote", "unicode-ident", "zmij"].map(name => [
+        name,
+        "https://github.com/dtolnay/" + name,
+    ]),
+]);
 const tools = new Map([
     ["@tsonic/host", "../shared"],
     ["@tsonic/javascript", "../js"],
@@ -42,12 +56,12 @@ test("the staged runtime matches the crate byte for byte without a generated par
     }
 });
 
-function denied(packages, local) {
+function denied(packages, local, allowed = crates) {
     return packages.filter(pkg => {
         if (pkg.source === null) {
             return local.get(pkg.name) !== pkg.manifest_path;
         }
-        return pkg.source !== registry || !crates.has(pkg.name) || crates.get(pkg.name) !== pkg.repository;
+        return pkg.source !== registry || !allowed.has(pkg.name) || allowed.get(pkg.name) !== pkg.repository;
     });
 }
 
@@ -65,7 +79,7 @@ function cargo(folder, ...args) {
     });
 }
 
-function verify(context, folder, paths, locked = false) {
+function verify(context, folder, paths, locked = false, allowed = crates) {
     const local = new Map(Object.entries(paths).map(([name, path]) => [name, realpathSync(join(path, "Cargo.toml"))]));
     const root = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--all-features", "--no-deps"));
     for (const pkg of root.packages) {
@@ -84,7 +98,7 @@ function verify(context, folder, paths, locked = false) {
     const graph = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--all-features", "--locked"));
     assert.ok(graph.resolve?.root && graph.packages.length);
     context.diagnostic(graph.packages.map(label).sort().join(", "));
-    assert.deepEqual(denied(graph.packages, local).map(label).sort(), []);
+    assert.deepEqual(denied(graph.packages, local, allowed).map(label).sort(), []);
 }
 
 test("locked Rust runtime dependencies", context => {
@@ -116,6 +130,16 @@ test("native compiler dependencies", async context => {
     const bitcast = "frontend/platform/bitcast.ts";
     assert.equal(text(join(folder, "src", bitcast)), text("host/bitcast.ts"));
     const seed = await commandSources();
+    const tool = "backend/libraries/tool.ts";
+    const staged = text(join(folder, "src", tool));
+    const original = seed.get(tool).text;
+    assert.ok(!original.includes("tool.rs"));
+    assert.match(staged, /from "\.\/tool\.rs";/);
+    for (const [, name] of original.matchAll(/export declare function (\w+)\(/g)) {
+        assert.ok(staged.includes(name + " as native_" + name));
+        assert.ok(staged.includes("binds: native_" + name + ","));
+    }
+    assert.equal(staged.slice(staged.indexOf("\n") + 1).replaceAll(/binds: native_\w+, /g, ""), original);
     assert.equal(seed.has(bitcast), false);
     assert.ok(seed.get("frontend/platform/ieee.ts").native);
     const scope = join(folder, "node_modules/@tsonic");
@@ -130,11 +154,19 @@ test("native compiler dependencies", async context => {
         assert.deepEqual(json(join(path, "tsonic.json")), json(join(libs, source, "tsonic.json")));
         assert.equal(existsSync(join(path, "Cargo.toml")), name === "platform-rust");
     }
-    verify(context, folder, {
-        "tsonic-rust": folder,
-        platform_rust: join(scope, "platform-rust"),
-        tsonic_runtime: join(scope, "rust/runtime"),
-    });
+    const declared = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--no-deps")).packages[0].dependencies;
+    assert.deepEqual(declared.map(d => d.name).sort(), ["libc", "platform_rust", "serde_json", "tsonic_runtime"]);
+    verify(
+        context,
+        folder,
+        {
+            "tsonic-rust": folder,
+            platform_rust: join(scope, "platform-rust"),
+            tsonic_runtime: join(scope, "rust/runtime"),
+        },
+        false,
+        commandCrates,
+    );
 });
 
 test("platform provider dependencies with all features", context => {

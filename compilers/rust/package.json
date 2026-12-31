@@ -26,6 +26,7 @@
     "structure": "node --test test/architecture/structure.test.mjs"
   },
   "devDependencies": {
+    "@tsonic/common": "file:../../libs/common",
     "@tsonic/host": "file:../shared",
     "@tsonic/javascript": "file:../js",
     "@tsonic/node-js": "file:../../libs/modules/node/js"
