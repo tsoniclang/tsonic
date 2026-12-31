@@ -62,7 +62,7 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
         return method0(link.tree, value, taking);
     }
     if (nativeChoice(link, union)) {
-        return readChoice(link, union, value, arm);
+        return readChoice(link, union, value, arm, false);
     }
     let inside = value;
     if (onlyArm(link.program, union) !== null) {
@@ -81,7 +81,7 @@ export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {
             return presentChoice(link, from, to, value);
         }
-        return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, false, from, value);
+        return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, from, value);
     }
     if (nativeChoice(link, to)) {
         if (fieldChoice(link, from) || nativeChoice(link, from) || onlyArm(link.program, from) !== null) {

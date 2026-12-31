@@ -11,7 +11,9 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
     var items: Array[Row, 2] = [first^, second^]
     var next = same if done else same + 1
 
-Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar conditional with one assignment per arm and no intervening work can use the native conditional expression, which evaluates only the chosen arm.
+Each array element with an existing temporary stays there until construction. If evaluating a later element fails, cleanup sees the same live owner. An element that still needs evaluation gets its own storage at its evaluation point. A scalar or owned text conditional with just the result assignment in each arm and no suspension uses a native conditional expression. Mojo evaluates only the chosen arm. Keep preparations, deliveries and cleanup inside their own branches when either arm needs statements. A text loan still joins its backing places.
+
+    var production: String = "Interface" if required else "Class" if named else "Parameters"
 
 ## Taking ownership from a read
 

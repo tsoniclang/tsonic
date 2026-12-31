@@ -76,7 +76,7 @@ import {
     heldPart,
     growsList,
 } from "./growth.js";
-import { completePresent, simpleArm } from "./joins.js";
+import { completePresent, inlineResult, simpleArm } from "./joins.js";
 import { Join, afterEmpty, endOther, joinAccess, joinPlace, joined, movedArm, pauses } from "./joins.js";
 import {
     earlier,
@@ -138,7 +138,7 @@ import { typedInput, test, widen, presentTest } from "../values/union.js";
 import { identity, nativeHandle } from "../../layout/class.js";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { scalar, onlyArm } from "../../layout/union.js";
+import { onlyArm } from "../../layout/union.js";
 import { runtimeSameobject, runtimeAppendlist, runtimeAppendone } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
 import { Choice, Subscript } from "../../tree/expression.js";
@@ -446,7 +446,7 @@ function writeConditional(
     const no = branchValue(reading, frame, join, node.no, node.installs.no);
     const first = endOther(reading, frame, movedArm(reading, node.no), yes);
     const second = endOther(reading, frame, movedArm(reading, node.yes), no);
-    if (result !== null && !waits && scalar(reading.program.types.kind(reading.body.expression(id).type))) {
+    if (result !== null && inlineResult(reading, join)) {
         const chosen = simpleArm(frame, first, result);
         const other = simpleArm(frame, second, result);
         if (chosen !== null && other !== null && frame.takeDeclaration(before) !== null) {

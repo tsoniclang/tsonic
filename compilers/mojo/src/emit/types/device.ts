@@ -230,7 +230,8 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
             continue;
         }
         const number = integer(link.tree, armTag(link.program, arm));
-        const test = tag === null ? testChoice(link, type, value, arm) : binary(link.tree, operatorEqual, tag, number);
+        const test =
+            tag === null ? testChoice(link, type, value, arm, false) : binary(link.tree, operatorEqual, tag, number);
         const part = selected(link, spot, arm);
         const child = at.part(link, launch, arm.position);
         const item = encodeField(link, launch, child, part);

@@ -4,7 +4,7 @@ import { type Projection } from "@core/bodies/expressions";
 import type { ExpressionRef, StatementRef } from "@core/bodies/structure";
 import { type mut, Error, type borrow, is } from "@platform/core";
 import type { Use, Suspension } from "@program/targets/control/events";
-import { kindNever, kindVoid } from "@types/domains/domains";
+import { kindNever, kindVoid, kindString } from "@types/domains/domains";
 import type { PassingMode } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Assign, Evaluate, Variable } from "../../tree/statement.js";
@@ -20,7 +20,7 @@ import { BindingRef } from "@core/bodies/structure";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { Invocation } from "@program/targets/control/bodies";
 import { MoveValue } from "@program/targets/control/events";
-import { onlyArm } from "../../layout/union.js";
+import { onlyArm, scalar } from "../../layout/union.js";
 import { runtimeKeep } from "../../runtime/catalog.js";
 
 // A choice between a place that can change and one that is only read is only read.
@@ -145,6 +145,11 @@ export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef 
     }
     const place = frame.local(taken);
     return afterEmpty(frame, place, other);
+}
+
+export function inlineResult(reading: Reading, join: Join): boolean {
+    const kind = reading.program.types.kind(reading.body.expression(join.expression).type);
+    return !join.kept && (scalar(kind) || (kind.same(kindString) && join.access.owned()));
 }
 
 export function simpleArm(frame: Frame, body: Block, result: ExpressionId): ExpressionId | null {

@@ -14,18 +14,18 @@ import type { TypeId } from "@types/rows/type-rows";
 import { complete } from "../cleanup/entries.js";
 import { required } from "../expressions/expression.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, load, integer, member, shown, negated, truth } from "../frame/expression.js";
+import { binary, load, shown, negated, truth } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { decide } from "../frame/signals.js";
 import type { Reading } from "../frame/source.js";
 import { resumed } from "../suspension/resume.js";
-import { nativeChoice, readChoice, testChoice } from "../values/choice.js";
+import { testChoice, nativeChoice } from "../values/choice.js";
 import { constantOperand } from "../values/constant.js";
 import { fieldChoice } from "../values/fields.js";
 import { UnionBase, armPlace } from "../values/unions.js";
 import { loanForm } from "../../layout/loan.js";
-import { onlyArm, armTag } from "../../layout/union.js";
+import { onlyArm } from "../../layout/union.js";
 import { absent, TruthLiteral } from "../../tree/literal.js";
 import { operatorAnd, operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { Evaluate, Assign, If } from "../../tree/statement.js";
@@ -98,17 +98,10 @@ function labelArm(reading: Reading, type: TypeId, label: ConstantId): TypeId {
     throw new Error("A label without an arm of the union");
 }
 
-// `x.tag == 5 and x.item_5.value() == 1`
+// Test the declared alternative before projecting its loan or scalar.
 function fieldLabel(frame: mut<Frame>, subject: LabelSubject, arm: TypeId, key: ExpressionId): ExpressionId {
-    if (nativeChoice(frame.link, subject.type)) {
-        const held = testChoice(frame.link, subject.type, subject.value, arm);
-        const value = readChoice(frame.link, subject.type, subject.value, arm);
-        const equal = binary(frame.link.tree, operatorEqual, value, key);
-        return binary(frame.link.tree, operatorAnd, held, equal);
-    }
-    const tag = member(frame.link.tree, subject.value, "tag");
-    const number = integer(frame.link.tree, armTag(frame.link.program, arm));
-    const there = binary(frame.link.tree, operatorEqual, tag, number);
+    const view = fieldChoice(frame.link, subject.type);
+    const there = testChoice(frame.link, subject.type, subject.value, arm, view);
     const base = new UnionBase(subject.type, subject.value, true);
     const item = armPlace(frame.link, base, arm);
     const same = binary(frame.link.tree, operatorEqual, item, key);

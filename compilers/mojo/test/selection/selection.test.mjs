@@ -825,8 +825,9 @@ export function run(text: string): boolean {
     const check = code.slice(code.indexOf("def check("), code.indexOf("def field("));
     assert.match(check, /ref prior = box\.current/);
     assert.match(check, /var loan: AOrBOrAbsenceRead\[.*\] = prior\.lent\(\)/);
-    assert.match(check, /TokenRead\[.*\]\(loan\.tag, loan\.item_a, loan\.item_b\)/);
-    assert.match(check, /return tap\(AOrBOrAbsenceRead\[.*\]\(loan_1\.tag, loan_1\.item_a, loan_1\.item_b\)\)/);
+    assert.match(check, /TokenRead\[.*?\]\(loan\.payload\[Pointer\[A,/);
+    assert.match(check, /AOrBOrAbsenceRead\[.*?\]\(loan_1\.payload\[Pointer\[B,/);
+    assert.doesNotMatch(check, /loan(?:_1)?\.(?:tag|item_)/);
     assert.doesNotMatch(check, /\.copied\(\)|present\(|prior\^/);
 });
 
@@ -874,7 +875,7 @@ export function run(value: Item): int32 {
     return 4;
 }`);
     const code = emit(program, select(program)).files.find(file => file.path.endsWith("/entry.mojo")).text;
-    assert.equal(code.match(/if value\.tag == /g)?.length, 3);
+    assert.equal(code.match(/if value\.payload\.isa\[Pointer\[[ABC], ImmUnsafeAnyOrigin\]\]\(\)/g)?.length, 3);
     assert.doesNotMatch(code, /\)\.tag == /);
 });
 

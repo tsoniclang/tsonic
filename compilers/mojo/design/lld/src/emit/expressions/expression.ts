@@ -7,7 +7,7 @@ import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Use the selected receiver binding for the element type of a constructed generic list. */
 /** [lld]
  * Keep a prepared array element in its live temporary. Consume it only in the array literal.
- * Use a scalar choice only when both branch blocks contain exactly the result assignment and there is no suspension.
+ * Use a scalar or owned text choice only when both branch blocks contain exactly the result assignment and there is no suspension.
  * Owns: Typed expression recursion and the consumption of each operand at its use.
  * A call reading an original place evaluates before later changes. Reuse the result name of a protected call.
  * Evaluate the leading list group in order before creating its receiver. Transfer the group at its single shared installation point.

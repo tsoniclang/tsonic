@@ -1,3 +1,4 @@
+/** [lld] A read struct has a single Variant payload. Name the exact origin of each borrowed place in declaration order. The owner lends the active arm once. The read copies only a selected copyable alternative and preserves the owning representation. */
 /** [lld] Use the same owner projection as a direct read when constructing the typed loan of a boxed arm. */
 import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";

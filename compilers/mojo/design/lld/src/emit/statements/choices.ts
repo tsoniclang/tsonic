@@ -1,3 +1,4 @@
+/** [lld] For a stored read test the Variant before selecting the loan for a label. Compare the projected value. */
 /** [lld]
  * Owns: What the shared compiler proved about a choice, and the native tests of its labels.
  * Data and work: Compare a constant label against the active payload of a nullable subject. Use the same

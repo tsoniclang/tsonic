@@ -267,6 +267,28 @@ test("borrowed branches deliver the selected owned value and preserve an indexed
     );
 });
 
+test("owned text choices evaluate just the selected value and keep a failing arm conditional", () => {
+    const source = `
+        function production(first: boolean, second: boolean): string {
+            return first ? "Interface" : second ? "Class" : "Parameters";
+        }
+        function failed(): string { throw new Error("unselected"); }
+        function pick(ok: boolean, word: string): string {
+            return ok ? word : failed();
+        }
+        export function main(): void {
+            const item = production(false, true);
+            const answer = pick(true, item);
+            if (answer !== "Class" || item !== "Class") throw new Error("class");
+            if (production(true, true) !== "Interface" || production(false, false) !== "Parameters")
+                throw new Error("alternative");
+        }`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
+    assert.match(entry, /"Interface" if first else \(?["]Class["] if second else "Parameters"/);
+    assert.equal(runOutput(files, "owned-text-choice"), "");
+});
+
 test("a read-only choice keeps the carrier of an optional and the reference to a record", () => {
     const source = `
         class Node implements Copy {
@@ -808,5 +830,12 @@ test("a mixed union input can borrow an individual arm and a complete union", ()
     const { files } = projectsOf({ source }).projects[0];
     const entry = files.find(file => file.path.endsWith("entry.mojo")).text;
     assert.match(entry, /def matches\(var item: \w+Read\[/);
+    const sourceFiles = files.map(file => file.text).join("\n");
+    assert.match(
+        sourceFiles,
+        /payload: Variant\[Pointer\[First, Self\.origin_r\], Pointer\[Second, Self\.origin_r1\]\]/,
+    );
+    assert.match(entry, /item\.payload\.isa\[Pointer\[First, ImmUnsafeAnyOrigin\]\]\(\)/);
+    assert.doesNotMatch(sourceFiles, /item_(first|second): Optional\[Pointer/);
     assert.equal(runOutput(files, "mixed-union-forward"), "");
 });

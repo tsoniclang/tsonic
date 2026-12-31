@@ -83,3 +83,8 @@ export function simpleArm(frame: Frame, body: Block, result: ExpressionId): Expr
 export function completePresent(reading: Reading, frame: mut<Frame>, node: Coalesce<Use>): void {
     design();
 }
+
+/** [lld] Only an immediate scalar or an owned string can replace the result variable here. A borrowed string still needs a place and a suspended result has a Keep. Each arm must also pass simpleArm. */
+export function inlineResult(reading: Reading, join: Join): boolean {
+    design();
+}

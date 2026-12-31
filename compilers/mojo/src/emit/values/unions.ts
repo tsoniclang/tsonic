@@ -13,7 +13,7 @@ import { binary, integer, load, member, type ExpressionId, shown } from "../fram
 import type { Link } from "../frame/link.js";
 import { followed } from "../slots/moved.js";
 import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
-import { fieldValue, ownerPlace } from "./fields.js";
+import { fieldValue, fieldChoice, ownerPlace } from "./fields.js";
 
 export class UnionBase implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -29,16 +29,18 @@ export class UnionBase implements ImplicitlyCopyable {
 
 export function armPlace(link: mut<Link>, base: UnionBase, type: TypeId): ExpressionId {
     if (nativeChoice(link, base.type) || (!base.read && recordChoice(link, base.type))) {
-        return readChoice(link, base.type, base.value, type);
+        return readChoice(link, base.type, base.value, type, false);
     }
     const source =
         onlyArm(link.program, base.type) !== null
             ? shown(link.tree, base.value, "value")
-            : fieldValue(link, base.type, base.value, type);
+            : base.read && fieldChoice(link, base.type)
+              ? readChoice(link, base.type, base.value, type, true)
+              : fieldValue(link, base.type, base.value, type);
     if (base.read && !loanForm(link.program, type, false).whole) {
         return load(link.tree, source, false);
     }
-    return ownerPlace(link, base.type, type, source);
+    return base.read ? source : ownerPlace(link, base.type, type, source);
 }
 
 // The members that can be the value here. The checked test of a shape has excluded those without the field.
@@ -64,7 +66,7 @@ function memberAddress(link: mut<Link>, base: UnionBase, type: TypeId, position:
 
 function holdsArm(link: mut<Link>, base: UnionBase, variant: boolean, type: TypeId): ExpressionId {
     if (variant) {
-        return testChoice(link, base.type, base.value, type);
+        return testChoice(link, base.type, base.value, type, base.read);
     }
     const tag = member(link.tree, base.value, "tag");
     const expected = integer(link.tree, armTag(link.program, type));
@@ -76,7 +78,7 @@ export function sharedPlace(frame: mut<Frame>, base: UnionBase, field: SharedFie
     const count = rowCount(arms);
     const once = count === 1 || followed(frame.link.tree, base.value) ? base.value : frame.temporary(base.value, true);
     const source = new UnionBase(base.type, once, base.read);
-    const variant = !source.read && recordChoice(frame.link, source.type);
+    const variant = source.read ? fieldChoice(frame.link, source.type) : recordChoice(frame.link, source.type);
     let address: ExpressionId | null = null;
     for (let i: uint32 = count; i > 0; i -= 1) {
         const arm = rowAt(arms, i - 1);

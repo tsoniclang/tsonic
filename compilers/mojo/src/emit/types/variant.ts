@@ -336,7 +336,7 @@ export function writeUnion(link: mut<Link>, type: TypeId): void {
     if (!nativeChoice(link, type)) {
         return variant(link, type, binding, false);
     }
-    const payload = choiceType(link, type);
+    const payload = choiceType(link, type, false);
     oneField(link, binding, "payload", payload);
 }
 

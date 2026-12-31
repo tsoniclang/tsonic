@@ -5,7 +5,9 @@ import {
     reference,
     binary,
     integer,
+    invoke0,
     invoke1,
+    shown,
     invoke2,
     member,
     method0,
@@ -23,7 +25,7 @@ import { type Frame } from "../frame/frame.js";
 import { heldRead, holding } from "../frame/held.js";
 import { followed } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
-import { fieldChoice, insertField, optionalFields, readFields, itemName, fieldValue } from "./fields.js";
+import { fieldChoice } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
 import { kindUnion } from "@types/domains/domains";
 import { dispatched, absence, armTag, onlyArm, tagged } from "../../layout/union.js";
@@ -45,7 +47,7 @@ import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
 import type { Link } from "../frame/link.js";
 import { armPlace, UnionBase } from "./unions.js";
-import { hasArm, nativeChoice, recordChoice, testChoice, makeChoice, readChoice } from "./choice.js";
+import { hasArm, nativeChoice, recordChoice, testChoice, makeChoice, readChoice, makeRead } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -97,14 +99,15 @@ export function test(
         const none = frame.link.tree.addExpression(absent);
         return binary(frame.link.tree, empty ? operatorIs : operatorIsNot, value, none);
     }
-    const variant = nativeChoice(frame.link, type) || (!borrowed && recordChoice(frame.link, type));
+    const view = borrowed && fieldChoice(frame.link, type);
+    const variant = nativeChoice(frame.link, type) || view || recordChoice(frame.link, type);
     let tag = variant ? value : member(frame.link.tree, value, "tag");
     if (count > 1 && !(variant && followed(frame.link.tree, tag))) {
         tag = frame.temporary(tag, variant);
     }
-    let answer = testArm(frame.link, variant ? type : null, tag, first);
+    let answer = testArm(frame.link, variant ? type : null, tag, first, view);
     for (let i: uint32 = 1; i < count; i += 1) {
-        const next = testArm(frame.link, variant ? type : null, tag, rowAt(node.types, i));
+        const next = testArm(frame.link, variant ? type : null, tag, rowAt(node.types, i), view);
         answer = binary(frame.link.tree, operatorOr, answer, next);
     }
     return answer;
@@ -136,11 +139,12 @@ export function presentTest(link: mut<Link>, type: TypeId, value: ExpressionId, 
         const none = link.tree.addExpression(absent);
         return binary(link.tree, operatorIsNot, value, none);
     }
-    if (nativeChoice(link, type) || (!read && recordChoice(link, type))) {
+    const view = read && fieldChoice(link, type);
+    if (nativeChoice(link, type) || view || recordChoice(link, type)) {
         for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
             const arm = link.program.types.member(type, i);
             if (absence(link.program, arm)) {
-                const empty = testChoice(link, type, value, arm);
+                const empty = testChoice(link, type, value, arm, view);
                 return negated(link.tree, empty);
             }
         }
@@ -151,9 +155,15 @@ export function presentTest(link: mut<Link>, type: TypeId, value: ExpressionId, 
     return binary(link.tree, operatorNotEqual, tag, zero);
 }
 
-function testArm(link: mut<Link>, variant: TypeId | null, value: ExpressionId, arm: TypeId): ExpressionId {
+function testArm(
+    link: mut<Link>,
+    variant: TypeId | null,
+    value: ExpressionId,
+    arm: TypeId,
+    view: boolean,
+): ExpressionId {
     if (variant !== null) {
-        return testChoice(link, variant, value, arm);
+        return testChoice(link, variant, value, arm, view);
     }
     const number = integer(link.tree, armTag(link.program, arm));
     return binary(link.tree, operatorEqual, value, number);
@@ -161,7 +171,8 @@ function testArm(link: mut<Link>, variant: TypeId | null, value: ExpressionId, a
 
 function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, to)) {
-        return insertField(link, to, true, from, value);
+        const form = loanType(link, to, false);
+        return makeRead(link, to, form, from, value);
     }
     const wanted = loanForm(link.program, to, false);
     const given = loanForm(link.program, from, false);
@@ -229,28 +240,41 @@ function betweenLoans(
     return invoke1(link.tree, callee, value);
 }
 
-// The two unions keep their arms in different ways, so one arm is asked after the other. A test has excluded the arms that
-// the result does not have.
+// A conversion carries just the common, active alternative. Both an Optional
+// and a native Variant must be tested before reading their payload.
 function eachArm(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
-    const stored = fieldChoice(link, from);
-    const tag = stored ? member(link.tree, value, "tag") : value;
+    const view = fieldChoice(link, from);
+    const optional = onlyArm(link.program, from) !== null;
+    const narrow = onlyArm(link.program, to) !== null;
+    const target = loanType(link, to, false);
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
-        if (!hasArm(link, to, arm)) {
-            continue;
-        }
+        if (!hasArm(link, to, arm)) continue;
+        const empty = absence(link.program, arm);
         let item: ExpressionId;
-        if (absence(link.program, arm)) {
+        if (empty) {
             item = link.tree.addExpression(absent);
         } else {
-            item = stored ? fieldValue(link, from, value, arm) : readChoice(link, from, value, arm);
+            item = optional ? shown(link.tree, value, "value") : readChoice(link, from, value, arm, view);
         }
-        const one = fieldChoice(link, to) ? insertField(link, to, true, arm, item) : makeChoice(link, to, arm, item);
+        let one: ExpressionId;
+        if (narrow) {
+            const make = typeValue(link.tree, target);
+            one = empty ? invoke0(link.tree, make) : invoke1(link.tree, make, item);
+        } else {
+            one = fieldChoice(link, to) ? makeRead(link, to, target, arm, item) : makeChoice(link, to, arm, item);
+        }
         if (result === null) {
             result = one;
         } else {
-            const answer = testArm(link, stored ? null : from, tag, arm);
+            let answer: ExpressionId;
+            if (optional) {
+                const none = link.tree.addExpression(absent);
+                answer = binary(link.tree, empty ? operatorIs : operatorIsNot, value, none);
+            } else {
+                answer = testChoice(link, from, value, arm, view);
+            }
             result = link.tree.addExpression(new Choice(answer, one, result));
         }
     }
@@ -296,41 +320,27 @@ export function typedInput(
     if (owned) {
         return widenValue(frame.link, source, target, value);
     }
-    if (fieldChoice(frame.link, source)) {
-        const optional = onlyArm(frame.link.program, target);
-        if (nativeChoice(frame.link, target)) {
-            const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
-            return eachArm(frame.link, source, target, given);
+    const view = fieldChoice(frame.link, source);
+    const into = fieldChoice(frame.link, target);
+    if (
+        (view && (into || nativeChoice(frame.link, target) || onlyArm(frame.link.program, target) !== null)) ||
+        (into && (nativeChoice(frame.link, source) || onlyArm(frame.link.program, source) !== null))
+    ) {
+        let input = value;
+        if (!followed(frame.link.tree, value)) {
+            // Resolve the declared origins once before selecting a payload by type.
+            const form = loanType(frame.link, source, false);
+            const name = frame.link.tree.bindings.add(temporary("loan", 1));
+            frame.statement(new Variable(name, form, value));
+            input = reference(frame.link.tree, name);
         }
-        if (optional !== null || fieldChoice(frame.link, target)) {
-            let input = value;
-            if (!followed(frame.link.tree, value)) {
-                // Resolve the origin before extracting any nested Optional[Pointer[...]].
-                const form = loanType(frame.link, source, false);
-                const name = frame.link.tree.bindings.add(temporary("loan", 1));
-                frame.statement(new Variable(name, form, value));
-                input = reference(frame.link.tree, name);
-            }
-            if (optional !== null) {
-                const field = itemName(frame.link, source, optional);
-                return member(frame.link.tree, input, field);
-            }
-            return readFields(frame.link, source, target, input);
-        }
-    }
-    if (nativeChoice(frame.link, source) && fieldChoice(frame.link, target)) {
-        const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
-        return eachArm(frame.link, source, target, given);
-    }
-    if (fieldChoice(frame.link, target) && onlyArm(frame.link.program, source) !== null) {
-        const given = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
-        return optionalFields(frame.link, source, target, given);
+        return eachArm(frame.link, source, target, input);
     }
     let arm = value;
     if (!loanForm(frame.link.program, source, false).whole) {
         arm = holding(frame.link, value, heldRead);
         const pointer = frame.link.tree.expressions.at(arm);
-        if (is<Member>(pointer) && is<Receiver>(frame.link.tree.expressions.at(pointer.value))) {
+        if (into || (is<Member>(pointer) && is<Receiver>(frame.link.tree.expressions.at(pointer.value)))) {
             const form = loanType(frame.link, source, false);
             const name = frame.link.tree.bindings.add(temporary("loan", 1));
             frame.statement(new Variable(name, form, arm));

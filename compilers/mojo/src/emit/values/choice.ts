@@ -1,3 +1,5 @@
+import { loanForm } from "../../layout/loan.js";
+import { intrinsicPointer } from "../../tree/intrinsic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -7,12 +9,12 @@ import { fieldChoice, insertField, takeName } from "./fields.js";
 import { operatorEqual, operatorNot } from "../../tree/operator.js";
 import { absence, armTag, scalar, scalarUnion, tagged, wrappedArm, onlyArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
-import { Choice, Subscript, Take, Unary } from "../../tree/expression.js";
+import { Choice, Receiver, Subscript, Take, Unary } from "../../tree/expression.js";
 import { type AbsentLiteral, absent } from "../../tree/literal.js";
 import { FunctionItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
-import { conventionOwn, conventionRead, Outcome, Parameter, Type } from "../../tree/type.js";
+import { conventionOwn, conventionRead, Outcome, Parameter, Type, readOrigin } from "../../tree/type.js";
 import {
     binary,
     type ExpressionId,
@@ -27,7 +29,7 @@ import {
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { plainType } from "../../layout/shape.js";
-import { valueType } from "../types/typing.js";
+import { valueType, loanType } from "../types/typing.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { runtimeTakeOption } from "../../runtime/catalog.js";
 
@@ -76,17 +78,42 @@ export function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type>
     return link.plain(binding);
 }
 
-function selector(link: mut<Link>, union: TypeId, arm: TypeId): ExpressionId {
-    const type = choiceArm(link, union, arm);
+// A pointer in the view may point into a different optional for each arm.
+// The declaration and self use the matching origin parameter. Outside the
+// declaration, an input view has already received its formal origins.
+function viewArm(link: mut<Link>, union: TypeId, arm: TypeId, inside: boolean): Id<Type> {
+    if (wrappedArm(link.program, union, arm) || absence(link.program, arm)) {
+        return choiceArm(link, union, arm);
+    }
+    if (!inside || loanForm(link.program, arm, false).whole) {
+        return loanType(link, arm, false);
+    }
+    let position: uint32 = 0;
+    for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
+        const before = link.program.types.member(union, i);
+        if (before.same(arm)) break;
+        if (!absence(link.program, before) && !loanForm(link.program, before, false).whole) position += 1;
+    }
+    const target = valueType(link, arm);
+    const origin = link.plain(readOrigin(position));
+    return link.typeOf2(intrinsicPointer, target, origin);
+}
+
+function selector(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId, view: boolean): ExpressionId {
+    const inside = view && is<Receiver>(link.tree.expressions.at(value));
+    const prior = link.inside;
+    if (inside) link.inside = true;
+    const type = view ? viewArm(link, union, arm, inside) : choiceArm(link, union, arm);
+    link.inside = prior;
     return typeValue(link.tree, type);
 }
 
-export function choiceType(link: mut<Link>, type: TypeId): Id<Type> {
+export function choiceType(link: mut<Link>, type: TypeId, view: boolean): Id<Type> {
     const binding = link.library("std.utils", "Variant");
     let arms = new IdList<Type>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
-        arms.append(choiceArm(link, type, arm));
+        arms.append(view ? viewArm(link, type, arm, true) : choiceArm(link, type, arm));
     }
     const inputs = link.tree.types.run(arms);
     return link.tree.types.add(new Type(binding, inputs));
@@ -97,7 +124,7 @@ function nativeType(link: mut<Link>, type: TypeId): ExpressionId {
     return typeValue(link.tree, name);
 }
 
-export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+function choiceItem(link: mut<Link>, type: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
     let item = value;
     if (absence(link.program, arm) && is<AbsentLiteral>(link.tree.expressions.at(value))) {
         const none = nativeType(link, arm);
@@ -107,10 +134,28 @@ export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: Ex
         item = invoke1(link.tree, width, value);
     }
     if (wrappedArm(link.program, type, arm)) {
-        const make = selector(link, type, arm);
+        const name = choiceArm(link, type, arm);
+        const make = typeValue(link.tree, name);
         item = invoke1(link.tree, make, item);
     }
-    const payload = choiceType(link, type);
+    return item;
+}
+
+export function makeRead(
+    link: mut<Link>,
+    union: TypeId,
+    form: Id<Type>,
+    arm: TypeId,
+    value: ExpressionId,
+): ExpressionId {
+    const item = choiceItem(link, union, arm, value);
+    const shell = typeValue(link.tree, form);
+    return invoke1(link.tree, shell, item);
+}
+
+export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+    const item = choiceItem(link, type, arm, value);
+    const payload = choiceType(link, type, false);
     const variant = typeValue(link.tree, payload);
     const inside = invoke1(link.tree, variant, item);
     const shell = nativeType(link, type);
@@ -123,10 +168,16 @@ function payload(link: mut<Link>, value: ExpressionId): ExpressionId {
     return member(link.tree, place, "payload");
 }
 
-export function testChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
+export function testChoice(
+    link: mut<Link>,
+    union: TypeId,
+    value: ExpressionId,
+    arm: TypeId,
+    view: boolean,
+): ExpressionId {
     const inside = payload(link, value);
     const isa = member(link.tree, inside, "isa");
-    const type = selector(link, union, arm);
+    const type = selector(link, union, arm, value, view);
     const callee = link.tree.addExpression(new Subscript(isa, type));
     return invoke0(link.tree, callee);
 }
@@ -134,12 +185,12 @@ export function testChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
 // self.payload^.unwrap[String]()
 export function takeChoice(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
     if (plainType(link.program, arm)) {
-        return readChoice(link, union, value, arm);
+        return readChoice(link, union, value, arm, false);
     }
     const whole = payload(link, value);
     const inside = take(link.tree, whole);
     const unwrap = member(link.tree, inside, "unwrap");
-    const type = selector(link, union, arm);
+    const type = selector(link, union, arm, value, false);
     const callee = link.tree.addExpression(new Subscript(unwrap, type));
     const item = invoke0(link.tree, callee);
     if (!wrappedArm(link.program, union, arm)) {
@@ -149,9 +200,15 @@ export function takeChoice(link: mut<Link>, union: TypeId, arm: TypeId, value: E
     return take(link.tree, inner);
 }
 
-export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
+export function readChoice(
+    link: mut<Link>,
+    union: TypeId,
+    value: ExpressionId,
+    arm: TypeId,
+    view: boolean,
+): ExpressionId {
     const inside = payload(link, value);
-    const type = selector(link, union, arm);
+    const type = selector(link, union, arm, value, view);
     const item = link.tree.addExpression(new Subscript(inside, type));
     return wrappedArm(link.program, union, arm) ? member(link.tree, item, "value") : item;
 }
@@ -199,7 +256,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
         if (optional) {
             item = absence(link.program, arm) ? link.tree.addExpression(absent) : optionalArm(link, arm, value);
         } else if (!fields) {
-            item = readChoice(link, from, value, arm);
+            item = readChoice(link, from, value, arm, false);
         } else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) {
             item = link.tree.addExpression(absent);
         } else {
@@ -213,7 +270,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
             const make = typeValue(link.tree, form);
             one = invoke1(link.tree, make, item);
         } else {
-            one = typed ? insertField(link, to, false, arm, item) : makeChoice(link, to, arm, item);
+            one = typed ? insertField(link, to, arm, item) : makeChoice(link, to, arm, item);
         }
         if (optional && absence(link.program, arm)) {
             const missing = link.tree.addExpression(new Unary(operatorNot, value));
@@ -234,7 +291,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
                 const expected = integer(link.tree, code);
                 test = binary(link.tree, operatorEqual, tag, expected);
             } else {
-                test = testChoice(link, from, value, arm);
+                test = testChoice(link, from, value, arm, false);
             }
             result = link.tree.addExpression(new Choice(test, one, result));
         }

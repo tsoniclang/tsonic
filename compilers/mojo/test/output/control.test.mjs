@@ -660,7 +660,8 @@ export function main(): void {
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(f => f.text).join("\n");
     assert.match(code, /item_cell: Optional\[Cell\]/);
-    assert.match(code, /item_cell: Optional\[Pointer\[Cell, Self.origin_r\]\]/);
+    assert.match(code, /payload: Variant\[[^\n]*Pointer\[Cell, Self\.origin_r\]/);
+    assert.doesNotMatch(code, /item_cell: Optional\[Pointer/);
     assert.match(code, /type_of\(Pointer\(to=self\.item_cell\.value\(\)\)\)\.origin/);
     assert.doesNotMatch(code, /\.words|UnionParts|\b(?:armof|takearm|unionarm|loanarm)\b/);
     assert.equal(code.match(/xs\.pop\(\)/g)?.length, 3);

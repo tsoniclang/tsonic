@@ -42,9 +42,14 @@ two arms coincide. Zero means absence, with all fields empty. Otherwise
 exactly the named field is present. A zero-size object is present too.
 The ordinary one-payload optional keeps its own representation.
 
-The companion for a read has that same tag and one Optional per arm,
-this time of its read form. Give it a fresh name after public names have
-been reserved. It owns nothing. Lend from the active field in place.
+The companion for a read stores one native Variant. The active
+alternative is a typed pointer for a borrowed place, the read form for
+a self-contained loan or scalar, and NoneType for absence. Keep the
+same nominal distinction between colliding scalar arms as in the
+owning Variant. The payload provides the only discriminator. Test with
+isa and project by the same type. No inactive arm occupies a field.
+Give the companion a fresh name after public names have been reserved.
+It owns nothing. Lend from the active field in place.
 Keep the origin of the backing object on the loan, the element origin
 on a span and the original receiver on a call. A mutable view stays a
 reference to the whole owner. A field read follows the selected tag.
@@ -73,7 +78,7 @@ read origin parameter for each field whose read is a pointer. For a
 read of stored fields, name each exact origin from the type of a pointer
 to the corresponding value. These are compile-time queries. Only the
 live branch may call the value accessor at run time. When there is only
-one supplied backing origin, all inactive fields can use it too. A
+one supplied backing origin, the other origin parameters can use it too. A
 pointer already in the view passes on unchanged. Neither an origin
 cast nor a second backing copy is part of the conversion.
 
@@ -173,8 +178,8 @@ One rule decides each step between an owned union, its read and one of its arms.
 
 | From | To | Form |
 | --- | --- | --- |
-| owned union with fields | its read | `RowOrBooleanRead[…](tag, Optional[Pointer[Row, ImmUnsafeAnyOrigin]](lend(self.item_Row.value())), None)`. The method `lent` writes the type of each optional, also where only one origin exists. |
-| read of a union | a smaller or larger read | the fields that both have, one by one. A nullable loan of one arm needs a test first: `Read(tag, x, None) if x is not None else Read(0, None, None)`. |
+| owned union with fields | its read | `RowOrBooleanRead[…](Pointer(to=self.item_row.value()))`. Use the exact interior origin in the result. When the selected input requires a wider origin, bind the pointer to its declared type before constructing the Variant. |
+| read of a union | a smaller or larger read | Evaluate once. Test only common alternatives and repack the selected loan. For a nullable loan of one arm use `Read(x.value()) if x is not None else Read(NoneType())`. |
 | read of a union | owned union or owned arm | `copied()` of the read, or `copy()` of the arm. A value that is a read by itself never becomes an owner without it. |
 | view of an interface or a function | nullable view | `Optional[S[ImmUnsafeAnyOrigin]](view)` |
 | owned union | one arm | the arm is taken once, after its tag is known. A type test on an owned union reads the tag of the place and copies nothing. |
@@ -183,11 +188,14 @@ A label test and a comparison use the arm: `x.value()[] == "one"`. If no earlier
 
 A label test reads a named subject by its name. So the type of its left side is the type of the binding, and not the type that the subject delivers after an earlier label has excluded `null`. For `const word: string | null` and `switch (word) { case null: … case "one": … }` the second test is `word is not None and word.value() == "one"`, although the delivered type there is `string`. A subject without a name has the delivered type.
 
-A test of a narrowed read uses the original tag when both read layouts store the same global arm numbers. Reading the tag needs no construction of the smaller view. Keep the observation, conversion and handoff events. Converting a saved operand, a value or a different encoding still requires the selected representation.
+Test a narrowed read in its original representation when it still
+contains the tested alternatives. Look up the selector in that
+representation. No smaller view is needed for the test. Keep the
+observation, conversion and handoff events.
 
 ```mojo
-if value.tag == 811: return 1
-if value.tag == 812: return 2
+if value.payload.isa[Pointer[First, ImmUnsafeAnyOrigin]](): return 1
+if value.payload.isa[Pointer[Second, ImmUnsafeAnyOrigin]](): return 2
 ```
 
 Owning the result of a narrowing does not give ownership of the field or element it reads. When the selected input is an implicit copy, read the selected alternative and copy it into the result. The same rule applies to a read returned by a call or saved for a wider constructor. Keep the constructor input in its declared representation.
