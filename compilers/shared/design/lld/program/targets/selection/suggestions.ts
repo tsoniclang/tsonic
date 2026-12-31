@@ -43,7 +43,7 @@ export function expressionName(program: Program, code: Verified, points: PointUs
     design();
 }
 
-/** [lld] Use value for the implicit predicate input. Source identifies the producing operation when present or the body for its input roles. */
+/** [lld] Use value for the implicit predicate input. A loop holding a Sequence or AsyncSequence prefers sequence. Other loop slots prefer index. Source identifies the producing operation when present or the body for its input roles. */
 export function bindingName(
     program: Program,
     code: Verified,
