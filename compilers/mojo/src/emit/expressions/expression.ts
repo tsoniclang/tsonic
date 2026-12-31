@@ -31,6 +31,7 @@ import {
     type ExpressionId,
     load,
     negated,
+    truth,
     invoke as invokeNative,
 } from "../frame/expression.js";
 import { followed, movedOut } from "../slots/moved.js";

@@ -129,7 +129,7 @@ import { Parameter } from "../../tree/type.js";
 import type { Block } from "../../tree/block.js";
 import type { Binding } from "../../tree/binding.js";
 import { fieldPath } from "../../layout/packed.js";
-import type { ExpressionId, Frame } from "../frame/frame.js";
+import { type ExpressionId, type Frame, Growing } from "../frame/frame.js";
 import { placeText } from "../frame/link.js";
 import { operand, writeExpression, writeKeys, writeUse } from "../expressions/expression.js";
 import { assembleReceiver } from "../expressions/construction.js";
@@ -143,7 +143,6 @@ import { constant } from "../values/constant.js";
 import { Forms } from "../types/typing.js";
 import { endsPerWay, finalizerExit, residual, throughFinalizer } from "./finalizers.js";
 import { readStored } from "../values/storage.js";
-import { Growing } from "../frame/frame.js";
 import { growsNot, growsOld } from "../expressions/growth.js";
 import { wholeValue } from "../../layout/class.js";
 
