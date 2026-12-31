@@ -185,7 +185,7 @@ has an empty list and an unaffected use has a null reference. A writer never sea
 
 The binding states whether an address must stay stable and whether aliases must observe the same cell. It also states capture, later change, conditional or partial occupancy, escape and survival across suspension. The particular suspension gives its own live bindings, supports and selectors. Keep a value live through every supplied end. A writer chooses how to implement these requirements, including when a native local already meets them.
 
-A bound check names the already evaluated index and length, comparison and policy. Proven requires no test. AlwaysCheck applies in every build. TestOnly applies in a test build. The writer cannot drop an input evaluation when omitting the comparison or replace the supplied failure site. A different checked fault uses the supplied fault and event site.
+A bound check names the already evaluated index and length, comparison and policy. Proven requires no test. AlwaysCheck applies in every build. TestOnly applies in a test build. The writer preserves every required input evaluation even when omitting the comparison. Keep the original failure site in the compiler and apply the [writer policy](writers.md) to its emission. A different checked fault uses the supplied fault and event site.
 
 At each child specify what must already have happened, when its value is observed, when its rights activate and when the parent takes it. Use child order for ordinary strict operands. Represent conditional execution by the appropriate child arm. Give a saved value or selector a binding at the original evaluation point when it must survive a later effect. Preserve the distinction between selecting a place and observing its contents.
 
