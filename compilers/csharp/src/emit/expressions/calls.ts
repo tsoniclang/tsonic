@@ -1,5 +1,5 @@
 import { Obligation } from "../../tree/expression.js";
-import type { Definitions } from "@program/targets/definitions";
+import type { Definitions, Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
 import type { Type } from "../../tree/type.js";
@@ -148,6 +148,16 @@ function openArguments(source: Source, id: ExpressionRef, code: mut<Invoke>): vo
     }
 }
 
+function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
+    const groups: borrow<Representatives> = source.layout.shapes.table.definitions.groups;
+    if (is<Callable | DispatchSlot>(target)) {
+        return selectedResult(groups, type, target.result, null);
+    }
+    const selected: borrow<Selection> = source.layout.shapes.selected;
+    const result = selected.body(method, new Host()).signature.result;
+    return selectedResult(groups, type, result, selected.unions.result(method));
+}
+
 function writeInvocation(
     frame: mut<Frame>,
     source: Source,
@@ -235,15 +245,7 @@ function writeInvocation(
             frame.type = output;
         }
     } else if (!is<Id<ExternalKey>>(target)) {
-        const selected: borrow<Selection> = source.layout.shapes.selected;
-        const output = is<Callable | DispatchSlot>(target)
-            ? selectedResult(source.layout.shapes.table.definitions.groups, frame.type, target.result, null)
-            : selectedResult(
-                  source.layout.shapes.table.definitions.groups,
-                  frame.type,
-                  selected.body(code.method, new Host()).signature.result,
-                  selected.unions.result(code.method),
-              );
+        const output = invocationResult(source, target, frame.type, code.method);
         if (output.refReturn.isEmpty()) {
             frame.type = output;
         }

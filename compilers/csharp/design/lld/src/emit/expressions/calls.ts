@@ -3,7 +3,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Call } from "@core/bodies/expressions";
 import type { Use, Event, Suspension, MeasuredLength } from "@program/targets/control/events";
-import type { Invocation } from "@program/targets/control/bodies";
+import type { Invocation, Target } from "@program/targets/control/bodies";
 import { design } from "../../../design.js";
 import type { Invoke } from "../../tree/expression.js";
 import type { ExpressionRef, Point } from "@core/bodies/structure";
@@ -11,6 +11,11 @@ import type { ExpressionRef, Point } from "@core/bodies/structure";
 /** [lld] Attach the shared open expression identity to the chosen value before saving its type on a temporary. */
 /** [lld] At the original occurrence retain only the selected receiver, interface and member positions for requirement planning. Never synthesize a shared expression reference. */
 export function recordOrigin(frame: mut<Frame>, source: Source, id: ExpressionRef, value: uint32): void {
+    design();
+}
+
+/** [lld] Apply exact loan groups to direct and indirect results. Only a direct body supplies whole union provenance. */
+function invocationResult(source: Source, target: Target, type: Type, method: uint32): Type {
     design();
 }
 
