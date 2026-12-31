@@ -9,6 +9,10 @@ export class Imports {
     products: Map<string, string>;
     aliases: Map<string, string>;
     visible: Set<string>;
+    /** [lld] Record runtime type heads used in the module including nested arguments. */
+    runtimeNames: Set<string>;
+    /** [lld] Reserve a namespace alias only for a collision with a needed runtime type. */
+    runtimeAlias: string;
     roots: Set<string>;
     constructor() {
         design();

@@ -922,7 +922,7 @@ function viewBinding(symbols: Symbols, value: View): string {
         return `${symbols.support("Binding")}.Borrow(${value.armIndex}U, ${source})`;
     }
     const argument = value.type.storage() ? source + ".Take()" : source;
-    const types = `${symbols.spelling(typeName(value.type))}, CompilerServices.S${value.concrete}`;
+    const types = `${symbols.spelling(typeName(value.type))}, CompilerServices.Unwind${symbols.executor.endNames[value.concrete]}`;
     return `${symbols.support("Binding")}.Box<${types}>(${value.armIndex}U, ${argument})`;
 }
 

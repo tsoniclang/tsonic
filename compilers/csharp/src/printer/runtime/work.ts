@@ -5,7 +5,7 @@ import { typeName, type Symbols } from "../types.js";
 // A top-level action, including a whole tag test, is one resume point.
 // A push always ends that action. Advance before it can grow the buffer.
 export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
-    const action = environment ? `partial struct E${row.method}` : `readonly struct S${row.method}`;
+    const action = environment ? `partial struct E${row.method}` : `readonly struct Unwind${row.authored}`;
     lines.push(`    internal ${action} : global::Tsonic.Runtime.PendingAction`);
     lines.push("    {");
     lines.push("    public static void Step(ref global::Tsonic.Runtime.Pending pending)");
@@ -21,8 +21,10 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
     }
     lines.push(`        ref var value = ref pending.Data<${typeName(row.result)}>();`);
     const element = row.element;
-    const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `CompilerServices.S${element ?? 0}`;
     if (element !== null) {
+        const action = row.elementBinding
+            ? "global::Tsonic.Runtime.Binding"
+            : `CompilerServices.Unwind${symbols.executor.endNames[element]}`;
         lines.push(`        if (value.Count() != 0) Work<${action}>.Push(ref pending, ref value.DetachLast());`);
         lines.push(`        else { value.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
         return;
@@ -43,7 +45,7 @@ export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine
     const demanded = !row.executor.isEmpty();
     const owner = demanded ? `(${row.executor} caller)` : "";
     const input = demanded ? `${row.executor} executor, ` : "";
-    lines.push(`    internal readonly struct R${row.method}${owner} : Items<${type}>`);
+    lines.push(`    internal readonly struct Release${row.authored}${owner} : Items<${type}>`);
     lines.push("    {");
     lines.push("        public static bool Releases => true;");
     if (row.result.copyMethod()) {

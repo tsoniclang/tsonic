@@ -189,6 +189,7 @@ function joinNullable(
 // physical payload of an identity object can itself need backing even
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
+    endNames: Map<uint32, string>;
     products: Map<uint32, Product>;
     readonly definitions: origins<Definitions, program | selected>;
     styleNames: boolean;
@@ -201,6 +202,7 @@ export class ShapeTable {
     payloads: Map<uint32, string>;
 
     constructor(program: Program, selected: Selection) {
+        this.endNames = new Map<uint32, string>();
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
         this.definitions = new Definitions(program, selected);

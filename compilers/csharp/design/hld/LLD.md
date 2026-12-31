@@ -738,3 +738,23 @@ is immediate, the representation agrees, and the save has no other
 role as a home, selector, address, retained loan or cleanup operand.
 A mutable snapshot, transfer, explicit copy, conversion, capture or
 repeated effect keeps its own evaluation.
+
+### Named release operations
+
+The closed type owns the spelling of its release policy and its
+pending action. Derive a single distinct stem from the shared name
+of that closed type, before constructing any container or closing
+any generic product. Use Release followed by the stem for a whole
+end and Unwind followed by the same stem for its resumable action.
+The action can run inside its own policy. Keep their roles distinct.
+A hook, executor, collected failure, recursive group and physical End
+keep exactly their existing order. A type row number remains a key
+inside the writer only. Carry the stem with the emitted routines so
+that all signatures, clients and delegates use that same decision.
+
+Use the imported simple runtime type where unambiguous. A module that
+needs a runtime type hidden by another declaration can give the runtime
+namespace a short alias. Reserve it in that module's import scope, after
+resolving authored names. Keep the full path if a lexical declaration
+also hides the alias. Resolve each type independently inside a generic
+argument list, before writing C#.

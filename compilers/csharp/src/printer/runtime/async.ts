@@ -61,7 +61,9 @@ export function activation(symbols: Symbols, lines: mut<string[]>, row: Routine,
           ? `Iterator<${row.result.item}>`
           : row.result.runner;
     const parameter = policy.isEmpty() ? "" : `(${row.executor} caller)`;
-    const init = policy.isEmpty() ? "" : `(new CompilerServices.R${row.result.policy ?? 0}(caller))`;
+    const init = policy.isEmpty()
+        ? ""
+        : `(new CompilerServices.Release${symbols.executor.endNames[row.result.policy ?? 0]}(caller))`;
     lines.push(`    private sealed class A${row.method}${parameter} : ${symbols.spelling(base)}${init}`);
     lines.push("    {");
     fields(symbols, lines, row);

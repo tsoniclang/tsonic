@@ -814,7 +814,10 @@ export function main(): void {
     for (let i: int32 = 0; i < 100000; i += 1) head = new Chain(move(head), i);
 }
 `);
-    assert.match(moduleSource(cwd), /Work<CompilerServices\.S\d+>\.Push\(ref pending, ref [^;]+\.child\.Value\);/);
+    assert.match(
+        moduleSource(cwd),
+        /Work<CompilerServices\.Unwind\w*Chain\w*>\.Push\(ref pending, ref [^;]+\.child\.Value\);/,
+    );
 });
 
 test("a forwarded slice enters an activation before the first wait", () => {

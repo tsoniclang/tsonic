@@ -325,7 +325,7 @@ function handle(
     }
     lines.push("    public void Dispose() {");
     lines.push(
-        `        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.R${id}.End(ref value);`,
+        `        if (Encoded_Cell.Detach(out var value)) Encoded_Program.CompilerServices.Release${symbols.executor.endNames[id]}.End(ref value);`,
     );
     lines.push("    }");
     lines.push("}");

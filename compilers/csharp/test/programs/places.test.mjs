@@ -688,7 +688,7 @@ export async function main(): Task<void> {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
     // The box is the object of the class. C# code by hand allocates the same one for a class behind an interface.
-    assert.equal(code.match(/Binding\.Box<Box, CompilerServices\.S\d+>/g)?.length, 5);
+    assert.equal(code.match(/Binding\.Box<Box, CompilerServices\.UnwindBox>/g)?.length, 5);
     assert.doesNotMatch(code, /\bFrame\?/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

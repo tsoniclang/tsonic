@@ -10,7 +10,7 @@ import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
 import { rolePointer, roleSimdPacked } from "@source/facts";
 import { qualified, type Declarations } from "./platform.js";
-import { distinct, reserveStorage } from "../tree/item.js";
+import { distinct, identifierKey, reserveStorage } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
 import type { Scalar } from "@types/domains/value";
@@ -194,6 +194,14 @@ export function prepareShapes(
 ): origins<ShapeTable, program | selected> {
     let table = new ShapeTable(program, selected);
     table.styleNames = styleNames;
+    let stemsForEnds = new Set<string>();
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!program.types.open(type)) {
+            const name = selected.facts.names.type(type);
+            table.endNames.set(i, distinct(identifierKey(className(title(name, true))), stemsForEnds));
+        }
+    }
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
     const shapes = new Shapes(program, table, selected, owners, declarations);
@@ -579,14 +587,14 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
     return part;
 }
 
-function policy(part: Type): string {
-    return itemPolicy(part, part.keyword);
+function policy(shapes: Shapes, part: Type): string {
+    return itemPolicy(shapes, part, part.keyword);
 }
 
-function itemPolicy(part: Type, name: string): string {
+function itemPolicy(shapes: Shapes, part: Type, name: string): string {
     const id = part.policy;
     if (id !== null) {
-        return `CompilerServices.R${id}`;
+        return `CompilerServices.Release${shapes.table.endNames[id]}`;
     }
     if (part.storage()) {
         return `StoredItems<${name}>`;
@@ -626,7 +634,7 @@ export function workType(shapes: Shapes, inner: TypeId, name: string): Type | nu
     if (part === null) {
         return null;
     }
-    const release = policy(part);
+    const release = policy(shapes, part);
     const args = `${part.keyword}, ${release}`;
     const generator = name === "Cursor";
     let result = new Type(generator ? `Cursor<${part.keyword}>` : `${name}<${args}>`);
@@ -675,9 +683,9 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
         shapes.table.platformEnd.at(element.position) !== 0 ||
         (part.storage() && (part.inlineStorage.isEmpty() || part.ownsElements()));
     const block = storage.isEmpty()
-        ? `ListBlock<${part.keyword}, ${policy(part)}>`
+        ? `ListBlock<${part.keyword}, ${policy(shapes, part)}>`
         : count !== null && count !== 0 && tracked
-          ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>`
+          ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(shapes, part)}>`
           : `Fixed<${part.keyword}, ${storage}>`;
     let result = new Type(view ? `Slice<${part.keyword}>` : block);
     result.inlineStorage = storage;
@@ -803,7 +811,7 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
             const name = families.containsKey(actual.position) ? closeProduct(shapes, families, actual) : part.keyword;
             actuals.push(name);
             if (families[key].policies.contains(i)) {
-                policies.set(i, itemPolicy(part, name));
+                policies.set(i, itemPolicy(shapes, part, name));
             }
         }
         for (const slot of families[key].policies) {

@@ -49,6 +49,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
         const type = new Id<TypeRow>(id);
         const element = program.types.argument(type, 0);
         let step = new Routine(id, armType(layout.shapes, type));
+        step.authored = layout.shapes.table.endNames[id];
         if (!step.result.emptyArray) {
             step.element = element.position;
             step.elementBinding = armType(layout.shapes, element).keyword === "global::Tsonic.Runtime.Binding";
@@ -83,6 +84,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>, used:
     for (const id of actions) {
         const type = new Id<TypeRow>(id);
         let step = new Routine(type.position, armType(layout.shapes, type));
+        step.authored = layout.shapes.table.endNames[id];
         step.collecting = layout.releasing.throws(type);
         expand(steps, type, new Reference(0), step, false);
         if (layout.shapes.selected.facts.needsExecutorRelease(type)) {
@@ -109,6 +111,7 @@ function policies(layout: Layout, tree: mut<Tree>, used: mut<Runtime>, queue: mu
         }
         const type = new Id<TypeRow>(id);
         let policy = new Routine(id, armType(layout.shapes, type));
+        policy.authored = layout.shapes.table.endNames[id];
         policy.collecting = layout.releasing.throws(type);
         if (layout.shapes.selected.facts.needsExecutorRelease(type)) {
             policy.executor = layout.executor;

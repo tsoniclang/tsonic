@@ -692,5 +692,15 @@ function planImports(program: Program, symbols: mut<Symbols>, types: Struct[], s
             symbols.imports[id].aliases.set(key, local);
             symbols.imports[id].visible.insert(identifierKey(local));
         }
+        if (symbols.runtime) {
+            for (const name of symbols.imports[id].runtimeNames) {
+                if (taken.contains(name)) {
+                    const alias = distinct("Runtime", taken);
+                    symbols.imports[id].runtimeAlias = alias;
+                    symbols.imports[id].visible.insert(alias);
+                    break;
+                }
+            }
+        }
     }
 }

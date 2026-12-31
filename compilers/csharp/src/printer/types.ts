@@ -283,7 +283,21 @@ export class Symbols {
     }
 
     support(name: string): string {
-        return this.runtime && !this.hides(name) ? name : "global::Tsonic.Runtime." + name;
+        return this.runtimePrefix(name) + name;
+    }
+
+    private runtimePrefix(name: string): string {
+        if (this.runtime && !this.hides(name)) {
+            return "";
+        }
+        const active = this.active;
+        if (active !== null) {
+            const alias = this.imports[active].runtimeAlias;
+            if (!alias.isEmpty() && !this.scope.contains(alias)) {
+                return alias + ".";
+            }
+        }
+        return "global::Tsonic.Runtime.";
     }
 
     spelling(type: string): string {
@@ -297,18 +311,8 @@ export class Symbols {
         let result = parts[0];
         for (let i: uint32 = 1; i < parts.len(); i += 1) {
             const part = parts[i];
-            let id = "";
-            for (const character of part) {
-                const code = character.code;
-                if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) {
-                    break;
-                }
-                id += fromCode(code) ?? "";
-            }
-            if (id.contains(".") || this.hides(id)) {
-                result += prefix;
-            }
-            result += part;
+            const id = runtimeHead(part);
+            result += (id.isEmpty() || id.contains(".") ? prefix : this.runtimePrefix(id)) + part;
         }
         return result;
     }
@@ -889,7 +893,26 @@ function importInitializer(file: mut<Imports>, modules: SourceFiles, value: Oper
 }
 
 // Only type spellings enter here, including CLR array and generic arguments.
+function runtimeHead(part: string): string {
+    let name = "";
+    for (const character of part) {
+        const code = character.code;
+        if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) {
+            break;
+        }
+        name += fromCode(code) ?? "";
+    }
+    return name;
+}
+
 function importType(file: mut<Imports>, modules: SourceFiles, type: string): void {
+    const prefix = "global::Tsonic.Runtime.";
+    if (type.contains(prefix)) {
+        const parts = type.split(prefix);
+        for (let i: uint32 = 1; i < parts.len(); i += 1) {
+            file.runtimeNames.insert(runtimeHead(parts[i]));
+        }
+    }
     const exact = modules.products.get(type);
     if (exact !== null) {
         if (!type.contains("<")) {

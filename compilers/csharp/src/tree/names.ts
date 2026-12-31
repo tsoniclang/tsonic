@@ -5,6 +5,8 @@ export class Imports {
     products: Map<string, string>;
     aliases: Map<string, string>;
     visible: Set<string>;
+    runtimeNames: Set<string>;
+    runtimeAlias: string;
     roots: Set<string>;
     constructor() {
         this.usingNames = new Set<string>();
@@ -13,6 +15,8 @@ export class Imports {
         this.products = new Map<string, string>();
         this.aliases = new Map<string, string>();
         this.visible = new Set<string>();
+        this.runtimeAlias = "";
+        this.runtimeNames = new Set<string>();
         this.roots = new Set<string>();
     }
 
@@ -70,6 +74,9 @@ export class Imports {
 
     header(space: string, runtime: boolean): string {
         let lines: string[] = [];
+        if (runtime && !this.runtimeAlias.isEmpty()) {
+            insertUsing(lines, "using " + this.runtimeAlias + " = global::Tsonic.Runtime;");
+        }
         for (const name of this.usingNames) {
             if (name !== space) {
                 insertUsing(lines, "using " + this.path(name) + ";");

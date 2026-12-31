@@ -131,7 +131,11 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     const policy = value.policy;
     if (policy !== null) {
         const args = withCaller(symbols.executor.caller, symbols.executor.releases.contains(policy), "ref " + place);
-        return collect(symbols, `CompilerServices.R${policy}.End(${args});`, value.collect);
+        return collect(
+            symbols,
+            `CompilerServices.Release${symbols.executor.endNames[policy]}.End(${args});`,
+            value.collect,
+        );
     }
     const group = value.group;
     const hook = value.hook;
@@ -154,7 +158,9 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         }
     }
     if (group !== null) {
-        const action = value.binding ? symbols.support("Binding") : `CompilerServices.S${group}`;
+        const action = value.binding
+            ? symbols.support("Binding")
+            : `CompilerServices.Unwind${symbols.executor.endNames[group]}`;
         if (value.push) {
             return `Work<${action}>.Push(ref pending, ref ${place});`;
         }
