@@ -6,6 +6,7 @@ import {
     type Suspension,
     type ItemDelivery,
     type Departure,
+    Finish,
 } from "@program/targets/control/events";
 import { needsFrame } from "../../selection/frames.js";
 import { EndValue, type Entry, Ordered, type OrderedStart } from "@program/targets/control/cleanup";
@@ -40,6 +41,9 @@ export function writeOrdered(
         throw new Error("Missing ordered cleanup region");
     }
     const failure: borrow<Departure | null> = entry.onFailure;
+    if (failure !== null && is<Finish>(failure.arrival)) {
+        frame.raises = true;
+    }
     if (failure !== null && !passThrough(reading, frame, failure)) {
         frame.begin();
     }

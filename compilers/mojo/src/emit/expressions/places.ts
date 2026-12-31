@@ -56,6 +56,7 @@ import {
     invoke0,
     type ExpressionId,
     take,
+    shown,
 } from "../frame/expression.js";
 import { BindingRef } from "@core/bodies/structure";
 import { AbsentConstant } from "@core/storage/constant";
@@ -63,7 +64,7 @@ import { relationEqual } from "@types/domains/operators";
 import { absent } from "../../tree/literal.js";
 import { operatorAnd, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { relation } from "../values/number.js";
-import { storageType } from "../frame/bindings.js";
+import { keptType } from "../frame/bindings.js";
 import type { Tree } from "../../tree/tree.js";
 
 export function selectPlace(reading: Reading, frame: mut<Frame>, place: Location, value: ExpressionId): ExpressionId {
@@ -236,7 +237,7 @@ function standing(tree: Tree, value: ExpressionId): boolean {
         }
         if (is<Invoke>(row)) {
             const callee = tree.expressions.at(row.callee);
-            if (!is<Member>(callee) || (callee.name !== "at" && callee.name !== "value")) {
+            if (!row.byReference || !is<Member>(callee)) {
                 return false;
             }
             at = callee.value;
@@ -431,6 +432,18 @@ function fixedOperand(reading: Reading, frame: Frame, use: Use, id: BindingRef):
     );
 }
 
+// The loan of the union shows the constant itself. An owned union would copy it.
+export function lentConstant(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
+    const given = reading.body.expression(use.expression).type;
+    const type = reading.body.binding(id).type;
+    return (
+        reading.program.types.kind(type).same(kindUnion) &&
+        !type.same(given) &&
+        !loanForm(reading.program, given, false).whole &&
+        fixedOperand(reading, frame, use, id)
+    );
+}
+
 export function savedOperand(
     reading: Reading,
     frame: mut<Frame>,
@@ -441,6 +454,13 @@ export function savedOperand(
     if (stableScalar(reading, frame, use, id, value)) {
         frame.bind(id, value);
         return value;
+    }
+    if (lentConstant(reading, frame, use, id)) {
+        const given = reading.body.expression(use.expression).type;
+        const loan = typedInput(frame, given, reading.body.binding(id).type, false, value);
+        frame.bind(id, loan);
+        frame.views.replace(id.position, 1);
+        return loan;
     }
     if (fixedOperand(reading, frame, use, id)) {
         frame.bind(id, value);
@@ -476,14 +496,12 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
     const form = rowAt(frame.storage, root.position);
     const type = form.type;
     const guarded = form.guarded;
+    const arrow = form.arrow;
     if (type === null || !frame.reserve(root)) {
         return;
     }
-    let container = type;
-    if (!guarded) {
-        const binding = frame.body.binding(root);
-        container = storageType(frame.link, binding, true);
-    }
+    const row = frame.body.binding(root);
+    const container = guarded ? type : keptType(frame.link, row, arrow);
     const name = frame.name(root);
     const make = typeValue(frame.link.tree, container);
     const empty = invoke0(frame.link.tree, make);
@@ -573,11 +591,11 @@ export function deliveredType(reading: Reading, use: Use): TypeId {
     return savedType(reading, use) ?? reading.body.expression(use.expression).type;
 }
 
-export function deliveredRead(reading: Reading, use: Use): boolean {
+export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean {
     const saved = use.save;
     if (saved !== null) {
         const mode = reading.body.binding(saved).mode;
-        return !mode.owned() && !mode.mutable();
+        return (!mode.owned() && !mode.mutable()) || frame.views.at(saved.position) !== 0;
     }
     const original = use.sourceUnchanged && !use.mode.owned() && !use.mode.mutable();
     const owner = original ? backingOwner(reading, use) : null;
@@ -589,7 +607,7 @@ export function deliveredRead(reading: Reading, use: Use): boolean {
 
 export function readInput(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
     const source = deliveredType(reading, use);
-    if (!reading.program.types.kind(source).same(kindUnion) || deliveredRead(reading, use)) {
+    if (!reading.program.types.kind(source).same(kindUnion) || deliveredRead(reading, frame, use)) {
         return value;
     }
     const form = loanForm(reading.program, source, false);
@@ -626,11 +644,11 @@ export function presentCompare(
     left: ExpressionId,
     right: ExpressionId,
 ): ExpressionId | null {
-    const shown: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
+    const source: borrow<ExpressionKind<Use, Invocation, Suspension>> = reading.body.expression(
         node.left.expression,
     ).kind;
     // A label test reads the subject by its name, and the name keeps the type with `null`.
-    const named = node.left.save === null && is<Read>(shown) && is<BindingRef>(shown.root) ? shown.root : null;
+    const named = node.left.save === null && is<Read>(source) && is<BindingRef>(source.root) ? source.root : null;
     const type = named === null ? deliveredType(reading, node.left) : reading.body.binding(named).type;
     const arm = onlyArm(reading.program, type);
     const operand = reading.body.expression(node.right.expression);
@@ -641,7 +659,7 @@ export function presentCompare(
         arm === null ||
         (!fixed && onlyArm(reading.program, operand.type) !== null) ||
         reading.program.types.kind(operand.type).same(kindAbsence) ||
-        !deliveredRead(reading, node.left) ||
+        !deliveredRead(reading, frame, node.left) ||
         loanForm(reading.program, arm, false).whole
     ) {
         return null;
@@ -650,7 +668,7 @@ export function presentCompare(
     const once = followed(frame.link.tree, left) ? left : frame.temporary(left, false);
     const none = frame.link.tree.addExpression(absent);
     const there = binary(frame.link.tree, equal ? operatorIsNot : operatorIs, once, none);
-    const pointer = method0(frame.link.tree, once, "value");
+    const pointer = shown(frame.link.tree, once, "value");
     const place = load(frame.link.tree, pointer, false);
     const same = binary(frame.link.tree, relation(node.relation), place, right);
     return binary(frame.link.tree, equal ? operatorAnd : operatorOr, there, same);

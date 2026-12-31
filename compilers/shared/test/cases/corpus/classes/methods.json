@@ -32,6 +32,18 @@
       ]
     },
     {
+      "rule": "the name of a method says nothing about its result, and a constant is read as a union without an owner",
+      "cases": [
+        {
+          "name": "new-owner-from-at-and-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 222 }]
+        },
+        {
+          "name": "constant-read-as-union-with-an-owner", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 423 }]
+        }
+      ]
+    },
+    {
       "rule": "method selection cannot escape visibility, receiver readiness, declaration identity or a read loan",
       "cases": [
         {

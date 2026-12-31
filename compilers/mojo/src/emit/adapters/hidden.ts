@@ -14,7 +14,7 @@ import { nativeCode, nativeEnd } from "../types/callbacks.js";
 import { codeName } from "../types/dispatch.js";
 import { ending } from "../releases/ending.js";
 import { objectName, captureCount, captureName, captureSlot, environmentType } from "../types/environment.js";
-import { binary, type ExpressionId, integer, load, member, method0 } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, load, member, method0, shown } from "../frame/expression.js";
 import type { Step } from "../releases/stepped.js";
 import { valueType } from "../types/typing.js";
 
@@ -79,7 +79,7 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
             let inside = new IdList<Statement>();
             if (numbered) {
                 // Keep the address stable until the release stack frees the block.
-                const at = method0(step.link.tree, field, "at");
+                const at = shown(step.link.tree, field, "at");
                 step.end(inside, type, at);
             } else {
                 const value = method0(step.link.tree, field, "take");

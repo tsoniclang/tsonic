@@ -11,7 +11,16 @@ import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Receiver, Reference } from "../../tree/expression.js";
 import { Assign, Destructure, Evaluate, Inferred, Variable } from "../../tree/statement.js";
-import { type ExpressionId, invoke0, method0, method1, reference, take, typeValue } from "../frame/expression.js";
+import {
+    type ExpressionId,
+    invoke0,
+    method0,
+    method1,
+    reference,
+    take,
+    typeValue,
+    shown,
+} from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { PackedValue, storedField } from "../values/packed.js";
@@ -123,7 +132,7 @@ function partKeep(frame: mut<Frame>, field: Field): ExpressionId {
 }
 
 function keepPart(frame: mut<Frame>, id: BindingRef, field: uint32, home: ExpressionId): void {
-    const place = method0(frame.link.tree, home, "at");
+    const place = shown(frame.link.tree, home, "at");
     frame.link.tree.markKept(place, home);
     frame.part(id, field, place);
 }

@@ -270,8 +270,9 @@ export function guardJumps(link: mut<Link>, body: SelectedBody, order: Order, st
         const type = rowAt(body.bindings, i).type;
         if (marks.at(i) !== 0 && !home.explicitEnd && !home.guarded && !scalar(link.program.types.kind(type))) {
             const field = home.field;
-            const form = storageType(link, rowAt(body.bindings, i), true);
-            replaceRow(storage, i, new Home(form, field, false, true, null));
+            const arrow = home.arrow;
+            const form = keptType(link, rowAt(body.bindings, i), arrow);
+            replaceRow(storage, i, new Home(form, field, false, true, arrow));
         }
     }
     guard(link, body, marks, storage);
@@ -363,7 +364,7 @@ function guard(link: mut<Link>, body: SelectedBody, marks: Uint32Vector, storage
             continue;
         }
         const arrow = rowAt(storage, position).arrow;
-        const form = arrow === null ? storageType(link, row, true) : environmentKeep(link, arrow, true);
+        const form = keptType(link, row, arrow);
         replaceRow(storage, position, new Home(form, field, true, true, arrow));
     }
 }
@@ -399,6 +400,10 @@ export function adoptArrow(link: mut<Link>, arrow: ClosureId, storage: mut<List<
     const release = home.explicitEnd;
     const guarded = home.guarded;
     replaceRow(storage, position, new Home(form, field, release, guarded, arrow));
+}
+
+export function keptType(link: mut<Link>, row: Binding, arrow: ClosureId | null): Id<Type> {
+    return arrow === null ? storageType(link, row, true) : environmentKeep(link, arrow, true);
 }
 
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {

@@ -21,5 +21,6 @@ export function immediate(cases) {
             text: "export async function later(): Task<void> {}",
         },
     ];
-    return [{ name, content: { modules, library: true, accepted: row.content.accepted, calls: [{ call, gives }] } }];
+    const { ambient, accepted } = row.content;
+    return [{ name, content: { modules, ambient, library: true, accepted, calls: [{ call, gives }] } }];
 }

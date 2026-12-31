@@ -12,10 +12,10 @@ import {
     truth,
     type ExpressionId,
     member,
-    method0,
     reference,
     invoke0,
     temporaryName,
+    shown,
 } from "./expression.js";
 import { wildcard, valueType } from "../types/typing.js";
 import { type Expression, Invoke, receiver, Reference, Take } from "../../tree/expression.js";
@@ -148,6 +148,8 @@ export class Frame {
     captured: Uint32Vector;
     // By binding: one if its name is a native reference and not a pointer.
     references: Uint32Vector;
+    /** By binding: one for an operand that owns in the program and here is the loan of a constant. */
+    views: Uint32Vector;
     outer: Uint32Vector;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
@@ -328,6 +330,7 @@ export class Frame {
         this.aliases = zeros(rowCount(body.bindings));
         this.aliasesUsed = zeros(rowCount(body.bindings));
         this.references = zeros(rowCount(body.bindings));
+        this.views = zeros(rowCount(body.bindings));
         this.captured = zeros(rowCount(body.bindings));
         this.outer = zeros(rowCount(body.bindings));
         this.statements = new IdList<Statement>();
@@ -409,7 +412,7 @@ export class Frame {
         const row = this.body.binding(id);
         let value = raw;
         if (this.kept(id)) {
-            value = method0(this.link.tree, raw, "at");
+            value = shown(this.link.tree, raw, "at");
             this.link.tree.markKept(value, raw);
         }
         if (this.aliases.at(id.position) !== 0 || this.references.at(id.position) !== 0) {

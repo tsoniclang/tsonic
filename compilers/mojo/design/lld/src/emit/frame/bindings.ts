@@ -104,6 +104,11 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
 }
 
 /** [lld] One native type for the value and its vacancy wrapper. A variable shared by closures has the type of its value. In an activation declaration use the corresponding Self origin parameters throughout the nested type. The maker supplies their actual arguments. */
+/** [lld] The Keep of a local. A direct arrow keeps its captures and not a function value. Every home that becomes a Keep takes its type here. */
+export function keptType(link: mut<Link>, row: Binding, arrow: ClosureId | null): Id<Type> {
+    design();
+}
+
 export function storageType(link: mut<Link>, row: Binding, guarded: boolean): Id<Type> {
     design();
 }

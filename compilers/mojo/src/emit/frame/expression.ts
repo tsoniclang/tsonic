@@ -134,6 +134,13 @@ export function method0(tree: mut<Tree>, value: ExpressionId, name: string): Exp
     return invoke0(tree, callee);
 }
 
+// `value.name()`, a method of the runtime that shows a place inside `value`.
+export function shown(tree: mut<Tree>, value: ExpressionId, name: string): ExpressionId {
+    const callee = member(tree, value, name);
+    const run = tree.expressions.run(new IdList<Expression>());
+    return tree.addExpression(new Invoke(callee, run, true));
+}
+
 export function method1(tree: mut<Tree>, value: ExpressionId, name: string, input: ExpressionId): ExpressionId {
     const callee = member(tree, value, name);
     return invoke1(tree, callee, input);

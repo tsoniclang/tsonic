@@ -60,6 +60,7 @@ import {
     take,
     typeValue,
     negated,
+    shown,
 } from "../frame/expression.js";
 import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { hidden } from "../adapters/hidden.js";
@@ -189,7 +190,7 @@ function arms(step: mut<Step>): IdList<Statement> {
         if (fieldChoice(step.link, step.type)) {
             const field = member(step.link.tree, union, itemName(arm));
             if (step.link.layout.steps.at(arm) !== null) {
-                const place = method0(step.link.tree, field, "value");
+                const place = shown(step.link.tree, field, "value");
                 if (step.link.layout.boxes.has(arm)) {
                     step.each(one, runtimeStepbox, place, arm);
                 } else {

@@ -53,6 +53,11 @@ export function readCarrier(reading: Reading, use: Use): boolean {
     design();
 }
 
+/** [lld] A constant with a place of its own that a call reads as a union. savedOperand makes the loan of the union directly from that place, binds the operand to it and marks it in Frame.views. An owned union would copy the constant, and nobody would release it. */
+export function lentConstant(reading: Reading, frame: Frame, use: Use, id: BindingRef): boolean {
+    design();
+}
+
 /** [lld] Declare an empty Keep for each owned local in Use.support whose backing has no earlier native home. The chosen branch fills that exact local and the loan remains valid through its shared handoff. Never compute support by scanning either branch. */
 export function reserveBackings(reading: Reading, frame: mut<Frame>, use: Use | null): void {
     design();
@@ -99,8 +104,8 @@ export function deliveredType(reading: Reading, use: Use): TypeId {
     design();
 }
 
-/** [lld] After observation, a selected sum save determines the native carrier. A copy or move delivers an owner. Other accesses retain the original carrier. */
-export function deliveredRead(reading: Reading, use: Use): boolean {
+/** [lld] After observation, a selected sum save determines the native carrier. A copy or move delivers an owner. Other accesses retain the original carrier. An operand in Frame.views is a loan although its binding owns. */
+export function deliveredRead(reading: Reading, frame: Frame, use: Use): boolean {
     design();
 }
 

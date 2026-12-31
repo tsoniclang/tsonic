@@ -66,6 +66,7 @@ import {
     reference,
     typeValue,
     text,
+    shown,
 } from "../frame/expression.js";
 import { heldAs, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -175,7 +176,7 @@ function lending(link: mut<Link>, type: TypeId): Method {
         const words = own(link, "words");
         let place = stored(link, arm, words);
         if (link.layout.boxes.has(arm)) {
-            place = method0(link.tree, place, "at");
+            place = shown(link.tree, place, "at");
         }
         const form = loanForm(link.program, arm, false);
         const lent = form.same(loanView)

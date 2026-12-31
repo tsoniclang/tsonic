@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { commandSources, onMojo } from "../../build/command-package.mjs";
+import { commandSources, compilerImports, onMojo } from "../../build/command-package.mjs";
 import { memoryCheck } from "../support/build.mjs";
 import { builtBy, placed, run, runBuilt } from "../support/command.mjs";
 
@@ -396,6 +396,9 @@ export function main(): void { listen(run); }
 async function compilerSources(at) {
     const sources = await commandSources();
     await onMojo(sources);
+    const settings = join(at, "tsonic.json");
+    const config = JSON.parse(readFileSync(settings, "utf8"));
+    writeFileSync(settings, JSON.stringify({ ...config, autoImport: compilerImports }));
     const src = join(at, "src");
     const files = ["strings", "units", "ieee", "bitcast", "core", "words", "bits", "wide"].map(
         name => "frontend/platform/" + name + ".ts",

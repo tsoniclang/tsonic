@@ -32,7 +32,7 @@ export class Invoke implements ImplicitlyCopyable {
     readonly callee: Id<Expression>;
     readonly inputs: Run<Expression>;
 
-    // A native call whose declaration returns a place by reference.
+    // The call returns a place by reference: a native declaration or a method of the runtime says so.
     readonly byReference: boolean;
 
     constructor(callee: Id<Expression>, inputs: Run<Expression>, byReference: boolean) {
