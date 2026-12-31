@@ -37,9 +37,11 @@ public static class Text
         if (first > last || last > text.Length ||
             (first < text.Length && char.IsLowSurrogate(text[(int)first])) ||
             (last < text.Length && char.IsLowSurrogate(text[(int)last])))
-            throw new ArgumentOutOfRangeException();
+            throw new ArgumentException("The index is out of range");
         return new string(text[(int)first..(int)last]);
     }
 
-    public static string scalarText(uint code) => new Rune(code).ToString();
+    public static string scalarText(uint code) => Rune.IsValid(code)
+        ? new Rune(code).ToString()
+        : throw new ArgumentException("The value is not a Unicode scalar");
 }

@@ -1,0 +1,76 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Text operations give the same scalar results during mandatory evaluation and execution",
+      "cases": [
+        {
+          "name": "find",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "p𐀀!"
+              ],
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "split",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "p𐀀!"
+              ],
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "compare",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "p𐀀!"
+              ],
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "boundaries",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "p𐀀!"
+              ],
+              "gives": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

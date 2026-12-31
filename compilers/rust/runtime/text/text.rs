@@ -47,11 +47,10 @@ impl Text {
         }
     }
 
-    // The bytes as a part of this text, without a copy. It panics like the index of a str when a bound is outside, inside
-    // of a scalar or after the end of the range.
-    pub fn range(&self, bytes: Range<usize>) -> Self {
-        let _ = &self.as_str()[bytes.clone()];
-        self.part(bytes)
+    // Check the range against this view before translating it to the backing text.
+    pub fn range(&self, bytes: Range<usize>) -> Option<Self> {
+        self.as_str().get(bytes.clone())?;
+        Some(self.part(bytes))
     }
 
     // Callers supply scalar boundaries from the source text. Keep one owner
@@ -237,16 +236,13 @@ fn nested_part_keeps_only_its_selected_prefix_on_extension() {
 #[test]
 fn checked_ranges_share_the_source() {
     let source = Text::from("aπ😀bc");
-    let outer = source.range(1..8);
-    let inner = outer.range(2..6);
+    let outer = source.range(1..8).unwrap();
+    let inner = outer.range(2..6).unwrap();
     assert!(std::ptr::eq(outer.as_str(), &source[1..8]));
     assert!(std::ptr::eq(inner.as_str(), &source[3..7]));
-    assert_eq!(inner.range(4..4), Text::literal(""));
-    assert_eq!(Text::literal("aπ").range(1..3).as_str(), "π");
-    let refused = |bytes: Range<usize>| {
-        let text = outer.clone();
-        std::panic::catch_unwind(move || text.range(bytes)).is_err()
-    };
+    assert_eq!(inner.range(4..4), Some(Text::literal("")));
+    assert_eq!(Text::literal("aπ").range(1..3).unwrap().as_str(), "π");
+    let refused = |bytes: Range<usize>| outer.range(bytes).is_none();
     // Inside of a scalar, with an empty range too, outside of the part and in the wrong order.
     assert!(refused(1..6));
     assert!(refused(2..4));
