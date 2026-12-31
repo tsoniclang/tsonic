@@ -55,7 +55,7 @@ import { numberedName } from "../../../src/base/text/digits.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
-import type { ModuleKey } from "../../../src/source/project.js";
+import { type ModuleKey, PackageNames } from "../../../src/source/project.js";
 import type { StepId } from "../../../src/types/domains/steps.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { appendText, createText, finishText } from "../../../src/platform/unicode.js";
@@ -911,6 +911,22 @@ export function constantUsers(assembly: mut<Assembly>, entry: uint32): List<uint
             appendRow(result, i);
         }
         constants.replace(i, 0);
+    }
+    return move(result);
+}
+
+export function packagePaths(): List<string> {
+    let keys = createList<string>();
+    appendRow(keys, "@tsonic/common@0.3.0:../node_modules/@tsonic/common");
+    appendRow(keys, "lib@1:a");
+    appendRow(keys, "lib@1:a");
+    appendRow(keys, "lib@1:b");
+    appendRow(keys, "lib@2:c");
+    appendRow(keys, "lib_1");
+    const packages = new PackageNames(keys);
+    let result = createList<string>();
+    for (let i: uint32 = 0; i < rowCount(keys); i += 1) {
+        appendRow(result, packages.at(i));
     }
     return move(result);
 }
