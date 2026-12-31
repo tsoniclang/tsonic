@@ -394,7 +394,15 @@ export function handoff(
             // the pre-conversion source, determines what needs an address.
             const owned = !is<Lend>(use.access);
             const target: borrow<SharedTarget> = call.target.target;
-            if (address && is<Id<InstanceKey>>(target) && page.layout.valueInput(target, i)) {
+            const mode = is<Id<InstanceKey>>(target) ? page.layout.inputMode(target, i) : null;
+            if (mode !== null && mode.read()) {
+                const direct = frame.tree.expressionAt(delivered);
+                const native = is<Load>(direct) && frame.tree.isReference(direct.pointer) ? direct.pointer : delivered;
+                values.replace(
+                    i,
+                    frame.tree.isReference(native) ? native : borrowPlace(frame, page, use, native, true),
+                );
+            } else if (address && mode !== null && mode.owned()) {
                 values.replace(i, frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered);
             } else if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
                 values.replace(i, borrowPlace(frame, page, use, delivered, true));

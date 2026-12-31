@@ -260,9 +260,10 @@ export class Frame {
         const mode = page.layout.valueBinding(page.body.number, id.position)
             ? ownedPassing
             : localMode(page.layout, binding);
-        const type = this.wholeBinding(page, id)
-            ? wholeType(this.tree, forms, binding.type)
-            : contentType(this.tree, forms, binding.type, mode, false);
+        const type =
+            this.wholeBinding(page, id) || page.layout.referenceBinding(page.body.number, id.position)
+                ? wholeType(this.tree, forms, binding.type)
+                : contentType(this.tree, forms, binding.type, mode, false);
         if (type === null) {
             throw new Error("Missing Rust storage type");
         }

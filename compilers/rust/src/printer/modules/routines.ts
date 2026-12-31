@@ -8,7 +8,7 @@ import type { Type } from "../../tree/type.js";
 import type { Tree } from "../../tree/tree.js";
 import { Routine } from "../../tree/routine.js";
 import { attributes, comments, exportName } from "../attributes.js";
-import { binding, lifetimeArguments, lifetimeName } from "../names.js";
+import { binding, lifetimePrefix, lifetimeName } from "../names.js";
 import { argumentsOf, generics, parameter, inputType, printType, typeParameters } from "../types.js";
 import { block, routineBlock, sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
@@ -32,10 +32,8 @@ export class Routines {
                 continue;
             }
             const application = row.application;
-            const signature =
-                application === null
-                    ? concat(ownerLifetimes(tree, row, true), concat(owner, ownerLifetimes(tree, row, false)))
-                    : concat(owner, concat("#", decimal(application)));
+            const form = concat(ownerLifetimes(tree, row, true), concat(owner, ownerLifetimes(tree, row, false)));
+            const signature = application === null ? form : concat(form, concat("#", decimal(application)));
             const group = groups.intern(signature);
             if (group === null) {
                 throw new Error("Rust implementation group limit");
@@ -64,7 +62,7 @@ export class Routines {
             if (actuals === null) {
                 out.text(ownerLifetimes(tree, row, false));
             } else {
-                argumentsOf(out, tree, actuals);
+                argumentsOf(out, tree, actuals, ownerPrefix(tree, row, false));
             }
             out.text(" {");
             out.depth += 1;
@@ -125,12 +123,13 @@ function ownerNames(tree: Tree, row: Routine, name: uint32): boolean {
 
 // The lifetimes that the implementation declares, or those that it gives to its type.
 function ownerLifetimes(tree: Tree, row: Routine, declares: boolean): string {
-    if (row.ownerParameters !== null) {
-        return typeParameters(tree, row.ownerParameters, "", declares);
-    }
+    return typeParameters(tree, row.ownerParameters, ownerPrefix(tree, row, declares), declares);
+}
+
+function ownerPrefix(tree: Tree, row: Routine, declares: boolean): string {
     const names = row.ownerNames;
     if (names === null) {
-        return declares ? "" : lifetimeArguments(row.ownerLifetimes, "'_");
+        return declares ? "" : lifetimePrefix(row.ownerLifetimes, "'_");
     }
     let result = "";
     const count = declares ? row.result.declared : row.ownerLifetimes;
@@ -140,7 +139,7 @@ function ownerLifetimes(tree: Tree, row: Routine, declares: boolean): string {
             result = concat(result, concat(result === "" ? "<" : ", ", lifetimeName(name)));
         }
     }
-    return concat(result, ">");
+    return result;
 }
 
 // The function declares what its implementation does not declare.

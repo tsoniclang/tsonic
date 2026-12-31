@@ -3,6 +3,8 @@ import type { Cloned } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
 import type { PairIndex } from "@base/identity/pair-index";
 /** [lld]
+ * Filter the routine parameters by variation after refinement. Use the original slot for its name and bounds. In a partially specialized impl retain the entire application with its fixed arguments. Use the same slots for inference and explicit call arguments.
+ * Substitute the declared open application through lists and a unique optional payload. Preserve the loan and lifetime of the occurrence. Match binders by declaration and position. Only retained shapes determine implicit call arguments.
  * Owns: Rust parameters in declaration order, substitution at a particular use, and bounds demanded by copies.
  * A read returned by value requires Copy on its open binder. A result delivered by address keeps its loan without that requirement.
  * Omit the call argument list when each declared routine parameter has a type-determining input. Follow the retained Rust structure of the open input and distinguish enclosing type parameters by declaration.

@@ -1,4 +1,6 @@
 /** [lld]
+ * Group implementations with explicit arguments only when their concrete application, retained owner parameters, bounds and lifetimes agree.
+ * Use one lifetime and type parameter list for a generic implementation. An implementation for a closed application retains its owner lifetime arguments.
  * Owns: Methods by owner and lifetime signature, functions and their free adapters.
  * Print generic parameters after lifetime parameters. Group implementation blocks by their full binder.
  * Group each parameter list and measure it with the result type at its use site.

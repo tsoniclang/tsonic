@@ -1,4 +1,5 @@
 /** [lld]
+ * An applied owner declares its fixed lifetimes before its type parameters. Copy and Clone on generic structures require only their stored fields. Keep the existing operations for type-only typed indices.
  * Owns: Structs, traits and their impl blocks.
  * Declare the parameters of an applied struct at the definition.
  * Write a function-result PhantomData marker. Derive no trait that would constrain the domain of a typed index. Use only its real integer field for equality, hashing and debug formatting.

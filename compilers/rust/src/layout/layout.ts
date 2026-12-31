@@ -40,7 +40,14 @@ import {
     kindUnion,
     steps,
 } from "@types/domains/domains";
-import { type PassingMode, type TypeId, type TypeRow, Variable, readPassing } from "@types/rows/type-rows";
+import {
+    type PassingMode,
+    type TypeId,
+    type TypeRow,
+    Variable,
+    ownedPassing,
+    readPassing,
+} from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
@@ -136,37 +143,40 @@ export class Layout {
         return this.families.bitwise(type);
     }
 
-    private values: PairIndex;
+    private inputForms: PairIndex;
 
     valueBinding(body: uint32, position: uint32): boolean {
-        return this.values.lookup(body, position) !== null;
+        return (this.inputForms.lookup(body, position) ?? 0) === 1;
     }
 
-    valueInput(id: InstanceId, position: uint32): boolean {
+    referenceBinding(body: uint32, position: uint32): boolean {
+        return (this.inputForms.lookup(body, position) ?? 0) === 2;
+    }
+
+    inputMode(id: InstanceId, position: uint32): PassingMode | null {
         const number = this.selection.facts.bodies.instance(id);
         if (!this.selection.facts.index.body(number)) {
-            return false;
+            return null;
         }
         const signature: borrow<Signature> = this.selection.body(number, new Host()).signature;
         const offset: uint32 = signature.receiver === null ? 0 : 1;
         if (position < offset || position - offset >= rowCount(signature.parameters)) {
-            return false;
+            return null;
         }
-        return this.valueBinding(number, rowAt(signature.parameters, position - offset).position);
+        const slot = rowAt(signature.parameters, position - offset).position;
+        if (this.referenceBinding(number, slot)) {
+            return readPassing;
+        }
+        return this.valueBinding(number, slot) ? ownedPassing : null;
     }
 
-    private planValues(this: mut<Layout>, program: Program): void {
+    private planInputs(this: mut<Layout>, program: Program): void {
         const host = new Host();
         const facts: borrow<Facts> = this.selection.facts;
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
             const number = facts.bodies.instance(id);
-            if (
-                !facts.index.body(number) ||
-                facts.index.entry(id) ||
-                facts.indirectCaller(number) ||
-                this.families.generic(id)
-            ) {
+            if (!facts.index.body(number) || facts.index.entry(id) || facts.indirectCaller(number)) {
                 continue;
             }
             const body = this.selection.body(number, host);
@@ -179,6 +189,15 @@ export class Layout {
                 const ref = rowAt(body.signature.parameters, j);
                 const input = body.binding(ref);
                 const open = input.declared;
+                if (this.families.generic(id)) {
+                    if (input.mode.read() && open !== null) {
+                        const shape = program.types.at(open).shape;
+                        if (is<Variable>(shape) && this.families.binder(program, id, shape) !== null) {
+                            this.inputForms.insert(number, ref.position, 2);
+                        }
+                    }
+                    continue;
+                }
                 if (open !== null && is<Variable>(program.types.at(open).shape)) {
                     continue;
                 }
@@ -198,7 +217,7 @@ export class Layout {
                     continue;
                 }
                 if (!origins.namesInput(receiver, receiver ? j + 1 : j) && smallValue(program, input.type)) {
-                    this.values.insert(number, ref.position, 1);
+                    this.inputForms.insert(number, ref.position, 1);
                 }
             }
         }
@@ -699,9 +718,9 @@ export class Layout {
         this.lifetimes = zeros(program.types.count());
         this.walks = new PairIndex();
         this.orderedEnds = zeros(program.types.count());
-        this.values = new PairIndex();
+        this.inputForms = new PairIndex();
         this.storedAddresses(program, storage);
-        this.planValues(program);
+        this.planInputs(program);
         this.planEnds(program);
     }
 

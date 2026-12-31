@@ -620,14 +620,14 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             } else {
                 out.path(concat("crate::", row.item.scope()));
                 out.text("::");
-                argumentsOf(out, tree, argumentsToOwner);
+                argumentsOf(out, tree, argumentsToOwner, "");
                 out.text(concat("::", row.item.name));
             }
         }
         const actuals = row.actuals;
         if (actuals !== null) {
             out.text("::");
-            argumentsOf(out, tree, actuals);
+            argumentsOf(out, tree, actuals, "");
         }
     }
     out.text("(");

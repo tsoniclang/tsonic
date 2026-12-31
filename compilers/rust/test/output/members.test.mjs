@@ -65,8 +65,8 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn advance\(mut self\)/);
     assert.match(code, /fn get[^(]*\(&(?:'\w+ )?self\) -> &/);
     assert.equal(code.match(/fn choose<T>\(/g)?.length, 1);
-    assert.match(code, /c\.choose\(2i32\)/);
-    assert.match(code, /c\.choose\(true\)/);
+    assert.match(code, /c\.choose\(&2i32\)/);
+    assert.match(code, /c\.choose\(&true\)/);
     const folder = application(project);
     const child = execute(folder, build(folder, false), []);
     assert.equal(child.status, 0, child.stderr);
@@ -81,8 +81,8 @@ test("a source suffix stays reserved alongside a generic routine and a keyword k
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(body.match(/pub fn score<T>\(/g)?.length, 1);
-    assert.match(body, /score\(0i32, 2i32\)/);
-    assert.match(body, /score\(true, 3i32\)/);
+    assert.match(body, /score\(&0i32, 2i32\)/);
+    assert.match(body, /score\(&true, 3i32\)/);
     for (const name of ["score_2", "r#match"]) {
         assert.ok(body.includes("pub fn " + name + "("), body);
         assert.equal(body.split(name + "(").length, 3, body);
@@ -105,15 +105,15 @@ test("generic moves preserve binder identity through forwarding and distinct clo
     const code = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(code, /fn pass<T>\(value: T\) -> T/);
     assert.match(code, /fn relay<T>\(value: T\) -> T/);
-    assert.match(code, /fn second<T, U>\(\s*#\[allow\(unused_variables\)\]\s*x: T,\s*y: U,\s*\) -> U/);
+    assert.match(code, /fn second<T, U>\(\s*#\[allow\(unused_variables\)\]\s*x: &T,\s*y: U,\s*\) -> U/);
     assert.match(code, /pass\(value\)/);
-    assert.match(code, /relay\(second\(false, true\)\)/);
-    assert.match(code, /relay\(second\(1i32, 41i32\)\)/);
+    assert.match(code, /relay\(second\(&false, true\)\)/);
+    assert.match(code, /relay\(second\(&1i32, 41i32\)\)/);
     assert.doesNotMatch(code, /T: (?:Copy|Clone)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
-test("generic reads split value and address conventions and keep the same split at callers", () => {
+test("generic reads use one reference convention through a forwarding call", () => {
     const { project, diagnostic } = emit(`
         function score<T>(x: T, n: int32): int32 { return n; }
         function call<T>(x: T, n: int32): int32 { return score<T>(x,n); }
@@ -125,7 +125,10 @@ test("generic reads split value and address conventions and keep the same split 
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(body.match(/pub fn score\w*<T>\(/g)?.length, 1);
     assert.equal(body.match(/pub fn call\w*<T>\(/g)?.length, 1);
-    assert.match(body, /fn score_string\(\s*#\[allow\(unused_variables\)\]\s*x: &Text,\s*n: i32,\s*\) -> i32/);
+    assert.match(body, /fn score<T>\(\s*#\[allow\(unused_variables\)\]\s*x: &T,\s*n: i32,\s*\) -> i32/);
+    assert.match(body, /fn call<T>\(x: &T,/);
+    assert.match(body, /score\(x, n\)/);
+    assert.doesNotMatch(body, /fn score_string/);
     assert.match(body, /fn call_string\(x: &Text,/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
@@ -233,5 +236,29 @@ test("two domain slots share one marker while the field named marker keeps its s
     assert.match(code, /marker_2: (?:core::marker::)?PhantomData<fn\(\) -> \(T, U\)>/);
     assert.match(code, /impl PairKey<i32, (?:[\w:]+::)?Text>/);
     assert.match(code, /impl PairKey<(?:[\w:]+::)?Text, i32>/);
+    runClient(project, "fn main(){assert_eq!(library::run(),42);}");
+});
+
+test("a fixed slot stays concrete at the impl, the method and explicit calls", () => {
+    const { project, diagnostic } = emit(`
+        class PairKey<A,B> {
+            readonly n: int32;
+            constructor(n:int32) { this.n=n; }
+            get<V>(same:B, other:V): int32 { return this.n; }
+        }
+        function count<K,V>(value:V):int32 { return 1; }
+        export function run():int32 {
+            const a=new PairKey<int32,int32>(20);
+            const b=new PairKey<boolean,int32>(20);
+            return a.get<int32>(3,4) + b.get<boolean>(5,true) +
+                count<int32,int32>(6) + count<boolean,int32>(7);
+        }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /impl<T> PairKey<T, i32>/);
+    assert.match(code, /fn get<V>\([\s\S]*?same: i32,[\s\S]*?other: &V,/);
+    assert.match(code, /fn count<T>\([\s\S]*?value: i32/);
+    assert.match(code, /count::<i32>\(6i32\)/);
+    assert.match(code, /count::<bool>\(7i32\)/);
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });

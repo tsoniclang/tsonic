@@ -24,7 +24,7 @@ import {
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
-import { declaredLifetimes, lifetimeArguments } from "./names.js";
+import { lifetimePrefix, lifetimeArguments } from "./names.js";
 import { closeCall, generics, openCall, inputType, printType, renderType, typeParameters } from "./types.js";
 import type { Writer } from "./writer.js";
 
@@ -71,7 +71,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text('#[must_use = "Finish this value exactly once by passing it to a consuming operation."]');
         out.line();
     }
-    if (row.form.copies.allowed && row.marker === null) {
+    if (row.form.copies.allowed && row.parameters === null) {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
@@ -80,17 +80,13 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.line();
     out.text("pub struct ");
     out.text(row.name);
-    out.text(
-        row.parameters === null
-            ? declaredLifetimes(row.form.lifetimes)
-            : typeParameters(tree, row.parameters, "", true),
-    );
+    out.text(typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, null), true));
     if (row.fields.count === 0 && !row.form.identity && row.marker === null) {
         out.text(";");
     } else {
         fields(out, tree, row);
     }
-    if (row.marker !== null && row.form.copies.allowed) {
+    if (row.parameters !== null && row.form.copies.allowed) {
         markedCopies(out, tree, row);
     }
     const access = row.form.access;
@@ -174,18 +170,18 @@ function copyHeader(out: mut<Writer>, tree: Tree, row: Struct, traitName: string
     out.line();
     out.line();
     out.text("impl");
-    out.text(typeParameters(tree, row.parameters, "", true));
+    out.text(typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, null), true));
     out.text(" ");
     out.path(traitName);
     out.text(" for ");
     out.text(row.name);
-    out.text(typeParameters(tree, row.parameters, "", false));
+    out.text(typeParameters(tree, row.parameters, lifetimePrefix(row.form.lifetimes, null), false));
     const all = row.parameters;
     const absent = row.phantoms;
-    if (all !== null && absent !== null && absent.count < all.count) {
+    if (all !== null && (absent === null || absent.count < all.count)) {
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             out.text(i === 0 ? " where " : ", ");
-            printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+            renderType(out, tree, tree.types.at(tree.types.item(row.fields, i)), row.form.lifetimes !== 0);
             out.text(": ");
             out.path(requirement);
         }
@@ -210,9 +206,6 @@ function method(out: mut<Writer>, first: string, body: string): void {
 
 function markedCopies(out: mut<Writer>, tree: Tree, row: Struct): void {
     const marker = row.marker;
-    if (marker === null) {
-        return;
-    }
     const bits = row.form.copies.bits;
     if (bits) {
         copyHeader(out, tree, row, "Copy", "Copy");
@@ -237,11 +230,13 @@ function markedCopies(out: mut<Writer>, tree: Tree, row: Struct): void {
             out.text(field);
             out.text("),");
         }
-        out.line();
-        out.text(marker);
-        out.text(": ");
-        out.path("core::marker::PhantomData");
-        out.text(",");
+        if (marker !== null) {
+            out.line();
+            out.text(marker);
+            out.text(": ");
+            out.path("core::marker::PhantomData");
+            out.text(",");
+        }
         for (let i: uint32 = 0; i < 3; i += 1) {
             out.depth -= 1;
             out.line();
@@ -249,7 +244,7 @@ function markedCopies(out: mut<Writer>, tree: Tree, row: Struct): void {
         }
         return;
     }
-    if (row.fields.count !== 1) {
+    if (row.fields.count !== 1 || marker === null) {
         return;
     }
     const value = tree.types.at(tree.types.item(row.fields, 0));

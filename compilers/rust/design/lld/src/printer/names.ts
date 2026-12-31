@@ -1,4 +1,5 @@
 /** [lld]
+ * Share the unclosed lifetime prefix of type and implementation declarations with the spelling of complete lifetime lists.
  * Owns: Names of bindings, lifetimes, global values and variant patterns.
  * Use the same variant delimiters for a binding, a wildcard and a computed payload.
  * Mark each source occurrence before the printer resolves optional line breaks.
@@ -28,6 +29,9 @@ export function lifetimeName(number: uint32): string {
 }
 
 /** [lld] The names from 'a on, one for each lifetime that a struct declares. */
+export function lifetimePrefix(count: uint32, spelling: string | null): string {
+    design();
+}
 export function declaredLifetimes(count: uint32): string {
     design();
 }

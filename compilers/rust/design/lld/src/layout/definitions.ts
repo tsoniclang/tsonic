@@ -1,4 +1,5 @@
 /** [lld]
+ * Recurse through one optional payload independently on both sides. Admit loans in fixed fields. Refine for a borrowed parameter field, unsupported open shape, opaque call ABI or a result using a different representation. Direct read formals use &K across applications.
  * Owns: Rust groups for selected definitions and the storage facts used to distinguish them.
  * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
  * Compare actual Rust access conventions. Split the storage of a class independently of any closed methods. Identify open parameters absent from the chosen storage.
@@ -11,7 +12,7 @@ import type { borrow, uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/control/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import type { TypeId, TypeRow, Variable } from "@types/rows/type-rows";
 import type { FieldNames } from "./class.js";
 import type { Boxes } from "./box.js";
 
@@ -32,6 +33,14 @@ export class Families {
         design();
     }
     bitwise(type: TypeId): boolean {
+        design();
+    }
+    /** [lld] Compare original argument positions across the final group. Owner positions precede method positions. */
+    varying(id: InstanceId, position: uint32): boolean {
+        design();
+    }
+    /** [lld] Identify a retained variable using its declaration and position. A fixed argument has no Rust binder. */
+    binder(program: Program, id: InstanceId, shape: Variable): uint32 | null {
         design();
     }
     generic(id: InstanceId): boolean {

@@ -902,3 +902,34 @@ directly in a branch pattern if the move is the first evaluation on that
 edge. The same applies immediately after a guard exits on the opposite
 edge. Do not bring a move ahead of intervening work. Both arms of a binary
 match may take their own payload if each independently meets this rule.
+
+### Open storage and read inputs
+
+Follow the original binder through a nominal application, a list and a
+single present alternative with absence. Find the present type independently
+in each shape, never by the ordinal of a union arm. Preserve the storage at
+each occurrence, including a reference inside an optional view. Keep a
+tagged choice with no corresponding open Rust shape concrete. Shared
+selects the family and propagates the Rust representation restrictions.
+
+A fixed loan in a field that does not mention a parameter retains its
+lifetime in an otherwise generic struct. Put lifetime parameters before
+type parameters in the declaration, implementation and uses. Specialize
+an individual method independently when its representation requires it.
+For open products, attach copy obligations to the stored fields. A typed
+index in a field does not require its domain to be copyable.
+
+A direct read input that is itself a retained type parameter takes a
+reference to that parameter for every member of the shared definition.
+The type of an owned argument, mutable argument or result continues to
+follow its selected representation. Keep indirect signatures, unproved
+representations and public entry points separate. A direct call supplies
+an existing reference or borrows the completed operand at handoff.
+
+Within a refined family, quantify exactly the routine and receiver
+parameters that vary among the selected instances. Compare each slot
+with the same slot of its representative. A fixed argument stays
+concrete throughout the body and its calls. An implementation still
+supplies all the arguments of a shared struct, including fixed ones.
+Separate the owner's and member's binders by their declarations, even
+when the two actual types coincide.

@@ -1,5 +1,7 @@
 import type { Families } from "./definitions.js";
 /** [lld]
+ * Only a retained read binder changes its input mode. A fixed argument follows the selected concrete representation.
+ * One input plan chooses an owned small value, a shared generic reference or the natural mode. The same row controls the frame and direct handoff.
  * Owns: Native forms for selected types, loans and ends.
  * Seed physical recursion at owning indirections and propagate via selected ownership only.
  * For static bounds propagate actual stored loans and slice storage through named parts. Runtime jobs own their execution.
@@ -101,8 +103,13 @@ export class Layout {
         design();
     }
 
+    /** [lld] Identify the shared reference chosen for a direct open read parameter. */
+    referenceBinding(body: uint32, position: uint32): boolean {
+        design();
+    }
+
     /** [lld] Read the binding decision at a direct call, accounting for the receiver ordinal. */
-    valueInput(id: InstanceId, position: uint32): boolean {
+    inputMode(id: InstanceId, position: uint32): PassingMode | null {
         design();
     }
 

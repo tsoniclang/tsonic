@@ -31,20 +31,20 @@ export function lifetimeName(number: uint32): string {
     return number <= 26 ? name : concat(name, decimal((number - 1) / 26 + 1));
 }
 
-export function declaredLifetimes(count: uint32): string {
+export function lifetimePrefix(count: uint32, spelling: string | null): string {
     let result = "";
     for (let i: uint32 = 1; i <= count; i += 1) {
-        result = concat(result, concat(i === 1 ? "<" : ", ", lifetimeName(i)));
+        result = concat(result, concat(i === 1 ? "<" : ", ", spelling ?? lifetimeName(i)));
     }
-    return count === 0 ? "" : concat(result, ">");
+    return result;
+}
+
+export function declaredLifetimes(count: uint32): string {
+    return count === 0 ? "" : concat(lifetimePrefix(count, null), ">");
 }
 
 export function lifetimeArguments(count: uint32, spelling: string): string {
-    let result = "";
-    for (let i: uint32 = 0; i < count; i += 1) {
-        result = concat(result, concat(i === 0 ? "<" : ", ", spelling));
-    }
-    return count === 0 ? "" : concat(result, ">");
+    return count === 0 ? "" : concat(lifetimePrefix(count, spelling), ">");
 }
 
 export function binding(tree: Tree, id: Id<Binding>): string {

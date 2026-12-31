@@ -1,5 +1,6 @@
 import type { Run } from "../tree/run.js";
 /** [lld]
+ * One argument list begins with the lifetimes attached to the occurrence, followed by its applied types. Retain elision at inferred uses.
  * Join an unqualified shared reference directly to the referred type. A lifetime or mutability qualifier needs a separator.
  * The parameter preceding a local rebinding is immutable. The local takes the writes.
  * Owns: Types.
@@ -33,7 +34,7 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
 
 /** [lld] The list of lifetimes after the name of a function, empty where its result holds no loan. Used by module, struct and here. */
 /** [lld] Print one ordered group of type arguments, including the enclosing angles. */
-export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>): void {
+export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>, initial: string): void {
     design();
 }
 

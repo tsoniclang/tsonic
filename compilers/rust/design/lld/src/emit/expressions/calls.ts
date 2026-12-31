@@ -1,4 +1,5 @@
 /** [lld]
+ * For an open read input use its reference directly or take the address of the completed operand. Keep prior evaluation and staging unchanged.
  * Deliver a small value at the selected handoff by reading its evaluated address once, after required saves.
  * Owns: The native call boundary after child evaluation.
  * At handoff use saved operand types before taking addresses. Keep deferred selections at their activation.

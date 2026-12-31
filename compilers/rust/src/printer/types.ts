@@ -14,7 +14,7 @@ import {
     binding,
     bindingAttributes,
     declaredLifetimes,
-    lifetimeArguments,
+    lifetimePrefix,
     lifetimeName,
     origin,
     routinePath,
@@ -84,14 +84,14 @@ function namedArguments(tree: Tree, type: Type, names: Names): string {
         return "";
     }
     if (several === null || type.lifetimes < 2) {
-        return lifetimeArguments(type.lifetimes, names.one());
+        return lifetimePrefix(type.lifetimes, names.one());
     }
     let result = "";
     for (let i: uint32 = 0; i < type.lifetimes; i += 1) {
         const name = lifetimeName(tree.lifetimes.at(several + i));
         result = concat(result, concat(i === 0 ? "<" : ", ", name));
     }
-    return concat(result, ">");
+    return result;
 }
 
 function arrayType(out: mut<Writer>, tree: Tree, element: Type, extent: uint32, names: Names): void {
@@ -117,15 +117,14 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     renderType(out, tree, type, type.bound);
 }
 
-// The lifetimes that a function with this result declares, with their brackets.
-export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>): void {
-    typeArguments(out, tree, args, false);
+export function argumentsOf(out: mut<Writer>, tree: Tree, args: Run<Type>, initial: string): void {
+    typeArguments(out, tree, args, false, initial);
 }
 
-function typeArguments(out: mut<Writer>, tree: Tree, args: Run<Type>, inferred: boolean): void {
-    out.text("<");
+function typeArguments(out: mut<Writer>, tree: Tree, args: Run<Type>, inferred: boolean, initial: string): void {
+    out.text(initial === "" ? "<" : initial);
     for (let i: uint32 = 0; i < args.count; i += 1) {
-        if (i !== 0) {
+        if (i !== 0 || initial !== "") {
             out.text(", ");
         }
         const argument = tree.types.at(tree.types.item(args, i));
@@ -233,11 +232,14 @@ function render(out: mut<Writer>, tree: Tree, type: Type, names: Names): void {
         out.path(spelling);
     }
     const actuals = type.actuals;
+    const prefix = namedArguments(tree, type, names);
     if (actuals !== null) {
-        typeArguments(out, tree, actuals, names.inferred);
+        typeArguments(out, tree, actuals, names.inferred, prefix);
         return;
     }
-    out.text(namedArguments(tree, type, names));
+    if (prefix !== "") {
+        out.text(concat(prefix, ">"));
+    }
     if (inner === null) {
         return;
     }

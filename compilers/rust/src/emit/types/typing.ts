@@ -191,6 +191,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
                 args.append(child);
             }
             let applied = new Type(path, null, null, null);
+            applied.lifetimes = forms.layout.lifetimeCount(id);
             applied.actuals = tree.types.run(args);
             return applied;
         }

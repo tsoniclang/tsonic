@@ -1,6 +1,7 @@
 import type { Suggestion } from "@program/targets/selection/suggestions";
 import { type PassingMode, readPassing } from "@types/rows/type-rows";
 /** [lld]
+ * Mark direct open read inputs as references even for a scalar representative.
  * A non-conditional owned input with a carried lifetime and Binding.mutable needs a local lifetime at its home.
  * A small read passed by value has a value home. Do not mark it as a native reference.
  * Owns: Native homes for the selected declarations, implicit inputs and storage obligations.
