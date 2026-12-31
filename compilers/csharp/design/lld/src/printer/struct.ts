@@ -7,12 +7,7 @@ export function printType(item: Struct): string {
 }
 
 /** [lld] Write target-only inline array widths and address helpers separately from source declarations. */
-export function printLayouts(
-    widths: Set<uint32>,
-    rawAddress: boolean,
-    views: string,
-    compare: boolean,
-): string {
+export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
     design();
 }
 
