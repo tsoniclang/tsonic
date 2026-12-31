@@ -7,12 +7,24 @@ import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
+import type { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 
 /** [lld] The name of the method that gives up every field at once, or null for a type without one. Device code has none. */
 function consuming(frame: Frame, type: TypeId): string | null {
+    design();
+}
+
+/** [lld] Share the consuming call between a field split and a whole unpack. Supply an empty Optional for each separate field when at least two qualify. Bind the other results together, then take and end each Optional once before returning to any checked assignment. */
+export function bindParts(
+    frame: mut<Frame>,
+    type: TypeId,
+    owner: ExpressionId,
+    name: string,
+    bindings: IdList<Binding>,
+): void {
     design();
 }
 

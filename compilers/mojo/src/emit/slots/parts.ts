@@ -3,17 +3,76 @@ import { move, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldRun } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
-import { type Binding, temporary } from "../../tree/binding.js";
+import { Binding, temporary } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
-import { Destructure, Inferred } from "../../tree/statement.js";
+import { intrinsicOptional } from "../../tree/intrinsic.js";
+import { Destructure, Evaluate, Inferred } from "../../tree/statement.js";
 import { projectField } from "../expressions/places.js";
-import { type ExpressionId, method0, reference } from "../frame/expression.js";
+import {
+    type ExpressionId,
+    invoke,
+    invoke0,
+    member,
+    method0,
+    reference,
+    take,
+    typeValue,
+} from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
+import { contentType, separatePart, separateParts } from "../types/typing.js";
 import { emptiedRecord, movedOut } from "./moved.js";
 
 // The name of the method that gives up every field at once. Device code has none.
 function consuming(frame: Frame, type: TypeId): string | null {
     return frame.link.inDevice() ? null : frame.link.names.methods.transfer(type);
+}
+
+// Both checked unpacks and permanent field splits use this one consuming call.
+export function bindParts(
+    frame: mut<Frame>,
+    type: TypeId,
+    owner: ExpressionId,
+    name: string,
+    bindings: IdList<Binding>,
+): void {
+    const separate = separateParts(frame.link, type);
+    let inputs = new IdList<Expression>();
+    let taken = new IdList<Binding>();
+    let results = new IdList<Binding>();
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const field = fieldAt(frame.link.program, type, i);
+        if (separate && separatePart(frame.link, field)) {
+            const binding = frame.link.tree.bindings.add(new Binding(field.name));
+            const form = contentType(frame.link, field.type, field.content);
+            const optional = frame.link.typeOf1(intrinsicOptional, form);
+            const make = typeValue(frame.link.tree, optional);
+            const empty = invoke0(frame.link.tree, make);
+            frame.statement(new Inferred(binding, empty, false));
+            inputs.append(reference(frame.link.tree, binding));
+            taken.append(bindings.at(i));
+        } else {
+            results.append(bindings.at(i));
+        }
+    }
+    const method = member(frame.link.tree, owner, name);
+    const call = invoke(frame.link.tree, method, inputs);
+    if (results.count() === 0) {
+        frame.statement(new Evaluate(call, true));
+    } else if (results.count() === 1) {
+        frame.statement(new Inferred(results.at(0), call, false));
+    } else {
+        const names = frame.link.tree.bindings.run(results);
+        frame.statement(new Destructure(names, call));
+    }
+    // No checked assignment can fail between the call and the last take.
+    for (let i: uint32 = 0; i < taken.count(); i += 1) {
+        const input = inputs.at(i);
+        const value = method0(frame.link.tree, input, "take");
+        frame.statement(new Inferred(taken.at(i), value, false));
+        const empty = take(frame.link.tree, input);
+        const end = method0(frame.link.tree, empty, "deinit_assert_empty");
+        frame.statement(new Evaluate(end, true));
+    }
 }
 
 // var t_1, t_2 = row^.unpack()
@@ -33,13 +92,7 @@ export function ownedParts(frame: mut<Frame>, type: TypeId, object: ExpressionId
             places.append(reference(frame.link.tree, binding));
         }
         const owner = movedOut(frame.link, type, object);
-        const call = method0(frame.link.tree, owner, name);
-        if (count === 1) {
-            frame.statement(new Inferred(bindings.at(0), call, false));
-        } else {
-            const names = frame.link.tree.bindings.run(bindings);
-            frame.statement(new Destructure(names, call));
-        }
+        bindParts(frame, type, owner, name, bindings);
     }
     let values = new IdList<Expression>();
     for (let i: uint32 = 0; i < count; i += 1) {

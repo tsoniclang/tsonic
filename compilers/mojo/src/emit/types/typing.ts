@@ -1,7 +1,7 @@
 import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { ClassLayout } from "@core/storage/layout";
+import type { ClassLayout, Field } from "@core/storage/layout";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import {
     type Kind,
@@ -15,7 +15,7 @@ import {
     kindVoid,
 } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { ownStruct, rawPointer } from "../../layout/class.js";
+import { fieldAt, fieldRun, ownStruct, rawPointer } from "../../layout/class.js";
 import { NativeOrigins, loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
@@ -126,6 +126,28 @@ export function readsLoans(link: Link, type: TypeId): boolean {
 
 export function changesLoans(link: Link, type: TypeId): boolean {
     return link.layout.changes(type);
+}
+
+// Separate the fields that cannot share a tuple transfer.
+export function separatePart(link: Link, field: Field): boolean {
+    if (!field.content.owned()) {
+        return field.content.mutable();
+    }
+    return link.layout.changes(field.type) || link.layout.releasing.requiresPlan(field.type);
+}
+
+export function separateParts(link: Link, type: TypeId): boolean {
+    const count = fieldRun(link.program, type).count;
+    let found = false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (separatePart(link, fieldAt(link.program, type, i))) {
+            if (found) {
+                return true;
+            }
+            found = true;
+        }
+    }
+    return false;
 }
 
 function structType(link: mut<Link>, type: TypeId): Id<Type> {

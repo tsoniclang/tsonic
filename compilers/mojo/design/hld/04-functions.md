@@ -320,12 +320,32 @@ Mojo rejects field moves out of a local even when every field moves.
 For a type with a checked complete unpack or a field split give the declaring struct one consuming
 method if a field needs to move, also if the fields hold loans or have a
 planned release. A type with a hook is never taken apart. The method takes `deinit self` and returns the field
-or a tuple of the fields in layout order. Mojo permits only one
+or a tuple of the fields in layout order, with the exception below. Mojo permits only one
 `out` parameter. Bind all tuple members in one declaration before
 giving any one of them to the checked destinations. Reserve the method
 name in the same scope as the user's methods and fields. Plain scalar
 reads and the separate plan for explicit ends stay unchanged. Only a
 complete unpack may call the consuming method.
+
+Mojo 1.3.0 refuses a tuple of several fields with the same mutable origin and can abandon the temporary of a tuple with several planned ends. Recheck both cases with the next Mojo version.
+Count each field that carries a mutable loan or needs a planned end once.
+Only when there are at least two such fields, give each of those fields
+its own empty `Optional` at the caller, named for the field. The method
+takes these by `mut` in field order and fills each once, preserving
+the field's declared origins. Return the remaining fields as above,
+or return nothing if none remain. Take each filled variable once and
+end it empty before the first checked destination, even when a later
+assignment can fail. No operation that can fail intervenes in this transfer.
+
+```mojo
+var reader = Optional[Reader]()
+var writer = Optional[Writer]()
+pair^.unpack(reader, writer)
+var input = reader.take()
+reader^.deinit_assert_empty()
+var output = writer.take()
+writer^.deinit_assert_empty()
+```
 
 A destructuring of an owned record or object and the spread of an owned
 value into a construction are complete unpacks: the shared compiler

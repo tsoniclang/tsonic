@@ -14,7 +14,7 @@ import type { StatementRef } from "@core/bodies/structure";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 
-/** [lld] Write `var a, b = record^.unpack()` for each record of this statement that Mojo follows, that has the consuming method and no planned whole release, and that is still whole. Give each field to the frame. A field with a flag gets a Keep. */
+/** [lld] Use bindParts to emit the consuming call for each record of this statement that Mojo follows, that has the consuming method and no planned whole release, and that is still whole. Give each field to the frame. A field with a flag gets a Keep. */
 export function splitRecords(reading: Reading, frame: mut<Frame>, statement: StatementRef): void {
     design();
 }

@@ -210,3 +210,142 @@ export function main(): void {
     const result = execute(project);
     assert.equal(result.code, 0, result.errors);
 });
+
+test("unpacking two mutable loans retains the distinct referents and the ordinary result", () => {
+    const project = compile(`import { Error } from "lang:basics";
+import { move, mut, owned } from "lang:ownership";
+import { int32 } from "lang:numbers";
+class Cell {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+class Pair {
+    left: mut<Cell, left>;
+    right: mut<Cell, right>;
+    name: string;
+    constructor(left: mut<Cell>, right: mut<Cell>, name: string) {
+        this.left = left;
+        this.right = right;
+        this.name = name;
+    }
+}
+function finish(pair: owned<Pair>): string {
+    if (pair.left.value !== 11 || pair.right.value !== 23) { throw new Error("referent"); }
+    return pair.name;
+}
+export function main(): void {
+    let a = new Cell(11);
+    let b = new Cell(23);
+    let pair = new Pair(a, b, "pair");
+    if (finish(move(pair)) !== "pair") { throw new Error("name"); }
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(
+        text,
+        /def unpack\(deinit self, mut left: Optional\[Pointer\[Cell, Self\.origin_m\]\], mut right: Optional\[Pointer\[Cell, Self\.origin_m\]\]\) -> String:/,
+    );
+    const result = execute(project);
+    assert.equal(result.code, 0, result.errors);
+});
+
+for (const fail of [false, true]) {
+    test(`unpacking two planned ends ${fail ? "with a failure between uses" : "on the normal path"}`, () => {
+        const project = compile(`import { Error } from "lang:basics";
+import { move, mut, owned } from "lang:ownership";
+import { drop } from "lang:classes";
+import { int32 } from "lang:numbers";
+class Item {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Item>): void { this.id = 0; }
+}
+class Pair {
+    left: Item;
+    right: Item;
+    constructor() { this.left = new Item(11); this.right = new Item(23); }
+}
+function accept(value: owned<Item>, id: int32): void {
+    if (value.id !== id) { throw new Error("order"); }
+}
+function use(fail: boolean): void {
+    const pair = new Pair();
+    const { left, right } = move(pair);
+    accept(move(left), 11);
+    if (fail) { throw new Error("between"); }
+    accept(move(right), 23);
+}
+export function main(): void {
+    try {
+        use(${fail});
+    } catch (error) {
+        if (${!fail} || error.message !== "between") { throw new Error("unexpected"); }
+        return;
+    }
+    if (${fail}) { throw new Error("missing failure"); }
+}`);
+        const text = project.files.map(file => file.text).join("\n");
+        assert.match(text, /def unpack\(deinit self, mut left: Optional\[Item\], mut right: Optional\[Item\]\):/);
+        assert.match(text, /left\.take\(\)[\s\S]*right\.take\(\)[\s\S]*accept\(/);
+        const result = execute(project);
+        assert.equal(result.code, 0, result.errors);
+    });
+}
+
+test("authored names survive generated type, function, field and local collisions", () => {
+    const source = `import { Error } from "lang:basics";
+import { int32 } from "lang:numbers";
+import { move, owned } from "lang:ownership";
+class Box<T> {
+    tag: T;
+    count: int32;
+    constructor(tag: owned<T>, count: int32) { this.tag = move(tag); this.count = count; }
+}
+function size<T>(item: Box<T>): int32 { return item.count; }
+class BoxInt32 {
+    unpack: string;
+    count: int32;
+    constructor() { this.unpack = "ok"; this.count = 7; }
+}
+function size_int32(): int32 { return 31; }
+export function main(): void {
+    const a = new Box<int32>(11, 5);
+    const b = new Box<string>("two", 9);
+    const part_1 = size<int32>(a) + size<string>(b) + size_int32();
+    const named = new BoxInt32();
+    const { unpack, count } = move(named);
+    if (part_1 + count !== 52 || unpack !== "ok") { throw new Error("collision"); }
+}`;
+    const project = compile(source);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.deepEqual(compile(source).files, project.files);
+    assert.match(text, /struct BoxInt32\([^\n]+\):\n\s+var unpack: String/);
+    assert.match(text, /def size_int32\(\)/);
+    assert.match(text, /def unpack_\d+\(deinit self\)/);
+    assert.match(text, /var part_1: Int32/);
+    const result = execute(project);
+    assert.equal(result.code, 0, result.errors);
+});
+
+test("one mutable loan keeps the ordinary unpack result", () => {
+    const project = compile(`import { Error } from "lang:basics";
+import { move, mut } from "lang:ownership";
+import { int32 } from "lang:numbers";
+class Cell {
+    value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+class View {
+    target: mut<Cell, target>;
+    constructor(target: mut<Cell>) { this.target = target; }
+}
+export function main(): void {
+    let a = new Cell(11);
+    const pair = { left: new View(a), name: "pair" };
+    const { left, name } = move(pair);
+    if (left.target.value !== 11 || name !== "pair") { throw new Error("result"); }
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /def unpack\(deinit self\) -> Tuple\[View\[Self\.origin_m\], String\]:/);
+    const result = execute(project);
+    assert.equal(result.code, 0, result.errors);
+});

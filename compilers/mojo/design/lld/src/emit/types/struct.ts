@@ -10,8 +10,14 @@ import { design } from "../../../design.js";
 import { type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
+import type { Method } from "../../tree/item.js";
 import type { Layout } from "../../layout/layout.js";
 import type { Link } from "../frame/link.js";
+
+/** [lld] Consume the receiver in layout order. For separateParts, initialize a caller Optional through each separate field parameter after ending its empty state. Return zero, one or several other fields as void, a value or a tuple. */
+function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
+    design();
+}
 
 export function writeStruct(link: mut<Link>, program: Program, layout: Layout, type: TypeId): void {
     design();

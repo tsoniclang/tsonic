@@ -13,7 +13,7 @@ import { fieldAt, fieldRun, fieldName, identity } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeFailure, runtimePlaceas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { intrinsicBool, intrinsicTuple } from "../../tree/intrinsic.js";
+import { intrinsicBool, intrinsicOptional, intrinsicTuple } from "../../tree/intrinsic.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels } from "../../tree/item.js";
 import { Deprecation, Routine } from "../../tree/routine.js";
@@ -30,13 +30,32 @@ import {
 } from "../../tree/type.js";
 import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
-import { type ExpressionId, invoke, member, reference, typeValue, truth } from "../frame/expression.js";
+import {
+    type ExpressionId,
+    invoke,
+    invoke1,
+    member,
+    method0,
+    reference,
+    take,
+    typeValue,
+    truth,
+} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { packedInput, storage, storedField, PackedValue } from "../values/packed.js";
 import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { writeBody } from "../body.js";
-import { changesLoans, contentType, loopParameter, readsLoans, valueType, whichType } from "./typing.js";
+import {
+    changesLoans,
+    contentType,
+    loopParameter,
+    readsLoans,
+    separatePart,
+    separateParts,
+    valueType,
+    whichType,
+} from "./typing.js";
 
 // Pointer comparison needs nonempty, addressable storage for every owner.
 function emptyReference(link: Link, type: TypeId): boolean {
@@ -175,34 +194,54 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
 // §36.1. Move every nontrivial field from the consuming receiver, in order.
 function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
     const object = link.tree.addExpression(receiver);
+    const separate = separateParts(link, type);
+    let inputs = new IdList<Parameter>();
+    let statements = new IdList<Statement>();
     let members = new IdList<Type>();
-    link.inside = true;
     let values = new IdList<Expression>();
+    link.inside = true;
     const count = fieldRun(link.program, type).count;
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = fieldAt(link.program, type, i);
-        members.append(contentType(link, row.type, row.content));
+        const form = contentType(link, row.type, row.content);
         const place = member(link.tree, object, fieldName(link.program, type, row.name));
         const stored = storedField(link, type, i, place, row.type);
-        if (is<PackedValue>(stored)) {
-            values.append(stored.value);
+        const value = is<PackedValue>(stored)
+            ? stored.value
+            : row.content.owned()
+              ? movedOut(link, row.type, place)
+              : place;
+        if (separate && separatePart(link, row)) {
+            const binding = link.tree.bindings.add(new Binding(row.name));
+            const optional = link.typeOf1(intrinsicOptional, form);
+            inputs.append(link.tree.parameters.add(new Parameter(conventionChange, binding, optional)));
+            const target = reference(link.tree, binding);
+            const empty = take(link.tree, target);
+            const end = method0(link.tree, empty, "deinit_assert_empty");
+            statements.append(link.tree.addStatement(new Evaluate(end, true)));
+            const make = typeValue(link.tree, optional);
+            const filled = invoke1(link.tree, make, value);
+            statements.append(link.tree.addStatement(new Assign(target, filled)));
         } else {
-            values.append(row.content.owned() ? movedOut(link, row.type, place) : place);
+            members.append(form);
+            values.append(value);
         }
     }
     link.inside = false;
-    let result = members.at(0);
-    let value = values.at(0);
-    if (count > 1) {
+    let result: Id<Type> | null = null;
+    if (members.count() === 1) {
+        result = members.at(0);
+        statements.append(link.tree.addStatement(new Return(values.at(0))));
+    } else if (members.count() > 1) {
         const types = link.tree.types.run(members);
-        result = link.tree.types.add(new Type(intrinsicTuple, types));
-        const make = typeValue(link.tree, result);
-        value = invoke(link.tree, make, values);
+        const tuple = link.tree.types.add(new Type(intrinsicTuple, types));
+        result = tuple;
+        const make = typeValue(link.tree, tuple);
+        const value = invoke(link.tree, make, values);
+        statements.append(link.tree.addStatement(new Return(value)));
     }
-    let statements = new IdList<Statement>();
-    statements.append(link.tree.addStatement(new Return(value)));
     const body = link.tree.block(statements);
-    const parameters = link.tree.parameters.run(new IdList<Parameter>());
+    const parameters = link.tree.parameters.run(inputs);
     return new Method(name, conventionEnd, null, new Routine(parameters, new Outcome(result, null), body, false, null));
 }
 

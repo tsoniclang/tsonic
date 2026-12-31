@@ -4,6 +4,7 @@
  * Excludes: Calculating loan flow from the producer graph.
  */
 
+import type { Field } from "@core/storage/layout";
 import { design } from "../../../design.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -13,6 +14,16 @@ import { RuntimeName } from "../../runtime/catalog.js";
 import { Parameter, SignatureInput, Type } from "../../tree/type.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+
+/** [lld] A mutable loan, an owned value carrying mutable loans, or an owned value with a planned end. */
+export function separatePart(link: Link, field: Field): boolean {
+    design();
+}
+
+/** [lld] Count qualifying fields once each. Use individual destinations only from the second qualifying field onwards, including the first in that case. */
+export function separateParts(link: Link, type: TypeId): boolean {
+    design();
+}
 
 /** [lld] A type of the runtime with one type argument. */
 export function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {

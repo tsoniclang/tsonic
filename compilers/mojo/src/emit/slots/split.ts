@@ -10,20 +10,12 @@ import type { Order } from "../../selection/order.js";
 import type { Loose, Splits } from "../../selection/splits.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Receiver, Reference } from "../../tree/expression.js";
-import { Assign, Destructure, Evaluate, Inferred, Variable } from "../../tree/statement.js";
-import {
-    type ExpressionId,
-    invoke0,
-    method0,
-    method1,
-    reference,
-    take,
-    typeValue,
-    shown,
-} from "../frame/expression.js";
+import { Assign, Evaluate, Variable } from "../../tree/statement.js";
+import { type ExpressionId, invoke0, method1, reference, take, typeValue, shown } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Reading } from "../frame/source.js";
 import { PackedValue, storedField } from "../values/packed.js";
+import { bindParts } from "./parts.js";
 import { movable, movedOut } from "./moved.js";
 import { newObject } from "../adapters/apply.js";
 import { projectField } from "../expressions/places.js";
@@ -91,13 +83,7 @@ function splitRecord(reading: Reading, frame: mut<Frame>, id: BindingRef): void 
         places.append(place);
     }
     const owner = take(frame.link.tree, object);
-    const call = method0(frame.link.tree, owner, name);
-    if (count === 1) {
-        frame.statement(new Inferred(bindings.at(0), call, false));
-    } else {
-        const names = frame.link.tree.bindings.run(bindings);
-        frame.statement(new Destructure(names, call));
-    }
+    bindParts(frame, type, owner, name, bindings);
     for (let i: uint32 = 0; i < count; i += 1) {
         const place = places.at(i);
         if (loosely(frame, id, i)) {
