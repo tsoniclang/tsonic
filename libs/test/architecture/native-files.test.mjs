@@ -265,9 +265,9 @@ const approved = [
     ],
     [
         "platform/rust/src/native/text.rs",
-        34,
-        "0c2f7e66490d6e039f01120e08b8d813010e0a37d128d069541e530290864f0f",
-        "Lena and Juno, 31 December 2026, Lena 016. Borrow UTF-8 suffixes for forward search and order text by scalar value.",
+        37,
+        "f8f020b4fe94f1fa8f186a4a1d698ee8361da1e7e007e103aedfc7ba00876dc6",
+        "Lena and Juno, 31 December 2026, Lena 018. Borrow the UTF-8 suffix for character or substring search and compare with str::cmp.",
     ],
     [
         "platform/rust/src/native/threads.rs",
@@ -648,7 +648,7 @@ checkTargetFiles(root, [
         decision:
             "Claude and Ada, 31 December 2026, Lena 015. Borrow the original UTF-8 inputs for search and comparison.",
         measurements:
-            "cuts 53.68 to 11.46 times hand, largeCut 384.18 to 9.78, compared 42.75 to 2.86. No additional allocations in these three operations.",
+            "cuts 53.68 to 10.44 times hand, largeCut 384.18 to 1.07, compared 42.75 to 2.79. No additional allocations in these three operations.",
         tests: "test/contracts/language/text/paired.json and compilers/rust/test/cost/cost.test.mjs",
     },
     {

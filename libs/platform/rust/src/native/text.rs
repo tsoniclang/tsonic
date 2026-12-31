@@ -12,7 +12,10 @@ pub fn scalar_at(text: &str, offset: u32) -> Option<u32> {
 pub fn find_units(text: &str, part: &str, from: u32) -> Option<u32> {
     let start = from as usize;
     let suffix = text.get(start..)?;
-    let at = suffix.find(part)?;
+    let at = match part.as_bytes() {
+        [byte] => suffix.find(char::from(*byte)),
+        _ => suffix.find(part),
+    }?;
     Some(tsonic_runtime::list::count(start + at))
 }
 

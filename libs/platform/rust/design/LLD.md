@@ -1308,11 +1308,17 @@ program and no driver may rely on it.
 The handwritten expressions are
 ~~~rust
 let suffix = text.get(from..)?;
-let hit = suffix.find(part).map(|relative| from + relative);
+let relative = match part.as_bytes() {
+    [byte] => suffix.find(char::from(*byte)),
+    _ => suffix.find(part),
+}?;
+let hit = from + relative;
 let order = left.cmp(right);
 ~~~
 
-Use these str operations in platform:text. No text is copied or retained.
+Use these str operations in platform:text. A single UTF-8 byte is one
+ASCII character. Use the standard character search for it and the
+standard substring search for every other pattern, including empty. No text is copied or retained.
 Offsets are UTF-8 bytes. A bad boundary or miss gives absence. The
 empty pattern matches any valid boundary including the end. Convert
 the absolute byte offset to the language width. Lexicographic UTF-8

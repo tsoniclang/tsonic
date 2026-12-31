@@ -138,6 +138,7 @@
         "text/legacy",
         "text/legacy-label",
         "text/letters",
+        "text/native-scan",
         "text/needle",
         "text/positions",
         "text/scalars",
