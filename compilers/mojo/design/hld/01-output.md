@@ -356,6 +356,7 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
       programs/               one folder for each program: sources, expected output, order of releases (fixtures)
         installed/              cases importing the installed common library (fixtures)
           programs.mjs          modules and calls of each installed case group
+          positions.test.mjs    the position cases of the language contract in one application
           programs.test.mjs     run groups and inspect the suspension sites
         entry.test.mjs          synchronous entry and uncaught failure
         installation.test.mjs   installer, stop and case driver lifetimes

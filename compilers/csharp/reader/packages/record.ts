@@ -89,7 +89,9 @@ function requirement(value: string): string {
     if (!text.startsWith("[") && !text.startsWith("(")) {
         return "[" + version(text) + ",)";
     }
-    const ends = text.slice(text.start().next() ?? text.end(), text.end().previous() ?? text.start()).split(",");
+    const ends = text
+        .slice(text.next(text.start()) ?? text.end(), text.previous(text.end()) ?? text.start())
+        .split(",");
     const low = version(ends[0]);
     if (ends.len() === 1) {
         return "[" + low + "," + low + "]";

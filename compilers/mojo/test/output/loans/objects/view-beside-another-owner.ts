@@ -24,12 +24,25 @@ class Renumber {
         return this.first.n + this.second.n;
     }
 }
+class Plan {
+    readonly n: uint32;
+    constructor(change: Special | Renumber) {
+        this.n = is<Renumber>(change) ? 2 : 1;
+    }
+}
+function kind(change: Special | Renumber): uint32 {
+    return is<Renumber>(change) ? 2 : 1;
+}
 class Occurrences {
     readonly source: borrow<Count, source>;
     readonly change: borrow<Special | Renumber, change>;
+    readonly plan: Plan;
+    readonly kind: uint32;
     constructor(source: Count, change: Special | Renumber) {
         this.source = source;
         this.change = change;
+        this.plan = new Plan(change);
+        this.kind = kind(change);
     }
     value(): uint32 {
         const change: borrow<Special | Renumber> = this.change;
@@ -47,5 +60,8 @@ export function main(): void {
     const others = new Occurrences(body, special);
     if (ids.value() !== 13 || others.value() !== 15) {
         throw new Error("value");
+    }
+    if (ids.plan.n + ids.kind !== 4 || others.plan.n + others.kind !== 2) {
+        throw new Error("kind");
     }
 }

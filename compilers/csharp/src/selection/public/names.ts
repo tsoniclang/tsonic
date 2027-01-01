@@ -30,7 +30,7 @@ function moduleName(stem: string): string {
     for (const character of stem) {
         const first = character.code;
         if (first >= 97 && first <= 122) {
-            const tail = stem.slice(stem.start().next() ?? stem.end(), stem.end());
+            const tail = stem.slice(stem.next(stem.start()) ?? stem.end(), stem.end());
             return spelling((fromCode(first - 32) ?? "") + tail);
         }
         break;

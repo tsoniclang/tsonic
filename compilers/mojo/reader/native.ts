@@ -373,7 +373,7 @@ function linked(row: DocFunction, declaration: Declaration, module: DocModule, b
             row.result === ""
                 ? "NoneType"
                 : row.result.startsWith("ref[")
-                  ? row.result.slice(row.result.start().after("ref[") ?? row.result.start())
+                  ? row.result.slice(row.result.after(row.result.start(), "ref[") ?? row.result.start())
                   : row.result;
         const lent = result.split("] ");
         const type = row.result.startsWith("ref[") ? lent.slice(1).join("] ") : result;

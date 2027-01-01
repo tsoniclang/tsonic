@@ -1,8 +1,9 @@
+import { loanForm } from "../../layout/loan.js";
 import { intrinsicRebind } from "../../tree/intrinsic.js";
 import type { Tree } from "../../tree/tree.js";
 import { received, sameTag, inspectOperand, deliverOperand, wholeOperand } from "./use.js";
 import { fieldChoice } from "../values/fields.js";
-import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead } from "./places.js";
+import { copiedRead, deliveredType, earlier, readInput, readsOriginal, splitRead, deliveredRead } from "./places.js";
 import { typedInput, convertRead } from "../values/union.js";
 import { movedOut, followed } from "../slots/moved.js";
 import type { Expression as SelectedExpression } from "@program/targets/control/bodies";
@@ -479,12 +480,12 @@ export function callInput(
     if (cellInput(frame.link, type, input.mode)) {
         return holding(frame.link, value, heldRead);
     }
-    return input.mode.owned() ? value : changedPart(frame, input, type, value);
+    return input.mode.owned() ? value : changedPart(reading, frame, input, type, value);
 }
 
 // Inside a struct, a part of `self` and of an input that a constructor stores has the origins of the struct. A function
 // takes an object with several loans for change with the erased origin.
-function changedPart(frame: mut<Frame>, input: Use, type: TypeId, value: ExpressionId): ExpressionId {
+function changedPart(reading: Reading, frame: mut<Frame>, input: Use, type: TypeId, value: ExpressionId): ExpressionId {
     if (!frame.link.layout.erasesChanges(type)) {
         return value;
     }
@@ -498,7 +499,9 @@ function changedPart(frame: mut<Frame>, input: Use, type: TypeId, value: Express
         frame.link.variables !== null && is<Id<InstanceKey>>(caller)
             ? frame.link.names.families.source.expression(caller, id)
             : null;
-    const closed = declaredType(frame.link, source, type);
+    // A union goes on as the view that the object holds.
+    const view = loanForm(frame.link.program, type, false).whole && deliveredRead(reading, frame, input);
+    const closed = view ? contentType(frame.link, type, input.mode) : declaredType(frame.link, source, type);
     const form = readFrom(frame.link, closed, read, null);
     return rebound(frame.link, intrinsicRebind, form, value);
 }

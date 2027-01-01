@@ -23,8 +23,8 @@ class Cursor {
     }
 
     stands(wanted: uint32): boolean {
-        const code = this.text.code(this.at);
-        return code !== null && code === wanted;
+        const unit = this.text.code(this.at);
+        return unit !== null && unit === wanted;
     }
 
     position(): Position {
@@ -35,18 +35,18 @@ class Cursor {
     }
 
     next(this: mut<Cursor>): void {
-        const code = this.text.code(this.at);
-        const after = this.text.next(this.at);
-        if (code === null || after === null) {
+        const unit = this.text.code(this.at);
+        const following = this.text.next(this.at);
+        if (unit === null || following === null) {
             return;
         }
-        this.units += width16(code);
-        this.at = after;
+        this.units += width16(unit);
+        this.at = following;
     }
 
     take(this: mut<Cursor>, wanted: uint32): boolean {
-        const code = this.text.code(this.at);
-        if (code === null || code !== wanted) {
+        const unit = this.text.code(this.at);
+        if (unit === null || unit !== wanted) {
             return false;
         }
         this.next();
@@ -55,8 +55,8 @@ class Cursor {
 
     skipSpace(this: mut<Cursor>): void {
         while (true) {
-            const code = this.text.code(this.at);
-            if (code === null || (code !== 32 && code !== 9 && code !== 10 && code !== 13)) {
+            const unit = this.text.code(this.at);
+            if (unit === null || (unit !== 32 && unit !== 9 && unit !== 10 && unit !== 13)) {
                 return;
             }
             this.next();

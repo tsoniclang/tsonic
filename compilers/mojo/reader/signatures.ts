@@ -36,14 +36,14 @@ class Reader {
     }
 
     private stands(wanted: uint32): boolean {
-        return (this.at.code() ?? 0) === wanted;
+        return (this.text.code(this.at) ?? 0) === wanted;
     }
     ended(): boolean {
-        return this.at.code() === null;
+        return this.text.code(this.at) === null;
     }
 
     private next(this: mut<Reader>): void {
-        this.at = this.at.next() ?? this.at;
+        this.at = this.text.next(this.at) ?? this.at;
     }
 
     private skipSpace(this: mut<Reader>): void {
@@ -101,7 +101,7 @@ class Reader {
 // Mojo writes the value of a parameter as `Int(3)`.
 function plain(word: string): string {
     return word.startsWith("Int(") && word.endsWith(")")
-        ? word.slice(word.start().after("Int(") ?? word.start()).split(")")[0]
+        ? word.slice(word.after(word.start(), "Int(") ?? word.start()).split(")")[0]
         : word;
 }
 
