@@ -316,6 +316,12 @@ function convention(
     return program.instances() + key;
 }
 
+// Only a difference in substitution can turn a native operation at
+// the representative into an explicit end for another family member.
+function mixedEnd(ends: EndPlan, a: TypeId, b: TypeId): boolean {
+    return !a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0);
+}
+
 // A family can contain a native drop and an infallible release. Its
 // parameter then needs the release operation whichever member came first.
 class Variation {
@@ -332,17 +338,16 @@ class Variation {
     // Shared compares bindings and fields by position, separately from
     // the arguments. Two arguments can have the same closed type.
     place(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (!a.same(b) && (ends.operation(a) !== 0 || ends.operation(b) !== 0)) {
+        if (mixedEnd(ends, a, b)) {
             this.places.insert(group, slot, 1);
         }
     }
 
     compare(this: mut<Variation>, ends: EndPlan, group: uint32, slot: uint32, a: TypeId, b: TypeId): void {
-        if (a.same(b)) {
-            return;
+        if (!a.same(b)) {
+            this.varying.insert(group, slot, 1);
         }
-        this.varying.insert(group, slot, 1);
-        if (ends.operation(a) !== 0 || ends.operation(b) !== 0) {
+        if (mixedEnd(ends, a, b)) {
             this.explicit.insert(group, slot, 1);
         }
     }
@@ -631,6 +636,44 @@ export class Families {
             this.routinesBySlot.explicit.lookup(first.position, position) !== null ||
             orderedElement(program, this.ends, this.source, first, position)
         );
+    }
+
+    // A marker distinguishes two applications without holding a value.
+    // A method may still consume the argument or forward it to a callee.
+    usesOwnerArgument(program: Program, id: InstanceId, position: uint32): boolean {
+        const owner = program.instance(id).application.owner;
+        if (owner === null || position >= this.arity(program, owner) || this.stored(program, owner, position)) {
+            return true;
+        }
+        const body = this.ends.selection.body(id.position, new Host());
+        for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
+            const binding = rowAt(body.bindings, i);
+            const open = binding.declared;
+            if (
+                open !== null &&
+                binding.mode.owned() &&
+                this.ends.ends(binding.type) &&
+                mentions(program, open, owner, position)
+            ) {
+                return true;
+            }
+        }
+        for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+            const call = this.source.call(id, body.expressionRef(i));
+            if (call === null) {
+                continue;
+            }
+            const receiver = call.owner;
+            if (receiver !== null && mentions(program, receiver, owner, position)) {
+                return true;
+            }
+            for (let j: uint32 = 0; j < call.actuals.count; j += 1) {
+                if (mentions(program, program.types.argument(call.actuals, j), owner, position)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     nativeBinding(body: SelectedBody, ref: BindingRef): boolean {

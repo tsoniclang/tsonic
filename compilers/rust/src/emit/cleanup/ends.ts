@@ -39,8 +39,8 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 // The end of a value with a known expression, such as the old value that an exchange has given.
 export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
     const native = nativePlace(page, end);
-    const work = new Destroy(consumed(frame, value), native, page.layout.releaseExecutor(end.type) !== null);
-    endTyped(frame, page, end.type, failed, work);
+    const item = consumed(frame, value);
+    frame.statement(endStatement(page, end.type, item, native, failed));
 }
 
 function nativePlace(page: Source, end: EndValue): boolean {
@@ -61,12 +61,18 @@ function nativePlace(page: Source, end: EndValue): boolean {
     return page.layout.nativeEnd(end.type);
 }
 
-function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFailure, work: Destroy): void {
-    if (failed !== null || page.layout.releasing.throws(type)) {
-        frame.statement(new EndCall(work.value, failed, work.executor));
-    } else if (page.layout.ends(type)) {
-        frame.statement(work);
-    }
+// The caller has already excluded ends with no physical work.
+function endStatement(
+    page: Source,
+    type: TypeId,
+    value: ExpressionId,
+    native: boolean,
+    failed: EndFailure,
+): Destroy | EndCall {
+    const executor = page.layout.releaseExecutor(type) !== null;
+    return failed !== null || page.layout.releasing.throws(type)
+        ? new EndCall(value, failed, executor)
+        : new Destroy(value, native, executor);
 }
 
 // The end takes a separate field of a receiver out of its home.
@@ -116,8 +122,8 @@ function endFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: En
     const whole = ownerValue(frame, holder, true, false);
     const type = page.body.binding(root).type;
     const native = page.layout.families.nativeBinding(page.body, root);
-    const work = new Destroy(consumed(frame, whole), native, page.layout.releaseExecutor(type) !== null);
-    endTyped(frame, page, type, failed, work);
+    const item = consumed(frame, whole);
+    frame.statement(endStatement(page, type, item, native, failed));
     const intact = frame.end();
     frame.begin();
     endSeparated(frame, page, root, failed);
@@ -169,8 +175,9 @@ function writeFields(frame: mut<Frame>, page: Source, root: BindingRef, failed: 
             value = ownerValue(frame, name, true, false);
         }
         const native = page.layout.families.nativeField(type, i - 1, field.type);
-        const work = new Destroy(consumed(frame, value), native, page.layout.releaseExecutor(field.type) !== null);
-        endTyped(frame, page, field.type, page.layout.releasing.throws(field.type) ? failed : null, work);
+        const item = consumed(frame, value);
+        const failure = page.layout.releasing.throws(field.type) ? failed : null;
+        frame.statement(endStatement(page, field.type, item, native, failure));
     }
 }
 

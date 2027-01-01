@@ -729,3 +729,43 @@ export function run(): void {
     assert.match(discard, /Release::release\(value\);\s*value = [^;]+;\s*Release::release\(value\);/);
     runClient(project, "fn main() { let (): () = library::run(); }");
 });
+
+for (const [first, second] of [
+    ["Plain", "Pair"],
+    ["Pair", "Plain"],
+]) {
+    test(`a marker uses no release bound but its consuming method does, ${first} first`, () => {
+        const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class Single { field: Leaf; constructor() { this.field = new Leaf(); } }
+class Pair {
+    first: Leaf;
+    second: Leaf;
+    constructor() { this.first = new Leaf(); this.second = new Leaf(); }
+}
+class Plain { value: uint32; constructor(n: uint32) { this.value = n; } }
+class Mark<T> {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+    dispose(item: owned<T>): void {}
+}
+export function run(): uint32 {
+    const first = new Mark<${first}>(1);
+    const second = new Mark<${second}>(2);
+    const single = new Mark<Single>(3);
+    ${first === "Pair" ? "first" : "second"}.dispose(new Pair());
+    single.dispose(new Single());
+    return first.position + second.position;
+}`);
+        assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+        const main = project.files.find(file => file.path === "app/main.rs").text;
+        assert.match(main, /impl<T> Mark<T> \{[^}]*fn new\(/, main);
+        assert.match(
+            main,
+            /impl<T: (?:tsonic_runtime::)?Release> Mark<T> \{[^}]*fn dispose\([^}]*Release::release\(item\)/,
+            main,
+        );
+        runClient(project, "fn main() { assert_eq!(library::run(), 3); }");
+    });
+}

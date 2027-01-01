@@ -1028,7 +1028,7 @@ element would have native destruction as a separate local.
 
 Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. Shared compares selected fields, calls, endings and continuations with the Rust layout and routine keys.
 
-Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
+Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
 
 Distinguish explicit fallible or executor-dependent calls when their conventions differ. Keep concrete queued recursive payloads separate. Rank the more general representative first within each compatible group. Rank never joins groups.
 

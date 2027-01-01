@@ -15,7 +15,7 @@ import { type List } from "@platform/list";
 import { type End, EndValue } from "@program/targets/control/cleanup";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 
-/** [lld] End a value with a known expression, such as the old value of an exchange that has installed its replacement. */
+/** [lld] Select exactly one statement for a required end, preserving its failure destination and executor. End a value with a known expression, such as the old value of an exchange that has installed its replacement. */
 export function endHeld(frame: mut<Frame>, page: Source, end: EndValue, failed: EndFailure, value: ExpressionId): void {
     design();
 }

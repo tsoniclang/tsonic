@@ -101,7 +101,8 @@ function endOfParameter(page: Source, id: InstanceId, position: uint32): string 
             ? page.layout.families.argument(page.program, owner, owner, position)
             : page.program.at(app.actuals, position - width);
     const ordered = page.layout.nativeEnd(type) && page.layout.families.orderedElement(page.program, id, position);
-    return endBound(page.layout, type, ordered);
+    const bound = endBound(page.layout, type, ordered);
+    return bound !== null && page.layout.families.usesOwnerArgument(page.program, id, position) ? bound : null;
 }
 
 // Each application in a predicate quantifies its own fresh loans.

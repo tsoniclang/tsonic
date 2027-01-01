@@ -43,6 +43,10 @@ export class Families {
     orderedElement(program: Program, id: InstanceId, position: uint32): boolean {
         design();
     }
+    /** [lld] Check the declared storage of a receiver argument and its independent uses in owned bindings and calls. The marker itself has no end. */
+    usesOwnerArgument(program: Program, id: InstanceId, position: uint32): boolean {
+        design();
+    }
     /** [lld] A selected owned binding may end on the native stack only when every corresponding binding of its routine family permits that end. Use the same decision for an explicit end of the binding. */
     nativeBinding(body: SelectedBody, ref: BindingRef): boolean {
         design();
