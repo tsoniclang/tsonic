@@ -144,7 +144,7 @@ test("count only calls on the selected shared receivers", () => {
         [
             [
                 "compilers/shared/src/program/targets/publication/select.ts",
-                'import type { SelectedBody } from "./bodies.js"; export class Selection {body():SelectedBody {throw 1;}}',
+                'import type { SelectedBody } from "../control/bodies.js"; export class Selection {body():SelectedBody {throw 1;}}',
             ],
             [
                 "compilers/shared/src/program/targets/control/bodies.ts",
