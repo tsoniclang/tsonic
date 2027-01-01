@@ -38,6 +38,9 @@ import {
     closedInput,
     openInput,
     inferredView,
+    readFrom,
+    readsLoans,
+    changesLoans,
     carriedInput,
     whichType,
     cellInput,
@@ -239,6 +242,38 @@ function resultOrigin(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter
     return link.plain(new OriginOf(receiver, run, mutable && result.mode.read()));
 }
 
+// A loan from inside one record also has the origins that this record carries: `Pointer[Row[this.origin_r], origin_of(this)]`.
+function carriedResult(link: mut<Link>, body: SelectedBody, inputs: Run<Parameter>, type: Id<Type>): Id<Type> {
+    const signature: borrow<Signature> = body.signature;
+    const origins = link.program.types.binding(signature.result.origins);
+    if (origins.count() !== 1 || origins.at(0).carried) {
+        return type;
+    }
+    const position = origins.at(0).parameter;
+    const source = position === null ? signature.receiver : rowAt(signature.parameters, position);
+    if (source === null) {
+        return type;
+    }
+    const owner = body.binding(source).type;
+    if (!loanRecord(link, owner)) {
+        return type;
+    }
+    const key = body.id;
+    const method = is<Id<InstanceKey>>(key) && link.names.methods.name(key) !== null;
+    let read = link.plain(originRead);
+    let change = link.plain(originChange);
+    if (position !== null || !method) {
+        const first = inputs.count - rowCount(signature.parameters);
+        const name = inputName(link, inputs, position === null ? first - 1 : first + position);
+        const record = link.plain(name);
+        read = link.plain(new Associated(record, originRead.name));
+        change = link.plain(new Associated(record, originChange.name));
+    }
+    const reads = readsLoans(link, owner) ? read : null;
+    const changes = changesLoans(link, owner) ? change : null;
+    return readFrom(link, type, reads, changes);
+}
+
 export function sourceRoutine(
     link: mut<Link>,
     body: SelectedBody,
@@ -266,6 +301,9 @@ export function sourceRoutine(
         } else {
             output = resultType(link, result.type, result.mode.owned(), result.mode.mutable());
         }
+    }
+    if (from !== null && output !== null) {
+        output = carriedResult(link, body, inputs, output);
     }
     const error = body.signature.fails && is<Host>(body.domain) ? link.runtimeType(runtimeFailure) : null;
     const outcome = new Outcome(output, error);

@@ -1,4 +1,4 @@
-import { returned } from "../frame/returning.js";
+import { returned, returnedArm } from "../frame/returning.js";
 import { leaving, Leave } from "./exits.js";
 import { follow, complete } from "../cleanup/entries.js";
 import { loopJump } from "../cleanup/route.js";
@@ -149,12 +149,15 @@ export function writeReturnValue(reading: Reading, frame: mut<Frame>, id: Statem
             const whole = wholeResult(frame.link, reading.body.number, output.type, output.mode);
             const loan = output.mode.read() && !whole;
             const operand = loan ? readInput(reading, frame, result, observed) : observed;
-            // A task gives the value that its type names, and that value is always owned.
-            const given = is<Ordinary>(reading.body.form)
-                ? typedInput(frame, source, output.type, whole || output.mode.owned(), operand)
-                : typedInput(frame, source, reading.program.types.argument(output.type, 0), true, observed);
-            const held = whole ? heldRead : heldAs(frame.link, output.type, output.mode);
-            value = returned(reading, frame, result, given, held);
+            value = returnedArm(reading, frame, result, source, operand);
+            if (value === null) {
+                // A task gives the value that its type names, and that value is always owned.
+                const given = is<Ordinary>(reading.body.form)
+                    ? typedInput(frame, source, output.type, whole || output.mode.owned(), operand)
+                    : typedInput(frame, source, reading.program.types.argument(output.type, 0), true, observed);
+                const held = whole ? heldRead : heldAs(frame.link, output.type, output.mode);
+                value = returned(reading, frame, result, given, held);
+            }
         }
     }
     if (!leaving(reading, frame, new Leave(node.leave, node.install, value, constant))) {

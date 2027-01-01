@@ -159,6 +159,30 @@ function withInferred(link: mut<Link>, type: Id<Type>, infer: boolean): Id<Type>
     return link.tree.types.add(new Type(name, run));
 }
 
+// The type with the origins of the record that it was read from.
+export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null, change: Id<Type> | null): Id<Type> {
+    const row = link.tree.types.at(type);
+    const name = row.name;
+    const from = row.inputs;
+    if (is<Intrinsic>(name) && from.count === 0) {
+        const known = name.name === intrinsicRead.name ? read : name.name === intrinsicChange.name ? change : null;
+        return known ?? type;
+    }
+    let inputs = new IdList<Type>();
+    let changed = false;
+    for (let i: uint32 = 0; i < from.count; i += 1) {
+        const old = link.tree.types.item(from, i);
+        const next = readFrom(link, old, read, change);
+        changed = changed || !next.same(old);
+        inputs.append(next);
+    }
+    if (!changed) {
+        return type;
+    }
+    const run = link.tree.types.run(inputs);
+    return link.tree.types.add(new Type(name, run));
+}
+
 // List[Pointer[T, _]]: the caller supplies the origins of an input.
 export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     return wildcard(link, type) ? withInferred(link, type, true) : type;

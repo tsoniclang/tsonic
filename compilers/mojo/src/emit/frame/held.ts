@@ -14,7 +14,7 @@ import { concat, decimal } from "../../platform/format.js";
 import { runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
 import { Invoke } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
+import { type Intrinsic, intrinsicRebind, intrinsicStringSpan } from "../../tree/intrinsic.js";
 import type { Type } from "../../tree/type.js";
 
 class Held implements ImplicitlyCopyable {
@@ -94,7 +94,12 @@ export function concreteField(link: mut<Link>, type: Id<Type>, place: Expression
         return place;
     }
     // The maker instantiates the parameterized field with this exact type.
-    const form = link.typeOf1(intrinsicRebind, type);
+    return rebound(link, intrinsicRebind, type, place);
+}
+
+// The same value with other origins in its type. Mojo refuses it if anything else differs.
+export function rebound(link: mut<Link>, name: Intrinsic, type: Id<Type>, place: ExpressionId): ExpressionId {
+    const form = link.typeOf1(name, type);
     const callee = typeValue(link.tree, form);
     let argumentsList = new IdList<Expression>();
     argumentsList.append(place);

@@ -10,6 +10,7 @@ import type { ImplicitlyCopyable, mut, uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { ExpressionId } from "./expression.js";
 import type { Link } from "./link.js";
+import type { Intrinsic } from "../../tree/intrinsic.js";
 import type { Binding } from "../../tree/binding.js";
 import type { Inferred, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
@@ -60,6 +61,11 @@ export function flagField(scope: uint32, position: uint32): string {
 
 /** [lld] A frame field is declared with Self origins. The maker and every caller use one exact specialization. When the field has origins use the standard compile-time checked rebind to expose that same concrete field by reference inside a generic method. No pointer conversion or change of ownership. A field without origins is already concrete. */
 export function concreteField(link: mut<Link>, type: Id<Type>, place: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] Write the standard rebind for a place or rebind_var for an owned value. The Mojo compiler checks that both types are equal except for their origins. Use it where a constructor stores a loan of a record with origins of its own, and where an owned value enters a native entry with one closed signature. */
+export function rebound(link: mut<Link>, name: Intrinsic, type: Id<Type>, place: ExpressionId): ExpressionId {
     design();
 }
 

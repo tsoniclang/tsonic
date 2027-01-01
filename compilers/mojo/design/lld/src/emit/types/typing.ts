@@ -12,6 +12,7 @@ import type { BindingRef } from "@core/bodies/structure";
 /** [lld] Apply only the arguments varying in the selected layout. Resolve a declared variable by its original position and the current family. A fixed position uses the selected closed type even when another parameter had the same first actual. */
 /** [lld] Follow each retained type through nominal arguments, list elements and optional payloads. Match absence independently in each union. A stored read of an optional contains the read form of its payload. A parameter accepting such a read uses that same optional by read. A direct read of a type variable uses Mojo read unless the selected place has to escape. */
 import type { Invocation } from "@program/targets/control/bodies";
+import type { InstanceKey } from "@core/storage/key";
 import type { UnionSupply } from "@program/targets/control/select";
 /** [lld] Identify the owner declaration from its selected class shape. */
 /** [lld] Qualify owner parameters by Self only when physically inside the generic struct. A free method has a local type scope. */
@@ -233,5 +234,20 @@ export function inferredView(link: mut<Link>, type: TypeId, source: TypeId | nul
 
 /** [lld] Use a carried origin through all layers of a projected loan, including its optional. */
 export function lent(link: mut<Link>, type: TypeId, change: boolean, bound: Id<Type> | null): Id<Type> {
+    design();
+}
+
+/** [lld] Replace the erased origins of a result by the origins of the record it was read from: Pointer[Row[this.origin_r], origin_of(this)]. */
+export function readFrom(link: mut<Link>, type: Id<Type>, read: Id<Type> | null, change: Id<Type> | null): Id<Type> {
+    design();
+}
+
+/** [lld] Whether an input of the constructor gives the object its origins, so that a call infers them. */
+export function infersOrigins(link: Link, id: Id<InstanceKey>): boolean {
+    design();
+}
+
+/** [lld] Whether the constructor input is a record whose loans go into the object. Its type names the origins of the object. */
+export function carriedInput(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();
 }

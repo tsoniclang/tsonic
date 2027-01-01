@@ -3,6 +3,7 @@ import { homeKept, homeStatic } from "../../layout/constant.js";
 import { IdList } from "@base/identity/list";
 import { type Binding } from "../../tree/binding.js";
 import { Reference, type Receiver } from "../../tree/expression.js";
+import { absent } from "../../tree/literal.js";
 import { OriginOf } from "../../tree/type.js";
 import { runtimeWithin, runtimeWithinmut, runtimeWithintext } from "../../runtime/catalog.js";
 import { applied, runtimeCall2 } from "../adapters/apply.js";
@@ -13,8 +14,12 @@ import { Error, type uint32, type borrow, is, type mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { type ExpressionId } from "./expression.js";
 import type { Frame } from "./frame.js";
-import { type Held, heldRead, heldSpan, heldChange, holding } from "./held.js";
+import { type Held, heldAs, heldRead, heldSpan, heldChange, holding } from "./held.js";
 import type { Reading } from "./source.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { absence, onlyArm } from "../../layout/union.js";
+import { needsFrame } from "../../selection/frames.js";
+import { wholeResult } from "../types/typing.js";
 
 export function returning(frame: Frame, id: ExpressionRef): boolean {
     const active = frame.returning;
@@ -169,4 +174,33 @@ export function returned(
         return frame.link.tree.asSpan(text);
     }
     return runtimeCall2(frame.link, runtimeWithin, home, given);
+}
+
+// An optional loan gets the origin of the result from its arm. Mojo converts the arm and `None` to the optional by itself.
+export function returnedArm(
+    reading: Reading,
+    frame: mut<Frame>,
+    result: Use,
+    source: TypeId,
+    given: ExpressionId,
+): ExpressionId | null {
+    const output = reading.body.signature.result;
+    const arm = onlyArm(reading.program, output.type);
+    if (
+        arm === null ||
+        output.mode.owned() ||
+        frame.resultOrigin === null ||
+        needsFrame(reading.body) ||
+        wholeResult(frame.link, reading.body.number, output.type, output.mode)
+    ) {
+        return null;
+    }
+    if (absence(reading.program, source)) {
+        return frame.link.tree.addExpression(absent);
+    }
+    if (!source.same(arm)) {
+        return null;
+    }
+    const held = heldAs(frame.link, arm, output.mode);
+    return returned(reading, frame, result, given, held);
 }

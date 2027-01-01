@@ -68,6 +68,7 @@ export const intrinsicUInt = new Intrinsic("UInt");
 export const intrinsicStringSpan = new Intrinsic("StringSpan");
 // The wildcards for loans, and the origin of static memory.
 export const intrinsicRebind = new Intrinsic("rebind");
+export const intrinsicRebindVar = new Intrinsic("rebind_var");
 export const intrinsicStaticOrigin = new Intrinsic("ImmStaticOrigin");
 export const intrinsicRead = new Intrinsic("ImmUnsafeAnyOrigin");
 export const intrinsicChange = new Intrinsic("MutUnsafeAnyOrigin");
@@ -124,6 +125,7 @@ export function intrinsicName(name: string): boolean {
         name === "Pointer" ||
         name === "NoneType" ||
         name === "rebind" ||
+        name === "rebind_var" ||
         name === "range" ||
         name === "chr" ||
         name === "len" ||

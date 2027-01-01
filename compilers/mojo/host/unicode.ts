@@ -1,3 +1,5 @@
+import { replace } from "common:ownership";
+
 // A text that grows. Only its end gives a string.
 export class TextPieces {
     text: string;

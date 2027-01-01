@@ -14,7 +14,7 @@ import { type Frame } from "../frame/frame.js";
 import { heldAs, holding } from "../frame/held.js";
 import { method0, reference, take, type ExpressionId, invoke0, method1, typeValue } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
-import { returned, returning } from "../frame/returning.js";
+import { returned, returnedArm, returning } from "../frame/returning.js";
 import { boundContent, contentType, runtime1 } from "../types/typing.js";
 import { typedInput } from "../values/union.js";
 import { deliveredType, readInput } from "./places.js";
@@ -113,6 +113,13 @@ export function joined(reading: Reading, frame: mut<Frame>, join: Join, use: Use
     const source = deliveredType(reading, use);
     const loan = !join.access.owned() && !join.access.mutable();
     const operand = loan ? readInput(reading, frame, use, value) : value;
+    if (returning(frame, join.expression) && result.same(reading.body.signature.result.type)) {
+        const arm = returnedArm(reading, frame, use, source, operand);
+        if (arm !== null) {
+            join.give(frame, arm);
+            return;
+        }
+    }
     const given = typedInput(frame, source, result, join.access.owned(), operand);
     const selected = returning(frame, join.expression)
         ? returned(reading, frame, use, given, mode)

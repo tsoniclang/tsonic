@@ -519,12 +519,20 @@ function firstRoutines(groups: Representatives, count: uint32): Uint32Vector {
     return move(result);
 }
 
-// Ordinary methods may specialize the first input outside a generic struct.
-// Only an initializer or a partial move must be part of the struct itself.
-function separateMembers(program: Program, layout: Layout, groups: Representatives, keys: mut<Uint32Vector>): boolean {
-    const shapes = layoutCounts(groups, keys.count());
+// An initializer or a partial move is part of the struct itself, so members with a different one need their own struct.
+// One difference per pass and type keeps the order of the keys the same for every member.
+function separateMembers(
+    paths: mut<Paths>,
+    program: Program,
+    layout: Layout,
+    groups: Representatives,
+    keys: mut<Uint32Vector>,
+): boolean {
+    const count = keys.count();
+    const shapes = layoutCounts(groups, count);
     const calls = routineCounts(groups, program.instances());
-    let changed = false;
+    // By type: one more than the first routine in which it differs, or zero.
+    let differs = zeros(count);
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         if (!layout.demand.body(i)) {
             continue;
@@ -534,14 +542,23 @@ function separateMembers(program: Program, layout: Layout, groups: Representativ
             continue;
         }
         const size = shapes.at(groups.layout(owner).position);
-        const first = groups.routine(new Id<InstanceKey>(i));
-        if (size > 1 && calls.at(first.position) !== size) {
-            const body = layout.selected.body(i, new Host());
-            const receiver = body.signature.receiver;
-            if (is<ConstructorBody>(body.form) || (receiver !== null && body.binding(receiver).storage.partial)) {
-                keys.replace(owner.position, owner.position + 1);
-                changed = true;
-            }
+        const first = groups.routine(new Id<InstanceKey>(i)).position;
+        const known = differs.at(owner.position);
+        if (size < 2 || calls.at(first) === size || (known !== 0 && known <= first + 1)) {
+            continue;
+        }
+        const body = layout.selected.body(i, new Host());
+        const receiver = body.signature.receiver;
+        if (is<ConstructorBody>(body.form) || (receiver !== null && body.binding(receiver).storage.partial)) {
+            differs.replace(owner.position, first + 1);
+        }
+    }
+    let changed = false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const key = keys.at(i);
+        if (differs.at(i) !== 0 && key > count) {
+            keys.replace(i, count + paths.step(key - count, differs.at(i)));
+            changed = true;
         }
     }
     return changed;
@@ -677,7 +694,7 @@ export class Families {
         let positions = varyingRoutines(program, groups);
         let contracts = new Contracts(program, layout, source, groups, positions);
         while (
-            separateMembers(program, layout, groups, layouts) ||
+            separateMembers(paths, program, layout, groups, layouts) ||
             contracts.refine(groups, routines) ||
             separateCopies(paths, copies.types, firstTypes(groups, types), layouts) ||
             separateCopies(paths, copies.routines, firstRoutines(groups, bodies), routines)

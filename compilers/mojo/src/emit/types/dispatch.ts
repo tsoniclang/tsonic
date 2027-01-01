@@ -36,7 +36,7 @@ import {
     text,
 } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
-import { heldChange, heldRead, holding } from "../frame/held.js";
+import { heldChange, heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
 import { ending, structForm } from "../releases/ending.js";
 import { movedOut } from "../slots/moved.js";
@@ -71,7 +71,7 @@ import type { Edge } from "../../selection/links.js";
 import { Binding, temporary } from "../../tree/binding.js";
 import { receiver } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicNever, intrinsicNoneType, intrinsicRebindVar, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import {
     copyBits,
     copyNever,
@@ -86,7 +86,7 @@ import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, Return, Variable } from "../../tree/statement.js";
 import type { Statement } from "../../tree/statement.js";
-import { Parameter, conventionEnd, conventionPlace, conventionRead, Outcome } from "../../tree/type.js";
+import { Parameter, conventionEnd, conventionOwn, conventionPlace, conventionRead, Outcome } from "../../tree/type.js";
 import type { Convention, Type } from "../../tree/type.js";
 
 export const codeName = "code";
@@ -148,9 +148,7 @@ class Dispatch {
         const binding = this.link.tree.bindings.add(temporary("argument", 1));
         const form = inputForm(this.link, type, content);
         const mode = token ? conventionRead : form.convention;
-        // A native entry behind the value has one closed signature.
-        const closed = content.owned() ? closedInput(this.link, form.type) : form.type;
-        this.parameters.append(this.link.tree.parameters.add(new Parameter(mode, binding, closed)));
+        this.parameters.append(this.link.tree.parameters.add(new Parameter(mode, binding, form.type)));
         this.names.append(binding);
         this.owned.append(content.owned() && !plainType(this.link.program, type) ? 1 : 0);
     }
@@ -164,9 +162,19 @@ class Dispatch {
             if (incoming && parameter.convention.same(conventionPlace)) {
                 inputs.append(holding(this.link, name, heldRead));
             } else {
-                inputs.append(this.owned.at(position) === 0 ? name : take(this.link.tree, name));
+                const value = this.owned.at(position) === 0 ? name : take(this.link.tree, name);
+                inputs.append(incoming ? this.closed(parameter, value) : value);
             }
         }
+    }
+
+    // A native entry behind the value has one closed signature. The types differ only in their origins, which Mojo checks.
+    private closed(this: mut<Dispatch>, parameter: Parameter, value: ExpressionId): ExpressionId {
+        const type = closedInput(this.link, parameter.type);
+        if (!parameter.convention.same(conventionOwn) || type.same(parameter.type)) {
+            return value;
+        }
+        return rebound(this.link, intrinsicRebindVar, type, value);
     }
 
     // self.code or self.object
