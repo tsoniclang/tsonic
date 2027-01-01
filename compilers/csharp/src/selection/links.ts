@@ -1,3 +1,4 @@
+import { uniformAdapter } from "./uniform.js";
 import { scalarName } from "../layout/class.js";
 import { adapterInputs } from "./runtime/executor.js";
 import type { Shapes } from "../layout/size.js";
@@ -284,6 +285,7 @@ export function buildAdapters(
     bindings: Link[],
 ): Adapter[] | Refusal {
     let result: Adapter[] = [];
+    let written = new Set<uint32>();
     for (const binding of bindings) {
         const key = binding.key;
         const external = program.external(key);
@@ -341,7 +343,12 @@ export function buildAdapters(
         }
         adapterInputs(program, selected, layout.executor, adapter);
         layout.requests.adapter(adapter, binding.site);
-        result.push(move(adapter));
+        const first = layout.shapes.table.routines.operations.first(key);
+        if (first === null) {
+            result.push(move(adapter));
+        } else if (written.insert(first)) {
+            result.push(uniformAdapter(layout.shapes, external, first, adapter));
+        }
     }
     return move(result);
 }

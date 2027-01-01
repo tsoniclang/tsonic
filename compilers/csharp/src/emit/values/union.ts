@@ -305,7 +305,11 @@ function deliverArms(
     let input = value;
     if (frame.routine.expressionTypes[value].keyword === "global::Tsonic.Runtime.UnionLoan") {
         frame.variants.push(selected);
-        frame.type = slotType(source.layout.shapes, frame.scopes, writtenOf(frame.routine.expressionTypes[value], selected));
+        frame.type = slotType(
+            source.layout.shapes,
+            frame.scopes,
+            writtenOf(frame.routine.expressionTypes[value], selected),
+        );
         input = frame.add(readUnion(frame.type.keyword, value));
         frame.type = type;
     }

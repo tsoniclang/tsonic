@@ -388,10 +388,6 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     if (type.lentOptional && is<CopyValue>(use.access)) {
         return adapt(frame, item, expressionType(source.layout.shapes, frame.scopes, source.body, use.expression));
     }
-    // A value that is only read here goes to a C# argument as it is. Its owner stays the place.
-    if (type.variable && use.mode.read() && use.save === null) {
-        return item;
-    }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {
         return copied(frame, type, item);
     }

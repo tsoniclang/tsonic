@@ -127,7 +127,8 @@ function spelled(shapes: Shapes, scopes: Scopes | null, written: Written): Type 
             let type = new Type(parameter.name);
             type.variable = true;
             type.itemRelease = parameter.policy;
-            type.retained = true;
+            // No body ends or copies the values of a parameter without a policy.
+            type.retained = !parameter.policy.isEmpty();
             return type;
         }
         const actual = scopes.actual(program, shapes.table.definitions, written);

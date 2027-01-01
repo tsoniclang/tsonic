@@ -192,7 +192,9 @@ function argument(symbols: Symbols, row: Adapter, input: Transport, name: string
     }
     let parts: string[] = [];
     for (let i: uint32 = 0; i < row.products[product].len(); i += 1) {
-        parts.push(argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.struct(), i)}`));
+        parts.push(
+            argument(symbols, row, row.products[product][i], `${name}.${symbols.field(input.type.struct(), i)}`),
+        );
     }
     return "(" + parts.join(", ") + ")";
 }
@@ -499,7 +501,8 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     const prefix = row.result.type.refReturn.isEmpty() ? "return " : "return ref ";
     const statement = row.impossible || result === "void" ? expression : prefix + expression;
     const action = statement + ";";
-    lines.push(`    internal static ${result} N${row.id}(${signature.join(", ")})`);
+    const parameters = row.parameters.len() === 0 ? "" : `<${row.parameters.join(", ")}>`;
+    lines.push(`    internal static ${result} N${row.id}${parameters}(${signature.join(", ")})`);
     lines.push("    {");
     writebacks(symbols, lines, row, cleanup);
     if (cleanup.len() !== 0 || row.fails) {

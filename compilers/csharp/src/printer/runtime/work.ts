@@ -29,6 +29,9 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
         lines.push(`        else { value.End(${symbols.executor.policy(row.result.policy)}); pending.Pop(); }`);
         return;
     }
+    if (row.stepped && row.result.separate) {
+        lines.push("        if (value.data == null) { pending.Pop(); return; }");
+    }
     if (row.collecting) {
         lines.push("        ref var releaseError = ref pending.Error;");
     }
@@ -84,7 +87,19 @@ export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null)
     symbols.enter(row);
     symbols.active = home;
     symbols.host = "";
-    lines.push(`    internal void End${row.result.storageSuffix}()`);
+    const end = `    internal void End${row.result.storageSuffix}()`;
+    if (row.stepped) {
+        const own = symbols.spelling(typeName(row.result));
+        lines.push(end + ` => Work<${own}>.Run(ref this);`);
+        lines.push(
+            `    static void ${symbols.support("PendingAction")}.Step(ref ${symbols.support("Pending")} pending)`,
+        );
+        lines.push("    {");
+        body(symbols, lines, row);
+        lines.push("    }");
+        return move(lines);
+    }
+    lines.push(end);
     lines.push("    {");
     if (row.result.separate) {
         lines.push("        if (data == null) return;");

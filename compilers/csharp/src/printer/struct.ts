@@ -1,3 +1,4 @@
+import { type Routine } from "../tree/routine.js";
 import { leading, trailing } from "./comments.js";
 import type { Notes } from "../tree/item.js";
 import { tagged } from "./code.js";
@@ -38,8 +39,9 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     }
     const copied = item.type.copyMethod();
     const stored = item.type.retained && (copied || item.parameters.len() !== 0);
+    const end: borrow<Routine | null> = item.end;
     const policy = stored
-        ? ` : StoredValue<${symbols.spelling(item.definition())}>`
+        ? ` : StoredValue<${symbols.spelling(item.definition())}>${end !== null && end.stepped ? ", " + symbols.support("PendingAction") : ""}`
         : item.unionPattern
           ? " : global::System.Runtime.CompilerServices.IUnion"
           : "";
@@ -251,7 +253,9 @@ function backing(lines: mut<string[]>, item: Struct, symbols: Symbols): void {
     }
     lines.push("    }");
     lines.push("    private global::System.Runtime.CompilerServices.StrongBox<Storage> data;");
-    lines.push(`    public ${symbols.spelling(item.definition())}() { data = new(); }`);
+    lines.push(
+        `    public ${item.parameters.len() === 0 ? symbols.spelling(item.definition()) : item.stem}() { data = new(); }`,
+    );
     for (let i: uint32 = 0; i < item.fields.len(); i += 1) {
         const type = symbols.spelling(typeName(item.fields[i]));
         const after = fieldComment(lines, item, i);

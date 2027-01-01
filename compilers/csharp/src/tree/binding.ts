@@ -115,6 +115,8 @@ export class Adapter {
     packCount: uint32;
     inputs: Transport[];
     values: uint32[];
+    // The type parameters of a call that serves every application of its class.
+    parameters: string[];
     constructor(id: uint32, name: string, result: Transport, fails: boolean, executionMayFail: boolean) {
         this.id = id;
         this.name = name;
@@ -138,6 +140,7 @@ export class Adapter {
         this.delegates = [];
         this.inputs = [];
         this.values = [];
+        this.parameters = [];
     }
 }
 

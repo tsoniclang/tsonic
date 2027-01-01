@@ -1,3 +1,7 @@
+import { Id } from "@base/identity/id";
+import { payloadOf } from "../../layout/policies.js";
+import { kindList } from "@types/domains/domains";
+import { ownCycle } from "./cycle.js";
 // The end of a generic struct. One method serves all applications: a field that the parameters write ends through their
 // policies, and any other field ends as it does in a struct without parameters.
 import { rowAt, rowCount } from "@platform/list";
@@ -6,21 +10,21 @@ import type { InstanceId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import { carrierBlock, carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
-import type { TypeId } from "@types/rows/type-rows";
+import { type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, identity } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import { storedInput } from "../../layout/loan.js";
-import type { Scopes } from "../../layout/scopes.js";
+import { type Scopes, Written } from "../../layout/scopes.js";
 import { storage } from "../../layout/shape.js";
 import type { Shapes } from "../../layout/size.js";
-import { endMethod } from "../../layout/typing.js";
+import { endMethod, slotType, slotName, itemPolicy } from "../../layout/typing.js";
 import { ArmTest, fieldMember, Member, Reference } from "../../tree/expression.js";
 import type { Struct } from "../../tree/item.js";
 import { Routine, Variable } from "../../tree/routine.js";
 import { If, Line, ReleaseValue } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { itemSlot } from "../types/declared.js";
-import { EndStack, stepRelease } from "./step.js";
+import { EndStack, stepRelease, location } from "./step.js";
 
 export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: TypeId[]): Routine | null {
     if (!item.type.storage()) {
@@ -31,11 +35,10 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
     const releasing: borrow<Releasing> = layout.releasing;
     const steps = new EndStack(shapes, releasing);
     let end = new Routine(item.id, item.type);
-    end.receiver = 0;
     end.variables.push(new Variable(item.type, "ref ", 0));
     for (const type of members) {
-        if (releasing.group(type) !== null || identity(program, type)) {
-            throw new Error("A generic type that owns itself has no end of its own yet: " + item.stem);
+        if (identity(program, type)) {
+            throw new Error("A generic type with one shared object has no end of its own yet: " + item.stem);
         }
         if (shapes.selected.facts.needsExecutorRelease(type)) {
             throw new Error("The end of a generic type cannot wait yet: " + item.stem);
@@ -43,6 +46,16 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
         if (releasing.throws(type)) {
             end.collecting = true;
         }
+    }
+    for (const type of members) {
+        if (ownCycle(program, shapes.table.definitions, type)) {
+            end.stepped = true;
+        }
+    }
+    if (end.stepped) {
+        end.variables[0].name = "value";
+    } else {
+        end.receiver = 0;
     }
     hook(steps, item, members, end);
     if (item.tags.len() === 0) {
@@ -134,6 +147,28 @@ function arm(steps: EndStack, scopes: Scopes, item: Struct, index: uint32, types
     end.add(new If(at, yes, null), new Line("", 1, 1, true));
 }
 
+// A list of a type that contains itself goes to the stack of the pending ends, so that a long chain needs no long call
+// stack. The type system has no other field that closes such a cycle.
+function pushed(steps: EndStack, scopes: Scopes, slot: Type, type: TypeId): string {
+    const shapes: borrow<Shapes> = steps.shapes;
+    const program: borrow<Program> = steps.program;
+    const declared = slot.declared;
+    if (declared === null) {
+        return "";
+    }
+    const written = new Written(new Id<TypeRow>(declared), type, slot.scope);
+    const list = payloadOf(program, written) ?? written;
+    if (slot.variable || !program.types.kind(list.type).same(kindList)) {
+        return "";
+    }
+    const element = program.types.argument(list.type, 0);
+    if (shapes.table.generics.number(element) === null || !ownCycle(program, shapes.table.definitions, element)) {
+        return "";
+    }
+    const item = itemSlot(shapes, scopes, slotType(shapes, scopes, list), element);
+    return `ListStep<${slotName(item)}, ${itemPolicy(shapes, item)}>`;
+}
+
 // The applications agree on the form of a field, but not on whether its value has anything to end.
 function part(
     steps: EndStack,
@@ -168,6 +203,29 @@ function part(
     }
     if (slot.declared === null) {
         stepRelease(steps, types[0], release.place, end, null);
+        return;
+    }
+    const action = end.stepped ? pushed(steps, scopes, slot, types[0]) : "";
+    if (!action.isEmpty()) {
+        if (!slot.optional) {
+            release.action = action;
+            end.add(move(release), line);
+            return;
+        }
+        let inside = location(release.place);
+        inside.fields.push(new Member("Value", null));
+        let held = location(release.place);
+        held.fields.push(new Member("HasValue", null));
+        release = new ReleaseValue(move(inside), null, "");
+        release.action = action;
+        const yes = end.child();
+        end.enter(yes);
+        end.add(move(release), line);
+        end.leave();
+        const at = end.expressions.len();
+        end.expressions.push(move(held));
+        end.expressionTypes.push(end.result);
+        end.add(new If(at, yes, null), line);
         return;
     }
     release.collect = end.collecting && fails;

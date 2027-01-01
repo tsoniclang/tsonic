@@ -87,6 +87,9 @@ export function runtimeFiles(used: Runtime): string[] {
         files.push("collections/Fixed.cs");
         files.push("collections/List.cs");
         files.push("collections/Slice.cs");
+        if (used.pending) {
+            files.push("collections/ListStep.cs");
+        }
     }
     return move(files);
 }

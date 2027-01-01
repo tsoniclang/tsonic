@@ -1,4 +1,4 @@
-import { chosenCall } from "../types/signature.js";
+import { chosenCall, operationSlot } from "../types/signature.js";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { resultRole } from "@program/targets/selection/suggestions";
@@ -100,7 +100,18 @@ export function invoke(
         is<CallSignature>(signature) && !source.program.types.kind(signature.result).same(kindNever)
             ? is<Id<InstanceKey>>(target)
                 ? formalSlot(source.layout.shapes, frame.scopes, source.body, id, target, null, signature.result)
-                : armType(source.layout.shapes, signature.result)
+                : is<Id<ExternalKey>>(target)
+                  ? operationSlot(
+                        source.layout.shapes,
+                        frame.scopes,
+                        source.body,
+                        id,
+                        call,
+                        target,
+                        null,
+                        signature.result,
+                    )
+                  : armType(source.layout.shapes, signature.result)
             : null;
     const narrow =
         is<CallSignature>(signature) &&
@@ -114,7 +125,10 @@ export function invoke(
     if (narrow !== null) {
         frame.resultHome = null;
     }
-    if (formal !== null && (narrow !== null || (optionalForm(formal) && is<Id<InstanceKey>>(target)))) {
+    if (
+        formal !== null &&
+        (narrow !== null || (optionalForm(formal) && is<Id<InstanceKey> | Id<ExternalKey>>(target)))
+    ) {
         frame.type = formal;
     }
     const ready = writeInvocation(frame, source, call, values, id);
@@ -164,7 +178,7 @@ function writeInvocation(
         code.method = kernel.number;
     } else if (is<Id<ExternalKey>>(target)) {
         code.native = true;
-        code.method = target.position;
+        code.method = source.layout.shapes.table.routines.operations.first(target) ?? target.position;
         const worker = invocation.scopedWorker;
         if (worker !== null) {
             code.scopedWorker = source.layout.shapes.selected.facts.bodies.instance(worker);

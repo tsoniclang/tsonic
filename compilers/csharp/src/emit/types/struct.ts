@@ -1,3 +1,4 @@
+import { type Routine } from "../../tree/routine.js";
 import { formEnd } from "../cleanup/form.js";
 import { openField } from "../../layout/application.js";
 import { siteOf } from "@program/targets/refusal";
@@ -31,6 +32,8 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
         }
         if (tagged(program, id)) {
             const union = variant(program, layout, id, number === null ? [] : members[number]);
+            const end: borrow<Routine | null> = union.end;
+            used.pending = used.pending || (end !== null && end.stepped);
             used.declaration(union);
             declarations.push(move(union));
             continue;
@@ -89,7 +92,9 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             declaration.fields.push(value);
         }
         if (number !== null) {
-            declaration.end = formEnd(layout, scopes, declaration, members[number]);
+            const end = formEnd(layout, scopes, declaration, members[number]);
+            used.pending = used.pending || (end !== null && end.stepped);
+            declaration.end = move(end);
         }
         used.declaration(declaration);
         declarations.push(move(declaration));

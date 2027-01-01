@@ -2,7 +2,7 @@ import { optionalPayload } from "@program/types/type-contents";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
-import { kindCallable, kindInterface } from "@types/domains/domains";
+import { kindCallable, kindInterface, kindList } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
@@ -18,7 +18,7 @@ import { ArmTest, Member, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { ReleaseValue, Line, If } from "../../tree/statement.js";
 
-function location(source: Reference): Reference {
+export function location(source: Reference): Reference {
     let result = new Reference(source.slot);
     for (const member of source.fields) {
         result.fields.push(member);
@@ -109,6 +109,15 @@ function compound(steps: EndStack, type: TypeId): boolean {
     return false;
 }
 
+// A list of generic structs ends each of them through its own method.
+function ownGroup(steps: EndStack, type: TypeId): uint32 | null {
+    const program: borrow<Program> = steps.program;
+    const list = program.types.kind(type).same(kindList);
+    return list && steps.shapes.table.generics.number(program.types.argument(type, 0)) !== null
+        ? null
+        : steps.releasing.group(type);
+}
+
 export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
     const kind = shapes.program.types.kind(type);
     return (kind.same(kindCallable) || kind.same(kindInterface)) && !nativeBlock(shapes, type);
@@ -155,7 +164,7 @@ export function stepRelease(
         expand(steps, type, place, routine, false);
         return;
     }
-    const target = releasing.group(type);
+    const target = ownGroup(steps, type);
     if (target !== null && carrier !== null && carrierUnsafeCell.same(carrier.kind)) {
         // The cell has no action of its own. Push takes and clears its only field.
         let child = location(place);

@@ -38,6 +38,11 @@ export function adapt(frame: mut<Frame>, value: uint32, wanted: Type): uint32 {
     let source = value;
     if (wanted.lentOptional || actual.lentOptional) {
         const row: borrow<Expression> = frame.routine.expressions[value];
+        if (wanted.lentOptional && is<DefaultValue>(row)) {
+            const none = absent(frame, wanted);
+            frame.type = outer;
+            return none;
+        }
         if (is<Aggregate | DefaultValue | Literal>(row)) {
             source = frame.keep(value);
         }

@@ -10,7 +10,16 @@ function around(frame: mut<Frame>, code: string, value: uint32): uint32 {
 }
 
 export function copied(frame: mut<Frame>, type: Type, value: uint32): uint32 {
-    return around(frame, type.copyOf("@"), value);
+    const copy = around(frame, type.copyOf("@"), value);
+    if (type.variable) {
+        frame.copies.set(copy, value);
+    }
+    return copy;
+}
+
+// A comparison ends with the reading of both values, so neither needs a copy of its own.
+export function comparedValue(frame: Frame, value: uint32): uint32 {
+    return frame.copies.get(value) ?? value;
 }
 
 // The place keeps the empty value.

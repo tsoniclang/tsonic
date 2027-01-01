@@ -155,6 +155,9 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     if (!value.retireWith.isEmpty()) {
         return collect(symbols, `${place}.Retire(${symbols.spelling(value.retireWith)});`, value.collect);
     }
+    if (!value.action.isEmpty()) {
+        return `Work<${symbols.spelling(value.action)}>.Push(ref pending, ref ${place});`;
+    }
     const slot = value.slot;
     if (slot !== null) {
         return collect(symbols, symbols.spelling(slot.endOf(place)) + ";", value.collect);

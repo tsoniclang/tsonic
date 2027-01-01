@@ -721,6 +721,33 @@ If the witnesses have different native signatures, or one is no struct of the pr
 
 A C# signature has no failure mode. A selected failure keeps its local cleanup and handler. Where the written body has a continuation for an end that is total in one application, the same handler stands there and never runs.
 
+### The end of a generic struct
+
+A generic struct with anything to end in one of its applications has one method `End()`. It calls the cleanup of the author, then ends the fields in reverse order and clears the place:
+
+    internal void End()
+    {
+        this.Close();
+        Transfer.End<V, VItems>(ref this._value);
+        this._rows.End();
+        this = default;
+    }
+
+A field that a parameter writes ends through its policy, and a field with a struct of its own through the `End()` of that struct. An application without a duty has a policy whose end does nothing, so the same method costs nothing there. Each field ends also when an earlier one fails, and the first failure leaves at the end.
+
+A declaration that contains itself, such as `class Tree<T> { value: T; kids: Tree<T>[]; }`, implements `PendingAction` itself. `End()` is `Work<Tree<T, TItems>>.Run(ref this)`, and its list goes to the stack of the pending ends as a `ListStep<Tree<T, TItems>, …>`. So the depth of a tree does not become the depth of the call stack. A cycle that only closes through an argument, such as a `Scope` in the `Map<string, Scope>` of a `Scope`, ends in nested calls. Its depth is the depth of the value.
+
+### One call for a native class with parameters
+
+A native class that keeps the values of its parameters, such as `Allocation<H, T>`, has one bridge for each operation. The bridge has the parameters of the class:
+
+    internal static ref T N5<H, T>(Allocation<H, T> a0)
+    {
+        return ref a0.value();
+    }
+
+So a body with parameters can call it, for example `N5<Counts<LocalCount>, T>(this._address)` in `Ticket<T>`. The values cross as they lie in their slots, without a conversion. A bridge that converts a closed type, such as a text or a range, keeps one form for each application.
+
 ### What a policy adds for its type
 
 A shared body cannot write `==` between two values of a parameter, and it cannot name a function that has one body for each type. Both become static members of the policy of that parameter:

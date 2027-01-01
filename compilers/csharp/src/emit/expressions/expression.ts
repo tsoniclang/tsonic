@@ -1,4 +1,5 @@
-import { formalSlot } from "../types/signature.js";
+import { comparedValue } from "../values/transfer.js";
+import { formalSlot, operationSlot } from "../types/signature.js";
 import { type Shapes } from "../../layout/size.js";
 import { optionalForm } from "../values/optional.js";
 import { branchRole, errorRole } from "@program/targets/selection/suggestions";
@@ -114,7 +115,7 @@ import type { Representatives } from "@program/targets/definitions";
 import type { Selection } from "@program/targets/publication/select";
 import { listHome, bindingSlot } from "../frame/bindings.js";
 import { Id } from "@base/identity/id";
-import type { InstanceKey } from "@core/storage/key";
+import { type InstanceKey, type ExternalKey } from "@core/storage/key";
 import { environmentMethod, captureHome } from "../types/environment.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef, writable: boolean): uint32 {
@@ -317,6 +318,10 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         !node.value.mode.owned() &&
         !expressionType(source.layout.shapes, frame.scopes, source.body, node.value.expression).view;
     const value = loan ? writeStoredLoan(frame, source, node.value) : writeUse(frame, source, node.value);
+    // `T` as `T | null`: a value that is only read stays in its place.
+    if (frame.type.optional && node.value.mode.read() && source.body.place(node.value) !== null) {
+        frame.type = optionalLoan(frame.type);
+    }
     let result: uint32;
     if (node.numeric !== null) {
         const converted = conversion(frame, source, node, value);
@@ -346,7 +351,7 @@ export function writeNegate(frame: mut<Frame>, source: Source, id: ExpressionRef
 export function writeCompare(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Compare<Use>): uint32 {
     const left = writeUse(frame, source, node.left);
     const right = writeUse(frame, source, node.right);
-    return comparison(frame, source, node, left, right);
+    return comparison(frame, source, node, comparedValue(frame, left), comparedValue(frame, right));
 }
 
 export function writePrefix(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Prefix<Use>): uint32 {
@@ -836,7 +841,10 @@ export function writeArgument(
         return writeStoredLoan(frame, source, use);
     }
     if (use.mode.owned() || (use.mode.read() && nullablePayload(source.program, type) !== null)) {
-        const value = writeInto(frame, source, use, type, armType(source.layout.shapes, type));
+        const wanted = is<Id<ExternalKey>>(target)
+            ? operationSlot(source.layout.shapes, frame.scopes, source.body, id, node, target, index, type)
+            : armType(source.layout.shapes, type);
+        const value = writeInto(frame, source, use, type, wanted);
         return use.mode.owned() ? (directInput(frame, source, use, value) ?? value) : value;
     }
     const value = writeUse(frame, source, use);

@@ -267,7 +267,14 @@ export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<U
                     const size = frame.add(new Reference(frame.homes.local(count)));
                     const original = source.body.expression(node.source.expression).type;
                     const element = source.program.types.argument(original, 0);
-                    const staged = deliverValue(frame, source, element, source.body.binding(target).type, value, frame.routine.variables[home].type);
+                    const staged = deliverValue(
+                        frame,
+                        source,
+                        element,
+                        source.body.binding(target).type,
+                        value,
+                        frame.routine.variables[home].type,
+                    );
                     const safe = frame.add(new Syntax([cast, " < ", " ? ", " : default"], [index, size, staged]));
                     frame.emit(new NativeDeclare(home, safe, false));
                 } else {

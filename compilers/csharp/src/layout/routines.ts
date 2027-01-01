@@ -1,3 +1,4 @@
+import { Operations } from "./operation.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Variable, type TypeId } from "@types/rows/type-rows";
 import { kindBoolean, kindChar, kindString } from "@types/domains/domains";
@@ -37,12 +38,14 @@ import { spellable, typed } from "./generic.js";
 import { Written } from "./scopes.js";
 
 export class Routines {
+    readonly operations: Operations;
     readonly groups: Representatives;
     private readonly dependence: Dependence;
     // By instance: one if its body has closed types.
     private readonly closed: Uint32Vector;
 
     constructor(program: Program, selected: Selection, definitions: Definitions) {
+        const operations = new Operations(program);
         const count = program.instances();
         let closed = zeros(count);
         let ranks = zeros(count);
@@ -50,7 +53,7 @@ export class Routines {
             const id = new Id<InstanceKey>(i);
             if (selected.facts.index.body(i)) {
                 ranks.replace(i, rank(program, selected, id));
-                if (!shared(program, selected, definitions, id)) {
+                if (!shared(program, selected, definitions, id, operations)) {
                     closed.replace(i, 1);
                 }
             }
@@ -88,6 +91,7 @@ export class Routines {
                 moved = separate(program, selected, groups, closed);
             }
         }
+        this.operations = move(operations);
         this.groups = move(groups);
         this.dependence = move(dependence);
         this.closed = move(closed);
@@ -188,7 +192,13 @@ function rank(program: Program, selected: Selection, id: Id<InstanceKey>): uint3
     return selected.body(id.position, new Host()).signature.fails ? missing * 2 : missing * 2 + 1;
 }
 
-function shared(program: Program, selected: Selection, source: Definitions, id: Id<InstanceKey>): boolean {
+function shared(
+    program: Program,
+    selected: Selection,
+    source: Definitions,
+    id: Id<InstanceKey>,
+    operations: Operations,
+): boolean {
     const subject = routineSubject(program, selected, id);
     if (subject.count === 0) {
         return true;
@@ -218,7 +228,7 @@ function shared(program: Program, selected: Selection, source: Definitions, id: 
             !spellable(program, source, new Written(source.expression(id, ref), row.type, 0)) ||
             source.requirement(id, ref) !== null ||
             computes(program, source, body, id, row.kind) ||
-            !callable(program, source, body, id, row.kind)
+            !callable(program, source, body, id, row.kind, operations)
         ) {
             return false;
         }
@@ -286,6 +296,7 @@ function callable(
     body: SelectedBody,
     id: Id<InstanceKey>,
     kind: ExpressionKind<Use, Invocation, Suspension>,
+    operations: Operations,
 ): boolean {
     if (is<FunctionValue<Use>>(kind)) {
         return false;
@@ -295,6 +306,9 @@ function callable(
     }
     const target: borrow<Target> = kind.target.target;
     if (!is<Id<ExternalKey> | Id<ClosureKey> | Callable | DispatchSlot>(target)) {
+        return true;
+    }
+    if (is<Id<ExternalKey>>(target) && operations.first(target) !== null) {
         return true;
     }
     const callee: borrow<Use | null> = kind.callee;

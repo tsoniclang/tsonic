@@ -29,6 +29,7 @@ import {
     taskType,
     workType,
     plainBinding,
+    itemType,
 } from "./typing.js";
 
 // An inline type is installed only after the layouts of all its fields.
@@ -102,6 +103,9 @@ export class Layout {
             if (!blockKind(kind)) {
                 return false;
             }
+            if (this.shapes.table.generics.number(program.types.argument(type, 0)) !== null) {
+                return true;
+            }
             this.containers.insert(type.position);
         }
         return true;
@@ -125,6 +129,9 @@ export class Layout {
                 if (named && this.physical(program, arg) === null) {
                     return false;
                 }
+                if (this.shapes.table.generics.policies.has(argument.declaration, argument.position)) {
+                    this.policy(itemType(this.shapes, null, argument.actual));
+                }
             }
         }
         return true;
@@ -140,6 +147,7 @@ export class Layout {
         const recursive = this.releasing.group(type) !== null;
         const inside = payloadOf(program, new Written(null, type, 0));
         if (inside !== null) {
+            this.policy(itemType(this.shapes, null, inside));
             return this.physical(program, inside.type) === null ? null : armType(this.shapes, type);
         }
         const scalar = plainBinding(this.shapes, type);
@@ -257,12 +265,16 @@ export class Layout {
         if (!this.active.contains(type.position) && this.physical(program, type) === null) {
             return false;
         }
-        const policy = container.policy;
-        if (policy === null) {
-            return true;
-        }
-        this.policies.insert(policy);
+        this.policy(container);
         return true;
+    }
+
+    // The name of a container contains the policy of its elements.
+    private policy(this: mut<Layout>, item: Type): void {
+        const policy = item.policy;
+        if (policy !== null) {
+            this.policies.insert(policy);
+        }
     }
 
     private fields(this: mut<Layout>, program: Program, type: TypeId): boolean {

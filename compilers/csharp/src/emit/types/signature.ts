@@ -1,11 +1,13 @@
+import { type Use } from "@program/targets/control/events";
+import { type Call } from "@core/bodies/expressions";
 import { type ImplicitlyCopyable } from "@platform/core";
 import { Applied } from "../../tree/applied.js";
 // The parameters of a function and what a call gives for them: first those of the class, then those of the function.
 import { Id } from "@base/identity/id";
 import type { BindingRef, ExpressionRef } from "@core/bodies/structure";
-import type { InstanceKey } from "@core/storage/key";
+import { type InstanceKey, type ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import { type SelectedBody, type Invocation } from "@program/targets/control/bodies";
 import { type Subject, routineSubject } from "@program/targets/parameters/subject";
 import { constraints, type GenericForm, typed } from "../../layout/generic.js";
 import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
@@ -75,6 +77,50 @@ export function callArguments(
     const key = caller === null ? null : shapes.table.definitions.call(caller, id);
     let applied = application(shapes, scopes, target, key);
     code.applied = move(applied);
+}
+
+// The class of a native operation that serves every application, as the calling body writes it.
+function operationOwner(
+    shapes: Shapes,
+    body: SelectedBody,
+    id: ExpressionRef,
+    call: Call<Use, Invocation>,
+    target: Id<ExternalKey>,
+): Written | null {
+    const owner = shapes.program.external(target).application.owner;
+    if (owner === null || shapes.table.routines.operations.first(target) === null) {
+        return null;
+    }
+    const caller = openBody(shapes, body);
+    const receiver: borrow<Use | null> = call.receiver;
+    const place = receiver === null ? id : receiver.expression;
+    return new Written(caller === null ? null : shapes.table.definitions.expression(caller, place), owner, 0);
+}
+
+// The type of an input or of the result of a native operation, as its class declares it. The receiver has no position.
+export function operationSlot(
+    shapes: Shapes,
+    scopes: mut<Scopes>,
+    body: SelectedBody,
+    id: ExpressionRef,
+    call: Call<Use, Invocation>,
+    target: Id<ExternalKey>,
+    input: uint32 | null,
+    closed: TypeId,
+): Type {
+    const program: borrow<Program> = shapes.program;
+    const owner = operationOwner(shapes, body, id, call, target);
+    const row = program.external(target);
+    const pattern = row.pattern;
+    if (owner === null || pattern === null) {
+        return slotType(shapes, scopes, new Written(null, closed, 0));
+    }
+    if (input === null && row.constructs()) {
+        return slotType(shapes, scopes, owner);
+    }
+    const declared = input === null ? program.types.resultType(pattern) : program.types.parameterType(pattern, input);
+    const scope = scopes.enter(owner);
+    return slotType(shapes, scopes, new Written(declared, closed, scope));
 }
 
 // A function with one body for each type, called for a parameter: KItems.Hash, and the K.

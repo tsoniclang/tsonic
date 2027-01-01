@@ -155,6 +155,8 @@ export class Routine {
     endPolicies: uint32[];
     element: uint32 | null;
     elementBinding: boolean;
+    // The end of a generic type that contains itself runs on the stack of the pending ends.
+    stepped: boolean;
     unopened: uint32 | null;
     gated: boolean;
     // C# takes a body for an iterator only when it contains a yield.
@@ -261,6 +263,7 @@ export class Routine {
         this.endPolicies = [];
         this.element = null;
         this.elementBinding = false;
+        this.stepped = false;
         this.unopened = null;
         this.gated = false;
         this.yields = false;
@@ -357,18 +360,14 @@ export function nativeSignature(row: Routine): string {
         return "";
     }
     const self = row.variables[receiver];
-    if (
-        self.type.stackOnly ||
-        self.type.separate ||
-        (self.mode !== "in " && self.mode !== "ref ")
-    ) {
+    if (self.type.stackOnly || self.type.separate || (self.mode !== "in " && self.mode !== "ref ")) {
         return "";
     }
     let parts: string[] = [row.authored, self.mode, self.scoped ? "scoped" : "", row.result.keyword];
     for (const slot of row.inputs) {
         if (slot !== receiver) {
             const input = row.variables[slot];
-            if (input.type.address || input.type.indirect ) {
+            if (input.type.address || input.type.indirect) {
                 return "";
             }
             parts.push((input.scoped ? "scoped " : "") + input.mode + input.type.keyword);

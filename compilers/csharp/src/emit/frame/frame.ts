@@ -93,6 +93,8 @@ export class Frame {
     claimed: uint32 | null;
     samples: Map<string, uint32>;
     performed: uint32 | null;
+    // The place behind each copy that a policy makes.
+    copies: Map<uint32, uint32>;
     nextLabel: uint32;
     displacedExit: uint32 | null;
     switches: uint32[];
@@ -179,6 +181,7 @@ export class Frame {
         this.claimed = null;
         this.samples = new Map<string, uint32>();
         this.performed = null;
+        this.copies = new Map<uint32, uint32>();
         this.nextLabel = 0;
         this.displacedExit = null;
         this.switches = [];
@@ -411,7 +414,9 @@ export function loaded(frame: mut<Frame>, value: uint32): uint32 {
     frame.type = type;
     frame.type.address = false;
     frame.type.cell = false;
-    const result = frame.add(placeStep(["", type.lentOptional ? ".OrAbsent()" : type.cell ? ".value" : ".Value"], [value]));
+    const result = frame.add(
+        placeStep(["", type.lentOptional ? ".OrAbsent()" : type.cell ? ".value" : ".Value"], [value]),
+    );
     frame.type = outer;
     return result;
 }
