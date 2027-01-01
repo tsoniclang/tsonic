@@ -44,6 +44,7 @@ import {
     Indirect,
     JobValue,
     Instruction,
+    CurrentOwner,
     Invoke,
     Launch,
     Load,
@@ -630,6 +631,8 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
             const argumentsToOwner = row.ownerActuals;
             if (argumentsToOwner === null) {
                 routinePath(out, row.item);
+            } else if (is<CurrentOwner>(argumentsToOwner)) {
+                out.text(concat("Self::", row.item.name));
             } else {
                 out.path(concat("crate::", row.item.scope()));
                 pathArguments(out, tree, argumentsToOwner);

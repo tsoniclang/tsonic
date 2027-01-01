@@ -14,6 +14,7 @@ import {
  * Invoke records receiver syntax once. Presence tests a place for a present or absent optional value.
  * Invoke has the same result convention as Dispatch. Null means a plain value. True uses its selected failure route. False unwraps a call proved total.
  * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
+ * A qualified call in the current receiver implementation uses CurrentOwner. A different applied owner retains its type arguments.
  * Excludes: Source semantics and printing.
  */
 
@@ -81,11 +82,12 @@ export class Negated implements ImplicitlyCopyable {
         design();
     }
 }
+export class CurrentOwner implements ImplicitlyCopyable {}
 export class Invoke implements ImplicitlyCopyable {
     receiverSyntax: boolean;
     unit: boolean;
     actuals: Run<Type> | null;
-    ownerActuals: Run<Type> | null;
+    ownerActuals: Run<Type> | CurrentOwner | null;
     readonly item: RoutineName;
     readonly fails: boolean | null;
     readonly inputs: Run<Expression>;

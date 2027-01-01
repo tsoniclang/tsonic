@@ -1,6 +1,6 @@
 import type { Families } from "../../layout/definitions.js";
 import { readParameters, structParameters, fieldStorage } from "./generic.js";
-import { applyEnd, releaseArguments } from "./release.js";
+import { applyEnd } from "./release.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
@@ -26,7 +26,7 @@ import {
     TypeEnd,
     StructForm,
 } from "../../tree/item.js";
-import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
+import { Address, CurrentOwner, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -459,18 +459,7 @@ function releaseMethod(
         let invoke = new Invoke(layout.routines.at(hook), run, adapt ? false : null);
         if (!native && layout.consumes(type, invoke.item.name)) {
             invoke.receiverSyntax = false;
-            if (layout.families.applied(type)) {
-                const forms = new Forms(program, layout);
-                if (layout.families.releaseOwner(type).same(type)) {
-                    invoke.ownerActuals = releaseArguments(tree, forms, type);
-                } else {
-                    const application = valueType(tree, forms, type);
-                    if (application === null || application.actuals === null) {
-                        return internal("queue step hook application", site);
-                    }
-                    invoke.ownerActuals = application.actuals;
-                }
-            }
+            invoke.ownerActuals = new CurrentOwner();
         }
         const call = tree.expressions.add(move(invoke));
         body.append(

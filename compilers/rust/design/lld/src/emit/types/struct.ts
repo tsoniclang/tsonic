@@ -32,7 +32,7 @@
  * Emit one typed end per foreign subject and selected operation. The first declares the shared marker.
  * Use the same cleanup body as the adapters on local types. Explicit ends carry the hook obligations.
  * The enum is shared by a union and its nullable partner. Demand and the explicit action may be on either application.
- * A qualified hook on a specialized receiver retains the exact arguments of its explicit end. Multiple inherent implementations can declare the same name.
+ * A qualified hook within its own implementation uses CurrentOwner. Multiple inherent implementations can declare the same name.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

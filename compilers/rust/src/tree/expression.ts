@@ -121,11 +121,12 @@ export class Negated implements ImplicitlyCopyable {
         this.value = value;
     }
 }
+export class CurrentOwner implements ImplicitlyCopyable {}
 export class Invoke implements ImplicitlyCopyable {
     receiverSyntax: boolean;
     unit: boolean;
     actuals: Run<Type> | null;
-    ownerActuals: Run<Type> | null;
+    ownerActuals: Run<Type> | CurrentOwner | null;
     readonly item: RoutineName;
     readonly fails: boolean | null;
     readonly inputs: Run<Expression>;

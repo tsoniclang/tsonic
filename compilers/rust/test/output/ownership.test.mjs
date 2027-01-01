@@ -317,5 +317,26 @@ export function failing(task: owned<Task<int32>>): void {
     const text = project.files.map(file => file.text).join("\n");
     assert.equal(text.match(/struct Mutex<T>/g)?.length, 1);
     assert.equal(text.match(/struct Rc<T>/g)?.length, 1);
+    assert.match(text, /Self::release\(&mut self\)/);
     checkClient(project, "assert_eq!(library::read(Some(std::time::Instant::now()))?, 1);");
+});
+
+test("a joined reference counted hook forwards the witness of its mutex", () => {
+    const { project } = compile(`
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import type { Instant } from "std::time";
+export function ordinary(): int32 {
+    const first = new Rc<Mutex<int32>>(new Mutex<int32>(2));
+    const second = new Rc<Mutex<Instant | null>>(new Mutex<Instant | null>(null));
+    return 3;
+}
+export function retire(one: owned<Task<int32>>, two: owned<Task<string>>): void {
+    const first = new Rc<Mutex<Task<int32>>>(new Mutex<Task<int32>>(move(one)));
+    const second = new Rc<Mutex<Task<string>>>(new Mutex<Task<string>>(move(two)));
+}`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.equal(text.match(/struct Rc<T>/g)?.length, 1);
+    assert.equal(text.match(/struct Mutex<T>/g)?.length, 1);
+    checkClient(project, "assert_eq!(library::ordinary()?, 3);");
 });

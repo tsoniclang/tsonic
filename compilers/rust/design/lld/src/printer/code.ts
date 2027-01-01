@@ -22,6 +22,7 @@
  * Use method syntax for concrete clone receivers selected by the emitter. Allow integer literals to take their type from fixed runtime parameters.
  * Excludes: Choosing ownership, control flow or evaluation order.
  * Use the direct call result convention to print propagation, a verified total unwrap or a plain value.
+ * Write Self for a qualified call on the current implementation. A different qualified owner uses its selected path and actuals.
  */
 
 import { design } from "../../design.js";
