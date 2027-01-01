@@ -796,7 +796,7 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const input: borrow<Use | null> = node.value;
     const form = page.body.form;
     const whole = page.wholeResult();
-    if (whole && input !== null) {
+    if (input !== null && (whole || page.optionalResult())) {
         frame.wholeInputs.insert(input.expression.position, 0, 1);
     }
     const value =

@@ -121,17 +121,7 @@ export function readMember(
 ): ExpressionId {
     const home = page.body.binding(root);
     const whole = frame.wholeBinding(page, root);
-    let place = whole ? frame.tree.loanPlace(value) : value;
-    if (from && read && is<Id<InstanceKey>>(target) && page.layout.optionalReference(target)) {
-        const payload = optionalPayload(page.program, given);
-        if (payload !== null) {
-            if (page.program.types.kind(payload).same(kindString)) {
-                place = frame.expression(new Adapt(value, new ViewTextOption()));
-            } else if (!page.layout.pointer(payload, readPassing)) {
-                place = frame.expression(new Adapt(value, new CopyOption()));
-            }
-        }
-    }
+    const place = whole ? frame.tree.loanPlace(value) : value;
     if (
         page.program.types.kind(type).same(kindUnion) &&
         !page.program.types.kind(home.type).same(kindUnion) &&
@@ -357,8 +347,7 @@ export function deliverResult(
     value: ExpressionId,
     target: TypeId,
 ): ExpressionId {
-    const id = page.body.id;
-    if (is<Id<InstanceKey>>(id) && page.layout.optionalReference(id)) {
+    if (page.optionalResult()) {
         const payload = optionalPayload(page.program, target);
         if (payload !== null && page.body.expression(input.expression).type.same(payload)) {
             const reference = wholeArgument(frame, page, input, value, payload);

@@ -70,6 +70,11 @@ export class Source {
         return is<Id<InstanceKey>>(routine) && result.mode.read() && this.layout.wholeResult(routine, result.type);
     }
 
+    optionalResult(): boolean {
+        const routine = this.body.id;
+        return is<Id<InstanceKey>>(routine) && this.layout.optionalReference(routine);
+    }
+
     wholeBinding(id: BindingRef): boolean {
         const routine = this.body.id;
         if (!is<Id<InstanceKey>>(routine)) {

@@ -28,6 +28,9 @@ import type { PairIndex } from "@base/identity/pair-index";
  * A type argument contributes a release bound only if an owned end or a forwarded requirement demands it.
  * Bind untouched native storage on a shared receiver after the source parameters, avoiding method parameter collisions.
  * Type an unchanged native owner with the bridge binders and each transported argument with its declared position. Recover the formals from the original callable signature. Keep the exact reference around the substituted type.
+ * Use the same parameter requirement for an end hook and the call to its retained routine.
+ * An infallible application of a fallible retained hook must still satisfy that routine's bounds.
+ * A varying slot unused by a hook contributes no bound merely by being present.
  */
 import { design } from "../../../design.js";
 import type { InstanceId } from "@core/storage/key";

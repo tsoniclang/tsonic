@@ -4,6 +4,7 @@ import { Bounds, receiverSlot, slotOf, staticCall } from "./bounds.js";
 import type { EndPlan } from "./ends.js";
 import { type FieldNames, fieldName } from "./class.js";
 import { concat, decimal } from "../platform/format.js";
+import { bodyExecutor } from "./driver.js";
 import { tagged, arity, argument } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
@@ -433,7 +434,8 @@ function convention(
         const prior = keys.insert(key, slice ? 2 : address ? 1 : 0, next);
         key = prior === null ? next : prior;
     }
-    return program.instances() + key + 1;
+    const executor = bodyExecutor(selection, body.number);
+    return program.instances() + key * 2 + (executor ? 2 : 1);
 }
 
 // Only a difference in substitution can turn a native operation at
@@ -892,8 +894,13 @@ export class Families {
         if (this.ends.nativeEnd(owner)) {
             return false;
         }
-        if (program.types.kind(owner).same(kindRecord) && this.ends.stepGroup(owner) !== null) {
-            return true;
+        if (program.types.kind(owner).same(kindRecord)) {
+            if (this.ends.stepGroup(owner) !== null) {
+                return true;
+            }
+            if (this.ends.operation(this.argument(program, owner, owner, position)) !== 0) {
+                return false;
+            }
         }
         const cleanup = program.cleanup(owner);
         const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;

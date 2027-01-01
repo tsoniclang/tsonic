@@ -20,6 +20,9 @@
  * Check thread promises for each application independently of the shared declaration.
  * Select each end through the layout's release representative, independently of the unique data declaration.
  * Emit each selected queue step once, including when another receiver supplies its ordinary release.
+ * Emit only demanded local end implementations. A native leaf is consumed by value.
+ * A fallible view of an infallible end consumes through that end and returns success.
+ * Share over a native layout and retain the exact arguments of mixed layouts.
  */
 
 import type { OutputModules } from "../../selection/modules.js";

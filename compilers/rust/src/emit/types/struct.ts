@@ -1,3 +1,4 @@
+import type { Families } from "../../layout/definitions.js";
 import { structParameters, fieldStorage, releaseArguments, releaseParameters } from "./generic.js";
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
@@ -24,7 +25,7 @@ import {
     StructForm,
 } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
-import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
+import { Attempt, Destroy, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
@@ -156,6 +157,9 @@ function declarations(
         if (!threadPromises(tree, typesOf, type, row.form.lifetimes)) {
             return internal("condition of a promise", site);
         }
+        if (!supplyEnds(tree, modules, typesOf, type, row)) {
+            return internal("end argument application", site);
+        }
         if (!forms.ends(type)) {
             continue;
         }
@@ -188,6 +192,48 @@ function declarations(
         }
     }
     return null;
+}
+
+function supplyEnds(tree: mut<Tree>, modules: mut<OutputModules>, forms: Forms, type: TypeId, row: Struct): boolean {
+    const families: borrow<Families> = forms.layout.families;
+    const owner = families.groups.layout(type);
+    const plain = families.bounds.plainLayout(owner);
+    if (plain && !owner.same(type)) {
+        return true;
+    }
+    const ordinary = families.bounds.suppliesEnd(type, owner, false);
+    const checked = families.bounds.suppliesEnd(type, owner, true);
+    if (!ordinary && !checked) {
+        return true;
+    }
+    const application = !plain && row.parameters !== null ? valueType(tree, forms, type) : null;
+    if (!plain && row.parameters !== null && application === null) {
+        return false;
+    }
+    const explicit = forms.layout.ends(type) && !forms.layout.nativeEnd(type);
+    for (let action: uint32 = 0; action < 2; action += 1) {
+        const fails = action !== 0;
+        if (fails ? !checked : !ordinary) {
+            continue;
+        }
+        let supplied = supplyEnd(tree, row, fails, explicit);
+        if (plain) {
+            supplied.releaseParameters = row.parameters;
+        } else if (application !== null) {
+            supplied.releaseArguments = application.actuals;
+        }
+        place(tree, modules, forms, owner, supplied);
+    }
+    return true;
+}
+
+function supplyEnd(tree: mut<Tree>, row: Struct, fails: boolean, explicit: boolean): StructEnd {
+    let body = new IdList<Statement>();
+    if (explicit) {
+        const receiver = tree.expressions.add(new Receiver(false));
+        body.append(tree.addStatement(new Destroy(receiver, false, false), 0));
+    }
+    return new StructEnd(row, new Cleanup(tree.block(body), fails, false, false, null));
 }
 
 function place(

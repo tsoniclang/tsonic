@@ -878,7 +878,7 @@ export function run(): int32 {
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
-test("a lent field copied into an optional result needs Copy only on that method", () => {
+test("a lent field stays borrowed in an optional result and copies only at a closed scalar call", () => {
     const { project, diagnostic } = emit(`
 class Holder<K> {
     key: origins<K, key>;
@@ -903,7 +903,8 @@ export function go(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /impl<T: Copy> Keys<'_, T> \{[^}]*fn read\(/, code);
+    assert.match(code, /impl<'a, T> Keys<'a, T> \{[^}]*fn read\(&self, ok: bool\) -> Option<&'a T>/, code);
+    assert.match(code, /\(a\.read\(ok\)\)\.copied\(\)/, code);
     assert.match(code, /impl<'a, T> Keys<'a, T> \{[^}]*fn direct\(&self\) -> &'a T/, code);
     runClient(project, "fn main(){assert_eq!(library::go(),42);}");
 });

@@ -49,6 +49,11 @@ export class Source {
     wholeResult(): boolean {
         design();
     }
+    /** [lld] A borrowed optional payload is returned by address, with a scalar read only at the closed call. */
+    optionalResult(): boolean {
+        design();
+    }
+
     /** [lld] Whether the binding is the receiver or a parameter of this body. Rust keeps the storage behind two inputs apart. */
     isInput(id: BindingRef): boolean {
         design();

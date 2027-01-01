@@ -16,14 +16,18 @@ import { Host, type Invocation, type Target } from "@program/targets/control/bod
 import type { Use, Suspension } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import { ClassType, InterfaceType, Variable, type TypeId } from "@types/rows/type-rows";
+import { ClassType, InterfaceType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 
 export function receiverSlot(program: Program, source: Definitions, id: InstanceId, position: uint32): uint32 | null {
     const receiver = source.receiver(id);
-    if (receiver === null || !is<ClassType>(program.types.at(receiver).shape)) {
+    if (receiver === null) {
         return null;
     }
-    const owner = program.types.nominalOwner(receiver);
+    const shape = program.types.at(receiver).shape;
+    if (!is<ClassType>(shape)) {
+        return null;
+    }
+    const owner = shape.declaration;
     for (let i: uint32 = 0; i < program.types.argumentCount(receiver); i += 1) {
         const slot = program.types.at(program.types.argument(receiver, i)).shape;
         if (is<Variable>(slot) && !slot.asked && !slot.declaration.same(owner) && slot.position === position) {
@@ -515,6 +519,43 @@ function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): P
     return move(required);
 }
 
+// End traits live on the argument's type, not on the type using it.
+// Supply only the operations that a retained routine actually requires.
+function endSuppliers(view: Choices, ends: EndPlan, required: PairIndex): PairIndex {
+    let result = new PairIndex();
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        const first = view.groups.routine(id);
+        if (first.same(id) || !ends.selection.facts.index.body(i)) {
+            continue;
+        }
+        const app = view.program.instance(id).application;
+        const owner = app.owner;
+        const width: uint32 = owner === null ? 0 : arity(view.program, view.source, owner);
+        for (let j: uint32 = 0; j < width + app.actuals.count; j += 1) {
+            if (view.positions.lookup(first.position, j) === null || required.lookup(first.position, j) === null) {
+                continue;
+            }
+            const wanted = ends.operation(view.closed(first, j));
+            const type = view.closed(id, j);
+            const actual = ends.operation(type);
+            if ((wanted === 1 || wanted === 2) && actual < wanted) {
+                result.insert(type.position, wanted, 1);
+                if (actual === 0) {
+                    result.insert(view.groups.layout(type).position, wanted + 2, 1);
+                }
+            }
+        }
+    }
+    for (let i: uint32 = 0; i < view.program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (ends.operation(type) !== 0) {
+            result.insert(view.groups.layout(type).position, 0, 1);
+        }
+    }
+    return move(result);
+}
+
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly arguments: List<Term>;
@@ -522,13 +563,17 @@ export class Bounds {
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
     private readonly releases: PairIndex;
+    private readonly suppliers: PairIndex;
     constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
         const view = new Choices(program, groups, source, positions);
         let witnesses = createList<Witness>();
         let terms = createList<Term>();
         let direct = createList<Bound>();
         const edges = collect(view, ends.selection, witnesses, terms, direct);
-        this.releases = releaseDemand(view, ends, edges);
+        const releases = releaseDemand(view, ends, edges);
+        this.suppliers = endSuppliers(view, ends, releases);
+        this.releases = move(releases);
+
         const implementations = applications(program, witnesses, terms);
         const sets = contracts(witnesses, implementations);
         let clauses = createList<Bound>();
@@ -570,6 +615,15 @@ export class Bounds {
         this.arguments = move(terms);
         this.clauses = move(clauses);
     }
+    suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
+        const offset: uint32 = this.plainLayout(owner) ? 2 : 0;
+        return this.suppliers.lookup(type.position, offset + (fails ? 2 : 1)) !== null;
+    }
+
+    plainLayout(owner: TypeId): boolean {
+        return this.suppliers.lookup(owner.position, 0) === null;
+    }
+
     requiresEnd(id: InstanceId, position: uint32): boolean {
         return this.releases.lookup(id.position, position) !== null;
     }

@@ -13,6 +13,10 @@
  * An explicit storage end consumes the element of its block. Include that open operand even without a local end.
  * A method parameter named directly in the written receiver is already bound by the class argument at that position. Use this equality in substitution and forwarding.
  * Excludes: Interface selection, method lookup on source types, and selecting a different concrete body.
+ * After the propagation of end requirements, instantiate each varying required position at all
+ * selected calls. A local type lacking the requested operation can use ordinary drop only for
+ * native destruction. A total explicit operation forwards to that operation for a joined result.
+ * A family with only native destruction can share the implementation over the whole layout.
  */
 import { design } from "../../design.js";
 import type { InstanceId, RequirementKey } from "@core/storage/key";
@@ -76,6 +80,16 @@ export class Bounds {
     constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
         design();
     }
+    /** [lld] Does this application supply an additional ordinary or fallible end to a retained operation? */
+    suppliesEnd(type: TypeId, owner: TypeId, fails: boolean): boolean {
+        design();
+    }
+
+    /** [lld] Whether the selected layout has no explicit end at any application. */
+    plainLayout(owner: TypeId): boolean {
+        design();
+    }
+
     /** [lld] Group static traits required of the same substituted subject on the same routine. */
     /** [lld] Demand in this representative after substituting all reachable calls. */
     requiresEnd(id: InstanceId, position: uint32): boolean {

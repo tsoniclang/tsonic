@@ -519,8 +519,10 @@ export function run(task: owned<Task<int32>>): int32 {
     const rows = project.files.find(file => file.path.endsWith("/collections/rows.rs")).text;
     assert.equal(rows.match(/\bstruct Row\d*</g)?.length, 1);
     const collections = project.files.find(file => file.path.endsWith("common/collections.rs")).text;
-    assert.equal(collections.match(/\bfn set\b/g)?.length, 1);
+    assert.equal(collections.match(/\bfn set(?:_\d+)?\b/g)?.length, 1);
     assert.match(rows, /struct Row<T, U>/);
+    assert.match(rows, /impl<U: tsonic_runtime::TryRelease> TryRelease for Row<i32, U>/);
+    assert.match(rows, /impl<U: tsonic_runtime::TryRelease> Release for Rows<i32, U>/);
     runClient(
         project,
         pending +
@@ -531,6 +533,51 @@ fn main() {
         assert_eq!(library::run(pending(&ends, 1, false))?, 42);
         assert!(library::run(pending(&ends, 2, true)).is_err());
         assert_eq!(*ends.borrow(), [1, 2]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
+
+test("a joined map end consumes a plain class and invokes the infallible hook of a second class", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+class Plain {
+    value: int32;
+    constructor(n: int32) { this.value = n; }
+}
+class Hook {
+    value: int32;
+    constructor(n: int32) { this.value = n; }
+    @drop end(this: mut<this>): void { this.value = 0; }
+}
+export function run(task: owned<Task<int32>>): int32 {
+    let a = new Map<int32, Plain>();
+    let b = new Map<int32, Hook>();
+    let c = new Map<int32, Task<int32>>();
+    a.set(1, new Plain(21));
+    b.set(1, new Hook(22));
+    c.set(1, move(task));
+    const sum = a[1].value + b[1].value;
+    b.clear();
+    a.clear();
+    c.clear();
+    return sum;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /impl TryRelease for Plain\b/);
+    assert.match(text, /impl TryRelease for Hook\b/);
+    assert.equal(text.match(/\bfn set(?:_\d+)?\b/g)?.length, 1);
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        assert_eq!(library::run(pending(&ends, 3, false))?, 43);
+        assert_eq!(*ends.borrow(), [3]);
         Ok(())
     }).unwrap();
 }`,
