@@ -46,8 +46,6 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
             }
             declaration.familyHome = program.site(source.origin).module.position;
             names.insert(family.stem);
-            declaration.storageName = family.storageName;
-            declaration.storageHome = family.storageHome;
             declaration.definition = family.stem + family.parameters(true);
             declaration.constraints = family.constraints();
             declaration.duplicate = family.primary !== id.position;
@@ -79,10 +77,6 @@ export function emitTypes(program: Program, layout: Layout, used: mut<Runtime>):
                     names,
                 ),
             );
-            const member = layout.shapes.table.products.get(field.type.position);
-            if (field.content.owned() && member !== null && member.storedIn.contains(id.position)) {
-                declaration.storedFields.set(i, member.storageName);
-            }
             declaration.fields.push(value);
         }
         used.declaration(declaration);

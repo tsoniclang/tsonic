@@ -19,7 +19,6 @@ import {
     CopyValue,
     MoveValue,
     FieldPath,
-    ArmPath,
     type Suspension,
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
@@ -660,28 +659,8 @@ export function sameLayout(frame: Frame, first: uint32, second: uint32): boolean
     );
 }
 
-export function convertedPlace(source: Source, use: Use): boolean {
-    const place: borrow<Location | null> = use.place;
-    if (place === null || rowCount(place.path) === 0) {
-        return false;
-    }
-    const origin = place.root;
-    let owner = is<BindingRef>(origin) ? source.body.binding(origin).type : source.program.constant(origin).type;
-    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        const part = rowAt(place.path, i);
-        if (is<FieldPath | ArmPath>(part)) {
-            const product = source.layout.shapes.table.products.get(part.type.position);
-            if (product !== null && product.storedIn.contains(owner.position)) {
-                return true;
-            }
-        }
-        owner = part.type;
-    }
-    return false;
-}
-
 export function addressable(source: Source, use: Use): boolean {
-    if (!is<Lend | SelectOnly>(use.access) || convertedPlace(source, use)) {
+    if (!is<Lend | SelectOnly>(use.access)) {
         return false;
     }
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(use.expression).kind;

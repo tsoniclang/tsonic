@@ -34,10 +34,6 @@ export class Notes {
 
 export class Struct {
     /** [lld] The original class module for a shared definition. Otherwise use the closed application home. */
-    /** [lld] A loading cycle has a separate physical declaration at the row. Only exact field positions on that cycle have a stored form. */
-    storageHome: uint32 | null;
-    storageName: string;
-    storedFields: Map<uint32, string>;
     familyHome: uint32 | null;
     definition: string;
     constraints: string;

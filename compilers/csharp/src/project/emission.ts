@@ -500,10 +500,6 @@ function sourceFiles(
         reserved.insert(name);
     }
     for (const item of types) {
-        const storage = item.storageHome;
-        if (storage !== null) {
-            modules.insert(storage);
-        }
         const fallback = naming.home(new Id<TypeRow>(item.id));
         const home = item.familyHome ?? (fallback === null ? null : fallback.position);
         if (home !== null) {
@@ -558,11 +554,6 @@ function sourceFiles(
     for (const item of types) {
         const home = result.homes.get(item.id);
         const space = home === null ? "Tsonic.Generated" : result.spaces[home];
-        const storage = item.storageHome;
-        if (storage !== null) {
-            result.products.set(item.storageName, result.spaces[storage]);
-            occupied.insert(result.spaces[storage] + "." + item.storageName);
-        }
         result.products.set(item.type.keyword, space);
         const stem = item.definition.split("<")[0];
         if (item.definition.contains("<")) {

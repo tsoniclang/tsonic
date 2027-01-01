@@ -673,24 +673,6 @@ the native call tree. A witness whose receiver has no matching native
 constraint must retain its closed dispatch and force a separate body.
 A stored union descriptor cannot stand in for a value parameter.
 
-### Policy dependencies of nominal members
-
-A selected member can mention another nominal application only in its
-result, inputs or locals. Match those occurrences just as for a field.
-Retain the match for the member body. Only an inline field contributes
-a storage edge. A constructor or method signature is not such an edge.
-The same member must agree on every application where it is demanded.
-Absence of demand supplies no competing implementation.
-
-Lift a nested collection policy through each enclosing declaration by
-its source parameter position. Reuse the same policy for repeated uses
-of a binder. A fixed argument keeps its selected policy. The order of
-policies on a declaration is independent of which member first required
-them. Supply the enclosing binders and policies at each open helper call.
-Keep a closed application when a varying argument would require a
-different nested declaration or an unavailable policy. Continue to check
-the selected release and native passing conventions independently.
-
 ### Lifetimes of indexed results
 
 A reference into the backing array of a growable list survives the
@@ -760,20 +742,10 @@ members and resolving dependencies. A rejected family or a fixed
 parameter cannot introduce a CLR loading edge. Recheck the partition
 when a loading constraint removes applications.
 
-A cycle through a phantom argument can be broken at the stored field.
-Keep the generic type on parameters, results, locals and unrelated
-fields. On the cycle alone, a record of fixed, owned scalar fields with
-no lifetime duties may store those same fields in a non-generic readonly
-struct. Declare it beside the argument's row under the visible source
-alias, otherwise the row and class names together. Convert in either
-direction by copying the fields in declaration order. No user constructor,
-allocation, unsafe access or new ownership action is involved.
-
-Only direct fields and union payloads proven to permit a value transfer
-may change representation. A required address, a dependent layout or
-an intervening generic argument cannot use a conversion. A loading cycle
-left after these cuts keeps its affected application concrete. Siblings
-outside that cycle remain eligible to share.
+Keep the affected application concrete when its argument would close
+a loading cycle. Applications outside the cycle remain eligible to share.
+Do not introduce an allocation or change the physical layout to break
+a loader dependency.
 
 A shared layout key can also describe a union. Read class arguments only
 after establishing that the declaration is a class. Union members belong

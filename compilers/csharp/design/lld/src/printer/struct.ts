@@ -8,12 +8,6 @@ import type { Struct } from "../tree/item.js";
 /** [lld] Implement StoredValue.Duplicate and StoredValue.Release explicitly on the value. Keep valid overloads of storage helpers on the receiver. */
 /** [lld] Declare the unique conversion or named factory on the union. Reuse the ordinary typed constructor of a pattern union. Indirect storage creates one active payload. Inline storage initializes one selected slot. */
 // Use the allocated suffix of the declaring layout on the generated storage members of both records and unions.
-/** [lld] Print one readonly storage declaration, matching its scalar fields in order. Convert by field copy without invoking user construction. */
-export function printStored(item: Struct, symbols: Symbols): string {
-    design();
-}
-
-/** [lld] Preserve the authored type of a projected value through typed accessors over the closed storage. Never take the address of the result. */
 export function printType(item: Struct, members: string[] | null, symbols: Symbols): string {
     design();
 }

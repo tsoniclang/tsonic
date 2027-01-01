@@ -61,7 +61,6 @@ function safePath(path: string): string {
 
 /** [lld] Collect reached files including type-only homes. Reserve directory namespaces, authored products and free host stems before allocating Functions names. Give the first free declaration in each namespace its unqualified stem. Disambiguate with the nearest parent word before numbering. Resolve class and type collisions in the declaring namespace, distinguish paths by source component and preserve the defining home of each type. Allocate module identifiers before escaping them for type positions. */
 /** [lld] Assign an instance method emitted in the product declaration to the product file before planning any import. Extension and free calls remain in the declaring file. Register every product by its declaring namespace. A layout with no file exposes its type from Tsonic.Generated without acquiring an authored home or a host. */
-/** [lld] Include the argument module of a closed storage declaration and register its name in that namespace for imports. */
 function sourceFiles(
     tree: mut<Tree>,
     types: Struct[],

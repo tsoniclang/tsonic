@@ -80,7 +80,7 @@ import { deliverValue, unionRead } from "../values/union.js";
 import { sliceOf, extentOf, enumerate } from "../values/array.js";
 import { writeTest, labels, testArm, appendArm } from "./choices.js";
 import { armType } from "../../layout/shape.js";
-import { addressable, convertedPlace, observe, absentInput } from "../expressions/places.js";
+import { addressable, observe, absentInput } from "../expressions/places.js";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
 import {
@@ -317,8 +317,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
                 binding.lendInitial &&
                 initial !== null &&
                 initial.save === null &&
-                source.body.expression(initial.expression).type.position === binding.type.position &&
-                !convertedPlace(source, initial);
+                source.body.expression(initial.expression).type.position === binding.type.position;
             if (initial !== null && frame.routine.variables[home].mode === "in ") {
                 declaration.materialized = initial.save === null && !addressable(source, initial);
             }

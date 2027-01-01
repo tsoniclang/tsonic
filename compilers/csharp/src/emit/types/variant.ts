@@ -52,10 +52,6 @@ export function variant(program: Program, layout: Layout, type: TypeId): Struct 
         ) {
             eligible = false;
         }
-        const product = layout.shapes.table.products.get(arm.position);
-        if (product !== null && product.storedIn.contains(type.position)) {
-            result.storedFields.set(result.fields.len(), product.storageName);
-        }
         result.fields.push(field);
     }
     result.unionPattern = eligible && result.fields.len() > 1;

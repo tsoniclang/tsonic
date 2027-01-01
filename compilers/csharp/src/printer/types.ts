@@ -387,7 +387,15 @@ export class Symbols {
             classes[member.value].push(this.method(member.key));
         }
         for (const item of types) {
-            importFields(files, this.modules, item);
+            const home = this.modules.homes.get(item.id);
+            if (home !== null) {
+                if (this.modules.declared.containsKey(item.type.keyword)) {
+                    files[home].products.set(item.type.keyword, this.modules.spaces[home]);
+                }
+                for (const field of item.fields) {
+                    importType(files[home], this.modules, field.keyword);
+                }
+            }
         }
         for (const item of tree.constants) {
             const home = item.module;
@@ -941,25 +949,6 @@ function payloadFields(types: Struct[]): Map<uint32, string> {
         }
     }
     return move(fields);
-}
-
-function importFields(files: mut<Map<uint32, Imports>>, modules: SourceFiles, item: Struct): void {
-    const storage = item.storageHome;
-    if (storage !== null) {
-        importType(files[storage], modules, item.type.keyword);
-    }
-    const home = modules.homes.get(item.id);
-    if (home !== null) {
-        if (modules.declared.containsKey(item.type.keyword)) {
-            files[home].products.set(item.type.keyword, modules.spaces[home]);
-        }
-        for (const field of item.fields) {
-            importType(files[home], modules, field.keyword);
-        }
-        for (const field of item.storedFields) {
-            importType(files[home], modules, field.value);
-        }
-    }
 }
 
 function importInitializer(file: mut<Imports>, modules: SourceFiles, value: Operand): void {

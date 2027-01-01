@@ -1,14 +1,5 @@
 import type { Definitions, Representatives } from "@program/targets/definitions";
-import {
-    Members,
-    Product,
-    fixArguments,
-    linkPolicies,
-    nameStored,
-    productName,
-    qualifiedProduct,
-    reservedProduct,
-} from "./products.js";
+import { Members, Product, fixArguments, productName, qualifiedProduct, reservedProduct } from "./products.js";
 import { ClassType } from "@types/rows/type-rows";
 import { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
@@ -284,7 +275,6 @@ export function prepareShapes(
         aggregates.push(calculate(shapes, type, productName(name, used)));
         indices.replace(type.position, aggregates.len());
     }
-    nameStored(program, selected.facts.names, families, used, styleNames);
     for (const stem of stems) {
         used.insert(stem);
     }
@@ -849,7 +839,7 @@ function closeProduct(shapes: Shapes, families: mut<Map<uint32, Product>>, type:
 
 function memberGroups(
     shapes: Shapes,
-    candidates: mut<Map<uint32, Product>>,
+    candidates: Map<uint32, Product>,
     blocked: mut<Set<uint32>>,
 ): Map<uint32, Members> {
     let members = new Map<uint32, Members>();
@@ -872,7 +862,8 @@ function memberGroups(
         if (owner === null || blocked.contains(owner.position)) {
             continue;
         }
-        if (!candidates.containsKey(owner.position)) {
+        const product: borrow<Product | null> = candidates.get(owner.position);
+        if (product === null) {
             continue;
         }
         const id = new Id<InstanceKey>(i);
@@ -892,7 +883,7 @@ function memberGroups(
             if (
                 !is<Ordinary>(body.form) ||
                 body.signature.receiver === null ||
-                !candidates[owner.position].member(shapes.program, definitions.result(id), body.signature.result.type)
+                product.parameter(shapes.program, definitions.result(id)) === null
             ) {
                 blocked.insert(owner.position);
                 continue;
@@ -902,7 +893,11 @@ function memberGroups(
         for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
             const ref = new BindingRef(body.owner, j);
             const open = definitions.binding(id, ref);
-            if (open !== null && !candidates[owner.position].member(shapes.program, open, body.binding(ref).type)) {
+            if (
+                open !== null &&
+                !product.links.containsKey(open.position) &&
+                product.parameter(shapes.program, open) === null
+            ) {
                 blocked.insert(owner.position);
                 break;
             }
@@ -982,18 +977,16 @@ function groupProducts(shapes: Shapes, products: TypeId[], blocked: mut<Set<uint
             continue;
         }
         if (!result.containsKey(leader)) {
-            let first = candidates.remove(leader);
+            let first = application(shapes, new Id<TypeRow>(leader), leader);
             if (first === null) {
                 throw new Error("Missing selected product representative");
             }
-            first.primary = leader;
             result.set(leader, move(first));
         }
-        let next = candidates.remove(type.position);
+        let next = application(shapes, type, leader);
         if (next === null) {
             throw new Error("Missing selected product application");
         }
-        next.primary = leader;
         result.set(type.position, move(next));
     }
     refineProducts(shapes, result);
@@ -1031,5 +1024,25 @@ function refineProducts(shapes: Shapes, families: mut<Map<uint32, Product>>): vo
             families[owner].primary = leader;
         }
     }
-    linkPolicies(shapes.program, families, owners);
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const owner of owners) {
+            if (!families.containsKey(owner)) {
+                continue;
+            }
+            let usable = true;
+            for (const link of families[owner].links) {
+                const nested = families.get(link.value.position);
+                if (nested === null || nested.policies.len() !== 0) {
+                    usable = false;
+                    break;
+                }
+            }
+            if (!usable) {
+                families.remove(owner);
+                changed = true;
+            }
+        }
+    }
 }
