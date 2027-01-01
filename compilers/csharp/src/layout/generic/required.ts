@@ -1,18 +1,47 @@
 // The functions of an interface that a written body calls through its bound: rule.score() for a value of R. Each is one
 // member of the policies, if all types that answer it agree on everything but their own type.
+import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { InstanceKey, RequirementKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host } from "@program/targets/control/bodies";
+import { Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Definitions } from "@program/targets/definitions";
 import { instanceTarget } from "@program/targets/parameters/dependence";
-import { routineSubject } from "@program/targets/parameters/subject";
+import { routineSubject, type Subject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
 import type { TypeId } from "@types/rows/type-rows";
 import { identity } from "../class.js";
+
+// A written body whose calls and types are read with the parameters in its scope.
+export class Caller {
+    readonly id: Id<InstanceKey>;
+    readonly subject: Subject;
+    readonly body: borrow<SelectedBody, body>;
+
+    constructor(id: Id<InstanceKey>, subject: Subject, body: SelectedBody) {
+        this.id = id;
+        this.subject = subject;
+        this.body = body;
+    }
+}
+
+// Two types that are compared, or the two answers that declare them.
+class Pair implements ImplicitlyCopyable {
+    readonly left: TypeId;
+    readonly right: TypeId;
+
+    constructor(left: TypeId, right: TypeId) {
+        this.left = left;
+        this.right = right;
+    }
+
+    same(other: Pair): boolean {
+        return this.left.same(other.left) && this.right.same(other.right);
+    }
+}
 
 export class Required {
     // By contract and function: the number of the member.
@@ -37,13 +66,9 @@ export class Required {
             }
             const id = new Id<InstanceKey>(i);
             const body = selected.body(i, new Host());
+            const caller = new Caller(id, routineSubject(program, selected, id), body);
             for (let j: uint32 = 0; j < body.expressionCount(); j += 1) {
-                const ref = body.expressionRef(j);
-                const row = body.expression(ref);
-                const key = row.reachable ? source.requirement(id, ref) : null;
-                if (key !== null) {
-                    this.add(program, selected, source, id, key, instanceTarget(row.kind));
-                }
+                this.add(program, selected, source, caller, body.expressionRef(j));
             }
         }
     }
@@ -68,18 +93,23 @@ export class Required {
         program: Program,
         selected: Selection,
         source: Definitions,
-        caller: Id<InstanceKey>,
-        key: RequirementKey,
-        target: Id<InstanceKey> | null,
+        caller: Caller,
+        ref: ExpressionRef,
     ): void {
+        const row = caller.body.expression(ref);
+        const key = row.reachable ? source.requirement(caller.id, ref) : null;
+        if (key === null) {
+            return;
+        }
+        const target = instanceTarget(row.kind);
         const next = this.samples.len();
         const contract = this.contract(program, key);
         const known = this.rows.insert(contract, key.member.position, next);
         const member = known ?? next;
-        const position = routineSubject(program, selected, caller).position(program, key.owner);
+        const position = caller.subject.position(program, key.owner);
         if (target === null || position === null || key.actuals.count !== 0) {
             if (known === null) {
-                this.samples.push(caller);
+                this.samples.push(caller.id);
             }
             this.refused.insert(member);
             return;
@@ -87,7 +117,7 @@ export class Required {
         if (known === null) {
             this.samples.push(target);
         }
-        const owner = routineSubject(program, selected, caller).actual(program, position);
+        const owner = caller.subject.actual(program, position);
         const prior = this.answers.insert(owner.position, member, target.position);
         const same = prior === null || prior === target.position;
         if (!same || !alike(program, selected, source, this.samples[member], target)) {
@@ -115,40 +145,32 @@ function alike(
     if (mine === null || other === null || rowCount(left.signature.parameters) !== count) {
         return false;
     }
-    const own = left.binding(mine).type;
-    const its = right.binding(other).type;
-    if (identity(program, its) || !left.binding(mine).mode.same(right.binding(other).mode)) {
+    const own = new Pair(left.binding(mine).type, right.binding(other).type);
+    if (identity(program, own.right) || !left.binding(mine).mode.same(right.binding(other).mode)) {
         return false;
     }
     const result = right.signature.result;
     const kept = left.signature.result;
     if (
         !kept.mode.same(result.mode) ||
-        (kept.type.same(own) && !kept.mode.owned()) ||
-        !paired(program, source.result(second), kept.type, result.type, own, its)
+        (kept.type.same(own.left) && !kept.mode.owned()) ||
+        !paired(program, source.result(second), new Pair(kept.type, result.type), own)
     ) {
         return false;
     }
     for (let i: uint32 = 0; i < count; i += 1) {
         const a = left.binding(rowAt(left.signature.parameters, i));
         const b = right.binding(rowAt(right.signature.parameters, i));
-        if (!a.mode.same(b.mode) || !paired(program, b.declared, a.type, b.type, own, its)) {
+        if (!a.mode.same(b.mode) || !paired(program, b.declared, new Pair(a.type, b.type), own)) {
             return false;
         }
     }
     return true;
 }
 
-function paired(
-    program: Program,
-    declared: TypeId | null,
-    first: TypeId,
-    second: TypeId,
-    own: TypeId,
-    its: TypeId,
-): boolean {
-    if (first.same(own) && second.same(its)) {
+function paired(program: Program, declared: TypeId | null, types: Pair, own: Pair): boolean {
+    if (types.same(own)) {
         return true;
     }
-    return first.same(second) && (declared === null || !program.types.open(declared));
+    return types.left.same(types.right) && (declared === null || !program.types.open(declared));
 }

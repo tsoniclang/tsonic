@@ -174,7 +174,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
         plan.publicInputs.push(row.executor + " " + name);
         plan.forward.push(name);
         plan.inputs.push(row.executor + " executor");
-        if (symbols.executor.methods.contains(row.id)) {
+        if (symbols.takesExecutor(row.id)) {
             plan.args.push("executor");
         }
     }
@@ -300,6 +300,15 @@ export function library(symbols: Symbols, namespaceName: string, rows: Publicati
     return output.api.join("\n") + "\n" + output.calls.join("\n") + "\n";
 }
 
+// One policy ends a type with cleanup. A generic struct ends itself. Plain data has nothing to end.
+function handleEnd(symbols: Symbols, slot: Transport, id: uint32): string | null {
+    const policy: borrow<string | null> = symbols.executor.endNames.get(id);
+    if (policy !== null) {
+        return `Encoded_Program.CompilerServices.Release${policy}.End(ref value)`;
+    }
+    return slot.type.storage() ? symbols.spelling(slot.type.endOf("value", "")) : null;
+}
+
 function handle(
     lines: mut<string[]>,
     seen: mut<Set<uint32>>,
@@ -335,14 +344,13 @@ function handle(
         lines.push("        return item;");
         lines.push("    }");
     }
-    // A generic struct ends itself. Every other type has one policy that ends it.
-    const policy: borrow<string | null> = symbols.executor.endNames.get(id);
-    const end =
-        policy === null
-            ? symbols.spelling(slot.type.endOf("value", ""))
-            : `Encoded_Program.CompilerServices.Release${policy}.End(ref value)`;
+    const end = handleEnd(symbols, slot, id);
     lines.push("    public void Dispose() {");
-    lines.push(`        if (Encoded_Cell.Detach(out var value)) ${end};`);
+    lines.push(
+        end === null
+            ? "        Encoded_Cell.Detach(out _);"
+            : `        if (Encoded_Cell.Detach(out var value)) ${end};`,
+    );
     lines.push("    }");
     lines.push("}");
     lines.push("}");

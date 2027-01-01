@@ -1,3 +1,4 @@
+import type { Routines } from "../../layout/generic/routines.js";
 import type { Representatives } from "@program/targets/definitions";
 import { type Suggestion, valueRole } from "@program/targets/selection/suggestions";
 import { comments } from "../comments.js";
@@ -184,7 +185,7 @@ export class Homes {
             this.variables.push(routine.variables.len());
             routine.variables.push(local);
         }
-        if (layout.shapes.selected.facts.needsExecutor(routine.method)) {
+        if (layout.shapes.table.routines.needsExecutor(layout.shapes.selected, routine.method)) {
             routine.caller = distinct("executor", routine.taken);
         }
         for (let i: uint32 = 0; i < routine.variables.len(); i += 1) {
@@ -393,7 +394,9 @@ export function mode(content: PassingMode, interior: boolean): string {
 }
 
 export function reserveMember(layout: mut<Layout>, row: mut<Routine>, body: SelectedBody): void {
-    row.executor = layout.shapes.selected.facts.needsExecutor(row.method) ? layout.executor : "";
+    const routines: borrow<Routines> = layout.shapes.table.routines;
+    row.executor = routines.needsExecutor(layout.shapes.selected, row.method) ? layout.executor : "";
+    row.optionalExecutor = routines.optionalExecutor(row.method);
     const receiver = row.receiver;
     if (receiver === null) {
         return;

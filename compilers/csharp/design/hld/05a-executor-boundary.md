@@ -40,7 +40,7 @@ reads it there. A missing executor is an error. Other traversals use the
 plain stack and the same Step signature. Generic owners take the release
 policy by value for the operation. Its readonly struct carries the selected
 executor or is empty. Moving a value never moves a caller executor with it.
-A generic struct has one End for all applications. [Part 1](01-output.md#the-end-of-a-generic-struct)
+A generic struct has one End for all applications. [Generic classes](01c-generic-classes.md#the-end-of-a-generic-struct)
 shows how it takes the executor if one of them needs it.
 
 A function value or an implementation that ends as a single local, a saved

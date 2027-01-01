@@ -91,3 +91,27 @@ export function importType(file: mut<Imports>, modules: SourceFiles, type: strin
         }
     }
 }
+
+// The names of the functions that a file can write without their class: its own, then those of the classes it uses.
+export function bindMembers(
+    files: mut<Map<uint32, Imports>>,
+    modules: SourceFiles,
+    classes: Map<string, string[]>,
+): void {
+    for (const name of modules.owners) {
+        const id = name.key;
+        const local = modules.spaces[id] + "." + name.value;
+        for (const member of classes[local]) {
+            files[id].bind(member, local);
+        }
+        let imports: string[] = [];
+        for (const other of files[id].usingClasses) {
+            imports.push(other);
+        }
+        for (const other of imports) {
+            for (const member of classes[other]) {
+                files[id].bind(member, other);
+            }
+        }
+    }
+}

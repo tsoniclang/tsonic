@@ -1,4 +1,4 @@
-import { design } from "../../design.js";
+import { design } from "../design.js";
 import type { Definitions } from "@program/targets/definitions";
 import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
@@ -17,6 +17,10 @@ export function sameStruct(program: Program, first: TypeId, second: TypeId): boo
     design();
 }
 
+export function withAbsence(program: Program, type: TypeId): boolean {
+    design();
+}
+
 export function armTag(program: Program, arm: TypeId): uint32 {
     design();
 }
@@ -27,7 +31,7 @@ export function nullablePayload(program: Program, type: TypeId): TypeId | null {
 }
 
 /** [lld] Shared names the payload set. Add Optional to a single named payload with absence. Bound the result once before allocating the C# identifier. */
-export function carrierName(program: Program, definitions: Definitions, type: TypeId): string {
+export function carrierName(definitions: Definitions, type: TypeId): string {
     design();
 }
 

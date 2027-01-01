@@ -1,3 +1,4 @@
+import { blockKind, nativeBlock, wide } from "../../layout/backing.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { fieldMember } from "../../tree/expression.js";
@@ -6,9 +7,8 @@ import { kindCallable, kindInterface, kindList } from "@types/domains/domains";
 import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
-import { Host } from "@program/targets/control/bodies";
 import { storedInput } from "../../layout/loan.js";
-import { blockKind, wide, nativeBlock, storage } from "../../layout/shape.js";
+import { storage } from "../../layout/shape.js";
 import { armType } from "../../layout/typing.js";
 import { ArmPart, type Field, Cleanup, FieldPart, PayloadPart } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";

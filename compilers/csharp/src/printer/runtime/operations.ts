@@ -14,11 +14,7 @@ function suspend(symbols: Symbols, lines: mut<string[]>, row: Adapter): void {
     const question = tagged(symbols, subscription.question, row.inputs.len() === 3 ? subscription.present : 0, "a2");
     const deliver = "global::Tsonic.Runtime.Binding.Import(signal)";
     const install = subscription.install;
-    const args = withCaller(
-        symbols.executor.caller,
-        symbols.executor.methods.contains(install),
-        `a0, a1, ${question}, ${deliver}`,
-    );
+    const args = symbols.passed(install, `a0, a1, ${question}, ${deliver}`);
     const stop = subscription.stop;
     const cancel = withCaller(symbols.executor.caller, symbols.executor.callable(stop), "stop");
     lines.push("        return global::Tsonic.Runtime.Registration.Start(resume => {");

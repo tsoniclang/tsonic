@@ -187,6 +187,7 @@ class Waiting<T> {
         this.value = move(value); this.more = []; this.other = move(other); this.work = move(work);
     }
 }
+class Station { state: Waiting<Job>; constructor(state: owned<Waiting<Job>>) { this.state = move(state); } }
 function job(ends: Rc<Cell<int32>>, n: int32): Job { return new Job(new Mark(ends.clone()), later(n, ends.clone())); }
 async function use(ends: owned<Rc<Cell<int32>>>): Task<void> {
     const text = new Waiting<string>("x", null, later(1, ends.clone()));
@@ -194,12 +195,13 @@ async function use(ends: owned<Rc<Cell<int32>>>): Task<void> {
     jobs.more.push(job(ends, 5));
     let table = new Map<int32, Waiting<Job>>();
     table.set(1, new Waiting<Job>(job(ends, 6), null, later(7, ends.clone())));
+    const station = new Rc<Station>(new Station(new Waiting<Job>(job(ends, 8), null, later(9, ends.clone()))));
     if (text.value !== "x" || jobs.more.len() !== 1 || table.len() !== 1) throw new Error("values");
 }
 export async function main(): Task<void> {
     const ends = new Rc<Cell<int32>>(new Cell<int32>(0));
     await use(ends.clone());
-    if (ends.value.get() !== 47) throw new Error(\`ends \${ends.value.get()}\`);
+    if (ends.value.get() !== 59) throw new Error(\`ends \${ends.value.get()}\`);
 }`);
     assert.equal(structs(code, "Waiting"), 1);
 });

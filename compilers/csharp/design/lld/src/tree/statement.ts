@@ -1,4 +1,4 @@
-import { design } from "../../design.js";
+import { design } from "../design.js";
 import type { Type } from "./type.js";
 import type { Reference } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -20,8 +20,6 @@ export class Declare {
     readonly usingValue: boolean;
     /** [lld] An input temporary without a source address owns the materialization instead of binding ref readonly to an rvalue. */
     materialized: boolean;
-    /** [lld] A temporary selected by Use.save can inherit an authored suggestion without declaring the source binding. */
-    savedOperand: boolean;
     /** [lld] Permission from the selected local only. Check the final address before binding the reference. */
     lendInitial: boolean;
     constructor(variable: uint32, initial: uint32 | null, usingValue: boolean) {
@@ -117,8 +115,6 @@ export class Reader {
 }
 
 export class Try {
-    /** [lld] First effective cleanup entry for an ordinary call with one failure group, no waiting or closing continuation and no surviving ownership change. */
-    residual: uint32 | null;
     /** [lld] Residual transfer for the private Closed exception from an await. Disjoint from a language Fault. */
     closing: uint32 | null;
     delayed: string;
@@ -204,9 +200,13 @@ export class BlockStatement {
 export class ReleaseValue {
     storedReceiver: Type | null;
     caller: boolean;
-    element: uint32 | null;
+    list: Type | null;
     block: boolean;
     retire: uint32 | null;
+    retireWith: string;
+    slot: Type | null;
+    forwarded: string;
+    action: string;
     policy: uint32 | null;
     group: uint32 | null;
     push: boolean;

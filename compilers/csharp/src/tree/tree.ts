@@ -150,6 +150,11 @@ export class Tree {
         this.methods = [];
         this.dispatches = [];
     }
+
+    // All functions at once, since the signature of one can depend on the others.
+    enter(this: mut<Tree>, bodies: owned<Routine[]>): void {
+        this.methods = move(bodies);
+    }
 }
 
 export class SourceFiles {

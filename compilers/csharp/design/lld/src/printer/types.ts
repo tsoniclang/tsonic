@@ -1,15 +1,12 @@
+import { design } from "../design.js";
+import { type Applied } from "../tree/applied.js";
 import { Imports } from "../tree/names.js";
-import { design } from "../../design.js";
 import { ExecutorInputs } from "./runtime/executor.js";
 import { type Struct } from "../tree/item.js";
 import type { Type } from "../tree/type.js";
 import type { Tree, RootCalls, SourceFiles } from "../tree/tree.js";
 import type { Routine } from "../tree/routine.js";
 
-// Rules 4 and 11. Reserve the type name and fields in each instance scope.
-// Allocate methods distinct from their enclosing type before suffixing a conflict.
-// Reserve representative generic methods by module and arity before
-// closed applications. Only closed routines use an instance suggestion.
 export class Symbols {
     executor: ExecutorInputs;
     readonly root: RootCalls | null;
@@ -19,24 +16,25 @@ export class Symbols {
     /** [lld] From the folder of a generated file to the folder of the project. Only `#line` uses it. Empty without sources on disk. */
     sourceRoot: string;
     readonly hidden: Set<string>;
-    instanceNames: Map<string, Set<string>>;
+    instanceNames: Map<uint32, Set<string>>;
     scope: Set<string>;
+    constructed: Set<uint32>;
     /** [lld] Physical cell fields by product and logical index. Preserve logical names for all paths and use the cell itself only for construction or a whole loan. */
-    cellFields: Map<string, Set<uint32>>;
+    cellFields: Map<uint32, Set<uint32>>;
     /** [lld] A storage conversion, property, cell or indirect field cannot initialize a native alias through its getter. */
-    indirectFields: Map<string, Set<uint32>>;
+    indirectFields: Map<uint32, Set<uint32>>;
     readonly payloads: Map<uint32, string>;
     readonly tags: Map<uint32, string>;
     /** [lld] By destination then canonical tag, a factory name or the empty string for a legal implicit conversion. An overloaded call retains a concrete argument type. */
-    constructorsByArm: Map<string, Map<uint32, string>>;
+    constructorsByArm: Map<uint32, Map<uint32, string>>;
     overloaded: Set<uint32>;
-    products: Map<uint32, string>;
-    fields: Map<string, string[]>;
+    products: Map<uint32, uint32>;
+    spellings: Map<uint32, string>;
+    fields: Map<uint32, string[]>;
     bodies: Map<string, string[]>;
-    /** [lld] Selected native interface lists per declaring type and the ordinary methods which implement them. */
-    interfaces: Map<string, string[]>;
     implementations: Set<uint32>;
-    readonly constructors: Map<uint32, string>;
+    readonly constructors: Set<uint32>;
+    readonly holders: Map<uint32, string>;
     readonly members: Set<uint32>;
     /** [lld] Receiver signatures using a stable address, from the method declaration. A list clone delegate adapts its readonly seed to this formal. */
     readonly storedReceivers: Set<uint32>;
@@ -60,22 +58,29 @@ export class Symbols {
     received: string;
     lists: Map<uint32, string>;
     policies: Map<uint32, string>;
-    /** [lld] Generated ref aliases mapped to their stable source slots for this routine. Exclude aliases from lexical name allocation and reuse the source spelling for all reads and writes. */
-    aliases: Map<uint32, uint32>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
     /** [lld] Module declarations whose selected consumers require the actual location. */
     /** [lld] Concrete union names for which a body constructs the absent case. */
-    absent: Set<string>;
+    absent: Set<uint32>;
     constantCells: Set<uint32>;
     constantOwners: Map<uint32, string>;
     supportImports: string;
 
+    readonly applications: Map<uint32, Applied>;
+    ends: Map<uint32, string[]>;
+
     /** [lld] Seed each member scope with its container, then resolve all uses against the same module and member names. */
     /** [lld] Index the receiver convention of every selected method even when a sibling supplies its declaration. */
     /** [lld] Classify the one receiver slot of each routine for constructors, methods, extension calls and their source naming scopes. A lexical routine keeps its own name. */
-    constructor(tree: Tree, types: Struct[], runtime: boolean, modules: owned<SourceFiles>) {
+    constructor(
+        tree: Tree,
+        types: Struct[],
+        runtime: boolean,
+        modules: owned<SourceFiles>,
+        applications: owned<Map<uint32, Applied>>,
+    ) {
         design();
     }
 
@@ -84,10 +89,12 @@ export class Symbols {
     tag(armIndex: uint32): string {
         design();
     }
+
     /** [lld] Emit the tag table once for the selected union layouts. Each initializer alone contains the numeric identity. */
     tagDeclarations(): string {
         design();
     }
+
     arm(armIndex: uint32): string {
         design();
     }
@@ -102,16 +109,20 @@ export class Symbols {
         design();
     }
 
-    product(id: uint32): string {
+    closed(id: uint32): string {
+        design();
+    }
+
+    product(id: uint32): uint32 {
+        design();
+    }
+
+    field(struct: uint32, index: uint32): string {
         design();
     }
 
     /** [lld] The declared member without following a cell to its payload. */
-    physicalField(name: string, index: uint32): string {
-        design();
-    }
-
-    field(name: string, index: uint32): string {
+    physicalField(struct: uint32, index: uint32): string {
         design();
     }
 
@@ -136,11 +147,49 @@ export class Symbols {
     qualifier(type: string): string {
         design();
     }
+
     /** [lld] Resolve a declaration name. The consumer selects the cell or the stored value. */
     constant(id: uint32): string {
         design();
     }
+
     qualified(id: uint32): string {
+        design();
+    }
+
+    applied(id: uint32): string {
+        design();
+    }
+
+    structOf(id: uint32): string {
+        design();
+    }
+
+    holder(id: uint32): string {
+        design();
+    }
+
+    passed(id: uint32, args: string): string {
+        design();
+    }
+
+    takesExecutor(id: uint32): boolean {
+        design();
+    }
+
+    body(id: uint32): uint32 {
+        design();
+    }
+
+    ownerOf(row: Applied | null): string {
+        design();
+    }
+
+    given(row: Applied | null): string {
+        design();
+    }
+
+    arguments(method: uint32, owner: string[], own: string[]): string {
         design();
     }
 
@@ -164,18 +213,17 @@ export class Symbols {
     }
 }
 
+/** [lld] Include the comma only for a nonempty trailing site argument. */
+export function siteArgument(site: string): string {
+    design();
+}
+
 /** [lld] The representative uses an open type parameter only where the selected origin provides it. */
 export function typeName(type: Type): string {
     design();
 }
 
-/** [lld] Reserve the module class spelling inside that class before naming any members. */
-function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
-    design();
-}
-
-/** [lld] Include the comma only for a nonempty trailing site argument. */
-export function siteArgument(site: string): string {
+function environmentEnds(tree: Tree): Set<uint32> {
     design();
 }
 
@@ -186,5 +234,10 @@ function reserveDefinitions(
     scopes: mut<Map<uint32, Set<string>>>,
     names: mut<Map<uint32, string>>,
 ): void {
+    design();
+}
+
+/** [lld] Reserve the module class spelling inside that class before naming any members. */
+function memberScopes(modules: SourceFiles): Map<uint32, Set<string>> {
     design();
 }

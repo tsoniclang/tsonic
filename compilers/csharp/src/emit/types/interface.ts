@@ -1,6 +1,5 @@
 import { resultType, scalarInput, storedInput } from "../../layout/loan.js";
 import { armType } from "../../layout/typing.js";
-import { Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { DeliveryKey } from "@core/storage/key";
 import type { DispatchRequest } from "../../layout/requirements.js";

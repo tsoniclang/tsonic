@@ -1,11 +1,10 @@
+import { payloadOf } from "../../layout/generic/spelling.js";
 import { type GenericForm } from "../../layout/generic/classes.js";
 import { Id } from "@base/identity/id";
-import { payloadOf } from "../../layout/generic/policies.js";
 import { kindList } from "@types/domains/domains";
 import { ownCycle } from "./cycle.js";
 // The end of a generic struct. One method serves all applications: a field that the parameters write ends through their
 // policies, and any other field ends as it does in a struct without parameters.
-import { rowAt, rowCount } from "@platform/list";
 import { Cleanup } from "@core/storage/layout";
 import type { InstanceId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
@@ -27,6 +26,17 @@ import type { Type } from "../../tree/type.js";
 import { itemSlot } from "../types/declared.js";
 import { EndStack, stepRelease, location } from "./step.js";
 import { absence } from "../../layout/union.js";
+
+// The ends of a generic struct are written with its parameters in scope.
+class FormEnd {
+    readonly steps: borrow<EndStack, steps>;
+    readonly scopes: borrow<Scopes, scopes>;
+
+    constructor(steps: EndStack, scopes: Scopes) {
+        this.steps = steps;
+        this.scopes = scopes;
+    }
+}
 
 export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: TypeId[]): Routine | null {
     const own = item.handle ?? item.type;
@@ -59,6 +69,7 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
         end.receiver = 0;
     }
     hook(steps, item, members, end);
+    const form = new FormEnd(steps, scopes);
     if (item.tags.len() === 0) {
         const first = members[0];
         let i = fieldRun(program, first).count;
@@ -78,7 +89,7 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
                 place.fields.push(object);
             }
             place.fields.push(fieldMember(first.position, i));
-            part(steps, scopes, item.fields[i], types, move(place), end);
+            part(form, item.fields[i], types, move(place), end);
         }
         return move(end);
     }
@@ -87,7 +98,7 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
         for (const type of members) {
             types.push(program.types.member(type, armAt(program, type, i)));
         }
-        arm(steps, scopes, item, i, types, end);
+        arm(form, item, i, types, end);
     }
     return move(end);
 }
@@ -139,14 +150,14 @@ function hook(steps: EndStack, item: Struct, members: TypeId[], end: mut<Routine
 }
 
 // Only the active alternative has an end.
-function arm(steps: EndStack, scopes: Scopes, item: Struct, index: uint32, types: TypeId[], end: mut<Routine>): void {
+function arm(form: FormEnd, item: Struct, index: uint32, types: TypeId[], end: mut<Routine>): void {
     const tag = item.tags[index];
     const yes = end.child();
     end.enter(yes);
     let place = new Reference(0);
     place.fields.push(new Member("Data", null));
     place.fields.push(new Member("a", tag));
-    part(steps, scopes, item.fields[index], types, move(place), end);
+    part(form, item.fields[index], types, move(place), end);
     end.leave();
     if (end.blocks[yes].nodes.len() === 0) {
         return;
@@ -161,9 +172,10 @@ function arm(steps: EndStack, scopes: Scopes, item: Struct, index: uint32, types
 
 // A list or a shared object of a type that contains itself goes to the stack of the pending ends, so that a long chain
 // needs no long call stack. The type system has no other field that closes such a cycle.
-function pushed(steps: EndStack, scopes: Scopes, slot: Type, type: TypeId): string {
-    const shapes: borrow<Shapes> = steps.shapes;
-    const program: borrow<Program> = steps.program;
+function pushed(form: FormEnd, slot: Type, type: TypeId): string {
+    const scopes: borrow<Scopes> = form.scopes;
+    const shapes: borrow<Shapes> = form.steps.shapes;
+    const program: borrow<Program> = form.steps.program;
     const declared = slot.declared;
     if (declared === null) {
         return "";
@@ -189,14 +201,9 @@ function pushed(steps: EndStack, scopes: Scopes, slot: Type, type: TypeId): stri
 }
 
 // The applications agree on the form of a field, but not on whether its value has anything to end.
-function part(
-    steps: EndStack,
-    scopes: Scopes,
-    slot: Type,
-    types: TypeId[],
-    place: owned<Reference>,
-    end: mut<Routine>,
-): void {
+function part(form: FormEnd, slot: Type, types: TypeId[], place: owned<Reference>, end: mut<Routine>): void {
+    const steps: borrow<EndStack> = form.steps;
+    const scopes: borrow<Scopes> = form.scopes;
     const program: borrow<Program> = steps.program;
     const line = new Line("", 1, 1, true);
     const carrier = program.types.carrier(types[0]);
@@ -230,7 +237,7 @@ function part(
         stepRelease(steps, types[0], release.place, end, null);
         return;
     }
-    const action = end.stepped ? pushed(steps, scopes, slot, types[0]) : "";
+    const action = end.stepped ? pushed(form, slot, types[0]) : "";
     if (!action.isEmpty()) {
         if (!slot.optional) {
             release.action = action;

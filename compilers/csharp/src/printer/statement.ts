@@ -195,11 +195,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         const member = symbols.members.contains(symbols.body(hook));
         const stored = value.storedReceiver;
         const receiver = stored !== null ? "__releaseHome" : "ref " + place;
-        const args = withCaller(
-            symbols.executor.caller,
-            symbols.executor.methods.contains(hook),
-            member ? "" : receiver,
-        );
+        const args = symbols.passed(hook, member ? "" : receiver);
         const target = member ? place + "." + symbols.method(symbols.body(hook)) : symbols.applied(hook);
         call = `${target}(${args});`;
         if (!member && stored !== null) {

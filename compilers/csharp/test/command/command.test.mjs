@@ -399,10 +399,8 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
         'import { attr, cname } from "lang:attributes";\nattr(cname("invert")); export function twice(n: boolean): boolean { return !n; }',
     );
     invoke(cwd, "build", 0);
-    assert.doesNotMatch(
-        moduleSource(cwd, { entry: "invert", owner: "global::Unnamed.Inner.Main", method: "Twice" }),
-        /UnmanagedCallersOnly/,
-    );
+    const inverted = moduleSource(cwd, { entry: "invert", owner: "global::Unnamed.Inner.Main", method: "Twice" });
+    assert.doesNotMatch(inverted, /UnmanagedCallersOnly/);
     assert.match(
         readFileSync(symbol, "utf8"),
         /public static byte Symbol\d+\(byte (n)\) => global::Unnamed\.Inner\.Main\.Twice\(\1 != 0\) \? \(byte\)1 : \(byte\)0;/,
@@ -578,9 +576,9 @@ export function main(): void {
     const text = moduleSource(cwd);
     assert.match(
         text,
-        /private sealed class Storage\s*\{[^}]*\[global::@System\.@NonSerializedAttribute\(\)\] internal int _n256;/,
+        /private struct Storage\s*\{[^}]*\[global::@System\.@NonSerializedAttribute\(\)\] internal int _n256;/,
     );
-    assert.match(text, /internal readonly ref int _n256 => ref data\._n256;/);
+    assert.match(text, /internal readonly ref int _n256 => ref data\.Value\._n256;/);
 });
 
 test("managed alignment requires a CLR guarantee at the marker", () => {
@@ -1025,7 +1023,7 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const source = moduleSource(cwd);
-    assert.match(source, /return Consume\(UnionLoan\.From\(valueCell\)\);/);
+    assert.match(source, /return Consume\(value\);/);
     assert.doesNotMatch(source, /Loan\.Snapshot\(\(\w+ switch/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });

@@ -227,7 +227,7 @@ public static class units {
     const code = moduleSource(cwd);
     assert.match(code, /\.@?unit\(a0, a1\)/);
     for (const method of ["view", "copy"]) {
-        assert.match(code, new RegExp(String.raw`\.@?${method}\(a0, new Arrays\.Input\(a1\)\)`));
+        assert.match(code, new RegExp(String.raw`\.@?${method}\(a0, new Arrays\.Input\(a1\.Part\(\)\)\)`));
     }
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 60000 });
 });
@@ -435,8 +435,8 @@ export function main():void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/\(items\.Element\(\(uint\)\w+\)\.clone\(\)\)/g)?.length, 3);
-    assert.equal(code.match(/\.clone\(\)/g)?.length, 3);
+    assert.equal(code.match(/\(items\.At\(\w+\)\.Clone\(\)\)/g)?.length, 3);
+    assert.equal(code.match(/\.Clone\(\)/g)?.length, 3);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -474,7 +474,7 @@ export function main(): void {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     const method = projectedReader(code);
-    assert.equal(method.match(/\bx\.part\b/g)?.length, 1);
+    assert.equal(method.match(/\bx\._part\b/g)?.length, 1);
     assert.doesNotMatch(code, /\.(?:Copy|clone)\(\)|Loan\.Of/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
@@ -640,8 +640,8 @@ export async function main(): Task<void> {
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
     assert.doesNotMatch(code, /ref readonly \w+ (saved|pending) = ref /);
-    assert.match(code, /UnionLoan saved\b/);
-    assert.match(code, /UnionLoan pending\b/);
+    assert.match(code, /\bsaved = Loan\.Field\(row, static place => ref place\.Value\._shape\);/);
+    assert.match(code, /\bpending = Loan\.Field\(rowCell, static place => ref place\.Value\._shape\);/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 

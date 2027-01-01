@@ -4,7 +4,6 @@ import { distinct } from "../../tree/item.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 import { typeName, type Symbols } from "../types.js";
-import { withCaller } from "./executor.js";
 
 // The function with this number.
 function routineOf(tree: Tree, method: uint32): borrow<Routine, tree> {
@@ -144,13 +143,19 @@ export function itemPolicy(symbols: Symbols, row: ItemPolicy, tree: Tree): strin
     return move(lines);
 }
 
+// A policy has the caller as an object.
+function hookInputs(symbols: Symbols, row: HookPolicy, method: uint32): string {
+    const caller = `(${row.executor})caller!`;
+    return symbols.executor.optional.contains(symbols.body(method)) ? "ref value, " + caller : caller + ", ref value";
+}
+
 export function hookPolicy(symbols: Symbols, row: HookPolicy): string[] {
     const type = symbols.spelling(typeName(row.type));
     const method = row.method;
     const call =
         method === null
             ? 'throw new global::System.InvalidOperationException("The end of a value that the program never ends")'
-            : `${symbols.applied(method)}(${withCaller(`(${row.executor})caller!`, symbols.executor.methods.contains(method), "ref value")})`;
+            : `${symbols.applied(method)}(${symbols.takesExecutor(method) ? hookInputs(symbols, row, method) : "ref value"})`;
     return [
         `    internal readonly struct ${row.name} : ${symbols.support("EndHook")}<${type}>`,
         "    {",

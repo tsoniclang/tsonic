@@ -1,3 +1,4 @@
+import { Conversion } from "../values/optional.js";
 import type { ExpressionRef } from "@core/bodies/structure";
 import type { Fill } from "@core/bodies/expressions";
 import { zeroArray } from "../values/constant.js";
@@ -136,7 +137,13 @@ export function groupValue(
         if (field.content.owned()) {
             const home = frame.routine.variables[frame.homes.local(receiver)].type;
             const wanted = fieldSlot(source.layout.shapes, frame.scopes, writtenOf(home, owner), item.position);
-            expression = deliverValue(frame, source, source.body.binding(saved).type, field.type, expression, wanted);
+            expression = deliverValue(
+                frame,
+                source,
+                new Conversion(source.body.binding(saved).type, field.type),
+                expression,
+                wanted,
+            );
         }
         frame.type = outer;
         return expression;

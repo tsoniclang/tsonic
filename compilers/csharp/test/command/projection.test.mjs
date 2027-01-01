@@ -1026,6 +1026,7 @@ export function main(): void {
     assert.match(main, /string Label\(/);
     assert.match(main, /using global::Platform;/);
     const holder = readFileSync(join(out, "Records/Holder.cs"), "utf8");
-    assert.match(holder, /using Model;/);
+    // One definition serves every application, so it names none of them.
+    assert.doesNotMatch(holder, /\bModel\b/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });

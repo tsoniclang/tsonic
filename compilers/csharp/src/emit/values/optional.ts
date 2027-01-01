@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { type Use } from "@program/targets/control/events";
 import { type Source } from "../frame/source.js";
 // The forms of `T | null`: uint? and string? in a slot of a known type, Maybe<T> for every other T and for a type
@@ -108,15 +109,27 @@ export function absent(frame: mut<Frame>, wanted: Type): uint32 {
     return frame.add(value);
 }
 
+// The source type of a value and the source type of its destination.
+export class Conversion implements ImplicitlyCopyable {
+    readonly from: TypeId;
+    readonly to: TypeId;
+
+    constructor(from: TypeId, to: TypeId) {
+        this.from = from;
+        this.to = to;
+    }
+}
+
 // Null if the value is a larger union, which has a tag of its own.
 export function deliverOptional(
     frame: mut<Frame>,
     program: Program,
-    from: TypeId,
-    to: TypeId,
+    types: Conversion,
     value: uint32,
     wanted: Type,
 ): uint32 | null {
+    const from = types.from;
+    const to = types.to;
     const actual = frame.routine.expressionTypes[value];
     if (optionalForm(actual)) {
         return adapt(frame, value, wanted);

@@ -795,7 +795,7 @@ export function main(): void {
 }`,
     );
     invoke(cwd, "build", 0);
-    assert.match(moduleSource(cwd), /\bFindUnits\(/);
+    assert.match(moduleSource(cwd), /\bFindAt\(/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 90000,
@@ -874,9 +874,10 @@ export function main(): void {
     );
     invoke(cwd, "build", 0);
     const code = moduleSource(cwd);
-    assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 3);
-    // A loop with an early exit closes its cursor only while it is open.
-    assert.equal(code.match(/\b@?\w+\.End\(\);/g)?.length, 3);
+    assert.equal(code.match(/foreach \(long \w+ in \w+\)/g)?.length, 2);
+    // A loop with an early exit steps the cursor itself and closes it only while it is open.
+    assert.equal(code.match(/\.MoveNext\(out \w+\)/g)?.length, 1);
+    assert.equal(code.match(/\b@?\w+\.End\(\);/g)?.length, 1);
     assert.doesNotMatch(code, /!\.Current;/);
     assert.doesNotMatch(code, /\.Take\(\)\.Next\(\)/);
     assert.equal(code.match(/Number\.Divide\(/g)?.length, 1);

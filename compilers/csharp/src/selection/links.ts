@@ -295,7 +295,7 @@ export function buildAdapters(
             if (call === null) {
                 return new Refusal("CSHARP_LINK", "Cannot bind foreign operation " + external.name, binding.site);
             }
-            adapterInputs(program, selected, layout.executor, call);
+            adapterInputs(layout.shapes, layout.executor, call);
             layout.requests.adapter(call, binding.site);
             result.push(move(call));
             continue;
@@ -310,7 +310,7 @@ export function buildAdapters(
                     binding.site,
                 );
             }
-            adapterInputs(program, selected, layout.executor, runtime);
+            adapterInputs(layout.shapes, layout.executor, runtime);
             layout.requests.adapter(runtime, binding.site);
             result.push(move(runtime));
             continue;
@@ -341,7 +341,7 @@ export function buildAdapters(
                 );
             }
         }
-        adapterInputs(program, selected, layout.executor, adapter);
+        adapterInputs(layout.shapes, layout.executor, adapter);
         layout.requests.adapter(adapter, binding.site);
         const first = layout.shapes.table.routines.operation(key);
         if (first === null) {

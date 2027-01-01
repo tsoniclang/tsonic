@@ -1,3 +1,4 @@
+import { payloadOf } from "../../layout/generic/spelling.js";
 // Which generic declarations contain themselves: class Node<T> { value: T; next: Node<T> | null; }. A cycle that only
 // closes through a parameter, such as a Scope in the Map<string, Scope> of a Scope, belongs to the argument.
 import type { Program } from "@program/rows/program";
@@ -6,7 +7,6 @@ import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import { Variable, type TypeId } from "@types/rows/type-rows";
 import { openArm, openField } from "../../layout/application.js";
 import { fieldAt, fieldRun, ownStruct } from "../../layout/class.js";
-import { payloadOf } from "../../layout/generic/policies.js";
 import { Written } from "../../layout/scopes.js";
 
 export function ownCycle(program: Program, definitions: Definitions, type: TypeId): boolean {

@@ -1,5 +1,6 @@
+import { quoted } from "./machine/words.js";
 import { leading, trailing } from "./comments.js";
-import type { Notes } from "../tree/item.js";
+import type { Notes } from "../tree/notes.js";
 import { Declare, Evaluate, Assign, ReleaseValue, Yield } from "../tree/statement.js";
 import type { Case, Line, Statement, Reader } from "../tree/statement.js";
 import {
@@ -16,7 +17,6 @@ import {
     Conditional,
     DefaultValue,
 } from "../tree/expression.js";
-import { quoted } from "./machine/words.js";
 import type { Tree } from "../tree/tree.js";
 import { typeName } from "./types.js";
 import {

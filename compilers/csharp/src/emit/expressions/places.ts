@@ -22,7 +22,7 @@ import {
 } from "@program/targets/control/events";
 import { BindingRef } from "@core/bodies/structure";
 import { copied, taken } from "../values/transfer.js";
-import { adapt, optionalForm } from "../values/optional.js";
+import { adapt, optionalForm, Conversion } from "../values/optional.js";
 import { expressionType } from "../types/declared.js";
 import { rowCount, rowAt } from "@platform/list";
 import { projection, armOf, partLoan } from "../values/place.js";
@@ -235,7 +235,7 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
         initial = unionRead(frame, source, use, value);
     } else if (optionalForm(target) || (target.union && destination.mode.owned())) {
         const original = source.body.expression(use.expression).type;
-        initial = deliverValue(frame, source, original, destination.type, value, target);
+        initial = deliverValue(frame, source, new Conversion(original, destination.type), value, target);
     }
     if (settle(frame, index, initial)) {
         return frame.add(new Reference(index));

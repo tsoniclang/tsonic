@@ -1,3 +1,5 @@
+import { blockKind, nativeBlock, wide } from "./backing.js";
+import { typed, payloadOf } from "./generic/spelling.js";
 import type { Routine } from "../tree/routine.js";
 import { Requirements } from "./requirements.js";
 import { rolePointer } from "@source/facts";
@@ -12,12 +14,9 @@ import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { storedHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
-import { nullablePayload, tagged } from "./union.js";
+import { tagged } from "./union.js";
 import { argumentsOf } from "./application.js";
-import { typed } from "./generic/classes.js";
-import { payloadOf } from "./generic/policies.js";
 import { Written } from "./scopes.js";
-import { blockKind, nativeBlock, wide } from "./shape.js";
 import {
     aggregateType,
     armType,

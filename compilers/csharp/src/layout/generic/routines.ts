@@ -1,3 +1,4 @@
+import { typed, spellable } from "./spelling.js";
 import { Limits } from "./loading.js";
 import { ownStruct } from "../class.js";
 import { formKey, generic } from "../application.js";
@@ -38,20 +39,19 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { Dependence, instanceTarget, Needs } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
-import { spellable, typed } from "./classes.js";
-import { Required } from "./required.js";
+import { Required, Caller } from "./required.js";
 import { Written } from "../scopes.js";
 import { StoredForms } from "./stored.js";
 
 // What decides whether C# can write a body with its parameters.
 class Forms {
-    readonly operations: Operations;
+    readonly natives: Operations;
     readonly required: Required;
     readonly stored: StoredForms;
     limits: Limits;
 
     constructor(program: Program, selected: Selection, definitions: Definitions, operations: owned<Operations>) {
-        this.operations = move(operations);
+        this.natives = move(operations);
         this.required = new Required(program, selected, definitions);
         this.stored = new StoredForms(program, selected, definitions);
         this.limits = new Limits(program, definitions);
@@ -64,6 +64,8 @@ export class Routines {
     private readonly dependence: Dependence;
     // By instance: one if its body has closed types.
     private readonly closed: Uint32Vector;
+    // By the first instance of a body: whether all its applications need the executor of the caller, or some of them.
+    private readonly callers: Uint32Vector;
     // By instance: the place of its physical form among those of its function, and zero for the plain one.
     private readonly physical: Uint32Vector;
 
@@ -99,12 +101,13 @@ export class Routines {
         while (moved) {
             moved = false;
             for (let i: uint32 = 0; i < count; i += 1) {
+                if (closed.at(i) !== 0 || !selected.facts.index.body(i)) {
+                    continue;
+                }
                 const id = new Id<InstanceKey>(i);
-                if (
-                    closed.at(i) === 0 &&
-                    selected.facts.index.body(i) &&
-                    callsClosed(program, selected, definitions, id, closed, dependence)
-                ) {
+                const body = selected.body(i, new Host());
+                const caller = new Caller(id, routineSubject(program, selected, id), body);
+                if (callsClosed(program, definitions, caller, closed, dependence)) {
                     closed.replace(i, 1);
                     moved = true;
                 }
@@ -125,6 +128,7 @@ export class Routines {
             }
         }
         this.physical = physicalForms(program, selected, forms.stored, closed);
+        this.callers = callers(selected, groups, count);
         this.forms = move(forms);
         this.groups = move(groups);
         this.dependence = move(dependence);
@@ -133,7 +137,7 @@ export class Routines {
 
     // The first application of a native operation that serves all of them.
     operation(target: Id<ExternalKey>): uint32 | null {
-        return this.forms.operations.first(target);
+        return this.forms.natives.first(target);
     }
 
     omits(declaration: uint32, position: uint32): boolean {
@@ -183,6 +187,18 @@ export class Routines {
         return number < this.closed.count() ? this.groups.routine(new Id<InstanceKey>(number)).position : number;
     }
 
+    // One body serves all applications, so it takes the executor if one of them needs it.
+    needsExecutor(selected: Selection, number: uint32): boolean {
+        return number < this.callers.count()
+            ? this.callers.at(this.first(number)) !== 0
+            : selected.facts.needsExecutor(number);
+    }
+
+    // Some applications do not need it, and their callers can have none.
+    optionalExecutor(number: uint32): boolean {
+        return number < this.callers.count() && this.callers.at(this.first(number)) === someNeed;
+    }
+
     open(number: uint32): boolean {
         return number < this.closed.count() && this.closed.at(number) === 0;
     }
@@ -215,6 +231,30 @@ export class Routines {
             ? this.groups.implementation(selected, this.groups.routine(new Id<InstanceKey>(number)))
             : selected.body(number, new Host());
     }
+}
+
+const someNeed: uint32 = 2;
+
+function callers(selected: Selection, groups: Representatives, count: uint32): Uint32Vector {
+    let needs = zeros(count);
+    let without = zeros(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (!selected.facts.index.body(i)) {
+            continue;
+        }
+        const first = groups.routine(new Id<InstanceKey>(i)).position;
+        if (selected.facts.needsExecutor(i)) {
+            needs.replace(first, 1);
+        } else {
+            without.replace(first, 1);
+        }
+    }
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (needs.at(i) !== 0 && without.at(i) !== 0) {
+            needs.replace(i, someNeed);
+        }
+    }
+    return move(needs);
 }
 
 function physicalForms(program: Program, selected: Selection, stored: StoredForms, closed: Uint32Vector): Uint32Vector {
@@ -384,6 +424,7 @@ function shared(
         }
     }
     const body = selected.body(id.position, new Host());
+    const caller = new Caller(id, subject, body);
     if (!spellable(program, source, limits, new Written(source.result(id), body.signature.result.type, 0))) {
         return false;
     }
@@ -403,7 +444,7 @@ function shared(
             !spellable(program, source, limits, new Written(source.expression(id, ref), row.type, 0)) ||
             !answered(program, source, forms.required, id, ref) ||
             computes(program, source, body, id, row.kind) ||
-            !callable(program, source, ref, id, row.kind, forms.operations)
+            !callable(program, source, caller, ref, forms.natives)
         ) {
             return false;
         }
@@ -480,11 +521,12 @@ function plainEquality(program: Program, type: TypeId): boolean {
 function callable(
     program: Program,
     source: Definitions,
+    caller: Caller,
     ref: ExpressionRef,
-    id: Id<InstanceKey>,
-    kind: ExpressionKind<Use, Invocation, Suspension>,
     operations: Operations,
 ): boolean {
+    const id = caller.id;
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = caller.body.expression(ref).kind;
     if (is<FunctionValue<Use>>(kind)) {
         return false;
     }
@@ -524,17 +566,17 @@ function dependent(program: Program, source: Definitions, id: Id<InstanceKey>, r
 
 function callsClosed(
     program: Program,
-    selected: Selection,
     source: Definitions,
-    id: Id<InstanceKey>,
+    caller: Caller,
     closed: Uint32Vector,
     dependence: Dependence,
 ): boolean {
-    const subject = routineSubject(program, selected, id);
+    const id = caller.id;
+    const subject = caller.subject;
     if (subject.count === 0) {
         return false;
     }
-    const body = selected.body(id.position, new Host());
+    const body: borrow<SelectedBody> = caller.body;
     for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
         const ref = body.expressionRef(i);
         const row = body.expression(ref);

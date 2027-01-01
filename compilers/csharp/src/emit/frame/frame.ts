@@ -177,14 +177,13 @@ export class Frame {
         homes: owned<Homes>,
         requests: owned<Requirements>,
         scopes: owned<Scopes>,
-        site: SourceSite,
-        emission: owned<Emission>,
+        source: Source,
     ) {
         this.names = null;
-        this.emission = move(emission);
+        this.emission = source.body.emission(source.cleanup);
         this.requests = move(requests);
         this.scopes = move(scopes);
-        this.site = site;
+        this.site = source.body.definition.site;
         this.issue = homes.issue;
         this.homes = move(homes);
         this.routine = move(routine);

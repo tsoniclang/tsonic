@@ -1,3 +1,5 @@
+import { nativeBlock, structOwner, wide, backedElement } from "./backing.js";
+import { typed, payloadOf } from "./generic/spelling.js";
 // The native type of every slot. This is the only file that spells a type. A parameter gives its name, a container and an
 // application spell their parts first. So the closed type Row<string, uint> is Row<K, V> with the arguments put in.
 import { type ClassLayout, Cleanup } from "@core/storage/layout";
@@ -37,12 +39,10 @@ import {
     storedHandle,
     storedSlot,
 } from "./class.js";
-import { type GenericForm, typed } from "./generic/classes.js";
+import { type GenericForm } from "./generic/classes.js";
 import { className, qualified } from "./platform.js";
-import { payloadOf } from "./generic/policies.js";
 import { type Scopes, Written } from "./scopes.js";
 import { fits, type Shapes } from "./size.js";
-import { backedElement, nativeBlock, structOwner, wide } from "./shape.js";
 import { nullablePayload } from "./union.js";
 
 const owner: string = "global::Tsonic.Runtime.Owner";

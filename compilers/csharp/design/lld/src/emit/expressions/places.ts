@@ -1,40 +1,17 @@
-import type { Invocation } from "@program/targets/control/bodies";
-import type { Read, Call } from "@core/bodies/expressions";
-import type { BindingRef } from "@core/bodies/structure";
-import type { TypeId } from "@types/rows/type-rows";
-import type { Frame } from "../frame/frame.js";
+import { design } from "../../design.js";
+import { type Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import type { Location, Use } from "@program/targets/control/events";
-import { design } from "../../../design.js";
+import { type Location, type Use } from "@program/targets/control/events";
+import type { TypeId } from "@types/rows/type-rows";
+import { Read } from "@core/bodies/expressions";
 
-// At a stored-loan boundary expose an existing whole field cell as a normal descriptor. Reborrow the cell directly, without a projection object.
 /** [lld] Choose the original local or backing, then call projection once per component of the saved path. SelectOnly never reads the occupant. Carry the root binding or module constant type along the selected path. Each component supplies the type for the following projection. */
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     design();
 }
 
-/** [lld] Follow only a field and single-owner ref steps to a named root. An evaluated index, invocation, conversion, take or descriptor requires its own observation. */
-function fieldPlace(frame: Frame, index: uint32): boolean {
-    design();
-}
-
-/** [lld] Verify the operand has only a compiler-created save with no independent identity, release, mediation or retention. */
-function confinedInput(source: Source, use: Use, field: boolean, converted: boolean): boolean {
-    design();
-}
-
-/** [lld] Fold only an unbroken suffix of anonymous saves belonging to the actual call. Keep all ownership, guard and failure edges. The converted value must be a fresh construction delivered by value. */
-export function presentArguments(
-    frame: mut<Frame>,
-    source: Source,
-    call: Call<Use, Invocation>,
-    values: mut<uint32[]>,
-): void {
-    design();
-}
-
-/** [lld] Deliver an adjacent synthetic argument directly for an immutable read, a constant with no physical copy, or a confined field ref whose observation needs no computation. Preserve the declaration when any backing, selector, conversion, cleanup, materialization or retained identity relies on it. */
-export function directInput(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 | null {
+/** [lld] Record a named field whose location is used: it is lent, a loan of it is stored, or a part of it changes. A property-only attribute on such a field is refused. */
+export function requireLocation(frame: mut<Frame>, source: Source, use: Use): void {
     design();
 }
 
@@ -57,6 +34,14 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: uint32)
     design();
 }
 
+/** [lld]
+ * C# has no lambda over a member of a struct, or over an input that is a reference. A loan that such a holder stores
+ * leaves the holder first, and the lambda takes the copy. A place inside the holder itself is not changed here.
+ */
+export function outsideHolder(frame: mut<Frame>, source: Source, place: Location, value: uint32): uint32 {
+    design();
+}
+
 /** [lld] Read the root and every supplied component, preserving its native type and ref identity. */
 export function location(frame: mut<Frame>, source: Source, place: Location): uint32 {
     design();
@@ -67,37 +52,8 @@ export function sameLayout(frame: Frame, first: uint32, second: uint32): boolean
     design();
 }
 
-/** [lld] A saved read may use a CLR reference only for an addressed input, selected projection or byref result. Use the same classification for conditional places and saves. */
-/** [lld] A field or union arm converted at a CLR loading boundary and any subprojection of its value are not native reference initializers. Consult the selected owner for a direct arm even if the expression has no location path. */
-export function convertedPlace(source: Source, use: Use): boolean {
-    design();
-}
-
 /** [lld] Require a source loan or selection and exclude converted places. A call needs a non-owning result that layout does not carry by value. A lowered conditional must itself return by reference. Apply this rule to local declarations, saves and each selected arm. */
 export function addressable(frame: Frame, source: Source, use: Use, value: uint32): boolean {
-    design();
-}
-
-/** [lld]
- * C# has no lambda over a member of a struct, or over an input that is a reference. A loan that such a holder stores
- * leaves the holder first, and the lambda takes the copy. A place inside the holder itself is not changed here.
- */
-export function outsideHolder(frame: mut<Frame>, source: Source, place: Location, value: uint32): uint32 {
-    design();
-}
-
-/** [lld] A constructor of a struct that lends the value it builds gets factoryHome. Return the loan of the whole value if the operand is the receiver itself, otherwise null. A constructor that is a factory for another reason keeps its ordinary local. */
-function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | null {
-    design();
-}
-
-/** [lld] Record a named field whose location is used: it is lent, a loan of it is stored, or a part of it changes. A property-only attribute on such a field is refused. */
-export function requireLocation(frame: mut<Frame>, source: Source, use: Use): void {
-    design();
-}
-
-/** [lld] Retain the selected binding behind a whole loan, a certified reborrow or a direct place. Keep the original priority when selecting its stable home. */
-function stabilizeRoot(frame: mut<Frame>, use: Use): void {
     design();
 }
 
@@ -108,12 +64,21 @@ export function storedLocation(frame: mut<Frame>, source: Source, use: Use, valu
     design();
 }
 
-/** [lld] Only the literal absence supplying an anonymous temporary without identity, a conditional lifetime, support or backing may be represented directly. A mutable declaration qualifies only for the singleton type. */
-export function absentInput(source: Source, use: Use, saved: BindingRef, declaration: boolean): boolean {
+/** [lld] Resolve the selected binding to its home or singleton, and constants to the declared module value. The caller consumes acquisition, observation and handoff in order. */
+export function readPlace(frame: mut<Frame>, source: Source, node: Read): uint32 {
     design();
 }
 
-/** [lld] Resolve the selected binding to its home or singleton, and constants to the declared module value. The caller consumes acquisition, observation and handoff in order. */
-export function readPlace(frame: mut<Frame>, source: Source, node: Read): uint32 {
+export function projected(frame: Frame, value: uint32): boolean {
+    design();
+}
+
+/** [lld] Retain the selected binding behind a whole loan, a certified reborrow or a direct place. Keep the original priority when selecting its stable home. */
+function stabilizeRoot(frame: mut<Frame>, source: Source, use: Use): void {
+    design();
+}
+
+/** [lld] A constructor of a struct that lends the value it builds gets factoryHome. Return the loan of the whole value if the operand is the receiver itself, otherwise null. A constructor that is a factory for another reason keeps its ordinary local. */
+function builtHome(frame: mut<Frame>, place: Location, value: uint32): uint32 | null {
     design();
 }

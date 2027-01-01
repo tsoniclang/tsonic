@@ -1,11 +1,12 @@
+import { payloadOf } from "./spelling.js";
 import { carrierUnsafeCell } from "@types/rows/carrier";
+import { Caller } from "./required.js";
 import { type Routines } from "./routines.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import type { InstanceKey } from "@core/storage/key";
 import { Compare, type ExpressionKind } from "@core/bodies/expressions";
 import { type ExpressionRef, type BindingRef } from "@core/bodies/structure";
-import type { Declaration } from "@names/declarations/declaration";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { optionalPayload } from "@program/types/type-contents";
@@ -102,7 +103,7 @@ export class Policies {
         }
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
             const id = new Id<InstanceKey>(i);
-            const declaration = program.rows.generic(id);
+            const declaration = program.generic(id);
             if (declaration === null || !selected.facts.index.body(i)) {
                 continue;
             }
@@ -149,6 +150,7 @@ export class Policies {
             return;
         }
         const body = selected.body(id.position, new Host());
+        const caller = new Caller(id, subject, body);
         this.names(program, source, subject, new Written(source.result(id), body.signature.result.type, 0));
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const row = rowAt(body.bindings, i);
@@ -157,30 +159,24 @@ export class Policies {
         for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
             const ref = body.expressionRef(i);
             if (body.expression(ref).reachable) {
-                this.names(program, source, subject, this.expression(source, body, id, ref));
+                this.names(program, source, subject, this.expression(source, caller, ref));
             }
         }
-        this.operations(program, source, subject, body, id);
-        this.calls(program, selected, source, subject, body, id);
+        this.operations(program, source, caller);
+        this.calls(program, selected, source, caller);
         if (routines.open(id.position)) {
-            this.choices(program, source, routines, subject, body, id);
+            this.choices(program, source, routines, caller);
         }
     }
 
-    private expression(source: Definitions, body: SelectedBody, id: Id<InstanceKey>, ref: ExpressionRef): Written {
-        return new Written(source.expression(id, ref), body.expression(ref).type, 0);
+    private expression(source: Definitions, caller: Caller, ref: ExpressionRef): Written {
+        return new Written(source.expression(caller.id, ref), caller.body.expression(ref).type, 0);
     }
 
     // The values that the body itself ends, copies or compares.
-    private operations(
-        this: mut<Policies>,
-        program: Program,
-        source: Definitions,
-        subject: Subject,
-        body: SelectedBody,
-        id: Id<InstanceKey>,
-    ): void {
-        const sites = source.operations(id);
+    private operations(this: mut<Policies>, program: Program, source: Definitions, caller: Caller): void {
+        const subject = caller.subject;
+        const sites = source.operations(caller.id);
         for (let i: uint32 = 0; i < rowCount(sites.ends); i += 1) {
             const end = rowAt(sites.ends, i);
             let root: BindingRef | null = null;
@@ -191,12 +187,12 @@ export class Policies {
                 root = end.source;
             }
             if (root !== null) {
-                const row = body.binding(root);
+                const row = caller.body.binding(root);
                 this.stores(program, source, subject, new Written(row.declared, row.type, 0));
             }
         }
         for (let i: uint32 = 0; i < rowCount(sites.copies); i += 1) {
-            this.stores(program, source, subject, this.expression(source, body, id, rowAt(sites.copies, i)));
+            this.stores(program, source, subject, this.expression(source, caller, rowAt(sites.copies, i)));
         }
     }
 
@@ -206,10 +202,11 @@ export class Policies {
         program: Program,
         source: Definitions,
         routines: Routines,
-        subject: Subject,
-        body: SelectedBody,
-        id: Id<InstanceKey>,
+        caller: Caller,
     ): void {
+        const id = caller.id;
+        const subject = caller.subject;
+        const body: borrow<SelectedBody> = caller.body;
         const sites = source.operations(id);
         for (let i: uint32 = 0; i < rowCount(sites.comparisons); i += 1) {
             const left = compared(body, rowAt(sites.comparisons, i));
@@ -263,10 +260,11 @@ export class Policies {
         program: Program,
         selected: Selection,
         source: Definitions,
-        subject: Subject,
-        body: SelectedBody,
-        id: Id<InstanceKey>,
+        caller: Caller,
     ): void {
+        const id = caller.id;
+        const subject = caller.subject;
+        const body: borrow<SelectedBody> = caller.body;
         for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
             const ref = body.expressionRef(i);
             const row = body.expression(ref);
@@ -281,7 +279,7 @@ export class Policies {
             if (owner !== null) {
                 this.names(program, source, subject, new Written(inner, owner, 0));
             }
-            const callee = program.rows.generic(target);
+            const callee = program.generic(target);
             const own = routineSubject(program, selected, target);
             for (let j: uint32 = own.offset; callee !== null && j < own.count; j += 1) {
                 const at = j - own.offset;
@@ -395,20 +393,6 @@ export class Policies {
         }
         return this.rows.insert(shape.declaration.position, shape.position, next) ?? next;
     }
-}
-
-// The V of `V | null`. Where V itself can be null, its closed type is the whole union.
-export function payloadOf(program: Program, written: Written): Written | null {
-    const closed = optionalPayload(program, written.type);
-    const declared = written.declared;
-    if (declared === null || !program.types.open(declared)) {
-        return closed === null ? null : written.closed(closed);
-    }
-    const open = optionalPayload(program, declared);
-    if (open === null) {
-        return null;
-    }
-    return new Written(open, closed ?? written.type, written.scope);
 }
 
 function compared(body: SelectedBody, ref: ExpressionRef): ExpressionRef | null {

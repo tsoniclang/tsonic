@@ -1,3 +1,4 @@
+import { Conversion } from "../values/optional.js";
 import { ended } from "../values/transfer.js";
 import { type Work, Action, Arrive, EndValue, Install, StepRef } from "@program/targets/control/cleanup";
 import type { EntryKey } from "@program/targets/control/events";
@@ -270,8 +271,7 @@ export function bindParts(frame: mut<Frame>, source: Source, node: Destructure<U
                     const staged = deliverValue(
                         frame,
                         source,
-                        element,
-                        source.body.binding(target).type,
+                        new Conversion(element, source.body.binding(target).type),
                         value,
                         frame.routine.variables[home].type,
                     );

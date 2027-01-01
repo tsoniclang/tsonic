@@ -1,11 +1,10 @@
-import type { UnionSupply } from "@program/targets/publication/select";
-import type { Result } from "@program/targets/control/bodies";
-import type { BindingRef } from "@core/bodies/structure";
-import type { SelectedBody, Storage } from "@program/targets/control/bodies";
+import { design } from "../design.js";
 import type { Representatives } from "@program/targets/definitions";
-import { design } from "../../design.js";
+import type { UnionSupply } from "@program/targets/publication/select";
+import { type Shapes } from "./size.js";
+import type { BindingRef } from "@core/bodies/structure";
+import { type Result, type SelectedBody, type Storage } from "@program/targets/control/bodies";
 import type { ResultBinding } from "@types/rows/origins";
-import type { Shapes } from "./size.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
@@ -23,13 +22,13 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
     design();
 }
 
-/** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. Read the actual narrower source types at the signature position including any receiver. All present payloads must fit 16 bytes after field alignment, including the stride of nested inline records. The chosen cell set belongs to the caller’s target layout. Reject missing sources, retained fields and unknown layouts. */
-export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
+/** [lld] Accept only the shared supplier class consisting of complete unions of this layout. Escape affects the lifetime and never proves the layout. */
+export function wholeUnion(supply: UnionSupply | null): boolean {
     design();
 }
 
-/** [lld] Accept only the shared supplier class consisting of complete unions of this layout. Escape affects the lifetime and never proves the layout. */
-export function wholeUnion(supply: UnionSupply | null): boolean {
+/** [lld] Decide once by the selected read binding and all its suppliers whether the caller can supply a complete union. Temporary values require a synchronous nonescaping input. Read the actual narrower source types at the signature position including any receiver. All present payloads must fit 16 bytes after field alignment, including the stride of nested inline records. The chosen cell set belongs to the caller’s target layout. Reject missing sources, retained fields and unknown layouts. */
+export function unionInput(shapes: Shapes, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
 
@@ -38,8 +37,29 @@ export function selectedResult(groups: Representatives, type: Type, result: Resu
     design();
 }
 
+export function unionLoan(type: Type): Type {
+    design();
+}
+
+export function bindingLoan(type: Type): boolean {
+    design();
+}
+
+export function lendsOptional(type: Type): boolean {
+    design();
+}
+
+export function optionalLoan(type: Type): Type {
+    design();
+}
+
 /** [lld] Select the existing carrier for a view, interface or read union. Return a read of a native nullable by value, including a default or a lifted payload. For a byref transported as a descriptor, return Loan<T> by value. Otherwise return ref or ref readonly for a byref. A native loan already uses a descriptor. */
 export function resultType(type: Type, read: boolean, ownedResult: boolean, descriptor: boolean): Type {
+    design();
+}
+
+/** [lld] Test whether Signature.homes names this original input. Its independent owned home is initialized once by the body. */
+export function copiedInput(body: SelectedBody, input: uint32): boolean {
     design();
 }
 
@@ -53,17 +73,7 @@ export function storedInput(shapes: Shapes, body: SelectedBody, id: BindingRef, 
     design();
 }
 
-/** [lld] Test whether Signature.homes names this original input. Its independent owned home is initialized once by the body. */
-export function copiedInput(body: SelectedBody, input: uint32): boolean {
-    design();
-}
-
 /** [lld] Choose cell fields from shared suppliers. Require at least one whole source, no unknown or projected sources, the same closed payload and a stable cell for each. Only then reserve the source fields. */
 export function loanCells(shapes: Shapes): Set<uint32> {
-    design();
-}
-
-/** [lld] Refine the shared group by each read union parameter's selected whole or descriptor convention in signature order. */
-export function memberConvention(shapes: Shapes, body: SelectedBody, group: uint32): string {
     design();
 }

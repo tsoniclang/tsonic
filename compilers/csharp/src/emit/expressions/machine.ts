@@ -26,6 +26,28 @@ import { storage } from "../../layout/shape.js";
 import { kindBoolean } from "@types/domains/domains";
 import { rolePointer } from "@source/facts";
 
+// The local through which an operation of a list reaches it.
+function listPlace(frame: mut<Frame>, source: Source, call: Call<Use, Invocation>, list: uint32): uint32 {
+    const receiver: borrow<Expression> = frame.routine.expressions[list];
+    if (is<Reference>(receiver) && !receiver.constant) {
+        return receiver.slot;
+    }
+    const use = rowAt(call.inputs, 0);
+    const names = source.body.expression(use.expression).names;
+    const type = frame.routine.expressionTypes[list];
+    if (!use.mode.mutable() || type.view) {
+        const home = frame.temporary(type, names);
+        frame.emit(new Declare(home, list, false));
+        return home;
+    }
+    const held = frame.hold(list, "ref ", names);
+    const reference: borrow<Expression> = frame.routine.expressions[held];
+    if (!is<Reference>(reference)) {
+        throw new Error("Missing managed list location");
+    }
+    return reference.slot;
+}
+
 export function emitMachine(
     frame: mut<Frame>,
     source: Source,
@@ -39,30 +61,7 @@ export function emitMachine(
     }
     const op = target.operation;
     if (is<ListAction | SliceAction>(op)) {
-        const receiver: borrow<Expression> = frame.routine.expressions[values[0]];
-        const slot = is<Reference>(receiver) && !receiver.constant ? receiver.slot : null;
-        let home: uint32;
-        if (slot !== null) {
-            home = slot;
-        } else {
-            const type = frame.routine.expressionTypes[values[0]];
-            const mutable = rowAt(call.inputs, 0).mode.mutable();
-            if (mutable && !type.view) {
-                const held = frame.hold(
-                    values[0],
-                    "ref ",
-                    source.body.expression(rowAt(call.inputs, 0).expression).names,
-                );
-                const reference: borrow<Expression> = frame.routine.expressions[held];
-                if (!is<Reference>(reference)) {
-                    throw new Error("Missing managed list location");
-                }
-                home = reference.slot;
-            } else {
-                home = frame.temporary(type, source.body.expression(rowAt(call.inputs, 0).expression).names);
-                frame.emit(new Declare(home, values[0], false));
-            }
-        }
+        const home = listPlace(frame, source, call, values[0]);
         const action = indexedMethod(op);
         if (action.name === "Pop") {
             const element = source.program.types.argument(target.type, 0);

@@ -25,7 +25,7 @@ import {
 } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { writtenOf } from "../types/declared.js";
-import { absent, deliverOptional, optionalForm } from "./optional.js";
+import { absent, deliverOptional, optionalForm, Conversion } from "./optional.js";
 import { Written } from "../../layout/scopes.js";
 import { itemType, slotType } from "../../layout/typing.js";
 import { optionalLoan, unionLoan } from "../../layout/loan.js";
@@ -121,25 +121,26 @@ export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, v
     if (original.position !== target.position && sameStruct(source.program, original, target)) {
         return value;
     }
-    return deliverValue(frame, source, original, target, value, frame.type);
+    return deliverValue(frame, source, new Conversion(original, target), value, frame.type);
 }
 
 // The destination has its own form: Maybe<V> for the field of a Map, uint? for a local beside it.
 export function deliverValue(
     frame: mut<Frame>,
     source: Source,
-    from: TypeId,
-    to: TypeId,
+    types: Conversion,
     input: uint32,
     wanted: Type,
 ): uint32 {
+    const from = types.from;
+    const to = types.to;
     const nested = frame.routine.expressionTypes[input].nestedOptional;
     if (wanted.nestedOptional && !nested) {
-        return nest(frame, source, from, to, input, wanted);
+        return nest(frame, source, types, input, wanted);
     }
     const value = nested && !wanted.nestedOptional ? flatten(frame, source, from, input) : input;
     if (optionalForm(wanted)) {
-        const optional = deliverOptional(frame, source.program, from, to, value, wanted);
+        const optional = deliverOptional(frame, source.program, types, value, wanted);
         if (optional !== null) {
             return optional;
         }
@@ -178,8 +179,8 @@ export function deliverValue(
     if (tagged(source.program, from)) {
         result =
             actual.optional || actual.lentOptional
-                ? liftOptional(frame, source, from, to, value, type)
-                : deliverArms(frame, source, from, to, value, type);
+                ? liftOptional(frame, source, types, value, type)
+                : deliverArms(frame, source, types, value, type);
     } else {
         if (absence(source.program, from)) {
             const item: borrow<Expression> = frame.routine.expressions[value];
@@ -306,16 +307,10 @@ export function unionRead(frame: mut<Frame>, source: Source, use: Use, input: ui
 }
 
 // The alternative of an optional value as the alternative of a union, and its absence as tag zero.
-function liftOptional(
-    frame: mut<Frame>,
-    source: Source,
-    selected: TypeId,
-    target: TypeId,
-    value: uint32,
-    type: Type,
-): uint32 {
+function liftOptional(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, type: Type): uint32 {
     const program: borrow<Program> = source.program;
-    const part = optionalPayload(program, selected);
+    const target = types.to;
+    const part = optionalPayload(program, types.from);
     if (part === null) {
         throw new Error("Missing payload of an optional value");
     }
@@ -346,14 +341,9 @@ function liftOptional(
     return result;
 }
 
-function deliverArms(
-    frame: mut<Frame>,
-    source: Source,
-    selected: TypeId,
-    target: TypeId,
-    value: uint32,
-    type: Type,
-): uint32 {
+function deliverArms(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, type: Type): uint32 {
+    const selected = types.from;
+    const target = types.to;
     const outer = frame.type;
     frame.type = type;
     frame.variants.push(target);
@@ -385,10 +375,10 @@ function deliverArms(
 }
 
 // The same value with a second level of null, as an argument of such a class.
-function nest(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value: uint32, wanted: Type): uint32 {
+function nest(frame: mut<Frame>, source: Source, types: Conversion, value: uint32, wanted: Type): uint32 {
     const outer = frame.type;
     let result: uint32;
-    if (absence(source.program, from)) {
+    if (absence(source.program, types.from)) {
         const item: borrow<Expression> = frame.routine.expressions[value];
         if (!is<Literal | Reference | DefaultValue>(item)) {
             discard(frame, value);
@@ -396,9 +386,9 @@ function nest(frame: mut<Frame>, source: Source, from: TypeId, to: TypeId, value
         frame.type = wanted;
         result = absent(frame, wanted);
     } else {
-        const inside = itemType(source.layout.shapes, null, new Written(null, to, 0));
+        const inside = itemType(source.layout.shapes, null, new Written(null, types.to, 0));
         frame.type = inside;
-        const inner = deliverValue(frame, source, from, to, value, inside);
+        const inner = deliverValue(frame, source, types, value, inside);
         const held = frame.keep(inner);
         frame.type = new Type("bool");
         const test = presence(frame, held, true);

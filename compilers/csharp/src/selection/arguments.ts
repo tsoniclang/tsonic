@@ -1,3 +1,4 @@
+import { structOwner } from "../layout/backing.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { Cleanup } from "@core/storage/layout";
 import type { Field, ClassLayout } from "@core/storage/layout";
@@ -8,7 +9,6 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
 import { identifier, qualified } from "../layout/platform.js";
-import { structOwner } from "../layout/shape.js";
 import { armType, managedType, plainType, foreignType } from "../layout/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag } from "../layout/union.js";

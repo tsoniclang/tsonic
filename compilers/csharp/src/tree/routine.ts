@@ -1,4 +1,4 @@
-import { Notes } from "./item.js";
+import { Notes } from "./notes.js";
 import { CheckedElement, Invoke, Reference, Syntax, type Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
@@ -81,6 +81,8 @@ export type Execution = Direct | ReadyTask | AsyncTask | IteratorBody | GatedBod
 export class Routine {
     readonly method: uint32;
     executor: string;
+    // Only some applications of the function need it, so it is the last input and has a default.
+    optionalExecutor: boolean;
     authored: string;
     lexical: boolean;
     flow: string;
@@ -331,6 +333,7 @@ export class Routine {
         this.taken = new Set<string>();
         this.labels = new Set<string>();
         this.executor = "";
+        this.optionalExecutor = false;
         this.authored = "";
         this.application = "";
         this.ownerParameters = [];

@@ -1,6 +1,7 @@
+import { quoted } from "./machine/words.js";
 import { choiceInterface, itemPolicy, hookPolicy } from "./runtime/items.js";
 import { leading, trailing } from "./comments.js";
-import type { Notes } from "../tree/item.js";
+import type { Notes } from "../tree/notes.js";
 import type { Struct } from "../tree/item.js";
 import { printType } from "./struct.js";
 import type { Execution } from "../tree/routine.js";
@@ -8,7 +9,6 @@ import { frameMethod } from "./runtime/frame.js";
 import { withCaller } from "./runtime/executor.js";
 import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
-import { quoted } from "./machine/words.js";
 import { attributes, methodAttributes } from "./attribute.js";
 import { ending, work, policy } from "./runtime/work.js";
 import { operand, parameterList } from "./code.js";
@@ -63,7 +63,7 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
     leading(lines, row.notes, "    ", true);
     let args: string[] = [];
     let names: string[] = [];
-    if (!row.executor.isEmpty()) {
+    if (!row.executor.isEmpty() && !row.optionalExecutor) {
         args.push(row.executor + " " + row.caller);
         names.push(row.caller);
     }
@@ -101,6 +101,10 @@ function method(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, tree:
         const argument = `${attributes(row.attributes, i)}${slot.scoped ? "scoped " : ""}${slot.mode}${type} ${slot.name}`;
         args.push(parameter(argument, row.inputNotes.get(id)));
         names.push(slot.mode + slot.name);
+    }
+    if (row.optionalExecutor) {
+        args.push(`${row.executor} ${row.caller} = null!`);
+        names.push(row.caller);
     }
     const type = symbols.spelling(typeName(row.result));
     const ctor = member && row.constructs;
@@ -427,7 +431,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
     }
     for (let i: uint32 = 0; i < row.targets.len(); i += 1) {
         const method = row.targets[i];
-        if (plain && symbols.executor.methods.contains(method)) {
+        if (plain && symbols.takesExecutor(method)) {
             continue;
         }
         let armIndex = method;
@@ -459,11 +463,7 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch, tree: T
         if (prefix !== "" && args.len() !== 0) {
             prefix += ", ";
         }
-        const passed = withCaller(
-            symbols.executor.caller,
-            symbols.executor.methods.contains(method),
-            prefix + args.join(", "),
-        );
+        const passed = symbols.passed(method, prefix + args.join(", "));
         const call = `${symbols.applied(method)}(${passed});`;
         const prefixResult = row.result.refReturn.isEmpty() ? "return " : "return ref ";
         const action = output === "void" ? call + " return;" : prefixResult + call;

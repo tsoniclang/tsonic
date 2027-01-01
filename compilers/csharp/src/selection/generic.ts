@@ -1,3 +1,4 @@
+import { wide, backedElement } from "../layout/backing.js";
 import { Cleanup } from "@core/storage/layout";
 import type { Shapes } from "../layout/size.js";
 import { delegateName } from "./delegate.js";
@@ -13,7 +14,6 @@ import {
     kindList,
     kindUInt32,
 } from "@types/domains/domains";
-import { backedElement, wide } from "../layout/shape.js";
 import { sequenceType } from "../layout/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { Transport } from "../tree/binding.js";

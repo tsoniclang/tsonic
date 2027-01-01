@@ -1,21 +1,26 @@
-import type { Notes } from "./item.js";
-import { design } from "../../design.js";
-import type { Expression } from "./expression.js";
+import { design } from "../design.js";
+import { Notes } from "./notes.js";
+import { type Expression } from "./expression.js";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import type { Line, Statement } from "./statement.js";
+import { type Line, type Statement } from "./statement.js";
 import type { Type } from "./type.js";
 
-/** [lld] Lexical C# block. Children are appended directly by the statement writer. */
-/** [lld] Map transparent ref locals to stable source slots. Use the selected operand save to distinguish an inherited name suggestion from an authored declaration. A readonly save can reuse a readonly home with identical access and lifetime. Reject scoped locals and any slot rebound with = ref, projected reference, retained descriptor, source declaration, comment, backing, capture or conversion. */
-export function stableAliases(row: Routine): Map<uint32, uint32> {
-    design();
+export class OpenRegion implements ImplicitlyCopyable {
+    readonly cleanup: uint32;
+    readonly body: uint32;
+    readonly position: uint32;
+    constructor(cleanup: uint32, body: uint32, position: uint32) {
+        design();
+    }
 }
 
 export class Block {
     readonly parent: uint32;
     /** [lld] Whether the last appended statement leaves on every C# path. Empty blocks fall through. */
     departs: boolean;
+    nests: boolean;
+    open: OpenRegion | null;
     nodes: uint32[];
     /** [lld] Targets are allocated only for nonlocal exits or a continue that must reach an explicit step. */
     label: string;
@@ -60,6 +65,7 @@ export type Execution = Direct | ReadyTask | AsyncTask | IteratorBody | GatedBod
 export class Routine {
     readonly method: uint32;
     executor: string;
+    optionalExecutor: boolean;
     authored: string;
     /** [lld] True only for a lexical declaration at a LocalFunction node. */
     lexical: boolean;
@@ -79,11 +85,10 @@ export class Routine {
     statementNotes: Map<uint32, Notes>;
     /** [lld] Shared application spelling for competing closed methods. Reserve the injected executor among local bindings. */
     application: string;
-    representative: uint32;
-    parameters: string;
-    constraints: string;
-    transfer: string;
-    constructorName: string;
+    ownerParameters: string[];
+    ownerConstraints: string;
+    ownParameters: string[];
+    ownConstraints: string;
     caller: string;
     /** [lld] The native receiver variable carries the chosen in, ref or owning mode. Use a readonly struct member for implicit read access. */
     receiver: uint32 | null;
@@ -99,6 +104,7 @@ export class Routine {
     endPolicies: uint32[];
     element: uint32 | null;
     elementBinding: boolean;
+    stepped: boolean;
     unopened: uint32 | null;
     gated: boolean;
     /** [lld] Set when a yield is added. C# takes a body for an iterator only when it contains one. */
@@ -118,10 +124,29 @@ export class Routine {
     sites: Line[];
     blocks: Block[];
     current: uint32;
+    references: uint32[];
+    returnsValue: boolean;
+    nested: uint32[];
 
     /** [lld] Record the incoming statement's C# departure before moving it. Inspect only its direct child block facts. */
     /** [lld] Register one native statement and its position. A header component is referenced from the loop rather than the surrounding block. */
     record(this: mut<Routine>, item: owned<Statement>, site: Line): uint32 {
+        design();
+    }
+
+    arrayReturns(this: Routine): uint32[] | null {
+        design();
+    }
+
+    openRegion(this: mut<Routine>, cleanup: uint32, body: uint32): void {
+        design();
+    }
+
+    closeRegion(this: mut<Routine>): void {
+        design();
+    }
+
+    continueRegion(this: mut<Routine>, child: uint32): void {
         design();
     }
 
@@ -161,8 +186,10 @@ export class Variable implements ImplicitlyCopyable {
     mode: string;
     /** [lld] A by-reference input excluded by the selected by-reference result origins. Declaration only. */
     scoped: boolean;
-    /** [lld] Statement that bound a native ref, for choosing its single descriptor at the binding. Shared scope numbers never index native blocks. */
-    addressDeclaration: uint32 | null;
+    initial: uint32 | null;
+    descriptor: uint32 | null;
+    rebound: boolean;
+    needed: boolean;
     captured: boolean;
     /** [lld] A declaration emitted in the routine can host a cell. Never promote an incoming reference or the receiver this way. */
     localStorage: boolean;

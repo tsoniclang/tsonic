@@ -79,7 +79,7 @@ function parameters(program: Program, owner: TypeId): string[] {
     let names: string[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
         const type = is<ClassType>(shape) ? program.types.parameterAt(shape.declaration, i) : null;
-        names.push((type === null ? null : program.rows.parameterName(type)) ?? `T${i + 1}`);
+        names.push((type === null ? null : program.parameterName(type)) ?? `T${i + 1}`);
     }
     return move(names);
 }

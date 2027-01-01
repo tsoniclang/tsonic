@@ -56,7 +56,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(moduleSource(cwd), /internal int _left \{ get; set; \}\s+internal int _right \{ get; set; \}/);
+    assert.match(moduleSource(cwd), /internal int _left;\s+internal int _right;/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -274,8 +274,8 @@ export function main(): void {
     if (b === null || end === null || text.offset8(b) !== 5 || text.offset16(b) !== 3 || text.offset8(end) !== text.offset8(text.last())) throw new Error("boundary");
     if (text.offset8(end) !== 6 || text.slice(b) !== "b" || "".at8(0) === null || text.at8(7) !== null) throw new Error("end");
     if (text.at8(2) !== null || text.at8(3) !== null || text.at8(4) !== null || text.at8(4294967295) !== null) throw new Error("interior");
-    // A position is only an offset, so the end of another text with the same length is a position here too.
-    if (text.offset8(source.last()) !== 6) throw new Error("offset");
+    // A position is only an offset. The end of the other text is 3, and that is the place of "b" here.
+    if (text.slice(source.last()) !== "b" || text.offset8(source.last()) !== 5) throw new Error("offset");
 }
 `,
     );

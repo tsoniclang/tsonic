@@ -1,6 +1,7 @@
+import { blockKind, nativeBlock, wide } from "./backing.js";
+import { typed } from "./generic/spelling.js";
 import { type InstanceKey } from "@core/storage/key";
 import { type Facts } from "@program/targets/selection/facts";
-import { typed } from "./generic/classes.js";
 import { argumentsOf } from "./application.js";
 import { routineSubject } from "@program/targets/parameters/subject";
 import { PairIndex } from "@base/identity/pair-index";
@@ -13,13 +14,11 @@ import type { Selection } from "@program/targets/publication/select";
 import { optionalPayload } from "@program/types/type-contents";
 import { roleSimdPacked } from "@source/facts";
 import {
-    type Kind,
     floating,
     kindArray,
     kindCallable,
     kindChar,
     kindInterface,
-    kindList,
     kindUnion,
     numeric,
     produces,
@@ -36,7 +35,7 @@ import { loanCells } from "./loan.js";
 import { productName, qualifiedProduct, reservedProduct } from "./generic/naming.js";
 import { className, type Declarations, title } from "./platform.js";
 import { shapeOf, Written } from "./scopes.js";
-import { fits, nameStorage, separate, Shapes, ShapeTable } from "./size.js";
+import { nameStorage, separate, Shapes, ShapeTable } from "./size.js";
 import { aggregateType, armType, plainType, itemType } from "./typing.js";
 import { carrierName, nullablePayload, payloadNames } from "./union.js";
 
@@ -53,18 +52,6 @@ export function scalarLiteral(value: Scalar): Literal | null {
         literal.digits = whole(value.bits, domain);
     }
     return literal;
-}
-
-export function blockKind(kind: Kind): boolean {
-    return kind.same(kindArray) || kind.same(kindList);
-}
-
-export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
-    const kind = shapes.program.types.kind(type);
-    if (kind.same(kindInterface) || kind.same(kindCallable)) {
-        return shapes.selected.facts.hasDuty(type) || shapes.table.platformEnd.at(type.position) !== 0;
-    }
-    return produces(kind) || blockKind(kind);
 }
 
 function unionHomes(program: Program, selected: Selection): Map<uint32, TypeId> {
@@ -263,7 +250,7 @@ function interiorParameters(shapes: Shapes): PairIndex {
     const facts: borrow<Facts> = shapes.selected.facts;
     for (let i: uint32 = 0; i < program.instances(); i += 1) {
         const id = new Id<InstanceKey>(i);
-        const declaration = facts.index.body(i) ? program.rows.generic(id) : null;
+        const declaration = facts.index.body(i) ? program.generic(id) : null;
         if (declaration === null) {
             continue;
         }
@@ -409,39 +396,10 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     return result;
 }
 
-// A policy releases one complete value. A nested container has its own
-// policy id, distinct from the one inside its closed CLR type.
-export function wide(shapes: Shapes, id: TypeId): boolean {
-    const program: borrow<Program> = shapes.program;
-    const count = inlineCount(program, id);
-    const row = program.classLayout(id);
-    return (
-        count !== null &&
-        row !== null &&
-        !roleSimdPacked.same(row.form.runtime) &&
-        !fits(shapes, program.types.argument(id, 0), count)
-    );
-}
-
 // The value of a vector: its lanes without a header, in place or behind an immutable range.
 export function packedLanes(program: Program, id: TypeId): boolean {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
     return row !== null && roleSimdPacked.same(row.form.runtime) && inlineCount(program, id) !== null;
-}
-
-// A file provider can keep an unmanaged descriptor only when its
-// complete physical value has a duplicate and release implementation.
-export function backedElement(program: Program, id: TypeId, type: Type): boolean {
-    if (program.types.kind(id).same(kindArray)) {
-        return type.policy === null;
-    }
-    return ownStruct(program, id) && type.copyMethod() && !type.indirect;
-}
-
-export function structOwner(shapes: Shapes, type: TypeId): boolean {
-    const row: borrow<ClassLayout | null> = shapes.program.classLayout(type);
-    const key = row === null ? null : row.form.external;
-    return key !== null && platformOwner(shapes.program, type) && shapes.declarations.value(key);
 }
 
 export function storage(shapes: Shapes, type: TypeId): boolean {

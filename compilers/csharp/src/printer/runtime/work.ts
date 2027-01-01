@@ -2,9 +2,17 @@ import type { Routine } from "../../tree/routine.js";
 import { control, actions } from "../control.js";
 import { typeName, type Symbols } from "../types.js";
 
+// The executor and the names of this body, outside of every method.
+function begin(symbols: mut<Symbols>, row: Routine, home: uint32 | null): void {
+    symbols.enter(row);
+    symbols.active = home;
+    symbols.host = "";
+}
+
 // A top-level action, including a whole tag test, is one resume point.
 // A push always ends that action. Advance before it can grow the buffer.
 export function work(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, environment: boolean): void {
+    begin(symbols, row, null);
     const action = environment ? `partial struct E${row.method}` : `readonly struct Unwind${row.authored}`;
     lines.push(`    internal ${action} : ${symbols.support("PendingAction")}`);
     lines.push("    {");
@@ -46,6 +54,7 @@ function body(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
 
 // The same plan releases a list element, map value or final shared payload.
 export function policy(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine): void {
+    begin(symbols, row, null);
     const type = typeName(row.result);
     const demanded = !row.executor.isEmpty();
     const owner = demanded ? `(${row.executor} caller)` : "";
@@ -90,9 +99,7 @@ function steps(symbols: mut<Symbols>, lines: mut<string[]>, row: Routine, indent
 // The End of a generic struct.
 export function ending(symbols: mut<Symbols>, row: Routine, home: uint32 | null): string[] {
     let lines: string[] = [];
-    symbols.enter(row);
-    symbols.active = home;
-    symbols.host = "";
+    begin(symbols, row, home);
     const shared = row.result.indirect;
     const place = shared ? "value" : "this";
     const demanded = !row.executor.isEmpty();

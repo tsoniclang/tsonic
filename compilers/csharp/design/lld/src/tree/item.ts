@@ -1,4 +1,6 @@
-import { design } from "../../design.js";
+import { design } from "../design.js";
+import { Notes } from "./notes.js";
+import { type Routine } from "./routine.js";
 import type { Attribute } from "./attribute.js";
 import type { Type } from "./type.js";
 
@@ -13,43 +15,26 @@ export class Placement {
     }
 }
 
-/** [lld] One authored line without delimiters. Only the writer selects the C# prefix. */
-export class Remark {
-    readonly doc: boolean;
-    readonly text: string;
-    constructor(doc: boolean, text: string) {
-        design();
-    }
-}
-
-/** [lld] Attach leading and trailing lines to the first and last emitted nodes at the selected site. */
-export class Notes {
-    blankBefore: boolean;
-    before: Remark[];
-    after: Remark[];
-    constructor() {
-        design();
-    }
-}
-
 export class Struct {
-    /** [lld] The original class module for a shared definition. Otherwise use the closed application home. */
-    /** [lld] A loading cycle has a separate physical declaration at the row. Only exact field positions on that cycle have a stored form. */
-    storageHome: uint32 | null;
-    storageName: string;
-    storedFields: Map<uint32, string>;
-    familyHome: uint32 | null;
-    definition: string;
+    home: uint32 | null;
+    stem: string;
+    parameters: string[];
     constraints: string;
-    duplicate: boolean;
+    handle: Type | null;
+    end: Routine | null;
     notes: Notes;
     fieldNotes: Map<uint32, Notes>;
     placement: Placement | null;
+    constructs: boolean;
+    ended: Set<uint32>;
     readonly type: Type;
     attributes: Attribute[];
     properties: Set<uint32>;
     alignment: uint32;
     fieldsOnly: Set<uint32>;
+    definition(): string {
+        design();
+    }
     id: uint32;
     names: string[];
     fields: Type[];
@@ -79,8 +64,6 @@ export function suffixed(stem: string, index: uint32): string {
 
 /** [lld] CLR fields required by native ref, nested mutation or disposal expressions. Combine per-routine records before assigning properties. */
 export class NativeFields {
-    private fields: Map<uint32, Set<uint32>>;
-
     constructor() {
         design();
     }

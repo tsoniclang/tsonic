@@ -10,8 +10,7 @@ import { Negated, Syntax, typedSyntax, runtimeCall, Invoke, Child, Reference } f
 import { Evaluate, Declare, While, Assign, If } from "../../tree/statement.js";
 import { Cleanup } from "@core/storage/layout";
 import { Id } from "@base/identity/id";
-import type { ExternalKey } from "@core/storage/key";
-import { Host } from "@program/targets/control/bodies";
+import type { ExternalKey, InstanceId } from "@core/storage/key";
 import { storedInput } from "../../layout/loan.js";
 import { armType } from "../../layout/typing.js";
 import { itemSlot } from "../types/declared.js";
@@ -87,38 +86,7 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             return;
         }
         if (hook !== null) {
-            const method = is<Id<ExternalKey>>(hook)
-                ? hook.position
-                : source.layout.shapes.selected.facts.bodies.instance(hook);
-            const executor = is<Id<ExternalKey>>(hook)
-                ? source.program.external(hook).rules.effects.needsExecutor
-                : source.layout.shapes.selected.facts.needsExecutor(method);
-            let call = new Invoke(method, executor);
-            call.native = is<Id<ExternalKey>>(hook);
-            let receiver = value;
-            if (!is<Id<ExternalKey>>(hook)) {
-                const body = source.layout.shapes.body(method);
-                const formal = body.signature.receiver;
-                if (
-                    formal !== null &&
-                    storedInput(source.layout.shapes, body, formal, armType(source.layout.shapes, end.type))
-                ) {
-                    let cell = "";
-                    if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
-                        const home = frame.homes.local(root);
-                        stableHome(frame, home);
-                        cell = frame.routine.variables[home].backing;
-                    }
-                    receiver = cell.isEmpty()
-                        ? frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]))
-                        : frame.add(new Syntax([cell], []));
-                    frame.requests.runtime.addresses = true;
-                }
-            }
-            call.arguments.push(new Child(receiver));
-            call.modes.push(receiver === value ? "ref " : "");
-            const code = frame.add(move(call));
-            frame.emit(new Evaluate(code));
+            endHook(frame, source, end, hook, value);
             return;
         }
         // A struct whose parts own nothing has no End.
@@ -155,6 +123,49 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     const reference = frame.add(new Reference(index));
     const call = endOwner(frame, source, type, reference, release);
     frame.emit(new Evaluate(call));
+}
+
+// The cleanup function of the author, for a type that has nothing else to end.
+function endHook(
+    frame: mut<Frame>,
+    source: Source,
+    end: EndValue,
+    hook: InstanceId | Id<ExternalKey>,
+    value: uint32,
+): void {
+    const root = end.value.root;
+    const method = is<Id<ExternalKey>>(hook)
+        ? hook.position
+        : source.layout.shapes.selected.facts.bodies.instance(hook);
+    const executor = is<Id<ExternalKey>>(hook)
+        ? source.program.external(hook).rules.effects.needsExecutor
+        : source.layout.shapes.selected.facts.needsExecutor(method);
+    let call = new Invoke(method, executor);
+    call.native = is<Id<ExternalKey>>(hook);
+    let receiver = value;
+    if (!is<Id<ExternalKey>>(hook)) {
+        const body = source.layout.shapes.body(method);
+        const formal = body.signature.receiver;
+        if (
+            formal !== null &&
+            storedInput(source.layout.shapes, body, formal, armType(source.layout.shapes, end.type))
+        ) {
+            let cell = "";
+            if (is<BindingRef>(root) && rowCount(end.value.path) === 0) {
+                const home = frame.homes.local(root);
+                stableHome(frame, home);
+                cell = frame.routine.variables[home].backing;
+            }
+            receiver = cell.isEmpty()
+                ? frame.add(runtimeCall("Loan", [".Snapshot(", ")"], [value]))
+                : frame.add(new Syntax([cell], []));
+            frame.requests.runtime.addresses = true;
+        }
+    }
+    call.arguments.push(new Child(receiver));
+    call.modes.push(receiver === value ? "ref " : "");
+    const code = frame.add(move(call));
+    frame.emit(new Evaluate(code));
 }
 
 function endRange(frame: mut<Frame>, source: Source, end: EndRange): void {

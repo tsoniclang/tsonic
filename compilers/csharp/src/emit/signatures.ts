@@ -11,7 +11,7 @@ export function enterTree(layout: Layout, tree: mut<Tree>, bodies: owned<Routine
     let rows = move(bodies);
     references(rows);
     homes(layout, tree, rows);
-    tree.methods = move(rows);
+    tree.enter(move(rows));
 }
 
 // No reference that a function returns into an array can refer to an input.

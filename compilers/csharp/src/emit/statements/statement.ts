@@ -1,10 +1,11 @@
+import { Conversion } from "../values/optional.js";
 import { Id } from "@base/identity/id";
 import { Written } from "../../layout/scopes.js";
 import { type TypeRow } from "@types/rows/type-rows";
 import { taken } from "../values/transfer.js";
 import { indexRole } from "@program/targets/selection/suggestions";
 import { replace } from "lang:storage";
-import { Notes } from "../../tree/item.js";
+import { Notes } from "../../tree/notes.js";
 import { comments } from "../comments.js";
 import { type Frame, Initializing, mark, discard, finishNever, retainLocal, settle } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -96,7 +97,6 @@ import {
     traversalElement,
     deliver,
     exhaust,
-    request,
     closeAfter,
     headerLocal,
     nextOfCursor,
@@ -372,7 +372,13 @@ export function writePatternCheck(frame: mut<Frame>, source: Source, id: Stateme
             type.storage() && source.body.binding(delivery.staged).mode.owned() ? taken(frame, type, origin) : origin;
         const stored = source.body.binding(delivery.staged).type;
         const target = source.body.binding(delivery.binding).type;
-        const result = deliverValue(frame, source, stored, target, value, frame.routine.variables[binding].type);
+        const result = deliverValue(
+            frame,
+            source,
+            new Conversion(stored, target),
+            value,
+            frame.routine.variables[binding].type,
+        );
         frame.emit(new NativeDeclare(binding, result, false));
         frame.type = previous;
         completeAt(frame, source, delivery.acquire);

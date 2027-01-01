@@ -1,3 +1,4 @@
+import { typed } from "../../layout/generic/spelling.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { type Use } from "@program/targets/control/events";
 import { type Call } from "@core/bodies/expressions";
@@ -10,7 +11,7 @@ import { type InstanceKey, type ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { Host, type SelectedBody, type Invocation } from "@program/targets/control/bodies";
 import { type Subject, routineSubject } from "@program/targets/parameters/subject";
-import { constraints, type GenericForm, typed } from "../../layout/generic/classes.js";
+import { constraints, type GenericForm } from "../../layout/generic/classes.js";
 import { type NativeParameter, type Scopes, Written } from "../../layout/scopes.js";
 import type { Shapes, ShapeTable } from "../../layout/size.js";
 import { argumentTypes, itemPolicy, itemType, slotName, slotType, armType } from "../../layout/typing.js";
@@ -19,16 +20,11 @@ import type { Routine } from "../../tree/routine.js";
 import type { Type } from "../../tree/type.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { tagged } from "../../layout/union.js";
+import type { Source } from "../frame/source.js";
 import { openBody, expressionType, itemSlot } from "./declared.js";
 
 // Opens the scope of a body and gives its function the parameters.
-export function openParameters(
-    shapes: Shapes,
-    body: SelectedBody,
-    scopes: mut<Scopes>,
-    row: mut<Routine>,
-    style: boolean,
-): void {
+export function openParameters(shapes: Shapes, body: SelectedBody, scopes: mut<Scopes>, row: mut<Routine>): void {
     const program: borrow<Program> = shapes.program;
     const id = openBody(shapes, body);
     if (id === null) {
@@ -37,7 +33,7 @@ export function openParameters(
     const table: borrow<ShapeTable> = shapes.table;
     const subject = routineSubject(program, shapes.selected, id);
     let taken = new Set<string>();
-    const names = table.generics.routine(program, shapes.selected, table.definitions, id, taken, style);
+    const names = table.generics.routine(program, shapes.selected, table.definitions, id, taken);
     for (const name of taken) {
         row.taken.insert(name);
     }
@@ -68,14 +64,14 @@ export function openParameters(
 }
 
 export function callArguments(
-    shapes: Shapes,
+    source: Source,
     scopes: Scopes,
-    body: SelectedBody,
     id: ExpressionRef,
     target: Id<InstanceKey>,
     code: mut<Invoke>,
 ): void {
-    const caller = openBody(shapes, body);
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const caller = openBody(shapes, source.body);
     const key = caller === null ? null : shapes.table.definitions.call(caller, id);
     let applied = application(shapes, scopes, target, key);
     code.applied = move(applied);
@@ -85,8 +81,7 @@ export function callArguments(
 function operationOwner(
     shapes: Shapes,
     body: SelectedBody,
-    id: ExpressionRef,
-    call: Call<Use, Invocation>,
+    place: ExpressionRef,
     target: Id<ExternalKey>,
 ): Written | null {
     const owner = shapes.program.external(target).application.owner;
@@ -94,24 +89,43 @@ function operationOwner(
         return null;
     }
     const caller = openBody(shapes, body);
-    const receiver: borrow<Use | null> = call.receiver;
-    const place = receiver === null ? id : receiver.expression;
     return new Written(caller === null ? null : shapes.table.definitions.expression(caller, place), owner, 0);
 }
 
-// The type of an input or of the result of a native operation, as its class declares it. The receiver has no position.
+// An input of a call, or its result: the closed type, and where the called function declares it.
+export class Passed implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    // The input of a written function. Null for its result.
+    readonly formal: BindingRef | null;
+    // The position of the input of a native function, without the receiver. Null for its result.
+    readonly index: uint32 | null;
+
+    constructor(type: TypeId, formal: BindingRef | null, index: uint32 | null) {
+        this.type = type;
+        this.formal = formal;
+        this.index = index;
+    }
+}
+
+// The expression whose type names the class of a native operation: its receiver, or the new object.
+export function calledOn(call: Call<Use, Invocation>, id: ExpressionRef): ExpressionRef {
+    const receiver: borrow<Use | null> = call.receiver;
+    return receiver === null ? id : receiver.expression;
+}
+
+// The type of an input or of the result of a native operation, as its class declares it.
 export function operationSlot(
-    shapes: Shapes,
+    source: Source,
     scopes: mut<Scopes>,
-    body: SelectedBody,
-    id: ExpressionRef,
-    call: Call<Use, Invocation>,
+    place: ExpressionRef,
     target: Id<ExternalKey>,
-    input: uint32 | null,
-    closed: TypeId,
+    passed: Passed,
 ): Type {
+    const shapes: borrow<Shapes> = source.layout.shapes;
     const program: borrow<Program> = shapes.program;
-    const owner = operationOwner(shapes, body, id, call, target);
+    const input = passed.index;
+    const closed = passed.type;
+    const owner = operationOwner(shapes, source.body, place, target);
     const row = program.external(target);
     const pattern = row.pattern;
     if (owner === null || pattern === null) {
@@ -183,14 +197,16 @@ export function requiredCall(
 
 // The type of an input or of the result, as the called function declares it: Maybe<uint> for the `V | null` of a Map.
 export function formalSlot(
-    shapes: Shapes,
+    source: Source,
     scopes: mut<Scopes>,
-    body: SelectedBody,
     id: ExpressionRef,
     target: Id<InstanceKey>,
-    input: BindingRef | null,
-    closed: TypeId,
+    passed: Passed,
 ): Type {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const body: borrow<SelectedBody> = source.body;
+    const input = passed.formal;
+    const closed = passed.type;
     const program: borrow<Program> = shapes.program;
     const table: borrow<ShapeTable> = shapes.table;
     const required = requiredCall(shapes, scopes, body, id, target);
@@ -250,7 +266,7 @@ function interiorFormal(shapes: Shapes, subject: Subject, target: Id<InstanceKey
     if (position < subject.offset && owner !== null) {
         return shapes.table.interiors.lookup(program.types.nominalOwner(owner).position, position) !== null;
     }
-    const declaration = program.rows.generic(target);
+    const declaration = program.generic(target);
     return (
         declaration !== null && shapes.table.interiors.lookup(declaration.position, position - subject.offset) !== null
     );
@@ -270,7 +286,7 @@ export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceK
         const declared = key === null ? null : key.owner;
         result.owner = argumentTypes(shapes, scopes, new Written(declared, owner, 0));
     }
-    const declaration = program.rows.generic(target);
+    const declaration = program.generic(target);
     if (declaration === null) {
         return move(result);
     }
@@ -299,26 +315,24 @@ export function application(shapes: Shapes, scopes: Scopes, target: Id<InstanceK
     return move(result);
 }
 
-// What an operation stores into a container has the form of its elements.
-export function storedSlot(
-    shapes: Shapes,
-    scopes: Scopes,
-    body: SelectedBody,
-    id: ExpressionRef,
-    node: Call<Use, Invocation>,
-    use: Use,
-    type: TypeId,
-): Type {
-    const receiver: borrow<Use | null> = node.receiver;
-    if (receiver !== null) {
-        const owner = expressionType(shapes, scopes, body, receiver.expression);
-        if (!owner.viewItem.isEmpty() && !owner.optional) {
-            const item = itemSlot(shapes, scopes, owner, type);
-            if (item.keyword === owner.viewItem) {
-                return item;
-            }
-        }
+// What an operation stores into a container has the form of its elements. Null if the receiver is no container.
+export function elementSlot(source: Source, scopes: Scopes, receiver: Use | null, type: TypeId): Type | null {
+    if (receiver === null) {
+        return null;
     }
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const owner = expressionType(shapes, scopes, source.body, receiver.expression);
+    if (owner.viewItem.isEmpty() || owner.optional) {
+        return null;
+    }
+    const item = itemSlot(shapes, scopes, owner, type);
+    return item.keyword === owner.viewItem ? item : null;
+}
+
+// The form of a value that a machine operation stores outside of a container.
+export function storedSlot(source: Source, scopes: Scopes, id: ExpressionRef, use: Use, type: TypeId): Type {
+    const shapes: borrow<Shapes> = source.layout.shapes;
+    const body: borrow<SelectedBody> = source.body;
     const own = expressionType(shapes, scopes, body, use.expression);
     if (body.expression(use.expression).type.same(type)) {
         return own;

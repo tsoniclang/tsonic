@@ -1,3 +1,4 @@
+import { structOwner } from "../layout/backing.js";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { ClassLayout } from "@core/storage/layout";
@@ -15,7 +16,6 @@ import type { Layout } from "../layout/layout.js";
 import { qualified } from "../layout/platform.js";
 import { Adapter, Transport } from "../tree/binding.js";
 import type { Supplier } from "./names.js";
-import { structOwner } from "../layout/shape.js";
 
 export function providerCall(program: Program, row: External, link: Supplier): boolean {
     for (const form of link.forms) {

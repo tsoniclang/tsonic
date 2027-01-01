@@ -2,7 +2,7 @@ import { type Applied } from "../tree/applied.js";
 import { receiverLoan } from "../tree/routine.js";
 import { Invoke, Reference, Aggregate, Syntax, type Operand } from "../tree/expression.js";
 import { Imports } from "../tree/names.js";
-import { importFields, importInitializer, importType, runtimeHead, supportDirectives } from "./imports.js";
+import { importFields, importInitializer, importType, runtimeHead, supportDirectives, bindMembers } from "./imports.js";
 import { quoted } from "./machine/words.js";
 import {
     Declare,
@@ -161,28 +161,13 @@ export class Symbols {
                 }
             }
         }
-        for (const row of tree.methods) {
-            if (!row.authored.isEmpty() && !names.containsKey(row.method)) {
-                const stem = identifierKey(row.authored) + "Func";
-                names.set(row.method, distinct(stem, scopes[row.sourceModule]));
-            }
-        }
-        for (const row of tree.methods) {
-            if (!row.authored.isEmpty()) {
-                continue;
-            }
-            names.set(row.method, distinct("closure", scopes[row.sourceModule]));
-        }
+        nameRemaining(tree, scopes, names);
         this.containers = move(containers);
         this.methods = move(names);
         this.members = move(members);
         this.storedReceivers = move(storedReceivers);
         this.extensions = move(extensions);
-        let ends = new Set<uint32>();
-        for (const row of tree.environments) {
-            ends.insert(row.method);
-        }
-        this.environmentEnds = move(ends);
+        this.environmentEnds = environmentEnds(tree);
         this.bodies = new Map<string, string[]>();
         this.implementations = new Set<uint32>();
         this.constructors = move(constructors);
@@ -517,22 +502,7 @@ export class Symbols {
                 }
             }
         }
-        for (const name of this.modules.owners) {
-            const id = name.key;
-            const local = this.modules.spaces[id] + "." + name.value;
-            for (const member of classes[local]) {
-                files[id].bind(member, local);
-            }
-            let imports: string[] = [];
-            for (const other of files[id].usingClasses) {
-                imports.push(other);
-            }
-            for (const other of imports) {
-                for (const member of classes[other]) {
-                    files[id].bind(member, other);
-                }
-            }
-        }
+        bindMembers(files, this.modules, classes);
         this.imports = move(files);
     }
 
@@ -589,6 +559,15 @@ export class Symbols {
             throw new Error("Missing the struct of a member");
         }
         return row;
+    }
+
+    // The inputs of a call of this function with the executor, if it takes one.
+    passed(id: uint32, args: string): string {
+        return this.executor.pass(this.body(id), args);
+    }
+
+    takesExecutor(id: uint32): boolean {
+        return this.executor.methods.contains(this.body(id));
     }
 
     body(id: uint32): uint32 {
@@ -900,6 +879,29 @@ function localNames(row: Routine, visible: Set<uint32>, reserved: Set<string>): 
         }
     }
     return move(chosen);
+}
+
+function environmentEnds(tree: Tree): Set<uint32> {
+    let ends = new Set<uint32>();
+    for (const row of tree.environments) {
+        ends.insert(row.method);
+    }
+    return move(ends);
+}
+
+// A function whose name is that of its class, and a function without a name.
+function nameRemaining(tree: Tree, scopes: mut<Map<uint32, Set<string>>>, names: mut<Map<uint32, string>>): void {
+    for (const row of tree.methods) {
+        if (!row.authored.isEmpty() && !names.containsKey(row.method)) {
+            const stem = identifierKey(row.authored) + "Func";
+            names.set(row.method, distinct(stem, scopes[row.sourceModule]));
+        }
+    }
+    for (const row of tree.methods) {
+        if (row.authored.isEmpty()) {
+            names.set(row.method, distinct("closure", scopes[row.sourceModule]));
+        }
+    }
 }
 
 function reserveDefinitions(

@@ -6,10 +6,18 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decisions, verifyDecisions, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";
 
-test("the ordinary printer and runtime have no native access sites except the checked places of ForeignValue", () => {
+test("the ordinary printer and runtime have no native access sites except the checked places of ForeignValue and Maybe", () => {
     // The C# compiler checks the lifetime of both references. Claude and Ada A-3441.
     const file = "runtime/storage/ForeignValue.cs";
+    // The places of the item of a struct, and the null reference of an absent read loan. Claude and Ada A-4163.
+    const maybe = "runtime/collections/Maybe.cs";
     assert.deepEqual(remaining(), [
+        maybe + "\t[UnscopedRef]",
+        maybe + "\t[UnscopedRef]",
+        maybe + "\t[UnscopedRef]",
+        maybe + "\tinternal static bool Is<T>(in T value) => Unsafe.IsNullRef(in value);",
+        maybe + "\tinternal static ref readonly T Of<T>() => ref Unsafe.NullRef<T>();",
+        maybe + "\treturn ref Unsafe.NullRef<T>();",
         file + "\t[UnscopedRef] internal readonly ref readonly T Read => ref item;",
         file + "\t[UnscopedRef] internal ref T Value => ref item;",
     ]);

@@ -1,11 +1,11 @@
 import { type Routine } from "../tree/routine.js";
 import { leading, trailing } from "./comments.js";
-import type { Notes } from "../tree/item.js";
+import type { Notes } from "../tree/notes.js";
 import { tagged } from "./code.js";
 import { addressType } from "./machine/pointer.js";
 import { attributes, inlineHint } from "./attribute.js";
 import { typeName, type Symbols } from "./types.js";
-import { distinct, type Placement, type Struct } from "../tree/item.js";
+import { type Placement, type Struct } from "../tree/item.js";
 
 export function printLayouts(widths: Set<uint32>, rawAddress: boolean, views: string, compare: boolean): string {
     let lines: string[] = [];
@@ -46,7 +46,7 @@ export function printType(item: Struct, members: string[] | null, symbols: Symbo
     const idle =
         (item.constructs || plainRecord(item)) &&
         item.fields.len() !== 0 &&
-        !item.type.copyMethod() &&
+        !(item.type.retained && item.type.copyMethod()) &&
         !symbols.constructed.contains(item.type.struct());
     if (idle) {
         lines.push("#pragma warning disable CS0649");

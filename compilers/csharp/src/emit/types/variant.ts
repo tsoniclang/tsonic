@@ -1,3 +1,4 @@
+import { openForm, moveOnly } from "./form.js";
 import { formEnd } from "../cleanup/form.js";
 import { kindInterface } from "@types/domains/domains";
 import type { Facts } from "@program/targets/selection/facts";
@@ -10,7 +11,6 @@ import type { Definitions } from "@program/targets/definitions";
 import { openArm } from "../../layout/application.js";
 import { type GenericForm } from "../../layout/generic/classes.js";
 import { Scopes, Written } from "../../layout/scopes.js";
-import { openForm, moveOnly } from "./struct.js";
 import { Struct } from "../../tree/item.js";
 
 export function variant(program: Program, layout: Layout, type: TypeId, members: TypeId[]): Struct {

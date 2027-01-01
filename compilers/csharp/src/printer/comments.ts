@@ -1,4 +1,4 @@
-import type { Notes, Remark } from "../tree/item.js";
+import type { Notes, Remark } from "../tree/notes.js";
 
 // C# also terminates // at NEL, line separator and paragraph separator.
 function line(item: Remark, declaration: boolean): string {

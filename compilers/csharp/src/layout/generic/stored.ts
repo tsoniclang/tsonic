@@ -7,8 +7,9 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host, type Result, type Storage } from "@program/targets/control/bodies";
+import { Host } from "@program/targets/control/bodies";
 import type { Definitions } from "@program/targets/definitions";
+import { applicationLoan } from "@program/targets/family-loans";
 import { instanceTarget } from "@program/targets/parameters/dependence";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
@@ -73,11 +74,11 @@ export class StoredForms {
 
     private signature(this: mut<StoredForms>, selected: Selection, number: uint32): uint32 {
         const body = selected.body(number, new Host());
-        let form = this.add(0, 0, kept(body.signature.result));
+        let form = this.add(0, 0, applicationLoan(body.signature.result));
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const row = rowAt(body.bindings, i);
             if (row.declared !== null) {
-                form = this.add(form, i + 1, kept(row.storage));
+                form = this.add(form, i + 1, applicationLoan(row.storage));
             }
         }
         return form;
@@ -120,9 +121,4 @@ function copied(source: Uint32Vector): Uint32Vector {
         result.replace(i, source.at(i));
     }
     return move(result);
-}
-
-function kept(place: Storage | Result): uint32 {
-    const stored: uint32 = place.storedLoan ? 1 : 0;
-    return place.interfaceLoan ? stored + 2 : stored;
 }

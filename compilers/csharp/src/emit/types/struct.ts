@@ -1,13 +1,13 @@
+import { openForm, moveOnly } from "./form.js";
 import { kindNominal } from "@types/domains/domains";
 import { type Routine } from "../../tree/routine.js";
 import { formEnd } from "../cleanup/form.js";
 import { openField } from "../../layout/application.js";
 import { siteOf } from "@program/targets/refusal";
 import { comments } from "../comments.js";
-import { ClassType, type TypeId } from "@types/rows/type-rows";
-import { classSubject } from "@program/targets/parameters/subject";
+import { type TypeId } from "@types/rows/type-rows";
 import { type GenericForm } from "../../layout/generic/classes.js";
-import { type NativeParameter, Scopes, shapeOf, Written } from "../../layout/scopes.js";
+import { Scopes, Written } from "../../layout/scopes.js";
 import { storedField } from "./declared.js";
 import type { Runtime } from "../../tree/catalog.js";
 import { fieldSpelling } from "../../layout/platform.js";
@@ -125,34 +125,6 @@ function applications(layout: Layout): Map<uint32, TypeId[]> {
         result[number].push(id);
     }
     return move(result);
-}
-
-// A struct can be copied if one of its applications can.
-export function moveOnly(shapes: Shapes, members: TypeId[]): boolean {
-    for (const type of members) {
-        if (!aggregateType(shapes, type).moveOnly) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// The declaration names its own parameters. Every struct that it applies is spelled with them.
-export function openForm(shapes: Shapes, form: GenericForm, scopes: mut<Scopes>): void {
-    const program: borrow<Program> = shapes.program;
-    let names: NativeParameter[] = [];
-    for (const name of form.names) {
-        names.push(name);
-    }
-    if (is<ClassType>(program.types.at(form.type).shape)) {
-        scopes.open(classSubject(program, form.type), move(names));
-        return;
-    }
-    const pattern = shapeOf(program, shapes.table.definitions, form.type);
-    if (pattern === null) {
-        throw new Error("Missing the declaration of a generic type");
-    }
-    scopes.openShape(pattern, move(names));
 }
 
 export function formHome(program: Program, shapes: Shapes, type: TypeId): uint32 | null {

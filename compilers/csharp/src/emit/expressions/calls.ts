@@ -1,4 +1,6 @@
-import { chosenCall, operationSlot, requiredCall } from "../types/signature.js";
+import { externalExecutor } from "../../selection/runtime/executor.js";
+import type { PassingMode } from "@types/rows/type-rows";
+import { chosenCall, operationSlot, requiredCall, Passed, calledOn } from "../types/signature.js";
 import type { Representatives } from "@program/targets/definitions";
 import { dispatchKey } from "../../layout/view.js";
 import { errorRole, resultRole } from "@program/targets/selection/suggestions";
@@ -7,7 +9,7 @@ import { kindNever } from "@types/domains/domains";
 import { sameStruct, tagged } from "../../layout/union.js";
 import { armType } from "../../layout/typing.js";
 import { callArguments, formalSlot } from "../types/signature.js";
-import { optionalForm } from "../values/optional.js";
+import { optionalForm, Conversion } from "../values/optional.js";
 import { deliverValue } from "../values/union.js";
 import { type Frame, ArmBinding, directHome, loaded, mark, receive } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -96,17 +98,14 @@ export function invoke(
     const formal =
         is<CallSignature>(signature) && !source.program.types.kind(signature.result).same(kindNever)
             ? is<Id<InstanceKey>>(target)
-                ? formalSlot(source.layout.shapes, frame.scopes, source.body, id, target, null, signature.result)
+                ? formalSlot(source, frame.scopes, id, target, new Passed(signature.result, null, null))
                 : is<Id<ExternalKey>>(target)
                   ? operationSlot(
-                        source.layout.shapes,
+                        source,
                         frame.scopes,
-                        source.body,
-                        id,
-                        call,
+                        calledOn(call, id),
                         target,
-                        null,
-                        signature.result,
+                        new Passed(signature.result, null, null),
                     )
                   : armType(source.layout.shapes, signature.result)
             : null;
@@ -131,7 +130,7 @@ export function invoke(
     const ready = writeInvocation(frame, source, call, values, id);
     frame.resultHome = home;
     if (narrow !== null) {
-        return deliverValue(frame, source, narrow, destination, ready, wanted);
+        return deliverValue(frame, source, new Conversion(narrow, destination), ready, wanted);
     }
     return ready;
 }
@@ -167,7 +166,12 @@ function writeInvocation(
     }
     const executor =
         is<Id<ExternalKey>>(target) && source.program.external(target).rules.effects.runtime === null
-            ? source.layout.shapes.selected.facts.needsExecutorExternal(target)
+            ? externalExecutor(
+                  source.program,
+                  source.layout.shapes.selected,
+                  source.layout.shapes.table.routines,
+                  target,
+              )
             : invocation.requiresExecutor;
     let code = new Invoke(0, executor);
     let first: uint32 = 0;
@@ -184,7 +188,7 @@ function writeInvocation(
         code.method = source.layout.shapes.table.routines.first(target.position);
         const required = requiredCall(source.layout.shapes, frame.scopes, source.body, id, target);
         if (required === null) {
-            callArguments(source.layout.shapes, frame.scopes, source.body, id, target, code);
+            callArguments(source, frame.scopes, id, target, code);
         } else {
             code.policy = required.method;
         }
@@ -254,24 +258,21 @@ function writeInvocation(
             : null;
     const value = choice === null ? frame.add(move(code)) : frame.add(memberCall(choice.method, values));
     const type = frame.routine.expressionTypes[value];
-    let reference = "";
-    if (
-        is<CallSignature>(signature) &&
-        direct &&
-        !type.view &&
-        !type.address &&
-        type.keyword !== "global::Tsonic.Runtime.UnionLoan" &&
-        !signature.content.owned()
-    ) {
-        if (signature.content.mutable() || type.interior) {
-            reference = "ref ";
-        } else if (!type.scalar && !type.union && !type.nullable() && !bindingLoan(type)) {
-            reference = "in ";
-        }
-    }
+    const reference = is<CallSignature>(signature) && direct ? lentResult(signature.content, type) : "";
     const result = protectedValue(frame, source, event, value, reference);
     const ready = finishValue(frame, source, call.invoke, result, reference);
     return frame.storedResult !== null ? ready : loaded(frame, ready);
+}
+
+// How a local names a result that is a loan. The type can already say it.
+function lentResult(content: PassingMode, type: Type): string {
+    if (content.owned() || type.view || type.address || type.keyword === "global::Tsonic.Runtime.UnionLoan") {
+        return "";
+    }
+    if (content.mutable() || type.interior) {
+        return "ref ";
+    }
+    return type.scalar || type.union || type.nullable() || bindingLoan(type) ? "" : "in ";
 }
 
 // KItems.Hash(key)
@@ -283,6 +284,26 @@ export function memberCall(method: string, values: uint32[]): Syntax {
         parts.push(i + 1 === values.len() ? ")" : ", ");
     }
     return new Syntax(move(parts), move(inputs));
+}
+
+// The old contents end before the call fills their place.
+function replaceContents(frame: mut<Frame>, source: Source, event: Event, call: uint32): void {
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const contents = event.at(group.representative).replacement;
+        const arm = frame.routine.child();
+        frame.routine.enter(arm);
+        if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
+            enterCleanup(frame, source, contents, new ContentCall(call));
+            frame.emission.handle(event, group, signalReplacement, writtenSignal);
+        } else {
+            frame.emit(new Evaluate(call));
+            frame.performed = call;
+        }
+        frame.routine.leave();
+        emitGroup(frame, event, group, rowCount(groups), arm);
+    }
 }
 
 export function protectedValue(
@@ -315,21 +336,7 @@ export function protectedValue(
         }
     }
     if (replacement) {
-        for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
-            const group = rowAt(groups, i);
-            const contents = event.at(group.representative).replacement;
-            const arm = frame.routine.child();
-            frame.routine.enter(arm);
-            if (contents !== null && !is<Arrive>(source.cleanup.first(contents))) {
-                enterCleanup(frame, source, contents, new ContentCall(call));
-                frame.emission.handle(event, group, signalReplacement, writtenSignal);
-            } else {
-                frame.emit(new Evaluate(call));
-                frame.performed = call;
-            }
-            frame.routine.leave();
-            emitGroup(frame, event, group, rowCount(groups), arm);
-        }
+        replaceContents(frame, source, event, call);
         return call;
     }
     const closing = is<Suspension>(operation) ? closePaused(frame, source, operation) : null;

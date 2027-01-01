@@ -1,6 +1,15 @@
+import { writeLiteral } from "../values/literal.js";
 import { comparedValue } from "../values/transfer.js";
-import { formalSlot, formalType, operationSlot, storedSlot } from "../types/signature.js";
-import { lentChoice, optionalForm, presentLoan } from "../values/optional.js";
+import {
+    formalSlot,
+    formalType,
+    operationSlot,
+    storedSlot,
+    Passed,
+    calledOn,
+    elementSlot,
+} from "../types/signature.js";
+import { lentChoice, optionalForm, presentLoan, Conversion } from "../values/optional.js";
 import {
     type Frame,
     ResultHome,
@@ -77,7 +86,6 @@ import {
     startBackground,
 } from "./calls.js";
 import { retainedLoan, storedInput, unionInput, optionalLoan, lendsOptional } from "../../layout/loan.js";
-import { constantOperand } from "../values/constant.js";
 import { fieldAt } from "../../layout/class.js";
 import { fieldOf, sharedField, armOf } from "../values/place.js";
 import { tagged, absence, sameStruct, nullablePayload } from "../../layout/union.js";
@@ -264,20 +272,6 @@ export function writeTarget(
     return result;
 }
 
-export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): uint32 {
-    const value = constantOperand(source.layout.shapes, node.constant);
-    if (value === null) {
-        throw new Error("Unrepresentable selected literal");
-    }
-    const literal = frame.add(move(value));
-    const install = node.install;
-    if (install !== null && absence(source.program, source.body.expression(id).type)) {
-        completeAt(frame, source, install);
-        return literal;
-    }
-    return finishValue(frame, source, install, literal, "");
-}
-
 export function writeProjection(
     frame: mut<Frame>,
     source: Source,
@@ -303,7 +297,7 @@ export function writeProjection(
         const value = fieldOf(frame, receiver, part.position);
         const result = source.body.expression(id).type;
         if (!writable && field.type.position !== result.position && tagged(source.program, result)) {
-            return deliverValue(frame, source, field.type, result, value, wanted);
+            return deliverValue(frame, source, new Conversion(field.type, result), value, wanted);
         }
         return value;
     }
@@ -746,7 +740,7 @@ export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: T
         saved !== null && (slot.union || optionalForm(slot))
             ? source.body.binding(saved).type
             : source.body.expression(use.expression).type;
-    return deliverValue(frame, source, from, target, value, wanted);
+    return deliverValue(frame, source, new Conversion(from, target), value, wanted);
 }
 
 export function writeArgument(
@@ -764,7 +758,8 @@ export function writeArgument(
         if (destination === null) {
             return writeUse(frame, source, use);
         }
-        const wanted = storedSlot(source.layout.shapes, frame.scopes, source.body, id, node, use, destination);
+        const element = elementSlot(source, frame.scopes, node.receiver, destination);
+        const wanted = element ?? storedSlot(source, frame.scopes, id, use, destination);
         return writeInto(frame, source, use, destination, wanted);
     }
     // A function with a receiver can take it as its first ordinary input. The body names it apart from its parameters.
@@ -784,7 +779,7 @@ export function writeArgument(
                 : rowAt(body.signature.parameters, listed ? index - 1 : index);
         const input = body.binding(formalInput);
         const slot = is<Id<InstanceKey>>(target)
-            ? formalSlot(source.layout.shapes, frame.scopes, source.body, id, target, formalInput, type)
+            ? formalSlot(source, frame.scopes, id, target, new Passed(type, formalInput, null))
             : armType(source.layout.shapes, type);
         const formal = listHome(source.layout, input, slot);
         const to = is<Id<InstanceKey>>(target) ? formalType(source.layout.shapes, target, formalInput, type) : type;
@@ -816,7 +811,7 @@ export function writeArgument(
     }
     if (use.mode.owned() || (use.mode.read() && nullablePayload(source.program, type) !== null)) {
         const wanted = is<Id<ExternalKey>>(target)
-            ? operationSlot(source.layout.shapes, frame.scopes, source.body, id, node, target, index, type)
+            ? operationSlot(source, frame.scopes, calledOn(node, id), target, new Passed(type, null, index))
             : armType(source.layout.shapes, type);
         return writeInto(frame, source, use, type, wanted);
     }
@@ -960,7 +955,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     const extracted = borrowed
         ? unionRead(frame, source, left, held)
         : tagged(source.program, result)
-          ? deliverValue(frame, source, original, result, held, outputType)
+          ? deliverValue(frame, source, new Conversion(original, result), held, outputType)
           : armOf(frame, source, held, result);
     const live = finishValue(frame, source, node.installs.yes, extracted, "");
     frame.routine.leave();

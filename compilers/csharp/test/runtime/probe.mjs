@@ -3,11 +3,19 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { basename, isAbsolute, join } from "node:path";
 
+// What a runtime file names in another one.
+const needs = {
+    "Fault.cs": ["text/Scalars.cs", "text/Boundary.cs"],
+    "storage/Loan.cs": ["collections/Maybe.cs"],
+    "collections/Fixed.cs": ["collections/Maybe.cs"],
+    "collections/Maybe.cs": ["collections/Items.cs", "storage/Loan.cs"],
+};
+
 export function run(files, source, replacements = {}) {
     const cwd = temporaryDirectory("csharp runtime ");
     const all = new Set(files);
-    if (all.has("Fault.cs")) {
-        for (const path of ["text/Scalars.cs", "text/Boundary.cs"]) {
+    for (const name of all) {
+        for (const path of needs[name] ?? []) {
             all.add(path);
         }
     }

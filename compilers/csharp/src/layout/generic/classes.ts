@@ -1,4 +1,4 @@
-import { type Limits } from "./loading.js";
+import { typed } from "./spelling.js";
 import { Cleanup } from "@core/storage/layout";
 import { identifierKey } from "../../tree/item.js";
 import { Host } from "@program/targets/control/bodies";
@@ -12,15 +12,12 @@ import type { Program } from "@program/rows/program";
 import type { Definitions } from "@program/targets/definitions";
 import { routineSubject } from "@program/targets/parameters/subject";
 import type { Selection } from "@program/targets/publication/select";
-import { optionalPayload } from "@program/types/type-contents";
-import { kindArray, kindUnion } from "@types/domains/domains";
-import { ClassType, ConstructorType, StaticValue, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
-import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
+import { ClassType, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { distinct } from "../../tree/item.js";
 import { argumentsOf, formKey, generic, openField } from "../application.js";
-import { applied, fieldRun, inlineCount, ownStruct } from "../class.js";
+import { fieldRun, ownStruct } from "../class.js";
 import { title } from "../platform.js";
-import { payloadOf, Policies } from "./policies.js";
+import { Policies } from "./policies.js";
 import { NativeParameter, shapeOf, Written } from "../scopes.js";
 
 // A field whose native form the parameters of its class cannot write: an atomic word, a fixed array or F<T>. Its type
@@ -138,11 +135,13 @@ export class Generics {
     private forms: GenericForm[];
     // By closed type: its form plus one.
     private index: Uint32Vector;
+    private readonly style: boolean;
 
     constructor(program: Program, selected: Selection, definitions: Definitions, routines: Routines, style: boolean) {
         this.policies = new Policies(program, selected, definitions, routines);
         this.names = memberNames(selected, routines, this.policies.members, style);
         this.forms = [];
+        this.style = style;
         this.index = zeros(program.types.count());
         let keys = new Map<uint32, uint32>();
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -153,7 +152,7 @@ export class Generics {
             const key = formKey(program, definitions, type);
             const known = keys.get(key);
             if (known === null) {
-                this.declare(program, selected, definitions, routines, type, style);
+                this.declare(program, definitions, routines, type);
                 keys.set(key, this.forms.len());
                 this.index.replace(i, this.forms.len());
             } else {
@@ -225,7 +224,6 @@ export class Generics {
         definitions: Definitions,
         id: Id<InstanceKey>,
         taken: mut<Set<string>>,
-        style: boolean,
     ): NativeParameter[] {
         let names: NativeParameter[] = [];
         const subject = routineSubject(program, selected, id);
@@ -237,7 +235,7 @@ export class Generics {
                 taken.insert(row.name);
             }
         }
-        const declaration = program.rows.generic(id);
+        const declaration = program.generic(id);
         const formals = definitions.formals(id);
         for (let i = subject.offset; i < subject.count; i += 1) {
             const at = i - subject.offset;
@@ -254,7 +252,7 @@ export class Generics {
                 names.push(new NativeParameter("", "", "", declaration.position, at));
                 continue;
             }
-            const name = distinct(title(source ?? `T${at + 1}`, style), taken);
+            const name = distinct(title(source ?? `T${at + 1}`, this.style), taken);
             const policy = this.policies.has(declaration.position, at) ? distinct(name + "Items", taken) : "";
             const bounds = this.bounds(this.policies.bounds(declaration.position, at), name);
             names.push(new NativeParameter(name, policy, bounds, declaration.position, at));
@@ -265,11 +263,9 @@ export class Generics {
     private declare(
         this: mut<Generics>,
         program: Program,
-        selected: Selection,
         source: Definitions,
         routines: Routines,
         type: TypeId,
-        style: boolean,
     ): void {
         let taken = new Set<string>();
         let names: NativeParameter[] = [];
@@ -292,7 +288,7 @@ export class Generics {
         for (let i: uint32 = 0; i < sources.len(); i += 1) {
             const omitted = routines.omits(use[i].declaration, use[i].position);
             const native =
-                !omitted && typed(program, use[i].actual.type) ? distinct(title(sources[i], style), taken) : "";
+                !omitted && typed(program, use[i].actual.type) ? distinct(title(sources[i], this.style), taken) : "";
             names.push(new NativeParameter(native, "", "", use[i].declaration, use[i].position));
         }
         for (let i: uint32 = 0; i < names.len(); i += 1) {
@@ -343,98 +339,4 @@ function memberNames(selected: Selection, routines: Routines, members: uint32[],
         names.push(distinct(identifierKey(title(name ?? "choose", style)), taken));
     }
     return move(names);
-}
-
-// C# has parameters for types only. A static value and a type function choose a second body of a method.
-export function typed(program: Program, actual: TypeId): boolean {
-    const shape = program.types.at(actual).shape;
-    return !is<StaticValue | ConstructorType>(shape);
-}
-
-// Whether the native form of the type can be written with the parameters in it. The size of a fixed array and the word of an
-// atomic value depend on the argument.
-export function spellable(program: Program, source: Definitions, limits: Limits, written: Written): boolean {
-    const declared = written.declared;
-    if (declared === null || !program.types.open(declared)) {
-        return true;
-    }
-    const shape = program.types.at(declared).shape;
-    if (is<Variable>(shape)) {
-        return !limits.omits(shape.declaration.position, shape.position);
-    }
-    const payload = payloadOf(program, written);
-    if (payload !== null) {
-        return spellable(program, source, limits, payload);
-    }
-    const open = program.types.carrier(declared);
-    const closed = program.types.carrier(written.type);
-    if (closed !== null) {
-        if (open === null || (!closed.kind.same(carrierBlock) && !closed.kind.same(carrierUnsafeCell))) {
-            return false;
-        }
-        return spellable(program, source, limits, new Written(open.element, closed.element, 0));
-    }
-    const kind = program.types.kind(declared);
-    if (kind.same(kindArray) || !kind.same(program.types.kind(written.type))) {
-        return false;
-    }
-    // V17<sbyte> has its width in the name.
-    if (inlineCount(program, written.type) !== null && program.types.open(program.types.argument(declared, 1))) {
-        return false;
-    }
-    const use = argumentsOf(program, source, written);
-    if (use.len() !== 0) {
-        if (is<ClassType>(program.types.at(written.type).shape) && !is<ClassType>(program.types.at(declared).shape)) {
-            return false;
-        }
-        for (const argument of use) {
-            const written =
-                typed(program, argument.actual.type) && !limits.omits(argument.declaration, argument.position);
-            if (written && !spellable(program, source, limits, argument.actual)) {
-                return false;
-            }
-        }
-        return !extended(program, source, limits, written.type);
-    }
-    if (optionalPayload(program, written.type) !== null) {
-        return false;
-    }
-    // The alternatives of an open union without a name of its own are part of its name. A function value has one form.
-    if (!applied(program, declared)) {
-        return !kind.same(kindUnion);
-    }
-    for (let i: uint32 = 0; i < program.types.argumentCount(declared); i += 1) {
-        const part = program.types.argument(declared, i);
-        if (!spellable(program, source, limits, new Written(part, program.types.argument(written.type, i), 0))) {
-            return false;
-        }
-    }
-    return true;
-}
-
-// Whether the class needs extra parameters itself, so its name depends on more than its arguments.
-function extended(program: Program, source: Definitions, limits: Limits, type: TypeId): boolean {
-    if (!ownStruct(program, type)) {
-        return false;
-    }
-    if (limits.hooks.contains(formKey(program, source, type))) {
-        return true;
-    }
-    const fields = fieldRun(program, type);
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field = program.field(program.at(fields, i));
-        const declared = openField(program, source, type, i);
-        if (declared === null || !program.types.open(declared) || optionalPayload(program, declared) !== null) {
-            continue;
-        }
-        const carrier = program.types.carrier(field.type);
-        if (
-            program.types.kind(declared).same(kindArray) ||
-            (inlineCount(program, field.type) !== null && program.types.open(program.types.argument(declared, 1))) ||
-            (carrier !== null && !carrier.kind.same(carrierBlock) && !carrier.kind.same(carrierUnsafeCell))
-        ) {
-            return true;
-        }
-    }
-    return false;
 }

@@ -11,7 +11,6 @@ import {
     TaskStart,
     AsyncReader,
 } from "../tree/expression.js";
-import { withCaller } from "./runtime/executor.js";
 import { Indexed, listAction, sliceAction } from "./indexed.js";
 import { machineCall } from "./machine/machine.js";
 import { MachineUnit } from "../tree/expression.js";
@@ -218,7 +217,12 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
         return `${symbols.support("Loan")}.From(${owner}, CompilerServices.N${value.method})`;
     }
     let args: string[] = [];
-    if (!value.lexical && value.requiresExecutor) {
+    const optional =
+        !value.native &&
+        value.slot === null &&
+        value.policy.isEmpty() &&
+        symbols.executor.optional.contains(symbols.body(value.method));
+    if (!value.lexical && value.requiresExecutor && !optional) {
         args.push(row.caller);
     }
     const callee: borrow<Operand | null> = value.callee;
@@ -238,6 +242,9 @@ export function invocation(symbols: Symbols, row: Routine, value: Invoke, lead: 
     }
     for (let i: uint32 = member || extension ? 1 : 0; i < value.arguments.len(); i += 1) {
         args.push(argumentText(symbols, row, value, i));
+    }
+    if (optional && !row.executor.isEmpty()) {
+        args.push(row.caller);
     }
     const worker = value.scopedWorker;
     if (worker !== null) {
@@ -876,14 +883,14 @@ function collection(symbols: Symbols, row: Routine, value: CollectionCall, site:
             const id = op.clone;
             if (id !== null) {
                 const name = symbols.method(symbols.body(id));
-                const caller = symbols.executor.methods.contains(id);
+                const caller = symbols.takesExecutor(id);
                 const member = symbols.members.contains(symbols.body(id));
                 const stored = symbols.storedReceivers.contains(symbols.body(id));
                 if (member || caller || stored) {
                     const prefix = caller ? "" : "static ";
                     const target = member ? "seed." + name : symbols.applied(id);
                     const input = stored ? symbols.support("Loan") + ".Snapshot(seed)" : "in seed";
-                    const args = withCaller(symbols.executor.caller, caller, member ? "" : input);
+                    const args = symbols.passed(id, member ? "" : input);
                     layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}(${args})`;
                 } else {
                     layout.clone = symbols.applied(id);

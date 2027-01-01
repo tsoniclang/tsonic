@@ -1,3 +1,4 @@
+import { structOwner } from "../layout/backing.js";
 import { replace } from "lang:storage";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { callback, delegateResult, Results } from "./delegate.js";
@@ -31,7 +32,6 @@ import {
     direct,
 } from "./generic.js";
 import { errorInput, scalarLoan, mutableFields, outcome, passage } from "./arguments.js";
-import { structOwner } from "../layout/shape.js";
 
 export function plainAdapter(
     program: Program,

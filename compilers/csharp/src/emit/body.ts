@@ -6,7 +6,7 @@ import { Syntax, Reference } from "../tree/expression.js";
 import { rowAt, rowCount } from "@platform/list";
 import { replace } from "lang:storage";
 import { Requirements } from "../layout/requirements.js";
-import type { Signature } from "@program/targets/control/bodies";
+import type { SelectedBody, Signature } from "@program/targets/control/bodies";
 import type { Suspension } from "@program/targets/control/events";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
@@ -20,6 +20,7 @@ import { selectedResult } from "../layout/loan.js";
 import { Type } from "../tree/type.js";
 import { Homes, reserveMember } from "./frame/bindings.js";
 import { Frame, loaded } from "./frame/frame.js";
+import { Conversion } from "./values/optional.js";
 import { deliverValue } from "./values/union.js";
 import { Source } from "./frame/source.js";
 import { projectCleanup, reserveGuards, freshGuards } from "./cleanup/entries.js";
@@ -53,7 +54,7 @@ export function writeBody(
     const signature: borrow<Signature> = body.signature;
     let scopes = new Scopes();
     let routine = new Routine(number, new Type("void"));
-    openParameters(layout.shapes, body, scopes, routine, options.styleNames);
+    openParameters(layout.shapes, body, scopes, routine);
     const result = resultOf(layout.shapes, scopes, body);
     if (layout.select(program, signature.result.type) === null) {
         return internal("selected return type", body.definition.site);
@@ -62,20 +63,7 @@ export function writeBody(
     const output = selectedResult(layout.shapes.table.routines.groups, result, signature.result, supply);
     routine.result = output;
     routine.styleNames = options.styleNames;
-    const name = body.definition.name;
-    const identity = body.id;
-    if (name !== null && !name.isEmpty()) {
-        const form = layout.shapes.table.routines.suffix(number);
-        routine.authored = valueName(title(name, options.styleNames) + form);
-        if (is<Id<InstanceKey>>(identity) && layout.shapes.table.routines.applied(body)) {
-            routine.application = valueName(title(selected.facts.names.instance(identity), options.styleNames));
-        }
-    } else if (is<Id<InstanceKey>>(identity)) {
-        const suggested = selected.facts.names.instance(identity);
-        if (!suggested.isEmpty()) {
-            routine.authored = valueName(title(suggested, options.styleNames));
-        }
-    }
+    nameRoutine(layout, body, number, routine);
     routine.constructs = is<ConstructorBody>(body.form);
     routine.fallible = signature.fails;
     const site = body.definition.site;
@@ -128,14 +116,7 @@ export function writeBody(
     const requests = replace(layout.requests, new Requirements());
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
-    let frame = new Frame(
-        move(routine),
-        move(homes),
-        move(requests),
-        move(scopes),
-        site,
-        body.emission(source.cleanup),
-    );
+    let frame = new Frame(move(routine), move(homes), move(requests), move(scopes), source);
     reserveGuards(frame, source);
     initializeInputs(frame, source, signature);
     const initial: borrow<Suspension | null> = body.initial;
@@ -154,22 +135,47 @@ export function writeBody(
     }
     freshGuards(frame, source);
     const form = execution(source, frame.routine);
-    if (is<AsyncTask>(form) && frame.routine.receiver === null && frame.routine.captures.len() === 0) {
-        let local = true;
-        for (const home of frame.routine.inputs) {
-            if (!frame.routine.variables[home].mode.isEmpty()) {
-                local = false;
-            }
-        }
-        if (local) {
-            const flow = distinct("flow", frame.routine.taken);
-            const execute = distinct("Run", frame.routine.taken);
-            frame.routine.flow = flow;
-            frame.routine.execute = execute;
-        }
+    if (is<AsyncTask>(form)) {
+        nameFlow(frame.routine);
     }
     frame.routine.execution = move(form);
     return move(frame).finish(layout, program);
+}
+
+// The name of the source, or the one that shared chose for a function without a name.
+function nameRoutine(layout: Layout, body: SelectedBody, number: uint32, routine: mut<Routine>): void {
+    const name = body.definition.name;
+    const identity = body.id;
+    if (name !== null && !name.isEmpty()) {
+        const form = layout.shapes.table.routines.suffix(number);
+        routine.authored = valueName(title(name, routine.styleNames) + form);
+        if (is<Id<InstanceKey>>(identity) && layout.shapes.table.routines.applied(body)) {
+            routine.application = valueName(
+                title(layout.shapes.selected.facts.names.instance(identity), routine.styleNames),
+            );
+        }
+    } else if (is<Id<InstanceKey>>(identity)) {
+        const suggested = layout.shapes.selected.facts.names.instance(identity);
+        if (!suggested.isEmpty()) {
+            routine.authored = valueName(title(suggested, routine.styleNames));
+        }
+    }
+}
+
+// An async function whose inputs are all values can run as a local function beside its flow.
+function nameFlow(routine: mut<Routine>): void {
+    if (routine.receiver !== null || routine.captures.len() !== 0) {
+        return;
+    }
+    for (const home of routine.inputs) {
+        if (!routine.variables[home].mode.isEmpty()) {
+            return;
+        }
+    }
+    const flow = distinct("flow", routine.taken);
+    const execute = distinct("Run", routine.taken);
+    routine.flow = flow;
+    routine.execute = execute;
 }
 
 function initializeInputs(frame: mut<Frame>, source: Source, signature: Signature): void {
@@ -183,7 +189,8 @@ function initializeInputs(frame: mut<Frame>, source: Source, signature: Signatur
         const place = frame.add(new Reference(input));
         const id = source.body.binding(pair.home).type;
         const held = loaded(frame, place);
-        const value = type.union || optionalForm(type) ? deliverValue(frame, source, id, id, held, type) : held;
+        const value =
+            type.union || optionalForm(type) ? deliverValue(frame, source, new Conversion(id, id), held, type) : held;
         frame.type = type;
         const initial = type.storage() && type.copyMethod() ? copied(frame, type, value) : value;
         frame.emit(new Declare(home, initial, false));
