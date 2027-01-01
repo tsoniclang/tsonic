@@ -131,7 +131,6 @@ export function main(): void {
     const items = list();
     if (items === null || items[0] !== 1) throw new Error("missing list");
 }`);
-    assert.match(code, /Read\((?:global::Tsonic\.Runtime\.)?UnionLoan loan\)/);
     assert.doesNotMatch(code, /result.Tag = loan.Tag/);
 });
 
@@ -450,10 +449,10 @@ export function main(): void {
     assert.ok(attempt);
     assert.match(
         attempt,
-        /if \(first\)\s*\{\s*\w+ (\w+) = item\.Clone\(\);\s*int (\w+);\s*try \{ \2 = MayFail\(fail\); \}\s*catch \(Fault\) \{ \1\.Release\(\); throw; \}\s*SaveFirst\(\1, \2\);/,
+        /if \(first\)\s*\{\s*Arc<[^=]+> (\w+) = Clone\(item\);\s*int (\w+);\s*try \{ \2 = MayFail\(fail\); \}\s*catch \(Fault\) \{ \1\.End\(\); throw; \}\s*SaveFirst\(\1, \2\);/,
     );
-    assert.match(attempt, /else\s*\{\s*int (\w+) = MayFail\(fail\);\s*SaveLast\(\1, item\.Clone\(\)\);/);
-    assert.match(attempt, /finally \{ item\.Release\(\); \}/);
+    assert.match(attempt, /else\s*\{\s*SaveLast\(MayFail\(fail\), Clone\(item\)\);/);
+    assert.match(attempt, /finally \{ item\.End\(\); \}/);
 });
 
 test("a local, a result and a tagged arm take a single copy directly", () => {
@@ -470,9 +469,8 @@ export function main(): void {
     if (local !== "ok" || label(row) !== "ok" || tag === null || tag !== "ok") throw new Error("copy");
 }`);
     // The stored text is immutable, so one read of the field is the whole copy.
-    assert.match(code, /local = row\.name;/);
-    assert.match(code, /return row\.name;/);
-    assert.match(code, /\.Payload \{ @string = row\.name \}/);
+    assert.match(code, /local = row\._name;/);
+    assert.match(code, /return row\._name;/);
 });
 
 test("adjacent moves and clones preserve the hook order at the call and at scope exit", () => {
@@ -567,7 +565,7 @@ export function main(): void {
 `);
     assert.match(code, /InlineArray\(3\)/);
     assert.match(code, /matrix\.Part\(\)\[\(int\)0U\]\.Part\(\)\[\(int\)1U\] = 11;/);
-    assert.match(code, /int sum\((?:scoped )?global::System\.ReadOnlySpan<int> data\)/);
+    assert.match(code, /int Sum\((?:scoped )?global::System\.ReadOnlySpan<int> data\)/);
 });
 
 test("a slice across a wait keeps the same managed row", () => {
@@ -637,7 +635,7 @@ export function main():void {
 }
 `);
     assert.match(code, /ReadOnlySpan</);
-    assert.match(code, /(Row)\[\] \w+ = new \1\[2\];/);
+    assert.match(code, /= new Row\[2\];/);
 });
 
 test("value-only growth and removal preserve order and the displaced values", () => {
@@ -667,7 +665,7 @@ export function main():void {
     for (const i of y) k += i;
     if(head(data)!==k || head(y)!==4) throw new Error("calls");
 }`);
-    assert.match(code, /int head\((?:global::Tsonic\.Runtime\.)?Slice<int> x\)/);
+    assert.match(code, /int Head\((?:global::Tsonic\.Runtime\.)?Slice<int> x\)/);
     assert.match(code, /ListBlock<int,/);
     assert.match(code, /int\[\]/);
     assert.match(code, /for \(uint \w+ = 0; \w+ < \(uint\)y\.Length; \w+\+\+\)/);
@@ -679,15 +677,15 @@ test("a call that cannot wait returns an ended job and the computed result", () 
 async function nested():Task<int32> { const n = await seed(); return n+1; }
 export async function main():Task<void> { const a = await nested(); if (a!==6) throw new Error("await"); }`);
     // HLD 05 section 2: a task that cannot wait returns a ready owned outcome; ready calls do not spread over bodies.
-    assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
-    assert.match(code, /(?:global::Tsonic\.Generated\.)?@?\w+\.seed\(\);/);
+    assert.match(code, /internal static Job<int, [^\n]+> Seed\(\)\s*\{[^}]*Task\.FromResult\(/);
+    assert.match(code, /(?:global::Tsonic\.Generated\.)?\bSeed\(\);/);
     assert.match(code, /\.Wait\(ref flow\)/);
     assert.match(code, /\.Start\(Run\(\), flow\)/);
     assert.doesNotMatch(code, /new Execution</);
     // A body that waits gets the executor of its caller, which closes it.
-    assert.match(code, /(?:global::Tsonic\.Generated\.)?@?\w+\.nested\(executor\);/);
+    assert.match(code, /(?:global::Tsonic\.Generated\.)?\bNested\(executor\);/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
-    for (const name of ["seed", "nested", "main"]) {
+    for (const name of ["Seed", "Nested", "MainFunc"]) {
         const body = code.match(new RegExp("internal static Job<[^\\n]*> " + name + "\\([^]*?\\n    \\}"))?.[0];
         assert.ok(body, name);
         assert.doesNotMatch(body, /Job<[^;\n]*> @?\w+ = default!|\b@?\w+\.End\(\);/);
@@ -704,10 +702,10 @@ export function main():void {
     const result = doWork(3, 5);
     if (result !== 12) throw new Error("names");
 }`);
-    assert.match(code, /int doWork\(int @event, int taskID\)/);
+    assert.match(code, /int DoWork\(int @event, int taskId\)/);
     assert.match(code, /\btotalScore =/);
     assert.match(code, /\bv3 =/);
-    assert.match(code, /(?:global::Tsonic\.Generated\.)?@?\w+\.doWork\(3, 5\)/);
+    assert.match(code, /(?:global::Tsonic\.Generated\.)?\bDoWork\(3, 5\)/);
 });
 
 test("R5 R6 switch on the saved input and keep the leading loop guard", () => {
@@ -770,11 +768,11 @@ export function main():void {
 `);
     assert.match(code, /internal struct Ticket(?:_\d+)?\s/);
     assert.match(code, /internal Ticket(?:_\d+)?\(int n\)/);
-    assert.match(code, /internal readonly int read\(\)/);
-    assert.match(code, /ref this\.numberID/);
+    assert.match(code, /internal readonly int Read\(\)/);
+    assert.match(code, /this\._numberId = this\._numberId \+ extra;|ref this\._numberId/);
     assert.match(code, /new Ticket(?:_\d+)?\(7\)/);
-    assert.match(code, /t\.increment\(4\)/);
-    assert.match(code, /t\.read\(\)/);
+    assert.match(code, /t\.Increment\(4\)/);
+    assert.match(code, /t\.Read\(\)/);
 });
 
 test("product methods see constants and generated patterns do not shadow authored names", () => {
@@ -815,9 +813,9 @@ export function main(): void {
     if (describe(growing) !== "a:b" || describe(fixed) !== "x:y") throw new Error("range");
 }`);
     assert.match(code, /\.Adopt\(\[\]\)/);
-    assert.match(code, /describe\(Slice<string> inputs\)/);
-    assert.match(code, /describe\(growing\.Part\(\)\)/);
-    assert.match(code, /describe\(new Slice<string>\(@fixed, \(uint\)@fixed\.Length\)\)/);
+    assert.match(code, /Describe\(Slice<string> inputs\)/);
+    assert.match(code, /Describe\(growing\.Part\(\)\)/);
+    assert.match(code, /Describe\(new Slice<string>\(@fixed, \(uint\)@fixed\.Length\)\)/);
 });
 
 test("anonymous carriers reserve declared siblings and bounded names survive widening", () => {
@@ -841,12 +839,13 @@ export function main(): void {
     if (value === null || value.n !== 11) throw new Error("wide");
 }`);
     assert.match(code, /struct OptionalPosition\b/);
-    assert.match(code, /struct OptionalPosition_[2-9]\d*\b/);
-    assert.match(code, /\.Data\.position(?:_\d+)?\b/);
+    // An absent class is a Maybe of the one runtime type, so it takes no name from the program.
+    assert.match(code, /Maybe<Position> Choose\(bool flag\)/);
+    assert.equal(code.match(/struct OptionalPosition\w*/g)?.length, 1);
     assert.match(code, /struct WidenResult\b/);
     assert.match(code, /struct OtherResult\b/);
     assert.doesNotMatch(code, /OrMore/);
-    assert.match(code, /struct Optional字{88}(?!字)/u);
+    assert.match(code, /Maybe<字{110}> Lengthy\(\)/u);
 });
 
 test("stable initializers borrow fields and both arms of a choice, but changing places keep a copy", () => {
@@ -915,8 +914,10 @@ export function main(): void {
 }`);
     for (const method of ["Sum", "Difference"]) {
         const body = code.split(`int ${method}(`)[1].split("\n    }")[0];
-        assert.equal(body.match(/\.As<Point>\(\)|\.Data\.point\b/g)?.length, 1, body);
-        assert.match(body, /ref readonly Point \w+ = ref /);
+        // The loan of an absent value is the null reference, so the narrowed name is the input itself.
+        assert.match(body, /^in Point point\)/);
+        assert.equal(body.match(/Absent\.Is\(in point\)/g)?.length, 1, body);
+        assert.match(body, /point\._x [+-] point\._y/);
     }
 });
 

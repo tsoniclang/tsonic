@@ -15,6 +15,7 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
 import { ArmTest, Member, Reference } from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
 import type { Routine } from "../../tree/routine.js";
 import { ReleaseValue, Line, If } from "../../tree/statement.js";
 
@@ -124,6 +125,13 @@ export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
     return (kind.same(kindCallable) || kind.same(kindInterface)) && !nativeBlock(shapes, type);
 }
 
+// The list of the runtime ends its own elements. A local has its type with the parameters of the body.
+function listForm(steps: EndStack, type: TypeId, place: Reference, routine: Routine): Type | null {
+    const local = !place.constant && place.fields.len() === 0 && place.slot < routine.variables.len();
+    const form = local ? routine.variables[place.slot].type : armType(steps.shapes, type);
+    return form.block && form.inlineStorage.isEmpty() && !form.borrowed ? form : null;
+}
+
 export function stepRelease(
     steps: EndStack,
     type: TypeId,
@@ -176,6 +184,14 @@ export function stepRelease(
     }
     if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine, false);
+        return;
+    }
+    const form = target === null ? listForm(steps, type, place, routine) : null;
+    if (form !== null) {
+        let release = new ReleaseValue(location(place), null, "");
+        release.slot = form;
+        release.collect = routine.collecting && releasing.throws(type);
+        routine.add(move(release), line);
         return;
     }
     let call = new ReleaseValue(location(place), null, "");

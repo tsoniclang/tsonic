@@ -471,7 +471,8 @@ function declarationNames(files: mut<SourceFiles>, types: Struct[], naming: Type
         owners.set(item.id, base);
         const key = item.stem;
         occupied.insert(base + identifierKey(item.stem));
-        if (item.parameters.len() !== 0) {
+        // A generic declaration has its own name, also where C# writes none of its parameters.
+        if (item.parameters.len() !== 0 || item.home !== null) {
             continue;
         }
         const plain = className(title(naming.plainType(new Id<TypeRow>(item.id)), style));

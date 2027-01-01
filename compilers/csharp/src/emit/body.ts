@@ -65,7 +65,8 @@ export function writeBody(
     const name = body.definition.name;
     const identity = body.id;
     if (name !== null && !name.isEmpty()) {
-        routine.authored = valueName(title(name, options.styleNames));
+        const form = layout.shapes.table.routines.suffix(number);
+        routine.authored = valueName(title(name, options.styleNames) + form);
         if (is<Id<InstanceKey>>(identity) && layout.shapes.table.routines.applied(body)) {
             routine.application = valueName(title(selected.facts.names.instance(identity), options.styleNames));
         }

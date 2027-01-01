@@ -91,7 +91,7 @@ test("consuming calls and both worker roles transfer one outcome", () => {
     // Threads and the pool come from the platform package (common:threads).
     assert.match(code, /@Threads\.@start\(/);
     assert.match(code, /@Threads\.@submit\(/);
-    assert.match(code, /internal static Job<int, [^\n]+> seed\(\)\s*\{[^}]*Task\.FromResult\(/);
+    assert.match(code, /internal static Job<int, [^\n]+> Seed\(\)\s*\{[^}]*Task\.FromResult\(/);
     execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
@@ -122,7 +122,7 @@ export function main(): void {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = markedSource(cwd);
     assert.doesNotMatch(code, /^\s*#line\b/m);
-    assert.match(code, /\bfailWorker\([^\n]*\)\s*\{[^}]*throw /);
+    assert.match(code, /\bFailWorker\([^\n]*\)\s*\{[^}]*throw /);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", ...sdkTargets(cwd)], { cwd, timeout: 90000 });
 });
 
@@ -141,5 +141,5 @@ export async function main(): Task<void> {
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = markedSource(cwd);
     assert.doesNotMatch(code, /^\s*#line\b/m);
-    assert.match(code, /\bstart\(\)\s*\{/);
+    assert.match(code, /\bStart\(\)\s*\{/);
 });

@@ -5,6 +5,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
+import { ExternalForms } from "@program/targets/definitions";
 import { storedHandle, storedSlot } from "./class.js";
 
 export class Operations {
@@ -24,6 +25,18 @@ export class Operations {
             }
         }
         this.firsts = move(firsts);
+    }
+
+    // Shared compares bodies by it: two applications with one native call are the same step.
+    forms(program: Program): ExternalForms {
+        let proposed = new PairIndex();
+        for (let i: uint32 = 0; i < this.firsts.count(); i += 1) {
+            const first = this.firsts.at(i);
+            if (first !== 0) {
+                proposed.insert(i, 0, first - 1);
+            }
+        }
+        return new ExternalForms(program, proposed);
     }
 
     first(id: Id<ExternalKey>): uint32 | null {

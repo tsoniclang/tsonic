@@ -212,10 +212,10 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 90000 });
     const code = moduleSource(cwd);
-    assert.match(code, /int fib\(int n\)/);
-    assert.match(code, /\bsame\((?:in )?line,/);
-    assert.match(code, /int pair\(int old, ref int now\)/);
-    assert.match(code, /int source\(int other, in int n\)/);
+    assert.match(code, /int Fib\(int n\)/);
+    assert.match(code, /\bSame\((?:in )?line,/);
+    assert.match(code, /int Pair\(int old, ref int now\)/);
+    assert.match(code, /int Source\(int other, in int n\)/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 45000,
@@ -389,9 +389,9 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const method = moduleSource(cwd).match(/internal static int Sum\(uint index, int stop\)[^]*?^    \}/m)[0];
-    assert.match(method, /ArcInt32 part = items\.At\(\w+(?:, "[^"]+")?\)\.Clone\(\);/);
-    assert.match(method, /finally \{ part\.Release\(\); \}/);
-    assert.doesNotMatch(method, /part\.End\(|\.Copy\(|finally \{\s*\}|Messages\.Bounds/);
+    assert.match(method, /Arc<int> part = items\.At\(\w+\)\.Clone\(\);/);
+    assert.match(method, /finally \{ part\.End\(\); \}/);
+    assert.doesNotMatch(method, /\.Copy\(|finally \{\s*\}|Messages\.Bounds/);
     assert.equal(method.split("items.At(").length - 1, 1);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,

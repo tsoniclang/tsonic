@@ -1,6 +1,7 @@
 import { PairIndex } from "@base/identity/pair-index";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import { Generics } from "./generic.js";
+import { Operations } from "./operation.js";
 import { Routines } from "./routines.js";
 import { Definitions } from "@program/targets/definitions";
 import type { Facts } from "@program/targets/selection/facts";
@@ -231,10 +232,11 @@ export class ShapeTable {
         this.endNames = new Map<uint32, string>();
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
-        this.definitions = new Definitions(program, selected, null);
+        const operations = new Operations(program);
+        this.definitions = new Definitions(program, selected, operations.forms(program));
         this.addressed = new Addressed(program, selected);
         this.styleNames = style;
-        this.routines = new Routines(program, selected, this.definitions);
+        this.routines = new Routines(program, selected, this.definitions, move(operations));
         const generics = new Generics(program, selected, this.definitions, this.routines, style);
         lastingRows(program, selected, flags);
         let pending: Measure[] = [];

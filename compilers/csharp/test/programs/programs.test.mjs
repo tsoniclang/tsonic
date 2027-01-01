@@ -56,7 +56,7 @@ export function main(): void {
     );
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
     const base = join(cwd, "out/csharp");
-    assert.match(moduleSource(cwd), /internal int left;\s+internal int right;/);
+    assert.match(moduleSource(cwd), /internal int _left \{ get; set; \}\s+internal int _right \{ get; set; \}/);
     execFileSync("dotnet", ["run", "--project", join(cwd, "Example.csproj"), ...sdkTargets(cwd)], {
         cwd,
         timeout: 30000,
@@ -261,13 +261,13 @@ test("positions, scalar decoding and UTF-8 through optional values", () => {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(
         join(cwd, "src/main.ts"),
-        `import { trim, toBytes, fromBytes, find, offset16, offset8, at8, slice, end as last } from "common:text";
+        `import { trim, toBytes, fromBytes, find, code, offset16, offset8, at8, slice, end as last } from "common:text";
 export function main(): void {
     const source = " β𐀀 ".trim();
     const bytes = source.toBytes();
     const roundtrip = fromBytes(bytes.slice(0));
     const at = source.find("𐀀");
-    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || (at.code() ?? 0) !== 65536) {}
+    while (roundtrip === null || roundtrip !== source || at === null || source.offset16(at) !== 1 || (source.code(at) ?? 0) !== 65536) {}
     const text = " a😀b ".trim();
     const b = text.at8(5);
     const end = text.at8(6);

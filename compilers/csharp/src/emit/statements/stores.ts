@@ -10,7 +10,7 @@ import { eventAt, handled, emitGroup } from "../frame/events.js";
 import { rowCount, rowAt } from "@platform/list";
 import { signalCompleted, signalReplacement, writtenSignal } from "@program/targets/control/bodies";
 import { enterCleanup, completeAt } from "../cleanup/entries.js";
-import { Try, Assign, Declare as NativeDeclare, Evaluate as NativeEvaluate, If } from "../../tree/statement.js";
+import { Assign, Declare as NativeDeclare, Evaluate as NativeEvaluate, If } from "../../tree/statement.js";
 import type { Point } from "@core/bodies/structure";
 import { writeTarget, writeUse } from "../expressions/expression.js";
 import { requireLocation } from "../expressions/places.js";
@@ -150,7 +150,7 @@ export function replace(
                     frame.routine.enter(finalizer);
                     install(frame, source, node.install, location, held);
                     frame.routine.leave();
-                    frame.emit(new Try(body, null, null, finalizer));
+                    frame.protect(body, finalizer);
                 }
             }
         }

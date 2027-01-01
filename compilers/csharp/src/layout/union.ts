@@ -23,6 +23,16 @@ export function sameStruct(program: Program, first: TypeId, second: TypeId): boo
     return program.types.withoutAbsence(first).same(program.types.withoutAbsence(second));
 }
 
+// Whether null is an alternative. The union without it need not be a type of the program.
+export function withAbsence(program: Program, type: TypeId): boolean {
+    for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
+        if (absence(program, program.types.member(type, i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function armTag(program: Program, arm: TypeId): uint32 {
     return absence(program, arm) ? 0 : arm.position + 1;
 }

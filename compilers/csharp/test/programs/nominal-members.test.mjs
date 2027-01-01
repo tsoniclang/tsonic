@@ -159,11 +159,10 @@ export function main(): void {
     if (row.link.source.position() !== 35 || plain.source.position() !== 35 || other.position() !== 62)
         throw new Error("reconstructed ticket");
 }`);
-    assert.match(code, /readonly struct Site\(Ticket<Node> value\)/);
-    assert.match(code, /implicit operator Ticket<Node>\(Site item\)/);
-    assert.equal(code.match(/private Site _sourceStorage;/g)?.length, 1);
-    assert.match(code, /internal Ticket<Node> _source;/);
-    assert.doesNotMatch(code, /new Ticket<Node>\(item\./);
+    // Nothing of Row is stored, and a written parameter would make .NET load Node in a cycle. The name is the class, not the alias.
+    assert.equal(code.match(/struct Ticket\b/g)?.length, 1);
+    assert.equal(code.match(/internal Ticket _source;/g)?.length, 2);
+    assert.doesNotMatch(code, /struct Site\b|Ticket</);
 });
 
 test("a writable subprojection keeps just that cyclic application concrete", () => {
@@ -187,8 +186,8 @@ export function main(): void {
     const second = new Key<int32>(13);
     if (row.edge.next.index + first.index + second.index !== 30) throw new Error("key address");
 }`);
-    assert.match(code, /struct Key<T>/);
-    assert.doesNotMatch(code, /Key<Row>/);
+    assert.match(code, /struct Key\s/);
+    assert.doesNotMatch(code, /Key</);
     assert.match(code, /Bump\(ref row\._edge\._next\)/);
 });
 
@@ -260,8 +259,8 @@ export class Edge {
 }`,
         },
     );
-    assert.match(code, /readonly struct RowKey\(/);
-    assert.match(code, /private (?:[\w.]+\.)?RowKey _nextStorage;/);
+    assert.equal(code.match(/struct Key\b/g)?.length, 1);
+    assert.match(code, /internal (?:[\w.:]+\.)?(?:Key|Reference) _next;/);
 });
 
 test("a narrowed converted arm is a value on both sides of its second read", () => {
@@ -502,10 +501,10 @@ export function main(): void {
     read(names, counts, true);
     read(names, counts, false);
 }`);
-    assert.match(code, /internal readonly string\? Get\(in string key\)/);
-    assert.match(code, /internal readonly uint\? Get\(in string key\)/);
-    assert.match(code, /string\? prior = names\.Get\("name"\);/);
-    assert.match(code, /uint\? count = counts\.Get\("key"\);/);
-    assert.match(code, /string\? selected = first \? names\.Get\("name"\) : names\.Get\("missing"\);/);
+    // One body for all values lends the entry. The caller reads a text or a number out of the loan.
+    assert.equal(code.match(/internal readonly ref readonly V Get\(in K key\)/g)?.length, 1);
+    assert.match(code, /string\? prior = (?:[\w:]+\.)*Absent\.Reference\(in names\.Get\("name"\)\);/);
+    assert.match(code, /uint\? count = (?:[\w:]+\.)*Absent\.Read\(in counts\.Get\("key"\)\);/);
+    assert.match(code, /string\? selected = first\s+\? (?:[\w:]+\.)*Absent\.Reference\(in names\.Get\("name"\)\)/);
     assert.doesNotMatch(code, /ref readonly (?:string|uint)\? \w+ = ref [^;]*\.Get\(/);
 });

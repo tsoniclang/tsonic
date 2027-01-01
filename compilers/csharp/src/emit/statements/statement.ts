@@ -241,7 +241,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
                 }
             }
             frame.routine.leave();
-            frame.emit(new Try(blocks[depth], null, null, finalizer));
+            frame.protect(blocks[depth], finalizer);
             remaining = limits[depth];
         }
     }
@@ -961,7 +961,7 @@ function writeCursor(
         frame.routine.enter(finalizer);
         close(frame, source, loop, cursor);
         frame.routine.leave();
-        frame.emit(new Try(scope, null, null, finalizer));
+        frame.protect(scope, finalizer);
     }
 }
 
@@ -1024,7 +1024,7 @@ function writeProducer(
     frame.routine.enter(finalizer);
     close(frame, source, loop, producer);
     frame.routine.leave();
-    frame.emit(new Try(scope, null, null, finalizer));
+    frame.protect(scope, finalizer);
 }
 
 export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {

@@ -4,7 +4,7 @@ import { type Frame, discard, stableHome } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { TypeTest, Cast } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
-import { tagged, armTag, absence, sameStruct, nullablePayload } from "../../layout/union.js";
+import { absence, armTag, nullablePayload, sameStruct, tagged, withAbsence } from "../../layout/union.js";
 import { rowCount, rowAt } from "@platform/list";
 import {
     Conditional,
@@ -333,10 +333,7 @@ function liftOptional(
     aggregate.armIndex = armTag(program, part);
     aggregate.items.push(new Child(inside));
     let result = frame.add(move(aggregate));
-    if (
-        optionalPayload(program, target) !== null ||
-        program.types.withoutAbsence(target).position !== target.position
-    ) {
+    if (withAbsence(program, target)) {
         frame.type = new Type("bool");
         const test = presence(frame, held, true);
         frame.type = type;

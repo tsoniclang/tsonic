@@ -26,6 +26,7 @@ import { If, Line, ReleaseValue } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { itemSlot } from "../types/declared.js";
 import { EndStack, stepRelease, location } from "./step.js";
+import { absence } from "../../layout/union.js";
 
 export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: TypeId[]): Routine | null {
     const own = item.handle ?? item.type;
@@ -95,7 +96,7 @@ export function formEnd(layout: Layout, scopes: Scopes, item: Struct, members: T
 function armAt(program: Program, type: TypeId, index: uint32): uint32 {
     let seen: uint32 = 0;
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        if (program.types.withoutAbsence(program.types.member(type, i)).same(program.types.member(type, i))) {
+        if (!absence(program, program.types.member(type, i))) {
             if (seen === index) {
                 return i;
             }

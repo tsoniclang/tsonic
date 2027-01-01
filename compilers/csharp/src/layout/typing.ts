@@ -383,6 +383,11 @@ export function itemType(shapes: Shapes, scopes: Scopes | null, written: Written
     if (item.variable || item.optional || shapes.table.generics.number(type) !== null) {
         return item;
     }
+    // The list of the runtime copies and ends its own elements.
+    if (item.block && item.inlineStorage.isEmpty()) {
+        item.itemRelease = `StoredItems<${slotName(item)}>`;
+        return item;
+    }
     // A zero-filled matrix duplicates independently allocated zero rows.
     if (kind.same(kindArray) && item.policy === null) {
         return item;

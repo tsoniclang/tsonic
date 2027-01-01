@@ -411,11 +411,11 @@ export async function main(): Task<void> {
 
 test("unicode pattern search keeps the prefix, restores captures and advances over whole scalars", () => {
     run(String.raw`import { Match, RegExp } from "common:pattern";
-import { start, replaceAll, split, join } from "common:text";
+import { start, next, replaceAll, split, join } from "common:text";
 function mark(hit: Match): string { return hit.group(0) ?? "bad"; }
 export function main(): void {
     const text = "😀AbAb";
-    const first = text.start().next();
+    const first = text.next(text.start());
     if (first === null) throw new Error("position");
     const hit = /(?<=(😀))(?<w>\p{Lowercase_Letter}b)\k<w>$/i.find(text, first);
     if (hit === null) throw new Error("match");
@@ -820,7 +820,7 @@ export function main(): void {
 `);
     assert.match(
         moduleSource(cwd),
-        /Work<CompilerServices\.UnwindOptionalChain>\.Push\(ref pending, ref [^;]+\._child\.Value\);/,
+        /Work<CompilerServices\.UnwindChain>\.Push\(ref pending, ref [^;]+\._child\.Value\.Leave\(\)\);/,
     );
 });
 
@@ -932,7 +932,7 @@ export function main(): void {
     assert.match(code, /struct Take\b/);
     assert.match(code, /Take TakeStorage\(\)/);
     assert.match(code, /void EndStorage\(\)/);
-    assert.match(code, /ref readonly T Head<T, TItems>\(/);
+    assert.match(code, /ref readonly (\w+) Head<\1, \1Items>\(/);
     assert.match(code, /struct AnswerWithoutLeft\b/);
     assert.doesNotMatch(code, /HeadCopy<|OrMore/);
 });

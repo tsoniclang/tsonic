@@ -62,6 +62,13 @@ export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
             }
             return;
         }
+        // The list of the runtime ends its own elements, with the types that stand in the body.
+        const list = native.block && native.inlineStorage.isEmpty() && !native.borrowed;
+        if (list && source.layout.releasing.group(end.type) === null) {
+            const call = ended(frame, native, value);
+            frame.emit(new Evaluate(call));
+            return;
+        }
         const hook = end.hook;
         const layout = source.program.cleanup(end.type);
         if (is<Cleanup>(layout) && layout.parts.count !== 0) {

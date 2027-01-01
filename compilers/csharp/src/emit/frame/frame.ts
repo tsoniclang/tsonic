@@ -108,6 +108,16 @@ export class Frame {
     resultHome: uint32 | null;
     protectedResult: uint32 | null;
 
+    // body, then finalizer on every way out. Without anything to protect or to do at the end no try is written.
+    protect(this: mut<Frame>, body: uint32, finalizer: uint32): void {
+        const started = this.routine.blocks[body].nodes.len() !== 0;
+        if (started && this.routine.blocks[finalizer].nodes.len() !== 0) {
+            this.emit(new Try(body, null, null, finalizer));
+        } else {
+            this.routine.appendPrefix(started ? body : finalizer);
+        }
+    }
+
     emit(this: mut<Frame>, item: owned<Statement>): void {
         const pending = this.protectedResult;
         this.protectedResult = null;

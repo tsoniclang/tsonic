@@ -5,7 +5,7 @@ import { type Suspension, type Outcome, Path } from "@program/targets/control/ev
 import { eventAt, handled, emitGroup, resumeAt } from "../frame/events.js";
 import { signalClosed, SequenceBody } from "@program/targets/control/bodies";
 import { enterCleanup } from "../cleanup/entries.js";
-import { Yield, Declare, Assign, If, Try } from "../../tree/statement.js";
+import { Yield, Declare, Assign, If } from "../../tree/statement.js";
 import { rowCount, rowAt } from "@platform/list";
 import { Suspend } from "@core/bodies/structure";
 import { Type } from "../../tree/type.js";
@@ -127,5 +127,5 @@ function offerGroup(frame: mut<Frame>, source: Source, wait: Suspension, value: 
     const interrupted = frame.add(new Negated(new Child(flag)));
     frame.emit(new If(interrupted, end, null));
     frame.routine.leave();
-    frame.emit(new Try(body, null, null, finalizer));
+    frame.protect(body, finalizer);
 }
