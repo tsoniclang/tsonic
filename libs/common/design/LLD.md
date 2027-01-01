@@ -864,12 +864,29 @@ executor entry points are as follows.
   work one turn each before another immediate poll. Apply the empty
   probe minimum below. Saturate the count and subtract the current
   turn on a zero timeout.
-* cancel(port: Endpoint) runs on the owner when logical close has
-  invalidated new leases. Match identity, including when two endpoints
-  refer to the same number. Fail only those tickets. A foreign close
-  must post this work and wake the owner. No callback under a resource
-  lock. shutdown() ends admission and retires the set after posts
+* close(port: Endpoint) is the one close for an endpoint that a task can
+  wait for. Sockets, stream ports, message ports, child pipes, signal
+  sources and watches use it. A plain file, which has no wait, keeps
+  platform:io close. Close the endpoint first, so no new lease succeeds.
+  Then look through the brokers of the process for waits on the same
+  endpoint. Match identity, including when two endpoints refer to the
+  same number. Post the ticket of each match into that broker's queue and
+  wake its owner. The owner fails those tickets with "Endpoint closed"
+  and no others. One path serves the owner and every other thread. A
+  close needs no executor and creates no broker. No callback under a
+  resource lock.
+* shutdown() ends admission and retires the set after posts
   and tasks quiesce. No second scheduler, task table or native poll.
+
+Each broker owns one Member with its wake, its queue and the endpoint
+and number of each wait. Members is a process slot with weak links to
+them. A new broker takes the place of an ended one. Publish a wait in
+the Member before registration and then acquire the endpoint once more.
+An earlier close fails that acquisition, and a later close finds the
+published wait. Detach removes it before the lease ends, also after a
+failed registration. Resume actions never leave the owner's book. A
+close reads the waits of each live broker once. That is the same order
+of work as one poll over them.
 
 Reserve an executor slot on the caller's executor, on whichever
 thread owns it. The input contract has `thread: "any"` and
@@ -894,8 +911,10 @@ own original error. Close an unarmed pair once even through failure. Check
 two readers plus a writer, cancellation before and after poll, a
 released number reused with a stale token, timeout and budget, wake
 during sleep, close, registration failure and wait failure. Native
-queue publication, logical close notification and
-checked target binding still require executor integration.
+queue publication and checked target binding still require executor
+integration. Close a listener with two waits, with a wait on another
+endpoint, before registration, from another thread, without any wait and
+with its number in use again.
 
 #### Broker batch ownership
 

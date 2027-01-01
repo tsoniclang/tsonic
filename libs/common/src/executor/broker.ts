@@ -1,12 +1,12 @@
-import { Arc } from "../arc";
+import { Arc, Weak as SharedWeak } from "../arc";
 import { Weak } from "../rc";
 import { replace } from "../ownership";
 import { Map, Set } from "../collections";
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
 import { Mutex, type MutexGuard } from "../mutex";
-import { type Endpoint, type Lease, acquire, descriptor, same } from "platform:io";
-import { slot, executor } from "../threads";
+import { type Endpoint, type Lease, acquire, close as closePort, descriptor, same } from "platform:io";
+import { slot, executor, process } from "../threads";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet } from "./wait";
@@ -46,15 +46,13 @@ function ring(driver: Arc<Mutex<WaitSet | null>>): void {
 
 class Ticket {
     readonly id: uint64;
-    readonly port: Endpoint;
     readonly fd: int32;
     readonly writing: boolean;
     readonly resume: origins<Resume, never>;
     generation: uint64;
 
-    constructor(id: uint64, port: Endpoint, fd: int32, writing: boolean, resume: owned<Resume>) {
+    constructor(id: uint64, fd: int32, writing: boolean, resume: owned<Resume>) {
         this.id = id;
-        this.port = port;
         this.fd = fd;
         this.writing = writing;
         this.resume = move(resume);
@@ -125,7 +123,7 @@ class Book {
 
     // Mark selected members with zero. Finish every change before taking
     // the first callback, so failure can still retire the entire book.
-    mark(this: mut<Book>, set: WaitSet, id: uint64, port: Endpoint | null, tokens: Slice<uint64>): uint32 {
+    mark(this: mut<Book>, set: WaitSet, id: uint64, tokens: Slice<uint64>): uint32 {
         if (this.tickets.len() === 0) {
             return 0;
         }
@@ -140,11 +138,7 @@ class Book {
         let count: uint32 = 0;
         for (let i: uint32 = 0; i < this.tickets.len(); i += 1) {
             const generation = this.tickets[i].generation;
-            if (
-                this.tickets[i].id !== id &&
-                !reported.contains(generation) &&
-                (port === null || !same(this.tickets[i].port, port))
-            ) {
+            if (this.tickets[i].id !== id && !reported.contains(generation)) {
                 continue;
             }
             removed.insert(generation);
@@ -187,11 +181,10 @@ function take(
     guard: owned<MutexGuard<Book>>,
     set: WaitSet,
     id: uint64,
-    port: Endpoint | null,
     tokens: Slice<uint64>,
 ): origins<Ticket[], never> {
     let batch: Ticket[] = [];
-    const count = guard.value.mark(set, id, port, tokens);
+    const count = guard.value.mark(set, id, tokens);
     batch.reserve(count);
     for (let i = guard.value.tickets.len(); i > 0; i -= 1) {
         if (guard.value.tickets[i - 1].generation === 0) {
@@ -204,14 +197,117 @@ function take(
     return move(batch);
 }
 
+class Interest {
+    readonly id: uint64;
+    readonly port: Endpoint;
+
+    constructor(id: uint64, port: Endpoint) {
+        this.id = id;
+        this.port = port;
+    }
+}
+
+// Any thread can look for a wait here by its endpoint and post its
+// number. The ticket and its resume action stay in the owner's book.
+class Member {
+    private readonly driver: Arc<Mutex<WaitSet | null>>;
+    private readonly posts: PostQueue;
+    private readonly interests: Mutex<Interest[]>;
+
+    constructor(driver: Arc<Mutex<WaitSet | null>>, posts: PostQueue) {
+        this.driver = driver.clone();
+        this.posts = posts.clone();
+        this.interests = new Mutex<Interest[]>([]);
+    }
+
+    // Publish before testing the endpoint. An earlier close then fails
+    // the test, and a later close finds the published interest.
+    watch(id: uint64, port: Endpoint): void {
+        {
+            let guard = this.interests.lock();
+            guard.value.push(new Interest(id, port));
+        }
+        try {
+            acquire(port);
+        } catch (error) {
+            this.forget(id);
+            throw move(error);
+        }
+    }
+
+    forget(id: uint64): void {
+        let guard = this.interests.lock();
+        for (let i: uint32 = 0; i < guard.value.len(); i += 1) {
+            if (guard.value[i].id === id) {
+                guard.value.remove(i);
+                return;
+            }
+        }
+    }
+
+    closed(port: Endpoint): void {
+        let posted = false;
+        {
+            let guard = this.interests.lock();
+            for (const item of guard.value) {
+                if (same(item.port, port) && this.posts.admit(item.id)) {
+                    posted = true;
+                }
+            }
+        }
+        if (posted) {
+            ring(this.driver);
+        }
+    }
+}
+
+class Members {
+    private readonly rows: Mutex<SharedWeak<Member>[]>;
+
+    constructor() {
+        this.rows = new Mutex<SharedWeak<Member>[]>([]);
+    }
+
+    // Each new broker takes the place of an ended one, so the rows
+    // never outnumber the brokers that lived at the same time.
+    join(member: Arc<Member>): void {
+        let guard = this.rows.lock();
+        for (let i: uint32 = 0; i < guard.value.len(); i += 1) {
+            if (guard.value[i].upgrade() === null) {
+                guard.value[i] = member.downgrade();
+                return;
+            }
+        }
+        guard.value.push(member.downgrade());
+    }
+
+    live(): Arc<Member>[] {
+        let guard = this.rows.lock();
+        let found: Arc<Member>[] = [];
+        for (const row of guard.value) {
+            const member = row.upgrade();
+            if (member !== null) {
+                found.push(move(member));
+            }
+        }
+        return move(found);
+    }
+}
+
+function members(): Members {
+    return new Members();
+}
+
 class Broker {
     readonly driver: Arc<Mutex<WaitSet | null>>;
     readonly book: Mutex<Book>;
     readonly posts: PostQueue;
+    readonly member: Arc<Member>;
 
     constructor() {
         const driver = new Arc<Mutex<WaitSet | null>>(new Mutex<WaitSet | null>(null));
         this.posts = new PostQueue();
+        this.member = new Arc<Member>(new Member(driver, this.posts));
         this.book = new Mutex<Book>(new Book());
         this.driver = move(driver);
     }
@@ -242,7 +338,9 @@ class Broker {
 }
 
 function create(): Broker {
-    return new Broker();
+    const broker = new Broker();
+    slot<Members>(process, members).value.join(broker.member);
+    return move(broker);
 }
 
 // Only the common executor arms the pair without endpoint interests.
@@ -356,14 +454,14 @@ function register(broker: Broker, ticket: owned<Ticket>): void {
     }
 }
 
-function withdraw(broker: Broker, id: uint64, port: Endpoint | null): origins<Ticket[], never> {
+function withdraw(broker: Broker, id: uint64): origins<Ticket[], never> {
     try {
         let guard = broker.book.lock();
         if (guard.value.tickets.len() === 0) {
             return [];
         }
         const empty: uint64[] = [];
-        return take(move(guard), broker.set(), id, port, empty.slice(0));
+        return take(move(guard), broker.set(), id, empty.slice(0));
     } catch (error) {
         retire(broker, new Error(error.message), false);
         throw move(error);
@@ -373,7 +471,8 @@ function withdraw(broker: Broker, id: uint64, port: Endpoint | null): origins<Ti
 function detach(owner: Weak<Broker>, id: uint64, lease: Lease): void {
     const live = owner.upgrade();
     if (live !== null) {
-        withdraw(live.value, id, null);
+        live.value.member.value.forget(id);
+        withdraw(live.value, id);
     }
 }
 
@@ -430,11 +529,15 @@ function deliverPosts(broker: Broker): uint32 {
     let count: uint32 = 0;
     for (const id of ids) {
         const resume = removePost(broker, id);
-        if (resume === null) {
+        if (resume !== null) {
+            count += 1;
+            resume(null);
             continue;
         }
-        count += 1;
-        resume(null);
+        // The endpoint of this wait was closed. A late number finds no ticket.
+        const batch = withdraw(broker, id);
+        count += batch.len();
+        deliver(batch, new Error("Endpoint closed"));
     }
     return count;
 }
@@ -455,7 +558,13 @@ export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<(
     const id = reserve(owner.value);
     return suspend(
         move((resume: owned<Resume>): void => {
-            register(owner.value, new Ticket(id, port, fd, writing, move(resume)));
+            owner.value.member.value.watch(id, port);
+            try {
+                register(owner.value, new Ticket(id, fd, writing, move(resume)));
+            } catch (error) {
+                owner.value.member.value.forget(id);
+                throw move(error);
+            }
         }),
         move((): void => {
             detach(weak, id, lease);
@@ -464,10 +573,13 @@ export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<(
     );
 }
 
-export function cancel(port: Endpoint): void {
-    const owner = slot<Broker>(executor, create);
-    const batch = withdraw(owner.value, 0, port);
-    deliver(batch, new Error("Endpoint closed"));
+// Close an endpoint that tasks can wait for. Every wait on it fails with
+// "Endpoint closed" on its own executor, whichever thread closes.
+export function close(port: Endpoint): void {
+    closePort(port);
+    for (const member of slot<Members>(process, members).value.live()) {
+        member.value.closed(port);
+    }
 }
 
 function remaining(timeout: int32, depth: uint32, signals: uint32): uint32 {
@@ -511,7 +623,7 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
                 guard.value.idle = delta > limit - idle ? limit : idle + delta;
             }
         }
-        batch = take(move(guard), set, 0, null, tokens.slice(0));
+        batch = take(move(guard), set, 0, tokens.slice(0));
     } catch (error) {
         if (armed) {
             retire(owner.value, new Error(error.message), false);
