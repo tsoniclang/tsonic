@@ -1016,12 +1016,13 @@ export function main(): void {
 });
 
 test("a conditional constructs the union before copying a selected value", () => {
-    const code = run(`class Left { text: string; constructor(value: string) { this.text = value; } }
-class Right { text: string; constructor(value: string) { this.text = value; } }
+    const code =
+        run(`class Left implements Copy { readonly text: string; constructor(value: string) { this.text = value; } }
+class Right implements Copy { readonly text: string; constructor(value: string) { this.text = value; } }
 type Choice = Left | Right;
 function pick(first: boolean): Choice {
     const item: Choice = first ? new Left("left") : new Right("right");
-    return item;
+    return move(item);
 }
 export function main(): void {
     const one = pick(true);
@@ -1029,12 +1030,12 @@ export function main(): void {
     if (!is<Left>(one) || one.text !== "left" || !is<Right>(two) || two.text !== "right")
         throw new Error("choice");
 }`);
-    assert.doesNotMatch(code, /\(Choice\)\(new (?:Left|Right)\([^;\n]*?\)\)\.Copy\(\)/);
+    assert.match(code, /Choice item = first\s*\?/);
 });
 
 test("a phantom key carries an unaddressed inline product without an unassigned field", () => {
     const code = run(`class Point { x: int32; constructor(x: int32) { this.x = x; } }
-class Phantom { point: Point; constructor(point: Point) { this.point = point; } }
+class Phantom { point: Point; constructor(n: int32) { this.point = new Point(n); } }
 class Key<T> { n: int32; constructor(n: int32) { this.n = n; } }
 export function main(): void {
     const key = new Key<Phantom>(6);
