@@ -574,7 +574,11 @@ class Filling {
             }
             appendRow<InstanceKey | RequirementKey | null>(
                 calls,
-                is<Id<InstanceKey>>(key) ? this.shared.applications.at(key) : null,
+                is<Id<InstanceKey>>(key)
+                    ? this.shared.applications.at(key)
+                    : is<Id<ExternalKey>>(key)
+                      ? this.shared.externals.at(key)
+                      : null,
             );
         }
         let template = new TemplateTypes(body, move(choices), move(steps), move(slots), move(declared));

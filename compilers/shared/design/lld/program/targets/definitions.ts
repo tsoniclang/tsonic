@@ -288,6 +288,7 @@ export class Definitions {
     expression(id: InstanceId, ref: ExpressionRef): TypeId | null {
         design();
     }
+    /** [lld] A direct local or native invocation retains the owner and actuals of its declaration before substitution. */
     call(id: InstanceId, ref: ExpressionRef): InstanceKey | null {
         design();
     }
