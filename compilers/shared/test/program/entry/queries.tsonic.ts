@@ -1,3 +1,4 @@
+import { neverFails } from "../../../src/core/bodies/verified.js";
 import type { Facts as SelectedFacts } from "../../../src/program/targets/selection/facts.js";
 import { BindingRef, StatementRef, ExpressionRef } from "../../../src/core/bodies/structure.js";
 import { Offer, Traversal } from "../../../src/core/bodies/statements.js";
@@ -361,7 +362,7 @@ export function selectedEnd(program: Program, selection: Selection, instance: ui
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const action = new Id<Action>(i);
         const work = code.action(action).work;
-        if (!is<RunEnd>(work) || !code.release(work.step).type.same(type)) {
+        if (!is<RunEnd>(work) || !code.body.place(code.release(work.step).place).type.same(type)) {
             continue;
         }
         appendRow(result, conservative.work(action));
@@ -436,7 +437,7 @@ export function reachedBodies(selection: Selection): uint32 {
 export function selectedFailure(program: Program, selection: Selection, number: uint32, query: string): boolean {
     const code = selection.facts.bodies.code(program, number);
     if (query === "original") {
-        return code.facts.fails;
+        return !code.facts.effect.same(neverFails);
     }
     if (query === "entry") {
         return selection.facts.failures.body(number);

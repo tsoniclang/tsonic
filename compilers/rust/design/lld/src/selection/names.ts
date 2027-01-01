@@ -2,6 +2,8 @@
  * Reserve _ts0_stride for the layout marker alongside the private ts0_ prefix.
  * Owns: Private identity names and public identifier escaping.
  * Avoid an open implementation’s reserved or occupied words when claiming a specialized member.
+ * Keep a leading underscore run before the getter prefix. A preserved non-ASCII uppercase scalar
+ * requires the snake case exception for its field and getter. Append type suffixes without a separator.
  * Excludes: Rediscovering selection, reachability or effects.
  */
 
@@ -37,6 +39,14 @@ export function publicWord(text: string): string {
 }
 
 /** [lld] Apply shared word formatting for Rust types and enum variants before namespace allocation. */
+export function fieldParameter(word: string, styleNames: boolean, index: uint32): string | null {
+    design();
+}
+
+export function getterName(word: string, styleNames: boolean): string {
+    design();
+}
+
 export function typeWord(source: string, styleNames: boolean): string {
     design();
 }
@@ -120,6 +130,11 @@ export class RustNames {
     }
 
     available(this: mut<RustNames>, source: string): string | null {
+        design();
+    }
+
+    // Reserve the next free upper camel case spelling in the same namespace as values.
+    claimType(this: mut<RustNames>, scope: string, source: string): string {
         design();
     }
 

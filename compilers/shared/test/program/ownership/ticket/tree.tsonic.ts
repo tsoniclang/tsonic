@@ -62,12 +62,14 @@ export function record(rows: mut<BodyRows>, row: OperationRow, point: Point): Op
 
 export class TicketTree {
     private readonly owner: BodyStamp;
+    private protecting: StatementRef | null;
     private statements: List<StatementRow>;
     private expressions: List<ExpressionRow>;
     private scopes: List<ScopeRow>;
 
     constructor(owner: BodyStamp) {
         this.owner = owner;
+        this.protecting = null;
         this.statements = createList<StatementRow>();
         this.expressions = createList<ExpressionRow>();
         this.scopes = createList<ScopeRow>();
@@ -179,7 +181,8 @@ export class TicketTree {
         let phases = createList<Phase>();
         appendRow<Phase>(phases, new Enter());
         appendRow<Phase>(phases, new Complete());
-        const parts = new ProtectedParts(body, null, last);
+        this.protecting = id;
+        const parts = new ProtectedParts(body, null, last, new BindingRef(this.owner, 2));
         const kind = new Protected(parts, new ProtectedOffers(false, false), new Point(id, 1));
         appendRow(this.statements, new StatementRow(new Site(origin, move(phases)), kind, null));
         return id;
@@ -190,10 +193,9 @@ export class TicketTree {
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
             const slot = new Id<Slot>(i);
             const data = rows.slots.at(slot);
-            const name = data.name;
             const scope = new ScopeRef(this.owner, data.scope.position);
             const binding = new BindingRef(this.owner, i);
-            appendRow(locals, new Local(binding, null, name === null ? null : name.text, scope, slot));
+            appendRow(locals, new Local(binding, i === 2 ? this.protecting : null, scope, slot));
         }
         const noStatements = createList<StatementRow>();
         const statements = move(this.statements);

@@ -28,6 +28,7 @@ import {
     Global,
     IfValue,
     type Initializer,
+    Field,
     Load,
     type Mapping,
     Negated,
@@ -51,6 +52,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type {
     Item,
     PublicName,
+    FieldWord,
     StoredField,
     Supplier,
     ThreadCondition,
@@ -75,6 +77,7 @@ export class Tree {
     driver: DriverCalls | null;
     unicodeModule: boolean;
     moduleBoundary: boolean;
+    preserveSpelling: boolean;
     usesAlloc: boolean;
     usage: Usage;
     lifetimes: Uint32Vector;
@@ -86,7 +89,7 @@ export class Tree {
     constants: PairIndex;
     getters: Rows<string>;
     storage: Rows<StoredField>;
-    fields: Rows<string>;
+    fields: Rows<FieldWord>;
     parents: Rows<string>;
     comments: Rows<string>;
     terms: Rows<ConditionTerm>;
@@ -483,6 +486,15 @@ export class Tree {
         return is<Load>(source) && this.isReference(source.pointer) ? source.pointer : value;
     }
 
+    methodReceiver(id: Id<Expression>): Id<Expression> {
+        const receiver = this.expressionAt(id);
+        const place = is<Address>(receiver) ? receiver.place : id;
+        const base = this.expressionAt(place);
+        const pointer = is<Load>(base) ? this.expressionAt(base.pointer) : null;
+        const direct = is<Field>(pointer) && pointer.storage === "direct";
+        return is<Load>(base) && (base.safe || direct) ? base.pointer : place;
+    }
+
     isReference(value: Id<Expression>): boolean {
         if (value.position < this.returnedAddresses.count() && this.returnedAddresses.at(value.position) !== 0) {
             return true;
@@ -517,6 +529,7 @@ export class Tree {
         this.driver = null;
         this.unicodeModule = false;
         this.moduleBoundary = false;
+        this.preserveSpelling = false;
         this.usesAlloc = false;
         this.usage = new Usage();
         this.lifetimes = new Uint32Vector(0xffff_ffff);
@@ -537,7 +550,7 @@ export class Tree {
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
         this.storage = new Rows<StoredField>();
-        this.fields = new Rows<string>();
+        this.fields = new Rows<FieldWord>();
         this.parents = new Rows<string>();
         this.statics = new TextIndex(0xffff_fff0);
         this.labels = new TextIndex(0xffff_fff0);

@@ -809,3 +809,122 @@ test("a final comment inside a class follows its last member without crossing th
     assert.deepEqual(commentsAt(program, source, "End"), []);
     assert.deepEqual(commentsAt(program, source, "after"), [[true, false, ["Outside"]]]);
 });
+
+function cells() {
+    return candidate(`
+        class Cell { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<Cell>): void {} }
+        function get<T>(x: owned<T>): T { return move(x); }
+        export function count(n: int32): int32 {
+            let cell = new Cell(n);
+            if (n > 0) { cell.n += 1; }
+            return get(cell.n);
+        }`);
+}
+
+test("a valid type id cannot replace a different occurrence's result", () => {
+    const program = cells();
+    const code = program.rows.instances.facts.find(row => row.name === "count").code;
+    const expressions = code.body.rows.state.value.expressions;
+    const cell = expressions[0].type;
+    const integer = code.body.rows.slots.rows[0].type;
+    assert.notEqual(cell.position, integer.position);
+    for (const [i, expression] of expressions.entries()) {
+        damage(program, "count", rows => {
+            rows.state.value.expressions[i].type = structuredClone(
+                expression.type.position === cell.position ? integer : cell,
+            );
+        });
+    }
+});
+
+test("a repeated test reads just its verified alternatives", () => {
+    const program = candidate(
+        choices +
+            `
+        export function pick(item: A | B | string): int32 {
+            if (is<string>(item)) return 0;
+            if (is<A>(item)) return item.x;
+            return item.y;
+        }`,
+    );
+    damage(program, "pick", rows => {
+        const expressions = rows.state.value.expressions;
+        const tests = expressions.filter(
+            row => Array.isArray(row.kind.value?.types) && row.kind.value.value?.expression,
+        );
+        assert.equal(tests.length, 2);
+        const read = expressions[tests[1].kind.value.value.expression.position];
+        read.type = structuredClone(tests[1].type);
+    });
+});
+
+test("a binding points back to its introduction in this body", () => {
+    const program = cells();
+    damage(program, "count", rows => {
+        rows.owner = { serial: 50000 };
+    });
+    for (const absent of [true, false]) {
+        damage(program, "count", rows => {
+            const tree = rows.state.value;
+            tree.bindings.find(local => local.declaration !== null).declaration = absent ? null : tree.root;
+        });
+    }
+});
+
+test("anonymous declarations keep their site without acquiring a name", () => {
+    const program = candidate(`
+        class Value { n: int32; constructor(n: int32) { this.n = n; } }
+        class Holder {
+            inner: Value;
+            constructor(n: int32) { this.inner = new Value(n); }
+            [operators.deref](this: Holder): borrow<Value, this> { return this.inner; }
+            [operators.derefMut](this: mut<Holder>): mut<Value, this> { return this.inner; }
+        }
+        export function run(n: int32): int32 {
+            let box = new Holder(n);
+            box.value.n = 7;
+            return box.value.n;
+        }`);
+    damage(program, "run", rows => {
+        const tree = rows.state.value;
+        const hidden = tree.bindings.find(b => b.declaration && rows.slots.rows[b.slot.position].name === null);
+        assert.ok(hidden);
+        assert.equal(tree.statements[hidden.declaration.position].kind.value.binding.position, hidden.binding.position);
+        hidden.declaration = null;
+    });
+});
+
+test("the pending error belongs to the protect, independently of the catch", () => {
+    for (const clause of ["", "catch { n += 1; }", "catch (e) { n += 1; }"]) {
+        const program = candidate(`export function run(x: int32): int32 {
+            let n = x;
+            try { if (n === 0) { throw new Error("zero"); } } ${clause} finally { n += 2; }
+            return n;
+        }`);
+        damage(program, "run", rows => {
+            const tree = rows.state.value;
+            const at = tree.statements.findIndex(s => s.kind.value?.finalizer != null);
+            const stmt = tree.statements[at].kind.value;
+            assert.equal(tree.bindings[stmt.pending.position].declaration.position, at);
+            stmt.pending = stmt.handler?.error ?? null;
+        });
+    }
+});
+
+test("publication accounts for every use, release and indexed declaration", () => {
+    const program = cells();
+    for (const field of ["uses", "releases"]) {
+        damage(program, "count", (_, facts) => {
+            const rows = facts[field].rows;
+            assert.ok(rows.length);
+            rows.push(structuredClone(rows[0]));
+        });
+    }
+    for (const field of ["classes", "cleanups"]) {
+        corrupt(program, rows => {
+            const list = rows[field].rows;
+            assert.ok(list.length);
+            list.push(structuredClone(list[0]));
+        });
+    }
+});

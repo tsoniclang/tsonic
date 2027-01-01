@@ -38,6 +38,27 @@ export class Effects implements ImplicitlyCopyable {
     }
 }
 
+export class ConsumingMethod implements ImplicitlyCopyable {
+    readonly trait: string;
+    readonly method: string;
+    constructor(trait: owned<string>, method: owned<string>) {
+        this.trait = trait;
+        this.method = method;
+    }
+}
+
+// The Rust prelude conversions apply to every sized receiver.
+export const intoMethod = new ConsumingMethod("core::convert::Into", "into");
+export const tryIntoMethod = new ConsumingMethod("core::convert::TryInto", "try_into");
+const release = new ConsumingMethod("tsonic_runtime::Release", "release");
+const tryRelease = new ConsumingMethod("tsonic_runtime::TryRelease", "try_release");
+const releaseWith = new ConsumingMethod("tsonic_runtime::ReleaseWith", "release_with");
+const tryReleaseWith = new ConsumingMethod("tsonic_runtime::TryReleaseWith", "try_release_with");
+
+export function releaseMethod(fails: boolean, executor: boolean): ConsumingMethod {
+    design();
+}
+
 export class RoutineName implements ImplicitlyCopyable {
     readonly module: string;
     readonly worker: string;
@@ -53,11 +74,6 @@ export class RoutineName implements ImplicitlyCopyable {
         name: owned<string>,
         method: boolean,
     ) {
-        design();
-    }
-
-    /** [lld] Use the selected receiver unless a consuming conversion or release trait would precede an inherent borrow. */
-    directMethod(byReference: boolean): boolean {
         design();
     }
 

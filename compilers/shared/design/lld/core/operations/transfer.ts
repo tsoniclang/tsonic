@@ -5,6 +5,7 @@
  * a checked construction or the read of an explicit extraction. Use the
  * ordinary transfer of the selected payload. Borrow never changes between
  * these types. Equal storage grants no conversion at an arbitrary write.
+ * The borrow view proves the narrowed read at publication even when a last-arm test folded away.
  */
 
 import { design } from "../../design.js";

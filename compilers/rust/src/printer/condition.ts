@@ -6,6 +6,7 @@ import {
     Cloned,
     Invoke,
     Method,
+    Presence,
     Optional,
     Remap,
     TailValue,
@@ -99,6 +100,9 @@ function localFallback(tree: Tree, id: Id<Expression>): boolean {
         return !row.mutable && localFallback(tree, row.place);
     }
     if (is<Cloned>(row)) {
+        return localFallback(tree, row.value);
+    }
+    if (is<Presence>(row)) {
         return localFallback(tree, row.value);
     }
     if (is<Method>(row)) {
@@ -291,7 +295,7 @@ export function conditional(out: mut<Writer>, tree: Tree, row: IfValue, propagat
     if (yes === null) {
         if (row.keepOption && row.present === null && row.applied === null && localFallback(tree, row.no)) {
             const receiver = tree.expressionAt(row.test);
-            const plain = is<Variable | Field | Invoke | Method | Cloned>(receiver);
+            const plain = is<Variable | Field | Invoke | Method | Presence | Cloned>(receiver);
             if (!plain) {
                 out.text("(");
             }

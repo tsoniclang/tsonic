@@ -681,7 +681,7 @@ export function run(): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /fn invoke\(k: &\s*Function_\d+\)/);
+    assert.match(text, /fn invoke\(k: &\s*Function\d+\)/);
     assert.match(text, /_held0: &mut n/);
     assert.match(text, /k\.call_ref\(\)/);
     assert.doesNotMatch(text, /fn call\(&mut self|fn closure_\d+\(environment: &mut/);

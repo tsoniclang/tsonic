@@ -106,11 +106,12 @@ function compare(code: Body, body: SelectedBody): void {
     }
     for (let i: uint32 = 0; i < rowCount(rows.bindings); i += 1) {
         const original = rowAt(rows.bindings, i);
+        const name = code.slot(original.slot).name;
         const actual = body.binding(new BindingRef(body.owner, i));
         if (
             original.binding.position !== i ||
             original.scope.position !== actual.scope.position ||
-            !sameName(original.name, actual.name)
+            !sameName(name === null ? null : name.text, actual.name)
         ) {
             throw new Error("Selected binding changed its identity, scope or spelling");
         }

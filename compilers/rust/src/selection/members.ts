@@ -137,7 +137,7 @@ function caseNames(program: Program, stems: TypeNames, root: TypeId, style: bool
             if (pass === 0) {
                 words.reserve("", name);
             } else {
-                output.add(root, arm, words.claim("", name));
+                output.add(root, arm, words.claimType("", name));
             }
         }
     }
@@ -194,8 +194,8 @@ function nameUnions(
                 reserveType(words, scope, name);
                 reserveType(words, scope, loan);
             } else {
-                const value = words.claim(scope, name);
-                output.define(root, value, words.claim(scope, loan));
+                const value = words.claimType(scope, name);
+                output.define(root, value, words.claimType(scope, loan));
                 caseNames(program, stems, root, style, output);
             }
         }
@@ -247,7 +247,7 @@ export function structNames(
             const nominal = program.classLayout(type);
             if (nominal !== null) {
                 const word = nominal.form.external === null ? typeWord(nominal.name, style) : nominal.name;
-                names.add(type, "tsonic_types", nominal.name, words.claim("tsonic_types", word));
+                names.add(type, "tsonic_types", nominal.name, words.claimType("tsonic_types", word));
             }
         }
         return move(names);
@@ -302,7 +302,7 @@ export function structNames(
             if (pass === 0) {
                 reserveType(words, scope, word);
             } else {
-                names.add(type, scope, source, words.claim(scope, word));
+                names.add(type, scope, source, words.claimType(scope, word));
             }
         }
     }
@@ -320,7 +320,7 @@ export function structNames(
         const alias = stems.applicationAlias(type, home);
         if (alias !== null) {
             const scope = modules.name(home);
-            names.apply(type, scope, words.claim(scope, typeWord(alias, style)));
+            names.apply(type, scope, words.claimType(scope, typeWord(alias, style)));
         }
     }
     names.unions = nameUnions(program, selected, style, words, families);
@@ -361,7 +361,7 @@ function contractNames(
             continue;
         }
         const word = contractWord(program, families, i, style);
-        appendRow(names.contracts, words.claim("tsonic_types", word));
+        appendRow(names.contracts, words.claimType("tsonic_types", word));
     }
 }
 

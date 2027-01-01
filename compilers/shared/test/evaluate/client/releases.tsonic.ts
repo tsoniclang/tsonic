@@ -6,7 +6,7 @@ import { localSlot } from "../../../src/core/storage/slot.js";
 import { type Always, always, ByFlag, Flag, Release } from "../../../src/core/bodies/release.js";
 import { appendRow, rowCount } from "../../../src/platform/list.js";
 import type { mut, uint32 } from "../../../src/platform/core.js";
-import { placeAt, slotAt, typeAt } from "./builder.tsonic.js";
+import { placeAt, slotAt } from "./builder.tsonic.js";
 import { addSlot, Bit, Branch, Change, type Draft, Ending, type Piece } from "./bodies.tsonic.js";
 import { add, lastBlock } from "./operations.tsonic.js";
 
@@ -51,9 +51,9 @@ export function pieceCount(draft: Draft): uint32 {
     return rowCount(draft.pieces);
 }
 
-export function release(draft: mut<Draft>, source: uint32, type: uint32, flag: uint32, plain: boolean): void {
+export function release(draft: mut<Draft>, source: uint32, _type: uint32, flag: uint32, plain: boolean): void {
     const guard: Always | ByFlag = flag === 0 ? always : new ByFlag(new Id<Flag>(flag - 1));
-    appendRow<Piece>(draft.pieces, new Release(placeAt(source), typeAt(type), guard, plain, false));
+    appendRow<Piece>(draft.pieces, new Release(placeAt(source), guard, plain, false));
 }
 
 export function selectEnds(draft: mut<Draft>, flag: uint32, first: uint32, second: uint32): void {

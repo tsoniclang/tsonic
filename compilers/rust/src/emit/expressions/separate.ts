@@ -5,7 +5,7 @@ import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { IdList } from "@base/identity/list";
 import type { Binding } from "../../tree/binding.js";
-import { Method, Optional, type Expression } from "../../tree/expression.js";
+import { Presence, Optional, type Expression } from "../../tree/expression.js";
 import { Assign, Branch, Hold, Store } from "../../tree/statement.js";
 import { ownerValue } from "./places.js";
 import { Forms } from "../types/typing.js";
@@ -41,7 +41,7 @@ function separateOptional(frame: mut<Frame>, page: Source, event: Event, root: B
         values.append(fieldPlace(frame.tree, forms, object, type, step.index));
     }
     const slot = frame.local(root);
-    const present = frame.expression(new Method(slot, "is_some"));
+    const present = frame.expression(new Presence(slot, true));
     frame.begin();
     const holder = frame.name(root);
     const taken = ownerValue(frame, holder, true, false);

@@ -200,9 +200,6 @@ function validWork(checked: Verified, action: Action): boolean {
         if (step.place.position >= checked.body.rows.places.count()) {
             return false;
         }
-        if (!checked.body.place(step.place).type.same(step.type)) {
-            return false;
-        }
         const guard = step.when;
         return !is<ByFlag>(guard) || guard.flag.position < facts.flags.count();
     }
@@ -864,6 +861,8 @@ function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean
             return false;
         }
     }
+    let used = zeros(facts.releases.count());
+    let remaining = facts.releases.count();
     for (let i: uint32 = 0; i < facts.actions.count(); i += 1) {
         const action = facts.actions.at(new Id<Action>(i));
         if (
@@ -872,6 +871,14 @@ function listed(checked: Verified, starts: mut<Starts>, blocks: Blocks): boolean
         ) {
             return false;
         }
+        const work = action.work;
+        if (is<RunEnd>(work) && used.at(work.step.position) === 0) {
+            used.replace(work.step.position, 1);
+            remaining -= 1;
+        }
+    }
+    if (remaining !== 0) {
+        return false;
     }
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);

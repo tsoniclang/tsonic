@@ -1,6 +1,7 @@
 /** [lld]
  * Owns: The form in which a granted list or text extends the place of its store.
  * Keep the original binding word when changing an option projection into a write.
+ * An unsaved read of a text literal in a mixed template uses the same text part as a plain join.
  * Excludes: The permission itself, which Event.giveTo carries.
  */
 

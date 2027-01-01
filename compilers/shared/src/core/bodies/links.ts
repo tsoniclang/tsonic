@@ -108,20 +108,12 @@ export class ExpressionRow {
 export class Local implements ImplicitlyCopyable {
     readonly binding: BindingRef;
     readonly declaration: StatementRef | null;
-    readonly name: string | null;
     readonly scope: ScopeRef;
     readonly slot: SlotId;
 
-    constructor(
-        binding: BindingRef,
-        declaration: StatementRef | null,
-        name: owned<string | null>,
-        scope: ScopeRef,
-        slot: SlotId,
-    ) {
+    constructor(binding: BindingRef, declaration: StatementRef | null, scope: ScopeRef, slot: SlotId) {
         this.binding = binding;
         this.declaration = declaration;
-        this.name = name;
         this.scope = scope;
         this.slot = slot;
     }

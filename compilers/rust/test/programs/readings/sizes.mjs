@@ -35,7 +35,7 @@ export function measured({ number, name, project }) {
     if (number === 5) {
         text.push(...declarations.filter(item => /fn closure_\d+\(/.test(item)));
         if (types) {
-            text.push(...items(types).filter(item => /\b(?:Captures\d+|Function_\d+)\b/.test(item)));
+            text.push(...items(types).filter(item => /\b(?:Captures\d+|Function\d+)\b/.test(item)));
         }
     }
     if (number === 10) {

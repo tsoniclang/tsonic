@@ -407,7 +407,7 @@ export class Observations {
         const scope = this.homes.scope(this.owner, home);
         const root = rowAt(tree.statements, tree.root.position).site.origin;
         let origin = name === null ? root : name.origin;
-        let written = name === null ? null : name.text;
+        const written = name === null ? null : name.text;
         let declaration: StatementRef | null = null;
         if (position < rowCount(tree.bindings)) {
             const local = rowAt(tree.bindings, position);
@@ -416,13 +416,13 @@ export class Observations {
                 declaration = new StatementRef(this.owner, declared.position);
                 origin = rowAt(tree.statements, declared.position).site.origin;
             }
-            written = local.name;
         }
         const maker = this.makers.source(slot);
         const source: Id<OperationRow> | BodyId = maker === null ? this.selected.bodies.identity(this.number) : maker;
         const value: string | Suggestion = written === null ? this.names.binding(this.points, slot, source) : written;
         let sourceSite = new DeclarationSite(siteOf(this.program, origin), declaration, value, scope, supplier);
-        sourceSite.lendInitial = declaration !== null && this.homes.lendInitial(slot);
+        sourceSite.temporary = isTemporary(home);
+        sourceSite.lendInitial = !sourceSite.temporary && declaration !== null && this.homes.lendInitial(slot);
         const open: borrow<TemplateTypes | null> = this.code.body.rows.template;
         // Verification appends the error slot and any extra place homes after substitution.
         sourceSite.declared =

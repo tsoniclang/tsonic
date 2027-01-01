@@ -1,5 +1,12 @@
 /** [lld]
  * Owns: Match closed values, signatures, origins and closure captures to their rows before publication
+ * Use core/bodies/inputs.resultOf for producer slots as verification does. Match each closed result to the
+ * occurrence that produced it. Check binding reads, intrinsic results, constructors, calls, conversions,
+ * arm installations and suspension results in the existing occurrence walk. Preserve proven narrowing.
+ * Require a single canonical class, record, interface and cleanup row for each indexed type.
+ * Check the converting operation at a cast. Moving its operand at that same point is not the cast result.
+ * For a narrowed read accept the remaining alternatives only at its own Test or Borrow with the same
+ * read root and verified view. A different valid type at that read is not evidence of a narrowing.
  * Excludes: Choosing a callable or inferring a type
  */
 

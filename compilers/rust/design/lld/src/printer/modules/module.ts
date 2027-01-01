@@ -7,6 +7,7 @@ import type { Module, StaticValue } from "../../tree/item.js";
  * enclosing directory, with crate visibility across sibling directories.
  * Collect the complete set of crate declarations before writing its directory tree once.
  * Pass the authored positions of the completed module directly to its file.
+ * Honor the three naming allowances only in the crate header when styleNames is false.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

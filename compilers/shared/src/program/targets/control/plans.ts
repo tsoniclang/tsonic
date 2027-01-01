@@ -298,12 +298,12 @@ function duty(request: Request, id: ActionId): Work {
             if (rowCount(place.path) === 0) {
                 return new ReleaseStorage(root);
             }
-            return new EndValue(move(place), release.type, null, true, false);
+            return new EndValue(move(place), code.body.place(release.place).type, null, true, false);
         }
         if (is<IfReady>(release.when)) {
             return new EndOffer(root);
         }
-        return ending(request, move(place), release.type);
+        return ending(request, move(place), code.body.place(release.place).type);
     }
     const slot = endedSlot(code, id);
     if (slot === null) {

@@ -124,6 +124,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     let drafts = createList<Draft>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
+    root.preserveSpelling = !layout.styleNames;
     const missingDriver = driverCalls(root, new Forms(program, layout));
     if (missingDriver !== null) {
         return refused(missingDriver);

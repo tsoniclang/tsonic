@@ -289,7 +289,7 @@ function choice(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Switch
         frame.occurrences.endStatement(frame.builder, new Evaluate<Child>(subject));
         return;
     }
-    const kept = frame.builder.loan(source.type, readPassing, scope);
+    const kept = frame.builder.loan(source.type, readPassing, scope, null);
     const place = frame.builder.place(kept);
     frame.emitAt(origin, new Write(place, held, null), subject.take);
     const cases = rows.switches.at(action.arms);
@@ -551,7 +551,12 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     }
     const finalizer = last === null ? null : frame.occurrences.branch();
     const after = frame.builder.point(new Complete());
-    const parts = new ProtectedParts(protectedBody, rescue, finalizer);
+    const parts = new ProtectedParts(
+        protectedBody,
+        rescue,
+        finalizer,
+        pending === null ? null : frame.builder.binding(pending),
+    );
     const offers = new ProtectedOffers(false, false);
     frame.occurrences.endStatement(frame.builder, new Protected(parts, offers, after));
 }

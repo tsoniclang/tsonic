@@ -69,7 +69,7 @@ function conversion(frame: mut<Frame>, row: TypedExpression, from: TypeId, to: T
         throw new Error("Cannot change through a converted value");
     }
     const scope = frame.scope();
-    const result = mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
+    const result = mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope, null);
     frame.emitAt(new Origin(row.node, roleWritten), new Widen(result, from, to, value), at);
     return new Viewed(result, at);
 }

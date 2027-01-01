@@ -80,7 +80,7 @@ function visible(program: Program, code: Verified, list: List<Retained>, id: Act
     }
     if (is<RunEnd>(work)) {
         const end = code.release(work.step);
-        if (asked(list, end.place) || asked(list, end.type)) {
+        if (asked(list, end.place) || asked(list, code.body.place(end.place).type)) {
             return true;
         }
         const supplier = code.end(end.place);

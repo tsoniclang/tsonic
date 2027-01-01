@@ -86,6 +86,12 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
+    // Rust checks field spelling on the enclosing struct.
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        if (fieldCase(out, tree, row, i)) {
+            break;
+        }
+    }
     if (row.form.authored) {
         declarationSite(out, row.name);
     }
@@ -108,7 +114,16 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
 }
 
 function fieldWord(tree: Tree, row: Struct, index: uint32): string {
-    return tree.fields.row(row.form.words + index);
+    return tree.fields.row(row.form.words + index).name;
+}
+
+function fieldCase(out: mut<Writer>, tree: Tree, row: Struct, index: uint32): boolean {
+    if (tree.fields.row(row.form.words + index).parameter === null) {
+        return false;
+    }
+    out.text("#[allow(non_snake_case)]");
+    out.line();
+    return true;
 }
 
 function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
@@ -628,8 +643,8 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
     out.line();
     out.text("pub fn new(");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        const word = fieldWord(tree, row, i);
-        out.text(word);
+        const field = tree.fields.row(row.form.words + i);
+        out.text(field.parameter ?? field.name);
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
         out.text(",");
@@ -639,13 +654,20 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
         out.text(" { ");
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        out.text(fieldWord(tree, row, i));
+        const field = tree.fields.row(row.form.words + i);
+        out.text(field.name);
+        const parameter = field.parameter;
+        if (parameter !== null) {
+            out.text(": ");
+            out.text(parameter);
+        }
         out.text(",");
     }
     out.text(row.fields.count === 0 ? " }" : " } }");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
-        const getter = concat("get_", tree.getters.row(first + i));
+        fieldCase(out, tree, row, i);
+        const getter = tree.getters.row(first + i);
         out.text("pub fn ");
         out.text(getter);
         out.text("(&self) -> &");

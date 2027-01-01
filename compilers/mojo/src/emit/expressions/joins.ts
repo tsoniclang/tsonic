@@ -172,7 +172,7 @@ export function endOther(reading: Reading, frame: mut<Frame>, taken: BindingRef 
     }
     const binding = reading.body.binding(taken);
     if (
-        binding.declaration !== null ||
+        !binding.temporary ||
         !binding.mode.owned() ||
         frame.kept(taken) ||
         onlyArm(reading.program, binding.type) === null ||

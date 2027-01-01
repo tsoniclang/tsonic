@@ -33,6 +33,7 @@ import {
     Load,
     Matches,
     Method,
+    Presence,
     Minus,
     Negated,
     Optional,
@@ -418,7 +419,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     }
     if (
         row.mustUse ||
-        is<Address | Load | Negated | Minus | Method | Global | Binary>(value) ||
+        is<Address | Load | Negated | Minus | Method | Presence | Global | Binary>(value) ||
         (is<Instruction>(value) && value.mustUse())
     ) {
         out.text("let _ = ");
@@ -446,11 +447,8 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
         variantPattern(out, tree.tags.at(tree.tags.item(tags, 0)), false);
         out.text(" = ");
         scrutinee(out, tree, test.value);
-    } else if (is<Method>(test)) {
-        if (test.name !== "is_none" && test.name !== "is_some") {
-            return false;
-        }
-        out.text(test.name === "is_none" ? "if let None = " : "if let Some(_) = ");
+    } else if (is<Presence>(test)) {
+        out.text(test.present ? "if let Some(_) = " : "if let None = ");
         scrutinee(out, tree, test.value);
     } else {
         return false;

@@ -100,6 +100,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
     lendInitial: boolean;
     readonly site: SourceSite;
     readonly declaration: StatementRef | null;
+    temporary: boolean;
     readonly name: string | Suggestion;
     readonly scope: ScopeRef;
     readonly supplier: DeviceSupplier | null;
@@ -116,6 +117,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
         this.supplier = supplier;
         this.site = site;
         this.declaration = declaration;
+        this.temporary = false;
         this.name = name;
         this.scope = scope;
     }
@@ -238,7 +240,7 @@ function supplies(code: Verified, counts: Uint32Vector, states: List<SlotState>,
     for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
         const local = rowAt(tree.bindings, i);
         const slot = code.body.slot(local.slot);
-        if (local.declaration !== null || is<InputSlot | CaptureSlot>(slot.role)) {
+        if (!isTemporary(slot) && (local.declaration !== null || is<InputSlot | CaptureSlot>(slot.role))) {
             marks.replace(local.slot.position, supplied);
         }
     }
@@ -261,10 +263,10 @@ function supplies(code: Verified, counts: Uint32Vector, states: List<SlotState>,
                 }
                 const part = rowAt(tree.bindings, destination.position);
                 const slot = part.slot.position;
-                // Unpack reserves a checked slot for each field, even for
-                // holes. A staging read or individual end still needs it.
+                const name = code.body.slot(part.slot).name;
+                // Even a hole in an unpack can need storage for a staging read or an individual end.
                 if (
-                    part.name !== null ||
+                    (name !== null && name.text !== null) ||
                     marks.at(slot) !== 0 ||
                     counts.at(slot) !== 0 ||
                     rowAt(states, slot).demands !== 0
@@ -747,7 +749,7 @@ function initialLoans(code: Verified, states: List<SlotState>): DeclarationLoans
     let lent: DeclarationLoans | null = null;
     for (let i: uint32 = 0; i < rowCount(tree.bindings); i += 1) {
         const row = rowAt(tree.bindings, i);
-        if (row.declaration === null) {
+        if (row.declaration === null || isTemporary(code.body.slot(row.slot))) {
             continue;
         }
         const local = rowAt(states, row.slot.position);

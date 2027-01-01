@@ -80,7 +80,7 @@ function savedReplacement(frame: Frame, source: Source, node: Store<Use> | Updat
     const local = frame.routine.variables[operand.slot];
     return (
         binding.mode.owned() &&
-        binding.declaration === null &&
+        binding.temporary &&
         !binding.storage.escapes &&
         !binding.storage.sharedCell &&
         !binding.storage.requiresBacking &&

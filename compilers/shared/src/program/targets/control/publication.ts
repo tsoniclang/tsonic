@@ -432,6 +432,7 @@ function statement(exits: Departures, op: SourceStatement): ClosedStatement {
             ref(view, op.body),
             handler(view, op.handler),
             optionalRef(view, op.finalizer),
+            op.pending === null ? null : binding(view, op.pending),
         );
         const offers = new ProtectedOffers(
             exits.offers(op.body),

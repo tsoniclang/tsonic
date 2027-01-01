@@ -863,3 +863,53 @@ export function go(): int32 {
     assert.match(code, /impl<'a, T> Keys<'a, T> \{[^}]*fn direct\(&self\) -> &'a T/, code);
     runClient(project, "fn main(){assert_eq!(library::go(),42);}");
 });
+
+test("only a consuming trait on this receiver needs qualification", () => {
+    const { project, diagnostic } = emit(`import { Sequence } from "lang:sequences";
+function* values(): Sequence<int32> {try { yield 1; } finally { throw new Error("end"); }}
+class Sample {
+  n: int32; pending: Sequence<int32>;
+  constructor(n: int32) { this.n=n; this.pending=values(); }
+  tryRelease(): int32 { return this.n; }
+}
+export function result():int32 { const item=new Sample(42); return item.tryRelease(); }
+        class Plain {
+            tryRelease(): int32 { return 4; }
+            into(this: owned<Plain>): int32 { return 5; }
+        }
+        export function plain(): int32 {
+            const p = new Plain();
+            const n = p.tryRelease();
+            return n + move(p).into();
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /Sample::try_release\(&item\)/);
+    assert.equal(code.match(/TryRelease::try_release\(item\)/g)?.length, 1);
+    assert.match(code, /p\.try_release\(\)/);
+    assert.match(code, /p\.into\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::result().unwrap(), 42); assert_eq!(library::plain(), 9); }");
+});
+
+test("an author's isSome is not evidence for a presence pattern", () => {
+    const { project, diagnostic } = emit(`
+        class Check {
+            n: int32;
+            constructor(n: int32) { this.n = n; }
+            isSome(): boolean { return this.n < 0; }
+        }
+        function choose(c: Check, n: int32 | null): int32 {
+            if (c.isSome()) { return 9; }
+            if (n === null) { return 3; }
+            return n;
+        }
+        export function total(): int32 {
+            const yes = new Check(-1);
+            const no = new Check(0);
+            return choose(yes, 1) + choose(no, null) + choose(no, 5);
+        }`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /c\.is_some\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::total(), 17); }");
+});

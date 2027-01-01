@@ -1,3 +1,4 @@
+import { endType } from "../../../core/bodies/uses.js";
 import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
@@ -111,19 +112,13 @@ export function rangeElement(program: Program, code: Verified, live: Range): Typ
 
 // The source slot identifies storage. A range ends only the removed elements.
 function ended(program: Program, code: Verified, work: Work): TypeId | null {
-    if (is<RunEnd>(work)) {
-        return code.facts.releases.at(work.step).type;
-    }
     if (is<EndRemaining>(work)) {
-        const parts = code.remaining(work.parts);
-        const live = parts.live;
-        return is<Range>(live) ? rangeElement(program, code, live) : code.body.slot(parts.source).type;
+        const live = code.remaining(work.parts).live;
+        if (is<Range>(live)) {
+            return rangeElement(program, code, live);
+        }
     }
-    if (!is<Lose>(work)) {
-        return null;
-    }
-    const result = work.result;
-    return is<Value>(result) && result.mode.owned() ? result.type : null;
+    return endType(code.body, code.facts, work);
 }
 
 class Storage {
@@ -154,7 +149,7 @@ class Storage {
     retained(code: Verified, id: ActionId, work: Work): boolean {
         if (is<RunEnd>(work)) {
             const step = code.facts.releases.at(work.step);
-            return this.has(id) || this.has(step.type) || this.has(step.place);
+            return this.has(id) || this.has(code.body.place(step.place).type) || this.has(step.place);
         }
         if (is<EndRemaining>(work)) {
             const parts = code.remaining(work.parts);
@@ -191,7 +186,7 @@ function required(
         if (closure === null) {
             return false;
         }
-        if (scope === null || scope.selected.contents.hasExplicitHook(step.type)) {
+        if (scope === null || scope.selected.contents.hasExplicitHook(code.body.place(step.place).type)) {
             return true;
         }
         return scope.selected.ends.captures(program, closure);
@@ -666,7 +661,7 @@ function sameDuty(code: Verified, pairs: mut<PairIndex>, a: Work, b: Work): bool
     }
     const x = code.release(a.step);
     const y = code.release(b.step);
-    if (!x.place.same(y.place) || !x.type.same(y.type) || x.plain !== y.plain) {
+    if (!x.place.same(y.place) || x.plain !== y.plain) {
         return false;
     }
     const left = x.when;

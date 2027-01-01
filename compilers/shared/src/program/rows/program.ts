@@ -231,28 +231,97 @@ export class ProgramRows {
         return this.roots.lookup(id.position, 0) !== null;
     }
 
+    indexed(): boolean {
+        if (this.formOf.count() !== this.forms.count()) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.forms.count(); i += 1) {
+            const key = this.formOf.leftAt(i);
+            const position = this.formOf.lookup(key, 0);
+            if (position === null || position !== i) {
+                return false;
+            }
+        }
+        if (this.classOf.count() !== this.classes.count()) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.classes.count(); i += 1) {
+            const key = this.classes.at(new Id<ClassLayout>(i)).type.position;
+            const position = this.classOf.lookup(key, 0);
+            if (position === null || position !== i) {
+                return false;
+            }
+        }
+        if (this.recordOf.count() !== this.records.count()) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.records.count(); i += 1) {
+            const key = this.records.at(new Id<RecordLayout>(i)).type.position;
+            const position = this.recordOf.lookup(key, 0);
+            if (position === null || position !== i) {
+                return false;
+            }
+        }
+        if (this.interfaceOf.count() !== this.interfaces.count()) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.interfaces.count(); i += 1) {
+            const key = this.interfaces.at(new Id<InterfaceLayout>(i)).type.position;
+            const position = this.interfaceOf.lookup(key, 0);
+            if (position === null || position !== i) {
+                return false;
+            }
+        }
+        if (this.cleanupOf.count() !== this.cleanups.count()) {
+            return false;
+        }
+        for (let i: uint32 = 0; i < this.cleanups.count(); i += 1) {
+            const key = this.cleanups.at(new Id<Cleanup>(i)).type.position;
+            const position = this.cleanupOf.lookup(key, 0);
+            if (position === null || position !== i) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     classDeclaration(owner: DeclarationId): ClassForm | null {
         const position = this.formOf.lookup(owner.position, 0);
         return position === null ? null : this.forms.at(new Id<ClassForm>(position));
     }
 
     addForm(this: mut<ProgramRows>, owner: DeclarationId, form: ClassForm): void {
+        if (this.formOf.lookup(owner.position, 0) !== null) {
+            throw new Error("Duplicate form declaration");
+        }
         this.formOf.insert(owner.position, 0, this.forms.add(form).position);
     }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
+        if (this.classOf.lookup(layout.type.position, 0) !== null) {
+            throw new Error("Duplicate class declaration");
+        }
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
     }
 
     addRecord(this: mut<ProgramRows>, layout: RecordLayout): void {
+        if (this.recordOf.lookup(layout.type.position, 0) !== null) {
+            throw new Error("Duplicate record declaration");
+        }
         this.recordOf.insert(layout.type.position, 0, this.records.add(layout).position);
     }
 
     addInterface(this: mut<ProgramRows>, layout: InterfaceLayout): void {
+        if (this.interfaceOf.lookup(layout.type.position, 0) !== null) {
+            throw new Error("Duplicate interface declaration");
+        }
         this.interfaceOf.insert(layout.type.position, 0, this.interfaces.add(layout).position);
     }
 
     addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
+        if (this.cleanupOf.lookup(cleanup.type.position, 0) !== null) {
+            throw new Error("Duplicate cleanup declaration");
+        }
         this.cleanupOf.insert(cleanup.type.position, 0, this.cleanups.add(cleanup).position);
     }
 

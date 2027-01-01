@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Checked body and evidence, including the tables and queries for contextual starts and per-action answers
+ * Use the effect for body failure and the flag count for dense iteration. No mirrored boolean or identity run.
  * Excludes: proving them
  */
 
@@ -294,7 +295,6 @@ export class FailurePaths {
 export class Facts {
     readonly effect: Effect;
     paths: FailurePaths | null;
-    readonly fails: boolean;
     pool: Pool<VerifiedPool>;
     ends: FunctionEnds;
     cuts: Arena<FieldCut>;
@@ -505,9 +505,6 @@ export class Verified {
     }
 
     effect(): Effect {
-        design();
-    }
-    flags(): Run<Flag, VerifiedPool> {
         design();
     }
     reached(id: OperationId): boolean {

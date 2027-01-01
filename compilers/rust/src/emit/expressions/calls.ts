@@ -1,3 +1,4 @@
+import { intoMethod, tryIntoMethod, releaseMethod } from "../../tree/routine.js";
 import { Variable as TypeVariable } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 import { callTypes, ownerTypes } from "../types/generic.js";
@@ -721,6 +722,26 @@ function consumedInputs(
     return frame.expression(new TailValue(prefix, saved));
 }
 
+// Removing the explicit address may expose an earlier consuming trait candidate.
+function methodSyntax(tree: Tree, page: Source, receiver: Use | null, invocation: Invoke): boolean {
+    if (receiver === null || receiver.mode.owned()) {
+        return true;
+    }
+    const first = tree.expressions.item(invocation.inputs, 0);
+    if (!is<Address>(tree.expressionAt(first)) || tree.isReference(tree.methodReceiver(first))) {
+        return true;
+    }
+    const name = invocation.item.name;
+    const type = page.body.expression(receiver.expression).type;
+    return (
+        name !== intoMethod.method &&
+        name !== tryIntoMethod.method &&
+        (!page.layout.ends(type) ||
+            name !==
+                releaseMethod(page.layout.releasing.throws(type), page.layout.releaseExecutor(type) !== null).method)
+    );
+}
+
 function application(
     frame: mut<Frame>,
     page: Source,
@@ -816,7 +837,10 @@ function application(
         invocationRow.unit = page.program.types
             .kind(page.program.instance(destination).signature.result)
             .same(kindVoid);
-        if (invocationRow.item.owner !== null && !invocationRow.item.directMethod(true)) {
+        if (invocationRow.item.method) {
+            invocationRow.receiverSyntax = methodSyntax(frame.tree, page, call.receiver, invocationRow);
+        }
+        if (invocationRow.item.owner !== null && !invocationRow.receiverSyntax) {
             invocationRow.ownerActuals = ownerTypes(frame.tree, page, call.invoke, destination, args);
         }
         invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination, args);

@@ -51,7 +51,7 @@ import type { Place, Step } from "../../../../src/core/storage/place.js";
 import { Run, type ProgramPool, type VerifiedPool } from "../../../../src/core/storage/run.js";
 import type { Slot } from "../../../../src/core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../../../src/platform/core.js";
-import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../../src/types/rows/type-rows.js";
+import { ownedPassing, readPassing, type TypeRow } from "../../../../src/types/rows/type-rows.js";
 
 import { ticketFrame } from "./frame.tsonic.js";
 
@@ -101,8 +101,8 @@ export function data(f: mut<Facts>, index: uint32): Run<Use, VerifiedPool> {
     return new Run<Use, VerifiedPool>(0, 0);
 }
 
-export function cleanupAction(f: mut<Facts>, index: uint32, type: TypeId, change: string): Id<Action> {
-    const step = f.releases.add(new Release(new Id<Place>(index), type, always, false, false));
+export function cleanupAction(f: mut<Facts>, index: uint32, change: string): Id<Action> {
+    const step = f.releases.add(new Release(new Id<Place>(index), always, false, false));
     const cannot = new Impossible(f.proofs.add(new ResolvedEffect()));
     let changes = new IdList<FlagChange>();
     if (change === "opposite" || change === "single") {

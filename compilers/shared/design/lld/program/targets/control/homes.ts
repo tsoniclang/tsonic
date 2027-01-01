@@ -48,6 +48,7 @@ export class DeclarationSite implements ImplicitlyCopyable {
     readonly site: SourceSite;
     /** [lld] Supply `Binding.declaration` at construction. */
     readonly declaration: StatementRef | null;
+    temporary: boolean;
     /** [lld] Supply the source name or the suggestion for unnamed storage. */
     readonly name: string | Suggestion;
     /** [lld] Supply `Binding.scope` at construction. */

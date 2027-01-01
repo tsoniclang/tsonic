@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Check ordered uses, backing, access and lifetime evidence against the actual operations and actions
+ * Require each use in the arena to be claimed once in the order of its operation or action.
  * Excludes: Solving loan constraints
  */
 

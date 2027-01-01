@@ -27,6 +27,7 @@ import { type Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bo
 import {
     BreakLoop,
     ContinueLoop,
+    Protected,
     ReturnValue,
     ThrowValue,
     Sequence,
@@ -509,6 +510,28 @@ function checkedPhase(code: Verified, points: PointUses, at: Point, op: Operatio
     if (is<StatementRef>(at.node)) {
         const row = rowAt(tree.statements, at.node.position);
         const kind: borrow<StatementKind<Child, Pause, Point>> = row.kind;
+        if (is<Protect>(op)) {
+            if (!is<Protected>(kind) || !is<Enter>(step)) {
+                return false;
+            }
+            const pending = kind.pending;
+            const last = op.finalizer;
+            const handler = kind.handler;
+            const caught = op.handler;
+            if (handler === null ? caught !== null : caught === null) {
+                return false;
+            }
+            if (
+                handler !== null &&
+                handler.error !== null &&
+                (caught === null || !rowAt(tree.bindings, handler.error.position).slot.same(caught.error))
+            ) {
+                return false;
+            }
+            return pending === null
+                ? last === null
+                : last !== null && rowAt(tree.bindings, pending.position).slot.same(last.pending);
+        }
         if (is<ReturnValue<Child>>(kind)) {
             const save = kind.install;
             if (is<Write>(op) && is<Install>(step)) {

@@ -29,6 +29,8 @@
  * An owned save already determines its representation. Leave the choice owned and take the address at handoff.
  * Use the receiver-first formal type before observation, even when the source type is an individual arm. A read save at that conversion must hold the same form as the call.
  * Excludes: Choosing suppliers or repeating argument preparation.
+ * Choose receiver syntax once, before owner arguments. Account for the exact self type and dropped borrow.
+ * Use the prelude consuming traits and the release trait implemented by the owner. Keep joint arguments explicit.
  */
 
 import { design } from "../../../design.js";

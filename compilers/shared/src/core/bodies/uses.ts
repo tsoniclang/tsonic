@@ -245,7 +245,7 @@ export function endUses(place: PlaceId): List<OperandUse> {
 
 export function endType(body: Body, facts: Facts, work: Work): TypeId | null {
     if (is<RunEnd>(work)) {
-        return facts.releases.at(work.step).type;
+        return body.place(facts.releases.at(work.step).place).type;
     }
     if (is<EndRemaining>(work)) {
         return body.slot(facts.parts.at(work.parts).source).type;

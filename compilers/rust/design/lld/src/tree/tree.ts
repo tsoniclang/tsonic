@@ -29,6 +29,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type {
     Item,
     PublicName,
+    FieldWord,
     StoredField,
     Supplier,
     ThreadCondition,
@@ -51,6 +52,7 @@ export class Tree {
     unicodeModule: boolean;
     /** [lld] A selected instruction with an acknowledged premise here or a child module that requires the boundary. */
     moduleBoundary: boolean;
+    preserveSpelling: boolean;
     usesAlloc: boolean;
     usage: Usage;
     /** [lld] The names of lifetimes that occurrences of types refer to, see Type.names. */
@@ -71,7 +73,7 @@ export class Tree {
     }
     getters: Rows<string>;
     storage: Rows<StoredField>;
-    fields: Rows<string>;
+    fields: Rows<FieldWord>;
     parents: Rows<string>;
     /** [lld] Original lines with the appropriate Rust line or documentation delimiter. */
     comments: Rows<string>;
@@ -261,6 +263,10 @@ export class Tree {
     }
 
     /** [lld] Preserve references through the tail of a block and the arms of a Rust conditional. */
+    methodReceiver(id: Id<Expression>): Id<Expression> {
+        design();
+    }
+
     isReference(value: Id<Expression>): boolean {
         design();
     }

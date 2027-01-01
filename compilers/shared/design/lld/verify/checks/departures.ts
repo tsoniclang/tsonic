@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Validate control destinations, pending transfers, installations and cleanup outcomes in context
+ * Each release has a referring RunEnd. Multiple departures may share work.
  * Excludes: Constructing routes
  */
 

@@ -338,10 +338,9 @@ export class Builder {
             throw new Error("Invalid declaring statement");
         }
         const scope = this.scopeRef(slot.scope);
-        const name = slot.name;
         const id = this.rows.slots.add(slot);
         const ref = new BindingRef(this.rows.owner, id.position);
-        appendRow(this.bindings, new Local(ref, declaration, name === null ? null : name.text, scope, id));
+        appendRow(this.bindings, new Local(ref, declaration, scope, id));
         return id;
     }
 
@@ -382,8 +381,14 @@ export class Builder {
         return this.allocate(new Slot(temporarySlot, type, ownedPassing, null, scope), null);
     }
 
-    loan(this: mut<Builder>, type: TypeId, access: PassingMode, scope: ScopeId): SlotId {
-        return this.allocate(new Slot(temporarySlot, type, access, null, scope), null);
+    loan(
+        this: mut<Builder>,
+        type: TypeId,
+        access: PassingMode,
+        scope: ScopeId,
+        declaration: StatementRef | null,
+    ): SlotId {
+        return this.allocate(new Slot(temporarySlot, type, access, null, scope), declaration);
     }
 
     kept(this: mut<Builder>, type: TypeId, content: PassingMode, scope: ScopeId): SlotId {

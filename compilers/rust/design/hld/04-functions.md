@@ -79,13 +79,12 @@ identity in `tree/expression` and `printer/frame`.
 
 **[Rule 21](../../../shared/design/hld/output.md#declarations).** Record the self parameter once in the selected routine name, shared by the
 definition and calls across modules. Use receiver syntax for an inherent method
-when Rust lookup selects that method. Print the receiver first, omitting the
-explicit reborrow that Rust supplies. With a consuming trait candidate
-before the inherent borrow, qualify the operation. The prelude supplies
-`into` and `try_into`. A runtime `Release` import can supply `release`.
-An owned receiver selects the inherent method first. One borrowed `into`
-call in the member test requires qualification. An unrelated name such
-as `eq` on a class without equality stays a method. Keep the explicit call
+when Rust lookup selects that method. For an inherent call, qualify the owner if dropping
+an explicit borrow exposes an owned receiver to an applicable trait method taking self by
+value before the inherent borrow. Use the actual receiver and the implementation it has.
+The blanket prelude conversions apply to every owner. A release trait applies according to
+the selected end and its executor requirement. An already borrowed receiver can keep the
+dot. An owned inherent self wins at the same lookup step. Keep the explicit call
 for an associated function, a jointly unpacked receiver or a forwarder
 that must name the implementation. Preserve argument order, passing
 modes, checked loans, error, cleanup, attribute and safety decisions. Check constructed,

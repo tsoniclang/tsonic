@@ -40,6 +40,30 @@ export class Effects implements ImplicitlyCopyable {
     }
 }
 
+export class ConsumingMethod implements ImplicitlyCopyable {
+    readonly trait: string;
+    readonly method: string;
+    constructor(trait: owned<string>, method: owned<string>) {
+        this.trait = trait;
+        this.method = method;
+    }
+}
+
+// The Rust prelude conversions apply to every sized receiver.
+export const intoMethod = new ConsumingMethod("core::convert::Into", "into");
+export const tryIntoMethod = new ConsumingMethod("core::convert::TryInto", "try_into");
+const release = new ConsumingMethod("tsonic_runtime::Release", "release");
+const tryRelease = new ConsumingMethod("tsonic_runtime::TryRelease", "try_release");
+const releaseWith = new ConsumingMethod("tsonic_runtime::ReleaseWith", "release_with");
+const tryReleaseWith = new ConsumingMethod("tsonic_runtime::TryReleaseWith", "try_release_with");
+
+export function releaseMethod(fails: boolean, executor: boolean): ConsumingMethod {
+    if (executor) {
+        return fails ? tryReleaseWith : releaseWith;
+    }
+    return fails ? tryRelease : release;
+}
+
 // The callable can belong to a type. Workers remain in the source module.
 export class RoutineName implements ImplicitlyCopyable {
     readonly module: string;
@@ -61,12 +85,6 @@ export class RoutineName implements ImplicitlyCopyable {
         this.method = method;
         this.owner = owner;
         this.name = name;
-    }
-
-    directMethod(byReference: boolean): boolean {
-        // A consuming trait can win before Rust borrows the receiver for an inherent method.
-        const consumes = this.name === "into" || this.name === "try_into" || this.name === "release";
-        return this.method && !(byReference && consumes);
     }
 
     scope(): string {

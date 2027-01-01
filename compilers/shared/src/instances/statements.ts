@@ -171,6 +171,21 @@ function store(ids: Occurrences, value: Store<Child>): Evaluate<Child> | Store<C
     );
 }
 
+function protectedStatement(ids: Occurrences, id: StatementRef, value: Protected): Protected {
+    const handler = value.handler;
+    const change: borrow<Specialization | Renumbering> = ids.change;
+    const silent = is<Renumbering>(change) && !change.retained().handler(id);
+    const caught =
+        handler === null || silent ? null : new Handler(binding(ids, handler.error), ids.statement(handler.body));
+    const parts = new ProtectedParts(
+        ids.statement(value.body),
+        caught,
+        selected(ids, value.finalizer),
+        binding(ids, value.pending),
+    );
+    return new Protected(parts, new ProtectedOffers(false, false), ids.point(value.after));
+}
+
 function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): StatementKind<Child, Pause, Point> {
     const value: borrow<StatementKind<Child, Pause, Point>> = rowAt(ids.source.statements, id.position).kind;
     if (is<Sequence>(value)) {
@@ -259,13 +274,7 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return traversal(ids, value);
     }
     if (is<Protected>(value)) {
-        const handler = value.handler;
-        const change: borrow<Specialization | Renumbering> = ids.change;
-        const silent = is<Renumbering>(change) && !change.retained().handler(id);
-        const caught =
-            handler === null || silent ? null : new Handler(binding(ids, handler.error), ids.statement(handler.body));
-        const parts = new ProtectedParts(ids.statement(value.body), caught, selected(ids, value.finalizer));
-        return new Protected(parts, new ProtectedOffers(false, false), ids.point(value.after));
+        return protectedStatement(ids, id, value);
     }
     if (is<ReturnValue<Child>>(value)) {
         return new ReturnValue<Child>(

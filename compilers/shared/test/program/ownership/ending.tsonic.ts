@@ -251,7 +251,7 @@ function hookCode(stamps: mut<BodyStamps>, t: TicketTypes, sequence: TypeId, dam
     f.blocks = blockOccurrences(body);
     const enter = path(f, new Route(new Normal(), null, new First(new Id<Block>(0))));
     const fail = path(f, new Route(new Raising(slot(2)), null, new CallerError(slot(2))));
-    const release = f.releases.add(new Release(new Id<Place>(0), sequence, always, false, false));
+    const release = f.releases.add(new Release(new Id<Place>(0), always, false, false));
     const work = f.actions.add(
         new Action(rootScope(), new RunEnd(release), null, fail, new Run<FlagChange, VerifiedPool>(0, 0)),
     );
@@ -432,7 +432,7 @@ function hookTrace(program: Program, code: Verified, id: ActionId): string {
     if (!is<RunEnd>(work)) {
         throw new Error("Missing Ticket end");
     }
-    const cleanup = program.cleanup(code.release(work.step).type);
+    const cleanup = program.cleanup(code.body.place(code.release(work.step).place).type);
     if (!is<Cleanup>(cleanup)) {
         throw new Error("Missing cleanup");
     }

@@ -276,8 +276,8 @@ export function rangeCall(page: Source, range: AppendRange<Use>): string {
 // its parts, so a part that is lent needs no copy.
 export function shownPart(frame: mut<Frame>, kind: Kind, value: ExpressionId, lent: boolean): ExpressionId {
     const copied = frame.tree.expressionAt(value);
-    if (lent && is<Cloned>(copied)) {
-        return frame.expression(new Address(copied.value, false, false));
+    if (lent && is<TextValue | Cloned>(copied)) {
+        return textPart(frame, value, true, true);
     }
     const domain = numeric(kind);
     if (domain === null || !floating(domain)) {

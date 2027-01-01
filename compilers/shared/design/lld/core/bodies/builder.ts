@@ -198,7 +198,13 @@ export class Builder {
     }
 
     /** [lld] Bind a supporting place in the scope of the loan and preserve the access mode. */
-    loan(this: mut<Builder>, type: TypeId, access: PassingMode, scope: ScopeId): SlotId {
+    loan(
+        this: mut<Builder>,
+        type: TypeId,
+        access: PassingMode,
+        scope: ScopeId,
+        declaration: StatementRef | null,
+    ): SlotId {
         design();
     }
 

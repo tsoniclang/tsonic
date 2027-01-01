@@ -128,8 +128,7 @@ function confinedInput(source: Source, use: Use, field: boolean, converted: bool
     const binding = source.body.binding(saved);
     const storage: borrow<Storage> = binding.storage;
     if (
-        binding.name !== null ||
-        binding.declaration !== null ||
+        !binding.temporary ||
         (binding.mutable && !field) ||
         (!converted && binding.type.position !== expression.type.position) ||
         (storage.addressRequired && !field) ||
@@ -429,8 +428,7 @@ export function absentInput(source: Source, use: Use, saved: BindingRef, declara
     return (
         absence(source.program, expression.type) &&
         is<Literal>(expression.kind) &&
-        destination.name === null &&
-        destination.declaration === null &&
+        destination.temporary &&
         (declaration ? absence(source.program, destination.type) : !destination.mutable) &&
         !destination.storage.captured &&
         !destination.storage.conditional &&

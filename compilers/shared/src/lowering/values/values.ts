@@ -45,7 +45,7 @@ export function resultOfExpression(frame: mut<Frame>, type: TypeId, mode: Passin
         return frame.temporary(type);
     }
     const scope = frame.scope();
-    return frame.builder.loan(type, mode, scope);
+    return frame.builder.loan(type, mode, scope, null);
 }
 
 export function operand(frame: mut<Frame>, value: Taken): Operand {
@@ -68,7 +68,7 @@ export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, 
 // Taking a constant creates a fresh value. A path or view borrows the constant itself.
 export function stored(frame: mut<Frame>, node: NodeId, type: TypeId, value: ConstantId, mode: PassingMode): Viewed {
     const scope = frame.scope();
-    const slot = mode.owned() ? frame.temporary(type) : frame.builder.loan(type, readPassing, scope);
+    const slot = mode.owned() ? frame.temporary(type) : frame.builder.loan(type, readPassing, scope, null);
     const point = install(frame, new Origin(node, roleArgument), slot, value);
     if (point === null) {
         throw new Error("Constant materialization has no installation");

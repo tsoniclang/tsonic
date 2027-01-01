@@ -5,6 +5,7 @@
  *   Repeated paths to the same instance agree. Absence and distinct answers give null.
  * After layouts settle, close native bounds once per type and capability. Read the signature
  * premises and the actual closed fields. Never derive a new permission from a representation.
+ * Refuse a duplicate class, form, record, interface or cleanup key before it creates an unindexed row.
  * Excludes: Checking a driver or broker signature
  * Expose the closed result and existing selected targets only. A writer sees neither a deferred
  * requirement nor pending evaluation through the program interface.
@@ -151,6 +152,10 @@ export class ProgramRows {
         design();
     }
     libraryRoot(id: ModuleId): boolean {
+        design();
+    }
+
+    indexed(): boolean {
         design();
     }
 

@@ -162,6 +162,16 @@ export class StructForm implements ImplicitlyCopyable {
     }
 }
 
+export class FieldWord implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly parameter: string | null;
+
+    constructor(name: owned<string>, parameter: owned<string | null>) {
+        this.name = name;
+        this.parameter = parameter;
+    }
+}
+
 export class StoredField implements ImplicitlyCopyable {
     readonly logical: uint32;
     readonly wrapper: string | null;

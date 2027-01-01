@@ -18,6 +18,7 @@ import type { EndPlan } from "./ends.js";
  * Refine each open read result by representation. Directly transferred owned parameters need no special loan convention.
  * Compare actual Rust access conventions. Split the storage of a class independently of any closed methods. Identify open parameters absent from the chosen storage.
  * Excludes: Deciding equivalence of shared program operations or deriving a parameter from its closed value.
+ * A return home with no declaration and a temporary with a hidden declaration are internal uses of an open parameter.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";

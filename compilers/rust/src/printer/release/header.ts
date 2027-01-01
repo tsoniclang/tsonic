@@ -1,3 +1,4 @@
+import { releaseMethod } from "../../tree/routine.js";
 import { type owned, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
@@ -7,13 +8,8 @@ import type { Type } from "../../tree/type.js";
 import type { Writer } from "../writer.js";
 
 export function endCall(out: mut<Writer>, fails: boolean, executor: boolean): void {
-    if (fails) {
-        out.path(
-            executor ? "tsonic_runtime::TryReleaseWith::try_release_with" : "tsonic_runtime::TryRelease::try_release",
-        );
-    } else {
-        out.path(executor ? "tsonic_runtime::ReleaseWith::release_with" : "tsonic_runtime::Release::release");
-    }
+    const member = releaseMethod(fails, executor);
+    out.path(concat(member.trait, concat("::", member.method)));
     out.text("(");
 }
 
@@ -56,10 +52,8 @@ export function releaseTrait(out: mut<Writer>, form: ReleaseForm): void {
     out.text("impl");
     out.text(form.binders);
     out.text(" ");
-    if (executor === null) {
-        out.path(form.fails ? "tsonic_runtime::TryRelease" : "tsonic_runtime::Release");
-    } else {
-        out.path(form.fails ? "tsonic_runtime::TryReleaseWith" : "tsonic_runtime::ReleaseWith");
+    out.path(releaseMethod(form.fails, executor !== null).trait);
+    if (executor !== null) {
         out.text("<");
         out.text(executor);
         out.text(">");
@@ -70,10 +64,7 @@ export function releaseTrait(out: mut<Writer>, form: ReleaseForm): void {
 export function releaseSignature(out: mut<Writer>, form: ReleaseForm): void {
     const executor = form.executor;
     out.text(form.small ? " { #[inline] fn " : " { fn ");
-    out.text(form.fails ? "try_release" : "release");
-    if (executor !== null) {
-        out.text("_with");
-    }
+    out.text(releaseMethod(form.fails, executor !== null).method);
     out.text(form.changes ? "(mut self" : "(self");
     if (executor !== null) {
         out.text(", ");

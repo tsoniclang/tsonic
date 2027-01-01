@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: structural references, scope and binding identity and statement parentage.
+ * Check the sealed owner and the reverse introduction of every declared binding. Include anonymous
+ * declarations, patterns, splits, traversal, catches and a finalizer's pending error. No other temporary
+ * acquires an introduction. Validate identity and multiplicity after relocation.
  * Excludes: execution order within proof blocks and matching operations to transfers.
  */
 import { design } from "../../design.js";

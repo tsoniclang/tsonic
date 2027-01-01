@@ -16,6 +16,7 @@ import type { TypeId } from "@types/rows/type-rows";
  * Preserve the loaded loan form of a checked union arm. Differentiating this from a borrowed box determines the interface address.
  * Supply the selected type names when requesting arm names, including record aliases and intrinsic scalars.
  * Excludes: Re-evaluating a producer or deciding whether an optional read is legal.
+ * Require a typed Presence with the same stable place and polarity. A Method conveys no presence proof.
  */
 import { design } from "../../../design.js";
 import type { Fault } from "@types/domains/operators";

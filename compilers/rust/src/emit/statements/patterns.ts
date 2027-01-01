@@ -24,7 +24,16 @@ import type { Source } from "../frame/source.js";
 import type { Binding } from "../../tree/binding.js";
 import type { Run } from "../../tree/run.js";
 import type { Tree } from "../../tree/tree.js";
-import { Binary, type Expression, Matches, Method, Negated, Payload, Variable } from "../../tree/expression.js";
+import {
+    Binary,
+    type Expression,
+    Matches,
+    Method,
+    Presence,
+    Negated,
+    Payload,
+    Variable,
+} from "../../tree/expression.js";
 
 function collect(frame: Frame, page: Source, test: ExpressionId, names: mut<IdList<Binding>>): boolean {
     const row = frame.tree.expressionAt(test);
@@ -80,8 +89,8 @@ function loans(tree: mut<Tree>, selected: PairIndex, count: uint32, first: uint3
     for (let i = limit; i > first; i -= 1) {
         const id = new Id<Expression>(i - 1);
         const row = tree.expressionAt(id);
-        if (is<Method>(row)) {
-            const receiver = tree.expressionAt(row.value);
+        if (is<Method | Presence>(row)) {
+            const receiver = tree.expressionAt(is<Presence>(row) ? row.value : row.value);
             if (is<Variable>(receiver) && selected.lookup(receiver.name.position, 0) !== null) {
                 return false;
             }
@@ -181,7 +190,7 @@ function testPlace(tree: Tree, test: ExpressionId): ExpressionId | null {
     if (is<Matches>(row) && !is<boolean>(row.tags) && row.tags.count !== 0) {
         return row.value;
     }
-    if (is<Method>(row) && (row.name === "is_some" || row.name === "is_none")) {
+    if (is<Presence>(row)) {
         return row.value;
     }
     return null;
@@ -279,12 +288,8 @@ function equivalent(tree: Tree, term: ConditionTerm, pattern: RequiredPattern, p
     }
     const row = tree.expressionAt(test);
     const tag = pattern.tag;
-    if (is<Method>(row)) {
-        return (
-            tag === null &&
-            row.name === (term.taken ? "is_some" : "is_none") &&
-            samePlace(tree, row.value, pattern.value)
-        );
+    if (is<Presence>(row)) {
+        return tag === null && row.present === term.taken && samePlace(tree, row.value, pattern.value);
     }
     if (
         !is<Matches>(row) ||

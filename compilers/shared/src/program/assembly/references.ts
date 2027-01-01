@@ -1,5 +1,18 @@
 import {
     ArmValue,
+    Call as Invocation,
+    Compare,
+    Conditional,
+    Element,
+    Fill,
+    Interpolate,
+    Negate,
+    Prefix,
+    Scalar,
+    ShortCircuit,
+    Start,
+    ThroughLoan,
+    Wait,
     AppendRange,
     Construct,
     Cast,
@@ -13,12 +26,12 @@ import {
     SharedField,
     TypeTest,
 } from "../../core/bodies/expressions.js";
-import type { Child, OpenQuotation, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
+import type { Child, ExpressionRow, OpenQuotation, OpenScalar, Pause, Structure } from "../../core/bodies/links.js";
 import { PatternCheck } from "../../core/bodies/statements.js";
-import { Bound } from "../../core/operations/compute.js";
-import type { OperationRow } from "../../core/operations/operation.js";
+import { Bound, Convert, Test as TypeCheck } from "../../core/operations/compute.js";
+import type { Operation, OperationRow } from "../../core/operations/operation.js";
 import { BindingRef, ExpressionRef, Install, Observe, StatementRef, sameNode } from "../../core/bodies/structure.js";
-import { Call, type Target } from "../../core/operations/call.js";
+import { Call, SlotTarget, type Target, ValueTarget } from "../../core/operations/call.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import { widthOf } from "../../types/domains/numbers.js";
 import { scalarValue } from "../../types/domains/value.js";
@@ -26,14 +39,14 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
-import { behind, Fillers, wholeSlot } from "../../core/bodies/fillers.js";
+import { behind, filled, Fillers, wholeSlot } from "../../core/bodies/fillers.js";
 import { observedPresence } from "../../core/bodies/uses.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import type { Operand, PlaceId } from "../../core/storage/place.js";
-import { isTemporary } from "../../core/storage/slot.js";
-import { Write } from "../../core/operations/transfer.js";
-import { Choose } from "../../core/operations/control.js";
-import { type ClosureBuild, Widen } from "../../core/operations/build.js";
+import { isTemporary, type Slot } from "../../core/storage/slot.js";
+import { Borrow, Write } from "../../core/operations/transfer.js";
+import { Await, Choose } from "../../core/operations/control.js";
+import { ArrayFill, type ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
 import {
     AbsentConstant,
     AggregateConstant,
@@ -45,16 +58,19 @@ import {
     storedType,
     TextConstant,
 } from "../../core/storage/constant.js";
-import type { ClosureKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
+import type { ExternalKey, ClosureKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
 import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
+import { includes } from "../../types/relations/patterns.js";
 import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
 import {
     kindChar,
     kindUInt32,
     kindAbsence,
     kindVoid,
+    kindNever,
+    kindTask,
     kindArray,
     kindBoolean,
     kindCallable,
@@ -208,6 +224,19 @@ function projected(
     const base = rowAt(tree.expressions, projection.base.expression.position).type;
     if (!closedType(program, base)) {
         return false;
+    }
+    if (is<ThroughLoan>(projection.part)) {
+        return base.same(type) || base.position + 1 === widened;
+    }
+    if (is<Element<Child>>(projection.part)) {
+        const kind = program.types.kind(base);
+        if (kind.same(kindString)) {
+            return program.types.kind(type).same(kindChar);
+        }
+        if (kind.same(kindArray) || kind.same(kindList)) {
+            const item = program.types.argument(base, 0);
+            return item.same(type) || item.position + 1 === widened;
+        }
     }
     if (is<FieldPart>(projection.part)) {
         const fields = program.fieldsOf(base);
@@ -370,17 +399,112 @@ function samePayload(types: Types, left: TypeId, right: TypeId): boolean {
     return true;
 }
 
-function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vector>): boolean {
+// The closed operation already checks each signature against its result slot.
+// Indirect and slot calls can also have a known return type without a direct body.
+function invocationType(program: Program, body: Body, call: Call, type: TypeId): boolean {
+    const target = call.target;
+    if (is<ValueTarget>(target)) {
+        const callee = target.callee;
+        const fn = is<Id<Slot>>(callee) ? body.slot(callee).type : storedType(program.value(callee));
+        return program.types.kind(fn).same(kindCallable) && program.types.resultType(fn).same(type);
+    }
+    if (is<SlotTarget>(target)) {
+        if (call.inputs.count === 0) {
+            return false;
+        }
+        const receiver = body.taken(body.at(call.inputs, 0));
+        const owner = is<Id<Slot>>(receiver) ? body.slot(receiver).type : storedType(program.value(receiver));
+        const layout = program.interfaceLayout(owner);
+        if (layout === null || target.position >= layout.requirements.count) {
+            return false;
+        }
+        return program.requirement(program.at(layout.requirements, target.position)).signature.result.same(type);
+    }
+    if (is<Id<InstanceKey>>(target)) {
+        return program.instance(target).signature.result.same(type);
+    }
+    if (is<Id<ExternalKey>>(target)) {
+        return program.external(target).signature.result.same(type);
+    }
+    return true;
+}
+
+// Check only a producer at this occurrence's result point. Other linked operations
+// can compute an index, acquire an operand, test a condition or deliver to a parent.
+function produced(program: Program, body: Body, row: ExpressionRow, phase: uint32, op: Operation): boolean {
+    const type = row.type;
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
+    if (is<Invocation<Child, Target>>(kind)) {
+        if (kind.invoke.phase !== phase) {
+            return true;
+        }
+        if (is<Call>(op) && !invocationType(program, body, op, type)) {
+            return false;
+        }
+    } else if (is<Scalar<Child>>(kind)) {
+        if (kind.compute.phase !== phase) {
+            return true;
+        }
+    } else if (is<Cast<Child>>(kind)) {
+        // The operand can move at the conversion point before the conversion itself.
+        if (kind.value.take.phase !== phase || !is<Convert | Widen | InterfaceBuild>(op)) {
+            return true;
+        }
+    } else if (is<Conditional<Child> | ShortCircuit<Child> | Coalesce<Child>>(kind)) {
+        const installs = is<Conditional<Child>>(kind)
+            ? kind.installs
+            : is<ShortCircuit<Child>>(kind)
+              ? kind.installs
+              : kind.installs;
+        const yes = installs.yes;
+        const no = installs.no;
+        if ((yes === null || yes.phase !== phase) && (no === null || no.phase !== phase)) {
+            return true;
+        }
+    } else if (is<Wait<Child, Pause>>(kind)) {
+        if (kind.waiting.suspend.phase !== phase || !is<Await>(op)) {
+            return true;
+        }
+    } else if (!is<Fill>(kind) || !is<ArrayFill>(op)) {
+        return true;
+    }
+    const result = filled(body, op);
+    if (result !== null) {
+        return body.slot(result).type.same(type);
+    }
+    const domain = program.types.kind(type);
+    return domain.same(kindVoid) || domain.same(kindNever);
+}
+
+// A test observes the remaining alternatives. A loan can observe the last one
+// even when the test folds away. Both proofs belong to the same read and root.
+function readView(body: Body, index: uint32, view: TypeId, place: PlaceId, views: mut<Uint32Vector>): void {
+    const tree = body.structure();
+    const child = rowAt(tree.expressions, index);
+    if (!is<Read>(child.kind) || !child.type.same(view)) {
+        return;
+    }
+    const root = child.kind.root;
+    const source = body.place(place).root;
+    if (is<BindingRef>(root) && is<Id<Slot>>(source) && rowAt(tree.bindings, root.position).slot.same(source)) {
+        views.replace(index, body.slot(source).type.position + 1);
+    }
+}
+
+function fixedOperands(program: Program, code: Verified, views: mut<Uint32Vector>): boolean {
     const body: borrow<Body> = code.body;
     const tree = body.structure();
     let tests = zeros(rowCount(tree.expressions));
     let fixed = false;
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const row = rowAt(tree.expressions, i);
+        if (!closedType(program, row.type)) {
+            return false;
+        }
         if (is<Coalesce<Child>>(row.kind)) {
             const left = row.kind.left;
             const subject = rowAt(tree.expressions, left.expression.position).type;
-            if (!closedType(program, subject) || !closedType(program, row.type)) {
+            if (!closedType(program, subject)) {
                 return false;
             }
             if (program.types.kind(row.type).same(kindVoid)) {
@@ -406,6 +530,17 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
         const op = body.row(id).operation;
         const at = tree.link(id).point;
         const owner = at.node;
+        if (is<ExpressionRef>(owner)) {
+            const row = rowAt(tree.expressions, owner.position);
+            if (!produced(program, body, row, at.phase, op)) {
+                return false;
+            }
+            if (is<TypeCheck>(op) && is<TypeTest<Child>>(row.kind)) {
+                readView(body, row.kind.value.expression.position, op.view, op.place, views);
+            } else if (is<Borrow>(op) && is<Read>(row.kind)) {
+                readView(body, owner.position, op.view, op.place, views);
+            }
+        }
         if (is<Choose>(op) && is<ExpressionRef>(owner) && tests.at(owner.position) !== 0) {
             const parent = new ExpressionRef(tree.owner, tests.at(owner.position) - 1);
             if (decisions === null || !decisions.matches(parent, owner, at.phase, op.test)) {
@@ -429,10 +564,10 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
                     return false;
                 }
             } else if (is<Projection<Child>>(row.kind) && op.to.same(row.type)) {
-                if (widened.at(owner.position) !== 0) {
+                if (views.at(owner.position) !== 0) {
                     return false;
                 }
-                widened.replace(owner.position, op.from.position + 1);
+                views.replace(owner.position, op.from.position + 1);
             }
         } else if (is<Bound>(op) && is<StatementRef>(owner)) {
             const row = rowAt(tree.statements, owner.position);
@@ -466,8 +601,8 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
 export function validOccurrences(program: Program, code: Verified): boolean {
     const body: borrow<Body> = code.body;
     const tree = body.structure();
-    let widened = zeros(rowCount(tree.expressions));
-    if (!fixedOperands(program, code, widened)) {
+    let views = zeros(rowCount(tree.expressions));
+    if (!fixedOperands(program, code, views)) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(tree.statements); i += 1) {
@@ -478,7 +613,7 @@ export function validOccurrences(program: Program, code: Verified): boolean {
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const row = rowAt(tree.expressions, i);
         const type = row.type;
-        if (!program.validOrigin(row.site.origin) || !closedType(program, type)) {
+        if (!program.validOrigin(row.site.origin)) {
             return false;
         }
         const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
@@ -488,10 +623,46 @@ export function validOccurrences(program: Program, code: Verified): boolean {
             }
         } else if (is<Read>(kind)) {
             const root = kind.root;
+            if (is<BindingRef>(root)) {
+                const local = rowAt(tree.bindings, root.position);
+                const stored = body.slot(local.slot).type;
+                if (
+                    !stored.same(type) &&
+                    (views.at(i) !== stored.position + 1 || !includes(program.types, stored, type))
+                ) {
+                    return false;
+                }
+            } else if (root.position >= program.constants() || !program.constant(root).type.same(type)) {
+                return false;
+            }
+        } else if (is<Construct<Child>>(kind)) {
+            if (!body.slot(rowAt(tree.bindings, kind.receiver.position).slot).type.same(type)) {
+                return false;
+            }
+        } else if (is<Negate<Child> | Compare<Child> | ShortCircuit<Child>>(kind)) {
+            if (!program.types.kind(type).same(kindBoolean)) {
+                return false;
+            }
+        } else if (is<Interpolate<Child>>(kind)) {
+            if (!program.types.kind(type).same(kindString)) {
+                return false;
+            }
+        } else if (is<Start<Child>>(kind)) {
+            if (!program.types.kind(type).same(kindVoid)) {
+                return false;
+            }
+        } else if (is<Wait<Child, Pause>>(kind)) {
+            const task = rowAt(tree.expressions, kind.task.expression.position).type;
             if (
-                !is<BindingRef>(root) &&
-                (root.position >= program.constants() || !program.constant(root).type.same(type))
+                !closedType(program, task) ||
+                !program.types.kind(task).same(kindTask) ||
+                !program.types.argument(task, 0).same(type)
             ) {
+                return false;
+            }
+        } else if (is<Prefix<Child>>(kind)) {
+            const result = rowAt(tree.expressions, kind.result.expression.position);
+            if (!result.type.same(type) && !program.types.kind(result.type).same(kindNever)) {
                 return false;
             }
         } else if (is<FunctionValue<Child>>(kind)) {
@@ -499,6 +670,9 @@ export function validOccurrences(program: Program, code: Verified): boolean {
                 return false;
             }
         } else if (is<TypeTest<Child>>(kind)) {
+            if (!program.types.kind(type).same(kindBoolean)) {
+                return false;
+            }
             for (let j: uint32 = 0; j < rowCount(kind.types); j += 1) {
                 if (!closedType(program, rowAt(kind.types, j))) {
                     return false;
@@ -516,7 +690,7 @@ export function validOccurrences(program: Program, code: Verified): boolean {
                     return false;
                 }
             }
-        } else if (is<Projection<Child>>(kind) && !projected(program, tree, type, kind, widened.at(i))) {
+        } else if (is<Projection<Child>>(kind) && !projected(program, tree, type, kind, views.at(i))) {
             return false;
         }
     }
@@ -594,6 +768,9 @@ export function validConstant(program: Program, value: Constant, id: ConstantId)
 }
 
 export function validDeclarations(program: Program): boolean {
+    if (!program.rows.indexed()) {
+        return false;
+    }
     for (let i: uint32 = 0; i < program.constants(); i += 1) {
         const row = program.constant(new Id<ModuleConstantKey>(i));
         if (!program.validOrigin(row.origin) || row.module.position >= program.modules()) {

@@ -689,7 +689,7 @@ function nonAscii(name: string): boolean {
 
 export function unicodeModule(tree: Tree): boolean {
     for (let i: uint32 = 0; i < tree.fields.count(); i += 1) {
-        if (nonAscii(tree.fields.row(i))) {
+        if (nonAscii(tree.fields.row(i).name)) {
             return true;
         }
     }
@@ -738,8 +738,10 @@ function unicodeExports(tree: Tree, types: Tree): boolean {
 function prelude(out: mut<Writer>, tree: Tree, types: Tree): void {
     out.text("#![allow(dead_code)]");
     out.line();
-    out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
-    out.line();
+    if (tree.preserveSpelling) {
+        out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
+        out.line();
+    }
     // rustc ignores this lint on individual items. Keep authored names
     // from scripts outside the Unicode general security profile.
     if (unicodeExports(tree, types)) {

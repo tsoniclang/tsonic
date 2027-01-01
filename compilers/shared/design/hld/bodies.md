@@ -14,6 +14,22 @@ Keep the typed structure needed for execution. Discard trial rows, open requirem
 
 A verification operation has exactly one owning occurrence and phase. For example, one assignment can select an element, check the index, read the old value, evaluate the right operand, replace the old value and install the result. Other nodes may refer to the same proof. A child owns its own events. A constant may have no operation. A step needed only for verification has an owner and no native instruction. No target enumerates steps to emit a body.
 
+Each closed expression has the type its producer delivers before any conversion on the consuming
+edge. Check the operation's own result, the binding or constant being read and every installation
+on a choice at their recorded sites. Check a converted home against the delivered type. A closed
+type in range alone is insufficient. The writer does no second type inference.
+
+Keep a binding's introduction independent of its spelling. A projected write can introduce an
+unnamed operand with a declaration. Record that site just as for a named declaration. Keep a
+temporary with no introducing statement distinct. A protected statement with a finalizer owns
+a place for its pending error, separate from a handler's input. Check forward and reverse links
+against the same body, including after substitution. Read the name from the slot.
+
+An effect determines whether failure is possible. Flags have dense identities. A release obtains
+its type from its place. Each verified use belongs to one operation or cleanup action and every
+release has an owning action. Several exits can share a suffix. A unique program key has one
+row, whether read by index or by enumeration. Check these relations before publication.
+
 ## 2. Interface
 
 Use five reads. [Facts](../lld/program/targets/selection/facts.ts) closes demand, effects, loan and supplier decisions without a dependency on control. Control uses those facts to publish all reached bodies. The returned selection owns the same facts and the completed bodies. Its facts never lead a writer back to private proof rows. [Selection](../lld/program/targets/control/select.ts) lends a [selected body](../lld/program/targets/control/bodies.ts). Its three node reads borrow from it. The storage-dependent [cleanup projection](../lld/program/targets/control/cleanup.ts) owns its result and uses references from that same body. References are typed and local to that closed body and domain. Never mix activations or selections. A writer starts at the root and follows children. It cannot submit a candidate sequence for recognition.

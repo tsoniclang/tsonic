@@ -195,7 +195,7 @@ export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arro
         const leaf = is<Transfer>(form) ? form.operand : capture.source;
         const place = captured(frame, rows, leaf, origin);
         const scope = frame.scope();
-        const value = frame.builder.loan(source.type, capture.access, scope);
+        const value = frame.builder.loan(source.type, capture.access, scope, null);
         const stored = frame.builder.rows.places.at(place).type;
         if (target !== null) {
             const input = viewed(frame, arrow.arrow, place, readPassing, source.type).slot;

@@ -1,7 +1,7 @@
 import { snakeCase, pascalCase, upperSnakeCase } from "@base/text/name-style";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { numberedName } from "@base/text/digits";
-import { rustUnstable, combiningOrder, pairOffsets, pairTails } from "./identifiers.js";
+import { rustUppercase, rustUnstable, combiningOrder, pairOffsets, pairTails } from "./identifiers.js";
 import { has, numberAt, rowOf } from "@base/text/scalar-rows";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { TextIndex } from "@base/text/text-index";
@@ -25,7 +25,7 @@ export function supplierTag(id: TypeId): string {
     return concat("From", decimal(id.position));
 }
 export function arrowName(id: TypeId): string {
-    return concat("Function_", decimal(id.position));
+    return concat("Function", decimal(id.position));
 }
 export function arrowPath(id: TypeId): string {
     return concat("crate::tsonic_types::", arrowName(id));
@@ -116,6 +116,34 @@ export function publicWord(text: string): string {
         offset = end;
     }
     return result === "" || result === "_" ? "__" : result;
+}
+
+export function fieldParameter(word: string, styleNames: boolean, index: uint32): string | null {
+    if (!styleNames) {
+        return null;
+    }
+    let offset: uint32 = 0;
+    while (true) {
+        const c = scalarAt(word, offset);
+        if (c === null) {
+            return null;
+        }
+        if (c >= 128 && has(rustUppercase, c)) {
+            return concat("ts0_field", decimal(index));
+        }
+        offset += unitWidth(c);
+    }
+}
+
+export function getterName(word: string, styleNames: boolean): string {
+    const start: uint32 = startsAt(word, 0, "r#") ? 2 : 0;
+    let at = start;
+    while (styleNames && startsAt(word, at, "_")) {
+        at += 1;
+    }
+    const prefix = sliceUnits(word, start, at) ?? "";
+    const field = sliceUnits(word, at, unitLength(word)) ?? word;
+    return concat(prefix, concat("get_", field));
 }
 
 export function typeWord(source: string, styleNames: boolean): string {
@@ -286,6 +314,11 @@ export class RustNames {
         }
     }
 
+    // Reserve the next free upper camel case spelling in the same namespace as values.
+    claimType(this: mut<RustNames>, scope: string, source: string): string {
+        return this.allocate(scope, source, "", null, true);
+    }
+
     claim(this: mut<RustNames>, scope: string, source: string): string {
         return this.prefixed(scope, source, "");
     }
@@ -294,6 +327,17 @@ export class RustNames {
         return this.scoped(scope, source, stem, null);
     }
     scoped(this: mut<RustNames>, scope: string, source: string, stem: string, parent: string | null): string {
+        return this.allocate(scope, source, stem, parent, false);
+    }
+
+    private allocate(
+        this: mut<RustNames>,
+        scope: string,
+        source: string,
+        stem: string,
+        parent: string | null,
+        upper: boolean,
+    ): string {
         const word = publicWord(source);
         const prefix = concat(scope, "::");
         const index = this.reserved.lookup(concat(prefix, source));
@@ -302,7 +346,7 @@ export class RustNames {
         }
         let suffix = this.next.at(index);
         for (;;) {
-            const name = suffix === 0 ? word : numberedName(word, suffix);
+            const name = suffix === 0 ? word : upper ? concat(word, decimal(suffix)) : numberedName(word, suffix);
             const key = concat(prefix, name);
             const available = (suffix === 0 && source === word) || this.reserved.lookup(key) === null;
             suffix = suffix === 0 ? 2 : suffix + 1;

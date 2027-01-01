@@ -43,7 +43,7 @@ export function needsPin(rows: TypedRows, input: ExpressionId): boolean {
 export function hold(frame: mut<Frame>, node: NodeId, place: PlaceId): SlotId {
     const type = frame.builder.rows.places.at(place).type;
     const scope = frame.scope();
-    const slot = frame.builder.loan(type, readPassing, scope);
+    const slot = frame.builder.loan(type, readPassing, scope, null);
     frame.emit(new Origin(node, roleWritten), new Pin(slot, place), new SelectPlacePhase());
     return slot;
 }

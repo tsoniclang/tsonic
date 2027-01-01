@@ -60,9 +60,8 @@ export function proofBody(
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = new Id<Slot>(i);
         const data = rows.slots.at(slot);
-        const name = data.name;
         const place = new ScopeRef(owner, data.scope.position);
-        appendRow(locals, new Local(new BindingRef(owner, i), null, name === null ? null : name.text, place, slot));
+        appendRow(locals, new Local(new BindingRef(owner, i), null, place, slot));
     }
     let phases = createList<Phase>();
     appendRow<Phase>(phases, new Enter());
