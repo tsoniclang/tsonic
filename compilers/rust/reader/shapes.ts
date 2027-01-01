@@ -187,14 +187,15 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
             visibleParameters(j, forms.doc.inner(row), visible);
             field.text = field.name + ": " + form.text + ";";
         } else {
-            const copied = form.copy || form.conversion === "string";
+            const copied = form.copy || form.text === "string";
+            const operation = form.text === "string" ? "copy-string" : form.conversion;
             field.link.result = copied ? form.text : "borrow<" + form.text + ", this>";
             field.text = field.name + "(): " + field.link.result + ";";
             field.link.receiver = true;
             field.link.inputs.push(type);
             field.link.names.push("this");
             field.link.conversions.push("&");
-            field.link.conversions.push(copied ? "field-copy(" + form.conversion + ")" : "field-ref");
+            field.link.conversions.push(copied ? "field-copy(" + operation + ")" : "field-ref");
             field.operation(false);
             field.facts.push(new Fact("receiver", 0, "escapes", copied ? "no" : "result", ""));
         }

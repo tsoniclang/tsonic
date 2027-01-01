@@ -12,7 +12,7 @@ export class Home {
     readonly name: string;
     readonly path: string;
     primitiveAlias: string;
-    constructor(item: uint32, module: string, name: string) {
+    constructor(item: uint32, module: owned<string>, name: owned<string>) {
         design();
     }
 }

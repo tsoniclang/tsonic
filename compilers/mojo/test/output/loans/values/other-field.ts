@@ -1,4 +1,5 @@
-// A change of one field leaves a read of another field without a copy.
+// A change of one field leaves a read of another field without a copy. A change of the whole row needs one.
+// copies: 1
 class Row {
     name: string;
     count: uint32;

@@ -1,5 +1,13 @@
 /** [lld]
  * Owns: The single recursive dispatcher for selected statements.
+ * Select the initializer storage mode before evaluating the expression. Attach each statement group to the surviving output range in its block.
+ * Enter the selected decision and record the start of each outcome before emitting its block. Keep the pattern in the continuation only when the opposite arm exits.
+ * Direct returns, throws and loop exits need no source sequence wrapper to end a guard.
+ * For a nonempty step record the need for a separate body scope independently of the step label.
+ * A guard with its own arm binding cannot introduce a second binding on the path after the guard.
+ * A compound decision with bindings owns its pattern scope. Expose the bindings past an opposite terminating guard only along its continuation.
+ * Keep a simple guard decision live after a departing block that already bound a payload. Only the verified complementary edge can request the second payload.
+ * Return the whole address of an exact borrowed result. Tell both arms of a choice to keep its place before emission.
  * Excludes: Calling a verifier walker or recovering loops from instruction order.
  */
 
@@ -8,7 +16,6 @@ import { design } from "../../../design.js";
 import type {
     Sequence,
     Evaluate,
-    Declare,
     Destructure,
     PatternCheck,
     Store,
@@ -58,11 +65,6 @@ function writeEvaluate(frame: mut<Frame>, page: Source, id: StatementRef, node: 
     design();
 }
 
-/** [lld] Bind a direct-only capture record even in a producer. Coerce plain items to the declared fn pointer when stored. Bind the delivered initializer once and start the duty at complete. Preserve an uninitialized declaration as a hole. */
-function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: Declare<Use>): void {
-    design();
-}
-
 /** [lld] Evaluate the subject once and take the indicated fields in order. Preserve selectors, rest, holes, acquisition events and completion. Fixed arrays use a suffix pattern and transfer the suffix into a Vec. */
 function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, node: Destructure<Use>): void {
     design();
@@ -94,7 +96,7 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     design();
 }
 
-/** [lld] Bind the subject once with its chosen storage. Match text on as_str(). Use one match arm for each supplied constant run if all qualify. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
+/** [lld] Bind the subject once with its chosen storage. Match the full slice of a text subject, whether the subject is an owner or a reference. Use one match arm for each supplied constant run if all qualify. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
 function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -124,7 +126,7 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
     design();
 }
 
-/** [lld] Move the original Failure through the indicated scopes and handler, preserving its site and claim. */
+/** [lld] Move the original Failure through the indicated scopes and handler, preserving any native origin and its claim. */
 function writeThrowValue(frame: mut<Frame>, page: Source, id: StatementRef, node: ThrowValue<Use>): void {
     design();
 }

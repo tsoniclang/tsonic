@@ -1,10 +1,15 @@
 /** [lld]
  * Owns: Native phases of a loop or traversal, including the close edge.
+ * A producer cursor that wraps a held initializer in Some must keep the original declaration and its references.
+ * Get the primary word of each synthetic role from shared.
+ * A borrowed union item binds the iterator or cursor reference directly for a whole binding.
+ * Only a view binding needs a separate handoff. Both forms suppress an element copy.
  * Excludes: Testing whether loop code mutates an input or recovering an induction variable.
  */
 
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
+import type { Block } from "../../tree/block.js";
 import type { Binding } from "../../tree/binding.js";
 import type { Traversal as NativeLoop } from "../../tree/statement.js";
 import type { Source } from "../frame/source.js";
@@ -14,6 +19,11 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 
 import type { Loop, Traversal } from "@core/bodies/statements";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
+
+/** [lld] Keep the body boundary before the step if a local could require an end or distinct backing there. */
+export function scopeBeforeStep(frame: Frame, page: Source, body: Block): boolean {
+    design();
+}
 
 /** [lld] Pass only the current loop, its source and its optional producer cursor to the next request. */
 export class TraversalInput implements ImplicitlyCopyable {
@@ -25,8 +35,17 @@ export class TraversalInput implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Use the shared traversal slot for the optional continuation when its adjacent plain save is consumed here. This keeps its shared name, identity and close path. For separate or guarded storage keep a fresh continuation and redirect the old place. Collection traversal has a separate iterator construction after the request edges are settled. */
+export function producerCursor(
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): Id<Binding> | null {
+    design();
+}
+
 /** [lld] Borrow a concrete synchronous iterator mutably for each request. Keep a delegate across offers. Use the consuming successor only at an erased boundary. Preserve close on exhaustion, consumer exit and failed conversion, including a replacing failure. */
-/** [lld] Request once per round. Use the prepared iterator or selected ordinary cursor call and honor any pending delivery. */
+/** [lld] Request once per round. Use the prepared iterator or selected ordinary cursor call and honor any pending delivery. Only the changing array or list form needs an index home. Strip a temporary immediate address of a simple variable before native indexing. */
 export function request(
     frame: mut<Frame>,
     page: Source,

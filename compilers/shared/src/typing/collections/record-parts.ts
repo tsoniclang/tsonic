@@ -28,7 +28,7 @@ export class GivenField implements ImplicitlyCopyable {
     readonly name: string | null;
     readonly type: TypeId;
 
-    constructor(name: string | null, type: TypeId) {
+    constructor(name: owned<string | null>, type: TypeId) {
         this.name = name;
         this.type = type;
     }

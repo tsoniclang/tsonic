@@ -19,7 +19,13 @@ export class Package {
     // Collection registers this package’s profile at its first module.
     profileOpened: boolean;
 
-    constructor(instance: string, folder: string, installed: boolean, library: boolean, settings: owned<Settings>) {
+    constructor(
+        instance: owned<string>,
+        folder: owned<string>,
+        installed: boolean,
+        library: boolean,
+        settings: owned<Settings>,
+    ) {
         this.instance = instance;
         this.folder = folder;
         this.installed = installed;
@@ -46,7 +52,7 @@ export class Stand {
     readonly module: string;
     readonly target: string;
 
-    constructor(module: string, target: string) {
+    constructor(module: owned<string>, target: owned<string>) {
         this.module = module;
         this.target = target;
     }
@@ -78,7 +84,7 @@ export class Located {
     readonly own: boolean;
     readonly form: string | null;
 
-    constructor(path: string, own: boolean, form: string | null) {
+    constructor(path: owned<string>, own: boolean, form: owned<string | null>) {
         this.path = path;
         this.own = own;
         this.form = form;

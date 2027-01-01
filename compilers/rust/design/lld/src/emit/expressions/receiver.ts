@@ -1,6 +1,12 @@
+import type { Block } from "../../tree/block.js";
 /** [lld]
+ * If direct construction does not apply, combine a provisional field or receiver declaration with its first unconditional installation in the same block. Preserve the statement order and keep conditional slots separate.
  * Declare separate fields provisionally. Installation and observation determine which need space.
  * Owns: The receiver of a constructor whose fields arrive one by one.
+ * Allocate constructor parts with the same original field types that the struct definition uses.
+ * Match each first installation to its declared slot. Consume exactly one adjacent unannotated temporary when it has one reader. Preserve the installation sequence in the returned aggregate.
+ * Retain the marker when transferring construction fields.
+ * At a temporary constructor slot substitute only parameters in this routine’s scope. A closed implementation uses its concrete fields.
  * Excludes: The installation of one value into a field.
  */
 
@@ -10,7 +16,7 @@ import type { mut } from "@platform/core";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-/** [lld] Assemble the selected receiver only after all installs have succeeded. Pass each logical field through the physical initializer selected by the packed layout. */
+/** [lld] Assemble the selected receiver only after all installs have succeeded. Pass each logical field through the physical initializer selected by the packed layout. For a phantom marker, keep the binding type arguments even when the installs become one literal. */
 export function completeReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): ExpressionId {
     design();
 }
@@ -28,5 +34,10 @@ export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: b
 
 /** [lld] Reserve the constructor receiver's selected native field homes before the first assignment. Outcomes.completesReceiver selects the assembly point. */
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
+    design();
+}
+
+/** [lld] A straight sequence of first installations returned at completion is a literal in installation order. Keep all steps for intermediate observations, failure, other work or source notes. */
+export function constructorBlock(frame: mut<Frame>, page: Source, receiver: BindingRef, block: Block): Block {
     design();
 }

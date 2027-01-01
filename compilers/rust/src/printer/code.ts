@@ -1,3 +1,5 @@
+import { pathArguments } from "./types.js";
+import { conditional, logical, optionalPredicate, mapped } from "./condition.js";
 import {
     Absurd,
     Chosen,
@@ -44,6 +46,7 @@ import {
     PendingPart,
     Receiver,
     Remap,
+    UnionView,
     RuntimeOperation,
     TailValue,
     Template,
@@ -73,12 +76,12 @@ import { acknowledgedCall, iteratorEnd, iteratorStart, iteratorStep, nativeError
 import type { Id } from "@base/identity/id";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
+import { absentSubject, ArmPrinter, assembledPart, groupElements, groupedElement, presentSlot } from "./access.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, globalName, pattern, payloadVariant, routinePath } from "./names.js";
+import { binding, globalName, payloadVariant, routinePath } from "./names.js";
 import { byteStep, character, textValue, template } from "./words.js";
-import { numberText } from "./numbers.js";
+import { numberText, inferredInteger } from "./numbers.js";
 import type { Writer } from "./writer.js";
 import { rustTightest } from "../tree/operator.js";
 
@@ -87,6 +90,13 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressionAt(id);
+    if (is<Matches | Negated>(row)) {
+        const subject = absentSubject(tree, is<Negated>(row) ? tree.expressionAt(row.value) : row);
+        if (subject !== null) {
+            postfix(out, tree, subject);
+            return out.text(is<Negated>(row) ? ".is_some()" : ".is_none()");
+        }
+    }
     if (is<Chosen>(row)) {
         return out.text("value");
     }
@@ -105,18 +115,13 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         return;
     }
     if (is<TailValue>(row)) {
-        out.text("{ ");
-        const blocks = out.blocks;
-        blocks.sequence(out, tree, row.before);
-        printExpression(out, tree, row.value, propagate);
-        out.text(" }");
-        return;
+        return tail(out, tree, row, propagate);
     }
     if (is<Fallible>(row)) {
         return fallible(out, tree, row);
     }
     if (is<IfValue>(row)) {
-        return ifValue(out, tree, row, propagate);
+        return conditional(out, tree, row, propagate, printExpression);
     }
     if (is<Instruction>(row)) {
         return new MachinePrinter(expression).instruction(out, tree, row, propagate);
@@ -158,8 +163,8 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
         functionValue(out, tree, row, null);
     } else if (is<Indirect>(row)) {
         indirect(out, tree, row, propagate);
-    } else if (is<Remap>(row)) {
-        remap(out, tree, row);
+    } else if (is<Remap | UnionView>(row)) {
+        mapped(out, tree, row, printExpression, postfix);
     } else if (is<Extract>(row) || is<Matches>(row)) {
         new ArmPrinter(expression).selection(out, tree, id, row);
     } else if (is<Optional | Payload>(row)) {
@@ -185,14 +190,17 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
     } else if (is<Variable>(row)) {
         variable(out, tree, row);
     } else if (is<Cloned>(row)) {
+        if (row.method !== "") {
+            postfix(out, tree, row.value);
+            return out.text(concat(".", concat(row.method, "()")));
+        }
         out.path("core::clone::Clone::clone");
         out.text("(&");
         expression(out, tree, row.value);
         out.text(")");
     } else if (is<Negated>(row)) {
-        out.text("!(");
-        expression(out, tree, row.value);
-        out.text(")");
+        out.text("!");
+        operand(out, tree, row.value, rustTightest);
     } else if (is<Binary>(row)) {
         binary(out, tree, row);
     } else {
@@ -231,41 +239,6 @@ function absurd(out: mut<Writer>, tree: Tree, row: Absurd): void {
         out.line();
         out.text("}");
     }
-}
-
-// A call through a chosen function stands on every arm. Its result keeps the failure on every arm or on none.
-function ifValue(out: mut<Writer>, tree: Tree, row: IfValue, propagate: boolean): void {
-    const yes = row.yes;
-    if (yes === null) {
-        out.text("match ");
-        expression(out, tree, row.test);
-        out.text(row.keepOption ? " { value @ Some(_) => " : " { Some(value) => ");
-        const present = row.present;
-        if (present !== null) {
-            out.text("{ ");
-            const blocks = out.blocks;
-            blocks.sequence(out, tree, present);
-        }
-        const applied = row.applied;
-        if (applied === null) {
-            out.text("value");
-        } else {
-            printExpression(out, tree, applied, propagate);
-        }
-        if (present !== null) {
-            out.text(" }");
-        }
-        out.text(", None => ");
-    } else {
-        out.text("if ");
-        expression(out, tree, row.test);
-        out.text(" { ");
-        printExpression(out, tree, yes, propagate);
-        out.text(" } else { ");
-    }
-    printExpression(out, tree, row.no, propagate);
-    out.text(" }");
-    return;
 }
 
 function pendingPart(out: mut<Writer>, tree: Tree, row: PendingPart): void {
@@ -330,8 +303,10 @@ function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>, level: uint32
         return out.text(numberText(row, row.type.name !== "f64" && row.type.name !== "f32"));
     }
     const grouped =
+        (is<Matches>(row) && is<boolean>(row.tags)) ||
         (is<Instruction>(row) && instructionCast(row)) ||
-        is<Cast | Minus | Remap | IfValue | Fallible | TailValue>(row) ||
+        is<Cast | Minus | Remap | Fallible | TailValue>(row) ||
+        (is<IfValue>(row) && optionalPredicate(tree, row) === null) ||
         (is<Extract>(row) && row.consume) ||
         (is<Binary>(row) && !row.operator.method && row.operator.level() < level);
     if (grouped) {
@@ -352,12 +327,33 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
         out.text(")");
         return;
     }
+    const operator = row.operator.text;
+    if (operator === "||" || operator === "&&") {
+        return logical(out, tree, row, operand);
+    }
     const level = row.operator.level();
-    operand(out, tree, row.left, row.operator.compares() ? level + 1 : level);
+    const comparison = row.operator.compares();
+    const bitwise = operator === "&" || operator === "|" || operator === "^";
+    const left = tree.expressionAt(row.left);
+    const right = tree.expressionAt(row.right);
+    const leftLevel: uint32 = comparison ? level + 1 : level;
+    const rightLevel: uint32 = level + 1;
+    const first = comparison && is<Literal>(left) && !is<Literal>(right) ? inferredInteger(left) : null;
+    if (first === null) {
+        operand(out, tree, row.left, leftLevel);
+    } else {
+        out.text(first);
+    }
     out.text(" ");
-    out.text(row.operator.text);
+    out.text(operator);
     out.text(" ");
-    operand(out, tree, row.right, level + 1);
+    const typed = (comparison && !is<Literal>(left)) || (bitwise && is<Variable>(left));
+    const last = typed && is<Literal>(right) ? inferredInteger(right) : null;
+    if (last === null) {
+        operand(out, tree, row.right, rightLevel);
+    } else {
+        out.text(last);
+    }
 }
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressionAt(id);
@@ -365,7 +361,8 @@ function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
         return out.text(numberText(row, true));
     }
     const grouped =
-        is<Payload | Extract | Common | Address | Load | IfValue | Cast | Minus | Remap>(row) ||
+        is<Payload | Extract | Common | Address | Load | Cast | Minus | Remap>(row) ||
+        (is<IfValue>(row) && optionalPredicate(tree, row) === null) ||
         (is<Field>(row) && row.structure !== null && new ArmPrinter(expression).reaches(tree, id)) ||
         (is<Binary>(row) && !row.operator.method);
     if (grouped) {
@@ -401,11 +398,15 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
             return out.text("()");
         }
         out.text(row.fixed ? "[" : "vec![");
+        const group = row.elements.count === 0 ? null : out.parts.begin(out.depth, "");
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
             if (i !== 0) {
-                out.text(", ");
+                out.parts.separator();
             }
             expression(out, tree, tree.expressions.item(row.elements, i));
+        }
+        if (group !== null) {
+            out.parts.end(group, "", ",");
         }
         out.text("]");
     }
@@ -438,18 +439,20 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         return;
     }
     out.path(row.name);
-    if (row.fields.count === 0) {
-        return out.text(row.identity ? " { empty: 0 }" : "");
+    pathArguments(out, tree, row.actuals);
+    if (row.fields.count === 0 && row.marker === null) {
+        return out.text(row.identity ? " { _identity: 0 }" : "");
     }
-    out.text(" { ");
+    out.text(" {");
+    const group = out.parts.begin(out.depth, " ");
     if (row.identity) {
-        out.text("ts0_stride: [");
+        out.text("_ts0_stride: [");
         out.path("core::mem::MaybeUninit::uninit");
-        out.text("(); _], ");
+        out.text("(); _]");
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        if (i !== 0) {
-            out.text(", ");
+        if (i !== 0 || row.identity) {
+            out.parts.separator();
         }
         const field = tree.initializers.at(tree.initializers.item(row.fields, i));
         out.text(field.name);
@@ -460,7 +463,17 @@ function object(out: mut<Writer>, tree: Tree, id: Id<Expression>, row: Field | O
         out.text(": ");
         expression(out, tree, field.value);
     }
-    out.text(" }");
+    const marker = row.marker;
+    if (marker !== null) {
+        if (row.fields.count !== 0) {
+            out.parts.separator();
+        }
+        out.text(marker);
+        out.text(": ");
+        out.path("core::marker::PhantomData");
+    }
+    out.parts.end(group, " ", ",");
+    out.text("}");
 }
 function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     if (row.changes.count !== 0) {
@@ -481,7 +494,7 @@ function filled(out: mut<Writer>, tree: Tree, row: Filled): void {
     for (let i: uint32 = 0; i < row.changes.count; i += 1) {
         const change = tree.initializers.at(tree.initializers.item(row.changes, i));
         // Each change displaces a zero exactly once. Rust cannot
-        // evaluate even the drop of None::<Text> in a static.
+        // evaluate even the drop of None::<String> in a static.
         out.text("; let _ = ");
         out.path("core::mem::ManuallyDrop::new");
         out.text("(");
@@ -564,9 +577,9 @@ function handoff(out: mut<Writer>, tree: Tree, row: Foreign, form: ArrowForm): v
     }
     out.text(" Err(error) } } }");
 }
-
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
     const groups = is<Invoke>(row) ? groupElements(out, tree, row.inputs) : null;
+    let first: uint32 = 0;
     if (is<Foreign>(row)) {
         const worker = row.worker;
         if (worker !== null) {
@@ -588,23 +601,52 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     } else if (is<Builtin>(row)) {
         out.path(row.path);
     } else {
-        routinePath(out, row.item);
+        if (row.item.method && (groups === null || groups.at(0) === 0)) {
+            const id = tree.expressions.item(row.inputs, 0);
+            const receiver = tree.expressionAt(id);
+            if (row.item.directMethod(is<Address>(receiver) || tree.isReference(id))) {
+                methodReceiver(out, tree, id);
+                out.text(concat(".", row.item.name));
+                first = 1;
+            }
+        }
+        if (first === 0) {
+            const argumentsToOwner = row.ownerActuals;
+            if (argumentsToOwner === null) {
+                routinePath(out, row.item);
+            } else {
+                out.path(concat("crate::", row.item.scope()));
+                pathArguments(out, tree, argumentsToOwner);
+                out.text(concat("::", row.item.name));
+            }
+        }
+        pathArguments(out, tree, row.actuals);
     }
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;
-    for (let i: uint32 = 0; i < inputs.count; i += 1) {
-        if (i !== 0) {
-            out.text(", ");
+    const group = first === inputs.count ? null : out.parts.call(out.depth);
+    for (let i: uint32 = first; i < inputs.count; i += 1) {
+        if (i !== first) {
+            out.parts.separator();
         }
         if (groups !== null && groups.at(i) !== 0) {
             groupedElement(out, tree, inputs, groups, i);
         } else {
             const id = tree.expressions.item(inputs, i);
-            expression(out, tree, id);
+            const input = tree.expressionAt(id);
+            const number = is<Builtin>(row) && row.typedIntegers && is<Literal>(input) ? inferredInteger(input) : null;
+            if (number === null) {
+                expression(out, tree, id);
+            } else {
+                out.text(number);
+            }
         }
     }
     const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;
-    out.text(tuple ? ",)" : ")");
+    if (group !== null) {
+        out.parts.end(group, tuple ? "," : "", ",");
+    }
+    out.text(")");
     if (groups !== null) {
         out.text(" }");
     }
@@ -613,57 +655,11 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.text(")");
     } else if (propagate && (is<Builtin>(row) ? row.propagate : row.fails)) {
         out.text("?");
+    } else if (is<Builtin>(row) && row.convertFailure) {
+        out.text(".map_err(");
+        out.path("tsonic_runtime::Failure");
+        out.text("::from)");
     }
-}
-function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
-    const input = tree.expressionAt(row.value);
-    if (row.reference && is<Load>(input) && input.safe) {
-        out.text("match ");
-        expression(out, tree, input.pointer);
-    } else {
-        out.text(row.reference ? "match &" : "match ");
-        expression(out, tree, row.value);
-    }
-    out.text(" { ");
-    for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
-        const mapping = tree.mappings.at(tree.mappings.item(row.mappings, i));
-        pattern(out, mapping.source, true);
-        out.text(" => ");
-        const convert = mapping.action !== "same" && mapping.target.path !== "";
-        if (convert) {
-            out.text("{ let payload = ");
-            const action = mapping.action;
-            if (action === "clone" || action === "read") {
-                out.text("(*payload).clone()");
-            } else if (action === "rebox") {
-                out.path("tsonic_runtime::Block::new");
-                out.text("((*payload).clone())");
-            } else if (action === "object" || action === "block") {
-                out.text("&**payload");
-            } else if (action === "address") {
-                out.text("payload");
-            } else if (action === "scalar") {
-                out.text("*payload");
-            } else {
-                out.path(action);
-                out.text("::Object(&**payload)");
-            }
-            out.text("; ");
-        }
-        if (mapping.source.path === "" && mapping.target.path !== "") {
-            out.path(mapping.target.path);
-        } else {
-            pattern(out, mapping.target, true);
-        }
-        if (convert) {
-            out.text(" }");
-        }
-        out.text(", ");
-    }
-    if (row.partial) {
-        out.text('_ => unreachable!("excluded union arm"), ');
-    }
-    out.text("}");
 }
 // The environment moves exactly once, into the invocation or into its checked end.
 function independent(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
@@ -754,11 +750,19 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     out.text(")");
     callResult(out, row.fails, propagate);
 }
+function methodReceiver(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
+    const receiver = tree.expressionAt(id);
+    const place = is<Address>(receiver) ? receiver.place : id;
+    const base = tree.expressionAt(place);
+    const pointer = is<Load>(base) ? tree.expressionAt(base.pointer) : null;
+    const direct = is<Field>(pointer) && pointer.storage === "direct";
+    postfix(out, tree, is<Load>(base) && (base.safe || direct) ? base.pointer : place);
+}
+
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
     const first: uint32 = 1;
-    out.text("(");
-    expression(out, tree, tree.expressions.item(row.inputs, 0));
-    out.text(").");
+    methodReceiver(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text(".");
     out.text(row.method);
     out.text("(");
     for (let i: uint32 = first; i < row.inputs.count; i += 1) {
@@ -805,31 +809,28 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.executorName();
         return out.text(".clone()");
     }
+    if (name === "text-slice") {
+        out.text("&(");
+        expression(out, tree, row.value);
+        return out.text(")[..]");
+    }
     addressStart(out, name);
     if (name === "empty-array") {
         out.path("tsonic_runtime::Empty::from");
     }
-    if (name === "ref-string") {
-        out.text("&");
-    }
-    const copy = name === "copy-str" || name === "copy-string" || name === "from-string" || name === "cow-str";
-    if (copy) {
-        out.path("tsonic_runtime::Text::from");
-        out.text("(");
-    }
     if (name === "copy") {
         out.text("*");
     }
-    if (name !== "copy-str") {
-        out.text("(");
-    }
+    out.text("(");
     expression(out, tree, row.value);
-    if (name !== "copy-str") {
-        out.text(")");
-    }
+    out.text(")");
     addressEnd(out, name);
     if (name === "optional-copy") {
         out.text(".cloned()");
+    } else if (name === "option-string-read") {
+        out.text(".as_deref()");
+    } else if (name === "option-string-owner") {
+        out.text(".map(str::to_owned)");
     } else if (name === "option-read") {
         out.text(".as_ref()");
     } else if (name === "option-block") {
@@ -838,17 +839,10 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
         out.text(")");
     } else if (name === "option(copy)") {
         out.text(".copied()");
-    } else if (name === "str") {
-        out.text(".as_str()");
-    } else if (name === "string" || name === "ref-string") {
-        out.text(".as_str().to_owned()");
-    } else if (copy) {
-        if (name === "cow-str") {
-            out.text(".as_ref()");
-        } else if (name !== "copy-str") {
-            out.text(".as_str()");
-        }
-        out.text(")");
+    } else if (name === "copy-str" || name === "copy-string") {
+        out.text(".to_owned()");
+    } else if (name === "cow-str") {
+        out.text(".into_owned()");
     }
 }
 function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): void {
@@ -1025,4 +1019,16 @@ function construction(out: mut<Writer>, tree: Tree, row: Part): void {
     out.text("(");
     assembledPart(out, tree, row);
     out.text(")");
+}
+
+function tail(out: mut<Writer>, tree: Tree, row: TailValue, propagate: boolean): void {
+    out.text("{");
+    out.depth += 1;
+    out.line();
+    const blocks = out.blocks;
+    blocks.sequence(out, tree, row.before);
+    printExpression(out, tree, row.value, propagate);
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }

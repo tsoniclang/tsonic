@@ -1,5 +1,18 @@
 /** [lld]
+ * Transfer the last generated assignment in a choice together with its matching last ordinary reservation, only to the unique adjacent consumer in this block.
+ * A selected scalar bound by reference to a type parameter has a reference in the signature and supplies the underlying place to the ordinary use rules.
+ * Use the formal layout for the held mode and the type of a read passed by value.
  * Owns: The native routine, current block and named joins under construction.
+ * Use positions in the pending output block to identify a surviving statement range.
+ * Use each binding’s open type origin inside a shared body.
+ * Associate each live selected decision with its native test. Close pattern scope at a normal join.
+ * Inspect the last synthetic hold in this block before claiming it for its immediate consumer. Substitute only an inlined declaration. A rewritten initializer still needs its binding name.
+ * Hand the assembled statement to the tree by ownership once any native jump rewrite is complete.
+ * Use fieldNames for the individual fields of the receiver, in the same scope as other locals.
+ * Combine adjacent error construction and a direct error return in the current block. Preserve the binding across all intervening work and other transfers.
+ * Use a shared reference to the stored enum for a formal supplied as a whole union.
+ * Share the whole loan type with borrowing results.
+ * When the selected initializer may lend a whole enum, its recorded Rust reference distinguishes it from a view local.
  * Excludes: Shared semantics, matching proof steps or carrying a second executable representation.
  */
 
@@ -54,6 +67,14 @@ export class Growing implements ImplicitlyCopyable {
 
 /** [lld] Writer state for one Rust routine, independent of the runtime frame choice. */
 export class Frame {
+    decisions: PairIndex;
+    closedPatterns: PairIndex;
+    /** [lld] Selected expression positions whose read must retain the complete union for a direct call. */
+    wholeInputs: PairIndex;
+    requirements: PairIndex;
+    /** [lld] Exact field base that continues a read. Other children cannot inherit it. */
+    readBase: ExpressionRef | null;
+    initialRead: ExpressionRef | null;
     // Restore the enclosing suggestion after each nested expression.
     suggestion: ExpressionRef | null;
     origins: Origins;
@@ -85,6 +106,8 @@ export class Frame {
     prefixExits: boolean;
     /** [lld] The current native path has assembled the selected constructor receiver. */
     assembled: boolean;
+    /** [lld] A separate field was observed before the selected completion. */
+    observedPart: boolean;
     /** [lld] Every way through this body passes a call of the body itself. Set by recurse, read by emit/body for the attribute of the function. */
     callsSelf: boolean;
     /** [lld] Stack of guard snapshots by entry and native binding. */
@@ -133,8 +156,8 @@ export class Frame {
     recurse(this: mut<Frame>): void {
         design();
     }
-    /** [lld] Append a typed Rust expression. */
-    expression(this: mut<Frame>, value: Expression): ExpressionId {
+    /** [lld] Transfer the typed Rust expression directly to its row store. */
+    expression(this: mut<Frame>, value: owned<Expression>): ExpressionId {
         design();
     }
     /** [lld] One boolean home per projected guard. */
@@ -145,7 +168,12 @@ export class Frame {
     mark(this: mut<Frame>, name: Id<Binding>, value: boolean): void {
         design();
     }
-    /** [lld] Request the selected type only for a printed declaration, parameter or field. Inferred locals do not name a type. */
+    /** [lld] Read the representation of a declared loan or a selected implicit loan recorded on its Rust home. */
+    wholeBinding(page: Source, id: BindingRef): boolean {
+        design();
+    }
+
+    /** [lld] Request the selected type for printed declarations, parameters and fields, including whole-enum loans. Inferred locals do not name a type. */
     type(this: mut<Frame>, page: Source, id: BindingRef): Type {
         design();
     }
@@ -161,12 +189,26 @@ export class Frame {
     closeLabel(this: mut<Frame>): void {
         design();
     }
-    /** [lld] Enter one loop in this routine. Its direct form accepts an unlabelled continue. */
-    openLoop(this: mut<Frame>, label: uint32, direct: boolean): void {
+    /** [lld] Return the initializer of the last unannotated synthetic hold in this block when it binds this name. Leave the hold pending. */
+    held(name: Id<Binding>): ExpressionId | null {
         design();
     }
-    /** [lld] Finish one loop with the labels referenced while constructing its body. */
-    closeLoop(this: mut<Frame>, label: uint32, prepare: Block, test: ExpressionId | null): LoopHead {
+    /** [lld] Take the last plain generated hold for this exact home within the current block. Only the immediate single consumer may request it. No effect, annotation, variant, or user declaration can be crossed. */
+    unhold(this: mut<Frame>, name: Id<Binding>, inline: boolean): ExpressionId | null {
+        design();
+    }
+    /** [lld] Keep the loop label across a pending step block, including for a break. Select a Rust label for the active loop identity. The current stack keeps the spelling until every nested body and exit has been emitted. */
+    openLoop(this: mut<Frame>, label: uint32, direct: boolean, source: string | null): void {
+        design();
+    }
+    /** [lld] Retain a counted range through local step jumps. A transfer across another loop or a labelled block still needs the exact step destination. */
+    closeLoop(
+        this: mut<Frame>,
+        label: uint32,
+        prepare: Block,
+        test: ExpressionId | null,
+        counter: Id<Binding> | null,
+    ): LoopHead {
         design();
     }
     /** [lld] At a matching boundary hand the preceding statements to the caller. Start the future with the
@@ -193,7 +235,24 @@ export class Frame {
         design();
     }
 
+    /** [lld] Before a statement arm, remember which test and outcome would consume its first expression. The first statement or a deeper block forecloses a direct move. */
+    openArm(this: mut<Frame>, test: ExpressionId, taken: boolean): void {
+        design();
+    }
+
+    /** [lld] The only pending expression must begin this outcome, or immediately follow the last guard on its empty continuation. */
+    immediateArm(test: ExpressionId, taken: boolean, subject: ExpressionId): boolean {
+        design();
+    }
+
     /** [lld] Append to the current native block without moving child effects to the parent. */
+    pendingCount(): uint32 {
+        design();
+    }
+    pendingId(position: uint32): uint32 {
+        design();
+    }
+
     statement(this: mut<Frame>, value: owned<Statement>): void {
         design();
     }
@@ -279,7 +338,7 @@ export class Frame {
         design();
     }
     /** [lld] Name a separately initialized receiver member. */
-    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+    part(this: mut<Frame>, page: Source, id: BindingRef, index: uint32): Id<Binding> {
         design();
     }
     /** [lld] Reserve a native temporary. */

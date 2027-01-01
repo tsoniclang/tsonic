@@ -29,7 +29,7 @@ import { Type } from "../tree/type.js";
 
 export function scalarType(kind: Kind): Type | null {
     if (kind.same(kindString)) {
-        return new Type("tsonic_runtime::Text", null, null, null);
+        return new Type("String", null, null, null);
     }
     if (kind.same(kindError)) {
         return new Type("tsonic_runtime::Failure", null, null, null);

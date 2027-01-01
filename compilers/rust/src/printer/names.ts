@@ -1,7 +1,8 @@
-import { appendRow } from "@platform/list";
+import type { Run } from "../tree/run.js";
+import { sliceUnits } from "@platform/strings";
+import type { CheckedPayload } from "../tree/statement.js";
 import { Authored } from "./files.js";
-import { findUnits, scalarAt, unitLength } from "@platform/strings";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
 import { Literal } from "../tree/literal.js";
@@ -22,32 +23,28 @@ export function lifetimeName(number: uint32): string {
     if (number === 0) {
         return "'_";
     }
-    if (number === 1) {
-        return "'a";
+    // A second pass through the alphabet adds a numeric suffix. It
+    // cannot produce a Rust keyword or collide with a single letter.
+    const offset: uint32 = (number - 1) % 26;
+    const letter = sliceUnits("abcdefghijklmnopqrstuvwxyz", offset, offset + 1) ?? "a";
+    const name = concat("'", letter);
+    return number <= 26 ? name : concat(name, decimal((number - 1) / 26 + 1));
+}
+
+export function lifetimePrefix(count: uint32, spelling: string | null): string {
+    let result = "";
+    for (let i: uint32 = 1; i <= count; i += 1) {
+        result = concat(result, concat(i === 1 ? "<" : ", ", spelling ?? lifetimeName(i)));
     }
-    if (number === 2) {
-        return "'b";
-    }
-    if (number === 3) {
-        return "'c";
-    }
-    return number === 4 ? "'d" : concat("'l", decimal(number));
+    return result;
 }
 
 export function declaredLifetimes(count: uint32): string {
-    let result = "";
-    for (let i: uint32 = 1; i <= count; i += 1) {
-        result = concat(result, concat(i === 1 ? "<" : ", ", lifetimeName(i)));
-    }
-    return count === 0 ? "" : concat(result, ">");
+    return count === 0 ? "" : concat(lifetimePrefix(count, null), ">");
 }
 
 export function lifetimeArguments(count: uint32, spelling: string): string {
-    let result = "";
-    for (let i: uint32 = 0; i < count; i += 1) {
-        result = concat(result, concat(i === 0 ? "<" : ", ", spelling));
-    }
-    return count === 0 ? "" : concat(result, ">");
+    return count === 0 ? "" : concat(lifetimePrefix(count, spelling), ">");
 }
 
 export function binding(tree: Tree, id: Id<Binding>): string {
@@ -66,14 +63,25 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     if (tree.liveFlag(id) && !tree.observedName(id)) {
         return concat("_", tree.bindings.at(id).spelling);
     }
-    const wanted = tree.bindings.at(id).wanted;
-    if (wanted !== null && wanted === "environment" && !tree.observedName(id)) {
+    const role = tree.bindings.at(id).role;
+    if (role !== null && role === "environment" && !tree.observedName(id)) {
         return "_";
     }
     return tree.bindings.at(id).spelling;
 }
 
-export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
+export function keyPatterns(out: mut<Writer>, tree: Tree, keys: Run<Expression>): void {
+    const group = out.parts.begin(out.depth, null);
+    for (let i: uint32 = 0; i < keys.count; i += 1) {
+        if (i !== 0) {
+            out.parts.infix("|");
+        }
+        keyPattern(out, tree, tree.expressions.item(keys, i));
+    }
+    out.parts.end(group, "", null);
+}
+
+function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | VariantPath): void {
     if (is<VariantPath>(key)) {
         return pattern(out, key, false);
     }
@@ -90,19 +98,45 @@ export function keyPattern(out: mut<Writer>, tree: Tree, key: Id<Expression> | V
     throw new Error("Expected a literal pattern");
 }
 
+export function payloadBinding(out: mut<Writer>, tree: Tree, row: CheckedPayload): void {
+    const tag = row.tag;
+    if (tag === null) {
+        out.text("Some(");
+    } else {
+        openVariant(out, tag);
+    }
+    out.text(binding(tree, row.name));
+    if (tag === null) {
+        out.text(")");
+    } else {
+        closeVariant(out, tag);
+    }
+}
+
 export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
     if (tag.path === "") {
         out.text("None");
         return;
     }
+    openVariant(out, tag);
+    out.text(bind ? tag.word : "_");
+    closeVariant(out, tag);
+}
+
+export function openVariant(out: mut<Writer>, tag: VariantPath): void {
     if (tag.optional) {
         out.text("Some(");
     }
     out.path(tag.path);
-    out.text(bind ? "(payload)" : "(_)");
-    if (tag.optional) {
-        out.text(")");
-    }
+    out.text("(");
+}
+
+export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
+    out.text(tag.optional ? "))" : ")");
+}
+
+export function declarationSite(out: mut<Writer>, word: string): void {
+    out.parts.mark(new Authored(out.lineNumber, word, true, false, true));
 }
 
 export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaration: boolean, write: boolean): void {
@@ -110,8 +144,7 @@ export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaratio
     if (local === null || !local.authored || tree.receiver(id) || tree.bindings.at(id).capture !== null) {
         return;
     }
-    let site = new Authored(out.lineNumber, local.word, declaration, write);
-    appendRow(out.authored, move(site));
+    out.parts.mark(new Authored(out.lineNumber, local.word, declaration, write, false));
 }
 
 // The author keeps a name that nothing reads, such as the owner of a value that only has to end.
@@ -123,7 +156,6 @@ export function unreadName(tree: Tree, id: Id<Binding>): boolean {
 export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>): void {
     const source = tree.localName(id);
     if (source === null) {
-        functionSpelling(out, binding(tree, id));
         return;
     }
     if (tree.receiver(id)) {
@@ -138,55 +170,16 @@ export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>)
         out.text("#[allow(unused_assignments)]");
         out.line();
     }
-    functionSpelling(out, source.word);
 }
 
 export function globalName(out: mut<Writer>, row: Global): void {
     if (row.lazy) {
         out.text("(*");
     }
-    const name = concat("VALUE_", decimal(row.index));
-    out.path(row.local ? name : concat("crate::tsonic_types::", name));
+    out.path(row.path);
     if (row.lazy) {
         out.text(")");
     }
-}
-
-export function typeSpelling(out: mut<Writer>, name: string): void {
-    const first = scalarAt(name, 0);
-    if (findUnits(name, "_", 0) === null && (first === null || first < 97 || first > 122)) {
-        return;
-    }
-    out.text("#[allow(non_camel_case_types)]");
-    out.line();
-}
-
-// Rust's own lint names a word that is not in snake case: a capital letter, or two underscores between other characters.
-export function mixedCase(name: string): boolean {
-    const length = unitLength(name);
-    let underscores: uint32 = 0;
-    let started = false;
-    for (let i: uint32 = 0; i < length; i += 1) {
-        const ch = scalarAt(name, i);
-        if (ch !== null && ch === 95) {
-            underscores += 1;
-            continue;
-        }
-        if ((started && underscores > 1) || (ch !== null && (ch >= 128 || (ch >= 65 && ch <= 90)))) {
-            return true;
-        }
-        started = true;
-        underscores = 0;
-    }
-    return false;
-}
-
-export function functionSpelling(out: mut<Writer>, name: string): void {
-    if (!mixedCase(name)) {
-        return;
-    }
-    out.text("#[allow(non_snake_case)]");
-    out.line();
 }
 
 export function routinePath(out: mut<Writer>, item: RoutineName): void {

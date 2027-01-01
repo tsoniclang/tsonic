@@ -1,11 +1,12 @@
-import type { OutputModules } from "../../selection/modules.js";
+import { structParameters, fieldStorage, releaseArguments, releaseParameters } from "./generic.js";
+import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
 import { bodyExecutor, callerArgument } from "../../layout/driver.js";
 import { packing } from "./packing.js";
-import { publicWord } from "../../selection/names.js";
+import { sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { type ClassLayout, Cleanup as CleanupRow } from "@core/storage/layout";
@@ -17,19 +18,19 @@ import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { fieldName, identity } from "../../layout/class.js";
+import { fieldName, needsStride } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
-import { descendingField, schedule } from "../releases/step.js";
+import { schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
 import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
-import { trait } from "./interface.js";
+import { staticTraits, trait } from "./interface.js";
 import { kindCallable, kindInterface, kindList, kindRecord } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, fieldType, nativeArgument, rustPath } from "./typing.js";
+import { Forms, fieldType, nativeArgument, rustPath, valueType } from "./typing.js";
 import { threadPromises } from "./promise.js";
 
 export function emitTypes(
@@ -43,7 +44,7 @@ export function emitTypes(
     if (reason !== null) {
         return reason;
     }
-    const failed = globals(tree, program, forms);
+    const failed = globals(tree, program, forms, modules);
     return failed === null ? move(tree) : failed;
 }
 
@@ -66,6 +67,9 @@ function declarations(
     modules: mut<OutputModules>,
 ): Refusal | null {
     const typesOf = new Forms(program, forms);
+    if (!staticTraits(tree, typesOf)) {
+        return internal("static interface requirement", null);
+    }
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindInterface)) {
@@ -79,7 +83,7 @@ function declarations(
             continue;
         }
         if (tagged(program, type)) {
-            if (!variant(tree, program, type, forms)) {
+            if (forms.families.groups.layout(type).same(type) && !variant(tree, program, type, forms)) {
                 return internal("union payload", null);
             }
             continue;
@@ -108,8 +112,23 @@ function declarations(
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
             alias.lifetime = !alias.scoped && forms.lifetime(type);
-            place(tree, modules, forms, type, alias);
+            place(tree, modules, typesOf, type, alias);
             continue;
+        }
+        const aliasName = forms.structs.application(type, false);
+        const aliasModule = forms.selection.facts.names.home(type);
+        if (aliasName !== null && aliasModule !== null) {
+            const application = valueType(tree, typesOf, type);
+            if (application === null) {
+                return internal("closed application alias", site);
+            }
+            const args = application.actuals;
+            if (args === null) {
+                return internal("missing alias arguments", site);
+            }
+            let alias = new NativeAlias(aliasName, application.name, args);
+            alias.applicationLifetimes = application.lifetimes;
+            modules.declare(aliasModule, alias);
         }
         const problem = structure(tree, typesOf, type, i < structs.exposed, modules);
         if (problem !== null) {
@@ -132,11 +151,11 @@ function declarations(
 function place(
     tree: mut<Tree>,
     modules: mut<OutputModules>,
-    layout: Layout,
+    typesOf: Forms,
     type: TypeId,
     row: Struct | NativeAlias,
 ): void {
-    const home = layout.selection.facts.names.home(type);
+    const home = definitionHome(typesOf.program, typesOf.layout.selection, typesOf.layout.families, type);
     if (home === null) {
         tree.items.add(row);
     } else {
@@ -169,34 +188,58 @@ function structure(
             ? tree.getters.count()
             : null;
     for (let j: uint32 = 0; j < fields.count; j += 1) {
-        const field = program.field(program.at(fields, j));
-        tree.fields.add(fieldName(program, forms.fields, type, j));
+        const word = fieldName(program, forms.fields, type, j);
+        tree.fields.add(word);
         if (access !== null) {
-            tree.getters.add(publicWord(field.name));
+            tree.getters.add(startsAt(word, 0, "r#") ? (sliceUnits(word, 2, unitLength(word)) ?? word) : word);
         }
         const form = fieldType(tree, typesOf, type, j);
         if (form === null) {
             return internal("field type", site);
         }
-        types.append(tree.types.add(form));
+        const storage = fieldStorage(tree, typesOf, type, j, form);
+        types.append(tree.types.add(storage));
     }
     const run = tree.types.run(types);
     const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
     const copies = new CopyForm(program.implicit(type), forms.bitwise(type));
     let form = new StructForm(
         copies,
-        identity(program, type),
+        needsStride(program, forms.boxes, type),
         access,
         forms.selection.facts.contents.finish(type),
         tree.fields.count() - fields.count,
     );
+    form.authored = true;
     form.lifetimes = forms.lifetimeCount(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
+    if (forms.families.applied(type)) {
+        const parameters = structParameters(tree, forms.families.arity(program, type));
+        row.parameters = parameters;
+        if (method !== null) {
+            row.releaseArguments = releaseArguments(tree, typesOf, type);
+            row.releaseParameters = releaseParameters(tree, typesOf, type);
+        }
+        const marker = forms.families.marker(program, forms.fields, type);
+        if (marker !== null && parameters !== null) {
+            let absent = new IdList<Type>();
+            for (let i: uint32 = 0; i < parameters.count; i += 1) {
+                if (!forms.families.stored(program, type, i)) {
+                    absent.append(tree.types.item(parameters, i));
+                }
+            }
+            row.phantoms = tree.types.run(absent);
+            row.marker = marker;
+        }
+    }
     const problem = packing(tree, program, type, row);
     if (problem !== null) {
         return problem;
     }
-    place(tree, modules, forms, type, row);
+    if (!forms.families.groups.layout(type).same(type)) {
+        return null;
+    }
+    place(tree, modules, typesOf, type, row);
     return threadPromises(tree, typesOf, type, row.form.lifetimes) ? null : internal("condition of a promise", site);
 }
 
@@ -215,7 +258,7 @@ function releaseMethod(
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.stepGroup(type) !== null;
     const executor = layout.releaseExecutor(type);
-    const descend = recursive ? descendingField(program, layout, type) : null;
+    const descend = recursive ? layout.descendingField(type) : null;
     let body = new IdList<Statement>();
     const hook = is<CleanupRow>(cleanup) ? cleanup.hook : null;
     if (hook !== null) {
@@ -239,7 +282,7 @@ function releaseMethod(
             ),
         );
         if (native) {
-            return new NativeDrop(tree.block(body));
+            return new NativeDrop(tree.block(body), null, false);
         }
     }
     if (descend !== null) {
@@ -249,13 +292,11 @@ function releaseMethod(
         }
         const field = program.field(program.at(fields, descend));
         const children = program.types.kind(field.type).same(kindList);
-        return new Descent(
-            fieldName(program, layout.fields, type, descend),
-            children,
-            tree.block(body),
-            layout.releasing.throws(type),
-            executor,
-        );
+        const name = fieldName(program, layout.fields, type, descend);
+        if (layout.nativeDescent(type)) {
+            return new NativeDrop(tree.block(body), name, children);
+        }
+        return new Descent(name, children, tree.block(body), layout.releasing.throws(type), executor);
     }
     if (!schedule(tree, program, layout, type, body)) {
         return internal("struct field release", site);

@@ -14,7 +14,7 @@ import type { Origin } from "./origin.js";
 import type { StepId } from "../../types/domains/steps.js";
 import type { CallSignature } from "./signature.js";
 import type { Run, ProgramPool } from "./run.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 
 export function hidden(kind: Kind): boolean {
     design();
@@ -51,7 +51,13 @@ export class Field implements ImplicitlyCopyable {
     readonly frozen: boolean;
     readonly restricted: boolean;
 
-    constructor(declaration: FieldDeclaration | null, step: StepId, name: string, type: TypeId, content: PassingMode) {
+    constructor(
+        declaration: FieldDeclaration | null,
+        step: StepId,
+        name: owned<string>,
+        type: TypeId,
+        content: PassingMode,
+    ) {
         design();
     }
 }
@@ -77,7 +83,7 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly deviceFeature: string | null;
     readonly runtime: RuntimeRole | null;
 
-    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
+    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: owned<string | null>) {
         design();
     }
 }
@@ -90,7 +96,7 @@ export class ClassLayout implements ImplicitlyCopyable {
     readonly form: ClassForm;
     readonly fields: Run<Field, ProgramPool>;
 
-    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field, ProgramPool>) {
+    constructor(origin: Origin, type: TypeId, name: owned<string>, form: ClassForm, fields: Run<Field, ProgramPool>) {
         design();
     }
 }
@@ -114,8 +120,8 @@ export class InterfaceLayout implements ImplicitlyCopyable {
     constructor(
         origin: Origin,
         type: TypeId,
-        name: string,
-        external: string | null,
+        name: owned<string>,
+        external: owned<string | null>,
         requirements: Run<Requirement, ProgramPool>,
     ) {
         design();
@@ -129,7 +135,7 @@ export class Requirement implements ImplicitlyCopyable {
 
     readonly signature: CallSignature;
 
-    constructor(name: string, external: string | null, signature: CallSignature) {
+    constructor(name: owned<string>, external: owned<string | null>, signature: CallSignature) {
         design();
     }
 }

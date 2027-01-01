@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import { type Production } from "../../syntax/nodes/production.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { NameId, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 
@@ -58,7 +58,7 @@ export class PointedName implements ImplicitlyCopyable {
     readonly space: string;
     readonly name: string;
 
-    constructor(space: string, name: string) {
+    constructor(space: owned<string>, name: owned<string>) {
         design();
     }
 }

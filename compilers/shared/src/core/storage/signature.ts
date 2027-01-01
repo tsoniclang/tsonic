@@ -2,7 +2,7 @@ import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { Origin } from "./origin.js";
 import type { ModuleId } from "../../source/project.js";
 import type { Run, ProgramPool } from "./run.js";
-import type { ImplicitlyCopyable } from "../../platform/core.js";
+import type { owned, ImplicitlyCopyable } from "../../platform/core.js";
 import type { ResultBindingId } from "../../types/rows/origins.js";
 
 export class Definition implements ImplicitlyCopyable {
@@ -10,7 +10,7 @@ export class Definition implements ImplicitlyCopyable {
     readonly module: ModuleId;
     readonly name: string;
 
-    constructor(origin: Origin, module: ModuleId, name: string) {
+    constructor(origin: Origin, module: ModuleId, name: owned<string>) {
         this.origin = origin;
         this.module = module;
         this.name = name;

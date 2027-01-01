@@ -27,7 +27,15 @@ import { issueKERNEL02, issueKERNEL05 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Call as CallNode } from "../../syntax/nodes/expression.js";
 import type { Span } from "../../source/span.js";
@@ -231,7 +239,7 @@ export class StorageInput implements ImplicitlyCopyable {
     readonly guard: uint32;
     readonly origin: Origin;
 
-    constructor(visit: uint32, value: Taken, role: string, guard: uint32, origin: Origin) {
+    constructor(visit: uint32, value: Taken, role: owned<string>, guard: uint32, origin: Origin) {
         this.visit = visit;
         this.value = value;
         this.role = role;

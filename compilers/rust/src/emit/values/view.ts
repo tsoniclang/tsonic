@@ -1,14 +1,16 @@
+import { cloneValue } from "../types/generic.js";
+import { absence, nullable } from "../../layout/union.js";
 import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { Error, is } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
-import { Address, Builtin, type Expression, IfValue, TailValue } from "../../tree/expression.js";
+import { Address, Builtin, Method, type Expression, IfValue, TailValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, valueType } from "../types/typing.js";
 import { type TypeId, readPassing } from "@types/rows/type-rows";
 import { ArmSource } from "./arm.js";
-import { convertUnion, storedView } from "./union.js";
+import { convertUnion, storedView, wholeArgument } from "./union.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
@@ -52,6 +54,75 @@ function lentArm(frame: mut<Frame>, page: Source, type: TypeId, value: Expressio
     return namedArm(frame, page, type, value, false);
 }
 
+export function wholeArm(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId, target: TypeId): ExpressionId {
+    if (use.mode.owned() && !frame.tree.isReference(value) && page.body.expression(use.expression).type.same(target)) {
+        return lentArm(frame, page, target, value);
+    }
+    return wholeArgument(frame, page, use, value, target);
+}
+
+export function coalesceTest(
+    frame: mut<Frame>,
+    page: Source,
+    consumer: Use,
+    node: Coalesce<Use>,
+    left: ExpressionId,
+): ExpressionId {
+    const id = consumer.expression;
+    const source = page.body.expression(node.left.expression).type;
+    const inner = optionalPayload(page.program, source);
+    const target = page.body.expression(id).type;
+    const keep = source.same(target) && !absence(page.program, source) && nullable(page.program, source);
+    const lend = !keep && inner !== null && consumer.mode.read() && page.layout.pointer(inner, readPassing);
+    if (keep && frame.wholeInputs.lookup(id.position, 0) !== null) {
+        return wholeArgument(frame, page, node.left, left, target);
+    }
+    const leftView = storedView(frame, page, node.left);
+    const wanted = keep && storedView(frame, page, consumer);
+    const copy =
+        !keep &&
+        inner !== null &&
+        consumer.mode.owned() &&
+        leftView &&
+        page.program.implicit(inner) &&
+        page.layout.pointer(inner, readPassing);
+    const acquire = node.acquire;
+    const saved = node.left.save;
+    let test = copy ? convertUnion(frame, page, new ArmSource(source, left, true, false), source, false) : left;
+    if (keep && leftView !== wanted) {
+        const input = new ArmSource(source, left, leftView, false);
+        test = convertUnion(frame, page, input, target, wanted);
+    } else if (
+        !copy &&
+        !lend &&
+        nullable(page.program, source) &&
+        (consumer.mode.owned() || (!keep && inner !== null)) &&
+        is<Lend>(node.left.access) &&
+        saved === null &&
+        !leftView &&
+        page.program.implicit(source) &&
+        !page.layout.bitwise(source)
+    ) {
+        test = frame.expression(cloneValue(page, source, left));
+    }
+    if (
+        acquire !== null &&
+        saved !== null &&
+        page.body.binding(saved).storage.conditional &&
+        page.body.binding(saved).mode.owned() &&
+        nullable(page.program, source)
+    ) {
+        const name = frame.name(saved);
+        frame.tree.markWrite(name);
+        test = frame.expression(new Method(left, "take"));
+    }
+    if (lend && !leftView) {
+        const input = new ArmSource(source, test, false, false);
+        test = convertUnion(frame, page, input, source, true);
+    }
+    return test;
+}
+
 // The present arm of a lent union gives a loan, so the fallback that owns its value lends it as well.
 export function lentFallback(
     frame: mut<Frame>,
@@ -62,7 +133,7 @@ export function lentFallback(
 ): ExpressionId {
     const source = page.body.expression(node.left.expression).type;
     const target = page.body.expression(consumer.expression).type;
-    if (source.same(target) && !storedView(page, consumer)) {
+    if (source.same(target) && !storedView(frame, page, consumer)) {
         return value;
     }
     if (source.same(target) && consumer.mode.read() && arrives(page, node.fallback)) {
@@ -84,7 +155,7 @@ export function lentFallback(
         return lentArm(frame, page, type, value);
     }
     // The fallback can be null too. A stored loan already has the form of the present arm.
-    return storedView(page, node.fallback) ? value : namedArm(frame, page, fallback, value, true);
+    return storedView(frame, page, node.fallback) ? value : namedArm(frame, page, fallback, value, true);
 }
 
 // Both arms have one form: a loan as soon as one of them is a loan.

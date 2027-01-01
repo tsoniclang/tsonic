@@ -35,6 +35,7 @@ export function scalar(name: string): string {
     design();
 }
 
+/** [lld] Resolve runtime types only. The standard library owns String. */
 export function runtime(name: string): string {
     design();
 }
@@ -72,12 +73,12 @@ export class Form {
     sendBound: boolean;
     pointer: boolean;
 
-    constructor(text: string, conversion: string) {
+    constructor(text: owned<string>, conversion: owned<string>) {
         design();
     }
 }
 
-export function missing(reason: string): Form {
+export function missing(reason: owned<string>): Form {
     design();
 }
 

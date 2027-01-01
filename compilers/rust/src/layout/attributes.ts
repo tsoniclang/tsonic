@@ -10,7 +10,7 @@ import {
 } from "@program/rows/attributes";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { concat } from "../platform/format.js";
@@ -19,7 +19,7 @@ import { Mark } from "../tree/attribute.js";
 class Imported implements ImplicitlyCopyable {
     readonly path: string;
     readonly derive: boolean;
-    constructor(path: string, derive: boolean) {
+    constructor(path: owned<string>, derive: boolean) {
         this.path = path;
         this.derive = derive;
     }

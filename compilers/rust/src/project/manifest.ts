@@ -12,7 +12,7 @@ export class RustExport {
     readonly fails: boolean;
     readonly waits: boolean;
 
-    constructor(name: string, module: string, symbol: string, fails: boolean, waits: boolean) {
+    constructor(name: owned<string>, module: owned<string>, symbol: owned<string>, fails: boolean, waits: boolean) {
         this.types = createList<string>();
         this.name = name;
         this.module = module;
@@ -47,7 +47,7 @@ export class RustPublicType {
     aliases: List<string>;
     extended: boolean;
     nativeOwner: boolean;
-    constructor(name: string, category: string, origin: string) {
+    constructor(name: owned<string>, category: owned<string>, origin: owned<string>) {
         this.name = name;
         this.category = category;
         this.origin = origin;

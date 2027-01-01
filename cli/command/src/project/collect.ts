@@ -408,10 +408,11 @@ export class Collecting {
             return;
         }
         // No module of a package has a path like this key.
-        addForm(this.project, instance, `/${module}`, target.input(move(common)));
+        const key = `/${module}`;
+        addForm(this.project, instance, key, target.input(move(common)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(form), shown(form));
         for (const name of targets) {
-            useTarget(this.project, instance, `/${module}`, name);
+            useTarget(this.project, instance, key, name);
         }
         if (shared) {
             shareModule(this.project);
@@ -429,7 +430,9 @@ export class Collecting {
         if (span !== null) {
             beginAutoImports(this.project, instance, settingsName, span.start, span.end);
             for (const row of settings.uses.profile.autoImport) {
-                useAmbient(this.project, instance, row.text, settingsName, row.at.start, row.at.end);
+                const start = row.at.start;
+                const end = row.at.end;
+                useAmbient(this.project, instance, row.text, settingsName, start, end);
             }
         }
         const slash: borrow<Slash | null> = settings.uses.profile.slash;

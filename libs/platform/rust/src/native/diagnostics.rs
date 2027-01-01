@@ -1,16 +1,16 @@
 use std::io::{self, ErrorKind, Write};
-use tsonic_runtime::{Failure, Text, fault::NativeCode};
+use tsonic_runtime::{Failure, fault::NativeCode};
 
 pub struct Fault {
     kind: u32,
     code: Option<i32>,
-    name: Option<Text>,
+    name: Option<String>,
 }
 
 impl Fault {
     pub fn kind(&self) -> u32 { self.kind }
     pub fn code(&self) -> Option<i32> { self.code }
-    pub fn name(&self) -> Option<Text> { self.name.clone() }
+    pub fn name(&self) -> Option<&str> { self.name.as_deref() }
 }
 
 // The numbers are the public arms in common/LLD-text-and-graphs.md.
@@ -66,4 +66,4 @@ pub fn damaged(message: &str) -> ! {
     std::process::abort()
 }
 
-pub fn stack() -> Text { Text::from(std::backtrace::Backtrace::force_capture().to_string()) }
+pub fn stack() -> String { std::backtrace::Backtrace::force_capture().to_string() }

@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: The value of an expression at its published event, and the exits its last operation takes.
+ * Keep both arms when the lazy right expression needs the payload bound by its left test.
+ * A short circuit containing a binding chain must retain the branch that gives the binding its scope.
  * Excludes: Choosing the ways or evaluating operands.
  */
 
@@ -37,5 +39,16 @@ export function decisiveArm(frame: mut<Frame>, page: Source, value: boolean, ins
 
 /** [lld] Two references to one object of the program. */
 export function sameObject(frame: mut<Frame>, left: ExpressionId, right: ExpressionId): ExpressionId {
+    design();
+}
+
+/** [lld] A bare decisive truth authorizes the lazy native operator. The right operand retains all of its work in situ. Keep an explicit branch when the skipped side acts. */
+export function shortCircuit(
+    frame: mut<Frame>,
+    test: ExpressionId,
+    yes: ExpressionId,
+    no: ExpressionId,
+    decisive: boolean,
+): ExpressionId {
     design();
 }

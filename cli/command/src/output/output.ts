@@ -74,7 +74,7 @@ export class Output {
     uses(this: mut<Output>, path: string): void {
         this.used.insert(path);
     }
-    fail(this: mut<Output>, message: string): void {
+    fail(this: mut<Output>, message: owned<string>): void {
         this.failure = message;
     }
     refuse(this: mut<Output>, code: string, sentence: string): void {

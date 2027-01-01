@@ -138,8 +138,8 @@ test("joining a single text suffix allocates only the geometric destination buff
         `
 ${heap}
 fn main() {
-    let piece = tsonic_runtime::Text::from("x");
-    for grow in [library::localText, library::fieldText] {
+    let piece = String::from("x");
+    for grow in [library::local_text, library::field_text] {
         let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(grow(4096, &piece), 4096);
         let size = heap::REQUESTED.load(Relaxed) - before;

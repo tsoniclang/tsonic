@@ -15,7 +15,7 @@ export class TextValue {
     readonly text: string;
     readonly at: Span;
 
-    constructor(text: string, at: Span) {
+    constructor(text: owned<string>, at: Span) {
         this.text = text;
         this.at = at;
     }
@@ -35,7 +35,7 @@ export class NumberValue {
     readonly digits: string;
     readonly at: Span;
 
-    constructor(digits: string, at: Span) {
+    constructor(digits: owned<string>, at: Span) {
         this.digits = digits;
         this.at = at;
     }
@@ -89,7 +89,7 @@ export class Wrong implements Copy {
     readonly sentence: string;
     readonly related: Span | null;
 
-    constructor(code: string, at: Span, sentence: string, related: Span | null) {
+    constructor(code: owned<string>, at: Span, sentence: owned<string>, related: Span | null) {
         this.code = code;
         this.at = at;
         this.sentence = sentence;

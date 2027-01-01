@@ -43,7 +43,7 @@ function endTyped(frame: mut<Frame>, page: Source, type: TypeId, failed: EndFail
     const executor = page.layout.releaseExecutor(type) !== null;
     const value = consumed(frame, given);
     if (failed === null && !page.layout.releasing.throws(type)) {
-        const native = page.layout.drops(page.program, type);
+        const native = page.layout.nativeEnd(type);
         if (native || page.layout.ends(type)) {
             frame.statement(new Destroy(value, native, executor));
         }
@@ -254,7 +254,7 @@ export function writeEnd(frame: mut<Frame>, page: Source, end: End, failed: EndF
         }
         // A structure of any depth ends by the loop of its own release, not by one nested drop for each level.
         const type = page.body.binding(end.binding).type;
-        const native = page.layout.drops(page.program, type);
+        const native = page.layout.nativeEnd(type);
         const own = !native && page.layout.ends(type) && !page.layout.releasing.throws(type);
         const executor = own && page.layout.releaseExecutor(type) !== null;
         if (native || own) {

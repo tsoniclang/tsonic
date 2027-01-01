@@ -1,5 +1,16 @@
 /** [lld]
+ * Use the selected release arguments in the ordinary type printer between the trait and signature. Retain the declaration arguments for a universal receiver.
+ * Keep source origins independent of field spelling. The field table includes generated captures.
+ * Use _identity for empty reference classes and _ts0_stride for a conditional identity marker. Their contents are never read.
+ * Record authored declarations of structures and fields at their emitted words. Do not record markers, uniqueness padding or synthetic storage.
+ * Omit a plain unit return in trait declarations and implementations. A fallible unit method still returns Result.
+ * Name all the stored type parameters on an applied release and on Drop. Do not add a release requirement to Drop.
+ * Apply trait arguments at an implementation and declare binders at its definition. A static trait has no boxed release or boxed receiver.
+ * An applied owner declares its fixed lifetimes before its type parameters. Copy and Clone on generic structures require only their stored fields. Keep the existing operations for type-only typed indices.
  * Owns: Structs, traits and their impl blocks.
+ * Declare the parameters of an applied struct at the definition.
+ * Write a function-result PhantomData marker. Derive no trait that would constrain the domain of a typed index. Use only its real integer field for equality, hashing and debug formatting.
+ * For a native descent take the links or vector out of the original receiver. Visit children in reverse order, emptying each before its automatic end. No node invokes Drop on a populated descendant.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 

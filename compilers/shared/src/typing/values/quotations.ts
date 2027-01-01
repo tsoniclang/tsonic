@@ -115,7 +115,7 @@ class Finish implements ImplicitlyCopyable {
     readonly field: boolean;
     readonly pair: boolean;
 
-    constructor(name: string, type: TypeId, field: boolean, pair: boolean) {
+    constructor(name: owned<string>, type: TypeId, field: boolean, pair: boolean) {
         this.name = name;
         this.type = type;
         this.field = field;

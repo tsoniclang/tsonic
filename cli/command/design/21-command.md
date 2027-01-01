@@ -92,6 +92,10 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 
 ## 3. Files
 
+When command records retain a string, their constructors take ownership of it.
+A caller may still lend a string to a lookup. A source folder read through a
+plan is a loan from that plan.
+
     cli/command/src/
         run.ts                  the commands, the order of the steps, the exit code
         arguments.ts            the arguments

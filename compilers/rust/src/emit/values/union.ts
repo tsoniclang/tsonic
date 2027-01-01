@@ -1,4 +1,7 @@
-import { Hold } from "../../tree/statement.js";
+import type { InstanceKey } from "@core/storage/key";
+import { cloneValue } from "../types/generic.js";
+import { localMode } from "../frame/bindings.js";
+import { Evaluate, Hold } from "../../tree/statement.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import {
     Call,
@@ -28,15 +31,19 @@ import { rowAt, rowCount } from "@platform/list";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
 import {
+    Adapt,
     Address,
     Builtin,
     Cloned,
     type Expression,
+    Load,
     Mapping,
     Matches,
     Method,
     Optional,
+    Receiver,
     Remap,
+    UnionView,
     Fallible,
     Invoke,
     TailValue,
@@ -47,24 +54,31 @@ import {
 import { kindCallable, kindInt32, kindString, kindUnion } from "@types/domains/domains";
 import type { Tree } from "../../tree/tree.js";
 import { concat } from "../../platform/format.js";
-import { absence, nullable } from "../../layout/union.js";
+import { absence, nullable, tagged, type UnionNames } from "../../layout/union.js";
+import type { Families } from "../../layout/definitions.js";
+import { ViewMethod } from "../../tree/item.js";
+import { snakeCase } from "@base/text/name-style";
 import type { ExpressionId, Frame } from "../frame/frame.js";
-import { Forms, valueType } from "../types/typing.js";
-import { ArmSource, armPath, pack, selectArm } from "./arm.js";
+import { carriesAddress, Forms, valueType } from "../types/typing.js";
+import { ArmSource, armPath, armWord, pack, selectArm } from "./arm.js";
 
 export function tag(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, loan: boolean): VariantPath {
     const program: borrow<Program> = forms.program;
     if (absence(program, arm)) {
-        return new VariantPath("", false);
+        return new VariantPath("", false, "");
     }
     const only = optionalPayload(program, union);
     if (only !== null) {
         if (!only.same(arm)) {
             throw new Error("Excluded Rust optional arm");
         }
-        return new VariantPath("Some", false);
+        return new VariantPath("Some", false, armWord(forms, union, arm));
     }
-    return new VariantPath(armPath(tree, forms, union, arm, loan), nullable(program, union));
+    return new VariantPath(
+        armPath(tree, forms, union, arm, loan),
+        nullable(program, union),
+        armWord(forms, union, arm),
+    );
 }
 
 export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: Id<Expression>): Id<Expression> {
@@ -74,9 +88,13 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
         const kind = forms.program.types.kind(arm);
         const text = kind.same(kindString);
         const name = text ? "Name" : kind.same(kindInt32) ? "Number" : "Absent";
-        const path = new VariantPath(concat("tsonic_runtime::fault::NativeCode::", name), false);
+        const path = new VariantPath(
+            concat("tsonic_runtime::fault::NativeCode::", name),
+            false,
+            armWord(forms, code, arm),
+        );
         const source = tag(tree, forms, code, arm, true);
-        arms.append(tree.mappings.add(new Mapping(source, path, text ? "read" : "same")));
+        arms.append(tree.mappings.add(new Mapping(source, path, text ? "to_owned" : "same")));
     }
     return tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false));
 }
@@ -89,6 +107,8 @@ export function readMember(
     value: ExpressionId,
 ): ExpressionId {
     const home = page.body.binding(root);
+    const whole = frame.wholeBinding(page, root);
+    const place = whole ? frame.tree.loanPlace(value) : value;
     if (
         page.program.types.kind(type).same(kindUnion) &&
         !page.program.types.kind(home.type).same(kindUnion) &&
@@ -104,9 +124,9 @@ export function readMember(
         page.program.types.kind(type).same(kindUnion) ||
         absence(page.program, type)
     ) {
-        return value;
+        return place;
     }
-    const source = new ArmSource(home.type, value, home.mode.read(), home.mode.mutable());
+    const source = new ArmSource(home.type, place, !whole && home.mode.read(), home.mode.mutable());
     const result = selectArm(frame.tree, new Forms(page.program, page.layout), source, type);
     if (result === null) {
         throw new Error("Missing selected Rust member");
@@ -122,7 +142,7 @@ export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value:
         type = page.body.binding(kind.root).type;
     }
     const forms = new Forms(page.program, page.layout);
-    const loan = storedView(page, row.value);
+    const loan = storedView(frame, page, row.value);
     const union = page.program.types.kind(type).same(kindUnion);
     let tags = new IdList<VariantPath>();
     for (let i: uint32 = 0; i < rowCount(row.types); i += 1) {
@@ -168,7 +188,7 @@ export function widen(
     if (page.program.types.kind(target).same(kindCallable) && page.program.types.kind(type).same(kindCallable)) {
         return supplied(frame, type, target, value);
     }
-    const loan = storedView(page, row.value);
+    const loan = storedView(frame, page, row.value);
     const origin = page.body.expression(row.value.expression);
     const copySource =
         consumer.mode.owned() &&
@@ -179,7 +199,7 @@ export function widen(
         page.program.types.kind(type).same(kindUnion) &&
         page.program.implicit(type) &&
         !page.layout.bitwise(type);
-    const operand = copySource ? frame.expression(new Cloned(value)) : value;
+    const operand = copySource ? frame.expression(cloneValue(page, type, value)) : value;
     const source = new ArmSource(type, operand, loan, false);
     if (page.program.types.kind(target).same(kindUnion)) {
         return convertUnion(frame, page, source, target, consumer.mode.read());
@@ -190,7 +210,7 @@ export function widen(
     return value;
 }
 
-export function storedView(page: Source, use: Use): boolean {
+export function storedView(frame: Frame, page: Source, use: Use): boolean {
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     if (
@@ -200,11 +220,15 @@ export function storedView(page: Source, use: Use): boolean {
         page.body.expression(kind.value.expression).type.same(expression.type)
     ) {
         // The closed cast forwards its input. A read here has not built a loan enum.
-        return storedView(page, kind.value);
+        return storedView(frame, page, kind.value);
     }
     if (is<Read>(kind)) {
         const root = kind.root;
-        return is<BindingRef>(root) && page.body.binding(root).mode.read();
+        return (
+            is<BindingRef>(root) &&
+            localMode(page.layout, page.body.binding(root)).read() &&
+            !frame.wholeBinding(page, root)
+        );
     }
     if (is<Literal | Wait<Use, Suspension>>(kind)) {
         return false;
@@ -216,7 +240,7 @@ export function storedView(page: Source, use: Use): boolean {
     if (is<Coalesce<Use>>(kind)) {
         const left = page.body.expression(kind.left.expression).type;
         if (!nullable(page.program, left)) {
-            return storedView(page, kind.left);
+            return storedView(frame, page, kind.left);
         }
         // A later observation of an acquired optional does not borrow the arms that built it.
         if (
@@ -237,7 +261,15 @@ export function storedView(page: Source, use: Use): boolean {
             // A built-in operation refers to the stored union itself. It has made no loan of the arms.
             return false;
         }
-        return signature.content.read();
+        const direct: borrow<Target> = kind.target.target;
+        return (
+            signature.content.read() &&
+            !(
+                is<Id<InstanceKey>>(direct) &&
+                signature.result.same(expression.type) &&
+                page.layout.wholeResult(direct, signature.result)
+            )
+        );
     }
     if (is<Projection<Use>>(kind)) {
         const base = page.body.expression(kind.base.expression).type;
@@ -264,10 +296,35 @@ export function storedView(page: Source, use: Use): boolean {
         }
         if (is<ThroughLoan>(kind.part)) {
             // Reading through a loan keeps the form in which the loan refers to the union.
-            return storedView(page, kind.base);
+            return storedView(frame, page, kind.base);
         }
     }
     return use.mode.read();
+}
+
+export function wholeArgument(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    supplied: ExpressionId,
+    type: TypeId,
+): ExpressionId {
+    const saved = use.save;
+    const actual = frame.tree.expressionAt(supplied);
+    const held = saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved));
+    const from = saved !== null && held ? page.body.binding(saved).type : page.body.expression(use.expression).type;
+    if (type.same(from)) {
+        if (frame.tree.isReference(supplied) || (saved !== null && held && page.body.binding(saved).mode.read())) {
+            return supplied;
+        }
+        if (is<Load>(actual) && actual.safe) {
+            return actual.pointer;
+        }
+        return frame.expression(new Address(supplied, false, true));
+    }
+    const source = new ArmSource(from, supplied, storedView(frame, page, use), false);
+    const value = convertUnion(frame, page, source, type, false);
+    return frame.expression(new Address(value, false, true));
 }
 
 export function deliverUnion(
@@ -289,13 +346,13 @@ export function deliverUnion(
     const saved = use.save;
     const actual = frame.tree.expressionAt(value);
     let type = page.body.expression(use.expression).type;
-    let loan = false;
+    let loan: boolean;
     if (saved !== null && (frame.guardedSave(saved) || (is<Variable>(actual) && actual.name.same(frame.name(saved))))) {
         const binding = page.body.binding(saved);
         type = binding.type;
         loan = binding.mode.read();
     } else {
-        loan = storedView(page, use);
+        loan = storedView(frame, page, use);
     }
     if (!kind.same(kindUnion)) {
         if (!page.program.types.kind(type).same(kindUnion) || absence(page.program, wanted)) {
@@ -324,6 +381,80 @@ function contains(program: Program, union: TypeId, arm: TypeId): boolean {
     return false;
 }
 
+// A second, total tag change does not need the intermediate enum.
+// Keep the first match's payload operations and its exact domain.
+function retag(tree: mut<Tree>, first: Remap, next: Remap): Remap | null {
+    if (next.reference) {
+        return null;
+    }
+    let maps = new IdList<Mapping>();
+    for (let i: uint32 = 0; i < first.mappings.count; i += 1) {
+        const before = tree.mappings.at(tree.mappings.item(first.mappings, i));
+        let target: VariantPath | null = null;
+        for (let j: uint32 = 0; j < next.mappings.count; j += 1) {
+            const after = tree.mappings.at(tree.mappings.item(next.mappings, j));
+            if (before.target.path === after.source.path && before.target.optional === after.source.optional) {
+                if (after.action !== "same") {
+                    return null;
+                }
+                target = after.target;
+                break;
+            }
+        }
+        if (target === null) {
+            return null;
+        }
+        maps.append(tree.mappings.add(new Mapping(before.source, target, before.action)));
+    }
+    return new Remap(first.value, tree.mappings.run(maps), first.reference, first.partial);
+}
+
+function sharedPayload(frame: mut<Frame>, page: Source, source: ArmSource): ExpressionId {
+    const lent = page.layout.pointer(source.type, readPassing) && !frame.tree.isReference(source.value);
+    let payload = source.value;
+    if (lent && is<Cloned>(frame.tree.expressionAt(payload))) {
+        const owner = frame.fresh();
+        frame.statement(new Hold(owner, payload));
+        payload = frame.tree.read(owner);
+    }
+    const item = frame.tree.expressionAt(payload);
+    const changing = (is<Variable>(item) && frame.lentChange(page, item.name)) || (is<Address>(item) && item.mutable);
+    if (changing) {
+        payload = frame.tree.dereference(payload);
+    }
+    return lent || changing ? frame.expression(new Address(payload, false, true)) : payload;
+}
+
+function packPayload(frame: mut<Frame>, page: Source, source: ArmSource, target: TypeId, read: boolean): ExpressionId {
+    const forms = new Forms(page.program, page.layout);
+    if (!read) {
+        const borrowed =
+            frame.tree.isReference(source.value) &&
+            page.layout.pointer(source.type, readPassing) &&
+            page.program.implicit(source.type) &&
+            !is<Cloned>(frame.tree.expressionAt(source.value));
+        const place = borrowed ? frame.tree.dereference(source.value) : source.value;
+        const value =
+            borrowed && !page.layout.bitwise(source.type)
+                ? frame.expression(cloneValue(page, source.type, place))
+                : place;
+        return pack(frame.tree, forms, target, source.type, value);
+    }
+    const payload = sharedPayload(frame, page, source);
+    const value = page.program.types.kind(source.type).same(kindString)
+        ? frame.expression(new Adapt(payload, "text-slice"))
+        : payload;
+    if (optionalPayload(page.program, target) !== null) {
+        return frame.expression(new Optional(value));
+    }
+    let args = new IdList<Expression>();
+    args.append(value);
+    const path = armPath(frame.tree, forms, target, source.type, true);
+    const inputs = frame.tree.expressions.run(args);
+    const loan = frame.expression(new Builtin(path, inputs, false));
+    return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
+}
+
 // The input can be a selected owner even when the cast result is read.
 // Build the source pattern from its storage and the target from this use.
 export function convertUnion(
@@ -339,40 +470,13 @@ export function convertUnion(
         if (is<Optional>(at) && at.value === null) {
             return source.value;
         }
-        const name = frame.fresh();
-        let absenceValue = new Hold(name, source.value);
+        let absenceValue = new Evaluate(source.value);
         absenceValue.annotation = valueType(frame.tree, forms, source.type);
         frame.statement(absenceValue);
         return frame.expression(new Optional(null));
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {
-        if (!read) {
-            const borrowed =
-                frame.tree.isReference(source.value) &&
-                page.layout.pointer(source.type, readPassing) &&
-                page.program.implicit(source.type) &&
-                !is<Cloned>(frame.tree.expressionAt(source.value));
-            const place = borrowed ? frame.tree.dereference(source.value) : source.value;
-            const value = borrowed ? frame.expression(new Cloned(place)) : place;
-            return pack(frame.tree, forms, target, source.type, value);
-        }
-        const lent = page.layout.pointer(source.type, readPassing) && !frame.tree.isReference(source.value);
-        let payload = source.value;
-        if (lent && is<Cloned>(frame.tree.expressionAt(payload))) {
-            const owner = frame.fresh();
-            frame.statement(new Hold(owner, payload));
-            payload = frame.tree.read(owner);
-        }
-        const value = lent ? frame.expression(new Address(payload, false, true)) : payload;
-        if (optionalPayload(page.program, target) !== null) {
-            return frame.expression(new Optional(value));
-        }
-        let args = new IdList<Expression>();
-        args.append(value);
-        const path = armPath(frame.tree, forms, target, source.type, true);
-        const inputs = frame.tree.expressions.run(args);
-        const loan = frame.expression(new Builtin(path, inputs, false));
-        return nullable(page.program, target) ? frame.expression(new Optional(loan)) : loan;
+        return packPayload(frame, page, source, target, read);
     }
     const copyArm = !read && !source.loan && !page.program.implicit(source.type) && page.program.implicit(target);
     const reference = (read || copyArm) && !source.loan;
@@ -382,15 +486,18 @@ export function convertUnion(
         return frame.expression(new Optional(source.value));
     }
     if (
-        source.loan &&
-        read &&
+        source.loan === read &&
+        !copyArm &&
         page.program.types.withoutAbsence(source.type).same(target) &&
         !target.same(source.type)
     ) {
         return frame.expression(new Method(source.value, "unwrap"));
     }
-    let maps = new IdList<Mapping>();
-    let partial = false;
+    const single = optionalPayload(page.program, target);
+    const sameOption = source.type.same(target) && single !== null && !page.layout.boxes.has(single);
+    if (sameOption && single !== null && page.layout.bitwise(single) && !page.layout.pointer(single, readPassing)) {
+        return source.value;
+    }
     let origin = source.value;
     if (reference && is<Cloned | Invoke | Fallible | TailValue | IfValue>(frame.tree.expressionAt(origin))) {
         // The loans of the arms last as long as the copy that they refer to.
@@ -398,6 +505,23 @@ export function convertUnion(
         frame.statement(new Hold(home, origin));
         origin = frame.tree.read(home);
     }
+    if (sameOption && single !== null && page.layout.pointer(single, readPassing)) {
+        const text = page.program.types.kind(single).same(kindString);
+        if (read && !source.loan) {
+            const place = frame.tree.expressionAt(origin);
+            return frame.expression(
+                new Method(is<Load>(place) && place.safe ? place.pointer : origin, text ? "as_deref" : "as_ref"),
+            );
+        }
+        if (!read && source.loan && page.program.implicit(single)) {
+            if (text) {
+                return frame.expression(new Adapt(origin, "option-string-owner"));
+            }
+            return frame.expression(new Method(origin, page.layout.bitwise(single) ? "copied" : "cloned"));
+        }
+    }
+    let maps = new IdList<Mapping>();
+    let partial = false;
     for (let i: uint32 = 0; i < page.program.types.memberCount(source.type); i += 1) {
         const arm = page.program.types.member(source.type, i);
         if (!contains(page.program, target, arm)) {
@@ -408,7 +532,7 @@ export function convertUnion(
         const to = tag(frame.tree, forms, target, arm, read);
         let action = "same";
         if (source.loan && !read && page.layout.pointer(arm, readPassing) && page.program.implicit(arm)) {
-            action = page.layout.boxes.has(arm) ? "rebox" : "clone";
+            action = page.layout.boxes.has(arm) ? "rebox" : page.layout.bitwise(arm) ? "scalar" : "clone";
         } else if (copyArm && !absence(page.program, arm)) {
             action = page.layout.bitwise(arm) && !page.layout.boxes.has(arm) ? "scalar" : "clone";
         } else if (reference && !absence(page.program, arm)) {
@@ -418,10 +542,62 @@ export function convertUnion(
                 action = "scalar";
             }
         }
+        if (action === "clone" && page.program.types.kind(arm).same(kindString)) {
+            action = "to_owned";
+        }
         maps.append(frame.tree.mappings.add(new Mapping(from, to, action)));
     }
     const mapping = new Remap(origin, frame.tree.mappings.run(maps), reference, partial);
-    return frame.expression(mapping);
+    const before = frame.tree.expressionAt(origin);
+    if (is<Remap>(before) || is<UnionView>(before)) {
+        const first = is<UnionView>(before) ? before.arms : before;
+        const direct = retag(frame.tree, first, mapping);
+        if (direct !== null) {
+            return frame.expression(direct);
+        }
+    }
+    return (read && reference ? viewOf(frame, forms, source.type, target, mapping) : null) ?? frame.expression(mapping);
+}
+
+// A borrowed union gives its view through one method beside its definition.
+// Two different unions share a method only when neither has type parameters.
+// A missing absent arm stays a match, because its source is an Option.
+function viewOf(frame: mut<Frame>, forms: Forms, source: TypeId, target: TypeId, arms: Remap): ExpressionId | null {
+    const program: borrow<Program> = forms.program;
+    const given = nullable(program, source);
+    const wanted = nullable(program, target);
+    if (!tagged(program, source) || !tagged(program, target) || (given && !wanted)) {
+        return null;
+    }
+    const same = program.types.withoutAbsence(source).same(program.types.withoutAbsence(target));
+    const families: borrow<Families> = forms.layout.families;
+    if (!same && (families.applied(source) || families.applied(target))) {
+        return null;
+    }
+    let maps = new IdList<Mapping>();
+    for (let i: uint32 = 0; i < arms.mappings.count; i += 1) {
+        const arm = frame.tree.mappings.at(frame.tree.mappings.item(arms.mappings, i));
+        if (arm.source.path === "") {
+            continue;
+        }
+        const from = new VariantPath(arm.source.path, false, arm.source.word);
+        const to = new VariantPath(arm.target.path, false, arm.target.word);
+        maps.append(frame.tree.mappings.add(new Mapping(from, to, arm.action)));
+    }
+    if (maps.count() === 0) {
+        return null;
+    }
+    const names: borrow<UnionNames> = forms.layout.structs.unions;
+    const word = names.name(program, target, false);
+    const method = same ? "view" : concat("as_", forms.layout.styleNames ? snakeCase(word) : word);
+    const self = frame.expression(new Receiver(false));
+    const body = new Remap(self, frame.tree.mappings.run(maps), false, arms.partial);
+    const path = names.path(program, source, false);
+    const loan = names.path(program, target, true);
+    const row = new ViewMethod(path, method, loan, carriesAddress(forms, target), body);
+    frame.tree.addView(row);
+    const view = frame.expression(new UnionView(path, method, given, arms));
+    return wanted && !given ? frame.expression(new Optional(view)) : view;
 }
 
 // The result of a call in the type that the caller sees. A generic function can name a wider union than its caller.
@@ -454,10 +630,13 @@ export function resultUnion(
     }
     const from = page.program.types.kind(given).same(kindUnion);
     const to = page.program.types.kind(type).same(kindUnion);
+    const target: borrow<Target> = call.target.target;
+    const whole = read && is<Id<InstanceKey>>(target) && page.layout.wholeResult(target, given);
+    const place = whole ? frame.tree.loanPlace(value) : value;
     if (given.same(type) || (!from && !to) || absence(page.program, type)) {
-        return value;
+        return place;
     }
-    const source = new ArmSource(given, value, read, false);
+    const source = new ArmSource(given, place, read && !whole, false);
     if (to) {
         return convertUnion(frame, page, source, type, read);
     }
@@ -466,4 +645,18 @@ export function resultUnion(
         throw new Error("Missing Rust arm of a call result");
     }
     return arm;
+}
+
+// A module names the conversions, and the file of the types defines them. Their arms hold only names.
+export function shareViews(tree: mut<Tree>, part: Tree): void {
+    for (let i: uint32 = 0; i < part.views.count(); i += 1) {
+        const row = part.views.row(i);
+        let arms = new IdList<Mapping>();
+        for (let j: uint32 = 0; j < row.arms.mappings.count; j += 1) {
+            arms.append(tree.mappings.add(part.mappings.at(part.mappings.item(row.arms.mappings, j))));
+        }
+        const self = tree.expressions.add(new Receiver(false));
+        const body = new Remap(self, tree.mappings.run(arms), row.arms.reference, row.arms.partial);
+        tree.addView(new ViewMethod(row.source, row.name, row.target, row.lifetime, body));
+    }
 }

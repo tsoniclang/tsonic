@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Projection and packing of Rust enum payloads.
+ * Choose the first legal shared arm name for a single immediate pattern.
+ * Supply the selected type names when requesting arm names, including record aliases and intrinsic scalars.
  * Excludes: Visiting operands or recovering a shared decision.
  */
 
@@ -51,5 +53,10 @@ export class ArmSource implements ImplicitlyCopyable {
 
 /** [lld] Move or lend only the selected payload, preserving the loan interval. */
 export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: TypeId): Id<Expression> | null {
+    design();
+}
+
+/** [lld] Render the short-lived binder for this arm from the selected type. */
+export function armWord(forms: Forms, union: TypeId, arm: TypeId): string {
     design();
 }

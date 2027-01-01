@@ -1,5 +1,7 @@
 /** [lld]
+ * Emit a captured body for a direct or independent invocation or a demanded stored call. Storage alone needs the environment and its end.
  * Owns: One Rust module for the selected layout and body identities.
+ * Reserve module constants, unit constructors and functions before naming borrowed anonymous constants.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
 

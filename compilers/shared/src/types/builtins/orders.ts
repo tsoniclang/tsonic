@@ -1,7 +1,7 @@
 // Part 26 §6 and machine-evaluation §Admission.
 import { appendNumber } from "../../base/text/digits.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
-import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import {
     type Kind,
     kindBoolean,
@@ -90,7 +90,7 @@ export class OrderMismatch implements ImplicitlyCopyable {
     readonly expected: string;
     readonly actual: uint32;
 
-    constructor(input: uint32, expected: string, actual: uint32) {
+    constructor(input: uint32, expected: owned<string>, actual: uint32) {
         this.input = input;
         this.expected = expected;
         this.actual = actual;

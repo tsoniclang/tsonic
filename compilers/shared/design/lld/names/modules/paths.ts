@@ -7,7 +7,7 @@
 import { design } from "../../design.js";
 import { Id } from "../../base/identity/id.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type ModuleId } from "../../source/project.js";
 import { TargetSet } from "../../source/catalog.js";
 import type { Span } from "../../source/span.js";
@@ -17,7 +17,7 @@ export class Address implements ImplicitlyCopyable {
     readonly text: string;
     readonly library: boolean;
 
-    constructor(owner: string, text: string, library: boolean) {
+    constructor(owner: owned<string>, text: owned<string>, library: boolean) {
         design();
     }
 }

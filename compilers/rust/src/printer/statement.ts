@@ -1,20 +1,10 @@
-import {
-    CaughtValue,
-    AwaitResult,
-    UnitChain,
-    PassEnd,
-    ReportEnd,
-    SaveEnd,
-    NextItem,
-    CloseResult,
-} from "../tree/statement.js";
+import { chainBranch, singleGroup, alternative, liveBranch } from "./condition.js";
+import { statementLine, statementNotes } from "./attributes.js";
 import { Fallible, IfValue, TailValue } from "../tree/expression.js";
-import { Remember } from "../tree/statement.js";
-import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
 import { ArmPrinter } from "./access.js";
 import { endCall, endTail } from "./release/header.js";
-import { opening, jump, rangeHead, stepLabel } from "./loop.js";
+import { opening, jump, rangeLoop, stepLabel } from "./loop.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
@@ -22,6 +12,10 @@ import type { Block } from "../tree/block.js";
 import {
     collecting,
     evaluate,
+    tailUnit,
+    presentPattern,
+    payloadPattern,
+    payloadPair,
     testedPattern,
     setFlag,
     grow,
@@ -32,6 +26,15 @@ import {
     hold,
 } from "./parts.js";
 import {
+    CaughtValue,
+    AwaitResult,
+    UnitChain,
+    PassEnd,
+    ReportEnd,
+    Remember,
+    SaveEnd,
+    NextItem,
+    CloseResult,
     PushItem,
     JoinBlock,
     JoinExit,
@@ -75,12 +78,10 @@ import {
     type Statement,
     Store,
 } from "../tree/statement.js";
-import type { Binding } from "../tree/binding.js";
-import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
 import { parameter, heldResult } from "./types.js";
 import { expression, printExpression } from "./code.js";
-import { binding, payloadVariant, bindingAttributes, origin, keyPattern, unreadName } from "./names.js";
+import { binding, payloadVariant, bindingAttributes, origin, keyPatterns, unreadName } from "./names.js";
 import type { BlockPrinter, Writer } from "./writer.js";
 // The blocks that an expression contains.
 export class Statements implements BlockPrinter {
@@ -103,6 +104,10 @@ export function routineBlock(out: mut<Writer>, tree: Tree, body: Block, unit: bo
 }
 
 function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail: boolean): void {
+    const group = singleGroup(tree, body);
+    if (group !== null) {
+        return contents(out, tree, group, unit, tail);
+    }
     out.text("{");
     out.depth += 1;
     for (let i: uint32 = 0; i < body.count; i += 1) {
@@ -110,20 +115,34 @@ function contents(out: mut<Writer>, tree: Tree, body: Block, unit: boolean, tail
         if (unit && i + 1 === body.count && is<Return>(row) && row.value === null && !row.failure && !row.success) {
             break;
         }
-        out.line();
-        if (is<Hold>(row) && i + 1 < body.count) {
-            const loop = tree.statement(body, i + 1);
-            if (is<Repeat>(loop) && rangeHead(out, tree, row, loop)) {
-                block(out, tree, loop.body);
+        statementLine(out, tree, body, i);
+        statementNotes(out, tree, body, i, false);
+        if (
+            is<Hold>(row) &&
+            i + 1 < body.count &&
+            tree.notes.lookup(tree.statementPosition(body, i), 2) === null &&
+            tree.notes.lookup(tree.statementPosition(body, i + 1), 1) === null
+        ) {
+            const next = tree.statement(body, i + 1);
+            const sampled = liveBranch(tree, row, next);
+            if (sampled !== null || (is<Repeat>(next) && rangeLoop(out, tree, row, next))) {
+                if (sampled !== null) {
+                    branch(out, tree, sampled);
+                }
                 i += 1;
+                statementNotes(out, tree, body, i, true);
                 continue;
             }
+        }
+        if (tail && i + 2 === body.count && tailUnit(out, tree, body, i)) {
+            break;
         }
         if (tail && i + 1 === body.count && is<Return>(row)) {
             returned(out, tree, row, true);
         } else {
             statement(out, tree, row);
         }
+        statementNotes(out, tree, body, i, true);
     }
     out.depth -= 1;
     out.line();
@@ -229,8 +248,6 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
         out.text(decimal(row.index));
         out.text(", ");
         expression(out, tree, row.limit);
-        out.text(", ");
-        quote(out, row.site);
         out.text(") ");
         block(out, tree, row.failed);
         return;
@@ -379,14 +396,25 @@ function continuation(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Repeat>(row)) {
         return repeat(out, tree, row);
     } else if (is<Jump>(row)) {
-        jump(out, row);
+        jump(out, tree, row);
     }
     out.text(";");
 }
 
-export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+function series(out: mut<Writer>, tree: Tree, rows: Block): void {
     for (let i: uint32 = 0; i < rows.count; i += 1) {
+        if (i !== 0) {
+            statementLine(out, tree, rows, i);
+        }
+        statementNotes(out, tree, rows, i, false);
         statement(out, tree, tree.statement(rows, i));
+        statementNotes(out, tree, rows, i, true);
+    }
+}
+
+export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
+    if (rows.count !== 0) {
+        series(out, tree, rows);
         out.line();
     }
 }
@@ -427,30 +455,14 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     opening(out, tree, row);
     const scan = row.traversal;
-    if (scan !== null && (scan.changing || scan.index !== null)) {
-        sequence(out, tree, row.body);
+    if (scan !== null && (scan.cursor !== null || scan.index !== null)) {
+        series(out, tree, row.body);
         out.depth -= 1;
         out.line();
         out.text("}");
         return;
     }
-    const test = row.head.test;
-    if (test !== null) {
-        if (row.head.prepare.count !== 0) {
-            out.text("{");
-            out.depth += 1;
-            out.line();
-            sequence(out, tree, row.head.prepare);
-        }
-        expression(out, tree, test);
-        if (row.head.prepare.count !== 0) {
-            out.depth -= 1;
-            out.line();
-            out.text("}");
-        }
-        out.text(" ");
-    }
-    const guarded = test === null && row.head.prepare.count !== 0;
+    const guarded = row.head.test === null && row.head.prepare.count !== 0;
     if (!guarded && !row.head.step && row.step.count === 0) {
         return block(out, tree, row.body);
     }
@@ -458,20 +470,22 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
     out.depth += 1;
     out.line();
     if (guarded) {
-        sequence(out, tree, row.head.prepare);
+        series(out, tree, row.head.prepare);
         out.line();
     }
     if (row.head.step) {
-        stepLabel(out, row);
+        stepLabel(out, tree, row);
     }
-    block(out, tree, row.body);
+    if (row.head.step || row.head.scopeBeforeStep) {
+        block(out, tree, row.body);
+    } else {
+        series(out, tree, singleGroup(tree, row.body) ?? row.body);
+    }
     if (row.step.count !== 0) {
-        out.line();
-        if (row.step.count === 1 && is<Store>(tree.statement(row.step, 0))) {
-            statement(out, tree, tree.statement(row.step, 0));
-        } else {
-            block(out, tree, row.step);
+        if (row.head.step || row.body.count !== 0) {
+            out.line();
         }
+        series(out, tree, row.step);
     }
     out.depth -= 1;
     out.line();
@@ -796,11 +810,8 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     block(out, tree, row.exits.exhausted);
     out.text(",");
     out.line();
-    out.text(
-        row.exits.failed === null
-            ? "tsonic_runtime::sequence::Advance::Failed(_) => "
-            : "tsonic_runtime::sequence::Advance::Failed(ts0_error) => ",
-    );
+    out.path("tsonic_runtime::sequence::Advance::Failed");
+    out.text(row.exits.failed === null ? "(_) => " : "(ts0_error) => ");
     failureExit(out, tree, row.exits.failed);
     out.text(",");
     out.line();
@@ -857,12 +868,7 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         out.line();
         const arm = tree.arms.at(tree.arms.item(row.arms, i));
-        for (let j: uint32 = 0; j < arm.keys.count; j += 1) {
-            if (j !== 0) {
-                out.text(" | ");
-            }
-            keyPattern(out, tree, tree.expressions.item(arm.keys, j));
-        }
+        keyPatterns(out, tree, arm.keys);
         out.text(" => ");
         block(out, tree, arm.body);
     }
@@ -876,32 +882,6 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
     out.text("}");
 }
 
-function presentPattern(out: mut<Writer>, tree: Tree, names: Run<Binding>): void {
-    out.text("if let ");
-    for (let side: uint32 = 0; side < 2; side += 1) {
-        if (side === 1) {
-            out.text(" = ");
-        }
-        if (names.count > 1) {
-            out.text("(");
-        }
-        for (let i: uint32 = 0; i < names.count; i += 1) {
-            if (i !== 0) {
-                out.text(", ");
-            }
-            out.text(side === 0 ? "Some(" : "&");
-            out.text(binding(tree, tree.bindings.item(names, i)));
-            if (side === 0) {
-                out.text(")");
-            }
-        }
-        if (names.count > 1) {
-            out.text(")");
-        }
-    }
-    out.text(" ");
-}
-
 function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     if (is<Choice>(row)) {
         out.text("'choice");
@@ -912,6 +892,29 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     const test = tree.expressionAt(row.test);
     if (is<Literal>(test) && test.type.name === "bool") {
         return block(out, tree, test.bits.word3 === 0 ? row.no : row.yes);
+    }
+    if (chainBranch(out, tree, row, printExpression)) {
+        return;
+    }
+    const payload = tree.checkedPayload(row.test);
+    if (payload !== null) {
+        const second = tree.otherPayload(row.test);
+        if (second !== null) {
+            return payloadPair(out, tree, row, payload, second);
+        }
+        const chosen = payload.taken ? row.yes : row.no;
+        const other = payload.taken ? row.no : row.yes;
+        const guard = row.guard && chosen.count === 0;
+        payloadPattern(out, tree, payload, guard);
+        if (guard) {
+            out.text(" else ");
+            block(out, tree, other);
+            out.text(";");
+            return;
+        }
+        out.text(" ");
+        block(out, tree, chosen);
+        return otherwise(out, tree, other);
     }
     const inverse = row.yes.count === 0 && row.no.count !== 0;
     const present = row.present;
@@ -926,11 +929,19 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
         return block(out, tree, row.no);
     }
     block(out, tree, row.yes);
-    if (row.no.count === 0) {
+    otherwise(out, tree, row.no);
+}
+
+function otherwise(out: mut<Writer>, tree: Tree, body: Block): void {
+    if (body.count === 0) {
         return;
     }
     out.text(" else ");
-    block(out, tree, row.no);
+    const next = alternative(tree, body);
+    if (next === null) {
+        return block(out, tree, body);
+    }
+    branch(out, tree, next);
 }
 
 function failureExit(out: mut<Writer>, tree: Tree, failed: Block | null): void {

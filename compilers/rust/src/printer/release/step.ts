@@ -8,7 +8,7 @@ import { sequence } from "../statement.js";
 import type { Writer } from "../writer.js";
 
 export function structureStep(out: mut<Writer>, tree: Tree, name: string, lifetimes: uint32, cleanup: Cleanup): void {
-    const owner = stepOwner(tree, name, lifetimes, cleanup.group);
+    const owner = stepOwner(tree, name, lifetimes, cleanup.group, cleanup.changes);
     header(out, owner, cleanup.fails, cleanup.executor, cleanup.group);
     cleanupBody(out, tree, cleanup);
     endStep(out);
@@ -38,7 +38,7 @@ export function cleanupBody(out: mut<Writer>, tree: Tree, cleanup: Cleanup): voi
 }
 
 export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    const owner = stepOwner(tree, row.name, row.lifetime ? 1 : 0, row.group);
+    const owner = stepOwner(tree, row.name, row.lifetime ? 1 : 0, row.group, false);
     header(out, owner, row.fails, row.executor, row.group);
     out.text("match self {");
     out.depth += 1;

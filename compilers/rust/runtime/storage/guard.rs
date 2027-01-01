@@ -74,7 +74,7 @@ mod tests {
                 panic!("polled during close");
             }, |_| {
                 assert_eq!(seen.replace(1), 0);
-                Err(fault::bounds("close"))
+                Err(fault::Failure::new("The index is out of range", "close"))
             }));
             let Poll::Ready(Closed(Err(error))) = future.poll(&mut close_context()) else { panic!() };
             assert_eq!(error.place(), "close");
@@ -88,12 +88,12 @@ mod tests {
             let message = Rc::new(Cell::new("early"));
             let error = message.clone();
             let task = task::started_with(native_future(async move { error }, |_| panic!()),
-                |value| Delivery::Failed(Failure::new(crate::Text::from(value.get()), "foreign")),
+                |value| Delivery::Failed(Failure::new(value.get(), "foreign")),
                 |_: ()| panic!())?;
             message.set("late");
             let Delivery::Failed(error) = task.wait().await else { panic!() };
             message.set("changed");
-            assert_eq!(error.message().as_str(), "late");
+            assert_eq!(error.message(), "late");
             Ok(())
         }).unwrap();
     }

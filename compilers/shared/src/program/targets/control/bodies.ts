@@ -82,7 +82,7 @@ export class Definition {
     readonly owner: TypeId | null;
     readonly actuals: List<TypeId>;
 
-    constructor(site: SourceSite, name: string | null, owner: TypeId | null, actuals: owned<List<TypeId>>) {
+    constructor(site: SourceSite, name: owned<string | null>, owner: TypeId | null, actuals: owned<List<TypeId>>) {
         this.site = site;
         this.name = name;
         this.owner = owner;
@@ -586,7 +586,7 @@ export class TaskLoss implements ImplicitlyCopyable {
     readonly site: SourceSite;
     readonly field: string | null;
     readonly related: SourceSite | null;
-    constructor(site: SourceSite, field: string | null, related: SourceSite | null) {
+    constructor(site: SourceSite, field: owned<string | null>, related: SourceSite | null) {
         this.site = site;
         this.field = field;
         this.related = related;

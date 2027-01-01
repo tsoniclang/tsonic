@@ -1,7 +1,7 @@
 import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
 import { Id } from "@base/identity/id";
-import { rowAt, rowCount } from "@platform/list";
+import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import type { Cleanup } from "@program/targets/control/cleanup";
@@ -15,7 +15,10 @@ export function selectedBody(selection: Selection, number: uint32, domain: Domai
 
 function borrowedInput(program: Program, layout: Layout, body: SelectedBody, id: BindingRef): boolean {
     const input = body.binding(id);
-    return !input.mode.owned() && (layout.pointer(input.type, input.mode) || layout.lifetime(input.type));
+    return (
+        !input.mode.owned() &&
+        (layout.pointer(input.type, input.mode) || layout.viewAddress(input.type) || layout.lifetime(input.type))
+    );
 }
 
 export function callerLoan(program: Program, layout: Layout, body: SelectedBody): boolean {
@@ -49,6 +52,58 @@ export class Source {
     readonly layout: borrow<Layout, layout>;
     readonly body: borrow<SelectedBody, body>;
     readonly cleanup: Cleanup;
+    wholeResult(): boolean {
+        const routine = this.body.id;
+        const result = this.body.signature.result;
+        return is<Id<InstanceKey>>(routine) && result.mode.read() && this.layout.wholeResult(routine, result.type);
+    }
+
+    wholeBinding(id: BindingRef): boolean {
+        const routine = this.body.id;
+        if (!is<Id<InstanceKey>>(routine)) {
+            return false;
+        }
+        const binding = this.body.binding(id);
+        if (!binding.mode.read()) {
+            return false;
+        }
+        if (binding.declaration !== null) {
+            const supply = this.layout.selection.unions.binding(this.body.number, id.position);
+            const declared = binding.declared;
+            const closed = declared !== null && !this.program.types.open(declared);
+            return (
+                (closed || !this.layout.families.generic(routine)) &&
+                this.layout.wholeUnion(binding.type, supply, false)
+            );
+        }
+        const signature: borrow<Signature> = this.body.signature;
+        const receiver = signature.receiver;
+        if (receiver !== null && receiver.position === id.position) {
+            return this.layout.wholeInput(routine, 0, binding.type);
+        }
+        for (let i: uint32 = 0; i < rowCount(signature.parameters); i += 1) {
+            if (rowAt(signature.parameters, i).position === id.position) {
+                return this.layout.wholeInput(routine, receiver === null ? i : i + 1, binding.type);
+            }
+        }
+        return false;
+    }
+
+    // The receiver or a parameter of this body.
+    isInput(id: BindingRef): boolean {
+        const receiver = this.body.signature.receiver;
+        if (receiver !== null && receiver.position === id.position) {
+            return true;
+        }
+        const parameters: borrow<List<BindingRef>> = this.body.signature.parameters;
+        for (let i: uint32 = 0; i < rowCount(parameters); i += 1) {
+            if (rowAt(parameters, i).position === id.position) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     constructor(program: Program, layout: Layout, body: SelectedBody, cleanup: owned<Cleanup>) {
         this.program = program;
         this.layout = layout;

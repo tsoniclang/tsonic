@@ -56,7 +56,7 @@ export class Forms {
     // A Copy implementation does not permit lending the receiver's storage.
     copiedSelf: boolean;
 
-    constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
+    constructor(doc: Document, homes: Homes, fn: uint32, owner: owned<string>, parent: uint32) {
         this.choice = new AddressChoice("");
         this.plainSelf = false;
         this.copiedSelf = false;
@@ -336,6 +336,15 @@ export class Forms {
             if (write) {
                 return missing("writable str");
             }
+            if (side === "result") {
+                const origin = this.loans.origin(j.field(row, "lifetime"));
+                if (!origin.isEmpty()) {
+                    let result = new Form("borrow<string, " + origin + ">", "borrow");
+                    result.origin = origin;
+                    result.payload = "string";
+                    return move(result);
+                }
+            }
             return new Form("string", input ? "str" : "copy-str");
         }
         const parameter = j.field(type, "generic");
@@ -361,15 +370,7 @@ export class Forms {
             child.copy = true;
             return move(child);
         }
-        // A fixed array can be lent directly when its closed element needs no conversion.
-        // The link rejects a String substitution before the borrow is emitted.
-        if (input && slice === 0 && child.conversion.startsWith("array(param(")) {
-            child.conversion = "direct";
-        }
         if (child.conversion !== "direct") {
-            if (!write && slice === 0 && child.conversion === "string") {
-                return new Form("string", input ? "ref-string" : "copy-string");
-            }
             return missing("a loan would point into a conversion");
         }
         if (slice !== 0) {
@@ -381,6 +382,8 @@ export class Forms {
             if (write) {
                 child.text = "mut<" + child.text + ">";
             }
+        } else if (!write && child.text === "string") {
+            child.conversion = "copy-string";
         } else if (!write && child.copy) {
             child.conversion = "copy";
         } else {
@@ -446,7 +449,7 @@ export class Forms {
             return direct(builtin, builtin !== "Unknown" && builtin !== "Error");
         }
         if (name === "alloc::string::String") {
-            return new Form("string", "string");
+            return direct("string", false);
         }
         const args = argumentsOf(j, row);
         const thread = this.doc.canonical(j.field(row, "id"));
@@ -664,15 +667,6 @@ export class Forms {
         return mode;
     }
 
-    // Record the conversion leaf before a surrounding form rewrites its type.
-    // Rust parameter identifiers cannot contain either delimiter.
-    leaf(form: Form): string {
-        if (form.conversion !== "direct" || form.binder.isEmpty()) {
-            return form.conversion;
-        }
-        return "param(" + form.binder + ")";
-    }
-
     private container(type: uint32, kind: string, length: string, side: string): Form {
         if (type === 0) {
             return missing("missing element type");
@@ -692,8 +686,6 @@ export class Forms {
                     : "A unit element has no Tsonic value. Use a named Rust type.",
             );
         }
-        const conversion = this.leaf(value);
-        value.conversion = conversion;
         if (!optional) {
             value.binder = "";
         }
@@ -757,7 +749,7 @@ export class Forms {
                 paths.push(path);
             }
             fields.push(name + ": " + value.text);
-            conversions.push(name + "=" + this.leaf(value));
+            conversions.push(name + "=" + value.conversion);
         }
         if (fields.len() === 0) {
             return direct("void", true);
@@ -775,7 +767,7 @@ export class Forms {
         if (value.waits || !value.origin.isEmpty() || !value.itemFailure.isEmpty()) {
             return missing("iterator items need independent synchronous values");
         }
-        const leaf = this.leaf(value);
+        const leaf = value.conversion;
         value.itemFailure = value.failure;
         value.failure = "none";
         value.conversion = value.itemFailure === "none" ? leaf : "item-" + value.itemFailure + "(" + leaf + ")";
@@ -798,8 +790,6 @@ export class Forms {
                 return this.iteration(type);
             }
             let value = this.read(type, "result");
-            const conversion = this.leaf(value);
-            value.conversion = conversion;
             value.text = "Task<" + value.text + ">";
             value.waits = true;
             return move(value);
@@ -866,7 +856,7 @@ export class Forms {
                 paths.push(dependency);
             }
             params.push(`arg${params.len()}: ${inputText(value)}`);
-            conversions.push(this.leaf(value));
+            conversions.push(value.conversion);
         }
         let result = this.read(j.get(sig, "output"), "result");
         if (!result.error.isEmpty()) {
@@ -884,7 +874,7 @@ export class Forms {
         if (!plain && result.failure !== "failure") {
             return missing("callback must return Result<T, tsonic_runtime::Failure>");
         }
-        conversions.push(this.leaf(result));
+        conversions.push(result.conversion);
         const conversion = (plain ? "once" : kind) + "(" + conversions.join(",") + ")";
         let fn = new Form("(" + params.join(", ") + ") => " + result.text, conversion);
         for (const dependency of result.dependencies) {
@@ -899,10 +889,9 @@ export class Forms {
     }
 }
 
-// Text and Position can be cloned when reading a field, but Rust consumes
-// the handle when a native parameter takes it by value.
+// Native inputs consume the Position handle even when fields allow a copy.
 function copiedInput(form: Form): boolean {
-    return form.copy && form.text !== "string" && form.text !== "Position";
+    return form.copy && form.text !== "Position";
 }
 
 export function inputText(form: Form): string {
@@ -913,7 +902,6 @@ export function inputText(form: Form): string {
         form.conversion === "&" ||
         form.conversion === "&mut" ||
         form.conversion === "str" ||
-        form.conversion === "ref-string" ||
         form.conversion === "usize" ||
         form.conversion === "isize"
     ) {

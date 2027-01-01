@@ -1,24 +1,39 @@
 import { rolePointer } from "@source/facts";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
-import { kindArray } from "@types/domains/domains";
+import { kindArray, kindBoolean, kindChar, kindString, kindList } from "@types/domains/domains";
+import { optionalPayload } from "@program/types/type-contents";
 import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Boxes } from "./box.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 
+import { UnionNames } from "./union.js";
+
 export class StructNames {
+    unions: UnionNames;
+    contracts: List<string>;
     private positions: Uint32Vector;
+    private applications: Uint32Vector;
     private words: List<string>;
     private sources: List<string>;
     private modules: List<string>;
 
     constructor(count: uint32) {
+        this.contracts = createList<string>();
+        this.unions = new UnionNames();
         this.positions = zeros(count);
+        this.applications = zeros(count);
         this.words = createList<string>();
         this.sources = createList<string>();
         this.modules = createList<string>();
+    }
+
+    alias(this: mut<StructNames>, id: TypeId, first: TypeId): void {
+        const slot = this.positions.at(first.position);
+        this.positions.replace(id.position, slot);
     }
 
     add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
@@ -28,12 +43,29 @@ export class StructNames {
         appendRow(this.words, word);
     }
 
+    apply(this: mut<StructNames>, id: TypeId, scope: string, word: string): void {
+        appendRow(this.modules, scope);
+        appendRow(this.words, word);
+        appendRow(this.sources, word);
+        this.applications.replace(id.position, rowCount(this.words));
+    }
+
+    application(id: TypeId, qualified: boolean): string | null {
+        const slot = this.applications.at(id.position);
+        if (slot === 0) {
+            return null;
+        }
+        const word = rowAt(this.words, slot - 1);
+        const scope = rowAt(this.modules, slot - 1);
+        return qualified ? concat("crate::", concat(scope, concat("::", word))) : word;
+    }
+
     /** Stem of the selected closed type, before Rust keyword escaping and scope collisions. */
-    source(type: TypeId): string {
+    source(type: TypeId): borrow<string, this> {
         return rowAt(this.sources, this.positions.at(type.position) - 1);
     }
 
-    name(type: TypeId): string {
+    name(type: TypeId): borrow<string, this> {
         return rowAt(this.words, this.positions.at(type.position) - 1);
     }
     sibling(type: TypeId, name: string): string {
@@ -60,14 +92,43 @@ export function identity(program: Program, id: TypeId): boolean {
     return layout !== null && layout.form.reference;
 }
 
-/** True if the emitted value has exactly this number of parts. A native structure and an identity have further fields. */
-export function wholeValue(program: Program, type: TypeId, parts: uint32): boolean {
+// Reference identity only requires an extra byte if the field tuple can be empty.
+export function needsStride(program: Program, boxes: Boxes, id: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = program.classLayout(id);
+    if (layout === null || !layout.form.reference) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        const field = program.field(program.at(layout.fields, i));
+        if (!field.content.owned()) {
+            continue;
+        }
+        const kind = program.types.storageKind(field.type);
+        if (
+            kind.numeric() ||
+            kind.same(kindBoolean) ||
+            kind.same(kindChar) ||
+            kind.same(kindString) ||
+            kind.same(kindList)
+        ) {
+            return false;
+        }
+        const payload = optionalPayload(program, field.type);
+        if (boxes.has(payload ?? field.type)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** True if the emitted value has exactly this number of parts. A native structure and a stored identity marker have further fields. */
+export function wholeValue(program: Program, boxes: Boxes, type: TypeId, parts: uint32): boolean {
     if (program.types.kind(type).same(kindArray)) {
         const size = program.types.size(program.types.extent(type));
         return size !== null && size === parts;
     }
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout !== null && (layout.form.external !== null || layout.form.reference)) {
+    if (layout !== null && (layout.form.external !== null || needsStride(program, boxes, type))) {
         return false;
     }
     const fields = program.fieldsOf(type);
@@ -79,7 +140,7 @@ export class FieldName implements ImplicitlyCopyable {
     readonly source: string;
     readonly native: string;
     readonly storage: string;
-    constructor(owner: string, source: string, native: string, storage: string) {
+    constructor(owner: owned<string>, source: owned<string>, native: owned<string>, storage: owned<string>) {
         this.storage = storage;
         this.owner = owner;
         this.source = source;

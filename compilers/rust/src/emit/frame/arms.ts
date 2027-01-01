@@ -1,3 +1,4 @@
+import { referenceHome } from "./bindings.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -14,7 +15,7 @@ import {
 } from "@platform/core";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "@platform/list";
 import { ArmPath, type Component, Deref, FieldPath, Location, SavedIndex } from "@program/targets/control/events";
-import { Binding } from "../../tree/binding.js";
+import type { Binding } from "../../tree/binding.js";
 import { Address, Element, type Expression, Extract, Field, Load, Payload } from "../../tree/expression.js";
 import { HeldMatch, HeldPart } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -549,8 +550,7 @@ export class HeldArms {
             if (part.contained) {
                 continue;
             }
-            const name = tree.bindings.add(new Binding(null, "arm", false, null));
-            tree.markReference(name);
+            const name = referenceHome(tree, "arm");
             const row = tree.expressionAt(this.rows.at(part.use.rows + part.use.depth));
             const place = tree.expressions.add(row);
             ids.append(tree.heldParts.add(new HeldPart(name, place, part.changes)));

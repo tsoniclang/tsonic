@@ -82,7 +82,7 @@ mod tests {
                 steps.push(Job::Range(self.children.into_iter()));
             }
             match self.failure {
-                Some(place) => Err(crate::fault::bounds(place)),
+                Some(place) => Err(crate::fault::Failure::new("The index is out of range", place)),
                 None => Ok(()),
             }
         }

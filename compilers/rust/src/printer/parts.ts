@@ -1,10 +1,17 @@
+import { inferredInteger } from "./numbers.js";
+import { Literal } from "../tree/literal.js";
+import { patternInput } from "./condition.js";
+import type { Block } from "../tree/block.js";
+import type { Run } from "../tree/run.js";
+import type { Branch, CheckedPayload } from "../tree/statement.js";
 import {
     type Assign,
     type Attempt,
     type BindingPattern,
     type Decompose,
     Destroy,
-    type Evaluate,
+    Evaluate,
+    Return,
     type Grow,
     type Hold,
     Initialize,
@@ -22,6 +29,7 @@ import {
     Field,
     Global,
     Instruction,
+    Invoke,
     Load,
     Matches,
     Method,
@@ -35,10 +43,10 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
-import { printType } from "./types.js";
+import { inputType } from "./types.js";
 import { assembledPart } from "./access.js";
-import { expression } from "./code.js";
-import { binding, bindingAttributes, origin, pattern as variantPattern, unreadName } from "./names.js";
+import { expression, printExpression } from "./code.js";
+import { binding, bindingAttributes, origin, pattern as variantPattern, unreadName, payloadBinding } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
@@ -230,7 +238,7 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     const annotation = row.annotation;
     if (annotation !== null) {
         out.text(": ");
-        printType(out, tree, annotation);
+        inputType(out, tree, annotation);
     }
     out.text(" = ");
     const arm = row.variant;
@@ -241,7 +249,9 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     expression(out, tree, row.value);
     out.text(" { ");
     variantPattern(out, arm, true);
-    out.text(" => payload, _ => unreachable!() }");
+    out.text(" => ");
+    out.text(arm.word);
+    out.text(", _ => unreachable!() }");
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
@@ -274,7 +284,7 @@ function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     out.text("let mut ");
     out.text(name);
     out.text(": Option<");
-    printType(out, tree, row.variable.type);
+    inputType(out, tree, row.variable.type);
     out.text("> = ");
     if (initial !== null) {
         out.text("Some(");
@@ -338,6 +348,11 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
             out.text(" ");
             out.text(op);
             out.text("= ");
+            const right = tree.expressionAt(value.right);
+            const text = is<Literal>(right) ? inferredInteger(right) : null;
+            if (text !== null) {
+                return out.text(text);
+            }
             expression(out, tree, value.right);
             return;
         }
@@ -353,8 +368,44 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
     out.text(");");
 }
 
+export function tailUnit(out: mut<Writer>, tree: Tree, body: Block, position: uint32): boolean {
+    const row = tree.statement(body, position);
+    const next = tree.statement(body, position + 1);
+    if (
+        !is<Evaluate>(row) ||
+        row.annotation !== null ||
+        !is<Return>(next) ||
+        next.value !== null ||
+        !next.success ||
+        next.failure
+    ) {
+        return false;
+    }
+    const call = tree.expressionAt(row.value);
+    if (!is<Invoke>(call) || !call.unit || !call.fails) {
+        return false;
+    }
+    const last = tree.statementPosition(body, position + 1);
+    if (
+        tree.notes.lookup(tree.statementPosition(body, position), 2) !== null ||
+        tree.notes.lookup(last, 1) !== null ||
+        tree.notes.lookup(last, 2) !== null
+    ) {
+        return false;
+    }
+    printExpression(out, tree, row.value, false);
+    return true;
+}
+
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
     const value = tree.expressionAt(row.value);
+    const type = row.annotation;
+    if (type !== null) {
+        out.text("let _: ");
+        inputType(out, tree, type);
+        out.text(" = ");
+        return expression(out, tree, row.value);
+    }
     if (is<Optional>(value) && value.value === null) {
         out.text("()");
         return;
@@ -366,6 +417,7 @@ export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
         return;
     }
     if (
+        row.mustUse ||
         is<Address | Load | Negated | Minus | Method | Global | Binary>(value) ||
         (is<Instruction>(value) && value.mustUse())
     ) {
@@ -387,7 +439,7 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
     const test = tree.expressionAt(id);
     if (is<Matches>(test)) {
         const tags = test.tags;
-        if (is<boolean>(tags) || tags.count !== 1) {
+        if (is<boolean>(tags) || tags.count !== 1 || tree.tags.at(tree.tags.item(tags, 0)).path === "") {
             return false;
         }
         out.text("if let ");
@@ -418,4 +470,74 @@ export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
         endTail(out, row.executor);
     }
     out.text(")");
+}
+
+export function payloadPair(
+    out: mut<Writer>,
+    tree: Tree,
+    row: Branch,
+    first: CheckedPayload,
+    second: CheckedPayload,
+): void {
+    if (row.guard) {
+        out.text("let ");
+        out.text(binding(tree, second.name));
+        out.text(" = ");
+    }
+    out.text("match ");
+    const subject = patternInput(out, tree, first.value, first.byReference);
+    scrutinee(out, tree, subject);
+    out.text(" {");
+    out.depth += 1;
+    const blocks = out.blocks;
+    out.line();
+    payloadBinding(out, tree, first);
+    out.text(" => ");
+    blocks.block(out, tree, first.taken ? row.yes : row.no);
+    out.line();
+    payloadBinding(out, tree, second);
+    out.text(" => ");
+    if (row.guard) {
+        out.text(binding(tree, second.name));
+        out.text(",");
+    } else {
+        blocks.block(out, tree, second.taken ? row.yes : row.no);
+    }
+    out.depth -= 1;
+    out.line();
+    out.text(row.guard ? "};" : "}");
+}
+
+export function payloadPattern(out: mut<Writer>, tree: Tree, row: CheckedPayload, guard: boolean): void {
+    out.text(guard ? "let " : "if let ");
+    payloadBinding(out, tree, row);
+    out.text(" = ");
+    const subject = patternInput(out, tree, row.value, row.byReference);
+    scrutinee(out, tree, subject);
+}
+
+export function presentPattern(out: mut<Writer>, tree: Tree, names: Run<Binding>): void {
+    out.text("if let ");
+    for (let side: uint32 = 0; side < 2; side += 1) {
+        if (side === 1) {
+            out.text(" = ");
+        }
+        if (names.count > 1) {
+            out.text("(");
+        }
+        for (let i: uint32 = 0; i < names.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            out.text(side === 0 ? "Some(" : "&");
+            out.text(binding(tree, tree.bindings.item(names, i)));
+            if (side === 0) {
+                out.text(")");
+            }
+        }
+        if (names.count > 1) {
+            out.text(")");
+        }
+    }
+    out.text(" ");
 }

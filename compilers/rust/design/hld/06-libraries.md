@@ -38,6 +38,7 @@ See [native identities and omitted methods](06c-rustdoc.md) for publication of c
 - A name such as `std::fs` or `regex` is what Rust writes after `use`. Its first part is a dependency in the `Cargo.toml` of the package, under the name that it has there, or `std`, `core`, `alloc`. A `-` in the name of a crate is `_`, as in Rust.
 - `cargo metadata --format-version 1 --locked --offline` gives the crates with their versions, features and folders. It needs no output, because `Cargo.toml` stands in the root (R20). If `Cargo.lock` is missing when needed or a crate is absent, RUST_LINK names the dependency and says to run `cargo fetch`. Never fetch from the compiler.
 - **Identity:** the name, the version and the checksum of `Cargo.lock`. For a registry crate hash the cached `.crate` archive. Require the record Cargo wrote in `Cargo.lock` with that name, version, source and checksum together. The locked metadata supplies the package identities. Never infer a package from a checksum alone. For a folder or Git checkout hash its source files.
+- **Package paths.** Supply the declared Cargo package name before `@` and keep the complete inspection identity and content digest as the opaque instance suffix. The native files of an application use `native`, distinct from `project` for its language sources. A standard library uses the same instance convention and retains its reserved identity after the separator. Module naming must never interpret a Cargo source URI. A dependency rename does not change the package.
 - **Several versions.** Cargo can build two versions of one crate. A package gets the one that its own `Cargo.toml` names, and their types are different types, as for Rust.
 - The shared npm reader resolves Tsonic libraries through the importing package's `package.json` and `node_modules`. The import name comes from the selected package's `tsonic.json`. Preserve the npm instance even if a Cargo package has the same name. Pure Tsonic code needs no Cargo dependency.
 - A package with native Rust code ships its own `Cargo.toml` and Rust sources inside that npm package. For each such library used by the application, the user supplies a direct Cargo path dependency on the selected folder. Match the resolved path to that npm instance, including nested installs and workspace links. Use the dependency alias Cargo resolves in emitted paths. Dependencies used only inside that crate stay transitive.
@@ -219,9 +220,9 @@ A native bound discharged by conversion, the error side of a converted Result an
 | `tsonic_runtime::F16`, `tsonic_runtime::BF16` | `float16`, `bfloat16` | none. A plain `u16` remains `uint16`. |
 | `usize`, `isize` | `uint64`, `int64` including owned containers | `as` on these 64-bit hosts. No borrowed converted storage. |
 | `char` as input or result | `char` | identity |
-| `&str` | `string` for read input or declared value result | `text.as_str()` or `Text::from(x)` |
-| `String` | `string` | a copy of the bytes, since a text has a count beside them |
-| `Text`, `Failure` of `tsonic_runtime` | `string`, `Error` | preserve the backing and failure identity |
+| `&str` | `string` for a read input or value result, `borrow<string, origin>` for a result with a proven input origin | lend the slice, including under Option. Use `x.to_owned()` when the declaration requires a value or there is no input origin. |
+| `String` | `string` | pass the owner directly, including inside compatible containers |
+| `Failure` of `tsonic_runtime` | `Error` | preserve failure identity |
 | `Vec<T>`, `[T; N]`, `Option<T>` | `T[]`, `T[N]`, `T \| null` | Move compatible storage. For an owned conversion rebuild the same shape element by element. Never reinterpret a borrowed container with converted elements. |
 | `&[T]`, `&mut [T]` | `Slice<T>`, `mut<Slice<T>>` | none. Left out if `T` has a conversion. |
 | `&T`, `&mut T`, `T` as an input | read, `mut<T>`, read for a proven Plain and Copy value as in part 6C §10, otherwise `owned<T>` | a reference for this call, one Rust copy for a plain by-value input |
@@ -326,7 +327,7 @@ For example, a file reader with a direct error exit can use this form.
     const text = readText(path);      // fn read_to_string<P: AsRef<Path>>(path: P) -> io::Result<String>
 
     let text = match native(|| std::fs::read_to_string(path.as_str())) {
-        Ok(value) => Text::from(value),
+        Ok(value) => value,
         Err(error) => return Err(from_io(error, "main.ts:3:14")),
     };
 
@@ -345,7 +346,7 @@ For example, a file reader with a direct error exit can use this form.
   Test that a Send bound alone accepts T with a hook, a borrowed input
   still accepts it and a by-value input with that obligation is refused.
 - **Retained items.** Rust `Drop` cannot run a checked release schedule or return a close error. At selection refuse a native class with an owned part that needs planned release. Use the writer interface’s owned edges on the closed class, including private fields. Check the part, never the native owner’s own guard. A borrowed part imposes no such duty. A copied handle retains its storage edges for escape and thread checks, but transfers no release duty to Rust Drop. Use the shared copied-handle fact. Report RUST_LINK at the first selected native call on that class, otherwise at its Type demand. No output. Test a `Deque<T>` retaining three numbered owners with a tracing hook and popping one, and a sequence whose close can fail both as `T` and in a fixed field. Allow plain numbers.
-- **Bounds.** Read facts.contents for the terminal type of each binding path and validate the actual instantiation, associated items and receiver. A generated wrapper needs its own evidence. For `f<string[]>(xs)` a consumed Vec of Text can be converted element by element. A borrowed Vec of String cannot point into a Vec of Text. Use a call-local conversion only under a checked read contract that neither retains nor returns any part of it.
+- **Bounds.** Read facts.contents for the terminal type of each binding path and validate the actual instantiation, associated items and receiver. A generated wrapper needs its own evidence. For `f<string[]>(xs)` the list already stores String elements. Pass its storage directly under the selected mode. Use a call-local conversion only under a checked read contract that neither retains nor returns any part of it.
 - **Threads.** Require both the source crossing proof and the native Send or Sync obligation. No blanket unsafe implementation for a source category. Transfer an owned message instead only if the provider contract admits that representation.
 
 **Panic.** A provider panic outside its contract crossing into generated code ends the process. With unwinding use a native guard that aborts on unwind around each foreign entry, callback boundary, poll and native destruction, including worker execution. Cover message extraction when converting native errors. In abort mode the process already stops. A panic caught entirely inside the provider stays there. A worker panic crossing the boundary must not be mistaken for a successful join, a language error or an absent reply. Keep ordinary Err as the declared error. `read(path)` with a native Err uses `Err(from_native(e,site))` and the selected failure route.
@@ -357,7 +358,7 @@ For example, a file reader with a direct error exit can use this form.
     native(|| each(&*rows, |n| f.call(n)));
 
 - The inputs of the closure get the conversions of results, and its result that of an input. Resolve Fn, FnMut and FnOnce at the conversion leaf, including a function returned by a callback or held in a transferred container. A returned native Function must bind its environment, invocation and release contracts. Use its code table. A bare Rust closure needs equivalent evidence.
-- An adapter borrowing the caller’s handle may run only during the invocation. For later calls require an owned input, permitted retention, a Rust `'static` parameter and independent backing for the actual environment, including erased loans. Keep the explicit `'static` bound of each Rust callback input in its link, including `impl Fn`, named parameters and where clauses. Check it at the selected input even if the type texts match. Rustdoc need not check function bodies. A during-only, unretained input needs no such bound. Check the thread and any Send or Sync requirement. Report RUST_LINK at a use missing that evidence.
+- An adapter borrowing the caller’s handle may run only during the invocation. For later calls require an owned input, permitted retention, a Rust `'static` parameter and independent backing for the actual environment, including erased loans. Write the permanent lifetime on the retained callback in the adapter signature itself, including an optional callback. Apply this to every retaining provider. Keep the explicit `'static` bound of each Rust callback input in its link, including `impl Fn`, named parameters and where clauses. Check it at the selected input even if the type texts match. Rustdoc need not check function bodies. A during-only, unretained input needs no such bound. Check the thread and any Send or Sync requirement. Report RUST_LINK at a use missing that evidence.
 - Compare callback inputs by position, ignoring synthetic Rustdoc parameter names.
   When Rust supplies `String` or `Option<String>` to a read parameter,
   convert to an owned temporary and lend it only for the invocation.
@@ -396,8 +397,8 @@ std::process::Command regardless of import order.
   | Declaration | Function |
   | --- | --- |
   | read input `x: T` (scalar values can use `x: T` directly), `mut<T>`, `owned<T>` | `x: &T`, `x: &mut T`, `x: T`, with the forms of section 5 |
-  | `x: string` | `x: &Text`, `x: &str` |
-  | `x: owned<string>` | `x: Text` by value, including the corresponding nullable form |
+  | `x: string` | `x: &str` or an exact loan `x: &String` |
+  | `x: owned<string>` | `x: String` by value, including the corresponding nullable form |
   | result `borrow<T, x>` | `&'a T` with the lifetime of `x` |
   | can fail | `Result<T, E>` with any `E`, best `Failure`. A function without `Result` is allowed too. |
   | `Task<T>` | async fn or future. Drop closes it unless the binding supplies more work. Result around a future covers entry failure. |
@@ -459,7 +460,7 @@ Use the published Program and its selection for the checked interface.
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
 | `emitRust(program, options)` | a project with the generated files and a manifest, or a diagnostic with a code of the [HLD](../HLD.md#5-limits-and-refusals) |
 
-Register one provider per id with Supply. For a template, the Rust reader closes its signature, conversions and bounds once per selected application in declared argument order. Keep the result under that provider and application. For example, take<int32> uses direct and take<string> converts String. A uniform binding supplied by the API applies to every use. Check each use before emission. Compare a native file’s concrete signature to the same instantiation. A missing application cannot borrow another application’s conversions.
+Register one provider per id with Supply. For a template, the Rust reader closes its signature, conversions and bounds once per selected application in declared argument order. Keep the result under that provider and application. For example, take<int32> and take<string> both pass the selected value directly. A uniform binding supplied by the API applies to every use. Check each use before emission. Compare a native file’s concrete signature to the same instantiation. A missing application cannot borrow another application’s conversions.
 
 For `defer(move(f))` bound to `once_with(f)`, transfer an independent callback under section 7. The next request may call it once. Dropping the iterator before next still ends it. A captured local loan cannot satisfy this binding.
 
@@ -728,8 +729,7 @@ store a direct reference. In particular an optional
 tuple of references needs a different interface. For an optional
 exclusive loan read, change and insert again or use an explicit borrowed result.
 
-For returned Cow<str> take into_owned and convert the resulting String
-to text. For a returned NonZero integer take get and convert the integer.
+For a returned Cow<str> take into_owned once and transfer the String. For a returned NonZero integer take get and convert the integer.
 For a returned integer Range read start and end into the corresponding
 two-field record. Keep those operations on the link, including the
 conversion of each endpoint. The regex text Replacer bound admits a text

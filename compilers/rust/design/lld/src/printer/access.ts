@@ -1,5 +1,14 @@
 /** [lld]
+ * Use a multiline match group with one arm per line, including the fallback.
+ * Measure alternatives of matches! as a single sequence, breaking before each bar when the resolved names make the pattern too wide.
+ * A constant test still evaluates its operand. Group its block in an operator.
  * Owns: Scope of a borrowed place and the patterns that reach below an arm of a union.
+ * Print a place from the outermost tag down to the borrowed field. Hold a group of selected sibling fields in the same match.
+ * Pass paths separately to the import plan, including fields of assembled values. Preserve ref and ref mut in shorthand.
+ * Measure alternatives and arm lists in the module. A struct rest pattern has no trailing comma.
+ * A whole unboxed optional payload of a named place takes its checked shared reference directly. Keep patterns for writes, sibling fields, nested arms, boxes and temporaries.
+ * Use None as the fallback only for an outer option whose inner pattern is irrefutable.
+ * Bind the innermost selected field by shorthand and use the arm word for a whole value.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -12,6 +21,11 @@ import { type Expression, type Part, type Matches, type Extract } from "../tree/
 import type { Id } from "@base/identity/id";
 import type { HeldPart } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
+
+/** [lld] A test of the sole absence tag tests its owner once using the native option predicate. Negation selects the complementary predicate. */
+export function absentSubject(tree: Tree, test: Expression): Id<Expression> | null {
+    design();
+}
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
@@ -47,16 +61,6 @@ export class ArmPrinter {
     place(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
         design();
     }
-}
-
-/** [lld] The pattern that ends at one field of a struct. Used below an arm
- * and inside of a value that a constructor assembles. For both single and
- * grouped fields use shorthand when a binding names its own field. Retain
- * the binding mode, including ref and ref mut. Nested patterns keep their
- * explicit field names.
- */
-export function fieldPattern(structure: string, name: string, inner: string): string {
-    design();
 }
 
 export function groupElements(out: mut<Writer>, tree: Tree, run: Run<Expression>): Uint32Vector | null {

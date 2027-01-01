@@ -120,7 +120,7 @@ export class Route implements ImplicitlyCopyable {
     readonly specifier: string;
     readonly destination: ModuleKey;
 
-    constructor(owner: string, specifier: string, destination: ModuleKey) {
+    constructor(owner: owned<string>, specifier: owned<string>, destination: ModuleKey) {
         design();
     }
 }

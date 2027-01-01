@@ -3,7 +3,7 @@
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 
 export const noLoop = "A label stands before while, do or for.";
@@ -14,7 +14,7 @@ export class Label implements ImplicitlyCopyable {
     readonly name: string;
     readonly site: Span;
 
-    constructor(name: string, site: Span) {
+    constructor(name: owned<string>, site: Span) {
         design();
     }
 }

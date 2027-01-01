@@ -1,4 +1,5 @@
 /** [lld]
+ * Use the same receiver mutability as direct cleanup. Matching a consumed enum requires no mutable receiver.
  * Owns: Iterative release of structs and enums.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */

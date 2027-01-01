@@ -342,7 +342,7 @@ export class SelectedCall implements ImplicitlyCopyable {
     readonly actuals: TypeRange;
 
     readonly selection: string | null;
-    constructor(target: DeclarationId, self: TypeId | null, actuals: TypeRange, selection: string | null) {
+    constructor(target: DeclarationId, self: TypeId | null, actuals: TypeRange, selection: owned<string | null>) {
         this.selection = selection;
         this.target = target;
         this.self = self;
@@ -356,7 +356,7 @@ export class SelectedCall implements ImplicitlyCopyable {
 // identity includes both arms without demanding an unchosen arm.
 export class ScalarForm implements ImplicitlyCopyable {
     readonly label: string;
-    constructor(label: string) {
+    constructor(label: owned<string>) {
         this.label = label;
     }
 }

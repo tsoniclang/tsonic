@@ -91,7 +91,7 @@ export class Fails implements ImplicitlyCopyable {
     readonly name: string;
     readonly possible: boolean;
 
-    constructor(name: string, possible: boolean) {
+    constructor(name: owned<string>, possible: boolean) {
         design();
     }
 }
@@ -285,14 +285,14 @@ export type ClassFact = Category | Identity | Equality | Crossing | Released | N
 
 export class AllowedText implements ImplicitlyCopyable {
     readonly text: string;
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         design();
     }
 }
 
 export class AllowedNumber implements ImplicitlyCopyable {
     readonly value: string;
-    private constructor(value: string) {
+    private constructor(value: owned<string>) {
         design();
     }
 
@@ -356,7 +356,7 @@ export const roleSimdGather = new RuntimeRole("simd.gather", false);
 export class ForeignFact implements ImplicitlyCopyable {
     readonly name: string;
     readonly value: string;
-    constructor(name: string, value: string) {
+    constructor(name: owned<string>, value: owned<string>) {
         design();
     }
 }
@@ -404,7 +404,7 @@ export class DeviceFact implements ImplicitlyCopyable {
     readonly name: string;
     readonly value: string;
 
-    constructor(name: string, value: string) {
+    constructor(name: owned<string>, value: owned<string>) {
         design();
     }
 
@@ -442,7 +442,7 @@ export class MarkerFact implements ImplicitlyCopyable {
     readonly field: string;
     readonly place: AttributePlace | null;
 
-    constructor(key: string, value: string, field: string) {
+    constructor(key: owned<string>, value: owned<string>, field: owned<string>) {
         design();
     }
 }

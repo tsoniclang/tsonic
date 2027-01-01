@@ -122,13 +122,8 @@ export class Bindings {
             const link = reader.find(row.rules.id);
             if (link !== null) {
                 let closed = closedBinding(program, row, reader, link);
-                const chosen: borrow<Link | null> = closed.link;
-                const issue =
-                    chosen === null || !row.rules.id.endsWith("#binding")
-                        ? ""
-                        : compareFunction(chosen, declaration(program, row, reader), executor);
-                if (!issue.isEmpty()) {
-                    closed = new Match(null, issue);
+                if (row.rules.id.endsWith("#binding") && closed.link !== null) {
+                    closed = compareFunction(move(closed), declaration(program, row, reader), executor);
                 }
                 supply(options, program, key, closed, output);
             }

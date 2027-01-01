@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type borrow, type ImplicitlyCopyable } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable } from "../../platform/core.js";
 import { type Terminal } from "./terminals.js";
 
 /** [lld]
@@ -14,7 +14,7 @@ import { type Terminal } from "./terminals.js";
 export class DecodedToken implements ImplicitlyCopyable {
     readonly kind: Terminal;
     readonly text: string;
-    private constructor(kind: Terminal, text: string) {
+    private constructor(kind: Terminal, text: owned<string>) {
         design();
     }
     static word(text: string): DecodedToken {

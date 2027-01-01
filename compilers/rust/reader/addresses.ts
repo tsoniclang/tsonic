@@ -116,7 +116,7 @@ export class AddressChoice {
     readonly suffix: string;
     inputs: Map<uint32, string>;
 
-    constructor(suffix: string) {
+    constructor(suffix: owned<string>) {
         this.suffix = suffix;
         this.inputs = new Map<uint32, string>();
     }

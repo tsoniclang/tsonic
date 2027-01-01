@@ -109,7 +109,7 @@ class Stop implements Copy {
     readonly line: string;
     readonly below: string;
 
-    constructor(line: string, below: string) {
+    constructor(line: owned<string>, below: owned<string>) {
         this.line = line;
         this.below = below;
     }
@@ -130,7 +130,7 @@ class TrailFile {
     readonly path: string;
     readonly text: string | null;
 
-    constructor(path: string, text: string | null) {
+    constructor(path: owned<string>, text: owned<string | null>) {
         this.path = path;
         this.text = text;
     }

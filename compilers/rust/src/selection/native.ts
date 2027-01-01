@@ -4,7 +4,7 @@ import { structNames } from "./members.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
-import { type ImplicitlyCopyable, type borrow, move, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type borrow, move, type uint32 } from "@platform/core";
 import { type List, appendRow, createList } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -104,7 +104,7 @@ export class ExternalType implements ImplicitlyCopyable {
     readonly parameters: uint32;
     readonly identity: boolean;
 
-    constructor(program: Program, id: string, layout: ClassLayout) {
+    constructor(program: Program, id: owned<string>, layout: ClassLayout) {
         const site = program.site(layout.origin);
         const module = program.module(site.module);
         this.id = id;
@@ -122,7 +122,7 @@ export function externalSites(program: Program): List<ExternalSite> {
     if (program.externals() === 0) {
         return move(result);
     }
-    const names = structNames(program, null, null);
+    const names = structNames(program, null, null, null);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         appendRow(result, new ExternalSite(program, names, program.external(new Id<ExternalKey>(i))));
     }

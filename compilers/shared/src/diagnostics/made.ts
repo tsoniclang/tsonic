@@ -21,7 +21,7 @@ export class Application implements ImplicitlyCopyable {
     // The place that asked for it first.
     readonly site: Span;
 
-    constructor(name: string, site: Span) {
+    constructor(name: owned<string>, site: Span) {
         this.name = name;
         this.site = site;
     }
@@ -32,7 +32,7 @@ export class LocatedApplication {
     readonly name: string;
     readonly site: Location;
 
-    constructor(name: string, site: Location) {
+    constructor(name: owned<string>, site: Location) {
         this.name = name;
         this.site = site;
     }
@@ -45,7 +45,7 @@ export class MadeText {
     // The innermost application first. The site of the last one can lie in another text, whose applications go on from there.
     readonly applications: List<Application>;
 
-    constructor(site: Span, text: string, applications: owned<List<Application>>) {
+    constructor(site: Span, text: owned<string>, applications: owned<List<Application>>) {
         this.site = site;
         this.text = text;
         this.applications = move(applications);

@@ -90,7 +90,13 @@ class Request {
     readonly producer: string;
     readonly modules: string[];
 
-    constructor(rows: string[], project: string, alias: string, producer: string, modules: string[]) {
+    constructor(
+        rows: string[],
+        project: owned<string>,
+        alias: owned<string>,
+        producer: owned<string>,
+        modules: string[],
+    ) {
         this.project = project;
         this.alias = alias;
         this.producer = producer;
@@ -146,7 +152,7 @@ class Used {
     checksum: string;
     archive: string;
 
-    constructor(work: string) {
+    constructor(work: owned<string>) {
         this.files = new Set<string>();
         this.names = new Set<string>();
         this.work = work;
@@ -312,9 +318,11 @@ function checksumOf(store: Store, asked: Request, registered: string, before: In
         return null;
     }
     let lines: string[] = [];
+    const prefix = asked.folder + "/";
     for (let i: uint32 = 0; i < before.paths.len(); i += 1) {
-        if (before.paths[i].startsWith(asked.folder + "/")) {
-            lines.push(relative(asked.folder, before.paths[i]) + " " + before.digests[i]);
+        const path: borrow<string> = before.paths[i];
+        if (path.startsWith(prefix)) {
+            lines.push(relative(asked.folder, path) + " " + before.digests[i]);
         }
     }
     return store.digest(lines.join("\n"));

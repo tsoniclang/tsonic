@@ -11,7 +11,7 @@ import { Callable, ConstructorBody } from "@program/targets/control/bodies";
 import type { Invocation } from "@program/targets/control/bodies";
 import { ArmPath, Deref, FieldPath, Lend, SavedIndex } from "@program/targets/control/events";
 import type { Location, Suspension, Use } from "@program/targets/control/events";
-import { kindArray, kindCallable, kindInterface, kindList, kindUnion } from "@types/domains/domains";
+import { kindArray, kindCallable, kindInterface, kindList, kindString, kindUnion } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -19,13 +19,13 @@ import type { Source } from "../frame/source.js";
 import { Forms } from "../types/typing.js";
 import { ArmSource, common, patternPath, selectArm } from "../values/arm.js";
 import { constant } from "../values/constant.js";
-import { fieldPlace } from "../values/storage.js";
+import { converts, fieldPlace } from "../values/storage.js";
 import { resultPassing } from "../../layout/loan.js";
 import { fieldPath } from "../../layout/packed.js";
 import { absence } from "../../layout/union.js";
-import { concat, decimal } from "../../platform/format.js";
 import type { Binding } from "../../tree/binding.js";
 import {
+    Adapt,
     Address,
     Cloned,
     Element,
@@ -37,6 +37,7 @@ import {
     FunctionValue as NativeFunction,
     Optional,
     Part,
+    TextValue,
     Variable,
     Vector,
 } from "../../tree/expression.js";
@@ -52,7 +53,7 @@ export function receiverField(
     const type = page.body.binding(receiver).type;
     const name = fieldPath(page.program, page.layout.fields, type, index);
     const owner = frame.name(receiver);
-    const part = frame.part(receiver, index);
+    const part = frame.part(page, receiver, index);
     const whole = frame.assembled;
     let place = new Part(owner, part, name, write, whole);
     const forms = new Forms(page.program, page.layout);
@@ -90,8 +91,13 @@ export function ownerValue(
 }
 
 export function moduleConstant(frame: mut<Frame>, page: Source, key: Id<ModuleConstantKey>): ExpressionId {
-    frame.tree.usage.name(concat("crate::tsonic_types::VALUE_", decimal(key.position)));
-    return frame.expression(new Global(key.position, false, page.layout.lazyConstants.at(key.position) !== 0));
+    const path = page.layout.constants.path(key.position);
+    frame.tree.usage.name(path);
+    const value = frame.expression(new Global(path, page.layout.lazyConstants.at(key.position) !== 0));
+    if (page.program.types.kind(page.program.constant(key).type).same(kindString)) {
+        frame.tree.referenceResult(value);
+    }
+    return value;
 }
 
 // A named constant stays its own pattern. Text has no constant that a pattern could name.
@@ -159,7 +165,14 @@ export function selectPlace(
             const fixed = page.program.types.kind(type).same(kindArray);
             result = indexedPlace(frame, result, index, fixed);
         } else if (is<Deref>(part)) {
+            if (i === 0 && is<BindingRef>(root) && page.layout.valueBinding(page.body.number, root.position)) {
+                continue;
+            }
             if (previousReference || frame.tree.isReference(result) || page.layout.pointer(type, readPassing)) {
+                if (previousReference && !converts(frame.tree, result)) {
+                    // The field is the reference itself, so a call lends it again without an address.
+                    frame.tree.referenceResult(result);
+                }
                 result = frame.expression(new Load(result, true));
             }
         } else {
@@ -204,6 +217,10 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
 }
 
 // Keep the observation of the source when the implicit copy itself has no consumer.
+export function sharedReference(frame: mut<Frame>, place: ExpressionId): ExpressionId {
+    return frame.expression(new Address(place, false, true));
+}
+
 export function discard(frame: mut<Frame>, value: ExpressionId): void {
     if (frame.tree.quiet(value)) {
         return;
@@ -212,9 +229,43 @@ export function discard(frame: mut<Frame>, value: ExpressionId): void {
     let observed = value;
     if (is<Cloned>(row)) {
         const place = row.value;
-        observed = frame.expression(new Address(place, false, true));
+        observed = sharedReference(frame, place);
     }
     frame.statement(new Evaluate(observed));
+}
+
+export function literalRead(frame: mut<Frame>, value: ExpressionId): ExpressionId | null {
+    const row = frame.tree.expressionAt(value);
+    const text = is<Address>(row) && !row.mutable ? frame.tree.expressionAt(row.place) : row;
+    if (!is<TextValue>(text)) {
+        return null;
+    }
+    if (!text.ownedText && is<TextValue>(row)) {
+        return value;
+    }
+    const literal = frame.expression(new TextValue(text.text, false));
+    frame.tree.referenceResult(literal);
+    return literal;
+}
+
+export function compared(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    other: ExpressionId,
+): ExpressionId {
+    if (!page.program.types.kind(page.body.expression(use.expression).type).same(kindString)) {
+        return value;
+    }
+    const literal = literalRead(frame, value);
+    if (literal !== null) {
+        return literal;
+    }
+    if (!is<TextValue>(frame.tree.expressionAt(other))) {
+        return value;
+    }
+    return frame.expression(new Adapt(value, "text-slice"));
 }
 
 export function borrowPlace(
@@ -227,6 +278,12 @@ export function borrowPlace(
     const type = page.body.expression(use.expression).type;
     const boxed = use.mode.read() && page.program.types.kind(type).same(kindInterface) && !page.layout.sliced(type);
     const native = frame.tree.expressionAt(value);
+    if (use.mode.read()) {
+        const literal = literalRead(frame, value);
+        if (literal !== null) {
+            return literal;
+        }
+    }
     if (boxed && is<Load>(native) && !native.safe) {
         return native.pointer;
     }
@@ -249,6 +306,11 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
     if (frame.tree.isReference(value)) {
         return true;
     }
+    // Both field places and machine reads of a stored union can have
+    // already followed the address. Only the pointer is a reference.
+    if (is<Load>(frame.tree.expressionAt(value))) {
+        return false;
+    }
     const expression = page.body.expression(use.expression);
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = expression.kind;
     if (is<Projection<Use>>(kind) && is<Member>(kind.part)) {
@@ -258,8 +320,7 @@ export function readAddress(frame: Frame, page: Source, use: Use, value: Express
             return false;
         }
         const member = page.program.field(page.program.at(fields, kind.part.position));
-        // A selected place has followed the address already.
-        return page.layout.pointer(member.type, member.content) && !is<Load>(frame.tree.expressionAt(value));
+        return page.layout.pointer(member.type, member.content);
     }
     if (!is<Call<Use, Invocation>>(kind)) {
         return false;

@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
-import type { ImplicitlyCopyable, mut, origins, uint32 } from "@platform/core";
+import type { ImplicitlyCopyable, mut, origins, owned, uint32 } from "@platform/core";
 import { Run } from "./run.js";
 
 export class Rows<Row extends ImplicitlyCopyable> {
@@ -17,7 +17,8 @@ export class Rows<Row extends ImplicitlyCopyable> {
     count(): uint32 {
         design();
     }
-    add(this: mut<Rows<Row>>, row: Row): Id<Row> {
+    /** [lld] Transfer a row directly to its single home in the list. */
+    add(this: mut<Rows<Row>>, row: owned<Row>): Id<Row> {
         design();
     }
     /** [lld] Put another row at a place that exists. Only frame/arms uses it, for the row that selects a held arm. */

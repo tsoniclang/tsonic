@@ -1,6 +1,6 @@
 import { digit } from "../../base/text/digits.js";
 import { isLineBreak, type SourceCursor } from "../../source/cursor.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { SourceText } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
@@ -149,7 +149,7 @@ export class QuotedText {
     // Whether an expression follows. Otherwise the text has ended.
     readonly open: boolean;
 
-    constructor(value: string | null, open: boolean) {
+    constructor(value: owned<string | null>, open: boolean) {
         this.value = value;
         this.open = open;
     }

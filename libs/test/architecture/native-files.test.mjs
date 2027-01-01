@@ -206,8 +206,8 @@ const approved = [
     [
         "platform/rust/src/native/clock.rs",
         47,
-        "ca53ff7364a323c20bc917275e199caa7233e474ba1f0a8bb56db07e5c9a6317",
-        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
+        "dfe550e1efd49ae3b415982f6efa6b99f8bad8846172495cb11d864fbb35bebb",
+        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Use native String owners and str loans at the selected runtime boundary.",
     ],
     [
         "platform/rust/src/native/descriptor.rs",
@@ -218,8 +218,8 @@ const approved = [
     [
         "platform/rust/src/native/diagnostics.rs",
         69,
-        "25441520f59aa72d55d6d5471b39d973d7f2d8976ee2ab1ed916dff03d7213f4",
-        "Claude and Ada, 29 December 2026, A-2870. Preserved native names and codes.",
+        "702c1ec3952dd39a5db55e29056725d6df63bcf3e54079ec44eb6299a5ee4f2d",
+        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Borrow the fault name from its receiver.",
     ],
     [
         "platform/rust/src/native/hash.rs",
@@ -248,8 +248,8 @@ const approved = [
     [
         "platform/rust/src/native/loop.rs",
         256,
-        "a1d8629922cf10ef1b005e30fdf81da5cdcdd480d565aef253dcdcf61c303764",
-        "Claude and Ada, 31 December 2026, platform grants, typed reservations and native boundaries.",
+        "f7ddbaf83a3da21ebee37a5ca7ae2c6203f8915c623a639d6603be890230d937",
+        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Use native String owners and str loans at the selected runtime boundary.",
     ],
     [
         "platform/rust/src/native/native.rs",
@@ -266,14 +266,14 @@ const approved = [
     [
         "platform/rust/src/native/text.rs",
         37,
-        "f8f020b4fe94f1fa8f186a4a1d698ee8361da1e7e007e103aedfc7ba00876dc6",
-        "Lena and Juno, 31 December 2026, Lena 018. Borrow the UTF-8 suffix for character or substring search and compare with str::cmp.",
+        "c030e6eb9881069669ff2bfdf027ee359193e30d545f5b43caf806ee112b7fca",
+        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Check the original UTF-8 boundaries and own the retained range.",
     ],
     [
         "platform/rust/src/native/threads.rs",
         205,
-        "277270db5e037da411cea91c48a8801996a59872177f74bee83df79c96893798",
-        "Claude and Ada, 31 December 2026, B-2902. Release a lock only at the end of its grant.",
+        "0312dc9170abc60152d751c3553099400d9e00bc3dfe16b4b14e0fc8b4a9bb31",
+        "Claude B-3336 and B-3337, Ada A-3902, 1 January 2027. Use native String owners and str loans at the selected runtime boundary.",
     ],
     [
         "platform/rust/src/native/word_ops.rs",

@@ -36,8 +36,8 @@ export class Dirent {
     private readonly characterDevice: boolean;
 
     constructor(
-        name: string,
-        parentPath: string,
+        name: owned<string>,
+        parentPath: owned<string>,
         file: boolean,
         folder: boolean,
         link: boolean,

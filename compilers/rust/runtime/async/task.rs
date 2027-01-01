@@ -267,7 +267,7 @@ mod tests {
                 }), |_| panic!("answer claimed")).unwrap();
                 let mut ordinary = Context::from_waker(Waker::noop());
                 assert!(matches!(std::pin::pin!(nested.wait()).poll(&mut ordinary), Poll::Ready(Delivered(8))));
-                Poll::Ready(Closed(Err(crate::fault::bounds("child"))))
+                Poll::Ready(Closed(Err(crate::fault::Failure::new("The index is out of range", "child"))))
             }), |_: ()| Ok(()))?;
             let mut frame = std::pin::pin!(pending.wait());
             assert!(frame.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
@@ -279,7 +279,7 @@ mod tests {
 
     #[test]
     fn stored_failure_is_observed_only_by_a_wait() {
-        let fail = || async { Failed::<i32>(crate::fault::bounds("execution")) };
+        let fail = || async { Failed::<i32>(crate::fault::Failure::new("The index is out of range", "execution")) };
         drive(async {
             started(fail(), |_| panic!())?.close()?;
             let observed = started(fail(), |_| panic!())?.wait().await;
@@ -341,7 +341,7 @@ mod tests {
                 Poll::Ready(Delivered(value.clone()))
             }), |v| {
                 v.set(v.get() + 1);
-                Err(crate::fault::bounds("unread"))
+                Err(crate::fault::Failure::new("The index is out of range", "unread"))
             })?;
             assert_eq!(task.close().unwrap_err().place(), "unread");
             let task = started(async { Delivered(9) }, |_| panic!())?;
@@ -384,7 +384,7 @@ mod tests {
             assert_eq!(polls.get(), 1);
             assert!(matches!(task.wait().await, Delivered(12)));
             let pending = poll_fn(|cx| {
-                if closing(cx) { Poll::Ready(Closed(Err(crate::fault::bounds("local")))) }
+                if closing(cx) { Poll::Ready(Closed(Err(crate::fault::Failure::new("The index is out of range", "local")))) }
                 else { Poll::Pending }
             });
             let mut slot = std::pin::pin!(None);
@@ -853,11 +853,11 @@ mod installed {
             let task = subscription(|_| Ok(Box::new(move |cancel| {
                 assert!(cancel);
                 count.set(count.get() + 1);
-                if close_fails { Err(crate::fault::bounds("close")) } else { Ok(()) }
+                if close_fails { Err(crate::fault::Failure::new("The index is out of range", "close")) } else { Ok(()) }
             }))).unwrap();
             let task = task.retain(|_, _, independent| {
                 assert!(!independent);
-                Err(crate::fault::bounds("admit"))
+                Err(crate::fault::Failure::new("The index is out of range", "admit"))
             });
             assert_eq!(closes.get(), 1);
             let task = task.retain(|_, _, _| panic!("readmitted a failed task"));
@@ -906,7 +906,7 @@ mod installed {
         let task = subscription(|deliver| Ok(Box::new(move |cancel| {
             assert!(cancel);
             deliver.call(None)?;
-            Err(Failure::new(crate::Text::literal("cancel"), "test"))
+            Err(Failure::new("cancel", "test"))
         }))).unwrap();
         let task = task.retain(|p, e, i| queue.admit(p, e, i));
         assert!(!queue.turn().unwrap());
@@ -938,7 +938,7 @@ mod installed {
         stop(false).unwrap();
         assert!(!queue.turn().unwrap());
         let complete = notification.take().unwrap();
-        complete.call(Some(Failure::new(crate::Text::literal("failed"), "test"))).unwrap();
+        complete.call(Some(Failure::new("failed", "test"))).unwrap();
         complete.call(None).unwrap();
         assert_eq!(queue.posts.load(SeqCst), 1);
         assert!(queue.turn().is_err());
@@ -968,10 +968,10 @@ mod installed {
     fn failed_admission_closes_the_child_and_reports_its_cleanup_failure() {
         let task = subscription(|_| Ok(Box::new(|cancel| {
             assert!(cancel);
-            Err(Failure::new(crate::Text::literal("close"), "end"))
+            Err(Failure::new("close", "end"))
         }))).unwrap();
         let failure = task.detach::<()>(|_, _, _| {
-            Err(Failure::new(crate::Text::literal("admit"), "frame"))
+            Err(Failure::new("admit", "frame"))
         }).unwrap_err();
         assert!(failure.to_string().contains("close"));
     }

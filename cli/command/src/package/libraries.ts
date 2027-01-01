@@ -13,7 +13,7 @@ export class Meant {
     readonly module: string;
     readonly file: Located;
 
-    constructor(owner: uint32, module: string, file: owned<Located>) {
+    constructor(owner: uint32, module: owned<string>, file: owned<Located>) {
         this.owner = owner;
         this.module = module;
         this.file = move(file);
@@ -26,7 +26,7 @@ export class NoMeaning {
     readonly several: boolean;
     readonly absent: boolean;
 
-    constructor(reason: string, several: boolean, absent: boolean) {
+    constructor(reason: owned<string>, several: boolean, absent: boolean) {
         this.absent = absent;
         this.reason = reason;
         this.several = several;

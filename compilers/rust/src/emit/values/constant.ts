@@ -1,7 +1,10 @@
+import { constantWord, publicWord } from "../../selection/names.js";
+import { unitLength } from "@platform/strings";
+import type { OutputModules } from "../../selection/modules.js";
 import type { Layout } from "../../layout/layout.js";
 import { activeType } from "@program/types/type-contents";
 import { internal } from "../../selection/diagnostic.js";
-import { decimal } from "../../platform/format.js";
+import { concat, decimal } from "../../platform/format.js";
 import type { Program } from "@program/rows/program";
 import { IdList } from "@base/identity/list";
 import type { ModuleConstantKey } from "@core/storage/key";
@@ -33,13 +36,13 @@ import {
     ScalarConstant,
     TextConstant,
 } from "@core/storage/constant";
-import { is, type borrow, type mut, type uint32 } from "@platform/core";
+import { type owned, Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
 import { initializer } from "../types/packing.js";
-import { identity } from "../../layout/class.js";
+import { needsStride } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
 
 import { smallLiteral, Literal } from "../../tree/literal.js";
@@ -66,7 +69,7 @@ function valueOf(tree: mut<Tree>, forms: Forms, id: ConstantId, init: mut<Initia
     if (is<CallableConstant>(row)) {
         const item = plain(forms, row.type, row.target);
         if (!item.form.pointer) {
-            tree.usage.name(item.alias);
+            tree.usage.plain(item.alias);
             init.lazy = true;
         }
         return tree.expressions.add(item);
@@ -75,6 +78,7 @@ function valueOf(tree: mut<Tree>, forms: Forms, id: ConstantId, init: mut<Initia
         return aggregate(tree, forms, row, init);
     }
     if (is<TextConstant>(row)) {
+        init.lazy = true;
         return tree.expressions.add(new TextValue(row.value, true));
     }
     if (is<FilledConstant>(row)) {
@@ -148,7 +152,15 @@ function structure(tree: mut<Tree>, forms: Forms, type: TypeId, fields: IdList<I
     const parts = tree.initializers.run(fields);
     const path = forms.layout.structs.path(type);
     tree.usage.name(path);
-    return tree.expressions.add(new ObjectValue(path, parts, identity(forms.program, type)));
+    return tree.expressions.add(
+        new ObjectValue(
+            path,
+            parts,
+            needsStride(forms.program, forms.layout.boxes, type),
+            forms.layout.families.marker(forms.program, forms.layout.fields, type),
+            null,
+        ),
+    );
 }
 
 // Keep the sparse representation. A very large extent does not grow the source.
@@ -220,7 +232,12 @@ function filled(
     return tree.expressions.add(new Filled(initial, count, run));
 }
 
-export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>): Refusal | null {
+export function globals(
+    tree: mut<Tree>,
+    program: Program,
+    layout: mut<Layout>,
+    modules: mut<OutputModules>,
+): Refusal | null {
     for (let i: uint32 = 0; i < rowCount(layout.selection.facts.demand); i += 1) {
         const demand = rowAt(layout.selection.facts.demand, i);
         const subject = demand.subject;
@@ -232,10 +249,14 @@ export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>):
         const forms = new Forms(program, layout);
         const type = valueType(tree, forms, row.type);
         const inline = layout.bitwise(row.type) && !layout.selection.constantLoanEscapes(subject);
-        const stored = type === null ? null : store(tree, forms, row.value, new Storage(index, type, false), inline);
+        const stored =
+            type === null
+                ? null
+                : store(tree, forms, row.value, new Storage(layout.constants.name(index), type, false), inline);
         if (stored === null) {
             return internal("module constant", siteOf(program, row.origin));
         }
+        modules.declare(row.module, stored);
         if (stored.lazy) {
             layout.lazyConstants.replace(index, 1);
         }
@@ -244,11 +265,11 @@ export function globals(tree: mut<Tree>, program: Program, layout: mut<Layout>):
 }
 
 class Storage {
-    readonly index: uint32;
+    readonly name: string;
     readonly type: Type;
     readonly local: boolean;
-    constructor(index: uint32, type: Type, local: boolean) {
-        this.index = index;
+    constructor(name: owned<string>, type: Type, local: boolean) {
+        this.name = name;
         this.type = type;
         this.local = local;
     }
@@ -256,14 +277,45 @@ class Storage {
 
 function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage, inline: boolean): StaticValue | null {
     let init = new Initialization();
-    const value = valueOf(tree, forms, id, init);
+    const row = forms.program.value(id);
+    const value = is<TextConstant>(row)
+        ? tree.expressions.add(new TextValue(row.value, false))
+        : valueOf(tree, forms, id, init);
     if (value === null) {
         return null;
     }
-    let item = new StaticValue(slot.index, slot.type, value, init.lazy, inline && !init.lazy);
+    const type = is<TextConstant>(row)
+        ? new Type("&", tree.types.add(new Type("str", null, null, null)), null, null)
+        : slot.type;
+    let item = new StaticValue(slot.name, type, value, init.lazy, inline && !init.lazy);
     item.local = slot.local;
-    tree.items.add(item);
+    if (slot.local) {
+        tree.items.add(item);
+    }
     return item;
+}
+
+function staticStem(row: Constant): string {
+    if (is<TextConstant>(row)) {
+        if (row.value === "") {
+            return "EMPTY_TEXT";
+        }
+        if (unitLength(row.value) > 48) {
+            return "TEXT";
+        }
+        const words = constantWord(publicWord(row.value), true);
+        return words === "" || words === "__" ? "TEXT" : concat("TEXT_", words);
+    }
+    if (is<AbsentConstant>(row)) {
+        return "ABSENT";
+    }
+    if (is<ScalarConstant>(row)) {
+        return "SCALAR";
+    }
+    if (is<CallableConstant>(row)) {
+        return "CALLABLE";
+    }
+    return "AGGREGATE";
 }
 
 // The callee can return a loan into this argument. Give each distinct
@@ -274,20 +326,34 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     if (stored === null && !is<TextConstant>(row)) {
         return null;
     }
-    const type = stored === null ? new Type("tsonic_runtime::Text", null, null, null) : valueType(tree, forms, stored);
+    const type = stored === null ? new Type("String", null, null, null) : valueType(tree, forms, stored);
     if (type === null) {
         return null;
     }
     const previous = tree.constants.lookup(id.position, 0);
     if (previous !== null) {
-        return tree.expressions.add(new Global(id.position, true, previous !== 0));
+        const existing = tree.items.row(previous);
+        if (!is<StaticValue>(existing)) {
+            throw new Error("Missing Rust constant item");
+        }
+        const prior = new Global(existing.name, existing.lazy);
+        const result = tree.expressions.add(prior);
+        if (is<TextConstant>(row)) {
+            tree.referenceResult(result);
+        }
+        return result;
     }
-    const item = store(tree, forms, id, new Storage(id.position, type, true), false);
+    const name = tree.staticName(staticStem(row));
+    const item = store(tree, forms, id, new Storage(name, type, true), false);
     if (item === null) {
         return null;
     }
-    tree.constants.insert(id.position, 0, item.lazy ? 1 : 0);
-    return tree.expressions.add(new Global(id.position, true, item.lazy));
+    tree.constants.insert(id.position, 0, tree.items.count() - 1);
+    const result = tree.expressions.add(new Global(name, item.lazy));
+    if (is<TextConstant>(row)) {
+        tree.referenceResult(result);
+    }
+    return result;
 }
 
 function constantType(row: Constant): TypeId | null {

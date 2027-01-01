@@ -1,32 +1,32 @@
 #![forbid(unsafe_code)]
 
-use crate::Text;
+use std::borrow::Cow;
 use std::{fmt, io, sync::Arc};
 
 #[derive(Debug, Clone)]
-pub enum NativeCode { Absent, Number(i32), Name(Text) }
+pub enum NativeCode { Absent, Number(i32), Name(String) }
 
 #[derive(Debug, Clone)]
 enum Cause { Io(Arc<io::Error>), Host(u32, NativeCode) }
 
 #[derive(Debug, Clone)]
 pub struct Report {
-    message: Text,
-    place: Text,
+    message: Cow<'static, str>,
+    place: Option<Cow<'static, str>>,
     cause: Option<Cause>,
 }
 
 impl Report {
-    pub const fn new(message: Text, place: &'static str) -> Self {
-        Self { message, place: Text::literal(place), cause: None }
+    pub const fn new(message: Cow<'static, str>, place: Option<Cow<'static, str>>) -> Self {
+        Self { message, place, cause: None }
     }
 }
 
 // Each expansion owns one immutable report. Flags belong to each throw.
 #[macro_export]
 macro_rules! literal_failure {
-    ($message:expr, $place:expr) => {{
-        static REPORT: $crate::fault::Report = $crate::fault::Report::new($message, $place);
+    ($message:expr) => {{
+        static REPORT: $crate::fault::Report = $crate::fault::Report::new(::std::borrow::Cow::Borrowed($message), None);
         $crate::Failure::literal(&REPORT)
     }};
 }
@@ -67,19 +67,28 @@ impl std::ops::DerefMut for Failure {
 impl Failure {
     #[cold]
     #[inline(never)]
-    pub fn new(message: Text, place: &'static str) -> Self {
-        Self(Source::Owned(Box::new(Report::new(message, place)), Flags::default()))
+    pub fn new(message: impl Into<Cow<'static, str>>, place: &'static str) -> Self {
+        Self(Source::Owned(Box::new(Report::new(message.into(), Some(Cow::Borrowed(place)))), Flags::default()))
+    }
+
+    #[cold]
+    pub fn language(message: String) -> Self {
+        Self(Source::Owned(Box::new(Report::new(Cow::Owned(message), None)), Flags::default()))
     }
 
     #[cold]
     pub fn from_io(error: io::Error, place: &'static str) -> Self {
-        let mut report = Report::new(Text::from(error.to_string()), place);
+        Self::io(error, Some(Cow::Borrowed(place)))
+    }
+
+    fn io(error: io::Error, place: Option<Cow<'static, str>>) -> Self {
+        let mut report = Report::new(Cow::Owned(error.to_string()), place);
         report.cause = Some(Cause::Io(Arc::new(error)));
         Self(Source::Owned(Box::new(report), Flags::default()))
     }
 
-    pub fn from_host(kind: Option<u32>, code: NativeCode, message: Text, place: Text) -> Self {
-        let report = Report { message, place, cause: kind.map(|k| Cause::Host(k, code)) };
+    pub fn from_host(kind: Option<u32>, code: NativeCode, message: String, place: String) -> Self {
+        let report = Report { message: Cow::Owned(message), place: Some(Cow::Owned(place)), cause: kind.map(|k| Cause::Host(k, code)) };
         Self(Source::Owned(Box::new(report), Flags::default()))
     }
 
@@ -105,32 +114,53 @@ impl Failure {
     }
 
     #[inline]
-    pub fn message(&self) -> Text { self.report().message.clone() }
+    pub fn message(&self) -> &str { self.report().message.as_ref() }
 
-    pub fn place(&self) -> &str { self.report().place.as_str() }
+    pub fn place(&self) -> &str { self.report().place.as_deref().unwrap_or("") }
 }
 
 #[cfg(test)]
 #[test]
 fn literal_reports_share_only_the_site_and_message() {
-    fn fail() -> Failure { literal_failure!(Text::literal("bad"), "line") }
+    fn fail() -> Failure { literal_failure!("bad") }
     let mut a = fail();
     a.offered = true;
     let b = fail();
     assert!(std::ptr::eq(a.report(), b.report()));
     assert!(!b.offered);
-    assert_eq!(b.to_string(), "Error: bad\n    at line");
-    assert_eq!(b.to_string(), Failure::new(Text::from("bad"), "line").to_string());
-    assert_eq!(b.place(), "line");
-    assert_eq!(b.message(), Text::literal("bad"));
+    assert!(matches!(b.report().message, Cow::Borrowed("bad")));
+    let dynamic = String::from("made");
+    let bytes = dynamic.as_ptr();
+    let moved = Failure::language(dynamic);
+    assert_eq!(moved.message().as_ptr(), bytes);
+    assert_eq!(b.to_string(), "Error: bad");
+    assert_eq!(b.to_string(), Failure::language(String::from("bad")).to_string());
+    assert_eq!(Failure::new("bad", "line").to_string(), "Error: bad\n    at line");
+    let error = Failure::from(io::Error::from_raw_os_error(2));
+    assert_eq!(error.io_cause().unwrap().raw_os_error(), Some(2));
+    assert_eq!(error.place(), "");
+    assert_eq!(b.place(), "");
+    assert_eq!(b.message(), "bad");
+    let native = Failure::new("bad", "native");
+    assert!(matches!(native.report().message, Cow::Borrowed("bad")));
+    assert_eq!(native.place(), "native");
     assert_eq!(size_of::<Failure>(), 2 * size_of::<usize>());
     assert_eq!(size_of::<Result<i32, Failure>>(), 2 * size_of::<usize>());
+}
+
+impl From<io::Error> for Failure {
+    #[cold]
+    fn from(error: io::Error) -> Self { Self::io(error, None) }
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let report = self.report();
-        write!(f, "Error: {}\n    at {}", report.message, report.place)
+        write!(f, "Error: {}", report.message)?;
+        if let Some(place) = &report.place {
+            if !place.is_empty() { write!(f, "\n    at {place}")?; }
+        }
+        Ok(())
     }
 }
 
@@ -142,16 +172,16 @@ impl std::error::Error for Failure {
 
 #[cold]
 #[inline(never)]
-pub fn from_native(error: impl fmt::Display, place: &'static str) -> Failure {
-    Failure::new(Text::from(error.to_string().as_str()), place)
+pub fn from_native(error: impl fmt::Display) -> Failure {
+    Failure::language(error.to_string())
 }
 
 macro_rules! fault {
     ($name:ident, $text:literal) => {
         #[cold]
         #[inline(never)]
-        pub fn $name(place: &'static str) -> Failure {
-            Failure::new(Text::literal($text), place)
+        pub fn $name() -> Failure {
+            literal_failure!($text)
         }
     };
 }

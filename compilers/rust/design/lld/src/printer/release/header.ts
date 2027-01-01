@@ -1,10 +1,12 @@
 /** [lld]
+ * Only a structure whose selected cleanup changes it receives mut self in the step implementation.
+ * When the owner is a generic application print the selected release binders after impl. The argument list beside the owner has no bounds.
  * Owns: Shared release signatures, calls and executor arguments.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
 import { design } from "../../../design.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../../tree/tree.js";
 import type { Writer } from "../writer.js";
 
@@ -18,11 +20,12 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
 
 /** [lld] The form of one release function: whether it can fail, its executor, whether it changes the owner and whether it is small enough for `#[inline]`. */
 export class ReleaseForm implements ImplicitlyCopyable {
+    binders: string;
     readonly fails: boolean;
     readonly executor: string | null;
     readonly changes: boolean;
     readonly small: boolean;
-    constructor(fails: boolean, executor: string | null, changes: boolean, small: boolean) {
+    constructor(fails: boolean, executor: owned<string | null>, changes: boolean, small: boolean) {
         design();
     }
 }
@@ -30,10 +33,21 @@ export class ReleaseForm implements ImplicitlyCopyable {
 /** [lld] The number of actions or arms up to which a generated release has `#[inline]`. */
 export const smallRelease: uint32 = 8;
 
+/** [lld] Print the implementation binders and end trait up to the receiver type. */
+export function releaseTrait(out: mut<Writer>, form: ReleaseForm): void {
+    design();
+}
+
+/** [lld] Complete a release header after the caller has printed the receiver application. */
+export function releaseSignature(out: mut<Writer>, form: ReleaseForm): void {
+    design();
+}
+
 export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
     design();
 }
 
+/** [lld] Resolve group identity to its path in the shared types module. */
 export function queueName(group: uint32 | null): string {
     design();
 }
@@ -46,7 +60,8 @@ export class StepOwner implements ImplicitlyCopyable {
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;
-    constructor(name: string, lifetimes: uint32, tied: boolean) {
+    readonly changes: boolean;
+    constructor(name: owned<string>, lifetimes: uint32, tied: boolean, changes: boolean) {
         design();
     }
 }
@@ -73,6 +88,12 @@ export function tied(tree: Tree, name: string): boolean {
 }
 
 /** All Step implementations use the lifetime of the same work queue, including callable values. */
-export function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
+export function stepOwner(
+    tree: Tree,
+    name: string,
+    lifetimes: uint32,
+    group: uint32 | null,
+    changes: boolean,
+): StepOwner {
     design();
 }

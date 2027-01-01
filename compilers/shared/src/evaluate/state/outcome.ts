@@ -1,6 +1,6 @@
 import type { InstanceId, ModuleConstantId } from "../../core/storage/key.js";
 import type { Origin } from "../../core/storage/origin.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
+import type { owned, ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Fault } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -77,7 +77,7 @@ export class Escaped implements ImplicitlyCopyable {
     readonly text: string;
     readonly trail: TrailId;
 
-    constructor(fault: Fault, text: string, trail: TrailId) {
+    constructor(fault: Fault, text: owned<string>, trail: TrailId) {
         this.fault = fault;
         this.text = text;
         this.trail = trail;

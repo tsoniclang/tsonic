@@ -66,7 +66,7 @@ export class CallRule implements ImplicitlyCopyable {
     readonly kernel: boolean;
     readonly foreign: boolean;
 
-    constructor(stated: boolean, timing: CallTiming, refusal: string | null, kernel: boolean, foreign: boolean) {
+    constructor(stated: boolean, timing: CallTiming, refusal: owned<string | null>, kernel: boolean, foreign: boolean) {
         design();
     }
 }
@@ -119,7 +119,7 @@ export class DeviceClass implements ImplicitlyCopyable {
     readonly encoded: boolean;
     readonly feature: string | null;
 
-    constructor(encoded: boolean, feature: string | null) {
+    constructor(encoded: boolean, feature: owned<string | null>) {
         design();
     }
 }
@@ -130,7 +130,7 @@ export class DeviceOperation implements ImplicitlyCopyable {
     readonly place: boolean;
     readonly implemented: boolean;
 
-    constructor(role: string | null, feature: string | null, place: boolean, implemented: boolean) {
+    constructor(role: owned<string | null>, feature: owned<string | null>, place: boolean, implemented: boolean) {
         design();
     }
 }
@@ -139,7 +139,7 @@ export class ForeignLink implements ImplicitlyCopyable {
     readonly symbol: string;
     readonly archive: string;
 
-    constructor(symbol: string, archive: string) {
+    constructor(symbol: owned<string>, archive: owned<string>) {
         design();
     }
 }
@@ -154,8 +154,8 @@ export class OperationSupport implements ImplicitlyCopyable {
 
     constructor(
         statedRequires: boolean,
-        condition: string | null,
-        unsupported: string | null,
+        condition: owned<string | null>,
+        unsupported: owned<string | null>,
         foreign: ForeignLink | null,
         fixed: boolean,
     ) {
@@ -265,7 +265,7 @@ export class ExternalRules {
     readonly inputs: InputRules;
 
     constructor(
-        id: string,
+        id: owned<string>,
         described: boolean,
         effects: OperationRule,
         receiver: owned<ParameterRule | null>,

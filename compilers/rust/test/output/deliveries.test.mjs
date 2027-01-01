@@ -42,7 +42,7 @@ export function main(): void {
     try { fail(new First()); } catch (error) { return; }
     throw new Error("missed failure");
 }`);
-    assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
+    assert.match(types, /Plain\(fn\(\) -> i32\),\s*Captures\d+\(Captures\d+\)/);
     assert.match(types, /fn read\(&self\) -> i32;/);
     assert.match(types, /fn fail\(&self\) -> Result<i32,/);
     assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
@@ -90,7 +90,7 @@ export function run(): Task<int32> {
 }`,
         false,
     );
-    assert.match(task.code, /use tsonic_runtime::task::started;/);
+    assert.match(task.code, /use tsonic_runtime::task::(?:\{[^}]*\bstarted\b[^}]*\}|started);/);
     assert.match(task.code, /\bstarted\(/);
 });
 
@@ -133,7 +133,7 @@ export function main(): void {
     const text = "aa";
     if (text.replaceAll(new RegExp("a"), m => "b") !== "bb") throw new Error("pattern");
 }`);
-    assert.match(code, /\breplaceAll\w*\(/);
+    assert.match(code, /\breplace_all\w*\(/);
     run(project);
 });
 
@@ -159,7 +159,7 @@ export function main(): void {
     const f = (): int32 => n;
     if (apply(f) !== 1 || apply(one) !== 1) throw new Error("stored");
 }`);
-    assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
+    assert.match(types, /Plain\(fn\(\) -> i32\),\s*Captures\d+\(Captures\d+\)/);
     assert.match(code, /let f = [\w:]+::Captures\d+\(Captures\d+ \{ field0: n \}\);/);
     assert.match(code, /\bf\.call\(\)/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
@@ -173,7 +173,7 @@ function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
 function apply(f: owned<() => int32>): int32 { return f(); }
 export function main(): void { if (apply(make(5)) !== 5) throw new Error("moved read"); }`);
     assert.match(code, /\n    [\w:]+::Captures\d+\(Captures\d+ \{ field0: n \}\)\n\}/);
-    assert.match(code, /environment: & [\w:]*Captures\d+/);
+    assert.match(code, /environment: &[\w:]*Captures\d+/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);
     assert.doesNotMatch(code, /\.environment\(\)|&raw mut .*environment/);
     run(project);
@@ -219,7 +219,7 @@ export function main(): void {
     const choose = true;
     if (text.replaceAll(new RegExp("a"), m => choose ? "b" : "c") !== "bb") throw new Error("callback");
 }`);
-    assert.match(code, /\breplaceAll\w*\(/);
+    assert.match(code, /\breplace_all\w*\(/);
     assert.match(code, /\.call\(/);
     assert.doesNotMatch(code, /by\.environment\(\)/);
     run(project);
@@ -275,8 +275,10 @@ export function main(): void {
     const second = run({ shell: null });
     if (!is<string>(first) || first !== "ok" || !is<boolean>(second) || !second) throw new Error("loan");
 }`);
-    assert.match(code, /fn select\(shell: Option<Union_\d+_Loan<'_>>/);
-    assert.match(code, /matches!\(shell,/);
+    assert.match(code, /fn select\(shell: &Option<(?:BooleanOrString|StringOrBoolean)>/);
+    assert.match(code, /select\(&settings\.shell, true\)/);
+    assert.match(code, /matches!\(\*shell,/);
+    assert.doesNotMatch(code, /(?:BooleanOrString|StringOrBoolean)Loan/);
     run(project);
 });
 

@@ -52,8 +52,8 @@ test("the two implicit copies reach the synchronous reader as exact sibling refe
     checkClient(
         project,
         `
-        let a = Text::literal("a");
-        let b = Text::literal("b");
+        let a = String::from("a");
+        let b = String::from("b");
         assert!(library::run(&a, &a));
         assert!(!library::run(&a, &b));`,
     );
@@ -67,8 +67,8 @@ test("a text update appends in place", () => {
             return text;
         }`);
     assert.doesNotMatch(body, /&raw|unsafe \{/);
-    assert.match(body, /Text::extend\(&mut text, &x\);/);
-    checkClient(project, 'assert_eq!(library::join(&Text::literal("!")), Text::literal("before!"));');
+    assert.match(body, /String::push_str\(&mut text, x\);/);
+    checkClient(project, 'assert_eq!(library::join("!"), String::from("before!"));');
 });
 
 test("a scalar update crossing a wait preserves the old value and the failed route", () => {
@@ -133,14 +133,14 @@ test("text predicates borrow their texts and count both widths", () => {
             return s.byteCount() + s.characterCount();
         }`);
     assert.match(body, /\bcontains\(s, word\)/);
-    assert.doesNotMatch(body.split("pub fn ")[1], /Clone::clone/);
+    assert.doesNotMatch(body.split("pub fn ")[1], /(?:Clone::clone|\.clone\(\))/);
     checkClient(
         project,
         `
-        let s = Text::literal("λB😀");
-        assert_eq!(library::measure(&s, &Text::literal("B")), 10);
-        assert_eq!(library::measure(&s, &Text::literal("")), 10);
-        assert_eq!(library::measure(&s, &Text::literal("C")), 0);`,
+        let s = String::from("λB😀");
+        assert_eq!(library::measure(&s, "B"), 10);
+        assert_eq!(library::measure(&s, ""), 10);
+        assert_eq!(library::measure(&s, "C"), 0);`,
     );
 });
 
@@ -173,8 +173,9 @@ test("a continue reaches its step and a post-test follows the first update", () 
             do { sum += 1; } while (sum < n);
             return sum;
         }`);
-    assert.match(body, /while [^\n]*<[^\n]*\{/);
-    assert.match(body, /break 'step\d+;/);
+    assert.match(body, /for i in 0\.\.n \{/);
+    assert.match(body, /continue;/);
+    assert.doesNotMatch(body, /break 'step\d+;/);
     assert.match(body, /loop \{[\s\S]*\+[\s\S]*if !\(/);
     checkClient(project, "assert_eq!(library::sum(0), 1); assert_eq!(library::sum(5), 9);");
 });
@@ -234,7 +235,7 @@ test("a checked record of two texts is built and lent without raw storage", () =
     assert.doesNotMatch(body, /unsafe \{|&raw/);
     checkClient(
         project,
-        `let a = Text::literal("a"); let b = Text::literal("b");
+        `let a = String::from("a"); let b = String::from("b");
         assert!(library::run(&a, &a)); assert!(!library::run(&a, &b));`,
     );
 });
@@ -271,7 +272,7 @@ test("an empty reference retains its identity beside a plain unit value", () => 
         }`);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /pub struct Unit;/);
-    assert.match(text, /pub\(crate\) empty: u8/);
+    assert.match(text, /pub\(crate\) _identity: u8/);
     checkClient(project, "assert!(library::run());");
 });
 
@@ -316,7 +317,7 @@ test("a fixed gap and short dynamic list retain their separate destinations", ()
     checkClient(
         project,
         `assert_eq!(library::gap(4), 42);
-        assert_eq!(library::rest(vec![1]).unwrap_err().place(), "main.ts:8:29");
+        assert_eq!(library::rest(vec![1]).unwrap_err().to_string(), "Error: The index is out of range");
         assert_eq!(library::rest(vec![1, 2, 3, 4, 5])?, vec![4, 5]);`,
     );
 });
@@ -353,7 +354,7 @@ export function set(a: mut<${type}>, i: uint32): void {
                 project,
                 `let mut a = ${init};
         library::set(&mut a, 2)?;
-        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:3:27");' : ""}
+        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().to_string(), "Error: The index is out of range");' : ""}
         assert_eq!(a, [0, 0, 3, 0]);`,
             );
         }
@@ -421,7 +422,7 @@ test("atomic exchange returns the observed value on either outcome and prepares 
             try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
             return -3;
         }`);
-    assert.match(body, /\bcompareExchange\(\w+, \w+, \w+\) != 1i32/);
+    assert.match(body, /if \w+\.compare_exchange\(digit\(&log, 1i32\), digit\(&log, 2i32\)\) != 1/);
     checkClient(project, "assert_eq!(library::update(), 1232);");
 });
 
@@ -492,7 +493,7 @@ test("ordered tests run a failing suffix only on a miss", () => {
             else if (later(x) === 3) n = 9;
             return n + 1;
         }`);
-    assert.match(body, /if x == 1i32 \{[\s\S]*if 2i32 == x \{[\s\S]*if later\(x\)\? == 3i32 \{/);
+    assert.match(body, /if x == 1 \{[\s\S]*if 2 == x \{[\s\S]*if later\(x\)\? == 3 \{/);
     checkClient(
         project,
         `
@@ -539,12 +540,12 @@ test("ordered tests read borrowed text, booleans and closed tags", () => {
         }
         export function select(): int32 { return tags("hello") + tags(1) + tags(false); }`);
     assert.match(body, /match x \{\s*-2i32 =>/);
-    assert.doesNotMatch(body.split("pub fn select")[0], /Clone::clone/);
+    assert.doesNotMatch(body.split("pub fn select")[0], /(?:Clone::clone|\.clone\(\))/);
     checkClient(
         project,
         `
-        assert_eq!(library::text(&Text::literal("b")), 2);
-        assert_eq!(library::text(&Text::literal("c")), 3);
+        assert_eq!(library::text("b"), 2);
+        assert_eq!(library::text("c"), 3);
         assert_eq!(library::signed(-2), 4);
         assert_eq!(library::truth(true), 4);
         assert_eq!(library::truth(false), 5);
@@ -568,8 +569,8 @@ test("ordered tests keep a thousand integer and text cases flat", () => {
         `
         assert_eq!(library::integer(999), 999);
         assert_eq!(library::integer(-1), 1000);
-        assert_eq!(library::text(&Text::literal("981")), 981);
-        assert_eq!(library::text(&Text::literal("-")), 1000);`,
+        assert_eq!(library::text("981"), 981);
+        assert_eq!(library::text("-"), 1000);`,
     );
 });
 
@@ -607,7 +608,7 @@ test("a checked local loan retains its chosen element when the index changes", (
 });
 
 test("a failed constructor ends either the installed field or the assembled receiver", () => {
-    const { body } = example(`import { drop } from "lang:classes";
+    const { body, project } = example(`import { drop } from "lang:classes";
 
         class Part {
             value: int32;
@@ -621,7 +622,7 @@ test("a failed constructor ends either the installed field or the assembled rece
             constructor(n: int32) {
                 this.first = new Part(n);
                 this.second = check(n);
-                check(n);
+                check(n-1);
             }
         }
         export function read(n: int32): int32 {
@@ -631,7 +632,13 @@ test("a failed constructor ends either the installed field or the assembled rece
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(
         body,
-        /\{ let _released = (part(?:_\d+)?); \};[^]*(\w+) = Pair \{ first: \1,[^]*Release::release\(\2\);/,
+        /\{ let _released = (first); \};[^]*?(\w+) = Pair \{ \1, second \};[^]*?\{ let _released = \2; \};/,
+    );
+    assert.match(body, /impl Drop for Part [^]*?self\.close\(\);/);
+    assert.doesNotMatch(body, /impl Drop for Pair /);
+    checkClient(
+        project,
+        "assert!(library::read(0).is_err());assert!(library::read(1).is_err());assert_eq!(library::read(4)?,3);",
     );
 });
 
@@ -924,4 +931,113 @@ test("an optional condition never speculates a failing right operand", () => {
         project,
         "assert_eq!(library::skipped(None).unwrap(), 0); assert!(library::skipped(Some(1)).is_err());",
     );
+});
+
+test("a joint fixed literal and its proven read stay in order with a later checked read", () => {
+    const { body, project } = example(`
+        // Read the two selected numbers.
+        export function pair(i: uint32): int32 {
+            const values: int32[4] = [7, 11, 13, 17];
+            const next = values[i & 3];
+            return next + values[i];
+        }
+        export function through(i: uint32): int32 {
+            try { return pair(i); } catch (e) { return -1; }
+        }`);
+    assert.match(body, /\/\/ Read the two selected numbers\./);
+    assert.match(body, /let values = \[7(?:i32)?, 11(?:i32)?, 13(?:i32)?, 17(?:i32)?\];/);
+    assert.match(body, /values\[\(i & 3\) as usize\]/);
+    assert.match(body, /\bcheck/);
+    checkClient(project, "assert_eq!(library::through(3), 34); assert_eq!(library::through(4), -1);");
+});
+
+test("a discarded result and a widened absence keep their effects without inventing a local", () => {
+    const { body, project } = example(`
+        type Count = { n: int32 };
+        function values(counter: mut<Count>): int32[] {
+            counter.n += 1;
+            return [counter.n];
+        }
+        function absent(counter: mut<Count>): null {
+            counter.n += 2;
+            return null;
+        }
+        function widen(counter: mut<Count>): int32 | null {
+            return absent(counter);
+        }
+        export function count(): int32 {
+            let counter: Count = { n: 0 };
+            values(counter);
+            const payload = widen(counter);
+            if (payload !== null) return 0;
+            return counter.n;
+        }`);
+    assert.doesNotMatch(body, /let (?:mut )?[a-zA-Z]\w*(?:: [^;=]+)? = (?:values|absent)\(/);
+    checkClient(project, "assert_eq!(library::count(), 3);");
+});
+
+test("a single measured read returns the chosen element or reaches its selected handler", () => {
+    const { body, project } = example(`
+        export function read(xs:int32[], i:uint32):int32 { return xs[i]; }
+        export function recover(xs:int32[], i:uint32):int32 {
+            try {return xs[i];} catch {return -1;}
+        }`);
+    assert.match(body, /\bat\([^,]+, i\)\?/);
+    assert.match(body, /\bat\([^,]+, i\)\.map_err\(Failure::from\)/);
+    assert.doesNotMatch(body, /\bcheck\(|\.len\(\)|as usize/);
+    checkClient(
+        project,
+        `
+        let xs=vec![7,31];
+        assert_eq!(library::read(&xs,1)?,31);
+        assert!(library::read(&xs,2).is_err());
+        assert!(library::read(&xs,u32::MAX).is_err());
+        assert_eq!(library::recover(&xs,3),-1);
+    `,
+    );
+});
+
+test("a loop shares its block with the step only when body locals need no earlier end", () => {
+    const { project, body } = example(`
+        export function direct(n:int32):int32 {
+            let sum:int32=0;
+            for(let i:int32=0;i<=n;i+=1){
+                let term:int32=i+1;
+                sum+=term;
+            }
+            return sum;
+        }
+        export function retained(n:int32):int32 {
+            let sum:int32=0;
+            for(let i:int32=0;i<=n;i+=1){
+                let data:int32[]=[i,1];
+                sum+=data[0]+data[1];
+            }
+            return sum;
+        }
+    `);
+    assert.match(body, /while [^\n]+\{\s*let (?:mut )?term\b/);
+    assert.match(body, /while [^\n]+\{\s*\{\s*(?:let [^;]+;\s*)*let (?:mut )?data\b/);
+    checkClient(project, "assert_eq!(library::direct(3),10); assert_eq!(library::retained(3)?,10);");
+});
+
+test("an existing read reference passes directly through nested calls without losing an authored alias", () => {
+    const { project, body } = example(`
+        class Source {
+            n:int32;
+            constructor(n:int32){ this.n=n; }
+            get(i:int32):int32{ if(i<0) throw new Error("negative"); return i+this.n; }
+        }
+        function read(data:Source, n:int32):int32 {
+            const source:borrow<Source>=data;
+            return source.get(source.get(source.get(n)));
+        }
+        export function run(n:int32):int32 {
+            const data=new Source(3);
+            return read(data,n);
+        }
+    `);
+    assert.match(body, /let source = data;/);
+    assert.doesNotMatch(body, /let source_\d+ = source;/);
+    checkClient(project, "assert_eq!(library::run(2)?,11); assert!(library::run(-1).is_err());");
 });

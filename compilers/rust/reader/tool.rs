@@ -2,28 +2,26 @@
 #![allow(non_snake_case)]
 use serde_json::{Value as Json, json};
 use std::{cell::RefCell, collections::{BTreeMap, BTreeSet}, env, fs, io::ErrorKind, path::{Path, PathBuf}, process::Command, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
-use tsonic_runtime::Text;
 
 #[path = "probe.rs"]
 mod probe;
 
 type Checked<T> = Result<T, Box<dyn std::error::Error>>;
-type Rows = Vec<Text>;
+type Rows = Vec<String>;
 
-pub fn version() -> Text { Text::literal(env!("CARGO_PKG_VERSION")) }
+pub fn version() -> String { String::from(env!("CARGO_PKG_VERSION")) }
 
-fn text(s: impl AsRef<str>) -> Text { Text::from(s.as_ref()) }
 fn path(p: &Path) -> Checked<&str> { p.to_str().ok_or_else(|| "Expected a UTF-8 path".into()) }
-fn problem(error: Box<dyn std::error::Error>) -> Rows { vec![text(error.to_string())] }
-pub fn toolVersion(folder: &str, name: &str) -> Text {
+fn problem(error: Box<dyn std::error::Error>) -> Rows { vec![error.to_string()] }
+pub fn toolVersion(folder: &str, name: &str) -> String {
     let exe = match name {
         "rustc" => rustc(),
         "rustdoc" | "cargo" => name.to_owned(),
-        _ => return text(""),
+        _ => return String::new(),
     };
     // The first line of the long report is the short one.
     let report = fs::canonicalize(folder).map_err(Into::into).and_then(|root| ask(&root, &exe, &["-vV"]));
-    text(report.unwrap_or_default().lines().next().unwrap_or_default().trim())
+    String::from(report.unwrap_or_default().lines().next().unwrap_or_default().trim())
 }
 
 // The answers of the tools and the file contents that the current reader has asked for.
@@ -75,13 +73,13 @@ fn observe(file: &Path) -> Checked<Option<Observed>> {
 }
 
 // Empty for a file that changed in the last two seconds: a second write could leave the same state.
-pub fn states(paths: &Vec<Text>) -> std::io::Result<Vec<Text>> {
+pub fn states(paths: &Vec<String>) -> std::io::Result<Vec<String>> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(std::io::Error::other)?;
-    let one = |file: &Text| -> Checked<Text> {
+    let one = |file: &String| -> Checked<String> {
         Ok(match observe(Path::new(file.as_str()))? {
-            None => text(ABSENT),
-            Some(found) if found.changed + Duration::from_secs(2) > now => text(""),
-            Some(found) => text(found.state),
+            None => String::from(ABSENT),
+            Some(found) if found.changed + Duration::from_secs(2) > now => String::new(),
+            Some(found) => found.state,
         })
     };
     paths.iter().map(one).collect::<Checked<_>>().map_err(|error| std::io::Error::other(error.to_string()))
@@ -95,16 +93,16 @@ pub fn contents(file: &str) -> std::io::Result<Vec<u8>> {
     Ok(names.join(&0))
 }
 
-pub fn variable(name: &str) -> Vec<Text> { env::var(name).map(text).into_iter().collect() }
+pub fn variable(name: &str) -> Vec<String> { env::var(name).into_iter().collect() }
 
-pub fn manifest(folder: &str) -> Vec<Text> { fields(folder).unwrap_or_else(problem) }
+pub fn manifest(folder: &str) -> Vec<String> { fields(folder).unwrap_or_else(problem) }
 
 fn project(root: &Path) -> Checked<Json> {
     let data = ask(root, "cargo", &["metadata", "--offline", "--no-deps", "--format-version", "1"])?;
     Ok(serde_json::from_str(&data)?)
 }
 
-fn runtime(root: &Path, pkg: &Json) -> Checked<[Text; 2]> {
+fn runtime(root: &Path, pkg: &Json) -> Checked<[String; 2]> {
     let expected = "tsonic_runtime";
     let dep = array(&pkg["dependencies"])?.iter().find(|d| d["name"] == expected
         && d["rename"].as_str().unwrap_or(expected) == expected && d["kind"].is_null()
@@ -115,32 +113,32 @@ fn runtime(root: &Path, pkg: &Json) -> Checked<[Text; 2]> {
         if folder.exists() && folder.canonicalize()? == at.canonicalize()? {
             let graph = project(&at)?;
             let native = local(&graph, &at)?;
-            return Ok([text(string(&native["name"])?), text(string(&native["version"])?)]);
+            return Ok([String::from(string(&native["name"])?), String::from(string(&native["version"])?)]);
         }
     }
-    Ok([text(""), text("")])
+    Ok([String::new(), String::new()])
 }
 
 fn fields(folder: &str) -> Checked<Rows> {
     let root = fs::canonicalize(folder)?;
     let graph = project(&root)?;
     let pkg = local(&graph, &root)?;
-    let mut rows = vec![text(""), text(string(&pkg["edition"])?), text(pkg["rust_version"].as_str().unwrap_or_default())];
+    let mut rows = vec![String::new(), String::from(string(&pkg["edition"])?), String::from(pkg["rust_version"].as_str().unwrap_or_default())];
     rows.extend(runtime(&root, pkg)?);
     let base = Path::new(string(&graph["workspace_root"])?).canonicalize()?;
-    if base != root { rows.push(text(path(&base.join("Cargo.toml").canonicalize()?)?)); }
+    if base != root { rows.push(String::from(path(&base.join("Cargo.toml").canonicalize()?)?)); }
     Ok(rows)
 }
 
-pub fn roots(folder: &str) -> Vec<Text> {
+pub fn roots(folder: &str) -> Vec<String> {
     let read = || -> Checked<Rows> {
         let root = fs::canonicalize(folder)?;
         let graph = project(&root)?;
         let pkg = local(&graph, &root)?;
-        let mut rows = vec![text(""), text(string(&pkg["name"])?), text("")];
+        let mut rows = vec![String::new(), String::from(string(&pkg["name"])?), String::new()];
         for target in array(&pkg["targets"])? {
             let kinds = array(&target["kind"])?;
-            let file = text(relative(&root, Path::new(string(&target["src_path"])?))?);
+            let file = relative(&root, Path::new(string(&target["src_path"])?))?;
             if kinds.iter().any(|k| matches!(k.as_str(), Some("lib" | "rlib" | "cdylib" | "staticlib"))) {
                 rows[2] = file;
             } else if kinds.iter().any(|k| k == "bin") { rows.push(file); }
@@ -176,8 +174,8 @@ fn target(report: &str) -> Checked<String> {
     }
     Ok(triple)
 }
-pub fn targetTriple(folder: &str) -> std::io::Result<Text> {
-    let read = || -> Checked<Text> { Ok(text(target(&ask(&fs::canonicalize(folder)?, &rustc(), &["-vV"])?)?)) };
+pub fn targetTriple(folder: &str) -> std::io::Result<String> {
+    let read = || -> Checked<String> { target(&ask(&fs::canonicalize(folder)?, &rustc(), &["-vV"])?) };
     read().map_err(|error| std::io::Error::other(error.to_string()))
 }
 fn metadata(root: &Path, triple: &str) -> Checked<Graph> {
@@ -226,11 +224,11 @@ fn unchanged(root: &Path, graph: &Graph) -> Checked<()> {
     if *graph.inputs == graph_inputs(root, &graph.answer)? { Ok(()) } else { Err(CHANGED.into()) }
 }
 
-pub fn cargoGraph(folder: &str) -> Vec<Text> {
+pub fn cargoGraph(folder: &str) -> Vec<String> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
         let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?.answer;
-        let mut rows = vec![text("")];
+        let mut rows = vec![String::new()];
         flatten(&mut rows, "", &graph, 1);
         Ok(rows)
     };
@@ -291,13 +289,13 @@ fn quote(word: &str) -> String {
     if !word.is_empty() && word.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.,+/-".contains(&b)) { word.to_owned() }
     else { format!("'{}'", word.replace('\'', "'\\''")) }
 }
-pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
+pub fn dependency(folder: &str, packageFolder: &str) -> Vec<String> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
         let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?.answer;
         let installed = Path::new(packageFolder).canonicalize()?;
         let expected = installed.join("Cargo.toml").canonicalize()?;
-        if expected == root.join("Cargo.toml").canonicalize()? { return Ok(vec![text(""), text("crate")]); }
+        if expected == root.join("Cargo.toml").canonicalize()? { return Ok(vec![String::new(), String::from("crate")]); }
         let mut matches = vec![];
         for dep in direct(&graph, &root)? {
             let p = package(&graph, &dep["pkg"])?;
@@ -305,13 +303,13 @@ pub fn dependency(folder: &str, packageFolder: &str) -> Vec<Text> {
                 matches.push(string(&dep["name"])?);
             }
         }
-        if let [name] = matches.as_slice() { return Ok(vec![text(""), text(name)]); }
+        if let [name] = matches.as_slice() { return Ok(vec![String::new(), (*name).to_owned()]); }
         Err(format!("Add a distinct direct dependency using cargo add --path {}", quote(&relative(&root, &installed)?)).into())
     };
     read().unwrap_or_else(problem)
 }
 
-pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Vec<Text> {
+pub fn feature(folder: &str, alias: &str, modules: &Vec<String>) -> Vec<String> {
     let read = || -> Checked<Rows> {
         let root = Path::new(folder).canonicalize()?;
         let graph = metadata(&root, &target(&ask(&root, "rustdoc", &["-vV"])?)?)?.answer;
@@ -333,7 +331,7 @@ pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Vec<Text> {
                 missing.insert(flag);
             }
         }
-        if missing.is_empty() { return Ok(vec![text(""), text("")]); }
+        if missing.is_empty() { return Ok(vec![String::new(), String::new()]); }
         let name = string(&pkg["name"])?;
         let mut add = String::from("cargo add ");
         if pkg["source"].is_null() {
@@ -343,22 +341,22 @@ pub fn feature(folder: &str, alias: &str, modules: &Vec<Text>) -> Vec<Text> {
         if name.replace('-', "_") != alias { add += &format!(" --rename {}", quote(alias)); }
         let flags: Vec<_> = missing.into_iter().collect();
         let subject = if flags.len() == 1 { "feature" } else { "features" };
-        Ok(vec![text(format!("Missing {subject} {} of {name}. Run {add} --features {}", flags.join(", "), quote(&flags.join(",")))), modules[site].clone()])
+        Ok(vec![format!("Missing {subject} {} of {name}. Run {add} --features {}", flags.join(", "), quote(&flags.join(","))), modules[site].clone()])
     };
-    read().unwrap_or_else(|e| vec![text(e.to_string()), text("")])
+    read().unwrap_or_else(|e| vec![e.to_string(), String::new()])
 }
 
 fn flatten(rows: &mut Rows, key: &str, value: &Json, base: usize) {
     let index = rows.len();
     let (kind, scalar) = match value {
-        Json::Object(_) => ("object", text("")),
-        Json::Array(_) => ("array", text("")),
-        Json::String(s) => ("string", text(s)),
-        Json::Number(n) => ("number", text(n.to_string())),
-        Json::Bool(b) => ("boolean", text(b.to_string())),
-        Json::Null => ("null", text("")),
+        Json::Object(_) => ("object", String::new()),
+        Json::Array(_) => ("array", String::new()),
+        Json::String(s) => ("string", s.clone()),
+        Json::Number(n) => ("number", n.to_string()),
+        Json::Bool(b) => ("boolean", b.to_string()),
+        Json::Null => ("null", String::new()),
     };
-    rows.extend([text(key), scalar, text(kind), text("")]);
+    rows.extend([String::from(key), scalar, String::from(kind), String::new()]);
     if let Some(items) = value.as_array() {
         for (i, item) in items.iter().enumerate() { flatten(rows, &i.to_string(), item, base); }
     } else if let Some(entries) = value.as_object() {
@@ -367,7 +365,7 @@ fn flatten(rows: &mut Rows, key: &str, value: &Json, base: usize) {
         fields.sort_by_key(|(name, _)| name.parse::<u32>().ok().filter(|n| n.to_string() == **name).unwrap_or(u32::MAX));
         for (name, item) in fields { flatten(rows, name, item, base); }
     }
-    rows[index+3] = text(((rows.len() - base) / 4).to_string());
+    rows[index+3] = ((rows.len() - base) / 4).to_string();
 }
 
 // One inspection: a crate of the graph, a crate of the standard library or the native files of the application.
@@ -472,15 +470,15 @@ fn product_inputs(rows: &mut Rows, graph: &Json, messages: &str) -> Checked<()> 
     for line in messages.lines().filter(|line| line.starts_with('{')) {
         let row: Json = serde_json::from_str(line)?;
         let Some(pkg) = array(&graph["packages"])?.iter().find(|pkg| pkg["id"] == row["package_id"]) else { continue };
-        rows.extend([text("file"), text(string(&pkg["manifest_path"])?), text("")]);
+        rows.extend([String::from("file"), String::from(string(&pkg["manifest_path"])?), String::new()]);
         if row["reason"] == "build-script-executed" {
             let output = Path::new(string(&row["out_dir"])?).with_file_name("output");
-            rows.extend([text("script"), text(path(&output)?), text(path(folder_of(pkg)?)?)]);
+            rows.extend([String::from("script"), String::from(path(&output)?), String::from(path(folder_of(pkg)?)?)]);
         } else if row["reason"] == "compiler-artifact" {
             for file in array(&row["filenames"])? {
                 let script = array(&row["target"]["kind"])?.iter().any(|kind| kind == "custom-build");
                 if let Some(found) = dependency_file(Path::new(string(file)?), script)? {
-                    rows.extend([text("products"), text(path(&found)?), text(path(base(graph, pkg)?)?)]);
+                    rows.extend([String::from("products"), String::from(path(&found)?), String::from(path(base(graph, pkg)?)?)]);
                 }
             }
         }
@@ -521,7 +519,7 @@ fn krate(root: PathBuf, producer: &Path, alias: &str) -> Checked<Inspection> {
 
 fn lock_of(graph: &Json) -> Checked<PathBuf> { Ok(Path::new(string(&graph["workspace_root"])?).join("Cargo.lock")) }
 
-fn native(root: PathBuf, modules: &[Text]) -> Checked<Inspection> {
+fn native(root: PathBuf, modules: &[String]) -> Checked<Inspection> {
     let compiler = ask(&root, "rustdoc", &["-vV"])?;
     let triple = target(&compiler)?;
     let known = metadata(&root, &triple)?;
@@ -560,23 +558,23 @@ impl Inspection {
     fn inputs(&self, work: &Path) -> Checked<Rows> {
         let own = work.join("own.d");
         let emit = format!("--emit=dep-info={}", path(&own)?);
-        let mut rows = vec![text("")];
+        let mut rows = vec![String::new()];
         match &self.way {
             Way::Crate { graph, id, options, triple, .. } => {
                 let options: Vec<_> = options.iter().map(String::as_str).collect();
                 let messages = rustdoc(&self.root, triple, work, &options, &[&emit])?;
-                rows.extend([text("dependencies"), text(fs::read_to_string(own)?), text(path(&self.base)?)]);
+                rows.extend([String::from("dependencies"), fs::read_to_string(own)?, String::from(path(&self.base)?)]);
                 let pkg = package(&graph.answer, id)?;
                 if pkg["source"].as_str().is_some_and(|source| source.starts_with("registry+")) {
                     let (files, checksum) = archive(&cargo_home(), pkg, Path::new(&self.lock))?;
-                    for file in files { rows.extend([text("archive"), text(path(&file)?), text(&checksum)]); }
+                    for file in files { rows.extend([String::from("archive"), String::from(path(&file)?), checksum.clone()]); }
                 }
                 product_inputs(&mut rows, &graph.answer, &messages)?;
             }
             Way::Native { graph, lines, triple } => {
                 let messages = probe::document(&self.root, work, &graph.answer, (lines, triple), &[&emit])?;
-                rows.extend([text("dependencies"), text(fs::read_to_string(own)?), text(path(&self.root)?)]);
-                rows.extend([text("file"), text(string(&local(&graph.answer, &self.root)?["manifest_path"])?), text("")]);
+                rows.extend([String::from("dependencies"), fs::read_to_string(own)?, String::from(path(&self.root)?)]);
+                rows.extend([String::from("file"), String::from(string(&local(&graph.answer, &self.root)?["manifest_path"])?), String::new()]);
                 product_inputs(&mut rows, &graph.answer, &messages)?;
             }
             // Rustdoc needs as long for a dependency file as for the document. All sources of the library count instead.
@@ -594,7 +592,7 @@ impl Inspection {
                         files
                     }
                 };
-                for file in files { rows.extend([text("file"), text(path(&file)?), text("")]); }
+                for file in files { rows.extend([String::from("file"), String::from(path(&file)?), String::new()]); }
             }
         }
         Ok(rows)
@@ -622,7 +620,7 @@ impl Inspection {
                 }
             },
         };
-        let mut rows = vec![text("")];
+        let mut rows = vec![String::new()];
         flatten(&mut rows, "", &serde_json::from_str(&fs::read_to_string(file)?)?, 1);
         Ok(rows)
     }
@@ -735,18 +733,18 @@ fn standard(root: PathBuf, name: &str) -> Checked<Inspection> {
     })
 }
 
-fn answer(folder: &str, alias: &str, producer: &str, modules: &[Text], action: fn(&Inspection) -> Checked<Rows>) -> Rows {
+fn answer(folder: &str, alias: &str, producer: &str, modules: &[String], action: fn(Inspection) -> Checked<Rows>) -> Rows {
     let builtin = matches!(alias, "std" | "alloc" | "core");
     let read = || -> Checked<Rows> {
         let root = fs::canonicalize(folder)?;
         let found = if !modules.is_empty() { native(root, modules)? }
             else if builtin { standard(root, alias)? }
             else { krate(root, Path::new(producer), alias)? };
-        action(&found)
+        action(found)
     };
     read().unwrap_or_else(|error| {
         let hint = if builtin || !modules.is_empty() { "" } else { "\nCheck Cargo.toml and run cargo fetch for missing locked dependencies." };
-        vec![text(format!("{error}{hint}"))]
+        vec![format!("{error}{hint}")]
     })
 }
 
@@ -781,24 +779,24 @@ fn in_folder(found: &Inspection, action: fn(&Inspection, &Path) -> Checked<Rows>
     action(found, work.path())
 }
 
-pub fn request(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Vec<Text> {
+pub fn request(folder: &str, alias: &str, producer: &str, modules: &Vec<String>) -> Vec<String> {
     answer(folder, alias, producer, modules, |found| {
-        let mut rows = vec![text(""), text(found.question.to_string())];
-        rows.extend(found.place.iter().chain([&found.identity]).chain(&found.krate).map(text));
-        rows.extend([text(path(&found.base)?), text(&found.lock)]);
-        rows.push(text(found.settings.len().to_string()));
-        for file in &found.settings { rows.push(text(path(file)?)); }
-        rows.extend(found.used.iter().map(text));
+        let mut rows = vec![String::new(), found.question.to_string()];
+        rows.extend(found.place.into_iter().chain([found.identity]).chain(found.krate));
+        rows.extend([String::from(path(&found.base)?), found.lock]);
+        rows.push(found.settings.len().to_string());
+        for file in &found.settings { rows.push(String::from(path(file)?)); }
+        rows.extend(found.used);
         Ok(rows)
     })
 }
 
-pub fn inputs(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Vec<Text> {
-    answer(folder, alias, producer, modules, |found| in_folder(found, Inspection::inputs))
+pub fn inputs(folder: &str, alias: &str, producer: &str, modules: &Vec<String>) -> Vec<String> {
+    answer(folder, alias, producer, modules, |found| in_folder(&found, Inspection::inputs))
 }
 
-pub fn documentation(folder: &str, alias: &str, producer: &str, modules: &Vec<Text>) -> Vec<Text> {
-    answer(folder, alias, producer, modules, |found| in_folder(found, Inspection::document))
+pub fn documentation(folder: &str, alias: &str, producer: &str, modules: &Vec<String>) -> Vec<String> {
+    answer(folder, alias, producer, modules, |found| in_folder(&found, Inspection::document))
 }
 
 #[cfg(test)]
@@ -807,9 +805,9 @@ mod tests {
 
     #[test]
     fn document_offsets_are_relative_to_the_first_row() -> Checked<()> {
-        let mut rows = vec![text("")];
+        let mut rows = vec![String::new()];
         flatten(&mut rows, "", &serde_json::from_str(r#"{"z":[],"10":true,"2":{"n":null}}"#)?, 1);
-        let values = rows.iter().skip(1).map(Text::as_str).collect::<Vec<_>>();
+        let values = rows.iter().skip(1).map(String::as_str).collect::<Vec<_>>();
         assert_eq!(values, ["", "", "object", "5", "2", "", "object", "3",
             "n", "", "null", "3", "10", "true", "boolean", "4", "z", "", "array", "5"]);
         Ok(())
@@ -827,8 +825,8 @@ mod tests {
         let file = root.path().join("lib.rs");
         let later = root.path().join("later/extra.rs");
         fs::write(&file, "pub fn first() {}")?;
-        let paths = [&file, &later, &root.path().to_owned()].map(|file| Ok(text(path(file)?))).into_iter().collect::<Checked<Vec<_>>>()?;
-        assert_eq!(states(&paths)?.iter().map(Text::as_str).collect::<Vec<_>>(), ["", ABSENT, ""]);
+        let paths = [&file, &later, &root.path().to_owned()].map(|file| Ok(String::from(path(file)?))).into_iter().collect::<Checked<Vec<_>>>()?;
+        assert_eq!(states(&paths)?.iter().map(String::as_str).collect::<Vec<_>>(), ["", ABSENT, ""]);
         assert_eq!(contents(path(&file)?)?, b"pub fn first() {}");
         assert_eq!(contents(path(root.path())?)?, b"lib.rs");
         fs::write(&file, "pub fn other() {}")?;
@@ -837,7 +835,7 @@ mod tests {
         assert_eq!(contents(path(&file)?)?, b"pub fn other() {}");
         assert_eq!(contents(path(&later)?)?, b"");
         assert_eq!(contents(path(root.path())?)?, b"later\0lib.rs");
-        let settled = states(&vec![text("/")])?;
+        let settled = states(&vec![String::from("/")])?;
         assert_eq!(settled[0].as_str().split(' ').count(), 5);
         Ok(())
     }
@@ -863,7 +861,7 @@ mod tests {
         run(&root, "cargo", &["generate-lockfile", "--offline"], false)?;
         begin();
         let folder = path(&root)?;
-        let modules = ["app_half", "src/half.rs"].map(text).to_vec();
+        let modules = Vec::from(["app_half", "src/half.rs"].map(str::to_owned));
         for (alias, modules, name) in [("calc", vec![], "twice"), ("", modules, "half")] {
             let asked = request(folder, alias, folder, &modules);
             assert_eq!(asked[0].as_str(), "");
@@ -918,7 +916,7 @@ mod tests {
         run(&root, "cargo", &["generate-lockfile", "--offline"], false)?;
         begin();
         let folder = path(&root)?;
-        let modules = ["surface", "src/native.rs"].map(text).to_vec();
+        let modules = Vec::from(["surface", "src/native.rs"].map(str::to_owned));
         for (alias, modules, name) in [("other", vec![], "OnlyRight"), ("", modules, "accepts")] {
             let rows = inputs(folder, alias, folder, &modules);
             assert_eq!(rows[0].as_str(), "");

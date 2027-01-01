@@ -13,7 +13,7 @@ import { spelling } from "../../names/declarations/declaration.js";
 import { ConstantValue, type Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { ungroup } from "../../names/modules/resolution.js";
-import { is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import { MarkerFact, type AttributePlace } from "../../source/facts.js";
@@ -111,7 +111,7 @@ export class Match {
     supplied: List<AttributeArgument>;
     cost: uint32;
 
-    constructor(id: string, repeatable: boolean) {
+    constructor(id: owned<string>, repeatable: boolean) {
         this.id = id;
         this.repeatable = repeatable;
         this.supplied = createList<AttributeArgument>();

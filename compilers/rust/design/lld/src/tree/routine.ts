@@ -1,10 +1,13 @@
 /** [lld]
+ * Predicates belong to the function even when their subjects are applications of receiver parameters.
  * Owns: One selected native routine with its calling convention.
+ * Keep the owner and routine parameters apart.
+ * Keep closed owner arguments and an implementation identity separate from open binders.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import type { Mark } from "./attribute.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
@@ -41,7 +44,20 @@ export class RoutineName implements ImplicitlyCopyable {
     readonly owner: string | null;
     readonly name: string;
 
-    constructor(module: string, worker: string, owner: string | null, name: string) {
+    readonly method: boolean;
+
+    constructor(
+        module: owned<string>,
+        worker: owned<string>,
+        owner: owned<string | null>,
+        name: owned<string>,
+        method: boolean,
+    ) {
+        design();
+    }
+
+    /** [lld] Use the selected receiver unless a consuming conversion or release trait would precede an inherent borrow. */
+    directMethod(byReference: boolean): boolean {
         design();
     }
 
@@ -51,9 +67,17 @@ export class RoutineName implements ImplicitlyCopyable {
 }
 
 export class Routine implements ImplicitlyCopyable {
+    parameters: Run<Type> | null;
+    ownerParameters: Run<Type> | null;
+    predicates: Run<Type> | null;
+    ownerActuals: Run<Type> | null;
+    application: uint32 | null;
     /** [lld] The outer part of a task using borrowed caller inputs, with a separate continuation in body. */
     prefix: Block | null;
     /** [lld] Return the already completed delivery when the prefix leaves early. */
+    /** [lld] Lines attached to the declaration before Rust attributes and after its closing body. */
+    leading: Run<string> | null;
+    trailing: Run<string> | null;
     prefixExits: boolean;
     /** [lld] The body never waits and borrows an input, so it runs at the call and the task holds only the delivery. Set by
      * sealRoutine and read by the printer of routines. */

@@ -15,6 +15,7 @@ export function primitive(name: string, side: string): Form {
     design();
 }
 
+/** [lld] Treat String as ordinary owned storage, including a nested or mutably lent element. Distinguish a slice loan from a loan of the exact owner. For an str result tied to an input, carry its proven origin through the ordinary loan and optional rules. Otherwise own the bytes of a returned slice. */
 export class Forms {
     readonly doc: borrow<Document, doc>;
     readonly homes: borrow<Homes, homes>;
@@ -28,7 +29,7 @@ export class Forms {
     // A Copy implementation does not permit lending the receiver's storage.
     copiedSelf: boolean;
 
-    constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
+    constructor(doc: Document, homes: Homes, fn: uint32, owner: owned<string>, parent: uint32) {
         design();
     }
 
@@ -45,10 +46,6 @@ export class Forms {
     }
 
     directAddress(row: uint32): boolean {
-        design();
-    }
-
-    leaf(form: Form): string {
         design();
     }
 

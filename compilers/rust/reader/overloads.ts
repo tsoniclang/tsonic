@@ -26,8 +26,7 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
         conversion.startsWith("raw-") ||
         conversion === "&" ||
         conversion === "&mut" ||
-        conversion === "str" ||
-        conversion === "ref-string"
+        conversion === "str"
     ) {
         item.facts.push(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {
@@ -341,7 +340,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     if (!boundedResult(item, result)) {
         return;
     }
-    item.link.conversions.push(forms.leaf(result));
+    item.link.conversions.push(result.conversion);
     for (const fact of forms.bounds.proven) {
         item.link.proven.insert(fact);
     }

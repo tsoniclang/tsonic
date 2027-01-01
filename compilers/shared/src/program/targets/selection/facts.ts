@@ -49,7 +49,7 @@ export class ById implements ImplicitlyCopyable {
 export class ByName implements ImplicitlyCopyable {
     readonly root: ModuleId;
     readonly name: string;
-    constructor(root: ModuleId, name: string) {
+    constructor(root: ModuleId, name: owned<string>) {
         this.root = root;
         this.name = name;
     }
@@ -66,7 +66,7 @@ export class SelectionIssue implements ImplicitlyCopyable {
     readonly site: SourceSite | null;
     readonly related: SourceSite | null;
 
-    constructor(position: uint32 | null, reason: string, site: SourceSite | null, related: SourceSite | null) {
+    constructor(position: uint32 | null, reason: owned<string>, site: SourceSite | null, related: SourceSite | null) {
         this.site = site;
         this.related = related;
         this.position = position;

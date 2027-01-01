@@ -1,30 +1,82 @@
+import { Authored } from "./files.js";
 import { concat } from "../platform/format.js";
-import { is, type mut, type uint32 } from "@platform/core";
-import { typeSpelling } from "./names.js";
-import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./release/header.js";
+import { is, move, type mut, type uint32 } from "@platform/core";
+import { endCall, endTail, ReleaseForm, smallRelease } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
-import { renderType } from "./types.js";
+import { typeParameters, renderType, releaseApplication } from "./types.js";
+import { printExpression } from "./code.js";
+import { remap } from "./condition.js";
 import type { Writer } from "./writer.js";
+
+// Rust derive infers a Copy bound on the domain of a borrowed application.
+// Only the actual payload storage has to satisfy this operation.
+function enumCopies(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum, copy: boolean): void {
+    const args = is<LoanEnum>(row) ? row.parameters : row.parameters;
+    const arms = is<LoanEnum>(row) ? row.arms : row.arms;
+    const name = is<LoanEnum>(row) ? row.name : row.name;
+    const prefix = (is<LoanEnum>(row) ? row.lifetime : row.lifetime) ? "<'a" : "";
+    const bits = is<LoanEnum>(row) || row.copies.bits;
+    out.line();
+    out.text("impl");
+    out.text(typeParameters(tree, args, prefix, true));
+    out.text(copy ? " Copy for " : " Clone for ");
+    out.text(name);
+    out.text(typeParameters(tree, args, prefix, false));
+    let first = true;
+    for (let i: uint32 = 0; i < arms.count; i += 1) {
+        const arm = tree.variants.at(tree.variants.item(arms, i));
+        if (arm.type.name !== "&" && arm.type.actuals !== null) {
+            out.text(first ? " where " : ", ");
+            renderType(out, tree, arm.type, true);
+            out.text(bits ? ": Copy" : ": Clone");
+            first = false;
+        }
+    }
+    if (copy) {
+        out.text(" {}");
+    } else if (bits) {
+        out.text(" { fn clone(&self) -> Self { *self } }");
+    } else {
+        out.text(" {");
+        out.depth += 1;
+        out.line();
+        out.text("fn clone(&self) -> Self {");
+        out.depth += 1;
+        out.line();
+        out.text("match self {");
+        out.depth += 1;
+        for (let i: uint32 = 0; i < arms.count; i += 1) {
+            const arm = tree.variants.at(tree.variants.item(arms, i));
+            const caseName = concat("Self::", arm.name);
+            out.line();
+            out.text(caseName);
+            out.text("(value) => ");
+            out.text(caseName);
+            out.text("(Clone::clone(value)),");
+        }
+        for (let i: uint32 = 0; i < 3; i += 1) {
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        }
+    }
+}
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     const name = is<LoanEnum>(row) ? row.name : row.name;
-    out.text("#[allow(dead_code)]");
-    out.line();
-    if (is<LoanEnum>(row)) {
-        out.text("#[derive(Clone, Copy)]");
-        out.line();
-    } else if (row.copies.allowed) {
-        out.text(row.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
+    const parameters = is<LoanEnum>(row) ? row.parameters : row.parameters;
+    const copies = is<LoanEnum>(row) || row.copies.allowed;
+    const bits = is<LoanEnum>(row) || row.copies.bits;
+    if (parameters === null && copies) {
+        out.text(bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
-    typeSpelling(out, name);
     out.text("pub enum ");
     out.text(name);
-    if (is<LoanEnum>(row) ? row.lifetime : row.lifetime) {
-        out.text("<'a>");
-    }
+    const lifetime = is<LoanEnum>(row) ? row.lifetime : row.lifetime;
+    out.text(typeParameters(tree, parameters, lifetime ? "<'a" : "", true));
     out.text(" {");
     out.depth += 1;
     const arms = is<LoanEnum>(row) ? row.arms : row.arms;
@@ -35,7 +87,9 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
             recursive = true;
         }
         out.line();
-        typeSpelling(out, arm.name);
+        let site = new Authored(out.lineNumber, arm.name, true, false, true);
+        site.union = name;
+        out.parts.mark(move(site));
         out.text(arm.name);
         out.text("(");
         renderType(out, tree, arm.type, true);
@@ -44,9 +98,16 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     out.depth -= 1;
     out.line();
     out.text("}");
+    if (parameters !== null && copies) {
+        if (bits) {
+            enumCopies(out, tree, row, true);
+        }
+        enumCopies(out, tree, row, false);
+    }
     if (is<LoanEnum>(row)) {
         return;
     }
+    views(out, tree, row);
     if (recursive) {
         return enumStep(out, tree, row);
     }
@@ -55,9 +116,46 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
     }
 }
 
+// The borrowed conversions of this enum that the program uses.
+function views(out: mut<Writer>, tree: Tree, row: Enumeration): void {
+    const path = concat("crate::tsonic_types::", row.name);
+    let first = true;
+    for (let i: uint32 = 0; i < tree.views.count(); i += 1) {
+        const view = tree.views.row(i);
+        if (view.source !== path) {
+            continue;
+        }
+        out.line();
+        if (first) {
+            out.text(concat("impl", typeParameters(tree, row.parameters, "", true)));
+            out.text(concat(" ", row.name));
+            out.text(typeParameters(tree, row.parameters, row.lifetime ? "<'_" : "", false));
+            out.text(" {");
+            out.depth += 1;
+            out.line();
+            first = false;
+        } else {
+            out.line();
+        }
+        out.text(concat("pub fn ", concat(view.name, "(&self) -> ")));
+        out.path(view.target);
+        const shared = view.name === "view" ? row.parameters : null;
+        out.text(typeParameters(tree, shared, view.lifetime ? "<'_" : "", false));
+        out.text(" { ");
+        remap(out, tree, view.arms, printExpression);
+        out.text(" }");
+    }
+    if (!first) {
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+    }
+}
+
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    const form = new ReleaseForm(row.fails, row.executor, false, row.arms.count <= smallRelease);
-    releaseHeader(out, row.lifetime ? concat(row.name, "<'_>") : row.name, form);
+    let form = new ReleaseForm(row.fails, row.executor, false, row.arms.count <= smallRelease);
+    form.binders = typeParameters(tree, row.releaseParameters, "", true);
+    releaseApplication(out, tree, row, form);
     out.text(" match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

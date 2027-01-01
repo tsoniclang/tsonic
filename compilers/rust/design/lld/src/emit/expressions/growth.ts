@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: The form in which a granted list or text extends the place of its store.
+ * Keep the original binding word when changing an option projection into a write.
  * Excludes: The permission itself, which Event.giveTo carries.
  */
 
@@ -58,13 +59,19 @@ export function growList(
 }
 
 /** [lld] Hold one evaluated part until all parts are ready: a loan for a text, a value that prints itself for the other types. The
- * final part may lend its own place, since nothing is evaluated after it. Called by the interpolation in source order. */
+ * reference already supplied for a text needs no extra address. The final part may lend its own place, since nothing is evaluated after it. Called by the interpolation in source order. */
 export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, final: boolean): ExpressionId {
     design();
 }
 
-/** [lld] Write or collect the calls that append the held parts of a text, in the forms of growList. */
-export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expression>): ExpressionId {
+/** [lld] Write or collect the calls that append the held parts of a text, in the forms of growList. Both a native reference and a freshly borrowed text take the text extension path. Use the source part kind to choose String::push for char, String::push_str for text and words::append for the remaining formatted operands. The prefix is not in the prepared suffix. */
+export function growText(
+    frame: mut<Frame>,
+    page: Source,
+    node: Interpolate<Use>,
+    way: uint32,
+    parts: IdList<Expression>,
+): ExpressionId {
     design();
 }
 

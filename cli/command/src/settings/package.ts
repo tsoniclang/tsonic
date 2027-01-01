@@ -47,7 +47,7 @@ export class Layout implements Copy {
     readonly output: string;
     readonly files: string;
 
-    constructor(source: string, output: string, files: string) {
+    constructor(source: owned<string>, output: owned<string>, files: owned<string>) {
         this.source = source;
         this.output = output;
         this.files = files;
@@ -58,7 +58,7 @@ export class Archive implements Copy {
     readonly linux: string | null;
     readonly macos: string | null;
 
-    constructor(linux: string | null, macos: string | null) {
+    constructor(linux: owned<string | null>, macos: owned<string | null>) {
         this.linux = linux;
         this.macos = macos;
     }
@@ -158,7 +158,7 @@ export class Uses {
     readonly archives: Map<string, Archive>;
 
     constructor(
-        name: string | null,
+        name: owned<string | null>,
         profile: owned<Profile>,
         internal: owned<TextValue[]>,
         archives: owned<Map<string, Archive>>,

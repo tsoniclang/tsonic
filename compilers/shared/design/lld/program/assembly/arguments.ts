@@ -7,7 +7,7 @@ import { design } from "../../design.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import { type AttributePlace } from "../../source/facts.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -24,7 +24,7 @@ export class Match {
     supplied: List<AttributeArgument>;
     cost: uint32;
 
-    constructor(id: string, repeatable: boolean) {
+    constructor(id: owned<string>, repeatable: boolean) {
         design();
     }
 

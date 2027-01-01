@@ -23,6 +23,7 @@
   "scripts": {
     "build": "node build/build.mjs",
     "test": "npm run build -- --runtime && node --test --test-concurrency=1 \"test/**/*.test.mjs\"",
+    "test:ownership": "node --test --test-reporter=tap --test-concurrency=3 --test-name-pattern='a first argument copies|native optional preserves|owned copy saved as an optional|a retained string can outlive|map storage shares|a final copy of a different root|a dying string|an ordered string|a stored optional string|a generic finally|an open element end|a foreign string literal|native conversion mismatches|generic exchange clears|a fixed string key|a fixed integer key|generic reads forward|networkInterfaces owns|only the native invocation|public bindings identify' test/selection/native-owner.test.mjs test/selection/selection.test.mjs test/output/entry.test.mjs test/output/endings.test.mjs test/output/projections.test.mjs test/output/members.test.mjs test/output/ownership.test.mjs",
     "structure": "node --test test/architecture/structure.test.mjs"
   },
   "devDependencies": {

@@ -24,7 +24,13 @@ export class TypeBound {
     readonly path: List<uint32>;
     readonly actual: boolean;
 
-    constructor(id: string | uint32, position: uint32, trait: string, path: owned<List<uint32>>, actual: boolean) {
+    constructor(
+        id: string | uint32,
+        position: uint32,
+        trait: owned<string>,
+        path: owned<List<uint32>>,
+        actual: boolean,
+    ) {
         this.id = id;
         this.position = position;
         this.trait = trait;

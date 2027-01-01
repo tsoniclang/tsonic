@@ -77,7 +77,7 @@ export class SharedField {
     /** [lld] Layout position for each closed member. */
     readonly members: List<Member>;
 
-    constructor(name: string, type: TypeId, members: owned<List<Member>>) {
+    constructor(name: owned<string>, type: TypeId, members: owned<List<Member>>) {
         design();
     }
 }

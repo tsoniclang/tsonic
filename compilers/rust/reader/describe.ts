@@ -10,7 +10,7 @@ import { Home, Homes } from "./homes";
 import { Crate, Library, Link, Reference, Item, Forward } from "./links";
 import { describeItem, wrappers } from "./shapes";
 
-function failed(module: string, issue: string): Library {
+function failed(module: string, issue: owned<string>): Library {
     let lib = new Library(module);
     lib.code = "RUST_LINK";
     lib.error = issue;
@@ -39,7 +39,7 @@ function selected(folder: string, module: string, requested: string[], reader: m
     return result.remove(0);
 }
 
-export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
+export function applicationModules(folder: owned<string>, modules: string[], reader: mut<Reader>): Library[] {
     reader.folder = folder;
     const found = reader.supplied.document(folder, "", folder, modules);
     let result: Library[] = [];
@@ -62,7 +62,7 @@ export function applicationModules(folder: string, modules: string[], reader: mu
 
 // Only public module declarations in the crate can supply an installed file.
 /** Inspect the selected library target, including crate for the source library at the project root. */
-export function installedSource(folder: string, alias: string, file: string, reader: mut<Reader>): Library {
+export function installedSource(folder: owned<string>, alias: string, file: string, reader: mut<Reader>): Library {
     reader.folder = folder;
     const issue = reader.load(folder, alias, folder);
     if (!issue.isEmpty()) {

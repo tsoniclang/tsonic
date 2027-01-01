@@ -1,4 +1,7 @@
-import { Call, Field as Member, Projection, Read } from "@core/bodies/expressions";
+import { cloneValue, requireCopy } from "../types/generic.js";
+import { localMode } from "../frame/bindings.js";
+import { readPassing } from "@types/rows/type-rows";
+import { Call, Field as Member, Projection, Read, ThroughLoan } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, Point, samePoint } from "@core/bodies/structure";
 import { Error, is } from "@platform/core";
@@ -39,14 +42,15 @@ import type { Source } from "../frame/source.js";
 import { ArmSource } from "../values/arm.js";
 import { inPlace, reachPlace } from "../values/held.js";
 import { converts, readStored } from "../values/storage.js";
-import { storedView, convertUnion } from "../values/union.js";
+import { storedView, convertUnion, wholeArgument } from "../values/union.js";
 import { identity } from "../../layout/class.js";
 import { absence, nullable } from "../../layout/union.js";
+import { ErrorAction, errorMessage } from "@core/operations/machine";
 import {
-    Cloned,
     Extract,
     Field,
     Global,
+    Instruction,
     Load,
     Method,
     ObjectValue,
@@ -158,7 +162,7 @@ function changedPlace(
             } else if (is<Lend>(use.access) && rowCount(place.path) !== 0) {
                 const head = rowAt(place.path, 0);
                 if (is<FieldPath>(head)) {
-                    const part = frame.part(root, head.index);
+                    const part = frame.part(page, root, head.index);
                     frame.tree.markWrite(part);
                 }
             }
@@ -185,12 +189,31 @@ function manualSlot(frame: Frame, page: Source, read: Read): BindingRef | null {
     return built || frame.tree.bindings.at(frame.name(name)).manual ? name : null;
 }
 
+function messageRead(part: Instruction): boolean {
+    const operation = part.operation;
+    return is<ErrorAction>(operation) && errorMessage.same(operation.action);
+}
+
+function readMessage(frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    if (use.mode.read() && use.save === null) {
+        frame.tree.referenceResult(value);
+        return value;
+    }
+    return frame.expression(new Method(value, "to_owned"));
+}
+
 export function observe(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const observation = eventAt(page.body, use.observe);
     proceed(frame, page, observation.point);
     const used: borrow<Location | null> = use.place;
     const part = frame.tree.expressionAt(value);
+    if (is<Instruction>(part) && messageRead(part)) {
+        return readMessage(frame, use, value);
+    }
     if (is<Part>(part) && (!is<SelectOnly>(use.access) || (used !== null && rowCount(used.path) > 1))) {
+        if (!part.whole) {
+            frame.observedPart = true;
+        }
         frame.tree.retainPart(part.local);
     }
     if (use.separated !== null && (used === null || separatedHome(frame, used) === null)) {
@@ -218,8 +241,18 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     if (is<SelectOnly>(use.access)) {
         return selectedPlace;
     }
+    const initial = frame.initialRead;
+    if (initial !== null && initial.position === use.expression.position && is<CopyValue>(use.access)) {
+        if (!page.layout.pointer(expression.type, readPassing) || readAddress(frame, page, use, value)) {
+            return value;
+        }
+        return borrowPlace(frame, page, use, value, true);
+    }
     if (is<Lend>(use.access)) {
         return lendAtActivation(frame, page, use, selectedPlace);
+    }
+    if (is<CopyValue>(use.access)) {
+        requireCopy(frame.requirements, page, use);
     }
     const stable = use.sourceUnchanged && use.mode.read();
     if (!stable && is<MoveValue>(use.access)) {
@@ -261,7 +294,7 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     if (
         is<CopyValue>(use.access) &&
         page.program.types.kind(expression.type).same(kindUnion) &&
-        storedView(page, use)
+        storedView(frame, page, use)
     ) {
         // The payload is copied at conversion to the owner. The read enum
         // carries only loans and scalars.
@@ -274,14 +307,16 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return observed;
     }
     const root = used === null ? null : used.root;
-    const heldByLoan = is<BindingRef>(root) && !page.body.binding(root).mode.owned();
+    const through = is<Projection<Use>>(kind) && is<ThroughLoan>(kind.part);
+    const borrowed =
+        loan || through || (is<BindingRef>(root) && !localMode(page.layout, page.body.binding(root)).owned());
     if (
         is<CopyValue>(use.access) &&
-        (loan || heldByLoan || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
-        !page.layout.bitwise(page.body.expression(use.expression).type) &&
-        (use.place !== null || loan)
+        (borrowed || !use.last || is<Global>(frame.tree.expressionAt(observed))) &&
+        !page.layout.bitwise(expression.type) &&
+        (use.place !== null || borrowed)
     ) {
-        return frame.expression(new Cloned(observed));
+        return frame.expression(cloneValue(page, expression.type, observed));
     }
     return observed;
 }
@@ -393,9 +428,11 @@ export function finishUse(
     if (temporary !== null) {
         const binding = page.body.binding(temporary);
         if (!binding.mode.mutable() && page.program.types.kind(binding.type).same(kindUnion)) {
-            const loan = storedView(page, use);
+            const loan = storedView(frame, page, use);
             const read = binding.mode.read();
-            if (!source.type.same(binding.type) || loan !== read) {
+            if (read && frame.wholeInputs.lookup(use.expression.position, 0) !== null) {
+                actual = wholeArgument(frame, page, use, value, binding.type);
+            } else if (!source.type.same(binding.type) || loan !== read) {
                 const input = new ArmSource(source.type, value, loan, false);
                 actual = convertUnion(frame, page, input, binding.type, read);
             }

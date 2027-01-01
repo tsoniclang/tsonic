@@ -1,3 +1,6 @@
+import { Temporary } from "../../tree/binding.js";
+import { primaryWord } from "../frame/bindings.js";
+import { indexRole } from "@program/targets/selection/suggestions";
 import { contextIndex, eventAt, handled, outcomesAt, written } from "../frame/events.js";
 import { tested } from "../expressions/separate.js";
 import { nativeSignal, signalExhausted, signalFailed, signalLeft } from "@program/targets/control/bodies";
@@ -7,6 +10,14 @@ import { depart, proceed } from "../cleanup/entries.js";
 import { kindArray, kindUnion } from "@types/domains/domains";
 import {
     Branch,
+    Declare,
+    Group,
+    Store,
+    Assign,
+    Evaluate,
+    Repeat,
+    Jump,
+    Return,
     Hold,
     Traversal as NativeLoop,
     NextItem,
@@ -14,11 +25,11 @@ import {
     RequestExits,
     exitLoop,
 } from "../../tree/statement.js";
-import { Point, samePoint } from "@core/bodies/structure";
+import { BindingRef, Point, samePoint } from "@core/bodies/structure";
 import { Error, type ImplicitlyCopyable, type borrow, is, type mut, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { Block } from "../../tree/block.js";
-import type { Binding } from "../../tree/binding.js";
+import { Binding } from "../../tree/binding.js";
 import type { Source } from "../frame/source.js";
 import { Cursor, Elements, type Loop, Producer, type Protocol, Scalars, type Traversal } from "@core/bodies/statements";
 import {
@@ -36,7 +47,7 @@ import {
 import { rowAt, rowCount } from "@platform/list";
 import { ArmSource } from "../values/arm.js";
 import { convertUnion } from "../values/union.js";
-import { Load, Method, Negated } from "../../tree/expression.js";
+import { Address, Load, Method, Negated, Optional, Variable } from "../../tree/expression.js";
 import { discard } from "../expressions/places.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { suspend } from "../suspension/resume.js";
@@ -53,13 +64,46 @@ export class TraversalInput implements ImplicitlyCopyable {
     }
 }
 
+export function producerCursor(
+    frame: mut<Frame>,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): Id<Binding> | null {
+    if (!is<Producer>(loop.protocol)) {
+        return null;
+    }
+    const saved = loop.source.save;
+    const value = frame.tree.expressionAt(source);
+    if (
+        saved !== null &&
+        is<Variable>(value) &&
+        value.name.same(frame.name(saved)) &&
+        !frame.tree.bindings.at(value.name).manual
+    ) {
+        const first = frame.unhold(value.name, false);
+        if (first !== null) {
+            const initial = frame.expression(new Optional(first));
+            frame.statement(new Hold(value.name, initial));
+            return value.name;
+        }
+    }
+    const cursor = frame.fresh();
+    const wrapped = frame.expression(new Optional(source));
+    frame.statement(new Hold(cursor, wrapped));
+    if (saved !== null) {
+        const owner = frame.name(saved);
+        const rest = frame.tree.read(cursor);
+        frame.tree.redirect(owner, rest);
+    }
+    return cursor;
+}
+
 export function request(
     frame: mut<Frame>,
     page: Source,
     loop: Traversal<Use, Suspension, ItemDelivery>,
     iteration: TraversalInput,
 ): NativeLoop | null {
-    const source = iteration.source;
     const kind: borrow<Protocol<Use>> = loop.protocol;
     const target = frame.name(loop.item);
     const request = eventAt(page.body, loop.request);
@@ -121,19 +165,30 @@ export function request(
     } else {
         written(frame, page, request, signalExhausted, exhausted);
     }
+    return collectionLoop(frame, page, loop, iteration.source);
+}
+
+function collectionLoop(
+    frame: mut<Frame>,
+    page: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    source: ExpressionId,
+): NativeLoop {
+    const kind: borrow<Protocol<Use>> = loop.protocol;
+    const target = frame.name(loop.item);
     const access = loop.deliver.access;
     const index = is<Elements>(kind) ? kind.index : is<Scalars>(kind) ? kind.index : null;
     const scalar = is<Scalars>(kind);
     const changing = !scalar && !loop.deliver.sourceUnchanged;
     const binding = page.body.binding(loop.item);
-    const view =
+    const borrowedUnion =
         !scalar &&
         !is<MoveValue>(access) &&
         binding.mode.read() &&
         page.program.types.kind(binding.type).same(kindUnion);
     const copy =
         !scalar &&
-        !view &&
+        !borrowedUnion &&
         !is<MoveValue>(access) &&
         (is<CopyValue>(access) || !page.layout.pointer(binding.type, binding.mode));
     let iter = source;
@@ -156,7 +211,7 @@ export function request(
         }
     }
     let item = target;
-    if (view) {
+    if (borrowedUnion && !page.wholeBinding(loop.item)) {
         item = frame.fresh();
         const reference = frame.tree.read(item);
         const place = frame.expression(new Load(reference, true));
@@ -166,7 +221,18 @@ export function request(
         handoff.authored = true;
         frame.statement(handoff);
     }
-    return new NativeLoop(iter, item, index === null ? null : frame.name(index), copy, changing);
+    const cursor = changing
+        ? frame.tree.bindings.add(
+              new Binding(null, new Temporary("index", primaryWord(indexRole.names(null))), false, null),
+          )
+        : null;
+    if (changing) {
+        const collection = frame.tree.expressionAt(iter);
+        if (is<Address>(collection) && !collection.mutable && is<Variable>(frame.tree.expressionAt(collection.place))) {
+            iter = collection.place;
+        }
+    }
+    return new NativeLoop(iter, item, index === null ? null : frame.name(index), copy, cursor);
 }
 
 export function deliver(frame: mut<Frame>, page: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
@@ -280,4 +346,42 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
         proceed(frame, page, decision);
     }
     return null;
+}
+
+// Only declarations in this scope can lengthen the life of a value across the step.
+export function scopeBeforeStep(frame: Frame, page: Source, body: Block): boolean {
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        const row = frame.tree.statement(body, i);
+        if (is<Store | Assign | Evaluate | Repeat | Jump | Return>(row)) {
+            continue;
+        }
+        if (is<Branch>(row) && !row.guard) {
+            continue;
+        }
+        if (is<Group>(row)) {
+            if ((!row.scoped || body.count === 1) && scopeBeforeStep(frame, page, row.body)) {
+                return true;
+            }
+            continue;
+        }
+        if (!is<Hold | Declare>(row)) {
+            return true;
+        }
+        const name = is<Hold>(row) ? row.target : row.variable.name;
+        if (name.position < frame.first || name.position - frame.first >= rowCount(frame.storage)) {
+            return true;
+        }
+        const id = new BindingRef(page.body.owner, name.position - frame.first);
+        const local = page.body.binding(id);
+        if (
+            !local.mode.owned() ||
+            local.storage.requiresBacking ||
+            local.storage.captured ||
+            local.storage.suspended ||
+            !page.layout.bitwise(local.type)
+        ) {
+            return true;
+        }
+    }
+    return false;
 }

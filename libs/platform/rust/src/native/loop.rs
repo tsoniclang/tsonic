@@ -8,9 +8,9 @@ use std::any::Any;
 use std::rc::Rc;
 use std::sync::{Condvar, LazyLock, Mutex};
 use std::thread::{self, ThreadId};
-use tsonic_runtime::{Failure, Text, remember};
+use tsonic_runtime::{Failure, remember};
 
-fn failed(message: &'static str) -> Failure { Failure::new(Text::literal(message), "reserve") }
+fn failed(message: &'static str) -> Failure { Failure::new(message, "reserve") }
 
 // Reserve the typed cell before invoking the initializer. An empty cell
 // belongs to its creating thread until its ticket publishes or rolls back.
@@ -225,7 +225,7 @@ mod tests {
                 if job_fails { Err(failed("job")) } else { Ok(()) }
             }).unwrap();
             let outcome = thread.join();
-            assert_eq!(outcome.err().map(|e| e.message().as_str().to_owned()).as_deref(), expected);
+            assert_eq!(outcome.as_ref().err().map(|e| e.message()), expected);
             assert_eq!(count.load(SeqCst), 1);
         }
     }

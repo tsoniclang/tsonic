@@ -13,6 +13,8 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `layout/class` | class identity, native owners and field names | functions of the struct |
 | `layout/union` | native spelling of each part for the manifest, value and loan | deriving the optional payload |
 | `layout/box` | physical indirection on selected inline edges | ownership groups |
+| `layout/ends` | physical releases, recursive queues, native drop | comparing shared release paths |
+| `layout/bounds` | selected static witnesses and forwarded requirements | selecting source methods |
 | `selection/arguments`, `emit/types/typing` | selected Send and Sync bounds on native types | choosing library ownership |
 | `layout/layout` | the answers of all files of the folder | |
 | `emit/types/struct`, `printer/struct` | fields in order, derives, private identity byte, getters and release | layouts |
@@ -39,7 +41,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `Primitive.Float32` | `n: float32` | Domain, rounding and bit pattern | `f32` |
 | `Primitive.Float64` | `n: float64` | Domain, rounding and bit pattern | `f64` |
 | `Primitive.Boolean` | `ok: boolean` | Kind and truth bits | `bool` |
-| `Primitive.String` | `s: string` | Kind and text value | `&str for a read, String for owned text. A retained range keeps its source.` |
+| `Primitive.String` | `s: string` | Kind and text value | `&str for a read, String for owned text.` |
 | `Primitive.Absence` | `return null` | Absence constant and type | `Option<Infallible>` |
 | `Primitive.Void` | `function log(): void {}` | Signature and absent result slot | `()` |
 | `Primitive.Never` | `function stop(): never { throw new Error("x") }` | Result kind and completes | `Infallible` |
@@ -92,7 +94,6 @@ Read a provider's plain requirement at its parameter. Check the native ABI there
     @reference class Point { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
 
     pub struct T0 {
-        pub(crate) stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(i32, i32)>() == 0) as usize],
         pub(crate) field0: i32,
         pub(crate) field1: i32,
     }
@@ -102,8 +103,8 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 - **Fields** are named in the written order in a class. In a record they have the order of `RecordLayout`, which is sorted by name. Rust orders them in memory as it likes, which leaves the fewest gaps. A program cannot see it.
 - **A record** is a struct like a class. One closed record has one struct in the home of its selected alias or, without a home, in the generated support module.
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
-- **No fields.** Emit a unit struct and its value by name. A record factory returns `Self`. Only a class with reference identity keeps `empty: u8` set to zero. Two simultaneous objects of that class need distinct addresses.
-- **A reference class with fields** needs distinct addresses even if all its fields have size zero. Rust computes the size of the tuple of field types at compile time. A private-to-the-backend marker array has one byte when that size is zero and zero bytes otherwise. Its element is `MaybeUninit<u8>` so a partial constructor never has to initialize a hidden user field. The marker carries no data or release obligation.
+- **No fields.** Emit a unit struct and its value by name. A record factory returns `Self`. Only a class with reference identity keeps `_identity: u8` set to zero. Two simultaneous objects of that class need distinct addresses.
+- **A reference class with fields** needs distinct addresses even if all its fields have size zero. Omit the marker if a stored field guarantees a positive size. An owned scalar, vector, string or boxed payload including an optional box provides this guarantee. Otherwise Rust computes the size of the tuple of field types at compile time. A private-to-the-backend marker array has one byte when that size is zero and zero bytes otherwise. Its element is `MaybeUninit<u8>` so a partial constructor never has to initialize a hidden user field. The marker carries no data or release obligation.
 - **Ordinary construction.** Ask `construction(program, code, outline, begin)` from the writer interface once, using the body outline. For a complete run use one assignment of a struct literal. Keep each earlier argument and any failure in its original position. Index each granted write by its field from the shared run. At a first installation take the operand for the literal directly. Emit no store or destination projection for that field. Keep the order of installation even when it differs from declaration order. Preserve the routes at Begin, each Replace and completion, and Complete. Record each input beside its position among the route actions. Bind an input at that position if work intervenes before the last installation. Place adjacent final inputs in the literal itself. Form the whole at the last installation before its completion actions. A zero-field run needs just its value. Allocate no field guards for a complete run. An independent conditional duty on the destination follows part 3.
 - **Constructor fields with explicit ends.** In a straight-line constructor with no whole receiver access and unconditional receiver releases, the existence of a hook or a field release does not require contiguous storage before handoff. Retain each explicit release in the shared projection. Consume the separate local at a checked field end. For a checked whole end, assemble the initialized fields in declaration order and run that whole end, including its hook, once. Successful handoff uses the same assembly. Preserve conditional storage and genuine whole-address requirements.
 - **Other construction.** With no grant use separate field bindings and the original stores. Declare the bindings once in the block that covers the last checked end. Do not shadow them at Begin. For a constructor receiver use part 3 through delivery. Use part 3 storage for branches and one result at handoff. With `this.left=open(a); this.right=open(b)` the second failure can have this form.
@@ -117,7 +118,7 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 
   Keep fields through local catches and pending returns. Constructor completes at delivery.
 - **Several constructors** have separate private instance names, such as `m0::f1` and `m0::f2`. Their callers supply the checked arguments in order.
-- **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
+- **Field moves must remain available.** A struct which allows a move out of a field keeps ordinary Rust fields. A complete owner can implement `Drop` only under the conditions of [part 3](03-loans-and-releases.md#10-what-the-platform-releases-by-itself).
 
 Use facts.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from the control structure.
 
@@ -131,21 +132,23 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
 
 **Absence.** Use the unique optional payload from the writer interface for `Option<T>`. Preserve each level of absence. Rust selects any niche.
 
-**Other unions.** Use an enum with one case per closed non-null alternative. Wrap it once in Option if absence remains. `A | B` and `A | B | null` have one enum and one loan enum, because `pop` of a list of `A | B` gives `Option` of the element itself. `Types.withoutAbsence` gives the type whose number names them. If the program has only the union with null, its own number does. The enum is written once, for the type that the program reaches first. Its release group, its executor and whether its release can fail are those of either type. Use one name allocation for the public type and all needed companion forms. The next loan enum illustrates private erasure. A public Rust borrower uses lifetimes and private fields as in part 3.
+**Other unions.** Use an enum with one case per closed non-null alternative. Wrap it once in Option if absence remains. `A | B` and `A | B | null` have one enum and one loan enum, because `pop` of a list of `A | B` gives `Option` of the element itself. `Types.withoutAbsence` gives the common key for one name allocation. Prefer an authored alias for that key, then one on the selected nullable form. An anonymous choice takes the names of its alternatives. The enum is written once, for the type that the program reaches first. Its release group, its executor and whether its release can fail are those of either type. Use one name allocation for the public type and all needed companion forms. Choose each read input from the shared union suppliers. Borrow the stored enum directly when every supplier passes the whole value. Non-escaping moves and bitwise payload copies can also form a temporary of this type without a new clone. Keep a loan enum for a borrowed payload, a narrower union, an unresolved supplier or a copy that may require a new claim. Keep shared generic signatures uniform and preserve the lifetime contract of escaping inputs. A single optional payload keeps its ordinary nullable form. Make the same choice at the declaration and at each handoff. The next loan enum illustrates private erasure. A public Rust borrower uses lifetimes and private fields as in part 3.
 
     type Item = Circle | string | int32;
 
-    pub enum Union_1 {
-        Nominal_c26b02cc(Circle), Int32_1adaaabc(i32), String_1027a409(Text)
+    pub enum Item {
+        Circle(Circle), Int32(i32), String(String)
     }
     #[derive(Clone, Copy)]
-    pub enum Union_1_Loan<'a> {
-        Nominal_c26b02cc(&'a Circle), Int32_1adaaabc(i32), String_1027a409(&'a Text)
+    pub enum ItemLoan<'a> {
+        Circle(&'a Circle), Int32(i32), String(&'a str)
     }
 
-- `A | B | null` uses `Option<Union_1>`. A niche is an optimization. ABI and correctness do not depend on its presence.
-- Name each arm by its part in the manifest. Use the type kind, an underscore and the writer interface’s closed code, including any extension. Use this spelling for the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
-- **A test** is `matches!(x, Union_1::Int32_1adaaabc(_))` or `is_some`. A test of several arms joins their patterns with `|`.
+- The loan of a stored enum is a method at its definition. `row.item.view()` gives `ItemLoan<'_>` of the same union. A wider or narrower loan enum without type parameters has a method with its name, such as `as_item_or_number()`. Write a method once, and only for a pair that the program uses. Map it over an optional value: `row.item.as_ref().map(Item::view)`. An arm that the target does not have is unreachable. A generic target and a loss of absence keep their match at the use.
+- `A | B | null` uses `Option<Item>`. A niche is an optimization. ABI and correctness do not depend on its presence.
+- Apply Rust type style to the chosen class, interface, record, enum and case stems before comparing names. With `styleNames` off keep authored spellings. Native link names and source data stay unchanged. When spelling alone causes a collision, reserve the declaration already written in Rust style first and use a source path word for a competing local name.
+- Allocate each case once in its enum, from its type or primitive label. Distinguish repeated names by closed arguments and then the defining module. Use this spelling for the manifest, the value, its loan and every pattern. Keep the order of the checked arms. Adding an earlier class must preserve a Rust client that constructs and matches a public arm.
+- **A test** is `matches!(x, Item::Int32(_))` or `is_some`. A test of several arms joins their patterns with `|`.
 - At a single branch use `if let` for the selected discriminant or variant when the writer interface grants the test at its use. A temporary predicate store may disappear only with its own placement grant and a single whole filler. Keep a raw access inside its existing boundary. An independent later projection still uses its checked place, including any intervening change. An ordered chain uses one `match` as before.
 - A place below an arm is reached by one pattern that ends at the requested field. The scrutinee is the place of the whole union, not a loan of it. So a loan of one field leaves its neighbours free, and a field that several members have is one pattern with alternatives:
 
@@ -171,7 +174,7 @@ Use a pattern on the selected payload. Hold the matched borrow, split disjoint f
   Shared accepts it. Rust has no safe form of it with patterns: `x` needs a changing loan in the match, and `s` then keeps that loan alive at the read of the union.
 - The value that a constructor has completed on one way and not on another stands in an `Option` beside its parts. A use of one field takes a pattern into it, `match value { Some(Pair { a: ref mut part, .. }) => part, None => … }`, and lends the slot as little as a union.
 - Use a pattern at the place. Combine a proved conversion into a Rust match only if the order and access stay identical. Missing alternatives in the native match must be excluded by the checked proof. Use a safe invariant failure for an impossible arm. Do not introduce unsafe unreachable code to satisfy exhaustiveness.
-- `Widen` from a payload can be `Union_2::Int32_1adaaabc(x)`. A conversion between enums remaps each checked arm. From `A | B` to `A | B | null` it is `Some(x)`. Share one conversion only for identical source and target representation, access and admitted alternatives.
+- `Widen` from a payload can be `Item::Int32(x)`. A conversion between enums remaps each checked arm. From `A | B` to `A | B | null` it is `Some(x)`. Share one conversion only for identical source and target representation, access and admitted alternatives.
 - **An input that waits** for a later input of its call is held. The read of a union has no pointer form, so the held value is the address of its place, and the view of the arm follows at the handoff. A built-in operation converts the item it stores to the type of the storage, by the one rule `storedInput`. The result of a conditional has the form in which its arms were delivered.
 - **From a value that is only `null`** a union needs nothing. What gave it still runs: it is a statement of its own at its place, and the union is `None`.
 
@@ -235,17 +238,31 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 
 ## 7. Text and joins
 
-Use `&str` for a temporary observation, `String` for owned data and static text for literals. A retained range carries its original text and UTF-8 byte boundaries. Validate bytes once at ingress. Use a shared backing only for outstanding claims that need it. Use std storage and typed slices.
+Borrow a string as `&str` and keep an owner in `String`. Use `&String` when
+an interface expects the address of the exact owner, for example a
+loan of a generic `T` instantiated with `String`. Modification uses
+`&mut String`. A literal can supply a static loan. A read of a failure message, an erased string, or a native fault name borrows the owner's bytes. An escaping or saved value needs its own storage. Keep the input origin of a loan through an optional. A host error that retains a borrowed code, message or place owns that text. An owned occurrence must own its bytes. Validate
+foreign bytes once on entry. Test slice bounds and UTF-8 boundaries
+with `str::get`. Translate absence at the selected failure point.
+Only a loan may retain the slice without owning a result.
 
-Build a join or template in a local `String` and move the buffer once. Keep complete UTF-8 scalars, checked size arithmetic and the exact selected count width.
+A shared generic read takes the address of the actual type parameter.
+A string slice has no address of its String owner. Keep an instantiation
+with such a read separate when the abstract parameter would demand that
+address. A generic result can still lend the exact owner. In a fallible
+call, convert the success payload at the return site when the enclosing
+function promises a slice. A match reads the full slice of its subject
+once. Coalescence uses the same payload conversion as an optional transfer.
 
-A retained native range owns its backing and validated byte endpoints. `Text::range` checks both byte offsets with `str::get` and returns `Option<Text>`. Construct a part only for a valid range. The caller translates absence to the specified catchable fault. An empty range can use the empty literal. Compare the contents of the selected ranges. Equal endpoints on the same storage permit a constant-time equality check.
-
-On extension use `Arc::get_mut` only for the whole dynamic string. A shared value, literal or part copies exactly its selected prefix into a fresh string before extension. Short-lived builders never test uniqueness per character. Use native formatting of prepared arguments and decimal integers.
+A selected move transfers the allocation. Read through a loan without
+allocating. An independent owner made from a surviving borrowed source
+requires a byte copy. Keep that cost visible at the selected operation.
+Do not infer an alternative carrier from a use or turn every read into
+an owning copy. A builder written by the author is a library value.
 
 Use the prepared receiver of a native list or text method unchanged. Preserve the explicit reference to the selected place through the method call, including a method obtained by Rust dereference coercion. Removing the reference would ask Rust to infer a new loan.
 
-For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Add the prepared UTF-8 lengths and scalar output bounds with checked arithmetic, write once into the reserved String and move it into Text. Preserve input rights through the last read. A part whose use has no save binding is lent from its place, also when the use is a copy: the join reads every part once and keeps none.
+For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Format non-text growth operands directly into the granted destination with words::append. Use the numeric formatter for templates. Add the prepared UTF-8 lengths and scalar output bounds with checked arithmetic, write once into the reserved String and return it by move. Preserve input rights through the last read. A part whose use has no save binding is lent from its place, also when the use is a copy: the join reads every part once and keeps none.
 
 ### Replacement of a prefix
 
@@ -269,13 +286,15 @@ The form follows the way from the value of the store to the granted list. Shared
 
 A range that is not the last part is copied into a new list together with the parts after it, since these can change the range. That list is appended as a whole. The last range is lent directly: a construction with a part that lends from the place itself has no permission (shared `bodies.md`, `Event.giveTo`). Where the place holds a union, such as `int32[] | null`, the content that grows is the arm which the spread lends. A place that can still be empty, such as a part of an object under construction, is copied: no address of its content can be written.
 
-A text uses the same three forms. `Event.giveTo` stands at the copy of its first part, and at `Store.previous.old` in the compound form, whose saved copy then disappears. Each other part is evaluated into a name, or stays a literal. A text part is lent, and a number, truth value or character prints itself into the buffer:
+At a string store use `push_str` or `push` only when the shared
+installation grant allows extension of the exact destination. Prepare
+all suffixes and finish any fallible evaluation first. A saved old
+value or a loan into the prefix must remain valid. Construct the
+independent result if the grant is absent or such a loan would overlap
+the write. A conditional grants reuse only in the selected arm.
 
-      s = s + f() + "!";        let a = f()?; Text::extend(&mut s, &a); Text::extend(&mut s, "!");
-      s += `${n}/`;             Text::append(&mut s, n); Text::extend(&mut s, "/");
-      s = c ? s + "q" : "";     s = if c { let mut v = std::mem::replace(&mut s, Text::literal("")); Text::extend(&mut v, "q"); v } else { Text::literal("") };
-
-`extend` and `append` write into the buffer if the text is its only owner, and otherwise make a new one. A text that is only the first part of a larger text in another arm is copied, since the parts after it can still fail.
+      s = s + f() + "!";        let a = f()?; s.push_str(&a); s.push('!');
+      s += "x";                 s.push('x');
 
 ### Scalar text
 
@@ -302,7 +321,7 @@ When a checked narrowing leaves only implicitly copyable arms of a noncopyable u
 the original by reference. Copy only the selected payload, keeping its original storage intact.
 No excluded arm requires a copy operation.
 
-An implicit `Copy` duplicates the selected representation without calling a hook. A retained text needs a second claim on its backing, with no user call. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
+An implicit `Copy` duplicates the selected representation without calling a hook. An independently retained string needs owned bytes. A read keeps the original bytes in place. Keep a loan component's access and origins, including after reassignment of the source. Never infer copy permission from a Rust trait.
 
 Only `program.implicit(type)` permits deriving Clone or Copy from
 representation and field layout. In particular, a wrapper with a
@@ -320,8 +339,9 @@ For a reachable module place store one typed value. Rust must establish Sync, in
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
 | number, truth value, `null` | written in place or `pub(crate) static VALUE_0: i32 = 10;` for a module place | the value |
-| text, array, class, record or union of numbers and texts | `pub(crate) static VALUE_1: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&VALUE_1` |
-| one with a list inside | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
+| a string constant used for reading | `static TITLE: &str = "title";` | the static str slice |
+| owned strings in an array, class, record or union | `pub(crate) static VALUE_1: LazyLock<[String; 2]> = LazyLock::new(\|\| ["a".into(), "b".into()]);` | `&*VALUE_1` |
+| one with a list inside | `pub(crate) static VALUE_2: LazyLock<Vec<String>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
 | function | a function value with the code and no environment | the value |
 
 A constant has `#[allow(dead_code)]`, because a test that the compiler decided can have been its only reader.
@@ -337,7 +357,7 @@ changed position in ascending order with `core::mem::replace` and wrap
 the displaced zero in `ManuallyDrop`. Each position occurs once. Zeros
 are numbers, false, absence or arrays of zeros, so none owns storage.
 This keeps a sparse array of nullable text in a static initializer.
-Rust cannot evaluate the destructor of an overwritten Option<Text>
+Rust cannot evaluate the destructor of an overwritten Option<String>
 there even when its value is None.
 
 ## 12. Sizes
@@ -467,8 +487,11 @@ Construct the typed capture record once at its supplier. Store real Rust referen
 that cross the worker boundary. The job erases the record type behind a Send interface with
 separate invocation and consuming end operations. Invoke through a shared reference for ordinary
 calls. A record with exclusive loans needs exclusive access during each call. A type with such
-a record gets `call` with an exclusive receiver, and `call_ref` with a shared one for the plain
-functions and the records that change nothing. The checker lends a changing function exclusively,
+a record supplies the demanded methods. A changing call uses an exclusive receiver. A shared
+call uses call_ref for the plain functions and the records that change nothing. The selected
+receiver mode determines the demand, including through supplier views. A shared invocation alone
+needs neither the exclusive dispatcher nor the changing bodies. Construction and release of a
+stored record still take place even if its value is overwritten before the first call. The checker lends a changing function exclusively,
 so a shared loan never reaches the excluded records. Where the arms of a choice lend both, each
 arm makes its own call. A receiver-bound job has one outcome. The bridge takes
 `Job<'scope>` tied to the receiving group. A containing capture record carries that lifetime.
@@ -585,3 +608,60 @@ in evaluation order. A borrowed pattern may shadow the local spelling
 only when every use in that arm is a read of its payload. Keep the whole
 option when it is reassigned, consumed, captured or read as a whole.
 Never speculate a right-hand call, projection, index, failure or cleanup.
+
+A whole-enum formal fixes the operand form before observation. Keep this
+requirement through read saves and both alternatives of a conditional
+or a retained optional. Match the address of the optional once and lend
+that same address on presence. Evaluate the fallback only on absence.
+A saved owner still owns the value. Only the call borrows that home.
+A match borrowing an already dereferenced shared input uses its original
+reference, preserving the same place and payload bindings.
+
+For a binary enum tested by a guard, the departing branch may itself
+need a payload. Keep the complementary proof available to reads after
+that departure. When both alternatives are read, one exhaustive match
+executes the departing block in one arm and supplies the other payload
+to a binding in the continuing scope. Require the same stable subject,
+complementary native tags and compatible reference forms. A chain or a
+branch with two continuing paths supplies no such binding.
+
+A loan of an existing whole enumeration can escape a call along the
+declared result origins. Read the separate shared supplier answers for
+the input, returned loan and declared local. Preserve a complete shared
+reference through exact forwarding. Only a nonescaping input may rely
+on a temporary. Never promote a temporary into a borrowed result. Any
+unknown source, narrower union or borrowed payload retains the view
+representation for its destination. A generic signature continues to
+use the common representation of its family.
+
+When a declaration has the selected permission to lend its initializer,
+a whole stored enum of the same type can supply its address directly.
+Record that reference on the Rust binding and read the original place
+at every use. An initializer that already carries a view keeps the view.
+Conversions from an individual arm to a complete enum use the formal
+type, including at a selected save before later arguments.
+
+A borrowed element of a collection follows the supplier decision of its
+loop binding. Both a native iterator and a cursor over changing storage
+deliver the reference to the element itself when the binding borrows
+the complete enumeration. Only a binding represented by a view needs
+a conversion at the top of the loop. Neither delivery copies the element.
+
+### Small values read by direct calls
+
+A synchronous internal routine can receive a read of a concrete Rust
+`Copy` record or fixed array by value when its native representation is
+known to fit in 16 bytes. The layout decision belongs to the formal.
+Use it for the parameter, its local place and every direct handoff.
+Evaluate and save the source at the selected points. At handoff a
+reference to the value supplies one bitwise read. A subsequent use
+that needs a loan takes a reference to the local value.
+
+Keep the address where it is observable, where an origin in the result
+names the input, or when the backing must survive the call. Keep the
+receiver convention, external and public signatures, dispatch through
+a trait or function value, and shared generic signatures. An unknown
+size, identity, custom representation or stored loan prevents this
+choice. The rule changes neither the selected access nor a source
+obligation. Test both sides of the size bound, a returned loan, a
+generic call, a trait method and a saved operand.

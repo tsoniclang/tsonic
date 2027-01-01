@@ -21,8 +21,11 @@ const restricted = new Set(
 );
 
 function external(name) {
-    if (["crate", "Self", "self", "super", ...unusual].includes(name)) {
-        return "ts0_" + [...name].map(c => c.codePointAt(0) + "_").join("");
+    if (["crate", "Self", "self", "super", "_"].includes(name)) {
+        return "_" + name;
+    }
+    if (unusual.includes(name)) {
+        return name === "$x" ? "_x" : "source_" + name;
     }
     return "r#" + name;
 }
@@ -32,7 +35,11 @@ test("Rust reserved words remain distinct as exports and as fields of one type",
     // The constructor follows RecordLayout (part 2 §3). Exercise a different source order.
     const values = words.toSorted().map(k => words.indexOf(k) + 1);
     const aliases = words.map((k, i) => `function f${i}(x: Keys): int32 { return x.${k}; } export { f${i} as ${k} };`);
-    const { project, diagnostic } = emit("export type Keys = {" + fields + "};\n" + aliases.join("\n"));
+    const source = "export type Keys = {" + fields + "};\n" + aliases.join("\n");
+    const collision = emit(source).diagnostic;
+    assert.equal(collision.code, "RUST_LINK");
+    assert.match(collision.message, /self and Self/);
+    const { project, diagnostic } = emit(source, false, false, [], false);
     assert.equal(diagnostic, null);
     const calls = words.map(
         (k, i) => `
@@ -79,8 +86,8 @@ export function read${t}(x: ${t}): int32 | null { return x.n; }`,
     assert.equal(diagnostic, null);
     const calls = types.map(
         t => `
-        let item: library::types::${t} = library::make${t}(&vec![7]).unwrap();
-        assert_eq!(library::read${t}(&item), Some(7));`,
+        let item: library::types::${t} = library::make_${t.toLowerCase()}(&vec![7]).unwrap();
+        assert_eq!(library::read_${t.toLowerCase()}(&item), Some(7));`,
     );
     runClient(project, `fn main() { ${calls.join("\n")} }`);
 });
@@ -180,9 +187,9 @@ export function large(): uint64 { return 18446744073709551615; }`);
         project,
         `fn main() {
         assert_eq!(library::fraction().to_bits(), 1.5f64.to_bits());
-        assert_eq!(library::roundSingle().to_bits(), 0.1f32.to_bits());
+        assert_eq!(library::round_single().to_bits(), 0.1f32.to_bits());
         assert_eq!(library::subnormal().to_bits(), 1);
-        assert_eq!(library::smallestSingle().to_bits(), 1);
+        assert_eq!(library::smallest_single().to_bits(), 1);
         assert_eq!(library::largest().to_bits(), f64::MAX.to_bits());
         assert_eq!(library::negative().to_bits(), 1u64 << 63);
         assert_eq!(library::tie().to_bits(), 1000000000000000.25_f64.to_bits());
@@ -278,10 +285,15 @@ export function main(): void {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     const root = project.files.find(file => file.path === "main.rs").text;
-    assert.doesNotMatch(root, /#!\[allow\(/);
-    assert.match(body, /let part(?:_\d+)?: i32;\s*let part(?:_\d+)?: i32;/);
-    assert.match(body, /let mut ([a-zA-Z_]\w*): Pair;[^]*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/);
-    assert.match(body, /#\[allow\(non_snake_case\)\][^{}]*fn readValue\(/);
+    assert.equal(root.match(/#!\[allow\(non_snake_case, non_camel_case_types, non_upper_case_globals\)\]/g)?.length, 1);
+    assert.doesNotMatch(body, /allow\((non_snake_case|non_camel_case_types|non_upper_case_globals)\)/);
+    assert.match(body, /let first = n;\s*let second = 3i32;/);
+    assert.match(
+        body,
+        /let mut ([a-zA-Z_]\w*) = Pair \{ first, second \};\s*\1\.first = \1\.first \+ \1\.second;\s*\1\s*\}/,
+    );
+    assert.match(body, /fn read_value\(/);
+    assert.equal(body.match(/\bimpl Pair \{/g)?.length, 1);
     assert.doesNotMatch(body, /= \(_v\d+ != 4i32\);/);
 });
 
@@ -292,7 +304,7 @@ test("scalar calls and direct results use their granted expressions", () => {
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /\n    \(?\w+ \* 3i32\)?\n\}/);
-    assert.match(body, /triple\(n\) \+ triple\(\w+\)\s*\}/);
+    assert.match(body, /triple\(n\) \+ triple\(n \+ 1i32\)\s*\}/);
     assert.doesNotMatch(body, /crate::main::triple\b/);
     assert.equal(body.match(/\btriple\(/g)?.length, 3);
 });
@@ -307,8 +319,8 @@ test("source inputs and locals keep spelling across a Rust keyword and a write",
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /firstValue: i32/);
-    assert.match(code, /let mut r#match = firstValue;/);
+    assert.match(code, /first_value: i32/);
+    assert.match(code, /let mut r#match = first_value;/);
     assert.match(code, /\bbump\(&mut r#match\)/);
 });
 
@@ -326,7 +338,7 @@ test("the loop index leaves an input named at visible", () => {
     assert.match(code, / \+ at\b/);
 });
 
-test("a field named stride coexists with the identity byte and a Rust keyword", () => {
+test("scalar fields supply reference identity without a separate stride marker", () => {
     const { project, diagnostic } = emit(`import { reference } from "lang:classes";
 
         @reference class Row {
@@ -340,15 +352,15 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
         }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub\(crate\) ts0_stride: \[/);
+    assert.doesNotMatch(types, /ts0_stride|MaybeUninit/);
     assert.match(types, /pub\(crate\) stride: i32/);
     assert.match(types, /pub\(crate\) r#match: i32/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /stride: part(?:_\d+)?, r#match: part(?:_\d+)?/);
+    assert.match(body, /stride: n,\s*r#match: n \+ 1/);
     assert.match(body, /\.r#match/);
 });
 
-test("closed classes share the type namespace with keywords and reserved suffixes", () => {
+test("a shared class keeps both type arguments alongside keywords and reserved suffixes", () => {
     const { project, diagnostic } = emit(
         `
         class Cell<T> {
@@ -367,13 +379,20 @@ test("closed classes share the type namespace with keywords and reserved suffixe
     );
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub struct Cell_int32 \{/);
-    assert.match(types, /pub struct Cell_boolean \{/);
-    assert.match(types, /pub struct Cell_2;/);
-    assert.match(types, /pub struct r#match;/);
+    assert.equal(types.match(/pub struct Cell<T> \{/g)?.length, 1);
+    assert.match(types, /impl<T> Cell<T> \{/);
+    assert.match(types, /fn new\(x: T\) -> Cell<T>/);
+    assert.match(types, /Cell::new\(4i32\)/);
+    assert.match(types, /Cell::new\(true\)/);
+    assert.doesNotMatch(types, /Cell(?:Int32|Boolean)/);
+    assert.match(types, /pub struct Cell2;/);
+    assert.match(types, /pub struct Match;/);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /\bCell_2::new\(\)/);
-    assert.match(body, /\br#match::new\(\)/);
+    assert.match(body, /\bCell2::new\(\)/);
+    assert.match(body, /\bMatch::new\(\)/);
+    const folder = application(project);
+    const child = execute(folder, build(folder, false), []);
+    assert.equal(child.status, 0, child.stderr);
 });
 
 test("module basenames reserve authored suffixes, escape keywords and keep numeric filenames", () => {
@@ -404,14 +423,25 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "main.rs").text;
     const files = [...root.matchAll(/path = "(project\/[^"]+\.rs)"\] mod ([^;]+);/g)];
-    assert.deepEqual(
-        files.map(row => row[1]).sort(),
-        Object.keys(modules)
-            .map(path => "project/" + path.replace(/\.ts$/, ".rs"))
-            .sort(),
-    );
-    const names = files.map(row => row[2]);
-    assert.deepEqual(names.sort(), ["main", "piece", "piece_2", "piece_3", "r#match", "std_2"]);
+    assert.deepEqual(files.map(row => row[1]).sort(), [
+        "project/main.rs",
+        "project/match.rs",
+        "project/piece_2.rs",
+        "project/std_module.rs",
+    ]);
+    assert.deepEqual(files.map(row => row[2]).sort(), ["main", "piece_2", "r#match", "std_module"]);
+    for (const folder of ["left", "right"]) {
+        assert.ok(root.includes(`#[path = "project/${folder}"] mod ${folder} {`), root);
+    }
+    assert.equal(root.match(/#\[path = "piece.rs"\] pub\(crate\) mod piece;/g)?.length, 2);
+    for (const path of Object.keys(modules)) {
+        assert.ok(
+            project.files.some(
+                file => file.path === "project/" + path.replace(/^std\.ts$/, "std_module.ts").replace(/\.ts$/, ".rs"),
+            ),
+            path,
+        );
+    }
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
@@ -443,19 +473,19 @@ test("temporary roles leave authored words and their suffixes visible in a trave
 
 function read(n: int32): int32 { return n; }
 function* numbers(): Sequence<int32> { yield 1; yield 2; }
-function count(value: int32, value_2: int32): int32 {
+function count(value: int32, value_2: int32, sequence: int32): int32 {
     let result = value;
     for (const item of numbers()) result += item + value_2;
-    return read(result) + read(value);
+    return read(result) + read(value) + sequence;
 }
 export function main(): void {
-    if (count(2, 4) !== 15) throw new Error("roles");
+    if (count(2, 4, 1) !== 16) throw new Error("roles");
 }`,
         true,
     );
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /fn count\(value: i32, value_2: i32\)/);
+    assert.match(body, /fn count\(value: i32, value_2: i32, sequence: i32\)/);
     assert.match(body, /let mut result = value;/);
     assert.match(body, /let item = match /);
     assert.match(body, /fn read\(n: i32\) -> i32 \{\s*n\s*\}/);
@@ -464,7 +494,7 @@ export function main(): void {
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("file imports shorten one path once, keep competing items qualified and preserve literal text", () => {
+test("file imports group the two local aliases by module and preserve literal text", () => {
     const input = sourceProject(true);
     const modules = {
         "first.ts":
@@ -487,18 +517,19 @@ test("file imports shorten one path once, keep competing items qualified and pre
     const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "project/main.rs").text;
-    assert.equal(body.match(/^use crate::first::twice;$/gm)?.length, 1);
+    assert.equal(body.match(/^use crate::first::\{(?:count as left, twice|twice, count as left)\};$/gm)?.length, 1);
+    assert.equal(body.match(/^use crate::second::count as right;$/gm)?.length, 1);
     assert.equal(body.match(/\btwice\(/g)?.length, 2);
-    assert.match(body, /crate::first::count\(\)/);
-    assert.match(body, /crate::second::count\(\)/);
-    assert.doesNotMatch(body, /^use crate::(first|second)::count;/m);
+    assert.match(body, /\bleft\(\)/);
+    assert.match(body, /\bright\(\)/);
+    assert.doesNotMatch(body, /crate::(first|second)::count\(\)/);
     assert.match(body, /"crate::first::twice"/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("a parameter hides an imported generic function without hiding its qualified call", () => {
+test("a parameter hides a runtime generic function and the alias keeps its type arguments", () => {
     const { project, diagnostic } = emit(
         `
 function ratio(divide: int32): int32 { return 42 / divide; }
@@ -509,8 +540,510 @@ export function main(): void { if (ratio(7) !== 6) throw new Error("ratio"); }`,
     const body = project.files.find(file => file.path === "app/main.rs").text;
     assert.match(body, /fn ratio\(divide: i32\)/);
     assert.doesNotMatch(body, /^use .*::divide;/m);
-    assert.match(body, /tsonic_runtime::number::i32::divide::<false>\(42i32, divide, /);
+    assert.match(body, /^use tsonic_runtime::number::i32::divide as i32_divide;$/m);
+    assert.match(body, /i32_divide::<false>\(42i32, divide\)/);
     const folder = application(project);
     const result = execute(folder, build(folder, false), []);
     assert.equal(result.status, 0, result.stderr);
+});
+
+test("one Rust 2024 client uses all keyword modules, types, functions, fields and locals", () => {
+    const input = sourceProject(true);
+    const imports = [],
+        checks = [];
+    for (const [i, word] of keywords.entries()) {
+        api.addModule(
+            input,
+            "project",
+            word + ".ts",
+            Buffer.from("export function input" + i + "(): int32 { return " + (i + 1) + "; }"),
+        );
+        imports.push("import { input" + i + ' } from "./' + word + '";');
+        checks.push("if (input" + i + "() !== " + (i + 1) + ') throw new Error("keyword");');
+    }
+    const source = imports.join("\n") + "\nexport function main(): void {\n" + checks.join("\n") + "\n}";
+    api.addModule(input, "project", "main.ts", Buffer.from(source));
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    options.styleNames = false;
+    const { project, diagnostic } = api.emitRust(checked.assembly, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "main.rs").text;
+    const modules = new Map(
+        [...root.matchAll(/path = "project\/([^"]+)\.rs"\] mod ([^;]+);/g)].map(row => [row[1], row[2]]),
+    );
+    for (const word of keywords) {
+        const stem = external(word).replace(/^r#/, "");
+        const name = modules.get(stem);
+        assert.equal(name, external(word));
+        const file = project.files.find(file => file.path === "project/" + stem + ".rs");
+        // Some Rust keywords are illegal declarations in the source language.
+        // Exercise their emitted token in every Rust namespace in the same crate.
+        file.text +=
+            "\n#[allow(non_camel_case_types, non_snake_case)]\nmod uses {\n" +
+            "    pub type " +
+            name +
+            " = i32;\n" +
+            "    struct Record { " +
+            name +
+            ": " +
+            name +
+            " }\n" +
+            "    pub const fn " +
+            name +
+            "(" +
+            name +
+            ": " +
+            name +
+            ") -> " +
+            name +
+            " {\n" +
+            "        let record = Record { " +
+            name +
+            " };\n" +
+            "        let " +
+            name +
+            " = record." +
+            name +
+            ";\n" +
+            "        " +
+            name +
+            "\n    }\n    const _: i32 = " +
+            name +
+            "(9);\n}\n";
+    }
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("authored underscore words reserve the exact name before a path keyword", () => {
+    const { project, diagnostic } = emit(
+        "export type Names = { self: int32; _self: int32; _self_2: int32 };\n" +
+            "function read(input: Names): int32 { return input.self + input._self + input._self_2; }\n" +
+            "function add(self: int32, _self: int32, _self_2: int32): int32 { return self + _self + _self_2; }\n" +
+            "function keep(): int32 { return 9; }\n" +
+            "export { read as self, keep as _self, add as _self_2 };",
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.map(file => file.text).join("\n");
+    assert.match(body, /_self_field: i32/);
+    assert.match(body, /fn add\(_self_value: i32, _self: i32, _self_2: i32\)/);
+    assert.match(body, /read as _self_3;/);
+    runClient(
+        project,
+        "fn main() { let n = library::types::Names::new(1, 2, 4); assert_eq!(library::_self_3(&n), 7); assert_eq!(library::_self(), 9); assert_eq!(library::_self_2(1, 2, 4), 7); }",
+    );
+});
+
+test("authored labels survive nested transfer and preserve the counter step", () => {
+    const { project, diagnostic } = emit(`
+        export function skip(n: int32): int32 {
+            let total: int32 = 0;
+            again: for (let i: int32 = 0; i < n; i += 1) {
+                inner: while (true) {
+                    if (i === 1) continue again;
+                    if (i === 3) break again;
+                    total += 1;
+                    break inner;
+                }
+            }
+            return total;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /'again: (?:loop|while|for)/);
+    assert.doesNotMatch(body, /'inner:|unused_labels/);
+    assert.match(body, /break 'again;/);
+    assert.match(body, /break;/);
+    runClient(project, "fn main() { assert_eq!(library::skip(6), 2); }");
+});
+
+test("a step block keeps both the local break and the continuation on their own loop", () => {
+    const { project, diagnostic } = emit(`
+        export function rounds(n: int32): int32 {
+            let done: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 2) {
+                if (i === 2) continue;
+                if (i === 6) break;
+                done += i;
+            }
+            return done;
+        }`);
+    assert.equal(diagnostic, null);
+    runClient(project, "fn main() { assert_eq!(library::rounds(10), 4); }");
+});
+
+test("a payload moved out of a local option keeps the owning binding", () => {
+    const { project, diagnostic } = emit(`
+        function list(present: boolean): int32[] | null {
+            if (present) return [7];
+            return null;
+        }
+        function take(present: boolean): int32[] | null {
+            const saved = list(present);
+            if (saved !== null) return move(saved);
+            return null;
+        }
+        export function run(present: boolean): int32 {
+            const result = take(present);
+            if (result === null) return 0;
+            return result[0];
+        }`);
+    assert.equal(diagnostic, null);
+    runClient(
+        project,
+        "fn main() { assert_eq!(library::run(true).unwrap(), 7); assert_eq!(library::run(false).unwrap(), 0); }",
+    );
+});
+
+test("conditional work stays on the right of native boolean operators", () => {
+    const { project, diagnostic } = emit(`
+        type Count = { n: int32 };
+        function hit(state: mut<Count>, answer: boolean): boolean {
+            state.n += 1;
+            return answer;
+        }
+        export function score(a: boolean, b: boolean, c: boolean): int32 {
+            let state: Count = { n: 0 };
+            if ((a || hit(state, b)) && hit(state, c)) state.n += 10;
+            return state.n;
+        }
+        export function present(a: int32 | null, b: int32 | null): boolean {
+            return a !== null && b === null;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /\|\|/);
+    assert.match(body, /&&/);
+    assert.doesNotMatch(body, /if if |else \{ false \}/);
+    assert.match(body, /\.is_some\(\) && .*\.is_none\(\)/);
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::score(false, false, true), 1);
+        assert_eq!(library::score(true, false, true), 11);
+        assert_eq!(library::score(false, true, false), 2);
+        assert_eq!(library::score(false, true, true), 12);
+        assert!(library::present(Some(1), None));
+        assert!(!library::present(None, None));
+    }`,
+    );
+});
+
+test("character ranges keep their precedence with a typed peer on either side", () => {
+    const { project, diagnostic } = emit(`
+        export function named(part: string): boolean {
+            for (const ch of part) {
+                const code = ch.code;
+                const letter = (code >= 65 && code <= 90) || (97 <= code && code <= 122);
+                if (!letter && !(code >= 48 && code <= 57) && code !== 43) return false;
+            }
+            return true;
+        }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /fn named\(part: &str\)/);
+    assert.match(body, /let code = ch as u32;/);
+    assert.match(body, /let letter = \(code >= 65 && code <= 90\) \|\| \(97 <= code && code <= 122\);/);
+    assert.match(body, /if !letter && !\(code >= 48 && code <= 57\) && code != 43 \{/);
+});
+
+test("Rust styles the consumer alias, paths, entry and named static together unless switched off", () => {
+    const source = sourceProject(false);
+    api.addModule(
+        source,
+        "project",
+        "http-tools/getCount.ts",
+        Buffer.from(`
+        export const settingsName: int32[] = [20, 22];
+        export function readData(indexValue: uint32): int32 { return settingsName[indexValue]; }`),
+    );
+    api.addModule(
+        source,
+        "project",
+        "readTotal.ts",
+        Buffer.from(`
+        import { readData as readValue } from "./http-tools/getCount";
+        export function readTotal(): int32 {
+            const initialValue = readValue(0);
+            return initialValue + readValue(1);
+        }`),
+    );
+    api.addRoot(source, "project", "readTotal.ts");
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    for (const styled of [true, false]) {
+        const options = api.createOptions();
+        if (!styled) {
+            options.styleNames = false;
+        }
+        api.selectEntry(options, 0);
+        const { project, diagnostic } = api.emitRust(assembly, options);
+        assert.equal(diagnostic, null);
+        const name = styled ? "read_total" : "readTotal";
+        assert.equal(project.manifest.exports[0].symbol, name);
+        const main = project.files.find(row => row.path === `project/${name}.rs`);
+        const file = project.files.find(
+            row => row.path === (styled ? "project/http_tools/get_count.rs" : "project/http_tools/getCount.rs"),
+        );
+        assert.ok(main && file, JSON.stringify(project.manifest.files));
+        assert.ok(main.text.includes(styled ? "read_data as read_value" : "readData as readValue"), main.text);
+        assert.ok(file.text.includes(styled ? "static SETTINGS_NAME:" : "static settingsName:"), file.text);
+        runClient(project, `fn main() { assert_eq!(library::${name}().unwrap(), 42); }`);
+    }
+});
+
+test("a public style collision identifies both source declarations", () => {
+    const { project, diagnostic } = emit(
+        "export function readKey(): int32 { return 1; } export function read_key(): int32 { return 2; }",
+    );
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "RUST_LINK");
+    assert.match(diagnostic.message, /readKey/);
+    assert.match(diagnostic.message, /read_key/);
+});
+
+test("the first output of a statement carries its leading comment and authored break", () => {
+    const { project, diagnostic } = emit(`export function measure(n: int32): int32 {
+    const first = n + 2;
+
+    // Count the remaining pairs.
+    const total = first + 3; // one extra row
+
+    return total;
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(
+        code,
+        /let first[^\n]*;\n\n    \/\/ Count the remaining pairs\.\n    let total[^\n]*; \/\/ one extra row\n[ \t]*\n    total/,
+    );
+    runClient(project, "fn main() { assert_eq!(library::measure(37), 42); }");
+});
+
+test("a conditional read of optional record fields lends the selected owner through nested tests", () => {
+    const { project, diagnostic } = emit(`export type Key = { position: uint32 };
+export type Row = { yes: Key | null; no: Key | null };
+export function pick(row: Row, first: boolean, last: boolean): uint32 {
+    const owner = first ? row.no : row.yes;
+    const other = last ? row.no : first ? row.yes : row.no;
+    if (owner === null) return 0;
+    if (other !== null && other.position === owner.position) return 9;
+    return owner.position;
+}`);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /let owner(?:: Option<&Key>)? = if /);
+    assert.match(code, /row\.no\.as_ref\(\)/);
+    assert.doesNotMatch(code, /(?:Clone::clone|\.clone\(\))/);
+    runClient(
+        project,
+        `use library::types::{Key, Row};
+fn main() {
+    let row = Row::new(Some(Key::new(7)), None);
+    assert_eq!(library::pick(&row, true, false), 7);
+    assert_eq!(library::pick(&row, true, true), 9);
+    assert_eq!(library::pick(&row, false, false), 0);
+}`,
+    );
+});
+
+test("a successful optional edge shares its payload after an early return", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = { left: uint32, right: uint32 };
+        function total(pair: Pair | null): uint32 {
+            if (pair === null) { return 0; }
+            return pair.left + pair.right;
+        }
+        function direct(pair: Pair | null): uint32 {
+            if (pair === null) return 0;
+            return pair.left + pair.right;
+        }
+        export function run(): uint32 {
+            const pair: Pair = {left: 19, right: 23};
+            return total(pair) + total(null) + direct(pair) + direct(null);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /let Some\((\w+)\) = pair else \{[\s\S]*?\1\.left \+ \1\.right/);
+    assert.doesNotMatch(code, /\.unwrap\(\)|unreachable!\(\)/);
+    assert.equal(code.match(/let Some\(\w+\) = pair else \{/g)?.length, 2);
+    runClient(project, "fn main() { assert_eq!(library::run(),84); }");
+});
+
+test("a tested enum lends a single pattern binding in the selected arm", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = { left: uint32, right: uint32 };
+        function total(pair: Pair | string): uint32 {
+            if (is<Pair>(pair)) { return pair.left + pair.right; }
+            return 0;
+        }
+        export function run(): uint32 {
+            const pair: Pair = {left: 19, right: 23};
+            return total(pair) + total("other");
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(code, /if let \w+::Pair\((\w+)\) = pair \{[\s\S]*?\1\.left \+ \1\.right/);
+    assert.doesNotMatch(code, /unreachable!\(\)/);
+    runClient(project, "fn main() { assert_eq!(library::run(),42); }");
+});
+
+test("long parameter and argument groups break at resolved names", () => {
+    const names = [
+        "firstSample",
+        "secondSample",
+        "thirdSample",
+        "fourthSample",
+        "fifthSample",
+        "sixthSample",
+        "seventhSample",
+        "eighthSample",
+        "ninthSample",
+    ];
+    const inputs = names.map(n => n + " : int32").join(", ");
+    const { project, diagnostic } = emit(
+        "function choose(" +
+            inputs +
+            "): int32 { return firstSample + ninthSample; }\n" +
+            "export function run(" +
+            inputs +
+            "): int32 { const result = choose(" +
+            names.join(", ") +
+            "); const answer = result + 1; return answer; }",
+    );
+    assert.equal(diagnostic, null);
+    const file = project.files.find(f => f.path === "app/main.rs");
+    const text = file.text;
+    const answer = file.authored.find(site => site.word === "answer" && site.declaration);
+    assert.match(text.split("\n")[answer.line - 1], /let answer = /);
+    assert.match(text, /fn run\(\n    first_sample: i32,\n/);
+    assert.match(text, /\n    let result = choose\(\n        first_sample,\n/);
+    assert.deepEqual(
+        text.split("\n").filter(s => s.length > 120),
+        [],
+    );
+    runClient(project, "fn main() { assert_eq!(library::run(19,2,3,4,5,6,7,8,23),43); }");
+});
+
+test("type import aliases cannot hide Result or None", () => {
+    const source = sourceProject(false);
+    api.addModule(
+        source,
+        "project",
+        "values.ts",
+        Buffer.from(`
+        export class Score { value:int32; constructor(n:int32){ this.value=n; } }
+        export class Extra { value:int32; constructor(n:int32){ this.value=n; } }
+    `),
+    );
+    api.addModule(
+        source,
+        "project",
+        "read.ts",
+        Buffer.from(`
+        import { Score as Result, Extra as None } from "./values";
+        export function run(ok:boolean): int32 {
+            const first = new Result(40);
+            const second:None|null = ok ? new None(2) : null;
+            if(second===null) throw new Error("no value");
+            return first.value + second.value;
+        }
+    `),
+    );
+    api.addRoot(source, "project", "read.ts");
+    const { assembly, diagnostics } = api.checkSource(source);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    const { project, diagnostic } = api.emitRust(assembly, options);
+    assert.equal(diagnostic, null);
+    const code = project.files.find(file => file.path === "project/read.rs").text;
+    assert.doesNotMatch(code, /\bas (Result|None)\b/);
+    runClient(project, "fn main(){assert_eq!(library::run(true).unwrap(),42);assert!(library::run(false).is_err());}");
+});
+
+test("compound exclusions share one proven payload and retain other effects", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = {left:uint32,right:uint32};
+        function sum(pair:Pair|string|null):uint32 {
+            if (pair === null || is<string>(pair)) { return 0; }
+            return pair.left + pair.right;
+        }
+        function observed(calls:mut<uint32>):boolean { calls+=1; return false; }
+        function side(pair:Pair|string|null,calls:mut<uint32>):uint32{
+            if (pair===null || observed(calls) || is<string>(pair)) {return 0;}
+            return pair.left;
+        }
+        export function run():uint32{
+            const pair:Pair={left:19,right:23};
+            let calls:uint32=0;
+            const a=sum(pair)+sum(null)+sum("s");
+            const b=side(pair,calls)+side(null,calls);
+            return a+b+calls;
+        }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    const sum = code.split("fn sum(")[1].split("\n}")[0];
+    assert.match(sum, /let Some\(\w+::Pair\((\w+)\)\) = &?pair else \{[\s\S]*?\1\.left \+ \1\.right/);
+    assert.doesNotMatch(sum, /unreachable!|matches!/);
+    assert.match(code, /\|\| observed\(/);
+    runClient(project, "fn main(){assert_eq!(library::run(),62);}");
+});
+
+test("an immediate owned return takes the tested payload in the guard", () => {
+    const { project, diagnostic } = emit(`
+        type Pair = {left:uint32,right:uint32};
+        function choose(ok:boolean):Pair|string {
+            if (ok) {const pair:Pair={left:19,right:23};return pair;}
+            return "missing";
+        }
+        function take(ok:boolean):Pair {
+            const row=choose(ok);
+            if (!is<Pair>(row)) {throw new Error("missing");}
+            return row;
+        }
+        export function run(ok:boolean):uint32 {
+            const pair=take(ok);
+            return pair.left+pair.right;
+        }
+    `);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.find(file => file.path === "app/main.rs").text;
+    const take = code.split("fn take(")[1].split("\n}")[0];
+    assert.match(take, /let \w+::Pair\((\w+)\) = row else \{[\s\S]*?Ok\(\1\)/);
+    assert.doesNotMatch(take, /unreachable!|matches!|Clone::clone/);
+    runClient(project, "fn main(){assert_eq!(library::run(true).unwrap(),42);assert!(library::run(false).is_err());}");
+});
+
+test("a shadowed preferred import can use the free declaration name", () => {
+    const source = sourceProject(false);
+    api.addModule(source, "project", "data.ts", Buffer.from("export function measure():int32 {return 12;}"));
+    api.addModule(
+        source,
+        "project",
+        "view.ts",
+        Buffer.from(`
+        import {measure as readValue} from "./data";
+        export function run(read_value:int32):int32 {return readValue()+read_value;}
+    `),
+    );
+    api.addRoot(source, "project", "view.ts");
+    const checked = api.checkSource(source);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    const { project, diagnostic } = api.emitRust(checked.assembly, options);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "project/view.rs").text;
+    assert.match(body, /use crate::data::measure;/);
+    assert.match(body, /measure\(\) \+ read_value/);
+    assert.doesNotMatch(body, /data_read_value/);
+    runClient(project, "fn main(){assert_eq!(library::run(30),42);}");
 });

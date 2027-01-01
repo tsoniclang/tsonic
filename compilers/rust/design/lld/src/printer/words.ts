@@ -19,6 +19,7 @@ export function quote(out: mut<Writer>, text: string): void {
     design();
 }
 
+/** [lld] Print a literal directly for a read. Materialize a String only for an owner. */
 export function textValue(out: mut<Writer>, row: TextValue): void {
     design();
 }
@@ -27,13 +28,13 @@ export function byteStep(out: mut<Writer>, text: string, row: ByteStep): void {
     design();
 }
 
-export function narrow(out: mut<Writer>, byte: boolean, site: string, propagate: boolean): void {
+export function narrow(out: mut<Writer>, byte: boolean, propagate: boolean): void {
     design();
 }
 
 type Print = (out: mut<Writer>, tree: Tree, id: Id<Expression>) => void;
 
-/** [lld] A list of text values needs only the runtime join with each input lent once. Scalar interpolation retains the formatter and checked storage bounds. */
+/** [lld] A list of text values needs only the runtime join with each input lent once. Scalar interpolation evaluates the tuple once. Indent storage sizing, formatting and conversion on separate lines. Keep the checked byte bound and move the finished buffer. */
 export function template(out: mut<Writer>, tree: Tree, row: Template, render: Print): void {
     design();
 }

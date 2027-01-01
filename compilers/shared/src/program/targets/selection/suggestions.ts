@@ -47,6 +47,7 @@ import { ListAction, listLen, MachineTarget, SliceAction, ErrorAction } from "..
 import type { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import { InputSlot, CaptureSlot, isLoop, isResult, type Slot, type SlotId } from "../../../core/storage/slot.js";
 import {
+    type owned,
     type borrow,
     Error,
     type ImplicitlyCopyable,
@@ -208,7 +209,7 @@ export class Suggestion implements ImplicitlyCopyable {
     private second: string | null;
     private third: string | null;
     private fourth: string | null;
-    constructor(stem: string, firstSuffix: uint32) {
+    constructor(stem: owned<string>, firstSuffix: uint32) {
         this.stem = stem;
         this.firstSuffix = firstSuffix;
         this.second = null;

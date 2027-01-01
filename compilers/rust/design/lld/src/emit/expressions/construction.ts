@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Installation into one typed receiver in selected order.
+ * Taking an adjacent element from the frame also records the substitution for its field home.
  * Excludes: Choosing the acquired prefix or pairing a store with a nearby build.
  */
 
@@ -25,6 +26,11 @@ export function heldItem(frame: mut<Frame>, page: Source, element: TypeId, value
  * The value is the binding itself that keeps this use. A part of a construction is then that owner and gets no second name.
  */
 export function savedOwner(frame: Frame, use: Use, value: ExpressionId): boolean {
+    design();
+}
+
+/** [lld] Before a completed fixed receiver is read, substitute its consecutive unsaved plain parts in reverse stack order. All initializations run once in original order in the array. Stop at the first separate save, duty, different position or statement. */
+export function gatherArray(frame: mut<Frame>, page: Source, node: Construct<Use>): void {
     design();
 }
 

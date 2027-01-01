@@ -17,10 +17,10 @@ export function join(s: string): string {
 }`);
         assert.equal(diagnostic, null);
         const code = project.files.map(f => f.text).find(text => text.includes("fn join(s:"));
-        assert.equal(code.match(/Clone::clone/g)?.length, claims);
+        assert.equal(code.match(/(?:Clone::clone|\.(?:clone|to_owned)\(\))/g)?.length, claims);
         checkClient(
             project,
-            `let name = Text::from("aλ");
+            `let name = String::from("aλ");
         let result = library::join(&name);
         drop(name);
         assert_eq!(result.as_str(), "${extra ? "aλ,aλ" : "aλ"}");`,

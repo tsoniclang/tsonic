@@ -17,8 +17,8 @@ pub(crate) fn position(text: &Text, byte: usize) -> Position {
 }
 
 #[inline]
-pub(crate) fn checked(text: &Text, pos: &Position, site: &'static str) -> Result<usize, Failure> {
-    if text != &pos.text { Err(fault::foreignplace(site)) } else { Ok(pos.byte) }
+pub(crate) fn checked(text: &Text, pos: &Position) -> Result<usize, Failure> {
+    if text != &pos.text { Err(fault::foreignplace()) } else { Ok(pos.byte) }
 }
 
 #[inline]
@@ -32,8 +32,8 @@ pub fn find(text: &Text, needle: impl Needle) -> Option<Position> {
 }
 
 #[inline]
-pub fn find_from(text: &Text, needle: impl Needle, from: &Position, site: &'static str) -> Result<Option<Position>, Failure> {
-    let base = checked(text, from, site)?;
+pub fn find_from(text: &Text, needle: impl Needle, from: &Position) -> Result<Option<Position>, Failure> {
+    let base = checked(text, from)?;
     Ok(Needle::first_in(&text[base..], needle).map(|n| position(text, base + n)))
 }
 
@@ -66,11 +66,11 @@ pub fn code(pos: &Position) -> Option<u32> { pos.text[pos.byte..].chars().next()
 pub fn at8(text: &Text, offset: u32) -> Option<Position> {
     text.is_char_boundary(offset as usize).then(|| position(text, offset as usize))
 }
-pub fn offset8(text: &Text, pos: &Position, site: &'static str) -> Result<u32, Failure> {
-    checked(text, pos, site).map(list::count)
+pub fn offset8(text: &Text, pos: &Position) -> Result<u32, Failure> {
+    checked(text, pos).map(list::count)
 }
-pub fn offset16(text: &Text, pos: &Position, site: &'static str) -> Result<u32, Failure> {
-    let byte = checked(text, pos, site)?;
+pub fn offset16(text: &Text, pos: &Position) -> Result<u32, Failure> {
+    let byte = checked(text, pos)?;
     Ok(list::count(text[..byte].encode_utf16().count()))
 }
 
@@ -84,21 +84,21 @@ pub fn at16(text: &Text, offset: u32) -> Option<Position> {
 }
 
 #[inline]
-pub fn tail(text: &Text, from: &Position, site: &'static str) -> Result<Text, Failure> {
-    let first = checked(text, from, site)?;
+pub fn tail(text: &Text, from: &Position) -> Result<Text, Failure> {
+    let first = checked(text, from)?;
     Ok(text.part(first..text.len()))
 }
 
 #[inline]
-pub fn slice(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<Text, Failure> {
-    bounds(text, from, to, site).map(|bytes| text.part(bytes))
+pub fn slice(text: &Text, from: &Position, to: &Position) -> Result<Text, Failure> {
+    bounds(text, from, to).map(|bytes| text.part(bytes))
 }
 
 #[inline]
-fn bounds(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<std::ops::Range<usize>, Failure> {
-    let first = checked(text, from, site)?;
-    let last = checked(text, to, site)?;
-    if first > last { return Err(fault::wrongorder(site)); }
+fn bounds(text: &Text, from: &Position, to: &Position) -> Result<std::ops::Range<usize>, Failure> {
+    let first = checked(text, from)?;
+    let last = checked(text, to)?;
+    if first > last { return Err(fault::wrongorder()); }
     Ok(first..last)
 }
 
@@ -113,7 +113,7 @@ mod tests {
             let word = Text::literal(needle);
             assert_eq!(find(&text, &word).map(|p| p.byte), text.find(needle));
             assert_eq!(find_last(&text, &word).map(|p| p.byte), text.rfind(needle));
-            let found = find_from(&text, &word, &position(&text, 1), "p").unwrap();
+            let found = find_from(&text, &word, &position(&text, 1)).unwrap();
             assert_eq!(found.map(|p| p.byte), text[1..].find(needle).map(|n| n + 1));
         }
     }
@@ -127,11 +127,11 @@ mod tests {
         assert_eq!(code(&p), Some(0x1f600));
         assert_eq!(at16(&text, 2), None);
         assert_eq!(at16(&text, 3), Some(q.clone()));
-        assert_eq!(offset16(&Text::literal("a😀b"), &q, "p").unwrap(), 3);
-        assert_eq!(slice(&text, &p, &q, "p").unwrap().as_str(), "😀");
-        assert_eq!(find_from(&text, &Text::literal(""), &q, "p").unwrap(), Some(q.clone()));
-        assert!(slice(&text, &q, &p, "p").is_err());
-        assert!(tail(&Text::literal("abc"), &q, "p").is_err());
+        assert_eq!(offset16(&Text::literal("a😀b"), &q).unwrap(), 3);
+        assert_eq!(slice(&text, &p, &q).unwrap().as_str(), "😀");
+        assert_eq!(find_from(&text, &Text::literal(""), &q).unwrap(), Some(q.clone()));
+        assert!(slice(&text, &q, &p).is_err());
+        assert!(tail(&Text::literal("abc"), &q).is_err());
         drop(text);
         assert_eq!(code(&q), Some(98));
         assert_eq!(code(&next(&q).unwrap()), None);
@@ -142,8 +142,8 @@ mod tests {
 macro_rules! compare {
     ($name:ident, $operator:tt) => {
         #[inline]
-        pub fn $name(a: &Position, b: &Position, site: &'static str) -> Result<bool, Failure> {
-            Ok(a.byte $operator checked(&a.text, b, site)?)
+        pub fn $name(a: &Position, b: &Position) -> Result<bool, Failure> {
+            Ok(a.byte $operator checked(&a.text, b)?)
         }
     };
 }
@@ -160,17 +160,17 @@ fn positions_require_equal_text_even_for_inequality() {
     let a = Text::from("λ");
     let b = Text::from("λ");
     let c = Text::from("x");
-    assert!(equal(&start(&a), &start(&b), "a").unwrap());
-    assert!(less(&start(&a), &end(&b), "b").unwrap());
-    assert!(different(&start(&a), &start(&c), "c").is_err());
-    assert!(greater_equal(&end(&a), &start(&c), "c").is_err());
+    assert!(equal(&start(&a), &start(&b)).unwrap());
+    assert!(less(&start(&a), &end(&b)).unwrap());
+    assert!(different(&start(&a), &start(&c)).is_err());
+    assert!(greater_equal(&end(&a), &start(&c)).is_err());
 }
 
 #[test]
 fn measured_slice_validates_both_positions() {
     let a = Text::from("λ😀");
     let b = Text::from("x");
-    let bytes = |x: Position, y: Position| slice(&a, &x, &y, "site").map(|part| part.len());
+    let bytes = |x: Position, y: Position| slice(&a, &x, &y).map(|part| part.len());
     assert_eq!(bytes(next(&start(&a)).unwrap(), end(&a)).unwrap(), 4);
     assert_eq!(bytes(end(&a), end(&a)).unwrap(), 0);
     assert!(bytes(end(&a), start(&a)).is_err());
@@ -183,6 +183,6 @@ fn common_origin_does_not_guarantee_order() {
     let text = Text::literal("}π{");
     let left = find(&text, &Text::literal("{")).unwrap();
     let right = find(&text, &Text::literal("}")).unwrap();
-    assert!(slice(&text, &left, &right, "slice").is_err());
-    assert_eq!(slice(&text, &right, &left, "slice").unwrap().len(), 3);
+    assert!(slice(&text, &left, &right).is_err());
+    assert_eq!(slice(&text, &right, &left).unwrap().len(), 3);
 }

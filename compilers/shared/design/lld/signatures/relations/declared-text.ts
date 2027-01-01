@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow } from "../../platform/core.js";
+import { type owned, type borrow } from "../../platform/core.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRange, Variable } from "../../types/rows/type-rows.js";
 import { type TypeSource } from "../../types/relations/type-text.js";
@@ -17,7 +17,7 @@ export function unnamed(phrase: string, owner: string): string {
 }
 
 export class DeclaredSource implements TypeSource {
-    constructor(bindings: Bindings, headers: Headers, reader: string | null) {
+    constructor(bindings: Bindings, headers: Headers, reader: owned<string | null>) {
         design();
     }
 

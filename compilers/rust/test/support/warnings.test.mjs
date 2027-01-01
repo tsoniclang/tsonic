@@ -49,3 +49,84 @@ test("only a source declaration or a source write can own its corresponding Rust
     files[0].authored.push(files[0].authored[0]);
     assert.equal(classify("unused_variables", 3), null);
 });
+
+test("an unused item warning needs an authored declaration for every primary span", () => {
+    const folder = resolve("fields");
+    const path = "payment.rs";
+    const authored = ["value", "status"].map((word, i) => ({
+        item: true,
+        declaration: true,
+        write: false,
+        line: i + 1,
+        word,
+    }));
+    const spans = authored.map(({ word, line }) => ({
+        is_primary: true,
+        file_name: resolve(folder, path),
+        line_start: line,
+        line_end: line,
+        column_start: 5,
+        column_end: 5 + word.length,
+        text: [{ text: "    " + word + ": u32," }],
+        expansion: null,
+    }));
+    const classify = (sites, locations = spans) =>
+        sourceWarning(
+            {
+                level: "warning",
+                code: { code: "dead_code" },
+                message: "fields are never read",
+                spans: locations,
+            },
+            folder,
+            [{ path, authored: sites }],
+        );
+    assert.deepEqual(
+        classify(authored).sites.map(site => site.word),
+        ["value", "status"],
+    );
+    assert.equal(classify(authored.slice(0, 1)), null);
+    assert.equal(classify([...authored, authored[0]]), null);
+    assert.equal(classify(authored.map(site => ({ ...site, item: false }))), null);
+    assert.equal(classify(authored, [{ ...spans[0], column_start: 6 }]), null);
+    assert.equal(classify(authored, [{ ...spans[0], expansion: { macro_decl_name: "generated!" } }]), null);
+    assert.equal(classify(authored, []), null);
+});
+
+test("a selected tagged alternative covers its own constructor and payload only", () => {
+    const folder = resolve("choices");
+    const path = "tsonic_types.rs";
+    const line = "    Range(&'a Range),";
+    const text = "pub enum TermLoan<'a> {\n" + line + "\n}";
+    const arm = { item: true, declaration: true, write: false, line: 2, word: "Range", union: "TermLoan" };
+    function classify(column, end, rendered = line, records = [arm]) {
+        return sourceWarning(
+            {
+                level: "warning",
+                code: { code: "dead_code" },
+                spans: [
+                    {
+                        is_primary: true,
+                        file_name: resolve(folder, path),
+                        line_start: 2,
+                        line_end: 2,
+                        column_start: column,
+                        column_end: end,
+                        text: [{ text: rendered }],
+                    },
+                ],
+            },
+            folder,
+            [{ path, text, authored: records }],
+        );
+    }
+    const constructor = classify(5, 10).sites[0];
+    assert.equal(constructor.union, "TermLoan");
+    assert.equal(constructor.arm, "Range");
+    assert.equal(constructor.payload, null);
+    assert.equal(classify(11, 20).sites[0].payload, 0);
+    assert.equal(classify(15, 20), null);
+    assert.equal(classify(5, 10, "    Other(&'a Range),"), null);
+    assert.equal(classify(11, 20, line, []), null);
+    assert.equal(classify(11, 20, line, [arm, arm]), null);
+});

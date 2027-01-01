@@ -1,5 +1,13 @@
+import type { CheckedPayload, ConditionTerm, ConditionChain } from "./statement.js";
+import type { Run } from "./run.js";
 /** [lld]
  * Owns: One complete Rust module, native names and expression rows.
+ * Index leading lines, trailing lines and a requested break by emitted statement identity. An absent entry requires no storage.
+ * Index bindings of checked variants by the Rust test expression. A test has at most one selected native pattern.
+ * Count reads of anonymous holds as well as source bindings for the adjacent single-use test. This does not give a temporary an authored name.
+ * Index at most two payloads per decision. Slot one is reserved for an exhaustive complementary reference.
+ * Index one native chain by its root decision. The conditions hold the ordered tests of that outcome only.
+ * Decide field retention, flag uses and mutation by the purpose of a synthetic binding.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -18,11 +26,20 @@ import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Item, PublicName, StoredField, Supplier, ThreadCondition, TraitMethod, Variant } from "./item.js";
+import type {
+    Item,
+    PublicName,
+    StoredField,
+    Supplier,
+    ThreadCondition,
+    TraitMethod,
+    Variant,
+    ViewMethod,
+} from "./item.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { type mut, type uint32 } from "@platform/core";
+import { type mut, type owned, type uint32 } from "@platform/core";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
@@ -45,17 +62,52 @@ export class Tree {
     publicNames: Rows<PublicName>;
 
     /** [lld] Anonymous static identities and initialization modes for this module. */
+    /** [lld] Index local static items by constant identity and reserve module words independently of the program arena. */
     constants: PairIndex;
+    reserveStatic(this: mut<Tree>, name: string): void {
+        design();
+    }
+    staticName(this: mut<Tree>, stem: string): string {
+        design();
+    }
     getters: Rows<string>;
     storage: Rows<StoredField>;
     fields: Rows<string>;
     parents: Rows<string>;
+    /** [lld] Original lines with the appropriate Rust line or documentation delimiter. */
+    comments: Rows<string>;
+    terms: Rows<ConditionTerm>;
+    chains: Rows<ConditionChain>;
+    chainIndex: PairIndex;
+    chain(test: Id<Expression>): ConditionChain | null {
+        design();
+    }
+    payloads: Rows<CheckedPayload>;
+    payloadIndex: PairIndex;
+    checkedPayload(test: Id<Expression>): CheckedPayload | null {
+        design();
+    }
+    otherPayload(test: Id<Expression>): CheckedPayload | null {
+        design();
+    }
+    notes: PairIndex;
+    noteLines: Rows<Run<string>>;
+    /** [lld] Record an authored label separately from value identifiers to keep implicit destinations disjoint. */
+    reserveLabel(this: mut<Tree>, name: string): void {
+        design();
+    }
+    /** [lld] Use the reserved Rust prefix only when the generated destination would shadow an authored label. */
+    destination(word: string): string {
+        design();
+    }
     attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
     queues: Queues;
     types: Rows<Type>;
+    // File context of the routine type cache. Detached declarations use nominal paths.
+    sourceModule: uint32 | null;
     typeIndex: PairIndex;
     parameters: Rows<Parameter>;
     items: Rows<Item>;
@@ -66,6 +118,10 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    views: Rows<ViewMethod>;
+    addView(this: mut<Tree>, row: ViewMethod): void {
+        design();
+    }
     conditions: Rows<ThreadCondition>;
     templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
@@ -106,6 +162,11 @@ export class Tree {
         design();
     }
 
+    /** [lld] A checked Rust loan exposes its place. A shared read may pass the pointer itself. Use the same operation for a bound payload and a redirected arm. */
+    loanPlace(this: mut<Tree>, loan: Id<Expression>): Id<Expression> {
+        design();
+    }
+
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
         design();
     }
@@ -116,7 +177,7 @@ export class Tree {
         design();
     }
 
-    /** [lld] The number of reads of an authored name that the tree has so far. */
+    /** [lld] Count each use of an authored place, including a receiver read for a take, a write or cleanup. */
     reads(id: Id<Binding>): uint32 {
         design();
     }
@@ -195,6 +256,11 @@ export class Tree {
         design();
     }
 
+    /** [lld] Use Rust's implicit reborrow of a proven mutable reference at a typed mutable destination. Retain every other expression. */
+    reborrow(value: Id<Expression>): Id<Expression> {
+        design();
+    }
+
     /** [lld] Preserve references through the tail of a block and the arms of a Rust conditional. */
     isReference(value: Id<Expression>): boolean {
         design();
@@ -210,7 +276,7 @@ export class Tree {
 
     /** [lld] Append a statement and record each write to a local. The depth counts the enclosing loops of the current routine.
      * A write inside a loop that does not contain the declaration is repeated, so its local is mutable. */
-    addStatement(this: mut<Tree>, statement: Statement, depth: uint32): Id<Statement> {
+    addStatement(this: mut<Tree>, statement: owned<Statement>, depth: uint32): Id<Statement> {
         design();
     }
 
@@ -219,6 +285,10 @@ export class Tree {
     }
 
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
+        design();
+    }
+
+    statementPosition(block: Block, position: uint32): uint32 {
         design();
     }
 

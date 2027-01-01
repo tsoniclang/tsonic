@@ -1,4 +1,4 @@
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 
@@ -11,7 +11,7 @@ export class Label implements ImplicitlyCopyable {
     readonly name: string;
     readonly site: Span;
 
-    constructor(name: string, site: Span) {
+    constructor(name: owned<string>, site: Span) {
         this.name = name;
         this.site = site;
     }

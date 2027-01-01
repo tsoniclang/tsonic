@@ -2,7 +2,7 @@ import { NumericOperator, opAdd, opSubtract, opMultiply, opNegate, opPower } fro
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import {
     domainInt8,
     domainInt16,
@@ -184,7 +184,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     readonly meaning: Meaning;
     readonly home: string;
 
-    constructor(id: CoreId, name: string, meaning: Meaning, home: string) {
+    constructor(id: CoreId, name: owned<string>, meaning: Meaning, home: owned<string>) {
         this.id = id;
         this.name = name;
         this.meaning = meaning;

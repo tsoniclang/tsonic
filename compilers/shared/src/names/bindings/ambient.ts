@@ -3,7 +3,15 @@ import type { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { issueLINK09, issueLINK10 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { type borrow, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    is,
+    type ImplicitlyCopyable,
+    move,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { TargetSet } from "../../source/catalog.js";
 import type { ModuleKey } from "../../source/project.js";
@@ -18,7 +26,7 @@ export class SlashSetting implements ImplicitlyCopyable {
     readonly moduleSpan: Span;
     readonly nameSpan: Span;
 
-    constructor(specifier: string, exported: string, moduleSpan: Span, nameSpan: Span) {
+    constructor(specifier: owned<string>, exported: owned<string>, moduleSpan: Span, nameSpan: Span) {
         this.specifier = specifier;
         this.exported = exported;
         this.moduleSpan = moduleSpan;
@@ -57,7 +65,7 @@ export class AmbientModule implements ImplicitlyCopyable {
     readonly place: Span;
     readonly module: Id<SyntaxFile>;
 
-    constructor(owner: string, specifier: string, place: Span, module: Id<SyntaxFile>) {
+    constructor(owner: owned<string>, specifier: owned<string>, place: Span, module: Id<SyntaxFile>) {
         this.owner = owner;
         this.specifier = specifier;
         this.place = place;
@@ -142,7 +150,7 @@ export class AmbientConflict implements ImplicitlyCopyable {
 // The description of the module has left the declaration out.
 export class AmbientOmission implements ImplicitlyCopyable {
     readonly reason: string;
-    constructor(reason: string) {
+    constructor(reason: owned<string>) {
         this.reason = reason;
     }
 }
@@ -151,7 +159,7 @@ export class AmbientOmission implements ImplicitlyCopyable {
 export class AmbientRestriction implements ImplicitlyCopyable {
     readonly module: AmbientModule;
     readonly targets: string;
-    constructor(module: AmbientModule, targets: string) {
+    constructor(module: AmbientModule, targets: owned<string>) {
         this.targets = targets;
         this.module = module;
     }

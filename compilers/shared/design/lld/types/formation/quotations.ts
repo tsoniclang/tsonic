@@ -11,7 +11,7 @@
 import { design } from "../../design.js";
 import type { List } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { OpenNumber } from "../builtins/open-numbers.js";
 import { Quotes } from "../rows/type-rows.js";
@@ -32,7 +32,7 @@ export class ReadField implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: TypeId;
 
-    constructor(object: TermId, name: string, type: TypeId) {
+    constructor(object: TermId, name: owned<string>, type: TypeId) {
         design();
     }
 }
@@ -52,7 +52,7 @@ export class Named implements ImplicitlyCopyable {
     readonly second: TermId | null;
     readonly type: TypeId;
 
-    constructor(name: string, first: TermId, second: TermId | null, type: TypeId) {
+    constructor(name: owned<string>, first: TermId, second: TermId | null, type: TypeId) {
         design();
     }
 }

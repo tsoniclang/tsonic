@@ -1,10 +1,12 @@
-import { rowCount } from "@platform/list";
+import { absence } from "../../layout/union.js";
+import { rowAt, rowCount } from "@platform/list";
 import { BindingRef } from "@core/bodies/structure";
 import { type ExpressionKind, Literal, Read } from "@core/bodies/expressions";
 import { type borrow, is, type mut } from "@platform/core";
 import type { Invocation, Storage } from "@program/targets/control/bodies";
 import {
     Lend,
+    Immediate,
     type Location,
     MoveValue,
     SelectOnly,
@@ -13,7 +15,7 @@ import {
     CopyValue,
 } from "@program/targets/control/events";
 import { SliceAction } from "@core/operations/machine";
-import { Address, Grown, Instruction, Variable } from "../../tree/expression.js";
+import { Address, Grown, Instruction, Optional, Variable } from "../../tree/expression.js";
 import { projectionPlace } from "../expressions/places.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -48,13 +50,89 @@ function carried(frame: Frame, value: ExpressionId): boolean {
     return is<Variable>(owner) && frame.tree.bindings.at(owner.name).capture === null;
 }
 
-// Whether a saved value needs no name of its own, because every read of it can write the expression again.
-export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
-    return stableScalar(page, use, temporary) || is<Grown>(frame.tree.expressionAt(value)) || carried(frame, value);
+// Reading an existing shared reference does not observe the referent a second time.
+export function sharedInput(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
+    if (
+        !is<Lend>(use.access) ||
+        !use.mode.read() ||
+        use.convert !== null ||
+        use.separated !== null ||
+        !is<Immediate>(use.activation)
+    ) {
+        return false;
+    }
+    const read = frame.tree.expressionAt(value);
+    const direct = is<Address>(read) && !read.mutable;
+    const variable = is<Address>(read) ? frame.tree.expressionAt(read.place) : read;
+    if (!is<Variable>(variable) || variable.write || variable.take || !frame.tree.isReference(value)) {
+        return false;
+    }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
+    if (!is<Read>(kind) || !is<BindingRef>(kind.root) || !frame.name(kind.root).same(variable.name)) {
+        return false;
+    }
+    const source = page.body.binding(kind.root);
+    const binding = frame.tree.bindings.at(variable.name);
+    const local =
+        direct &&
+        source.mode.owned() &&
+        !binding.manual &&
+        binding.capture === null &&
+        binding.parts === null &&
+        !binding.redirected &&
+        !frame.tree.mixed(variable.name);
+    return (
+        !source.mutable &&
+        !source.storage.captured &&
+        !source.storage.replacesInput &&
+        !source.storage.sharedCell &&
+        (local || (!is<Address>(read) && frame.lentRead(page, variable.name)))
+    );
 }
 
-// Whether a saved number is its source itself: a literal, or a local which never changes and has no address.
-function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
+// Whether a saved value needs no name of its own, because every read of it can write the expression again.
+export function inPlace(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
+    const literal = frame.tree.expressionAt(value);
+    if (is<Optional>(literal) && literal.value === null && is<Literal>(page.body.expression(use.expression).kind)) {
+        const saved = page.body.binding(temporary);
+        const home = rowAt(frame.storage, temporary.position);
+        return (
+            !saved.mutable &&
+            !saved.mode.mutable() &&
+            !saved.storage.addressRequired &&
+            !saved.storage.suspended &&
+            !saved.storage.captured &&
+            !saved.storage.escapes &&
+            !saved.storage.requiresBacking &&
+            !home.explicitEnd &&
+            !home.guardedLoan &&
+            use.separated === null
+        );
+    }
+    if (sharedInput(frame, page, use, value)) {
+        const saved = page.body.binding(temporary);
+        const storage: borrow<Storage> = saved.storage;
+        return (
+            saved.mode.read() &&
+            saved.type.same(page.body.expression(use.expression).type) &&
+            !saved.mutable &&
+            !storage.addressRequired &&
+            !storage.captured &&
+            !storage.suspended &&
+            !storage.conditional &&
+            !storage.requiresBacking &&
+            !storage.escapes
+        );
+    }
+    return (
+        stableScalar(frame, page, use, temporary, value) ||
+        is<Grown>(frame.tree.expressionAt(value)) ||
+        carried(frame, value)
+    );
+}
+
+// A literal absence or a bitwise value with no changing address can stand for the save itself.
+function stableScalar(frame: Frame, page: Source, use: Use, temporary: BindingRef, value: ExpressionId): boolean {
     const saved = page.body.binding(temporary);
     const row = page.body.expression(use.expression);
     const storage: borrow<Storage> = saved.storage;
@@ -73,12 +151,22 @@ function stableScalar(page: Source, use: Use, temporary: BindingRef): boolean {
     ) {
         return false;
     }
-    if (!page.program.types.kind(row.type).numeric()) {
-        return false;
-    }
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
     if (is<Literal>(kind)) {
-        return true;
+        return page.program.types.kind(row.type).numeric() || absence(page.program, row.type);
+    }
+    if (!page.program.types.kind(row.type).numeric()) {
+        const variable = frame.tree.expressionAt(value);
+        if (
+            !is<Variable>(variable) ||
+            variable.write ||
+            variable.take ||
+            frame.tree.isReference(value) ||
+            !page.layout.bitwise(row.type) ||
+            !saved.mode.owned()
+        ) {
+            return false;
+        }
     }
     if (!is<Read>(kind) || !is<BindingRef>(kind.root)) {
         return false;
@@ -107,7 +195,7 @@ export function stableUpdate(page: Source, use: Use): boolean {
         !storage.addressRequired &&
         !storage.captured &&
         !storage.sharedCell &&
-        !storage.storedLoan &&
+        !page.layout.families.groups.storedLoan(storage) &&
         !storage.escapes &&
         !storage.requiresBacking
     );

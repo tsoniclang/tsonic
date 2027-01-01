@@ -70,7 +70,7 @@ export type Location = Whole | SlicePlace;
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
 
-    constructor(text: string) {
+    constructor(text: owned<string>) {
         design();
     }
 }
@@ -99,7 +99,7 @@ export class ErrorValue implements ImplicitlyCopyable {
     readonly text: string;
     readonly trail: TrailId | null;
 
-    constructor(fault: Fault, text: string, trail: TrailId | null) {
+    constructor(fault: Fault, text: owned<string>, trail: TrailId | null) {
         design();
     }
 }

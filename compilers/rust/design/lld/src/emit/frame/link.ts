@@ -5,7 +5,7 @@
 
 import { design } from "../../../design.js";
 import type { borrow, mut } from "@platform/core";
-import type { Program, SourceSite } from "@program/rows/program";
+import type { Program } from "@program/rows/program";
 import type { Tree } from "../../tree/tree.js";
 import type { Layout } from "../../layout/layout.js";
 
@@ -20,9 +20,4 @@ export class Link {
     constructor(tree: mut<Tree>, program: Program, layout: Layout) {
         design();
     }
-}
-
-/** [lld] Preserve the site of the actual check, conversion or end in the native error. */
-export function placeText(program: Program, site: SourceSite): string {
-    design();
 }

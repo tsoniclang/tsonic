@@ -8,7 +8,7 @@ import type { Releasing } from "@program/targets/releasing";
 import { IdList } from "@base/identity/list";
 import type { ClosureId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
-import { concat } from "../../platform/format.js";
+import { concat, decimal } from "../../platform/format.js";
 import { environmentName } from "../../layout/environment.js";
 import { Field, Receiver } from "../../tree/expression.js";
 import { Cleanup, CopyForm, Struct, StructForm } from "../../tree/item.js";
@@ -37,6 +37,20 @@ function captureType(tree: mut<Tree>, forms: Forms, id: ClosureId, index: uint32
     return new Type(type.name === "&" ? "&'a" : "&'a mut", type.inner, null, null);
 }
 
+export function captureName(forms: Forms, id: ClosureId, index: uint32): string {
+    const arrow = forms.program.closure(id).type;
+    if (forms.layout.environments.storageOnly(arrow, id)) {
+        const slot = capture(forms, id, index);
+        if (
+            !slot.content.owned() ||
+            (forms.layout.stepGroup(arrow) === null && !forms.layout.releasing.has(slot.type))
+        ) {
+            return concat("_held", decimal(index));
+        }
+    }
+    return localField(index);
+}
+
 export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boolean {
     const count = rowCount(forms.layout.selection.environment(id));
     let fields = new IdList<Type>();
@@ -45,6 +59,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         if (type === null) {
             return false;
         }
+        tree.fields.add(captureName(forms, id, i));
         const native = tree.types.add(type);
         if (captureSlot(forms.layout.selection, id, i)) {
             fields.append(tree.types.add(new Type("Option", native, null, null)));
@@ -52,6 +67,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
             fields.append(native);
         }
     }
+    const words = tree.fields.count() - count;
     let actions = new IdList<Statement>();
     const arrow = forms.program.closure(id).type;
     const group = forms.layout.stepGroup(arrow);
@@ -65,6 +81,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         if (!slot.content.owned()) {
             continue;
         }
+        const fieldName: string = tree.fields.row(words + index);
         const executor = forms.layout.releaseExecutor(slot.type) !== null;
         if (group !== null) {
             const plan: borrow<Releasing> = forms.layout.releasing;
@@ -82,13 +99,13 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
                 executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action;
             const type = tree.types.at(fields.at(index));
             const item = job(tree, queue, type, method);
-            actions.append(tree.addStatement(new Defer(localField(index), item), 0));
+            actions.append(tree.addStatement(new Defer(fieldName, item), 0));
             continue;
         }
         if (!forms.layout.releasing.has(slot.type)) {
             continue;
         }
-        const field = tree.expressions.add(new Field(receiver, localField(index)));
+        const field = tree.expressions.add(new Field(receiver, fieldName));
         actions.append(
             tree.addStatement(
                 forms.layout.releasing.throws(slot.type)
@@ -101,7 +118,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     const run = tree.types.run(fields);
     const block = tree.block(actions);
     const body = forms.layout.selection.facts.bodies.closure(id);
-    let form = new StructForm(new CopyForm(false, false), false, null, false, null);
+    let form = new StructForm(new CopyForm(false, false), false, null, false, words);
     form.lifetimes = forms.layout.environments.lifetime(body, true) ? 1 : 0;
     const independent = forms.layout.environments.independent(arrow, body);
     let end = new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));

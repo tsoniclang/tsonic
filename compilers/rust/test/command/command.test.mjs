@@ -300,9 +300,9 @@ export declare function run(visit: (word: string) => void): void;`,
     );
     write(
         "src/run.rs",
-        `use tsonic_runtime::{Text, Failure};
+        `use tsonic_runtime::Failure;
 /// tsonic:loop
-pub fn run(mut visit: impl FnMut(Text) -> Result<(), Failure>) -> Result<(), Failure> { visit(Text) }`,
+pub fn run(mut visit: impl FnMut(String) -> Result<(), Failure>) -> Result<(), Failure> { visit(String::new()) }`,
     );
     write(
         "src/main.ts",
@@ -460,7 +460,7 @@ export declare function set(flag: owned<boolean | null>, size: owned<uint32 | nu
     assert.equal(result.status, 0, result.stderr);
 });
 
-test("native Text distinguishes a shared read from a consumed handle", async () => {
+test("native String distinguishes a str read from a consumed owner", async () => {
     const app = temporaryDirectory("rust owned text ");
     const write = project(app);
     write(
@@ -469,7 +469,7 @@ test("native Text distinguishes a shared read from a consumed handle", async () 
             `attr(native({ binds: native_put, thread: "any", requires: "nothing" }));
 export declare function put(a: string, b: owned<string>): void;`,
     );
-    write("src/path.rs", "use tsonic_runtime::Text; pub fn put(_a: &Text, _b: Text) {}");
+    write("src/path.rs", "pub fn put(_a: &str, _b: String) {}");
     write("src/main.ts", 'import { put } from "./path"; export function main(): void { put("old", "new"); }');
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);

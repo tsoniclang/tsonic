@@ -1,9 +1,12 @@
+import { Variable as TypeVariable } from "@types/rows/type-rows";
+import type { Tree } from "../../tree/tree.js";
+import { callTypes, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { Literal, Read } from "@core/bodies/expressions";
-import type { Call, ExpressionKind } from "@core/bodies/expressions";
-import { BindingRef } from "@core/bodies/structure";
-import { MachineTarget } from "@core/operations/machine";
+import { Call, Literal, Read } from "@core/bodies/expressions";
+import type { ExpressionKind } from "@core/bodies/expressions";
+import { BindingRef, ExpressionRef } from "@core/bodies/structure";
+import { ListAction, MachineTarget, listPush } from "@core/operations/machine";
 import type { ClosureId, ClosureKey, ExternalKey, InstanceKey } from "@core/storage/key";
 import type { CallSignature } from "@core/storage/signature";
 import { Error, is } from "@platform/core";
@@ -11,21 +14,15 @@ import type { borrow, mut, uint32, ImplicitlyCopyable } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import type { Invocation, Target as SharedTarget } from "@program/targets/control/bodies";
-import {
-    CopyValue,
-    Deferred,
-    Immediate,
-    Lend,
-    MoveValue,
-    Simultaneous,
-    SavedIndex,
-} from "@program/targets/control/events";
-import type { Activation, Suspension, Use, Location } from "@program/targets/control/events";
+import { CopyValue, Deferred, Immediate, Lend, MoveValue } from "@program/targets/control/events";
+import type { Suspension, Use } from "@program/targets/control/events";
 import type { Selection } from "@program/targets/control/select";
-import { kindUnion } from "@types/domains/domains";
+import type { PassingMode } from "@types/rows/type-rows";
+import { kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { proceed } from "../cleanup/entries.js";
-import { borrowPlace, readsUnion } from "./places.js";
+import { adjacentInput, apart, computed, directBase, jointGrant, transferablePrefix } from "./adjacent.js";
+import { borrowPlace, literalRead, readsUnion, sharedReference } from "./places.js";
 import { separate } from "./separate.js";
 import { eventAt } from "../frame/events.js";
 import type { ExpressionId, Frame } from "../frame/frame.js";
@@ -34,26 +31,123 @@ import { jobAt } from "../operations/job.js";
 import { machineCall } from "../operations/machine.js";
 import { Forms } from "../types/typing.js";
 import { stable } from "../values/constant.js";
-import { deliverUnion, storedView } from "../values/union.js";
+import { deliverUnion, storedView, wholeArgument } from "../values/union.js";
 import { callerArgument, externalExecutor } from "../../layout/driver.js";
 import { concat } from "../../platform/format.js";
-import { arrowPath, externalName, requirementName } from "../../selection/names.js";
+import { externalName, requirementName } from "../../selection/names.js";
 import {
     Address,
     Builtin,
+    Cloned,
     Dispatch,
+    Field,
+    Global,
     Indirect,
     Invoke,
+    Load,
+    Method,
     Variable,
     Chosen,
     IfValue,
     Optional,
     TailValue,
 } from "../../tree/expression.js";
+import type { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
 import { Hold, Store } from "../../tree/statement.js";
 import { ArrowForm } from "../../tree/type.js";
+
+// Shared excludes mutation of a live selected loan. Rust can see
+// disjointness directly for sibling fields, including behind a reborrow.
+function fieldRoot(tree: Tree, id: ExpressionId): ExpressionId {
+    const row = tree.expressionAt(id);
+    if (is<Address>(row)) {
+        return fieldRoot(tree, row.place);
+    }
+    if (is<Load>(row) && row.safe) {
+        return fieldRoot(tree, row.pointer);
+    }
+    return id;
+}
+function disjoint(tree: Tree, a: ExpressionId, b: ExpressionId): boolean {
+    const x = tree.expressionAt(fieldRoot(tree, a));
+    const y = tree.expressionAt(fieldRoot(tree, b));
+    if (!is<Field>(x) || !is<Field>(y) || x.storage !== "direct" || y.storage !== "direct") {
+        return false;
+    }
+    const left = tree.expressionAt(fieldRoot(tree, x.object));
+    const right = tree.expressionAt(fieldRoot(tree, y.object));
+    if (is<Variable>(left) && is<Variable>(right) && left.name.same(right.name)) {
+        return x.name !== y.name;
+    }
+    return disjoint(tree, x.object, y.object);
+}
+
+// Earlier deferred operands take their references at handoff. In Rust the
+// first such reference can prevent reading the place for a later argument.
+export function directInput(
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    use: Use,
+    value: ExpressionId,
+): boolean {
+    const stableAddress =
+        is<MoveValue>(use.access) &&
+        use.sourceUnchanged &&
+        ((use.mode.read() && is<Address>(frame.tree.expressionAt(value))) || (use.last && !use.mode.mutable()));
+    if ((!stableAddress && !is<CopyValue | Lend>(use.access)) || use.convert !== null || use.separated !== null) {
+        return false;
+    }
+    const changing = use.mode.mutable();
+    if (changing && (!is<Lend>(use.access) || !is<Immediate>(use.activation) || use.place === null)) {
+        return false;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    const argument = frame.tree.expressionAt(value);
+    const place =
+        is<Cloned>(argument) &&
+        is<CopyValue>(use.access) &&
+        !changing &&
+        values.count() + 1 === rowCount(call.inputs) + offset
+            ? argument.value
+            : value;
+    return independent(frame, call, values, values.count(), place);
+}
+
+function independent(
+    frame: Frame,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    before: uint32,
+    place: ExpressionId,
+): boolean {
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    const input: borrow<Use> = receiver !== null && before === 0 ? receiver : rowAt(call.inputs, before - offset);
+    const base = directBase(frame, place, input.mode.mutable());
+    if (base === null) {
+        return false;
+    }
+    if (is<Global>(base)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < before; i += 1) {
+        const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        if (is<Deferred>(prior.activation)) {
+            const other = directBase(frame, values.at(i), prior.mode.mutable());
+            if (
+                other === null ||
+                (!is<Global>(other) && base.same(other) && !disjoint(frame.tree, place, values.at(i)))
+            ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 // A union has no pointer form, so its read input still names the place of the
 // owner here. Holding it takes the address. The view of its arm follows at the handoff.
@@ -68,48 +162,174 @@ export function heldInput(frame: mut<Frame>, page: Source, use: Use, value: Expr
         : is<CopyValue>(use.access) || use.sourceUnchanged;
     const type = page.body.expression(use.expression).type;
     const union = is<Lend>(use.access) ? page.program.types.kind(type).same(kindUnion) : readsUnion(page, use);
-    if (!lent || !union || storedView(page, use)) {
+    if (!lent || !union || storedView(frame, page, use)) {
         return value;
     }
     return borrowPlace(frame, page, use, value, true);
-}
-
-// A changing loan of an element at a constant position. Selecting it has no effect, so the call itself can form it
-// together with the loan of another element.
-export function constantElement(page: Source, use: Use): boolean {
-    const place: borrow<Location | null> = use.place;
-    if (place === null || !is<Lend>(use.access) || !use.mode.mutable()) {
-        return false;
-    }
-    let element = false;
-    for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        const part = rowAt(place.path, i);
-        if (is<SavedIndex>(part)) {
-            if (is<BindingRef>(part.index)) {
-                return false;
-            }
-            element = true;
-        }
-    }
-    return element;
-}
-
-// Loans of one call that shared grants together have the same number.
-function jointGrant(page: Source, use: Use): uint32 | null {
-    const activation: borrow<Activation | null> = use.activation;
-    if (is<Simultaneous>(activation)) {
-        return rowAt(activation.children, 0).position;
-    }
-    if (!constantElement(page, use)) {
-        return null;
-    }
-    return is<Deferred>(activation) ? activation.child.position : use.expression.position;
 }
 
 // A result can lend out of this argument and outlive the statement. A literal then needs a lasting home.
 function literalHome(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(use.expression).kind;
     return is<Literal>(kind) ? stable(frame.tree, new Forms(page.program, page.layout), kind.constant) : null;
+}
+
+// Only the adjacent suffix can move into this call. Walk it backwards
+// without changing the order of the arguments themselves.
+function transferInputs(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+    keeps: boolean,
+): void {
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    const limit = transferablePrefix(frame, page, call, values);
+    for (let count = values.count(); count > offset; count -= 1) {
+        const index = count - 1;
+        const use = rowAt(call.inputs, index - offset);
+        const argument = frame.tree.expressionAt(values.at(index));
+        if (!is<Variable>(argument) || argument.take || argument.write || use.mode.mutable()) {
+            return;
+        }
+        const name = argument.name;
+        const held = frame.held(name);
+        if (held === null || frame.tree.reads(name) !== 1) {
+            return;
+        }
+        const bounded = !keeps || frame.tree.isReference(held);
+        const moves = index < limit && ownResult(frame, page, use, name, bounded) && apart(page, call, index, use);
+        if (
+            !moves &&
+            (!simpleTransfer(frame, page, use, name, held) || !independent(frame, call, values, index, held))
+        ) {
+            return;
+        }
+        const direct = frame.unhold(name, true);
+        if (direct === null) {
+            throw new Error("Missing adjacent Rust input");
+        }
+        values.replace(index, direct);
+    }
+}
+
+// A value that this input computes, held only until the loans before it start. The address of a
+// temporary cannot leave the call in a result that lends.
+function ownResult(frame: Frame, page: Source, use: Use, name: Id<Binding>, bounded: boolean): boolean {
+    const origin = frame.origins.get(name.position);
+    const type = page.body.expression(use.expression).type;
+    const plain = use.mode.owned() || !page.layout.pointer(type, use.mode) || bounded;
+    return (
+        use.save === null &&
+        use.separated === null &&
+        use.convert === null &&
+        computed(page, use) &&
+        plain &&
+        (use.mode.owned() || !page.program.types.kind(type).same(kindUnion)) &&
+        !frame.tree.mixed(name) &&
+        origin !== null &&
+        origin.position === use.expression.position &&
+        !page.layout.ends(type)
+    );
+}
+
+function simpleTransfer(frame: Frame, page: Source, use: Use, name: Id<Binding>, held: ExpressionId): boolean {
+    if (use.separated !== null || use.convert !== null || frame.tree.mixed(name)) {
+        return false;
+    }
+    const value = frame.tree.expressionAt(held);
+    if (is<Address>(value) && (value.mutable || !use.mode.read())) {
+        return false;
+    }
+    const place = is<Address>(value) ? frame.tree.expressionAt(value.place) : value;
+    if (!is<Variable>(place) || place.write || place.take || frame.lentChange(page, place.name)) {
+        return false;
+    }
+    const saved = use.save;
+    if (saved === null) {
+        const origin = frame.origins.get(name.position);
+        return origin !== null && origin.position === use.expression.position;
+    }
+    const storage = rowAt(frame.storage, saved.position);
+    if (storage.explicitEnd || storage.guardedLoan || !frame.name(saved).same(name)) {
+        return false;
+    }
+    const row = page.body.binding(saved);
+    return (
+        !row.mutable &&
+        !row.mode.mutable() &&
+        row.type.same(page.body.expression(use.expression).type) &&
+        !row.storage.escapes &&
+        !row.storage.suspended &&
+        !row.storage.captured &&
+        !row.storage.conditional &&
+        !row.storage.requiresBacking &&
+        !page.layout.families.groups.storedLoan(row.storage) &&
+        !row.storage.addressRequired
+    );
+}
+
+export function prepareInput(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    position: uint32,
+    use: Use,
+): void {
+    const target: borrow<SharedTarget> = call.target.target;
+    if (!is<Id<InstanceKey>>(target) || !use.mode.read()) {
+        return;
+    }
+    const saved = use.save;
+    if (saved !== null && page.body.binding(saved).mode.owned()) {
+        return;
+    }
+    const inputs = page.program.instance(target).signature.inputs;
+    const formal = page.program.input(page.program.at(inputs, position));
+    if (page.layout.wholeInput(target, position, formal.type)) {
+        frame.wholeInputs.insert(use.expression.position, 0, 1);
+    }
+}
+
+// A formal &mut T supplies the reborrow. A by-value T may move the
+// reference even if the actual type happens to be a reference.
+function directReference(frame: Frame, value: ExpressionId, changing: boolean): ExpressionId {
+    const address = frame.tree.expressionAt(value);
+    if (changing) {
+        return frame.tree.reborrow(value);
+    }
+    if (!is<Address>(address) || !address.reference || address.mutable) {
+        return value;
+    }
+    const source = frame.tree.expressionAt(address.place);
+    if (!is<Load>(source) || !frame.tree.isReference(source.pointer)) {
+        return value;
+    }
+    if (!source.safe) {
+        const root = frame.tree.expressionAt(source.pointer);
+        if (!is<Variable>(root) || root.take) {
+            return value;
+        }
+    }
+    return source.pointer;
+}
+
+// A saved copy may already be the widened parameter. Its home, not
+// the pre-conversion source, determines what needs an address.
+function formalInput(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    delivered: ExpressionId,
+    mode: PassingMode,
+): ExpressionId {
+    if (mode.read()) {
+        const direct = frame.tree.expressionAt(delivered);
+        const native = is<Load>(direct) && frame.tree.isReference(direct.pointer) ? direct.pointer : delivered;
+        return frame.tree.isReference(native) ? native : borrowPlace(frame, page, use, native, true);
+    }
+    return frame.tree.isReference(delivered) ? frame.tree.dereference(delivered) : delivered;
 }
 
 export function handoff(
@@ -126,6 +346,8 @@ export function handoff(
     const lends = is<Id<TypeRow>>(signature)
         ? is<Callable>(call.target.target) && page.program.types.resultBinding(signature).count() !== 0
         : !signature.content.owned();
+    const keeps = lends || (!is<Id<TypeRow>>(signature) && page.layout.carriesLoan(signature.result));
+    transferInputs(frame, page, call, values, keeps);
     for (let i: uint32 = 0; i < values.count(); i += 1) {
         const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
         const deferred = is<Lend>(use.access) && !is<Immediate>(use.activation);
@@ -138,6 +360,7 @@ export function handoff(
         }
         let wanted: TypeId | null = null;
         let address = false;
+        let changing = false;
         if (is<Id<TypeRow>>(signature)) {
             if (
                 is<Callable>(call.target.target) &&
@@ -153,6 +376,7 @@ export function handoff(
             const input = page.program.input(page.program.at(signature.inputs, i));
             wanted = input.type;
             address = page.layout.pointer(input.type, input.content);
+            changing = input.content.mutable();
         }
         const worker = call.target.scopedWorker;
         let operand = values.at(i);
@@ -164,17 +388,39 @@ export function handoff(
         const job = i < offset ? null : jobAt(frame, page, call, i - offset, operand);
         if (job !== null) {
             values.replace(i, job);
+        } else if (
+            wanted !== null &&
+            is<Id<InstanceKey>>(call.target.target) &&
+            page.layout.wholeInput(call.target.target, i, wanted)
+        ) {
+            const supplied = values.at(i);
+            values.replace(i, wholeArgument(frame, page, use, supplied, wanted));
         } else if (wanted !== null) {
             const supplied = values.at(i);
-            const home = address && lends ? literalHome(frame, page, use) : null;
-            const delivered = home ?? deliverUnion(frame, page, use, supplied, wanted);
+            const target: borrow<SharedTarget> = call.target.target;
+            const text =
+                address &&
+                !changing &&
+                page.program.types.kind(wanted).same(kindString) &&
+                (is<Id<InstanceKey>>(target) || (is<Id<ExternalKey>>(target) && !page.layout.wholeString(target, i)));
+            const home = text ? literalRead(frame, supplied) : address && lends ? literalHome(frame, page, use) : null;
+            const mode = is<Id<InstanceKey>>(target) ? page.layout.inputMode(target, i) : null;
+            const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);
+            const direct =
+                is<Id<InstanceKey>>(target) &&
+                address &&
+                converted.same(supplied) &&
+                page.body.expression(use.expression).type.same(wanted) &&
+                (use.mode.read()
+                    ? !deferred && use.save === null && (mode === null || mode.read())
+                    : use.mode.mutable() && changing && mode === null);
+            const delivered = direct ? directReference(frame, converted, use.mode.mutable()) : converted;
             // The arm out of a lent union is a place, also when the union was lent.
             const selects =
-                delivered.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
-            // A saved copy may already be the widened parameter. Its home, not
-            // the pre-conversion source, determines what needs an address.
-            const owned = !is<Lend>(use.access);
-            if (address && (selects || owned) && !frame.tree.isReference(delivered)) {
+                converted.position !== supplied.position && !page.program.types.kind(wanted).same(kindUnion);
+            if (mode !== null) {
+                values.replace(i, formalInput(frame, page, use, delivered, mode));
+            } else if (address && (selects || !is<Lend>(use.access)) && !frame.tree.isReference(delivered)) {
                 values.replace(i, borrowPlace(frame, page, use, delivered, true));
             } else {
                 values.replace(i, delivered);
@@ -186,7 +432,42 @@ export function handoff(
         }
     }
     proceed(frame, page, call.handoff);
+    finishInputs(frame, page, call, values, keeps);
+}
+
+function finishInputs(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: mut<IdList<Expression>>,
+    keeps: boolean,
+): void {
+    const receiver: borrow<Use | null> = call.receiver;
+    const signature: borrow<CallSignature | TypeId> = call.target.signature;
     const destination: borrow<SharedTarget> = call.target.target;
+    const pushes =
+        is<MachineTarget>(destination) &&
+        is<ListAction>(destination.operation) &&
+        listPush.same(destination.operation.action);
+    if (
+        (pushes || (is<Id<InstanceKey>>(destination) && !is<Id<TypeRow>>(signature))) &&
+        call.bounds === null &&
+        call.callee === null
+    ) {
+        const offset: uint32 = receiver === null ? 0 : 1;
+        const limit = transferablePrefix(frame, page, call, values);
+        for (let count = limit; count > 0; count -= 1) {
+            const i = count - 1;
+            const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+            if (use.save === null || !apart(page, call, i, use)) {
+                continue;
+            }
+            const argument = values.at(i);
+            const optional = keeps ? argument : optionalInput(frame, page, use, argument);
+            const direct = optional.same(argument) ? adjacentInput(frame, page, use, argument, keeps) : optional;
+            values.replace(i, direct);
+        }
+    }
     const needsCaller = is<Id<ExternalKey>>(destination)
         ? externalExecutor(page.program, page.layout.selection, destination)
         : call.target.requiresExecutor;
@@ -194,6 +475,110 @@ export function handoff(
         const owns = taskBody(frame, page, call) !== null;
         callerArgument(frame.tree, values, owns);
     }
+}
+
+// Keep a payload borrow in the call. An owned temporary lives through
+// the statement. Its referent cannot be returned by this invocation.
+function optionalInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+    const saved = use.save;
+    if (
+        saved === null ||
+        !use.mode.read() ||
+        use.separated !== null ||
+        jointGrant(page, use) !== null ||
+        is<Deferred>(use.activation)
+    ) {
+        return value;
+    }
+    const argument = frame.tree.expressionAt(value);
+    const view = is<Method>(argument) && argument.name === "as_ref";
+    const supplied = is<Method>(argument) && view ? argument.value : is<Optional>(argument) ? argument.value : null;
+    if (supplied === null) {
+        return value;
+    }
+    const row = page.body.binding(saved);
+    const storage = rowAt(frame.storage, saved.position);
+    const item = frame.tree.expressionAt(supplied);
+    const source = is<Address>(item) ? frame.tree.expressionAt(item.place) : item;
+    if (
+        !is<Variable>(source) ||
+        !source.name.same(frame.name(saved)) ||
+        source.write ||
+        source.take ||
+        frame.tree.mixed(source.name) ||
+        frame.tree.reads(source.name) !== 1 ||
+        storage.explicitEnd ||
+        storage.guardedLoan ||
+        row.mutable ||
+        row.storage.captured ||
+        row.storage.suspended ||
+        row.storage.escapes ||
+        row.storage.requiresBacking ||
+        frame.lentArm(saved)
+    ) {
+        return value;
+    }
+    const held = frame.held(source.name);
+    if (held === null) {
+        return value;
+    }
+    const inner = frame.tree.expressionAt(held);
+    if (is<Address>(item)) {
+        const origin = page.body.expression(use.expression);
+        if (
+            view ||
+            item.mutable ||
+            !item.reference ||
+            !row.mode.owned() ||
+            !row.type.same(origin.type) ||
+            !is<Call<Use, Invocation>>(origin.kind) ||
+            page.layout.ends(row.type) ||
+            page.layout.carriesLoan(row.type) ||
+            page.layout.families.groups.storedLoan(row.storage)
+        ) {
+            return value;
+        }
+        const input = frame.unhold(source.name, true);
+        if (input === null) {
+            return value;
+        }
+        const reference = sharedReference(frame, input);
+        return frame.expression(new Optional(reference));
+    }
+    if (view) {
+        if (
+            !is<Optional>(inner) ||
+            inner.payload !== null ||
+            !row.mode.owned() ||
+            page.layout.ends(row.type) ||
+            page.layout.carriesLoan(row.type)
+        ) {
+            return value;
+        }
+        const payload = inner.value;
+        if (payload !== null && frame.tree.isReference(payload)) {
+            return value;
+        }
+        if (frame.unhold(source.name, true) === null) {
+            return value;
+        }
+        const reference = payload === null ? null : sharedReference(frame, payload);
+        return frame.expression(new Optional(reference));
+    }
+    if (
+        is<Optional>(argument) &&
+        argument.payload === null &&
+        is<Address>(inner) &&
+        !inner.mutable &&
+        inner.reference &&
+        directBase(frame, inner.place, false) !== null
+    ) {
+        const input = frame.unhold(source.name, true);
+        if (input !== null) {
+            return frame.expression(new Optional(input));
+        }
+    }
+    return value;
 }
 
 class CallForm implements ImplicitlyCopyable {
@@ -393,10 +778,10 @@ function application(
         }
         const type = page.body.expression(callee.expression).type;
         const form = page.layout.arrow(page.program, type);
-        if (!form.pointer) {
-            frame.tree.usage.invoke(arrowPath(type));
-        }
-        result = throughValue(frame, page, target, args, new CallForm(form, form.plain ? null : fails));
+        const action = new CallForm(form, form.plain ? null : fails);
+        result = form.readMethod(destination.exclusive)
+            ? indirectCall(frame, target, args, action, true)
+            : throughValue(frame, page, target, args, action);
     } else if (is<DispatchSlot>(destination)) {
         const receiver: borrow<Use | null> = call.receiver;
         if (receiver === null) {
@@ -413,7 +798,29 @@ function application(
         if (is<Id<InstanceKey>>(own) && own.position === destination.position) {
             frame.recurse();
         }
-        result = frame.expression(new Invoke(page.layout.routines.at(destination), args, fails));
+        const point = call.invoke.node;
+        if (is<Id<InstanceKey>>(own) && is<ExpressionRef>(point) && page.layout.families.generic(own)) {
+            const key = page.layout.families.source.requirement(own, point);
+            if (key !== null) {
+                const receiver = page.program.types.at(key.owner).shape;
+                if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, receiver) !== null) {
+                    const method = requirementName(page.program.name(key.member));
+                    const effect = page.layout.families.groups.requirementFails(key)
+                        ? page.layout.families.groups.requirementCallFails(page.body, point)
+                        : null;
+                    return frame.expression(new Dispatch(method, args, effect));
+                }
+            }
+        }
+        let invocationRow = new Invoke(page.layout.routines.at(destination), args, fails);
+        invocationRow.unit = page.program.types
+            .kind(page.program.instance(destination).signature.result)
+            .same(kindVoid);
+        if (invocationRow.item.owner !== null && !invocationRow.item.directMethod(true)) {
+            invocationRow.ownerActuals = ownerTypes(frame.tree, page, call.invoke, destination, args);
+        }
+        invocationRow.actuals = callTypes(frame.tree, page, call.invoke, destination, args);
+        result = frame.expression(invocationRow);
     } else {
         const path = is<Id<ClosureKey>>(destination)
             ? page.layout.routines.closure(destination)
@@ -455,12 +862,8 @@ export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>
 export function ownCircle(page: Source, callee: uint32): boolean {
     const own = page.body.id;
     const selection: borrow<Selection> = page.layout.selection;
-    let circle: uint32 | null = null;
-    if (is<Id<InstanceKey>>(own)) {
-        circle = selection.frameCircle(selection.facts.bodies.instance(own));
-    } else if (is<Id<ClosureKey>>(own)) {
-        circle = selection.frameCircle(selection.facts.bodies.closure(own));
-    }
+    const body = is<Id<InstanceKey>>(own) ? selection.facts.bodies.instance(own) : selection.facts.bodies.closure(own);
+    const circle = selection.frameCircle(body);
     const other = selection.frameCircle(callee);
     return circle !== null && other !== null && circle === other;
 }

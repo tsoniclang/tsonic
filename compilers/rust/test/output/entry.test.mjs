@@ -7,7 +7,7 @@ import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { runtime, execute, runClient } from "../support/build.mjs";
+import { runtime, application, build, execute, runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
@@ -88,7 +88,7 @@ fn main() -> std::process::ExitCode {
         assert_eq!(*output.get_grams(), 41);
         let sink: Box<dyn Sink> = Box::new(Value(42));
         assert_eq!(library::consume(Owned::new(sink, |s| s.end()))?, 42);
-        let _: fn(&library::types::Box) -> i32 = library::boxValue;
+        let _: fn(&library::types::Box) -> i32 = library::box_value;
         Ok(())
     })
 }
@@ -120,8 +120,8 @@ export function match(): int32 {return 1;}`;
     }
     assert.equal(original.match[0], "r#match");
     assert.match(original.grams[1], /::types::Weight$/);
-    assert.match(original.width[1], /::types::Record_width$/);
-    assert.match(original.small[1], /::types::Parcel_int32$/);
+    assert.match(original.width[1], /::types::RecordWidth$/);
+    assert.match(original.small[1], /::types::ParcelInt32$/);
     assert.notEqual(original.small[1], original.large[1]);
     const parameter = name => "library::types::" + original[name][1].split("::types::")[1];
     const client = `
@@ -140,14 +140,14 @@ fn main() {
 test("public aliases take precedence over the helpers of a tagged union", () => {
     const source = `
 export type Choice = int32 | string;
-export type Choice_Loan = { n: int32 };
-export function f(x: Choice, y: Choice_Loan): int32 { return y.n; }`;
+export type ChoiceLoan = { n: int32 };
+export function f(x: Choice, y: ChoiceLoan): int32 { return y.n; }`;
     const client = `
-use library::types::{Choice, Choice_Loan};
+use library::types::{Choice, ChoiceLoan};
 fn main() {
     let _ = std::mem::size_of::<Choice>();
     let _ = library::f;
-    let item = Choice_Loan::new(42);
+    let item = ChoiceLoan::new(42);
     assert_eq!(*item.get_n(), 42);
 }`;
     for (const prefix of ["", "export function extra(): int32 { return 1; }\n"]) {
@@ -155,7 +155,7 @@ fn main() {
         assert.equal(diagnostic, null);
         const item = project.manifest.exports.find(entry => entry.name === "f");
         assert.equal(item.symbol, "f");
-        assert.ok(item.types.some(name => name.endsWith("::types::Choice_Loan")));
+        assert.ok(item.types.some(name => name.endsWith("::types::ChoiceLoan")));
         runClient(project, client);
     }
 });
@@ -296,7 +296,7 @@ test("loan union inputs and their variant table use the same public path", () =>
     const type = project.manifest.exports[0].types[0];
     const arms = project.files.flatMap(file => file.variants).filter(arm => type.includes(arm.owner + "<"));
     assert.equal(arms.length, 2, type);
-    assert.match(arms[0].owner, /^crate::types::Union_Loan$/);
+    assert.match(arms[0].owner, /^crate::types::(?:Int32OrString|StringOrInt32)Loan$/);
 });
 
 test("Rust normalization cannot merge two source names or the escape prefix", () => {
@@ -308,7 +308,7 @@ export function q\u0301():int32 { return 4; }
 export function 𐐀():int32 { return 5; }`);
     assert.equal(diagnostic, null);
     const symbols = project.manifest.exports.map(row => row.symbol);
-    assert.deepEqual(symbols.slice(0, 2), ["é", "ts0_101_769_"]);
+    assert.deepEqual(symbols.slice(0, 2), ["é", "e_"]);
     assert.equal(new Set(symbols.map(s => s.normalize("NFC"))).size, 5);
     assert.equal(symbols[3], "q\u0301");
     assert.equal(symbols[4], "𐐀");
@@ -364,7 +364,7 @@ tsonic_runtime = { path = ${JSON.stringify(runtime)} }
     const run = client(
         `
 fn main() {
-    let s = tsonic_runtime::Text::from("a😀");
+    let s = String::from("a😀");
     exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
         assert!(matches!(exports::bytes(&s)?.wait().await, Delivery::Delivered(5)));
@@ -379,7 +379,7 @@ fn main() {
 fn main() {
     exports::case_driver::finish(async {
         use tsonic_runtime::task::Delivery;
-        let handle = { let s = tsonic_runtime::Text::from("local"); exports::bytes(&s)? };
+        let handle = { let s = String::from("local"); exports::bytes(&s)? };
         assert!(matches!(handle.wait().await, Delivery::Delivered(5)));
         Ok(())
     }).unwrap();
@@ -447,7 +447,10 @@ export function pick(k: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const body = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(body, /if k == 0i32 \{\s*value = 99i32;\s*\} else \{\s*if later\(k\)\? \{\s*value = 42i32;/);
+    assert.match(
+        body,
+        /if k == 0 \{\s*value = 99i32;\s*\} else if later\(k\)\? \{\s*value = 42i32;\s*\} else \{\s*value = 5i32;/,
+    );
     runClient(
         project,
         `
@@ -470,12 +473,12 @@ export function read(x: Item): int32 { if (is<int32>(x)) return x; return 0; }`;
 export class Earlier { v: string; constructor(v: string) { this.v = v; } }
 export function extra(x: Earlier): boolean { return false; }`;
     const client = `
-use library::types::{Item, Item_Loan};
+use library::types::{Item, ItemLoan};
 fn main() {
-    let Item::Int32_1adaaabc(n) = library::make(42) else { panic!("wrong variant") };
+    let Item::Int32(n) = library::make(42) else { panic!("wrong variant") };
     assert_eq!(n, 42);
-    let _ = Item::Int32_1adaaabc(n);
-    let _ = Item_Loan::Int32_1adaaabc(n);
+    let _ = Item::Int32(n);
+    let _ = ItemLoan::Int32(n);
 }`;
     let parts;
     for (const prefix of ["", before]) {
@@ -484,9 +487,9 @@ fn main() {
         const item = project.manifest.types.find(row => row.name === "Item");
         parts ??= item.parts;
         assert.deepEqual(item.parts, parts);
-        assert.equal(parts.length, 3);
+        assert.deepEqual([...parts].sort(), ["Circle", "Int32", "String"]);
         for (const name of parts) {
-            for (const owner of ["Item", "Item_Loan"]) {
+            for (const owner of ["Item", "ItemLoan"]) {
                 const found = project.files
                     .flatMap(file => file.variants)
                     .filter(v => v.owner === "crate::types::" + owner && v.name === name);
@@ -531,7 +534,7 @@ export function inc(v: mut<View>): int32 { v.n += 1; return v.n; }`);
         project,
         `
 fn main() {
-    let text = tsonic_runtime::Text::literal("example");
+    let text = String::from("example");
     let mut v = library::make(&text);
     assert_eq!(library::inc(&mut v), 1);
     assert_eq!(library::inc(&mut v), 2);
@@ -584,7 +587,7 @@ export function closeWork(w: owned<Work>): void { move(w).end(); }`);
 fn ignores_result() { library::make(); }
 fn main() {
     let _ = ignores_result as fn();
-    library::closeWork(library::make());
+    library::close_work(library::make());
 }`,
     );
 });
@@ -630,21 +633,21 @@ ${extra}`),
         const { project, diagnostic } = emitClient(assembly, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
+            "alpha::common::main",
+            "alpha::common::read",
+            "beta::common::main",
+            "beta::common::read",
             "other::main",
             "other::read",
-            "ts0_package_alpha::common::main",
-            "ts0_package_alpha::common::read",
-            "ts0_package_beta::common::main",
-            "ts0_package_beta::common::read",
             "unique",
         ]);
         runClient(
             project,
             `
-use library::{types, ts0_package_alpha::common as a, ts0_package_beta::common as b};
+use library::{types, alpha::common as a, beta::common as b};
 fn main() {
-    let _: fn(&types::ts0_package_alpha::common::Box) -> i32 = a::read;
-    let _: fn(&types::ts0_package_beta::common::Box) -> i32 = b::read;
+    let _: fn(&types::alpha::common::Box) -> i32 = a::read;
+    let _: fn(&types::beta::common::Box) -> i32 = b::read;
     let _: fn(&types::other::Box) -> i32 = library::other::read;
     assert_eq!((a::main(), b::main(), library::other::main(), library::unique()), (10, 20, 30, 1));
 }`,
@@ -698,4 +701,250 @@ export function g(): int32 { return f(); }`);
     const module = project.files.find(file => file.path === "app/main.rs").text;
     assert.equal(module.match(/allow\(unconditional_recursion\)/g)?.length, 1, module);
     runClient(project, "fn main() { assert!(library::fail().is_err()); }");
+});
+
+test("a native client can use two public roots with the same dashed leaf", () => {
+    const input = sourceProject(false);
+    for (const [path, value] of [
+        ["left/pair-index.ts", 10],
+        ["right/pair-index.ts", 20],
+    ]) {
+        api.addModule(input, "project", path, Buffer.from(`export function read(): int32 { return ${value}; }`));
+        api.addRoot(input, "project", path);
+    }
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(assembly.program).forEach((_, index) => api.selectEntry(options, index));
+    const { project, diagnostic } = emitClient(assembly, options);
+    assert.equal(diagnostic, null);
+    assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [
+        "left::pair_index::read",
+        "right::pair_index::read",
+    ]);
+    for (const parent of ["left", "right"]) {
+        assert.ok(project.manifest.files.includes(`project/${parent}_directory/pair_index.rs`));
+    }
+    runClient(
+        project,
+        `fn main() {
+        assert_eq!(library::left::pair_index::read(), 10);
+        assert_eq!(library::right::pair_index::read(), 20);
+    }`,
+    );
+});
+
+test("different public roots cannot silently share a normalized Rust module path", () => {
+    const input = sourceProject(false);
+    for (const path of ["pair-index.ts", "pair_index.ts"]) {
+        api.addModule(input, "project", path, Buffer.from("export function read(): int32 { return 1; }"));
+        api.addRoot(input, "project", path);
+    }
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.programEntries(assembly.program).forEach((_, index) => api.selectEntry(options, index));
+    const { project, diagnostic } = emitClient(assembly, options);
+    assert.equal(project, null);
+    assert.equal(diagnostic.code, "RUST_LINK");
+    assert.match(diagnostic.message, /pair-index/);
+    assert.match(diagnostic.message, /pair_index/);
+});
+
+test("a selected file declares its own directory children with and without target style", () => {
+    const input = sourceProject(false);
+    for (const [path, source] of [
+        [
+            "root.ts",
+            'import { measure } from "./ast"; import { weight } from "./ast/treeNode/weight"; export function run(): int32 { return measure() + weight(); }',
+        ],
+        ["ast.ts", 'import { value } from "./ast/treeNode"; export function measure(): int32 { return value(); }'],
+        [
+            "ast/treeNode.ts",
+            'import { weight } from "./treeNode/weight"; export function value(): int32 { return weight(); }',
+        ],
+        ["ast/treeNode/weight.ts", "export function weight(): int32 { return 21; }"],
+    ]) {
+        api.addModule(input, "project", path, Buffer.from(source));
+    }
+    api.addRoot(input, "project", "root.ts");
+    const { assembly, diagnostics } = api.checkSource(input);
+    assert.ok(assembly, JSON.stringify(diagnostics));
+    for (const styled of [true, false]) {
+        const options = api.createOptions();
+        options.styleNames = styled;
+        api.selectEntry(options, 0);
+        const { project, diagnostic } = emitClient(assembly, options);
+        assert.equal(diagnostic, null);
+        const node = styled ? "tree_node" : "treeNode";
+        const source = path => project.files.find(file => file.path === path).text;
+        assert.ok(source("project/ast.rs").includes(`#[path = "ast/${node}.rs"] pub(crate) mod ${node};`));
+        assert.ok(source(`project/ast/${node}.rs`).includes(`#[path = "${node}/weight.rs"] pub(crate) mod weight;`));
+        assert.ok(project.manifest.files.includes(`project/ast/${node}/weight.rs`));
+        runClient(project, "fn main() { assert_eq!(library::run(), 42); }");
+    }
+});
+
+test("aliases in a consumer leave an open generic in its declaring module", () => {
+    const input = sourceProject(true);
+    const modules = {
+        "base/identity.ts":
+            "export class Id<T> { readonly position: int32; constructor(n: int32) { this.position = n; } }",
+        "above.ts": [
+            'import { Id } from "./base/identity";',
+            "export type TextId = Id<string>;",
+            "export type CountId = Id<int32>;",
+            "export function add(a: TextId, b: CountId): int32 { return a.position + b.position; }",
+        ].join("\n"),
+        "main.ts": [
+            'import { Id } from "./base/identity";',
+            'import { add } from "./above";',
+            "export function main(): void { const total = add(new Id<string>(3), new Id<int32>(4)); }",
+        ].join("\n"),
+    };
+    for (const [path, text] of Object.entries(modules)) {
+        api.addModule(input, "project", path, Buffer.from(text));
+    }
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const definitions = project.files.filter(file => /\bstruct (?:TextId|CountId|Id)</.test(file.text));
+    assert.deepEqual(
+        definitions.map(file => file.path),
+        ["project/base/identity.rs"],
+    );
+    assert.match(definitions[0].text, /\bstruct Id</);
+    const above = project.files.find(file => file.path === "project/above.rs").text;
+    assert.match(above, /pub type TextId = Id<String>;/);
+    assert.match(above, /pub type CountId = Id<i32>;/);
+    assert.match(above, /fn add\(a: &?TextId, b: &?CountId\)/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("one private alias stays in its module and duplicate applications keep the nominal path", () => {
+    const input = sourceProject(true);
+    const modules = {
+        "key.ts": "export class Key<T> { readonly n:int32; constructor(n:int32){this.n=n;} }",
+        "local.ts": [
+            'import { Key } from "./key";',
+            "type Label = Key<string>;",
+            "type Count = Key<int32>;",
+            "type Amount = Key<int32>;",
+            "export function score(label: Label, count: Count, amount: Amount):int32 {",
+            "    return label.n+count.n+amount.n;",
+            "}",
+        ].join("\n"),
+        "main.ts": [
+            'import { Key } from "./key";',
+            'import { score } from "./local";',
+            "function total(label: Key<string>):int32 {return score(label,new Key<int32>(1),new Key<int32>(2));}",
+            'export function main():void { if(total(new Key<string>(39))!==42) throw new Error("total"); }',
+        ].join("\n"),
+    };
+    for (const [path, text] of Object.entries(modules)) {
+        api.addModule(input, "project", path, Buffer.from(text));
+    }
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const local = project.files.find(file => file.path === "project/local.rs").text;
+    const main = project.files.find(file => file.path === "project/main.rs").text;
+    assert.match(local, /pub type Label = Key<String>;/);
+    assert.match(local, /label: &?Label/);
+    assert.match(local, /count: &?Key<i32>/);
+    assert.match(local, /amount: &?Key<i32>/);
+    assert.doesNotMatch(local, /\b(?:Count|Amount)\b/);
+    assert.match(main, /label: &?Key<String>/);
+    assert.doesNotMatch(main, /\bLabel\b/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("version sorted imports wrap packed members within the source line width", () => {
+    const input = sourceProject(true);
+    const names = [
+        "counter10",
+        "counter2",
+        "counter1",
+        "totalForTheFirstCase",
+        "totalForTheSecondCase",
+        "totalForTheThirdCase",
+        "totalForTheFourthCase",
+    ];
+    const helpers = names.map(name => "export function " + name + "():int32 {return 1;}").join("\n");
+    api.addModule(input, "project", "helpers.ts", Buffer.from(helpers));
+    const main = [
+        "import { " + names.join(", ") + ' } from "./helpers";',
+        "export function main():void {",
+        "    if (" + names.map(name => name + "()").join(" + ") + ' !== 7) throw new Error("total");',
+        "}",
+    ].join("\n");
+    api.addModule(input, "project", "main.ts", Buffer.from(main));
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.assembly, api.createOptions());
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "project/main.rs").text;
+    const group = /use crate::helpers::\{([^}]+)\};/.exec(text)?.[1];
+    assert.ok(group, text);
+    assert.match(group, /^\n    counter_?1, counter_?2, counter_?10, /);
+    assert.ok(group.trimEnd().endsWith(","));
+    assert.ok(group.split("\n").every(line => line.length <= 100));
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("map storage shares one row family and preserves the key and value roles", () => {
+    const { project, diagnostic } = emit(`import { Map } from "common:collections";
+export function run(key: string, number: int32): boolean {
+    let numbers = new Map<string, int32>();
+    let names = new Map<int32, string>();
+    let words = new Map<string, string>();
+    let pairs = new Map<int32, int32>();
+    numbers.set(key, number);
+    names.set(number, key);
+    words.set(key, "before");
+    pairs.set(number, 37);
+    const previous = words.replace(key, "after");
+    const removed = names.remove(number);
+    if ((previous ?? "") !== "before" || removed === null || removed !== key || names.containsKey(number)) return false;
+    const result = (numbers.get(key) ?? 0) === number && (words.get(key) ?? "") === "after" && (pairs.get(number) ?? 0) === 37;
+    pairs.clear();
+    return result && pairs.len() === 0;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files
+        .filter(file => file.path.endsWith(".rs"))
+        .map(file => file.text)
+        .join("\n");
+    for (const name of ["Map", "Order", "Rows"]) {
+        const definitions = [...code.matchAll(new RegExp("pub struct " + name + "\\w*[^\\n{]*", "g"))];
+        assert.deepEqual(
+            definitions.map(match => match[0].trim()),
+            [`pub struct ${name}<T, U>`],
+        );
+    }
+    assert.match(code, /data: Block<(?:\w+::)*Row<T, U>>/);
+    assert.equal(code.match(/pub struct Row<T, U>/g)?.length, 1);
+    const rows = project.files.find(file => file.path.endsWith("/collections/rows.rs")).text;
+    for (const method of ["clear", "close", "last", "rest"]) {
+        assert.equal(rows.match(new RegExp("\\bfn " + method + "\\b", "g"))?.length, 1, method);
+    }
+    assert.match(code, /pub struct Row<T, U> \{[^}]*key: T,[^}]*value: U,/);
+    runClient(
+        project,
+        `fn main() {
+        assert!(library::run("word", 42).unwrap());
+        assert!(library::run("", -4).unwrap());
+    }`,
+    );
 });

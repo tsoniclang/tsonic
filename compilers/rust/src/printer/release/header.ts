@@ -1,4 +1,4 @@
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type owned, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
 import { lifetimeArguments } from "../names.js";
@@ -29,23 +29,33 @@ export function endTail(out: mut<Writer>, executor: boolean): void {
 export const smallRelease: uint32 = 8;
 
 export class ReleaseForm implements ImplicitlyCopyable {
+    binders: string;
     readonly fails: boolean;
     readonly executor: string | null;
     readonly changes: boolean;
     readonly small: boolean;
-    constructor(fails: boolean, executor: string | null, changes: boolean, small: boolean) {
+    constructor(fails: boolean, executor: owned<string | null>, changes: boolean, small: boolean) {
         this.fails = fails;
         this.executor = executor;
         this.changes = changes;
+        this.binders = "";
         this.small = small;
     }
 }
 
 // The writer names the executor only if the body uses it, so every caller ends with out.endExecutor() behind that body.
 export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm): void {
+    releaseTrait(out, form);
+    out.text(name);
+    releaseSignature(out, form);
+}
+
+export function releaseTrait(out: mut<Writer>, form: ReleaseForm): void {
     const executor = form.executor;
     out.line();
-    out.text("impl ");
+    out.text("impl");
+    out.text(form.binders);
+    out.text(" ");
     if (executor === null) {
         out.path(form.fails ? "tsonic_runtime::TryRelease" : "tsonic_runtime::Release");
     } else {
@@ -55,7 +65,10 @@ export function releaseHeader(out: mut<Writer>, name: string, form: ReleaseForm)
         out.text(">");
     }
     out.text(" for ");
-    out.text(name);
+}
+
+export function releaseSignature(out: mut<Writer>, form: ReleaseForm): void {
+    const executor = form.executor;
     out.text(form.small ? " { #[inline] fn " : " { fn ");
     out.text(form.fails ? "try_release" : "release");
     if (executor !== null) {
@@ -81,7 +94,7 @@ export function queueName(group: uint32 | null): string {
     if (group === null) {
         throw new Error("Missing recursive release group");
     }
-    return groupName(group);
+    return concat("crate::tsonic_types::", groupName(group));
 }
 
 // What implements the step of a group. The rows of a tied group share one lifetime.
@@ -89,10 +102,12 @@ export class StepOwner implements ImplicitlyCopyable {
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;
-    constructor(name: string, lifetimes: uint32, tied: boolean) {
+    readonly changes: boolean;
+    constructor(name: owned<string>, lifetimes: uint32, tied: boolean, changes: boolean) {
         this.name = name;
         this.lifetimes = lifetimes;
         this.tied = tied;
+        this.changes = changes;
     }
 }
 
@@ -120,14 +135,14 @@ export function header(
     out.text(owner.tied ? "impl<'a> " : "impl ");
     out.path("tsonic_runtime::Step");
     out.text("<");
-    out.text(queue);
+    out.path(queue);
     if (executor !== null) {
         out.text(", &");
         out.text(executor);
     }
     out.text("> for ");
     out.text(owner.tied ? concat(owner.name, lifetimeArguments(owner.lifetimes, "'a")) : name);
-    out.text(" { fn step(#[allow(unused_mut)] mut self, ");
+    out.text(owner.changes ? " { fn step(mut self, " : " { fn step(self, ");
     out.beginSteps(queue, executor);
     out.depth += 1;
     out.line();
@@ -164,6 +179,12 @@ export function tied(tree: Tree, name: string): boolean {
 }
 
 /** All Step implementations use the lifetime of the same work queue, including callable values. */
-export function stepOwner(tree: Tree, name: string, lifetimes: uint32, group: uint32 | null): StepOwner {
-    return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)));
+export function stepOwner(
+    tree: Tree,
+    name: string,
+    lifetimes: uint32,
+    group: uint32 | null,
+    changes: boolean,
+): StepOwner {
+    return new StepOwner(name, lifetimes, group !== null && tied(tree, groupName(group)), changes);
 }

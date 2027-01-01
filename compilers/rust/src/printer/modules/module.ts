@@ -1,20 +1,30 @@
+import { Routines } from "./routines.js";
+import { directories } from "./directories.js";
 import { Id } from "@base/identity/id";
-import type { Binding } from "../tree/binding.js";
-import { Parts } from "./imports.js";
-import { Authored, RustFile, RustVariant } from "./files.js";
+import type { Binding } from "../../tree/binding.js";
+import { Parts, type ImportNames } from "./imports.js";
+import { Authored, RustFile, RustVariant } from "../files.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
-import { arrowType, generics, parameter, printType, published, renderType } from "./types.js";
-import { queues } from "./release/work.js";
-import { driverModule } from "./driver.js";
-import { binding, functionSpelling, lifetimeArguments, lifetimeName, typeSpelling } from "./names.js";
+import {
+    argumentsOf,
+    typeParameters,
+    arrowType,
+    generics,
+    inputType,
+    printType,
+    published,
+    renderType,
+} from "../types.js";
+import { queues } from "../release/work.js";
+import { driverModule } from "../driver.js";
+import { binding, declarationSite, lifetimePrefix } from "../names.js";
 import { TextIndex } from "@base/text/text-index";
-import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
-import { concat, decimal } from "../platform/format.js";
-import { enumeration } from "./enum.js";
-import { attributes, exportName } from "./attributes.js";
-import { quote } from "./words.js";
-import { expression } from "./code.js";
+import { concat, decimal } from "../../platform/format.js";
+import { enumeration } from "../enum.js";
+import { quote } from "../words.js";
+import { expression } from "../code.js";
 import {
     Arrow,
     type Boundary,
@@ -30,346 +40,13 @@ import {
     Struct,
     ThreadImplementation,
     Trait,
-} from "../tree/item.js";
-import { Routine } from "../tree/routine.js";
-import type { Tree } from "../tree/tree.js";
-import { sliceView, structure, threadImplementation, trait } from "./struct.js";
-import { Statements, block, routineBlock, sequence } from "./statement.js";
-import type { Block } from "../tree/block.js";
-import { NestedBlocks, Writer } from "./writer.js";
-import type { Type } from "../tree/type.js";
-
-function selfLoan(type: Type): string {
-    return type.bound && type.address ? concat("&", concat(lifetimeName(type.letter), " ")) : "&";
-}
-
-function ownerNames(tree: Tree, row: Routine, name: uint32): boolean {
-    const names = row.ownerNames;
-    for (let i: uint32 = 0; names !== null && i < row.ownerLifetimes; i += 1) {
-        if (tree.lifetimes.at(names + i) === name) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The lifetimes that the implementation declares, or those that it gives to its type.
-function ownerLifetimes(tree: Tree, row: Routine, declares: boolean): string {
-    const names = row.ownerNames;
-    if (names === null) {
-        return declares ? "" : lifetimeArguments(row.ownerLifetimes, "'_");
-    }
-    let result = "";
-    const count = declares ? row.result.declared : row.ownerLifetimes;
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const name = declares ? i + 1 : tree.lifetimes.at(names + i);
-        if (!declares || ownerNames(tree, row, name)) {
-            result = concat(result, concat(result === "" ? "<" : ", ", lifetimeName(name)));
-        }
-    }
-    return concat(result, ">");
-}
-
-// The function declares what its implementation does not declare.
-function routineLifetimes(tree: Tree, row: Routine): string {
-    let result = row.scoped ? "<'scope" : row.outlives ? "<'scope, 'env: 'scope" : "";
-    for (let name: uint32 = 1; row.result.bound && name <= row.result.declared; name += 1) {
-        if (!ownerNames(tree, row, name)) {
-            result = concat(result, concat(result === "" ? "<" : ", ", lifetimeName(name)));
-        }
-    }
-    return result === "" ? "" : concat(result, ">");
-}
-
-function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
-    const owner = row.item.owner;
-    if (owner === null) {
-        out.bind(row.item.name);
-    }
-    if (owner !== null) {
-        out.text("impl");
-        out.text(ownerLifetimes(tree, row, true));
-        out.text(" ");
-        out.path(concat("crate::", owner));
-        out.text(ownerLifetimes(tree, row, false));
-        out.text(" {");
-        out.depth += 1;
-        out.line();
-    }
-    functionSpelling(out, row.item.name);
-    if (row.effects.callsSelf) {
-        out.text("#[allow(unconditional_recursion)]");
-        out.line();
-    }
-    const symbol = attributes(out, tree, row.effects.attributes, null);
-    if (row.effects.inline) {
-        out.text("#[inline]");
-        out.line();
-    }
-    out.text(owner === null ? "pub " : "pub(crate) ");
-    if (row.effects.waits && !row.effects.yields && row.prefix === null && !row.ready) {
-        out.text("async ");
-    }
-    out.text("fn ");
-    out.text(row.item.name);
-    out.text(routineLifetimes(tree, row));
-    out.text("(");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (i !== 0) {
-            out.text(", ");
-        }
-        const input = tree.parameters.at(tree.parameters.item(row.inputs, i));
-        if (tree.receiver(input.name)) {
-            out.text(
-                input.type.name === "&"
-                    ? concat(selfLoan(input.type), "self")
-                    : input.type.name === "&mut"
-                      ? concat(selfLoan(input.type), "mut self")
-                      : tree.mutable(input.name)
-                        ? "mut self"
-                        : "self",
-            );
-        } else if (row.hasExecutor && i + 1 === row.inputs.count) {
-            out.callerName = binding(tree, input.name);
-            out.beginExecutor();
-            out.text(": ");
-            printType(out, tree, input.type);
-        } else {
-            parameter(out, tree, input);
-        }
-    }
-    const task = row.effects.waits && !row.effects.yields;
-    const prefix = row.prefix;
-    const unit =
-        row.result.name === "()" && !row.effects.fails && !row.effects.waits && !row.effects.yields && prefix === null;
-    out.text(unit ? ")" : ") -> ");
-    if (prefix !== null || row.ready) {
-        out.text("impl ");
-        out.path("core::future::Future");
-        out.text("<Output = ");
-    }
-    if (task) {
-        out.path("tsonic_runtime::task::Delivery");
-        out.text("<");
-    } else if (row.effects.fails) {
-        out.text("Result<");
-    }
-    if (!unit) {
-        printType(out, tree, row.result);
-    }
-    if (task) {
-        out.text(">");
-    } else if (row.effects.fails) {
-        out.text(", ");
-        out.path("tsonic_runtime::Failure");
-        out.text(">");
-    }
-    if (prefix !== null || row.ready) {
-        out.text("> + 'static + use<>");
-    }
-    if (row.effects.yields) {
-        producer(out, tree, row);
-    } else {
-        out.text(" ");
-        out.ownsExecutor = row.hasExecutor && row.effects.waits;
-        if (row.ready) {
-            readyTask(out, tree, row);
-        } else if (prefix === null) {
-            routineBlock(out, tree, row.body, unit);
-        } else {
-            splitTask(out, tree, row, prefix);
-        }
-        out.ownsExecutor = false;
-        endImplementation(out, row);
-    }
-    if (row.hasExecutor) {
-        out.endExecutor();
-    }
-    out.callerName = "executor";
-    if (symbol !== null) {
-        fixedExport(out, tree, row, symbol);
-    }
-}
-
-// A task that never waits: its body runs at the call while the caller's loans live, and only the delivery is kept.
-function readyTask(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text("{");
-    out.depth += 1;
-    out.line();
-    out.path("core::future::ready");
-    out.text("('ready: ");
-    out.inReady = true;
-    block(out, tree, row.body);
-    out.inReady = false;
-    out.text(")");
-    out.depth -= 1;
-    out.line();
-    out.text("}");
-}
-
-function splitTask(out: mut<Writer>, tree: Tree, row: Routine, prefix: Block): void {
-    out.text("{");
-    out.depth += 1;
-    out.line();
-    if (row.prefixExits) {
-        out.text("let ts0_next = 'prefix: {");
-        out.depth += 1;
-        out.line();
-    }
-    out.inPrefix = true;
-    sequence(out, tree, prefix);
-    out.inPrefix = false;
-    if (row.prefixExits) {
-        out.path("core::ops::ControlFlow::Continue");
-        out.text("(");
-    }
-    out.text("async move ");
-    block(out, tree, row.body);
-    if (row.prefixExits) {
-        out.text(")");
-        out.depth -= 1;
-        out.line();
-        out.text("};");
-        out.line();
-        out.text("async move { match ts0_next {");
-        out.depth += 1;
-        out.line();
-        out.path("core::ops::ControlFlow::Break");
-        out.text("(ready) => ready,");
-        out.line();
-        out.path("core::ops::ControlFlow::Continue");
-        out.text("(next) => next.await,");
-        out.depth -= 1;
-        out.line();
-        out.text("} }");
-    }
-    out.depth -= 1;
-    out.line();
-    out.text("}");
-}
-
-function endImplementation(out: mut<Writer>, row: Routine): void {
-    if (row.item.owner === null) {
-        return;
-    }
-    out.depth -= 1;
-    out.line();
-    out.text("}");
-}
-
-function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string): void {
-    out.line();
-    const qualified = out.qualified;
-    out.qualified = true;
-    out.text("mod ts0_export_");
-    out.text(row.item.worker);
-    out.text(" {");
-    out.depth += 1;
-    out.line();
-    exportName(out, symbol);
-    out.text('pub extern "C" fn entry(');
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (i !== 0) {
-            out.text(", ");
-        }
-        out.text("a");
-        out.text(decimal(i));
-        out.text(": ");
-        printType(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).type);
-    }
-    out.text(") -> ");
-    printType(out, tree, row.result);
-    const owner = row.item.owner;
-    if (owner === null) {
-        out.text(" { super::");
-    } else {
-        out.text(" { crate::");
-        out.text(owner);
-        out.text("::");
-    }
-    out.text(row.item.name);
-    if (row.scoped) {
-        out.text("<'scope>");
-    }
-    out.text("(");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (i !== 0) {
-            out.text(", ");
-        }
-        out.text("a");
-        out.text(decimal(i));
-    }
-    out.text(") }");
-    out.depth -= 1;
-    out.line();
-    out.text("}");
-    out.qualified = qualified;
-}
-
-// Both storage forms enter the very same future. Only the adapter
-// returning an independent sequence needs a type-erased allocation.
-function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text(" { ");
-    if (row.hasExecutor) {
-        out.text("let ");
-        out.executorName();
-        out.text(" = ");
-        out.executorName();
-        out.text(".clone(); ");
-    }
-    out.path(row.effects.waits ? "tsonic_runtime::sequence::async_sequence" : "tsonic_runtime::sequence::sequence");
-    out.text("(move |ts0_items| produce_");
-    out.text(row.item.worker);
-    out.text("(ts0_items");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        out.text(", ");
-        if (row.hasExecutor && i + 1 === row.inputs.count) {
-            out.executorName();
-        } else {
-            out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
-        }
-    }
-    out.text("))");
-    out.text(" }");
-    endImplementation(out, row);
-    if (row.hasExecutor) {
-        out.endExecutor();
-    }
-    const item = row.result.inner;
-    if (item === null) {
-        throw new Error("Missing producer item type");
-    }
-    out.line();
-    out.text("pub(crate) async fn produce_");
-    out.text(row.item.worker);
-    out.text(generics(row.result));
-    out.text("(ts0_items: ");
-    out.path("tsonic_runtime::sequence::Items");
-    out.text("<'_, ");
-    printType(out, tree, tree.types.at(item));
-    out.text(">");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        out.text(", ");
-        const input = tree.parameters.at(tree.parameters.item(row.inputs, i));
-        if (row.hasExecutor && i + 1 === row.inputs.count) {
-            out.beginExecutor();
-            out.text(": ");
-            const owner = input.type.inner;
-            if (owner === null) {
-                throw new Error("Missing producer executor type");
-            }
-            printType(out, tree, tree.types.at(owner));
-        } else {
-            parameter(out, tree, input);
-        }
-    }
-    out.text(") -> ");
-    out.path("tsonic_runtime::task::Delivery");
-    out.text("<()> ");
-    out.ownsExecutor = row.hasExecutor;
-    block(out, tree, row.body);
-    out.ownsExecutor = false;
-}
+} from "../../tree/item.js";
+import { Routine } from "../../tree/routine.js";
+import type { Tree } from "../../tree/tree.js";
+import { sliceView, structure, threadImplementation, trait } from "../struct.js";
+import { Statements } from "../statement.js";
+import { NestedBlocks, Writer } from "../writer.js";
+import type { Type } from "../../tree/type.js";
 
 function start(out: mut<Writer>, item: Start): void {
     out.text("fn main() -> ");
@@ -413,27 +90,18 @@ export class Draft {
     body: Parts;
     variants: List<RustVariant>;
     statics: List<string>;
-    authored: List<Authored>;
 
-    constructor(prefix: string, path: string, header: string) {
+    constructor(prefix: owned<string>, path: owned<string>, header: owned<string>) {
         this.prefix = prefix;
         this.path = path;
         this.header = header;
         this.body = new Parts();
         this.variants = createList<RustVariant>();
         this.statics = createList<string>();
-        this.authored = createList<Authored>();
     }
 
-    finish(this: owned<Draft>, tail: owned<Parts | null>): RustFile {
-        const output = this.body.render(this.prefix, this.header, move(tail));
-        if (output.lines !== 0) {
-            for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
-                const row = rowAt(this.authored, i);
-                const shifted = new Authored(row.line + output.lines, row.word, row.declaration, row.write);
-                replaceRow(this.authored, i, move(shifted));
-            }
-        }
+    finish(this: owned<Draft>, tail: owned<Parts | null>, scopes: ImportNames): RustFile {
+        let output = this.body.render(this.prefix, this.header, move(tail), scopes);
         const emptyVariants = createList<RustVariant>();
         const variants = move(this.variants);
         this.variants = move(emptyVariants);
@@ -441,8 +109,8 @@ export class Draft {
         const statics = move(this.statics);
         this.statics = move(emptyStatics);
         const emptyAuthored = createList<Authored>();
-        const authored = move(this.authored);
-        this.authored = move(emptyAuthored);
+        const authored = move(output.authored);
+        output.authored = move(emptyAuthored);
         return new RustFile(this.path, output.text, move(variants), move(statics), move(authored));
     }
 }
@@ -450,15 +118,22 @@ export class Draft {
 export function definitions(
     draft: owned<Draft>,
     tree: Tree,
-    rows: List<Struct | NativeAlias | Trait | SliceView>,
+    rows: List<Struct | NativeAlias | Trait | SliceView | StaticValue>,
+    scopes: ImportNames,
+    children: List<Module>,
 ): RustFile {
-    if (rowCount(rows) === 0) {
-        return move(draft).finish(null);
+    if (rowCount(rows) === 0 && rowCount(children) === 0) {
+        return move(draft).finish(null, scopes);
     }
     const prefix = draft.prefix;
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
+    if (rowCount(children) !== 0) {
+        out.line();
+        directories(out, children, false);
+        out.line();
+    }
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
         if (is<Struct>(row)) {
@@ -468,18 +143,62 @@ export function definitions(
             out.line();
             out.bind(row.name);
             structure(out, tree, row);
+        } else if (is<StaticValue>(row)) {
+            if (!tree.usage.names(concat(prefix, row.name))) {
+                continue;
+            }
+            out.bind(row.name);
+            storage(out, tree, row);
+            if (row.lazy) {
+                appendRow(draft.statics, concat(sliceUnits(prefix, 7, unitLength(prefix)) ?? prefix, row.name));
+            }
         } else if (is<Trait>(row)) {
             out.bind(row.name);
             trait(out, tree, row);
         } else if (is<SliceView>(row)) {
             sliceView(out, tree, row);
         } else {
+            if (row.applicationLifetimes !== null && !tree.usage.names(concat(prefix, row.name))) {
+                continue;
+            }
             out.bind(row.name);
             nativeAlias(out, tree, row);
         }
         out.line();
     }
-    return move(draft).finish(move(out).release());
+    return move(draft).finish(move(out).release(), scopes);
+}
+
+function moduleDeclarations(out: mut<Writer>, tree: Tree): void {
+    let modules = createList<Module>();
+    for (let j: uint32 = 0; j < tree.items.count(); j += 1) {
+        const child = tree.items.row(j);
+        if (is<Module>(child)) {
+            appendRow(modules, child);
+        }
+    }
+    directories(out, modules, true);
+}
+
+// The types file may also contain source records and tagged choices.
+// Only a file consisting entirely of generated support has its own lint scope.
+function authoredTypes(tree: Tree, prefix: string): boolean {
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<Enumeration | LoanEnum>(item)) {
+            const word = is<Enumeration>(item) ? item.name : item.name;
+            if (tree.usage.names(concat("crate::", concat(prefix, word)))) {
+                return true;
+            }
+        } else if (
+            is<Struct>(item) &&
+            item.form.authored &&
+            tree.usage.names(concat("crate::", concat(prefix, item.name)))
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
@@ -492,6 +211,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     }
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
+    } else if (prefix === "tsonic_types::" && !authoredTypes(tree, prefix)) {
+        out.text("#![warn(dead_code)]");
+        out.line();
     }
     let draft = new Draft(concat("crate::", prefix), path, out.finish());
     out.parts = new Parts();
@@ -508,20 +230,22 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
         driverModule(out, tree, calls);
         out.qualified = false;
     }
+    const routines = new Routines(tree);
+    let modulesWritten = false;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
-        if (is<ThreadImplementation>(item)) {
+        if (is<ThreadImplementation>(item) || routines.member(i)) {
             continue;
         }
         if (is<Routine>(item) && out.lineNumber > 1) {
             out.line();
         }
         if (is<StaticValue>(item)) {
-            const name = concat(prefix, concat("VALUE_", decimal(item.index)));
+            const name = concat(prefix, item.name);
             if (!item.local && !tree.usage.names(concat("crate::", name))) {
                 continue;
             }
-            out.bind(concat("VALUE_", decimal(item.index)));
+            out.bind(item.name);
             storage(out, tree, item);
             if (item.lazy) {
                 appendRow(draft.statics, name);
@@ -564,38 +288,37 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
             out.bind(item.name);
             structure(out, tree, item);
         } else if (is<Module>(item)) {
-            out.bind(item.name);
-            childModule(out, item);
+            if (modulesWritten) {
+                continue;
+            }
+            moduleDeclarations(out, tree);
+            modulesWritten = true;
         } else if (is<Start>(item)) {
             start(out, item);
         } else if (is<Export>(item)) {
             continue;
         } else if (item.effects.acknowledged) {
             out.qualified = true;
-            boundary(out, tree, item, publicTypes !== null);
+            boundary(out, tree, publicTypes !== null, routines, i);
             out.qualified = false;
         } else {
-            routine(out, tree, item);
+            routines.write(out, tree, i, item);
         }
         out.line();
     }
     if (publicTypes !== null) {
         scope(out, tree, "");
     }
-    const empty = createList<Authored>();
     const rest = new Parts();
-    const authored = move(out.authored);
-    out.authored = move(empty);
     const body = move(out.parts);
     out.parts = move(rest);
-    draft.authored = move(authored);
     draft.body = move(body);
     return move(draft);
 }
 
 // The implementations that classes promise stand apart from their structs,
 // so every other file keeps the lint against unsafe code.
-export function printThreads(tree: Tree, path: string): RustFile | null {
+export function printThreads(tree: Tree, path: string, scopes: ImportNames): RustFile | null {
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
@@ -611,24 +334,23 @@ export function printThreads(tree: Tree, path: string): RustFile | null {
         return null;
     }
     const authored = createList<Authored>();
-    const output = out.parts.render("crate::tsonic_threads::", "", null);
+    const output = out.parts.render("crate::tsonic_threads::", "#![warn(dead_code)]\n", null, scopes);
     return new RustFile(path, output.text, createList<RustVariant>(), createList<string>(), move(authored));
 }
 
 // Only the crate root has native adapters. Keep those private, while
 // preserving the visibility of a routine with an acknowledged operation.
-function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): void {
+function boundary(out: mut<Writer>, tree: Tree, native: boolean, routines: Routines, index: uint32): void {
+    const row = tree.items.row(index);
+    if (!is<Routine>(row)) {
+        throw new Error("Missing Rust boundary routine");
+    }
     out.text(native ? "mod ts0_native_" : "mod ts0_index_");
     out.text(row.item.worker);
     out.text(" {");
     out.depth += 1;
     out.line();
-    if (native) {
-        // A link can name a root provider or an absolute path.
-        out.text("#[allow(unused_imports)] use super::*;");
-        out.line();
-    }
-    routine(out, tree, row);
+    routines.write(out, tree, index, row);
     out.depth -= 1;
     out.line();
     out.text("}");
@@ -642,9 +364,17 @@ function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): 
 }
 
 function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
-    typeSpelling(out, item.name);
-    out.text("#[allow(dead_code)] pub type ");
+    out.text("pub type ");
     out.text(item.name);
+    const count = item.applicationLifetimes;
+    if (count !== null) {
+        const prefix = lifetimePrefix(count, null);
+        out.text(typeParameters(tree, null, prefix, true));
+        out.text(" = ");
+        out.path(item.path);
+        argumentsOf(out, tree, item.args, prefix);
+        return out.text(";");
+    }
     const lifetime = item.scoped ? "'scope, 'env" : item.lifetime ? "'a" : "";
     if (lifetime !== "") {
         out.text(concat("<", concat(lifetime, ">")));
@@ -679,7 +409,6 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     }
     const gate = row.gate;
     const fails = gate.waits || row.fails;
-    functionSpelling(out, name);
     out.text("pub fn ");
     out.text(name);
     out.text(gate.mode === "value" ? "(" : concat(generics(row.output), "("));
@@ -690,7 +419,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
         out.text("a");
         out.text(decimal(i));
         out.text(": ");
-        printType(out, tree, tree.types.at(tree.types.item(item.inputs, i)));
+        inputType(out, tree, tree.types.at(tree.types.item(item.inputs, i)));
     }
     out.text(") -> ");
     if (fails) {
@@ -854,11 +583,11 @@ function invokeEntry(out: mut<Writer>, tree: Tree, item: Export): void {
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
-    // A test that the compiler decided can have been the only reader.
-    out.text("#[allow(dead_code)]");
-    out.line();
-    out.text(row.constant ? "pub(crate) const VALUE_" : "pub(crate) static VALUE_");
-    out.text(decimal(row.index));
+    if (!row.local) {
+        declarationSite(out, row.name);
+    }
+    out.text(row.constant ? "pub(crate) const " : "pub(crate) static ");
+    out.text(row.name);
     out.text(": ");
     if (row.lazy) {
         out.path("std::sync::LazyLock");
@@ -874,19 +603,6 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     }
     expression(out, tree, row.value);
     out.text(row.lazy ? ");" : ";");
-}
-
-function childModule(out: mut<Writer>, item: Module): void {
-    functionSpelling(out, item.name);
-    // Deprecation is for users of the public API. Internal helpers
-    // must be able to construct and use the deprecated item.
-    out.text("#[allow(deprecated)]");
-    out.line();
-    out.text("#[path = ");
-    quote(out, item.path);
-    out.text("] mod ");
-    out.text(item.name);
-    out.text(";");
 }
 
 // An author may export the same name from different source modules.
@@ -925,13 +641,12 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
                 const row = tree.publicNames.row(index);
                 const representation = row.representation;
                 if (representation !== null) {
-                    typeSpelling(out, name);
                     out.text("pub type ");
                     out.text(name);
                     out.text(" = ");
                     printType(out, tree, representation);
                 } else {
-                    out.text("#[allow(deprecated)] pub use ");
+                    out.text("pub use ");
                     out.text(row.target);
                     out.text(" as ");
                     out.text(name);
@@ -943,7 +658,6 @@ function scope(out: mut<Writer>, tree: Tree, prefix: string): void {
     }
     for (let i: uint32 = 0; i < rowCount(children); i += 1) {
         const child = rowAt(children, i);
-        functionSpelling(out, child);
         if (prefix === "") {
             out.bind(child);
         }
@@ -1022,6 +736,10 @@ function unicodeExports(tree: Tree, types: Tree): boolean {
 }
 
 function prelude(out: mut<Writer>, tree: Tree, types: Tree): void {
+    out.text("#![allow(dead_code)]");
+    out.line();
+    out.text("#![allow(non_snake_case, non_camel_case_types, non_upper_case_globals)]");
+    out.line();
     // rustc ignores this lint on individual items. Keep authored names
     // from scripts outside the Unicode general security profile.
     if (unicodeExports(tree, types)) {

@@ -92,9 +92,6 @@ function conversion(target, input, position) {
     if (position < (lent.get(target) ?? 0)) {
         return "&";
     }
-    if (target === "same" && input.type === "tsonic_runtime::Text") {
-        return "string";
-    }
     if (!input.callback || target === "twice" || target === "later_call") {
         return "direct";
     }
@@ -180,7 +177,7 @@ function callbackProvider(target, site) {
         case "later_call":
             return `pub fn later_call(action: ${input}) -> ${output} {
                 let action = RefCell::new(action);
-                ${output}::new(move || complete(outcome(action.borrow_mut().call()).map(|()| Text::literal("called"))))
+                ${output}::new(move || complete(outcome(action.borrow_mut().call()).map(|()| String::from("called"))))
             }`;
         default:
             return "";

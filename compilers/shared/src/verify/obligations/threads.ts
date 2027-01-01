@@ -21,7 +21,16 @@ import type { PlaceId } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import {
+    type owned,
+    type borrow,
+    Error,
+    type ImplicitlyCopyable,
+    is,
+    move,
+    type mut,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { compareSpans, type Span } from "../../source/span.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -93,7 +102,7 @@ export class ThreadTie implements ImplicitlyCopyable {
     readonly site: Span;
     readonly operation: string;
 
-    constructor(site: Span, operation: string) {
+    constructor(site: Span, operation: owned<string>) {
         this.site = site;
         this.operation = operation;
     }

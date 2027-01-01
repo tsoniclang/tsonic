@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
+import { type owned, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type Kind } from "../domains/domains.js";
 import type { TypeId } from "../rows/type-rows.js";
 
@@ -60,7 +60,7 @@ export class OrderMismatch implements ImplicitlyCopyable {
     readonly expected: string;
     readonly actual: uint32;
 
-    constructor(input: uint32, expected: string, actual: uint32) {
+    constructor(input: uint32, expected: owned<string>, actual: uint32) {
         design();
     }
 }

@@ -23,17 +23,20 @@ export function run(count: int32, fail: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pending\.push\(self\.items\.into_iter\(\)\)/);
-    assert.match(types, /items\.next_back\(\)/);
+    assert.match(types, /impl Drop for Link/);
+    assert.match(types, /let mut pending = std::mem::take\(&mut self\.items\)/);
+    assert.match(types, /pending\.pop\(\)/);
+    assert.match(types, /pending\.append\(&mut node\.items\)/);
     assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
     const module = project.files.find(file => file.path === "app/main.rs");
-    assert.match(module.text, /\bRelease::release\(/);
+    const run = module.text.match(/pub fn run\([^]*?\n\}/)[0];
+    assert.doesNotMatch(run, /\bRelease::release\(|Err\(ts0_error\) =>/);
     runClient(
         project,
         `
 fn main() {
     assert_eq!(library::run(50000, false).unwrap(), 7);
-    assert_eq!(library::run(50000, true).unwrap_err().message().as_str(), "failed");
+    assert_eq!(library::run(50000, true).unwrap_err().message(), "failed");
 }`,
     );
 });
@@ -46,7 +49,7 @@ fn pending(ends: &Rc<RefCell<Vec<i32>>>, n: i32, fail: bool) -> Owned<Task<i32>>
     let wait = native_future(std::future::pending::<i32>(), move |_| {
         ends.borrow_mut().push(n);
         if !fail { return Ok(()); }
-        if n == 0 { Err(fault::bounds("first")) } else { Err(fault::wrongorder("other")) }
+        if n == 0 { Err(fault::Failure::new("The index is out of range", "first")) } else { Err(fault::Failure::new("The end is before the start", "other")) }
     });
     Owned::new(started(wait, |_| Ok(())).unwrap(), TryRelease::try_release)
 }`;
@@ -97,13 +100,13 @@ export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, fail: boolean)
             `
 fn main() {
     library::case_driver::finish(async {
-        let first = fault::bounds("first").message();
-        let second = fault::wrongorder("other").message();
+        let first = fault::Failure::new("The index is out of range", "first");
+        let second = fault::Failure::new("The end is before the start", "other");
         for fail in [true, false] {
             for (a, b) in [(true, true), (false, true), (true, false), (false, false)] {
                 let ends = Rc::new(RefCell::new(Vec::new()));
                 let text = library::run(pending(&ends, 0, a), pending(&ends, 1, b), fail);
-                let expected = if a { first.as_str() } else if b { second.as_str() }
+                let expected = if a { first.message() } else if b { second.message() }
                     else if fail { "body" } else { "ok" };
                 assert_eq!(text.as_str(), expected);
                 assert_eq!(*ends.borrow(), [1, 0]);
@@ -232,7 +235,400 @@ export function run(): void {
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
         assert.match(method[0], /Result<[^]*try_release\([^]*\w+\?;/);
+        if (failing) {
+            assert.doesNotMatch(text, /fn closure_\d+\(/);
+            const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+            assert.match(types, /struct Captures\d+\s*\{\s*pub\(crate\) _held0: i32/);
+            assert.doesNotMatch(types, /fn call\(/);
+        }
         // The saved sequence was never started, so its finally block does not run.
         runClient(project, "fn main() { library::run().unwrap(); }");
     }
+});
+
+test("synchronous exits drop live owners in reverse order after each acquisition and each transfer", () => {
+    const code = `import { drop } from "lang:classes";
+import { print } from "./console.js";
+class Ticket {
+    id: int32;
+    constructor(id:int32) { this.id = id; }
+    @drop close(this: mut<this>):void { print(\`\${this.id}\`); }
+}
+class Pair {
+    left:Ticket;
+    right:Ticket;
+    constructor() {this.left=new Ticket(4);this.right=new Ticket(5);}
+}
+function acquire(id:int32, fail:int32):Ticket {
+    if (id === fail) throw new Error("acquire");
+    return new Ticket(id);
+}
+function check(fail:int32):void { if (fail === 4) throw new Error("check"); }
+function take(item:owned<Ticket>):void {}
+function work(fail:int32):void {
+    const a = acquire(1,fail);
+    const b = acquire(2,fail);
+    const c = acquire(3,fail);
+    check(fail);
+}
+function transfer(pass:boolean,fail:int32):void {
+    const a = new Ticket(1);
+    const b = new Ticket(2);
+    const c = new Ticket(3);
+    take(move(b));
+    if(pass) take(move(a));
+    check(fail);
+}
+function parts(fail:int32):void {
+    const a = new Ticket(1);
+    let pair = new Pair();
+    take(move(pair.left));
+    pair.left = new Ticket(6);
+    check(fail);
+}
+function attempt(fail:int32):void {
+    try { work(fail); } catch(e) { print("caught"); }
+}
+export function main():void {
+    attempt(1);attempt(2);attempt(3);attempt(4);attempt(0);
+    transfer(false,0);
+    try {transfer(true,4);} catch(e) {print("caught");}
+    parts(0);
+    try {parts(4);} catch(e) {print("caught");}
+}`;
+    const result = runProgram(
+        {
+            "console.ts": "export declare function print(text:string):void;",
+            "main.ts": code,
+        },
+        [],
+    );
+    const order = [
+        "caught",
+        "1 caught",
+        "2 1 caught",
+        "3 2 1 caught",
+        "3 2 1",
+        "2 3 1",
+        "2 1 3 caught",
+        "4 5 6 1",
+        "4 5 6 1 caught",
+    ];
+    assert.deepEqual(result, { code: 0, output: order.join(" ").split(" ").join("\n") + "\n", errors: "" });
+});
+
+test("a failure with three complete native owners uses the Rust stack on both paths", () => {
+    const { project, diagnostic } = emit(`import {drop} from "lang:classes";
+class Ticket {
+    id:int32;
+    constructor(id:int32) {this.id=id;}
+    @drop close(this:mut<this>):void {this.id=0;}
+}
+function check(n:int32):void {if(n===0) throw new Error("failed");}
+export function run(n:int32):int32 {
+    const a=new Ticket(1);
+    const b=new Ticket(2);
+    const c=new Ticket(3);
+    check(n);
+    return a.id + b.id + c.id;
+}`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /check\(n\)\?;/);
+    assert.doesNotMatch(body, /Release::release|let _released|Err\(ts0_error\)/);
+});
+
+test("a single live child drops through its enclosing records and optional payload", () => {
+    const { project, diagnostic } = emit(`import {drop} from "lang:classes";
+class Ticket {
+    id:int32;
+    constructor(n:int32){this.id=n;}
+    @drop end(this:mut<this>):void {this.id=0;}
+}
+class Holder {
+    value:Ticket|null;
+    constructor(){this.value=new Ticket(7);}
+}
+function check(n:int32):void { if(n===0) throw new Error("stop"); }
+export function run(n:int32):void {const holder=new Holder(); check(n);}
+`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /impl Drop for Ticket/);
+    assert.doesNotMatch(body, /impl Drop for Holder/);
+    const call = body.match(/pub fn run\([^]*?\n\}/)[0];
+    assert.doesNotMatch(call, /Release::release|let _released|Err\(ts0_error\)/);
+    assert.match(call, /check\(n\)\s*\}$/);
+});
+
+test("a complete hook may own replaced vector storage but a refilled take still needs a consuming end", () => {
+    const code = `import {drop} from "lang:classes";
+import {print} from "./console.js";
+class Full {
+    data:int32[];
+    constructor(){this.data=[1];}
+    @drop close(this:mut<this>):void {print("full");}
+}
+class Split {
+    data:int32[];
+    constructor(){this.data=[2];}
+    @drop close(this:mut<this>):void {print("split");}
+}
+function consume(v:owned<int32[]>):void {}
+function check(fail:boolean):void {if(fail)throw new Error("stop");}
+function work(fail:boolean):void {
+    let a=new Full();
+    a.data=[3];
+    let b=new Split();
+    consume(move(b.data));
+    b.data=[4];
+    check(fail);
+}
+export function main():void {
+    work(false);
+    try {work(true);}catch(e){print("caught");}
+}`;
+    const sources = { "main.ts": code, "console.ts": "export declare function print(text:string):void;" };
+    const result = runProgram(sources, []);
+    assert.deepEqual(result, { code: 0, output: "split\nfull\nsplit\nfull\ncaught\n", errors: "" });
+    const { project, diagnostic } = emit(
+        code.replace('import {print} from "./console.js";', "function print(text:string):void {}"),
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.match(body, /impl Drop for Full/);
+    assert.doesNotMatch(body, /impl Drop for Split/);
+});
+
+test("a single element can end on the stack and a pair of hooks ends in reverse", () => {
+    const source = `import {drop} from "lang:classes";
+import {print} from "./console.js";
+class Ticket {
+    n:int32;
+    constructor(n:int32){this.n=n;}
+    @drop close(this:mut<this>):void {print(\`\${this.n}\`);}
+}
+function check(n:int32):void {if(n===0)throw new Error("stop");}
+function one(n:int32):void {const first=[new Ticket(1)];check(n);}
+function two(n:int32):void {const pair=[new Ticket(2),new Ticket(3)];check(n);}
+export function main():void {
+    one(1);
+    try {one(0);}catch(e){print("caught");}
+    two(1);
+    try {two(0);}catch(e){print("caught");}
+}`;
+    const files = { "main.ts": source, "console.ts": "export declare function print(text:string):void;" };
+    assert.deepEqual(runProgram(files, []), { code: 0, output: "1\n1\ncaught\n3\n2\n3\n2\ncaught\n", errors: "" });
+    const { project, diagnostic } = emit(
+        source.replace('import {print} from "./console.js";', "function print(text:string):void {}"),
+    );
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "app/main.rs").text;
+    assert.doesNotMatch(text.match(/pub fn one\([^]*?\n\}/)[0], /Release::release|Err\(ts0_error\)/);
+    assert.match(text.match(/pub fn two\([^]*?\n\}/)[0], /Release::release/);
+});
+
+test("native ends share a generic owner across different payloads and preserve reverse local order", () => {
+    const code = `import {drop} from "lang:classes";
+import {print} from "./console.js";
+class Start { @drop end(this:mut<this>):void {print("first");} }
+class Finish { @drop end(this:mut<this>):void {print("last");} }
+class Parcel<T> { value:T; constructor(value:owned<T>){this.value=move(value);} }
+function work():void {
+    const a=new Parcel<Start>(new Start());
+    const b=new Parcel<Finish>(new Finish());
+}
+export function main():void {work();}`;
+    const { project, diagnostic } = emit(
+        code.replace('import {print} from "./console.js";', "function print(text:string):void {}"),
+    );
+    assert.equal(diagnostic, null);
+    const body = project.files.map(file => file.text).join("\n");
+    assert.equal(body.match(/struct Parcel\w*\b/g)?.length, 1);
+    assert.match(body, /struct Parcel<T>/);
+    assert.doesNotMatch(body, /impl<T:[^\n]*Release[^\n]*Parcel/);
+    const work = body.split("fn work() {")[1].split("\n}")[0];
+    assert.doesNotMatch(work, /release\(|drop\(/);
+    const result = runProgram(
+        { "main.ts": code, "console.ts": "export declare function print(text:string):void;" },
+        [],
+    );
+    assert.deepEqual(result, { code: 0, output: "last\nfirst\n", errors: "" });
+});
+
+test("map storage shares fallible ends and clears every live row once after a failure", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+class Left {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Right {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+export function run(a: owned<Task<int32>>, b: owned<Task<int32>>, c: owned<Task<int32>>, d: owned<Task<int32>>): boolean {
+    let left = new Map<int32, Left>();
+    let right = new Map<string, Right>();
+    left.set(1, new Left(move(a)));
+    left.set(2, new Left(move(b)));
+    right.set("first", new Right(move(c)));
+    right.set("second", new Right(move(d)));
+    let caught: int32 = 0;
+    try { left.clear(); } catch (e) { caught += 1; }
+    try { right.clear(); } catch (e) { caught += 1; }
+    return left.len() === 0 && right.len() === 0 && caught === 2;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.equal(code.match(/pub struct Rows\w*[<{ ]/g)?.length, 1);
+    const rows = project.files.find(file => file.path.endsWith("/collections/rows.rs")).text;
+    for (const method of ["clear", "close", "last", "rest"]) {
+        assert.equal(rows.match(new RegExp("\\bfn " + method + "\\b", "g"))?.length, 1, method);
+    }
+    assert.match(code, /struct Row<T, U>/);
+    assert.match(code, /\bTryRelease\b/);
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(pending(&ends,0,false),pending(&ends,1,true),pending(&ends,2,true),pending(&ends,3,false));
+        assert!(result?);
+        assert_eq!(*ends.borrow(), [1,0,3,2]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
+
+test("an open element end in a release hook carries the method bound into the release implementation", () => {
+    const { project, diagnostic } = emit(`
+import { Block, allocate, put, end } from "lang:storage";
+import { unsafe } from "lang:unsafe";
+import { drop } from "lang:classes";
+class First {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Second {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Cell<T> {
+    private data: Block<T>;
+    constructor(value: owned<T>) {
+        this.data = allocate<T>(1);
+        unsafe(() => put(this.data, 0, move(value)));
+    }
+    @drop close(this: mut<Cell<T>>): void {
+        unsafe(() => end(this.data, 0));
+    }
+}
+export function run(left: owned<Task<int32>>, right: owned<Task<int32>>): void {
+    const first = new Cell<First>(new First(move(left)));
+    const second = new Cell<Second>(new Second(move(right)));
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /struct Cell<T>/);
+    assert.match(code, /impl<T: (?:tsonic_runtime::)?TryRelease> TryRelease for Cell<T>/);
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(pending(&ends, 0, false), pending(&ends, 1, true));
+        assert_eq!(result.unwrap_err().place(), "other");
+        assert_eq!(*ends.borrow(), [1, 0]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
+});
+
+test("generic exchange clears the rejected input and retires its list on failure", () => {
+    const { project, diagnostic } = emit(`
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class First { field: Leaf; constructor() { this.field = new Leaf(); } }
+class Second { field: Leaf; constructor() { this.field = new Leaf(); } }
+class Box<T> { rows: T[]; constructor() { this.rows = []; } }
+function exchange<T>(box: mut<Box<T>>, position: uint32, item: owned<T>): origins<T, box> {
+    const last = box.rows.len();
+    if (position >= last) {
+        let unused: T[] = [move(item)];
+        unused.clear();
+        throw new Error("invalid position");
+    }
+    box.rows.push(move(item));
+    box.rows.swap(position, last);
+    return box.rows.remove(last);
+}
+export function run(): int32 {
+    let first = new Box<First>();
+    let second = new Box<Second>();
+    let caught: int32 = 0;
+    try { exchange(first, 0, new First()); } catch (e) { caught += 1; }
+    try { exchange(second, 0, new Second()); } catch (e) { caught += 1; }
+    return caught;
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    runClient(project, "fn main() { assert_eq!(library::run(), 2); }");
+});
+
+test("a fixed string key closes both ordered value types through Map destruction", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+import { drop } from "lang:classes";
+class Leaf { @drop end(this: mut<this>): void {} }
+class First { a: Leaf; b: Leaf; constructor() { this.a = new Leaf(); this.b = new Leaf(); } }
+class Second { a: Leaf; b: Leaf; constructor() { this.a = new Leaf(); this.b = new Leaf(); } }
+export function run(): uint32 {
+    let first = new Map<string, First>();
+    let second = new Map<string, Second>();
+    first.set("first", new First());
+    second.set("second", new Second());
+    return first.len() + second.len();
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    runClient(project, "fn main() { assert_eq!(library::run().unwrap(), 2); }");
+});
+
+test("a fixed integer key closes both task values through Map destruction", () => {
+    const { project, diagnostic } = emit(`
+import { Map } from "common:collections";
+class First {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+class Second {
+    readonly job: Task<int32>;
+    constructor(job: owned<Task<int32>>) { this.job = move(job); }
+}
+export function run(a: owned<Task<int32>>, b: owned<Task<int32>>): void {
+    let first = new Map<uint64, First>();
+    let second = new Map<uint64, Second>();
+    first.set(1, new First(move(a)));
+    second.set(2, new Second(move(b)));
+}`);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    runClient(
+        project,
+        pending +
+            `
+fn main() {
+    library::case_driver::finish(async {
+        let ends = Rc::new(RefCell::new(Vec::new()));
+        let result = library::run(pending(&ends, 0, false), pending(&ends, 1, true));
+        assert_eq!(result.unwrap_err().place(), "other");
+        assert_eq!(*ends.borrow(), [1, 0]);
+        Ok(())
+    }).unwrap();
+}`,
+    );
 });

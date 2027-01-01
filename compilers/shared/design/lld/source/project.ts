@@ -6,7 +6,7 @@
  */
 
 import { design } from "../design.js";
-import { type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/identity/id.js";
@@ -32,7 +32,7 @@ export class PackageNames {
         design();
     }
     /** [lld] Package part of the logical path for the module at position. */
-    at(position: uint32): string {
+    at(position: uint32): borrow<string, this> {
         design();
     }
 }
@@ -41,7 +41,7 @@ export class ModuleKey implements ImplicitlyCopyable {
     readonly instance: string;
     readonly module: string;
 
-    constructor(instance: string, module: string, number: uint32) {
+    constructor(instance: owned<string>, module: owned<string>, number: uint32) {
         design();
     }
 
@@ -71,7 +71,7 @@ export class DriverInput implements ImplicitlyCopyable {
     readonly key: ModuleKey;
     readonly exported: string;
 
-    constructor(slot: string, key: ModuleKey, exported: string) {
+    constructor(slot: owned<string>, key: ModuleKey, exported: owned<string>) {
         design();
     }
 }
@@ -83,7 +83,13 @@ export class DriverSource implements ImplicitlyCopyable {
     readonly worker: string | null;
     readonly start: boolean;
 
-    constructor(key: ModuleKey, registration: ModuleKey, launch: string, worker: string | null, application: boolean) {
+    constructor(
+        key: ModuleKey,
+        registration: ModuleKey,
+        launch: owned<string>,
+        worker: owned<string | null>,
+        application: boolean,
+    ) {
         design();
     }
 }
@@ -93,7 +99,7 @@ export class SourcePaths implements ImplicitlyCopyable {
     readonly physical: string;
     readonly diagnostic: string;
 
-    constructor(logical: string, physical: string, diagnostic: string) {
+    constructor(logical: owned<string>, physical: owned<string>, diagnostic: owned<string>) {
         design();
     }
 }
@@ -137,15 +143,15 @@ export class UnitSource {
         design();
     }
 
-    logicalPath(): string {
+    logicalPath(): borrow<string, this> {
         design();
     }
 
-    physicalPath(): string {
+    physicalPath(): borrow<string, this> {
         design();
     }
 
-    diagnosticPath(): string {
+    diagnosticPath(): borrow<string, this> {
         design();
     }
 

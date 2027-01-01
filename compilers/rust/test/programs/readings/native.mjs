@@ -11,11 +11,11 @@ const clients = [
     `assert_eq!(main::sum(&vec![-2, 3, 0, 5]), 8);`,
     `assert_eq!(main::run(1, 4).unwrap(), 5);
     assert!(main::run(-1, 4).is_err());
-    assert!(main::run(2, -1).unwrap_err().message() == tsonic_runtime::Text::literal("close"));`,
-    `use tsonic_runtime::Text;
-    assert!(main::work(&Text::literal("")).is_err());
-    assert!(main::work(&Text::literal("ok")).is_err());
-    assert!(main::work(&Text::literal("close")).is_ok());`,
+    assert!(main::run(2, -1).unwrap_err().message() == String::from("close"));`,
+    `
+    assert!(main::work("").is_err());
+    assert!(main::work("ok").is_err());
+    assert!(main::work("close").is_ok());`,
     `assert!(main::shutdown().is_ok());`,
     `assert_eq!(main::advance(10), 12);`,
     `assert_eq!(main::classify(2), 1);
@@ -34,7 +34,7 @@ const clients = [
     }
     assert!(matches!(xs.next(), Advance::Exhausted));`,
     `assert_eq!(main::visit(5).unwrap(), 5);
-    assert!(main::visit(2).unwrap_err().message() == tsonic_runtime::Text::literal("close"));`,
+    assert!(main::visit(2).unwrap_err().message() == String::from("close"));`,
     `let mut slot = tsonic_types::File::new(2);
     assert!(main::change(&mut slot, -1).is_err());
     assert_eq!(slot.n, 2);
@@ -42,7 +42,7 @@ const clients = [
     assert_eq!(slot.n, 3);
     assert!(main::change(&mut slot, 4).is_ok());
     assert_eq!(slot.n, 4);`,
-    `assert!(main::readOrZero().unwrap_err().message() == tsonic_runtime::Text::literal("note"));`,
+    `assert!(main::readOrZero().unwrap_err().message() == String::from("note"));`,
     `let value = case_driver::finish(async { Ok(main::f(case_driver::Executor).await) }).unwrap();
     assert!(matches!(value, tsonic_runtime::task::Delivery::Delivered(4)));`,
 ];
@@ -58,7 +58,7 @@ const alternatives = new Map([
     ["caught", "assert_eq!(main::readOrZero().unwrap(), 0);"],
     ["turn", clients[13]],
     ["closed", suspended + "close.unwrap();"],
-    ["closeFails", suspended + 'assert!(close.unwrap_err().message() == tsonic_runtime::Text::literal("close"));'],
+    ["closeFails", suspended + 'assert!(close.unwrap_err().message() == String::from("close"));'],
 ]);
 
 // Each crate keeps the writer's original module paths. Append only the client

@@ -1,11 +1,11 @@
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import type { ImplicitlyCopyable, mut, origins, uint32 } from "@platform/core";
+import { type ImplicitlyCopyable, type mut, type origins, type owned, type uint32, move } from "@platform/core";
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import { Run } from "./run.js";
 
-// All rows of one type in a tree, and the pool for lists of them. Rows are small values, so reading one copies it.
+// All rows of one type in a tree, and the pool for lists of them. Insert by transfer and read by ID.
 export class Rows<Row extends ImplicitlyCopyable> {
     private rows: List<Row>;
     private pool: Uint32Vector;
@@ -18,9 +18,9 @@ export class Rows<Row extends ImplicitlyCopyable> {
     count(): uint32 {
         return rowCount(this.rows);
     }
-    add(this: mut<Rows<Row>>, row: Row): Id<Row> {
+    add(this: mut<Rows<Row>>, row: owned<Row>): Id<Row> {
         const position = rowCount(this.rows);
-        appendRow(this.rows, row);
+        appendRow(this.rows, move(row));
         return new Id<Row>(position);
     }
     replace(this: mut<Rows<Row>>, id: Id<Row>, row: Row): void {

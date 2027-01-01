@@ -10,7 +10,7 @@ import {
 } from "@core/bodies/expressions";
 import { Store } from "@core/bodies/statements";
 import type { Location, Use, Suspension } from "@program/targets/control/events";
-import { kindArray, type Kind, floating, numeric } from "@types/domains/domains";
+import { kindArray, kindChar, type Kind, floating, numeric } from "@types/domains/domains";
 import { BindingRef, type ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -141,7 +141,7 @@ export function growFrom(frame: mut<Frame>, value: ExpressionId): void {
     const loan = frame.tree.expressionAt(value);
     const row = is<Address>(loan) ? frame.tree.expressionAt(loan.place) : loan;
     if (is<Payload>(row)) {
-        const place = frame.expression(new Payload(row.owner, true, row.boxed));
+        const place = frame.expression(new Payload(row.owner, true, row.boxed, row.word));
         frame.growing = new Growing(growing.store, place);
     } else if (is<Extract>(row)) {
         const place = frame.expression(new Extract(row.value, row.tag, true, false, row.boxed));
@@ -214,6 +214,9 @@ export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, 
     if (is<TextValue>(row)) {
         return frame.expression(new TextValue(row.text, false));
     }
+    if (text && frame.tree.isReference(value)) {
+        return value;
+    }
     if (is<Cloned>(row) && text && final) {
         return frame.expression(new Address(row.value, false, false));
     }
@@ -229,17 +232,30 @@ export function textPart(frame: mut<Frame>, value: ExpressionId, text: boolean, 
     return text ? frame.expression(new Address(read, false, false)) : read;
 }
 
-export function growText(frame: mut<Frame>, way: uint32, parts: IdList<Expression>): ExpressionId {
+export function growText(
+    frame: mut<Frame>,
+    page: Source,
+    node: Interpolate<Use>,
+    way: uint32,
+    parts: IdList<Expression>,
+): ExpressionId {
     const empty = frame.expression(new TextValue("", true));
     const target = growTarget(frame, way, empty);
     let calls = new IdList<Expression>();
     for (let i: uint32 = 0; i < parts.count(); i += 1) {
         const part = parts.at(i);
-        const text = is<Address | TextValue>(frame.tree.expressionAt(part));
+        const input = rowAt(node.parts, i + 1);
+        const kind = page.program.types.storageKind(page.body.expression(input.expression).type);
+        const text = frame.tree.isReference(part) || is<Address | TextValue>(frame.tree.expressionAt(part));
         let inputs = new IdList<Expression>();
         inputs.append(part);
         calls.append(
-            appended(frame, target, text ? "tsonic_runtime::Text::extend" : "tsonic_runtime::Text::append", inputs),
+            appended(
+                frame,
+                target,
+                kind.same(kindChar) ? "String::push" : text ? "String::push_str" : "tsonic_runtime::words::append",
+                inputs,
+            ),
         );
     }
     return grown(frame, way, target, calls);

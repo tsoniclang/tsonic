@@ -304,7 +304,7 @@ export class LoopControl implements ImplicitlyCopyable {
     readonly onContinue: Point;
     readonly onBreak: Point;
 
-    constructor(body: StatementRef, onContinue: Point, onBreak: Point, label: string | null) {
+    constructor(body: StatementRef, onContinue: Point, onBreak: Point, label: owned<string | null>) {
         this.label = label;
         this.body = body;
         this.onContinue = onContinue;

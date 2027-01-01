@@ -1,4 +1,5 @@
 /** [lld]
+ * Recognize the standard library by its complete reserved package and inspection prefix.
  * Owns: Inspection of selected native packages for markers.
  * Excludes: Visiting executable bodies.
  */
@@ -17,7 +18,7 @@ export class Marker {
     readonly unsafe: boolean;
     readonly repeatable: boolean;
 
-    constructor(instance: string, path: string, derive: boolean) {
+    constructor(instance: owned<string>, path: owned<string>, derive: boolean) {
         design();
     }
 

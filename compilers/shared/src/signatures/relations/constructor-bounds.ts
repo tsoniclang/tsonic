@@ -9,7 +9,7 @@ import { chargeRelation, chargeConformance } from "../../diagnostics/dimensions.
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, type ImplicitlyCopyable, is, type mut, move, type uint32 } from "../../platform/core.js";
+import { type owned, Error, type ImplicitlyCopyable, is, type mut, move, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount, createList, appendRow, popRow } from "../../platform/list.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { IdList } from "../../base/identity/list.js";
@@ -160,7 +160,7 @@ function compatible(types: Types, parameter: Variable, actual: TypeId, pending: 
 class Excluded implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly reason: string;
-    constructor(site: NodeId, reason: string) {
+    constructor(site: NodeId, reason: owned<string>) {
         this.site = site;
         this.reason = reason;
     }

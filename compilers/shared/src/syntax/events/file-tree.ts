@@ -4,7 +4,7 @@ import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { is, invalidRange, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, is, invalidRange, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { UnitSource } from "../../source/project.js";
 import { Span } from "../../source/span.js";
 import { Contract } from "../nodes/declaration.js";
@@ -138,8 +138,8 @@ export class FileTree {
         return this.productions.at(new Id<Node>(index));
     }
 
-    text(index: uint32): string {
-        const data = this.production(index);
+    text(index: uint32): borrow<string, this> {
+        const data = this.productions.at(new Id<Node>(index));
         if (is<ModulePath>(data)) {
             return data.text;
         }

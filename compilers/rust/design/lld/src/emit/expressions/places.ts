@@ -1,4 +1,5 @@
 /** [lld]
+ * At a root held by value omit only the first dereference of its source loan.
  * Owns: Prepared Rust lvalues and observations.
  * A saved mutable reference is a reborrow when the binding is another loan.
  * Excludes: Creating earlier mutable loans or recovering locations from matching expressions.
@@ -80,6 +81,11 @@ export function projectionPlace(page: Source, use: Use): borrow<Location | null,
     design();
 }
 
+/** [lld] Form a read-only reference to an installed native place without changing it or making a copy. */
+export function sharedReference(frame: mut<Frame>, place: ExpressionId): ExpressionId {
+    design();
+}
+
 /** [lld] Evaluate a result that nobody reads. Omit quiet expressions. For an implicit
  * copy, observe the original place once by shared reference. Calls, checked projections,
  * failures and transfers keep their order. An explicit clone remains a call.
@@ -88,7 +94,23 @@ export function discard(frame: mut<Frame>, value: ExpressionId): void {
     design();
 }
 
-/** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. */
+/** [lld] If a comparison has a string literal, compare slices. A literal lends its static bytes. Each operand is evaluated once. */
+export function compared(
+    frame: mut<Frame>,
+    page: Source,
+    use: Use,
+    value: ExpressionId,
+    other: ExpressionId,
+): ExpressionId {
+    design();
+}
+
+/** [lld] Use a literal directly for a read of text, retaining a static loan when a value has been placed behind a shared address. */
+export function literalRead(frame: mut<Frame>, value: ExpressionId): ExpressionId | null {
+    design();
+}
+
+/** [lld] Form an immediate or granted address. Only a read of an owned unsliced interface goes through the box. Return a static str for an ordinary literal read and keep an actual reference for an addressable owner. */
 export function borrowPlace(
     frame: mut<Frame>,
     page: Source,
@@ -109,7 +131,7 @@ export function readsUnion(page: Source, use: Use): boolean {
     design();
 }
 
-/** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. */
+/** [lld] Resolve the native reference representation of a selected field, call, machine projection or binding before copying or comparing it. A member or machine projection that has followed an address already yields the place. Never tag that load as another reference. */
 export function readAddress(frame: Frame, page: Source, use: Use, value: ExpressionId): boolean {
     design();
 }

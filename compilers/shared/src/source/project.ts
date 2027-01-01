@@ -108,7 +108,7 @@ export class PackageNames {
         this.paths = move(paths);
     }
 
-    at(position: uint32): string {
+    at(position: uint32): borrow<string, this> {
         return rowAt(this.paths, position);
     }
 }
@@ -120,7 +120,7 @@ export class ModuleKey implements ImplicitlyCopyable {
     // The number of a text of `code` that belongs to this module, from one on. Zero for the module itself.
     private readonly number: uint32;
 
-    constructor(instance: string, module: string, number: uint32) {
+    constructor(instance: owned<string>, module: owned<string>, number: uint32) {
         this.instance = instance;
         this.module = module;
         this.number = number;
@@ -163,7 +163,7 @@ export class DriverInput implements ImplicitlyCopyable {
     readonly key: ModuleKey;
     readonly exported: string;
 
-    constructor(slot: string, key: ModuleKey, exported: string) {
+    constructor(slot: owned<string>, key: ModuleKey, exported: owned<string>) {
         this.slot = slot;
         this.key = key;
         this.exported = exported;
@@ -178,7 +178,13 @@ export class DriverSource implements ImplicitlyCopyable {
     readonly worker: string | null;
     readonly start: boolean;
 
-    constructor(key: ModuleKey, registration: ModuleKey, launch: string, worker: string | null, application: boolean) {
+    constructor(
+        key: ModuleKey,
+        registration: ModuleKey,
+        launch: owned<string>,
+        worker: owned<string | null>,
+        application: boolean,
+    ) {
         this.key = key;
         this.registration = registration;
         this.launch = launch;
@@ -192,7 +198,7 @@ export class SourcePaths implements ImplicitlyCopyable {
     readonly physical: string;
     readonly diagnostic: string;
 
-    constructor(logical: string, physical: string, diagnostic: string) {
+    constructor(logical: owned<string>, physical: owned<string>, diagnostic: owned<string>) {
         this.logical = logical;
         this.physical = physical;
         this.diagnostic = diagnostic;
@@ -253,15 +259,15 @@ export class UnitSource {
         return this.name;
     }
 
-    logicalPath(): string {
+    logicalPath(): borrow<string, this> {
         return this.paths.logical;
     }
 
-    physicalPath(): string {
+    physicalPath(): borrow<string, this> {
         return this.paths.physical;
     }
 
-    diagnosticPath(): string {
+    diagnosticPath(): borrow<string, this> {
         return this.paths.diagnostic;
     }
 

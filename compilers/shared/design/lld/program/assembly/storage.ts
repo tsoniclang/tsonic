@@ -11,7 +11,7 @@ import { type Taken } from "../../core/storage/place.js";
 import { type DiagnosticCode } from "../../diagnostics/detail.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type owned, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { BodyList } from "../rows/body-list.js";
@@ -104,7 +104,7 @@ export class StorageInput implements ImplicitlyCopyable {
     readonly guard: uint32;
     readonly origin: Origin;
 
-    constructor(visit: uint32, value: Taken, role: string, guard: uint32, origin: Origin) {
+    constructor(visit: uint32, value: Taken, role: owned<string>, guard: uint32, origin: Origin) {
         design();
     }
 }
