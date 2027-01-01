@@ -378,7 +378,7 @@ export function prepareCall(
         if (built !== null) {
             const owner = source === null ? null : source.owner;
             const type = infersOrigins(frame.link, target)
-                ? inferredType(frame.link, owner, built, false)
+                ? inferredType(frame.link, owner, built)
                 : declaredType(frame.link, owner, built);
             return typeValue(frame.link.tree, type);
         }
@@ -479,7 +479,7 @@ export function callInput(
     if (cellInput(frame.link, type, input.mode)) {
         return holding(frame.link, value, heldRead);
     }
-    return input.mode.mutable() ? changedPart(frame, input.expression, type, value) : value;
+    return input.mode.owned() ? value : changedPart(frame, input.expression, type, value);
 }
 
 // Inside a struct, a part of `self` has the origins of the struct. A function that changes an object with several loans

@@ -486,15 +486,18 @@ export function settle(reading: Reading, frame: mut<Frame>, id: BindingRef, valu
         frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
+        // Mojo infers no type from None alone.
+        const empty = is<AbsentLiteral>(frame.link.tree.expressions.at(given));
         if (!held.same(heldValue)) {
             // A second element of the same list can be lent to the same call. Mojo refuses that for a tracked origin.
             const plain = binding.mode.mutable() && !frame.link.inDevice();
             frame.statement(plain ? new Variable(name, type, given) : new Inferred(name, given, false));
         } else if (
-            (binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
-            (binding.mode.read() &&
-                (fieldChoice(frame.link, binding.type) ||
-                    loanForm(reading.program, binding.type, false).same(loanMaybe)))
+            !empty &&
+            ((binding.mode.owned() && loanRecord(frame.link, binding.type)) ||
+                (binding.mode.read() &&
+                    (fieldChoice(frame.link, binding.type) ||
+                        loanForm(reading.program, binding.type, false).same(loanMaybe))))
         ) {
             frame.statement(new Inferred(name, given, false));
         } else {

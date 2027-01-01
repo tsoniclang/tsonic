@@ -294,11 +294,13 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
         loans/
           objects/            one program for each form of an object that holds loans
             cell-of-shared-owner.ts                      a loan from the cell of a shared owner
+            constructor-reads-a-changer.ts               a constructor that only reads an object with a loan for change
             copied-view-in-an-object.ts                  a small view with loans, copied into an object
             fields-beside-a-changed-one.ts               loans of two fields while a third one changes
             finally-in-a-generic-class.ts                one definition of each method with a finally block
             generic-owner-of-a-value-with-loans.ts       a generic owner of a value with a loan
             guard-of-a-shared-value.ts                   a guard that keeps the grant of its object
+            holder-of-a-changer.ts                       an object that reads another with two loans for change
             interface-of-an-object-with-loans.ts         an interface value over an object with loans
             interface-over-two-changes.ts                an interface value over two loans for change
             nested-loans-in-fields.ts                    an object in an object, both with loans
@@ -306,14 +308,20 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
             own-methods-in-a-constructor.ts              a constructor that calls its own methods
             several-owners-of-one-object.ts              one object with loans from several owners
             shared-owners-of-the-library.ts              Rc, Weak and Mutex with their guards
+            view-of-records-with-loans.ts                an object that keeps the view of a union of objects with loans
           values/             one program for each form of a lent value or result
+            absent-record-with-loans.ts                  an optional object with loans that is missing
             choice-in-a-generic-body.ts                  a choice between loans of a type variable
+            choice-in-a-union.ts                         a choice between two parts of a union
+            copied-record-with-loans.ts                  a copied object with loans as an optional input
             cursor-of-a-generic-list.ts                  a cursor over a generic list
             joined-text-inputs.ts                        a choice between texts that come as spans
+            local-named-self.ts                          a local with the name of the Mojo receiver
             loan-from-a-planned-owner.ts                 a loan from an owner whose end can fail
             loan-from-an-input.ts                        a result that lends from an input
             optional-loan-beside-a-local.ts              an optional input or a local value
             optional-loan-of-a-field.ts                  an optional loan of a field
+            other-field.ts                               a read of one field beside a change of another, without a copy
             owned-results-with-loans.ts                  owned results that hold loans of an input
             parts-of-a-lent-union.ts                     a lent union as a smaller union
             table-of-optional-values.ts                  a generic table of optional and mixed values

@@ -121,5 +121,9 @@ export function initialized(
     value: ExpressionId,
     changes: boolean,
 ): Variable | Inferred {
-    return !changes && wildcard(link, type) ? new Inferred(name, value, false) : new Variable(name, type, value);
+    // Mojo infers no type from None alone.
+    const empty = is<AbsentLiteral>(link.tree.expressions.at(value));
+    return !changes && !empty && wildcard(link, type)
+        ? new Inferred(name, value, false)
+        : new Variable(name, type, value);
 }

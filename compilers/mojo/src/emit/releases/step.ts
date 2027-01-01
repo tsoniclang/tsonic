@@ -64,7 +64,7 @@ import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
 import { still } from "../slots/moved.js";
 import { add, call, Step } from "./stepped.js";
-import { loopParameter, valueType } from "../types/typing.js";
+import { openInput, loopParameter, valueType } from "../types/typing.js";
 import { itemName } from "../values/fields.js";
 import { owningRelease } from "./pending.js";
 import { armBranch } from "../types/variant.js";
@@ -416,7 +416,8 @@ function entry(step: mut<Step>, held: ExpressionId, number: uint32): IdList<Stat
 function writeRelease(link: mut<Link>, type: TypeId, number: uint32): void {
     const value = link.tree.bindings.add(new Binding("value"));
     const releases = link.tree.bindings.add(new Binding("releases"));
-    const form = valueType(link, type);
+    const stored = valueType(link, type);
+    const form = openInput(link, stored);
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, value, form)));
     const loop = link.layout.releaseLooped(type) ? loopParameter(link, inputs) : null;

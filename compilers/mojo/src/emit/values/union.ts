@@ -1,6 +1,11 @@
 import { Id } from "@base/identity/id";
 import { Type, LoanOrigin, readOrigin } from "../../tree/type.js";
-import { intrinsicStringSpan, intrinsicStaticOrigin } from "../../tree/intrinsic.js";
+import {
+    intrinsicOptional,
+    intrinsicRebind,
+    intrinsicStringSpan,
+    intrinsicStaticOrigin,
+} from "../../tree/intrinsic.js";
 import { plainInvoke } from "../adapters/view.js";
 import { convertView } from "./view.js";
 import { Choice, Member, Receiver, Reference } from "../../tree/expression.js";
@@ -24,7 +29,7 @@ import { Read, type ExpressionKind, type TypeTest } from "@core/bodies/expressio
 import type { Suspension, Use } from "@program/targets/control/events";
 import type { Invocation } from "@program/targets/control/bodies";
 import { type Frame } from "../frame/frame.js";
-import { heldRead, holding } from "../frame/held.js";
+import { heldRead, holding, rebound } from "../frame/held.js";
 import { followed } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import { fieldChoice } from "./fields.js";
@@ -48,7 +53,7 @@ import {
     readChoice,
     makeRead,
 } from "./choice.js";
-import { unionInputs, lent, spanArm, loanType, valueType } from "../types/typing.js";
+import { loanRecord, readFrom, unionInputs, lent, spanArm, loanType, valueType } from "../types/typing.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 export function test(
@@ -237,9 +242,17 @@ function destination(link: mut<Link>, from: TypeId, to: TypeId, value: Expressio
 function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, to)) {
         const form = injection(link, from, to, value);
-        return makeRead(link, to, form, from, value);
+        const arm = carryingLoan(link, from, value, true);
+        return makeRead(link, to, form, from, arm);
     }
     const wanted = loanForm(link.program, to, false);
+    const narrow = onlyArm(link.program, to);
+    if (absence(link.program, from) && narrow !== null && loanRecord(link, narrow)) {
+        // Mojo infers no origins from None.
+        const empty = wanted.same(loanMaybe) ? injection(link, from, to, value) : valueType(link, to);
+        const make = typeValue(link.tree, empty);
+        return invoke0(link.tree, make);
+    }
     if (wanted.same(loanValue) && loanForm(link.program, from, false).same(loanValue)) {
         return widenValue(link, from, to, value);
     }
@@ -255,9 +268,26 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
     if (onlyArm(link.program, from) !== null) {
         return value;
     }
+    if (loanForm(link.program, from, false).whole) {
+        return plainInvoke(link, intrinsicOptional, value);
+    }
     const type = injection(link, from, to, value);
     const callee = typeValue(link.tree, type);
-    return invoke1(link.tree, callee, value);
+    const arm = carryingLoan(link, from, value, false);
+    return invoke1(link.tree, callee, arm);
+}
+
+// The loan of a record with loans in the type of the union or optional that takes it. A view has one origin for the loan
+// and for the loans inside the record. These last at least as long.
+function carryingLoan(link: mut<Link>, from: TypeId, value: ExpressionId, view: boolean): ExpressionId {
+    const row = link.tree.expressions.at(value);
+    if (!loanRecord(link, from) || loanForm(link.program, from, false).whole || !is<Reference>(row)) {
+        return value;
+    }
+    const origin = link.plain(new LoanOrigin(row.binding, false, null));
+    const erased = lent(link, from, false, origin);
+    const type = view ? readFrom(link, erased, origin, null) : erased;
+    return rebound(link, intrinsicRebind, type, value);
 }
 
 // A conversion carries just the common, active alternative. Both an Optional

@@ -8,7 +8,7 @@ import { design } from "../../../design.js";
 import type { Id } from "@base/identity/id";
 import type { BindingRef } from "@core/bodies/structure";
 import type { InstanceKey } from "@core/storage/key";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import type { Binding as SelectedBinding, SelectedBody } from "@program/targets/control/bodies";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import type { Link } from "../frame/link.js";
 
@@ -33,17 +33,16 @@ export function storedAccess(link: Link, body: SelectedBody, id: BindingRef): bo
 export function storedContent(link: mut<Link>, source: TypeId | null, type: TypeId, content: PassingMode): Id<Type> {
     design();
 }
-/** [lld] The form of an input whose loans go into the object of a constructor: source: Reader[Self.origin_r]. */
-export function storedInput(
-    link: mut<Link>,
-    source: TypeId | null,
-    type: TypeId,
-    content: PassingMode,
-): SignatureInput {
+/** [lld] The form of an input whose loans go into the object of a constructor: source: Reader[Self.origin_r]. An origin that the object does not have stays open. */
+export function storedInput(link: mut<Link>, body: SelectedBody, input: SelectedBinding): SignatureInput {
     design();
 }
 /** [lld] Whether the object of the constructor has several loans for change, whose origins are erased. */
 export function storesErased(link: Link, body: SelectedBody): boolean {
+    design();
+}
+/** [lld] Whether the constructor keeps the view of a union. The input has the origins of the object, because the view carries them and not a place: form: FormRead[Self.origin_r, Self.origin_m]. */
+export function storedView(link: Link, body: SelectedBody, id: BindingRef): boolean {
     design();
 }
 /** [lld] The writer of an input and each of its callers ask here for the form of a text. Only an input that no result, pause, capture or interface keeps is a span. */

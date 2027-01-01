@@ -131,7 +131,7 @@ export function loanRecord(link: Link, type: TypeId): boolean {
 }
 
 /** [lld] The type at a constructor call or an input. Mojo infers its origins. Loans for change that the type holds twice have the erased origin: Resolver[_, MutUnsafeAnyOrigin]. Mojo would otherwise treat them as one place and refuse two of them in one call. */
-export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId, read: boolean): Id<Type> {
+export function inferredType(link: mut<Link>, source: TypeId | null, type: TypeId): Id<Type> {
     design();
 }
 
@@ -255,8 +255,8 @@ export function closedInput(link: mut<Link>, type: Id<Type>): Id<Type> {
 export function interfaceLoan(link: Link, type: TypeId, mode: PassingMode): boolean {
     design();
 }
-/** [lld] List[Pointer[T, _]]: the caller supplies the origins of an input. An input that is only read leaves every origin open. A struct with several loans for change keeps its erased origin in an input that changes it or takes it over. */
-export function openInput(link: mut<Link>, type: Id<Type>, read: boolean): Id<Type> {
+/** [lld] List[Pointer[T, _]]: the caller supplies the origins of an input. A struct with several loans for change keeps its erased origin in every input, also in one that is only read: its methods and constructors ask for the same origin. */
+export function openInput(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }
 /** [lld] Whether the source type of an input is a variable of its family, so that it has one calling form for all applications. */
@@ -265,5 +265,9 @@ export function variableLoan(link: Link, id: Id<InstanceKey>, source: TypeId | n
 }
 /** [lld] How many origins a view of the union carries: one for each alternative with a loan. */
 export function viewOrigins(link: Link, union: TypeId): uint32 {
+    design();
+}
+/** [lld] The type with an open origin for change in place of the parameter of the struct. A struct without that parameter stores only loans for reading: course: Course[Self.origin_r, _]. */
+export function openChange(link: mut<Link>, type: Id<Type>): Id<Type> {
     design();
 }

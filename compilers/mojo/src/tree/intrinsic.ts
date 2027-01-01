@@ -123,7 +123,6 @@ export function intrinsicName(name: string): boolean {
         name === "Array" ||
         name === "Span" ||
         name === "origin_of" ||
-        name === "self" ||
         name === "type_of" ||
         name === "Pointer" ||
         name === "NoneType" ||

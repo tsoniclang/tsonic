@@ -120,7 +120,8 @@ export class Owners {
             this.follow(frame.link, value, row.type);
             return;
         }
-        this.changing = this.changing || !row.mode.read();
+        // A view of a union is a variable of the function.
+        this.changing = this.changing || !row.mode.read() || loanForm(reading.program, row.type, false).whole;
         // A Keep ends its value as a whole, so that its fields have no origin of their own.
         const place = frame.kept(root) ? home : fieldsOf(frame, location, first, row.type, home);
         if (!this.has(frame.link, place)) {

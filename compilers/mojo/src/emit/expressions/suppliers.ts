@@ -184,6 +184,6 @@ export function suppliedObject(
         return typeValue(frame.link.tree, closed);
     }
     const named = readFrom(frame.link, closed, origin, null);
-    const type = openInput(frame.link, named, false);
+    const type = openInput(frame.link, named);
     return typeValue(frame.link.tree, type);
 }
