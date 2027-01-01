@@ -2,6 +2,7 @@ import { PairIndex } from "@base/identity/pair-index";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import {
+    type borrow,
     Error,
     is,
     move,
@@ -458,7 +459,7 @@ export class ArmPrinter {
                 out.parts.separator();
             }
             const field = tree.projections.at(tree.projections.item(row.fields, i));
-            const word = field.tag.word;
+            const word: borrow<string> = field.tag.word;
             openVariant(out, field.tag);
             out.text(place ? concat(row.write ? "ref mut " : "ref ", word) : word);
             closeVariant(out, field.tag);

@@ -36,14 +36,14 @@ export class StructNames {
         this.positions.replace(id.position, slot);
     }
 
-    add(this: mut<StructNames>, type: TypeId, module: string, source: string, word: string): void {
+    add(this: mut<StructNames>, type: TypeId, module: owned<string>, source: owned<string>, word: owned<string>): void {
         appendRow(this.modules, module);
         appendRow(this.sources, source);
         this.positions.replace(type.position, rowCount(this.words) + 1);
         appendRow(this.words, word);
     }
 
-    apply(this: mut<StructNames>, id: TypeId, scope: string, word: string): void {
+    apply(this: mut<StructNames>, id: TypeId, scope: owned<string>, word: owned<string>): void {
         appendRow(this.modules, scope);
         appendRow(this.words, word);
         appendRow(this.sources, word);

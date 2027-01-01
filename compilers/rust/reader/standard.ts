@@ -58,7 +58,7 @@ export function standardMembers(lib: mut<Library>, doc: Document, owner: Home, t
     }
     for (const signature of ["last_os_error()", "from_raw_os_error(i32)"]) {
         const parts = signature.split("(");
-        const name = parts[0];
+        const name: borrow<string> = parts[0];
         if (seen.contains(name)) {
             lib.code = "RUST_VERSION";
             lib.error =

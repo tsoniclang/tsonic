@@ -18,7 +18,7 @@ exact sequences without normalization, and do not assume a code-unit width.
 No other value becomes a string by itself, and a string never becomes
 another value by itself. There is no order by `<`, no length and no
 index. `compare` orders by characters. A `Position` is a copyable native
-offset. It holds no text or loan. Compare positions by offset. Use
+offset. It holds no text or loan. `p.compare(q)` compares positions by offset. Use
 `text.code(p)`, `text.next(p)`, `text.previous(p)` and `text.after(p, part)`
 with the text that supplied `p`. A supplied position past the end or
 inside a scalar fails with a report. The receiver cannot detect use with

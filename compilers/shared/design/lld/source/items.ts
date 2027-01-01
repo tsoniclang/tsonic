@@ -237,7 +237,7 @@ export class Items {
         design();
     }
 
-    nameType(this: mut<Items>, file: uint32, published: string, local: string): boolean {
+    nameType(this: mut<Items>, file: uint32, position: uint32, local: string): boolean {
         design();
     }
 

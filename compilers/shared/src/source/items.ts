@@ -490,8 +490,8 @@ export class Items {
 
     // Public and local names are separate namespaces. A local spelling can
     // also be the public spelling of a different type in the same module.
-    nameType(this: mut<Items>, file: uint32, published: string, local: string): boolean {
-        const name = this.nativeNames.intern(published);
+    nameType(this: mut<Items>, file: uint32, position: uint32, local: string): boolean {
+        const name = this.nativeNames.intern(rowAt(this.rows, position).name);
         const key = this.nativeNames.intern(local);
         if (name === null || key === null) {
             return false;

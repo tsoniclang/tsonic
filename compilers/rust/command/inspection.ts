@@ -43,7 +43,7 @@ class Computer implements Files {
         let known = this.cache.replace(new Map<string, string>());
         let result: string[] = [];
         for (let i: uint32 = 0; i < paths.len(); i += 1) {
-            const state = observed[i];
+            const state: borrow<string> = observed[i];
             if (state === "absent") {
                 result.push(state);
             } else if (state.isEmpty()) {
@@ -107,7 +107,7 @@ class Request {
         }
         let question = rows[1];
         for (let i: uint32 = 0; i < count; i += 1) {
-            const path = rows[12 + i];
+            const path: borrow<string> = rows[12 + i];
             question += "\n" + digest(path.toBytes()) + digest(contents(path));
         }
         this.question = question;
@@ -138,7 +138,7 @@ function before(line: string, mark: string): string {
 }
 
 // The text behind the first equals sign.
-function after(line: string): string {
+function assignmentValue(line: string): string {
     const at = line.find("=");
     return at === null ? "" : line.slice(line.after(at, "=") ?? line.end());
 }
@@ -188,10 +188,10 @@ class Used {
             const words = line.replaceAll("cargo::", "cargo:");
             if (words.startsWith("cargo:rerun-if-changed=")) {
                 named = true;
-                this.below(resolve(folder, after(words)));
+                this.below(resolve(folder, assignmentValue(words)));
             } else if (words.startsWith("cargo:rerun-if-env-changed=")) {
                 named = true;
-                this.names.insert(after(words));
+                this.names.insert(assignmentValue(words));
             }
         }
         if (!named) {
@@ -217,9 +217,9 @@ class Used {
 
     read(this: mut<Used>, rows: string[]): void {
         for (let i: uint32 = 1; i < rows.len(); i += 3) {
-            const value = rows[i + 1];
-            const base = rows[i + 2];
-            const kind = rows[i];
+            const value: borrow<string> = rows[i + 1];
+            const base: borrow<string> = rows[i + 2];
+            const kind: borrow<string> = rows[i];
             if (kind === "file") {
                 this.file(value);
             } else if (kind === "dependencies") {

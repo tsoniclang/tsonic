@@ -451,7 +451,7 @@ export class Admitted {
         }
         for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
             const input = rowAt(inputs, i);
-            const slot = input.slot;
+            const slot: borrow<string> = input.slot;
             if (
                 slot !== "launch" &&
                 slot !== "worker" &&
@@ -515,7 +515,7 @@ export class Admitted {
             return this.refused(InputIssue.description(executor.key, null, "driver"), problems);
         }
         const registration = launchInput.key;
-        const name = launchInput.exported;
+        const name: borrow<string> = launchInput.exported;
         let owner = "driver";
         while (this.catalog.hasPackage(owner)) {
             let pieces = createText();

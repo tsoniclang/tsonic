@@ -305,7 +305,7 @@ function logicalPath(home: Module, packageName: string): string {
     let text = createText();
     component(text, packageName);
     appendScalar(text, 47);
-    const module = home.name;
+    const module: borrow<string> = home.name;
     const end = unitLength(module);
     const cut = end > 3 && startsAt(module, end - 3, ".ts");
     component(text, cut ? (sliceUnits(module, 0, end - 3) ?? module) : module);

@@ -85,7 +85,7 @@ export class Evaluation implements Source {
     target(delivery: Delivery, position: uint32): InstanceId {
         design();
     }
-    className(type: TypeId): string {
+    className(type: TypeId): borrow<string, this> {
         design();
     }
     descriptions(): borrow<Descriptions> {

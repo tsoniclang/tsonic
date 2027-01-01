@@ -4,7 +4,7 @@ import { Id } from "@base/identity/id";
 import type { Binding } from "../../tree/binding.js";
 import { Parts, type ImportNames } from "./imports.js";
 import { Authored, RustFile, RustVariant } from "../files.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import {
     argumentsOf,
     typeParameters,
@@ -125,7 +125,7 @@ export function definitions(
     if (rowCount(rows) === 0 && rowCount(children) === 0) {
         return move(draft).finish(null, scopes);
     }
-    const prefix = draft.prefix;
+    const prefix: borrow<string> = draft.prefix;
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
     let out = new Writer(blocks);
@@ -186,7 +186,7 @@ function authoredTypes(tree: Tree, prefix: string): boolean {
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<Enumeration | LoanEnum>(item)) {
-            const word = is<Enumeration>(item) ? item.name : item.name;
+            const word: borrow<string> = is<Enumeration>(item) ? item.name : item.name;
             if (tree.usage.names(concat("crate::", concat(prefix, word)))) {
                 return true;
             }

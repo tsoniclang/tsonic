@@ -63,14 +63,14 @@ function paths<T extends Target>(folder: string, target: T): string {
             places.set(name, "");
             continue;
         }
-        const path = row.paths.len() === 0 ? row.folder : row.paths[0];
+        const path: borrow<string> = row.paths.len() === 0 ? row.folder : row.paths[0];
         const place = relative(folder, path).replaceAll("\\", "/");
         places.set(name, place.startsWith("../") ? place : "./" + place);
         names.push(name);
     }
     let rows: string[] = [];
     for (const name of names) {
-        const base = places[name];
+        const base: borrow<string> = places[name];
         if (base.isEmpty()) {
             continue;
         }

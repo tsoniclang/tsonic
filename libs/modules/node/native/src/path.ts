@@ -194,7 +194,7 @@ function resolveAll(inputs: Slice<string>): string {
     let index = inputs.len();
     while (index > 0 && !absolute) {
         index -= 1;
-        const input = inputs[index];
+        const input: borrow<string> = inputs[index];
         if (input.isEmpty()) {
             continue;
         }

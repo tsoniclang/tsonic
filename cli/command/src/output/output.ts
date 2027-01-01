@@ -5,7 +5,7 @@ import { cleaned, joined, staysInside } from "../settings/paths";
 
 export class CopiedFile {
     readonly from: string;
-    constructor(from: string) {
+    constructor(from: owned<string>) {
         this.from = from;
     }
 }
@@ -13,7 +13,7 @@ export class CopiedFile {
 // A link to the folder with the native files of a package.
 export class LinkedFolder {
     readonly instance: string;
-    constructor(instance: string) {
+    constructor(instance: owned<string>) {
         this.instance = instance;
     }
 }
@@ -55,46 +55,53 @@ export class Output {
         }
     }
 
-    text(this: mut<Output>, path: string, content: string): void {
+    text(this: mut<Output>, path: owned<string>, content: owned<string>): void {
         this.add(path, content);
     }
-    bytes(this: mut<Output>, path: string, content: owned<uint8[]>): void {
+    bytes(this: mut<Output>, path: owned<string>, content: owned<uint8[]>): void {
         this.add(path, move(content));
     }
     // A file that belongs to the backend.
-    copy(this: mut<Output>, path: string, from: string): void {
+    copy(this: mut<Output>, path: owned<string>, from: owned<string>): void {
         this.add(path, new CopiedFile(from));
         this.uses(from);
     }
     // The native files of a package stay where they are, and the output refers to their folder. Nothing can be written below the link.
-    link(this: mut<Output>, path: string, instance: string): void {
+    link(this: mut<Output>, path: owned<string>, instance: owned<string>): void {
         this.add(path, new LinkedFolder(instance));
     }
     // An input of the build, so that replacing the output does not remove it.
-    uses(this: mut<Output>, path: string): void {
+    uses(this: mut<Output>, path: owned<string>): void {
         this.used.insert(path);
     }
     fail(this: mut<Output>, message: owned<string>): void {
         this.failure = message;
     }
-    refuse(this: mut<Output>, code: string, sentence: string): void {
+    refuse(this: mut<Output>, code: owned<string>, sentence: owned<string>): void {
         this.refusals.push(new Refusal(code, sentence, null));
     }
 
     // An offset-only refusal names an empty range at that offset.
-    refuseAt(this: mut<Output>, instance: string, module: string, start: uint32, code: string, sentence: string): void {
+    refuseAt(
+        this: mut<Output>,
+        instance: owned<string>,
+        module: owned<string>,
+        start: uint32,
+        code: owned<string>,
+        sentence: owned<string>,
+    ): void {
         this.refusals.push(new Refusal(code, sentence, new SourceSite(instance, module, start, start)));
     }
 
-    notice(this: mut<Output>, line: string): void {
+    notice(this: mut<Output>, line: owned<string>): void {
         this.notices.push(line);
     }
 
-    next(this: mut<Output>, line: string): void {
+    next(this: mut<Output>, line: owned<string>): void {
         this.lines.push(line);
     }
 
-    private add(this: mut<Output>, path: string, content: owned<Contents>): void {
+    private add(this: mut<Output>, path: owned<string>, content: owned<Contents>): void {
         const right = staysInside(path) && cleaned(path) === path && !path.isEmpty() && path !== marker;
         if (!right || !this.enter(path)) {
             throw new Error(`The target gave a wrong or double path for a file: ${path}`);

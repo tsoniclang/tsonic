@@ -189,7 +189,7 @@ export class Coverage {
         findings: mut<Findings>,
     ): void {
         const owner = this.rows[position].owner;
-        const module = this.rows[position].module;
+        const module: borrow<string> = this.rows[position].module;
         const pkg: borrow<Package> = libraries.packages[owner];
         if (!pkg.library || pkg.settings.targets.names.len() === 1) {
             return;
@@ -216,7 +216,7 @@ export class Coverage {
     ): void {
         const { position, path, form } = question;
         const owner = this.rows[position].owner;
-        const module = this.rows[position].module;
+        const module: borrow<string> = this.rows[position].module;
         const pkg: borrow<Package> = libraries.packages[owner];
         const content = this.sources.preview(path, findings);
         if (content === null) {

@@ -167,7 +167,7 @@ function inspect(loaded: mut<Loaded>, requested: string[], reader: mut<Reader>, 
 }
 
 function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: string[]): void {
-    const module = lib.module;
+    const module: borrow<string> = lib.module;
     if (doc.version !== "60") {
         lib.code = "RUST_VERSION";
         lib.error = "Expected rustdoc JSON format 60, found " + doc.version;
@@ -374,7 +374,7 @@ export class Reader {
 
     private forwards(this: mut<Reader>, folder: string, lib: mut<Library>): void {
         for (let i: uint32 = 0; i < lib.forwards.len(); i += 1) {
-            const module = lib.forwards[i].module;
+            const module: borrow<string> = lib.forwards[i].module;
             const issue = this.index(folder, module.split("::")[0]);
             const path = module + "::" + lib.forwards[i].target;
             const resolved = this.definitions.get(path);
@@ -383,7 +383,7 @@ export class Reader {
                 lib.error = issue.isEmpty() ? "No unique public Rust home for " + path : issue;
                 return;
             }
-            const visible = lib.forwards[i].exposed;
+            const visible: borrow<string> = lib.forwards[i].exposed;
             if (!this.exposed.containsKey(resolved)) {
                 this.exposed.set(resolved, visible);
             }
@@ -424,7 +424,7 @@ export class Reader {
         let lib = selected(folder, parts.join("::"), requested, this, producer);
         this.remember(lib);
         if (!lib.redirect.isEmpty()) {
-            const destination = lib.redirect;
+            const destination: borrow<string> = lib.redirect;
             lib = selected(folder, destination, requested, this, producer);
             this.remember(lib);
         }

@@ -316,7 +316,7 @@ export class Discovery {
         if (!reports.admitWork(chargeResolution, 1, site)) {
             return;
         }
-        const text = setting.specifier;
+        const text: borrow<string> = setting.specifier;
         if (languagePath(text)) {
             this.language.request(text);
             appendRow(this.slashes, new SlashRequest(null, setting));

@@ -454,7 +454,7 @@ function fits(entries: List<Part>, values: List<string>, tail: string, position:
         if (width > 100 || (i === last + 1 && limit !== 0 && width > column + limit)) {
             return false;
         }
-        const text = i === rowCount(entries) ? tail : rowAt(entries, i).before;
+        const text: borrow<string> = i === rowCount(entries) ? tail : rowAt(entries, i).before;
         const newline = findUnits(text, "\n", 0);
         if (newline !== null) {
             return i > last && width + length16(sliceUnits(text, 0, newline) ?? "") <= 100;

@@ -536,7 +536,7 @@ function follow(
             return invalid(row, null, "declaration");
         }
         const item: borrow<Item> = syntax.items.at(start + next);
-        const id = item.id;
+        const id: borrow<string> = item.id;
         const begins = item.place.start;
         const member = item.place.form.same(itemMember);
         const placed = begins !== null && syntax.span(node).start() === begins && member === (owner !== null);
@@ -545,13 +545,12 @@ function follow(
         }
         if (!member) {
             const local = spelling(syntax, definitionName(syntax, node));
-            const published = item.name;
             if (item.place.form.same(itemType)) {
-                if (!syntax.items.nameType(file, published, local)) {
-                    return invalid(row, id, "declaration");
+                if (!syntax.items.nameType(file, start + next, local)) {
+                    return invalid(row, syntax.items.at(start + next).id, "declaration");
                 }
                 head = position;
-            } else if (local !== published) {
+            } else if (local !== item.name) {
                 return invalid(row, id, "declaration");
             }
         }

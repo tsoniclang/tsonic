@@ -738,7 +738,7 @@ cases in a `switch`. Read `c.code` for the `uint32` number. Read `c.code8`
 or `c.code16` only if a single UTF-8 or UTF-16 unit can hold it. See
 [characters and code units](../handbook/basics/characters.md). These three
 properties require a `char`. For a single literal write `char("A").code`.
-For text, read the character at a position with `text.start().code()`.
+For text, `text.code(text.start())` gives the first character code or `null` for empty text.
 
 Decoded text consists of Unicode scalars. A pair such as `\uD83D\uDE00`
 produces 😀. Unpaired surrogates, malformed hex or Unicode escapes,
