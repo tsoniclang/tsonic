@@ -24,6 +24,7 @@ function reserved(text: string): boolean {
         text === "case" ||
         text === "class" ||
         text === "comptime" ||
+        text === "conforms_to" ||
         text === "continue" ||
         text === "def" ||
         text === "del" ||
@@ -48,6 +49,7 @@ function reserved(text: string): boolean {
         text === "nonlocal" ||
         text === "not" ||
         text === "or" ||
+        text === "origin_of" ||
         text === "owned" ||
         text === "pass" ||
         text === "raise" ||

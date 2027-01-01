@@ -749,7 +749,7 @@ Use the target spelling of each authored identifier, retaining the source spelli
     from `if` import `if` as Item
     var `while`: Int32 = Item(7).`if`
 
-The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name. The pinned compiler parses `type_of` as a built-in operation. Quote that token in definitions, imports and references, including when produced by styling.
+The [identifier and keyword reference](https://mojolang.static.modular.com/docs/reference/keywords/) distinguishes words of the language and input conventions. Record their spelling rules for the pinned compiler in the writer. Use the original word in backticks wherever that form preserves identity. If a position rejects it, reserve a prefixed name in the declaration's scope and carry that choice to each reference. The source compiler never invokes Mojo to choose a name. The pinned compiler parses `type_of`, `origin_of` and `conforms_to` as built-in operations. Quote these words in definitions, imports and references, including when produced by styling.
 
 One generated program exercises every reserved spelling across files, imports, types, fields, calls and local references. Construct it as output trees so that an input-language keyword can also serve as a target identifier. Compile and execute it with the pinned compiler in the writer's tests.
 
