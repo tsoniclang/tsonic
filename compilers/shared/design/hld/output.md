@@ -158,6 +158,11 @@ A field of type `List<T>` depends on the selected List definition. A call depend
 Split dependants until stable, including recursive calls. Keep all actuals, type identities and call sites.
 Only the representative supplies text. Every use supplies its own arguments.
 
+For a machine call, an input's callback suppliers constrain sharing when the operation projects a
+loan into its result or retains the input. Use the selected projection and stored input facts of
+both calls. Preserve all operand modes, operations, outcomes and executor requirements. A real
+callback invocation or a call returning a loan cannot discard its supplier obligations.
+
 An open field can contain a union. Match its alternatives by identity or unique nominal declaration,
 including the arguments of each applied arm. A closed type number orders one union only. Never assume
 that two such orders agree. If substitution collapses arms or loses their correspondence, keep the
