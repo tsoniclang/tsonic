@@ -2,6 +2,7 @@
  * Owns: Native addresses and overlap of earlier loans with a later operand.
  * Check these before emitting a call input. Never inspect an earlier statement to decide where the input belongs.
  * An earlier changing loan is passed only when no operand of the later value reads the lent place, a place below it, or a local that holds a loan.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  * Excludes: The saves themselves, which the shared control program owns, and single values without work, which values/held.ts owns.
  */
 

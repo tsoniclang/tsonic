@@ -1,6 +1,15 @@
-import { RawConstant, RawResult, RawStore, RawStoreConst } from "../../tree/choices.js";
+import {
+    DirectField,
+    type FieldStorage,
+    SignedSize,
+    UnsignedSize,
+    RawConstant,
+    RawResult,
+    RawStore,
+    RawStoreConst,
+} from "../../tree/choices.js";
 import { rowCount } from "@platform/list";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Id } from "@base/identity/id";
 import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
@@ -26,43 +35,47 @@ export function fieldPlace(
     if (rowCount(forms.layout.fields.native) !== 0) {
         const native = nativeField(forms.program, forms.layout.fields, type, position);
         if (native !== null) {
-            field.storage = native.storage;
+            const form = native.storage;
+            if (form === null) {
+                throw new Error("Unvalidated native field storage");
+            }
+            field.storage = form;
         }
     }
     return tree.expressions.add(field);
 }
 
-function storageForm(tree: Tree, place: Id<Expression>): string {
+function storageForm(tree: Tree, place: Id<Expression>): FieldStorage {
     const row = tree.expressionAt(place);
-    return is<Field>(row) ? row.storage : "direct";
+    return is<Field>(row) ? row.storage : new DirectField();
 }
 
 export function converts(tree: Tree, place: Id<Expression>): boolean {
-    return storageForm(tree, place) !== "direct";
+    return !is<DirectField>(storageForm(tree, place));
 }
 
 // The value of the source type that the place holds.
 export function readStored(tree: mut<Tree>, place: Id<Expression>): Id<Expression> {
     const form = storageForm(tree, place);
-    if (form === "direct") {
+    if (is<DirectField>(form)) {
         return place;
     }
-    if (form === "usize" || form === "isize") {
-        return tree.expressions.add(new Cast(place, form === "usize" ? "u64" : "i64"));
+    if (is<UnsignedSize | SignedSize>(form)) {
+        return tree.expressions.add(new Cast(place, is<UnsignedSize>(form) ? "u64" : "i64"));
     }
-    return tree.expressions.add(new Adapt(place, form === "raw-result" ? new RawResult() : new RawConstant()));
+    return tree.expressions.add(new Adapt(place, is<RawResult>(form) ? new RawResult() : new RawConstant()));
 }
 
 // The finished value in the form that the place stores.
 export function writeStored(tree: mut<Tree>, place: Id<Expression>, value: Id<Expression>): Id<Expression> {
     const form = storageForm(tree, place);
-    if (form === "direct") {
+    if (is<DirectField>(form)) {
         return value;
     }
-    if (form === "usize" || form === "isize") {
-        return tree.expressions.add(new Cast(value, form === "usize" ? "usize" : "isize"));
+    if (is<UnsignedSize | SignedSize>(form)) {
+        return tree.expressions.add(new Cast(value, is<UnsignedSize>(form) ? "usize" : "isize"));
     }
-    const mutable = form === "raw-result";
+    const mutable = is<RawResult>(form);
     const row = tree.expressionAt(value);
     if (is<Optional>(row) && row.value === null) {
         let none = new IdList<Expression>();

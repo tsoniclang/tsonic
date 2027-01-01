@@ -19,6 +19,7 @@ import type { Branch, Hold, Statement } from "../tree/statement.js";
  * Keep the enclosing block around an alternative which prints as a two-arm match.
  * Excludes: Deciding which operand runs or resolving source narrowing.
  * Only an invocation with a plain result may be printed as a bare predicate call.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  */
 import { design } from "../../design.js";
 import type { Id } from "@base/identity/id";

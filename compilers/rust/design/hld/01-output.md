@@ -606,7 +606,7 @@ A statement which the writer has assembled transfers directly from the frame to 
 
 Rules 16, 31 and 62. Allocate all members of an open implementation before names in an overlapping closed implementation, including suffixes needed by the open members. A constructor's working fields use the routine's own substitutions. A closed method has no open owner parameter in scope, even when the underlying struct has an open definition.
 
-Use closed alternatives for task launches, entry arguments, arm conversions, foreign access, adaptations, pending releases and temporary roles. Only a continuation stores a child. Keep native names and authored text independent of these decisions. Only an actual unused closure environment can become a wildcard. A projection called environment, live or part remains a projection. Mutability, liveness and omission depend on storage purpose and uses.
+Use closed alternatives for task launches, entry arguments, arm conversions, foreign access, field storage, adaptations, pending releases and temporary roles. Only a continuation stores a child. Keep native names and authored text independent of these decisions. Only an actual unused closure environment can become a wildcard. A projection called environment, live or part remains a projection. Mutability, liveness and omission depend on storage purpose and uses.
 
 A checked arm of an existing loan union already carries the selected reference. A checked arm reached by borrowing an owning union can carry a reference to a box instead. Retain this distinction through each projection so an interface receives exactly its selected indirection. A branch whose two payloads print as a match requires a block after else.
 
@@ -1031,7 +1031,7 @@ element would have native destruction as a separate local.
 
 ### Release paths of generic definitions
 
-Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. The class retains one declaration and one public spelling across these uses. Each distinct retained hook receiver gets its own release implementation. A native Drop applies to the declaration as a whole.
+Classify Rust storage before refining definitions. Use the native key for no physical release or ordinary Rust drop on every path. Preserve observable order, failure, executor inputs and recursive queues. The class retains one declaration and one public spelling across these uses. Distinguish the end trait, executor convention and retained hook receiver when selecting a release implementation. Measure variation within each such group. A native Drop applies to the declaration as a whole.
 
 Use a type parameter when a bound expresses the operation. Ordinary native drop needs no release bound. An owner parameter carried only by a marker needs no bound on its own. A method that owns a value of that parameter or forwards it to another operation can still require the bound. An explicit end of ordered storage requires its element operation even if a single element drops natively. A release calling a hook uses the hook's receiver application, retaining fixed arguments and binding the varying ones with the required traits. Preserve that application through owning fields of enclosing types.
 

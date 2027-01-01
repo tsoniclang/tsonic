@@ -6,6 +6,9 @@
  * Group methods of one interface only when the same closed receiver and type argument combinations
  * implement them. A routine keeps the bounds used by its own body and by the generic routines it calls,
  * under the original open call substitution. Follow recursive calls to a fixed point.
+ * Infer release demand from owned ends at selected operations. Transport each required position
+ * through its call's open substitution on the same forwarding edges as static requirements.
+ * Stop at a fixed point, including recursive groups. A borrow or a mention alone needs no bound.
  * Excludes: Interface selection, method lookup on source types, and selecting a different concrete body.
  */
 import { design } from "../../design.js";
@@ -13,7 +16,7 @@ import type { InstanceId, RequirementKey } from "@core/storage/key";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { List } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import type { Selection } from "@program/targets/publication/select";
+import type { EndPlan } from "./ends.js";
 import type { TypeId, Variable } from "@types/rows/type-rows";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import type { PairIndex } from "@base/identity/pair-index";
@@ -63,16 +66,14 @@ export class Bounds {
     readonly witnesses: List<Witness>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
-    constructor(
-        program: Program,
-        selection: Selection,
-        source: Definitions,
-        groups: Representatives,
-        positions: PairIndex,
-    ) {
+    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
         design();
     }
     /** [lld] Group static traits required of the same substituted subject on the same routine. */
+    /** [lld] Demand in this representative after substituting all reachable calls. */
+    requiresEnd(id: InstanceId, position: uint32): boolean {
+        design();
+    }
     sameSubject(left: uint32, right: uint32): boolean {
         design();
     }

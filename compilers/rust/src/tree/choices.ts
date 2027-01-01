@@ -47,6 +47,11 @@ export class BoxOption implements ImplicitlyCopyable {}
 export class CopyOption implements ImplicitlyCopyable {}
 export class OwnText implements ImplicitlyCopyable {}
 export class TakeCow implements ImplicitlyCopyable {}
+export class DirectField implements ImplicitlyCopyable {}
+export class UnsignedSize implements ImplicitlyCopyable {}
+export class SignedSize implements ImplicitlyCopyable {}
+export type FieldStorage = DirectField | UnsignedSize | SignedSize | RawResult | RawConstant;
+
 export class RawOutput implements ImplicitlyCopyable {}
 export class RawResult implements ImplicitlyCopyable {}
 export class RawConstant implements ImplicitlyCopyable {}

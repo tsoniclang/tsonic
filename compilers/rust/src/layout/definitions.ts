@@ -16,7 +16,7 @@ import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { Host, type SelectedBody } from "@program/targets/control/bodies";
+import { ConstructorBody, Host, type SelectedBody } from "@program/targets/control/bodies";
 import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import {
@@ -219,6 +219,37 @@ function nativeArgument(program: Program, open: TypeId): boolean {
     return kind.same(kindApplication);
 }
 
+// A nominal field can itself carry opaque native storage. Pass that
+// storage as one argument without expanding the field's own layout.
+function carriesNative(program: Program, open: TypeId, closed: TypeId): boolean {
+    if (!program.types.open(open) || !program.types.kind(open).same(kindNominal)) {
+        return false;
+    }
+    const layout = program.classLayout(closed);
+    if (layout === null) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        const declared = program.field(program.at(layout.fields, i)).declared;
+        if (declared !== null && nativeArgument(program, declared)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function needsField(body: SelectedBody, field: TypeId): boolean {
+    if (is<ConstructorBody>(body.form)) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < body.expressionCount(); i += 1) {
+        if (body.expression(body.expressionRef(i)).type.same(field)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 class NativeFields {
     private readonly positions: PairIndex;
     private readonly types: PairIndex;
@@ -246,7 +277,7 @@ class NativeFields {
             for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
                 const field = program.field(program.at(layout.fields, j));
                 const open = field.declared;
-                if (open === null || !nativeArgument(program, open)) {
+                if (open === null || (!nativeArgument(program, open) && !carriesNative(program, open, field.type))) {
                     continue;
                 }
                 const prior = declared.insert(type.position, open.position, width);
@@ -314,7 +345,11 @@ function convention(
         for (let j: uint32 = 0; j < layout.fields.count; j += 1) {
             const field = program.field(program.at(layout.fields, j));
             const declared = field.declared;
-            if (declared !== null && nativeArgument(program, declared)) {
+            if (
+                declared !== null &&
+                (nativeArgument(program, declared) ||
+                    (carriesNative(program, declared, field.type) && needsField(body, field.type)))
+            ) {
                 return id.position + 1;
             }
         }
@@ -615,17 +650,38 @@ function orderedElement(
     return false;
 }
 
+function releaseOwners(program: Program, ends: EndPlan, groups: Representatives, types: IdList<TypeRow>): Uint32Vector {
+    let receivers = zeros(program.types.count());
+    let seen = new PairIndex();
+    let conventions = new PairIndex();
+    for (let i: uint32 = 0; i < types.count(); i += 1) {
+        const type = types.at(i);
+        const owner = groups.layout(type);
+        const cleanup = program.cleanup(type);
+        const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
+        const native = hook !== null && ends.nativeEnd(type);
+        const receiver: uint32 = hook === null || native ? 0 : groups.routine(hook).position + 1;
+        const effect: uint32 = !ends.ends(type) ? 0 : native ? 1 : ends.releasing.throws(type) ? 3 : 2;
+        const operation: uint32 = ends.caller(type) ? effect + 4 : effect;
+        const key = conventions.count();
+        const existing = conventions.insert(receiver, operation, key);
+        const prior = seen.insert(owner.position, existing ?? key, type.position);
+        receivers.replace(type.position, prior ?? type.position);
+    }
+    return move(receivers);
+}
+
 function layoutVariation(
     program: Program,
     ends: EndPlan,
     source: Definitions,
-    groups: Representatives,
+    receivers: Uint32Vector,
     types: IdList<TypeRow>,
 ): Variation {
     let slots = new Variation();
     for (let i: uint32 = 0; i < types.count(); i += 1) {
         const current = types.at(i);
-        const first = groups.layout(current);
+        const first = new Id<TypeRow>(receivers.at(current.position));
         if (first.same(current)) {
             continue;
         }
@@ -686,6 +742,7 @@ export class Families {
     private readonly layouts: Uint32Vector;
     private readonly nativeFields: NativeFields;
 
+    private readonly receivers: Uint32Vector;
     private readonly layoutsBySlot: Variation;
 
     constructor(program: Program, ends: mut<EndPlan>, source: Definitions, types: IdList<TypeRow>, exposed: uint32) {
@@ -731,9 +788,10 @@ export class Families {
         this.source = source;
         this.layouts = move(counts);
         this.nativeFields = new NativeFields(program, source, types, ends.selection);
-        this.layoutsBySlot = layoutVariation(program, ends, source, groups, types);
+        this.receivers = releaseOwners(program, ends, groups, types);
+        this.layoutsBySlot = layoutVariation(program, ends, source, this.receivers, types);
         this.routines = routineCounts(groups, program.instances());
-        this.bounds = new Bounds(program, ends.selection, source, groups, positions.varying);
+        this.bounds = new Bounds(program, ends, source, groups, positions.varying);
         this.routinesBySlot = move(positions);
         this.ends = ends;
         this.groups = move(groups);
@@ -798,10 +856,14 @@ export class Families {
         );
     }
 
+    releaseOwner(owner: TypeId): TypeId {
+        return new Id<TypeRow>(this.receivers.at(owner.position));
+    }
+
     nativeField(owner: TypeId, position: uint32, field: TypeId): boolean {
         return (
             this.ends.nativeEnd(field) &&
-            this.layoutsBySlot.places.lookup(this.groups.layout(owner).position, position) === null
+            this.layoutsBySlot.places.lookup(this.releaseOwner(owner).position, position) === null
         );
     }
 
@@ -814,7 +876,7 @@ export class Families {
         if (hook !== null) {
             return !this.varying(hook, position);
         }
-        return this.layoutsBySlot.varying.lookup(this.groups.layout(owner).position, position) === null;
+        return this.layoutsBySlot.varying.lookup(this.releaseOwner(owner).position, position) === null;
     }
 
     arity(program: Program, type: TypeId): uint32 {
@@ -856,7 +918,7 @@ export class Families {
             }
             return (
                 !ordered ||
-                this.layoutsBySlot.explicit.lookup(this.groups.layout(type).position, position) !== null ||
+                this.layoutsBySlot.explicit.lookup(this.releaseOwner(type).position, position) !== null ||
                 this.ends.operation(this.argument(program, type, type, position)) !== 0
             );
         }

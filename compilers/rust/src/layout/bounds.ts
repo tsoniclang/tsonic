@@ -1,3 +1,7 @@
+import { BindingRef } from "@core/bodies/structure";
+import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
+import type { EndPlan } from "./ends.js";
+import { kindUnion } from "@types/domains/domains";
 import { arity, argument } from "./union.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
@@ -153,19 +157,24 @@ class Choices {
         return application(terms, closed, children);
     }
 
+    forwardedType(edge: Forwarding, slot: uint32): TypeId {
+        const owner = this.program.instance(edge.target).application.owner;
+        const image = edge.open.owner;
+        const count: uint32 = owner === null ? 0 : arity(this.program, this.source, owner);
+        const open =
+            owner !== null && image !== null && slot < count
+                ? argument(this.program, this.source, owner, image, slot)
+                : this.program.types.argument(edge.open.actuals, slot - count);
+        return open;
+    }
+
     forwarded(terms: mut<List<Term>>, edge: Forwarding, old: Term): Term {
         if (!old.varies) {
             return old;
         }
         const slot = old.slot;
         if (slot !== null) {
-            const owner = this.program.instance(edge.target).application.owner;
-            const image = edge.open.owner;
-            const count: uint32 = owner === null ? 0 : arity(this.program, this.source, owner);
-            const open =
-                owner !== null && image !== null && slot < count
-                    ? argument(this.program, this.source, owner, image, slot)
-                    : this.program.types.argument(edge.open.actuals, slot - count);
+            const open = this.forwardedType(edge, slot);
             return this.image(terms, edge.caller, open, this.closed(edge.target, slot));
         }
         let children = createList<Term>();
@@ -393,24 +402,94 @@ function include(
     appendRow(clauses, bound);
 }
 
+// A selected argument can mention several of the caller's parameters. Only
+// the free positions of this routine can become its Rust obligations.
+function demand(view: Choices, required: mut<PairIndex>, id: InstanceId, open: TypeId): void {
+    if (!view.program.types.open(open)) {
+        return;
+    }
+    const position = view.slot(id, open);
+    if (position !== null) {
+        required.insert(view.groups.routine(id).position, position, 1);
+        return;
+    }
+    if (view.program.types.kind(open).same(kindUnion)) {
+        for (let i: uint32 = 0; i < view.program.types.memberCount(open); i += 1) {
+            demand(view, required, id, view.program.types.member(open, i));
+        }
+        return;
+    }
+    for (let i: uint32 = 0; i < view.program.types.argumentCount(open); i += 1) {
+        demand(view, required, id, view.program.types.argument(open, i));
+    }
+}
+
+function releaseDemand(view: Choices, ends: EndPlan, edges: List<Forwarding>): PairIndex {
+    let required = new PairIndex();
+    for (let i: uint32 = 0; i < view.program.instances(); i += 1) {
+        const id = new Id<InstanceKey>(i);
+        if (!ends.selection.facts.index.body(i) || !view.groups.routine(id).same(id)) {
+            continue;
+        }
+        const app = view.program.instance(id).application;
+        const owner = app.owner;
+        if (app.actuals.count === 0 && (owner === null || arity(view.program, view.source, owner) === 0)) {
+            continue;
+        }
+        const body = ends.selection.body(i, new Host());
+        const sites = view.source.operations(id);
+        for (let j: uint32 = 0; j < rowCount(sites.ends); j += 1) {
+            const end = rowAt(sites.ends, j);
+            const root = is<EndValue>(end)
+                ? end.value.root
+                : is<EndRange>(end)
+                  ? end.source
+                  : is<EndOffer>(end)
+                    ? end.value
+                    : end.binding;
+            if (!is<BindingRef>(root)) {
+                continue;
+            }
+            const row = body.binding(root);
+            const open = view.source.binding(id, root);
+            if (open !== null && (is<EndValue>(end) || (row.mode.owned() && ends.ends(row.type)))) {
+                demand(view, required, id, open);
+            }
+        }
+    }
+    let before: uint32 = 0;
+    while (before !== required.count()) {
+        before = required.count();
+        for (let i: uint32 = 0; i < rowCount(edges); i += 1) {
+            const edge = rowAt(edges, i);
+            const callee = view.groups.routine(edge.target);
+            const owner = view.program.instance(edge.target).application.owner;
+            const count: uint32 =
+                edge.open.actuals.count + (owner === null ? 0 : arity(view.program, view.source, owner));
+            for (let j: uint32 = 0; j < count; j += 1) {
+                if (required.lookup(callee.position, j) !== null) {
+                    demand(view, required, edge.caller, view.forwardedType(edge, j));
+                }
+            }
+        }
+    }
+    return move(required);
+}
+
 export class Bounds {
     readonly witnesses: List<Witness>;
     readonly arguments: List<Term>;
     readonly clauses: List<Bound>;
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
-    constructor(
-        program: Program,
-        selection: Selection,
-        source: Definitions,
-        groups: Representatives,
-        positions: PairIndex,
-    ) {
+    private readonly releases: PairIndex;
+    constructor(program: Program, ends: EndPlan, source: Definitions, groups: Representatives, positions: PairIndex) {
         const view = new Choices(program, groups, source, positions);
         let witnesses = createList<Witness>();
         let terms = createList<Term>();
         let direct = createList<Bound>();
-        const edges = collect(view, selection, witnesses, terms, direct);
+        const edges = collect(view, ends.selection, witnesses, terms, direct);
+        this.releases = releaseDemand(view, ends, edges);
         const implementations = applications(program, witnesses, terms);
         const sets = contracts(witnesses, implementations);
         let clauses = createList<Bound>();
@@ -451,6 +530,9 @@ export class Bounds {
         this.witnesses = move(witnesses);
         this.arguments = move(terms);
         this.clauses = move(clauses);
+    }
+    requiresEnd(id: InstanceId, position: uint32): boolean {
+        return this.releases.lookup(id.position, position) !== null;
     }
     sameSubject(left: uint32, right: uint32): boolean {
         const a = rowAt(this.clauses, left);

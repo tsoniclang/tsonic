@@ -8,6 +8,7 @@ import type { Run } from "./run.js";
  * Index at most two payloads per decision. Slot one is reserved for an exhaustive complementary reference.
  * Index one native chain by its root decision. The conditions hold the ordered tests of that outcome only.
  * Decide field retention, flag uses and mutation by the purpose of a synthetic binding.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 

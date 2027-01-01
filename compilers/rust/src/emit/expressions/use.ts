@@ -321,10 +321,34 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     return observed;
 }
 
+// Explicit storage cleanup needs the backing even when the loan ends at its call.
+function storageHome(frame: Frame, page: Source, use: Use): BindingRef | null {
+    if (
+        use.save !== null ||
+        !is<Lend>(use.access) ||
+        !is<Immediate>(use.activation) ||
+        use.convert !== null ||
+        page.body.place(use) !== null
+    ) {
+        return use.save;
+    }
+    const backing: borrow<Location | null> = use.wholeBacking;
+    if (backing === null || !is<BindingRef>(backing.root) || rowCount(backing.path) !== 0) {
+        return null;
+    }
+    const id = backing.root;
+    const slot = page.body.binding(id);
+    return slot.temporary &&
+        slot.type.same(page.body.expression(use.expression).type) &&
+        rowAt(frame.storage, id.position).explicitEnd
+        ? id
+        : null;
+}
+
 function lendAtActivation(frame: mut<Frame>, page: Source, use: Use, place: ExpressionId): ExpressionId {
     const expression = page.body.expression(use.expression);
     let selectedPlace = place;
-    const saved = use.save;
+    const saved = storageHome(frame, page, use);
     if (saved !== null && page.body.binding(saved).mode.owned()) {
         return selectedPlace;
     }
@@ -407,7 +431,7 @@ export function finishUse(
     }
     const value = observe(frame, page, use, child);
     reachPlace(frame, page, use, value);
-    const temporary = use.save;
+    const temporary = storageHome(frame, page, use);
     const conversion = use.convert;
     const separate =
         (owner === null || !samePoint(owner, use.handoff)) &&

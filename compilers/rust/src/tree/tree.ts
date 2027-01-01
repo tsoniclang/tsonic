@@ -1,4 +1,4 @@
-import { ArgumentHome, EnvironmentHome, LiveHome, LocalHome, PartHome } from "./choices.js";
+import { DirectField, ArgumentHome, EnvironmentHome, LiveHome, LocalHome, PartHome } from "./choices.js";
 import type { CheckedPayload, ConditionTerm, ConditionChain } from "./statement.js";
 import {
     Assign,
@@ -492,7 +492,7 @@ export class Tree {
         const place = is<Address>(receiver) ? receiver.place : id;
         const base = this.expressionAt(place);
         const pointer = is<Load>(base) ? this.expressionAt(base.pointer) : null;
-        const direct = is<Field>(pointer) && pointer.storage === "direct";
+        const direct = is<Field>(pointer) && is<DirectField>(pointer.storage);
         return is<Load>(base) && (base.safe || direct) ? base.pointer : place;
     }
 

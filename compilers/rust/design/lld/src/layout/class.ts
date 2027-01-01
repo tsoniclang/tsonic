@@ -1,8 +1,10 @@
+import type { FieldStorage } from "../tree/choices.js";
 /** [lld]
  * Allocate a separate Rust name for an application alias at its own module. This never redirects a position used for an open declaration.
  * Store the claimed names of static contracts in their selection order.
  * Owns: The struct of a class or a record: fields, what is derived.
  * Allow multiple type positions to name the same generic declaration.
+ * Use the closed field storage choice. Only layout reads descriptor spelling. Reject an unknown choice before emission.
  * Excludes: Inferring source obligations from uses or walking a body.
  */
 
@@ -81,7 +83,7 @@ export class FieldName implements ImplicitlyCopyable {
     readonly owner: string;
     readonly source: string;
     readonly native: string;
-    readonly storage: string;
+    readonly storage: FieldStorage | null;
     constructor(owner: owned<string>, source: owned<string>, native: owned<string>, storage: owned<string>) {
         design();
     }

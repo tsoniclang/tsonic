@@ -1,3 +1,4 @@
+import { DirectField } from "../../tree/choices.js";
 import type { Id } from "@base/identity/id";
 import {
     type ArmValue,
@@ -45,7 +46,7 @@ export function directBase(frame: Frame, value: ExpressionId, changing: boolean)
     if (is<Load>(row) && (row.safe || frame.tree.isReference(row.pointer))) {
         return directBase(frame, row.pointer, changing);
     }
-    if (is<Field>(row) && row.storage === "direct") {
+    if (is<Field>(row) && is<DirectField>(row.storage)) {
         return directBase(frame, row.object, changing);
     }
     if (is<Global>(row) && !row.lazy && !changing) {

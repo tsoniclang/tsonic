@@ -13,6 +13,9 @@
  * Keep the selected home. A deferred address is formed at activation. A growth plan represents the
  * write itself. A captured list view is formed inside its future so the owner and a loan of it never move together.
  * Excludes: The selection of the place itself.
+ * A loan of a fresh temporary can be immediate but Rust may need to consume its storage explicitly.
+ * Use its shared whole backing for that storage. Bind before borrowing and consume it at its selected end.
+ * Do not create a second owner for a place, a conversion or an already saved input.
  */
 
 import { design } from "../../../design.js";

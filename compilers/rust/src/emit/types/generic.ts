@@ -1,3 +1,4 @@
+import { DirectField } from "../../tree/choices.js";
 import { Cleanup } from "@core/storage/layout";
 import type { Term } from "../../layout/bounds.js";
 import type { Families } from "../../layout/definitions.js";
@@ -104,6 +105,10 @@ export function releaseParameters(tree: mut<Tree>, forms: Forms, owner: TypeId):
 }
 
 function endOfParameter(page: Source, id: InstanceId, position: uint32): string | null {
+    const families: borrow<Families> = page.layout.families;
+    if (!families.bounds.requiresEnd(families.groups.routine(id), position)) {
+        return null;
+    }
     const app = page.program.instance(id).application;
     const owner = app.owner;
     const width: uint32 = owner === null ? 0 : page.layout.families.arity(page.program, owner);
@@ -540,16 +545,30 @@ export function bindRoutine(
         return;
     }
     const retained = parameters(tree, 0, offset, requirements, page);
-    item.ownerParameters = retained;
     const width = page.layout.families.width(page.program, owner);
-    if (retained === null || retained.count !== width) {
+    item.ownerParameters = retained;
+    if (width > offset) {
+        let slots = new IdList<Type>();
+        if (retained !== null) {
+            for (let i: uint32 = 0; i < retained.count; i += 1) {
+                slots.append(tree.types.item(retained, i));
+            }
+        }
+        for (let i = offset; i < width; i += 1) {
+            slots.append(tree.types.add(parameter(count + i)));
+        }
+        item.ownerParameters = tree.types.run(slots);
+    }
+    if (width > offset || retained === null || retained.count !== width) {
         let args = new IdList<Type>();
         const forms = new Forms(page.program, page.layout);
         for (let i: uint32 = 0; i < width; i += 1) {
             const actual =
-                i < offset && page.layout.families.varying(id, i)
-                    ? parameter(i)
-                    : argument(tree, forms, null, null, page.layout.families.storageArgument(page.program, owner, i));
+                i >= offset
+                    ? parameter(count + i)
+                    : page.layout.families.varying(id, i)
+                      ? parameter(i)
+                      : argument(tree, forms, null, null, page.layout.families.storageArgument(page.program, owner, i));
             args.append(tree.types.add(actual));
         }
         item.application = owner.position;
@@ -568,7 +587,7 @@ function determines(tree: Tree, id: Id<Expression>): boolean {
         return value.safe && determines(tree, value.pointer);
     }
     if (is<Field>(value)) {
-        return value.storage === "direct";
+        return is<DirectField>(value.storage);
     }
     return is<Literal | Truth | Local | Invoke>(value);
 }

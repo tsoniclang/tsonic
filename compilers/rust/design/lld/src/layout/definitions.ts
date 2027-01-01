@@ -20,6 +20,9 @@ import type { EndPlan } from "./ends.js";
  * Excludes: Deciding equivalence of shared program operations or deriving a parameter from its closed value.
  * A return home with no declaration and a temporary with a hidden declaration are internal uses of an open parameter.
  * Only written positions correspond between bodies. Retain the parameters of a supported structural pattern used within a generic declaration even with one closed use. A destructor on one exact receiver requires explicit release if it cannot apply to the entire declaration.
+ * Separate the receiver of a release from the representative of its layout. One layout can need
+ * different traits, executor arguments or retained hooks. A native destructor covers the full layout.
+ * A containing class can carry an opaque native-dependent field. A method independent of that field stays open.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";
@@ -54,6 +57,11 @@ export class Families {
         design();
     }
     /** [lld] Use native destruction for this field only if the selected field drops natively in every member of the layout. */
+    /** [lld] The type that supplies the end body for this operation and retained receiver. */
+    releaseOwner(owner: TypeId): TypeId {
+        design();
+    }
+
     nativeField(owner: TypeId, position: uint32, field: TypeId): boolean {
         design();
     }

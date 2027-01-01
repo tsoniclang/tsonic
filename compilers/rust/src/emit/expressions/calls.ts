@@ -1,3 +1,4 @@
+import { DirectField } from "../../tree/choices.js";
 import { Variable as TypeVariable } from "@types/rows/type-rows";
 import type { Tree } from "../../tree/tree.js";
 import { callTypes, ownerTypes } from "../types/generic.js";
@@ -71,7 +72,7 @@ function fieldRoot(tree: Tree, id: ExpressionId): ExpressionId {
 function disjoint(tree: Tree, a: ExpressionId, b: ExpressionId): boolean {
     const x = tree.expressionAt(fieldRoot(tree, a));
     const y = tree.expressionAt(fieldRoot(tree, b));
-    if (!is<Field>(x) || !is<Field>(y) || x.storage !== "direct" || y.storage !== "direct") {
+    if (!is<Field>(x) || !is<Field>(y) || !is<DirectField>(x.storage) || !is<DirectField>(y.storage)) {
         return false;
     }
     const left = tree.expressionAt(fieldRoot(tree, x.object));

@@ -1,3 +1,4 @@
+import { DirectField } from "../../tree/choices.js";
 import { kindInterface } from "@types/domains/domains";
 import { primaryWord } from "../frame/bindings.js";
 import { armNames } from "@program/targets/selection/suggestions";
@@ -204,7 +205,10 @@ function samePlace(tree: Tree, a: ExpressionId, b: ExpressionId): boolean {
     const y = tree.expressionAt(b);
     if (is<Field>(x) && is<Field>(y)) {
         return (
-            x.storage === "direct" && y.storage === "direct" && x.name === y.name && samePlace(tree, x.object, y.object)
+            is<DirectField>(x.storage) &&
+            is<DirectField>(y.storage) &&
+            x.name === y.name &&
+            samePlace(tree, x.object, y.object)
         );
     }
     if (is<Load>(x) && is<Load>(y) && x.safe && y.safe) {
@@ -311,7 +315,7 @@ function equivalent(tree: Tree, term: ConditionTerm, pattern: RequiredPattern, p
 // same place. That particular read disappears when we reuse the child.
 function consumeParent(tree: mut<Tree>, test: ExpressionId, place: ExpressionId): void {
     const row = tree.expressionAt(place);
-    if (is<Field>(row) && row.storage === "direct") {
+    if (is<Field>(row) && is<DirectField>(row.storage)) {
         consumeParent(tree, test, row.object);
         return;
     }

@@ -1,4 +1,4 @@
-import { BorrowBlockArm, CloneArm, OwnTextArm, ReboxArm, SameArm } from "../tree/choices.js";
+import { DirectField, BorrowBlockArm, CloneArm, OwnTextArm, ReboxArm, SameArm } from "../tree/choices.js";
 import { concat } from "../platform/format.js";
 import { TextIndex } from "@base/text/text-index";
 import {
@@ -69,7 +69,7 @@ export function optionalPredicate(tree: Tree, row: IfValue): Id<Expression> | nu
         return null;
     }
     const field = tree.expressionAt(present);
-    if (!is<Field>(field) || field.storage !== "direct") {
+    if (!is<Field>(field) || !is<DirectField>(field.storage)) {
         return null;
     }
     const base = tree.expressionAt(field.object);
@@ -92,7 +92,7 @@ function localFallback(tree: Tree, id: Id<Expression>): boolean {
         return !row.take && !row.write && !slot.manual && !slot.redirected && slot.capture === null;
     }
     if (is<Field>(row)) {
-        return row.storage === "direct" && localFallback(tree, row.object);
+        return is<DirectField>(row.storage) && localFallback(tree, row.object);
     }
     if (is<Load>(row)) {
         return row.safe && localFallback(tree, row.pointer);

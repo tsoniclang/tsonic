@@ -2,7 +2,6 @@ import { structParameters, fieldStorage, releaseArguments, releaseParameters } f
 import { definitionHome, type OutputModules } from "../../selection/modules.js";
 import { rowCount } from "@platform/list";
 import { environment } from "./environment.js";
-import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import type { ClosureKey } from "@core/storage/key";
 import { bodyExecutor, callerArgument } from "../../layout/driver.js";
@@ -78,7 +77,6 @@ function declarations(
     modules: mut<OutputModules>,
 ): Refusal | null {
     const typesOf = new Forms(program, forms);
-    let releases = new PairIndex();
     if (!staticTraits(tree, typesOf)) {
         return internal("static interface requirement", null);
     }
@@ -158,13 +156,7 @@ function declarations(
         if (!threadPromises(tree, typesOf, type, row.form.lifetimes)) {
             return internal("condition of a promise", site);
         }
-        if (!forms.ends(type)) {
-            continue;
-        }
-        const cleanup = program.cleanup(type);
-        const hook = is<CleanupRow>(cleanup) && !forms.nativeEnd(type) ? cleanup.hook : null;
-        const receiver: uint32 = hook === null ? 0 : 1 + forms.families.groups.routine(hook).position;
-        if (releases.insert(owner.position, receiver, 1) !== null) {
+        if (!forms.ends(type) || !forms.families.releaseOwner(type).same(type)) {
             continue;
         }
         const method = releaseMethod(tree, program, forms, type);

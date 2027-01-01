@@ -1,5 +1,7 @@
 /** [lld]
  * Owns: Prove access, backing, stable reads and joint activation from checked operations
+ * A checked nonfailing widening of the same operand on the way to its own handoff
+ * is part of the operand. Do not cross a decision, a different conversion or another effect.
  * Excludes: Moving a grant or promising a native address
  */
 
