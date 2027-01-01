@@ -1,5 +1,5 @@
-import { start, end, slice } from "./positions";
-import { scalarText, utf8Length } from "./units";
+import { start, end, next, previous, code } from "./positions";
+import { scalarText, utf8Length, borrowUnits } from "./units";
 import { compareScalars } from "./scan";
 
 export function isEmpty(this: string): boolean {
@@ -46,22 +46,22 @@ export function whiteSpace(code: uint32): boolean {
     );
 }
 
-export function trim(this: string): string {
+export function trim(this: string): borrow<string, this> {
     let first = start(this);
     let last = end(this);
     while (first.compare(last) !== 0) {
-        const value = first.code();
+        const value = code(this, first);
         if (value === null || !whiteSpace(value)) {
             break;
         }
-        first = first.next() ?? last;
+        first = next(this, first) ?? last;
     }
     while (last.compare(first) !== 0) {
-        const prior = last.previous();
+        const prior = previous(this, last);
         if (prior === null) {
             break;
         }
-        const value = prior.code();
+        const value = code(this, prior);
         if (value === null || !whiteSpace(value)) {
             break;
         }
@@ -70,5 +70,5 @@ export function trim(this: string): string {
     if (first.compare(start(this)) === 0 && last.compare(end(this)) === 0) {
         return this;
     }
-    return slice(this, first, last);
+    return borrowUnits(this, first.unit(), last.unit());
 }

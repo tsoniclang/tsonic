@@ -710,7 +710,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `sharing/scope.rs` | Join the borrowed work before the scope ends and deliver failures. |
 | `storage/unknown.rs` | Retain handle identity and the full range of each numeric representation. |
 | `text/needle.rs` | Give character and substring search the same byte boundary operations. |
-| `text/position.rs` | Keep each offset on a UTF-8 boundary of its original backing. |
+| `text/position.rs` | Store only the byte offset. Validate it on the supplied str before a read, step, search or slice. Compare offsets directly. |
 | `text/split.rs` | Split and replace with checked size and boundary handling. |
 | `text/words.rs` | Convert scalar and byte values and append a prepared suffix after any conflicting read has ended. Case conversion belongs to common text. |
 

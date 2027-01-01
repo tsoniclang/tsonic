@@ -39,6 +39,13 @@ Use the target's own supported operation when it has all required behavior. Othe
 
 ### Text positions
 
+A Position stores one native offset. It carries no text, owner identity or loan.
+Comparison orders offsets. An operation that needs text takes it as the
+receiver and validates the supplied boundary in that text. A different text
+with a valid boundary at the same offset is indistinguishable. Keep the text
+once in the enclosing reader when a scan must resume later. Trimming lends
+a range of the receiver without copying its backing text.
+
 Common code validates caller-supplied positions and chooses the search
 algorithm. The start built from the searched text is valid by construction.
 A single native unit has no nonempty proper prefix. Forward search can

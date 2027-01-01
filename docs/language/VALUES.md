@@ -17,9 +17,14 @@ exact sequences without normalization, and do not assume a code-unit width.
 [named scalar values](#named-scalar-types).
 No other value becomes a string by itself, and a string never becomes
 another value by itself. There is no order by `<`, no length and no
-index: `compare` orders by characters, and a `Position` is a place in
-one text. [Text](../handbook/basics/strings.md) has the operations and their
-exact results.
+index. `compare` orders by characters. A `Position` is a copyable native
+offset. It holds no text or loan. Compare positions by offset. Use
+`text.code(p)`, `text.next(p)`, `text.previous(p)` and `text.after(p, part)`
+with the text that supplied `p`. A supplied position past the end or
+inside a scalar fails with a report. The receiver cannot detect use with
+another text if that offset is valid there. `text.at8(n)` and `text.at16(n)`
+return `null` for an invalid numeric offset. `text.trim()` lends a range of
+`text`. [Text](../handbook/basics/strings.md) gives the other operations.
 
 ## Named scalar types
 

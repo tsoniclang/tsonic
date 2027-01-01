@@ -8,13 +8,17 @@ and index. Read error.message directly. Import exchange separately from common:o
 
 ## Representation and work
 
-* A position owns the immutable string and its boundary. Equality of
-  the backing values permits a position to cross equal allocations.
-  Validate ownership before comparing offsets, taking a slice or
-  beginning a search. Advance by the width of one scalar. Reject an
-  interior unit. Return the stored index for a native offset after
-  the owner check. Count the prefix once in a separate conversion
-  routine only for the other width.
+* In text/positions a Copy Position has one private uint32 index. Compare
+  indices without reading either text. Use text.code(p), text.next(p),
+  text.previous(p) and text.after(p, part). Code and next return null at
+  the end, previous at zero, and after on a mismatch. An empty part
+  matches at every valid boundary. Move one whole scalar per step.
+  Reject an input past the end or inside a scalar with a report, including
+  on empty searches, empty parts, offset conversions and both slice ends.
+  A valid offset in another receiver succeeds. Constructors at8 and at16
+  still return null for an invalid numeric offset. Convert non-native
+  coordinates by walking the prefix once. Native conversion validates
+  the offset directly.
   Each selected unit module declares the encoding as a constant.
   C# and JavaScript use UTF-16. Rust and Mojo use UTF-8.
   Mandatory evaluation follows the selected provider's unit. Only the
@@ -26,8 +30,15 @@ and index. Read error.message directly. Import exchange separately from common:o
   forms return −1, 0 or 1 and preserve scalar order across the boundary
   between the basic and supplementary planes.
   Retain the existing Unicode 17 tables and the context for final sigma.
+* Common trim selects its half-open range with the common whitespace
+  predicate. Lend the unchanged receiver directly. Otherwise use the
+  private provider operation
+  `borrowUnits(text: string, first: uint32, last: uint32): borrow<string, text>`.
+  Check ordered scalar boundaries as for sliceUnits. Rust lends a str,
+  Mojo lends a StringSpan, JavaScript slices and C# takes a substring.
+  Evaluation computes the same value. Public slice still returns an owner.
 * Forward find without a position constructs the start once. The overload
-  with a position checks its text even for an empty needle or a start at
+  with a position checks its boundary even for an empty needle or a start at
   the end. Both pass a valid position to the same private search. It returns
   that position for an empty needle and passes a nonempty search to
   text/scan. The ordinary implementation uses Needle, including in
@@ -38,7 +49,7 @@ and index. Read error.message directly. Import exchange separately from common:o
   original text for a hit. No prefix reconstruction or Needle storage
   is needed on either native path. Each supplier has a paired body
   that counts its own native units during evaluation.
-* text/needle owns Hit, the prefix links and the two advancing positions
+* text/needle owns Hit, the prefix links and the two advancing offsets in one input text
   shared by ordinary forward search, last, split and replace.
   A hit is a half-open span. Split reuses the needle, accepts adjacent
   hits and keeps the empty ends. Join consumes the parts in order.
