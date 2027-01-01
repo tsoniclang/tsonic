@@ -61,8 +61,7 @@ export class Tree {
     pendingVariants: PairIndex;
     publicNames: Rows<PublicName>;
 
-    /** [lld] Anonymous static identities and initialization modes for this module. */
-    /** [lld] Index local static items by constant identity and reserve module words independently of the program arena. */
+    /** [lld] Map each anonymous constant in this module to its global expression. Reserve module names separately. */
     constants: PairIndex;
     reserveStatic(this: mut<Tree>, name: string): void {
         design();

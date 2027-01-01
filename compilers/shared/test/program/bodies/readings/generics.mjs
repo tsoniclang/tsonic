@@ -131,7 +131,8 @@ export function writtenDefinitions(api) {
         assert.equal(calls, 1);
     }
     for (const branch of branches) {
-        const [, , comparisons, calls] = api.operationCounts(assembly, selected, branch);
+        const [, copies, comparisons, calls] = api.operationCounts(assembly, selected, branch);
+        assert.ok(copies > 0);
         assert.equal(comparisons, 1);
         assert.equal(calls, 0);
     }
@@ -350,6 +351,10 @@ function cleanupDefinitions(api) {
     const copies = name => rows.filter(b => b.definition.name === name).map(b => groups[b.number + 1]);
     const paired = copies("check");
     const different = copies("finish");
+    const endings = rows
+        .filter(body => body.definition.name === "finish")
+        .map(body => api.operationCounts(assembly, selected, body.number)[0]);
+    assert.deepEqual(endings.sort(), [0, 1]);
     assert.equal(paired.length, 2);
     assert.equal(different.length, 2);
     assert.equal(paired[0], paired[1]);

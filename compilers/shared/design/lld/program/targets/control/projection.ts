@@ -38,7 +38,7 @@ export class CleanupPlan {
         design();
     }
 
-    /** [lld] Collect the end operations of ordered regions and general steps once per selected action before native filtering. Exclude guards and installations. These are requirements, not a schedule. */
+    /** [lld] Collect the end operations once per action in the unfiltered general steps, before projection selects ordered regions and retained storage. Exclude guards and installations. These are requirements, not a schedule. */
     endingUses(): List<End> {
         design();
     }

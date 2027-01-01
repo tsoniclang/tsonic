@@ -36,7 +36,7 @@ import {
     ScalarConstant,
     TextConstant,
 } from "@core/storage/constant";
-import { type owned, Error, is, type borrow, type mut, type uint32 } from "@platform/core";
+import { type owned, is, type borrow, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
@@ -321,6 +321,10 @@ function staticStem(row: Constant): string {
 // The callee can return a loan into this argument. Give each distinct
 // anonymous constant one stable home in the module which lends it.
 export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expression> | null {
+    const previous = tree.constants.lookup(id.position, 0);
+    if (previous !== null) {
+        return new Id<Expression>(previous);
+    }
     const row = forms.program.value(id);
     const stored = constantType(row);
     if (stored === null && !is<TextConstant>(row)) {
@@ -330,29 +334,16 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     if (type === null) {
         return null;
     }
-    const previous = tree.constants.lookup(id.position, 0);
-    if (previous !== null) {
-        const existing = tree.items.row(previous);
-        if (!is<StaticValue>(existing)) {
-            throw new Error("Missing Rust constant item");
-        }
-        const prior = new Global(existing.name, existing.lazy);
-        const result = tree.expressions.add(prior);
-        if (is<TextConstant>(row)) {
-            tree.referenceResult(result);
-        }
-        return result;
-    }
     const name = tree.staticName(staticStem(row));
     const item = store(tree, forms, id, new Storage(name, type, true), false);
     if (item === null) {
         return null;
     }
-    tree.constants.insert(id.position, 0, tree.items.count() - 1);
     const result = tree.expressions.add(new Global(name, item.lazy));
     if (is<TextConstant>(row)) {
         tree.referenceResult(result);
     }
+    tree.constants.insert(id.position, 0, result.position);
     return result;
 }
 
