@@ -40,7 +40,6 @@ export function unpackFloat(base, key, bits, single) {
 export function internName(base, key, name) { return names.internName(base[key], name); }
 export function appendText(base, key, part) { unicode.appendText(base[key], part); }
 export function appendScalar(base, key, scalar) { unicode.appendScalar(base[key], scalar); }
-export function removePart(base, key) { return unicode.removePart(base[key]); }
 export function appendDigit(base, key, radix, digit) { wide.appendDigit(base[key], radix, digit); }
 
 export function requestWidth(count) { return BigInt(count); }

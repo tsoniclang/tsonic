@@ -207,7 +207,6 @@ function unicode(begin: Begin, operation: Operation): void {
         mayFail,
     );
     operation("export declare function finishText(output: TextPieces): string;", read, mayFail);
-    operation("export declare function removePart(output: mut<TextPieces>): boolean;", write, infallible);
 }
 
 function utf8(begin: Begin, operation: Operation): void {

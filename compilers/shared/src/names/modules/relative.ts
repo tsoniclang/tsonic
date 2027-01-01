@@ -1,6 +1,7 @@
 import type { mut, uint32 } from "../../platform/core.js";
 import { findUnits, lastUnits, sliceUnits, startsAt, unitLength } from "../../platform/strings.js";
-import { appendText, createText, finishText, removePart, type TextPieces } from "../../platform/unicode.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 
 export function relative(text: string): boolean {
     return text === "." || text === ".." || startsAt(text, 0, "./") || startsAt(text, 0, "../");
@@ -19,7 +20,7 @@ function basename(text: string): uint32 {
     return slash === null ? 0 : slash + 1;
 }
 
-function directories(output: mut<TextPieces>, text: string, end: uint32): boolean {
+function directories(output: mut<List<string>>, text: string, end: uint32): boolean {
     let start: uint32 = 0;
     while (start < end) {
         const separator = findUnits(text, "/", start);
@@ -31,11 +32,12 @@ function directories(output: mut<TextPieces>, text: string, end: uint32): boolea
             return false;
         }
         if (part === "../") {
-            if (!removePart(output)) {
+            if (rowCount(output) === 0) {
                 return false;
             }
+            popRow(output);
         } else if (part !== "./") {
-            appendText(output, part);
+            appendRow(output, part);
         }
         start = separator + 1;
     }
@@ -86,17 +88,20 @@ export function sourcePath(importer: string, text: string, native: boolean): str
     if (name === null || name === "" || name === "." || name === "..") {
         return null;
     }
-    let output = createText();
-    if (!directories(output, importer, basename(importer)) || !directories(output, text, start)) {
+    let parts = createList<string>();
+    if (!directories(parts, importer, basename(importer)) || !directories(parts, text, start)) {
         return null;
     }
-    appendText(output, name);
+    let output = createText();
     if (native) {
-        let key = createText();
-        appendText(key, "./");
-        appendText(key, finishText(output));
-        return finishText(key);
+        appendText(output, "./");
     }
-    appendText(output, ".ts");
+    for (let i: uint32 = 0; i < rowCount(parts); i += 1) {
+        appendText(output, rowAt(parts, i));
+    }
+    appendText(output, name);
+    if (!native) {
+        appendText(output, ".ts");
+    }
     return finishText(output);
 }
