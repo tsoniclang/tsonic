@@ -45,7 +45,7 @@ import { whichConstructor, runtimeCall, runtimeCall2, runtimeCall3 } from "../ad
 import { devicePlace, noted } from "../adapters/checks.js";
 import { combine } from "../adapters/combine.js";
 import { callerExecutor } from "../adapters/driver.js";
-import { converted, nativeCallee, foreignCall } from "../adapters/foreign.js";
+import { converted, nativeCallee, foreignCall, ForeignSite } from "../adapters/foreign.js";
 import { counted } from "../adapters/view.js";
 import { directCallee } from "../expressions/places.js";
 import { outcomesAt, eventAt } from "../frame/events.js";
@@ -258,7 +258,7 @@ export function writeTarget(
         result = deviceCall(frame, invocation, values, prepared);
     } else if (is<Id<ExternalKey>>(chosen)) {
         const source = calledSource(frame, call);
-        result = foreignCall(frame.link, frame.loop, chosen, source, values, invocation.scopedWorker);
+        result = foreignCall(frame.link, frame.loop, chosen, values, new ForeignSite(source, invocation.scopedWorker));
     } else {
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;
@@ -453,7 +453,7 @@ export function machineCall(
         }
         if (is<Storage>(row)) {
             const element = openElement(frame, node);
-            const action = storage(frame, target, values, row, site, element);
+            const action = storage(frame, target, values, site, element);
             if (row.action.same(storageEnd)) {
                 const event = eventAt(frame.body, node.invoke);
                 const replacement = outcomesAt(event, frame.contextAt(event)).replacement;

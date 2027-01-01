@@ -37,7 +37,7 @@ import {
 } from "../frame/expression.js";
 import { heldRead, holding, rebound } from "../frame/held.js";
 import type { Link } from "../frame/link.js";
-import { Type } from "../../tree/type.js";
+import { Type, SignatureInput, conventionRead } from "../../tree/type.js";
 import { changesLoans, contentType, pointerTo, readFrom, readsLoans, valueType } from "./typing.js";
 
 // Lowering §29.1. A closed local read carries its actual receiver, with the origin of the view.
@@ -95,7 +95,13 @@ export function receiverConstructors(
         const view = receiverType(link, concrete, false);
         const form = objectOrigins(link, type, view, null);
         link.inside = false;
-        const make = activeConstructor(link, fields, number, field(count, number), form);
+        const make = activeConstructor(
+            link,
+            fields,
+            number,
+            field(count, number),
+            new SignatureInput(conventionRead, form),
+        );
         methods.append(link.tree.methods.add(make));
     }
 }

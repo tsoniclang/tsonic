@@ -1,7 +1,7 @@
 import type { IdList } from "@base/identity/list";
 import type { uint32 } from "@platform/core";
 import type { Method, StructField } from "../../tree/item.js";
-import type { Type } from "../../tree/type.js";
+import type { SignatureInput } from "../../tree/type.js";
 /** [lld] The companion owns tests and projections that name a borrowed arm by its Self origin. Use the same allocated stem as the owning field.
  * A union with overlapping mutable positions accepts only its selected arm and Which[tag]. Its initializer sets all absent fields. A view uses the origin of each actual field and the mutable positions in the same header order.
  */
@@ -22,13 +22,13 @@ export function writeFieldChoice(link: mut<Link>, type: TypeId, binding: Id<Bind
     design();
 }
 
-/** [lld] Initialize an exclusive payload. The first field takes the discriminant and only the active slot takes a value. A union and a read interface use the same typed tag. */
+/** [lld] Initialize an exclusive payload. The first field takes the discriminant and only the active slot takes a value. A union and a read interface use the same typed tag. Transfer an owned payload and copy a read pointer. */
 export function activeConstructor(
     link: mut<Link>,
     fields: IdList<StructField>,
     number: uint32,
     active: string | null,
-    content: Id<Type>,
+    content: SignatureInput,
 ): Method {
     design();
 }

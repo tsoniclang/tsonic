@@ -36,7 +36,7 @@ import {
     originRead,
 } from "../../tree/type.js";
 import { releaseName } from "../../layout/view.js";
-import { closeEnd, endField, Endings, hooked, openEnd, opens, planned, structForm } from "../releases/ending.js";
+import { closeEnd, Endings, hooked, openEnd, opens, planned, structForm } from "../releases/ending.js";
 import {
     type ExpressionId,
     invoke,
@@ -129,7 +129,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
             continue;
         }
         const name = link.names.structs.field(type, field.name);
-        endField(link, endings, name, declared, inside, loop);
+        endings.endField(link, name, declared, inside, loop);
     }
     const statements = endings.finish(link);
     const body = link.tree.block(statements);

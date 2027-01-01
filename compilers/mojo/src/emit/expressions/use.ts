@@ -78,10 +78,11 @@ export function received(
     const observed = extracted ? value : observe(reading, frame, use, value);
     const saved = use.save;
     let result = observed;
+    const backing = saved === null && use.wholeBacking !== null ? backingOwner(reading, use) : null;
     if (
         saved === null &&
         !use.mode.owned() &&
-        ((use.wholeBacking !== null && backingOwner(reading, use) !== null) ||
+        ((backing !== null && (!is<Lend>(use.access) || !frame.declared(backing))) ||
             (is<Lend>(use.access) && use.mode.read() && use.convert !== null && demand !== wholeOperand))
     ) {
         result = readsOriginal(reading, frame, use)

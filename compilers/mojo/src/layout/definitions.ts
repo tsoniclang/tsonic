@@ -21,7 +21,6 @@ import { ClassType, type TypeId, type TypeRow, Variable } from "@types/rows/type
 import { fieldRun } from "./class.js";
 import { Bounds, powers, recordOwns } from "./bounds.js";
 import { type Dependence, instanceTarget } from "@program/targets/parameters/dependence";
-import type { ValueUses } from "@program/targets/parameters/uses";
 import { dependence, genericOwner } from "./exposure.js";
 import { genericClass, Generics, openField } from "./generic.js";
 import type { Layout } from "./layout.js";
@@ -222,14 +221,23 @@ class Payloads {
     }
 }
 
-function layoutKey(
-    program: Program,
-    layout: Layout,
-    generics: Generics,
-    paths: mut<Paths>,
-    type: TypeId,
-    source: Definitions,
-): uint32 {
+// Keys use the same selected forms and source identities for every record and routine.
+class Forms {
+    readonly program: borrow<Program, program>;
+    readonly layout: borrow<Layout, layout>;
+    readonly source: borrow<Definitions, source>;
+
+    constructor(program: Program, layout: Layout, source: Definitions) {
+        this.program = program;
+        this.layout = layout;
+        this.source = source;
+    }
+}
+
+function layoutKey(forms: Forms, generics: Generics, paths: mut<Paths>, type: TypeId): uint32 {
+    const program: borrow<Program> = forms.program;
+    const layout: borrow<Layout> = forms.layout;
+    const source: borrow<Definitions> = forms.source;
     const arm = onlyArm(program, type);
     if (arm !== null) {
         if (layout.boxes.has(arm)) {
@@ -265,14 +273,15 @@ function layoutKey(
 }
 
 function routineKey(
-    program: Program,
-    layout: Layout,
+    forms: Forms,
     generics: Generics,
     exposures: Dependence,
     paths: mut<Paths>,
     id: InstanceId,
-    source: Definitions,
 ): uint32 {
+    const program: borrow<Program> = forms.program;
+    const layout: borrow<Layout> = forms.layout;
+    const source: borrow<Definitions> = forms.source;
     const body = layout.selected.body(id.position, new Host());
     const owner = body.definition.owner;
     const count = rowCount(body.definition.actuals);
@@ -569,6 +578,31 @@ function rank(positions: PairIndex, first: uint32, position: uint32): uint32 | n
     return index;
 }
 
+function openBodies(program: Program, layout: Layout, positions: PairIndex): Uint32Vector {
+    const bodies = program.instances();
+    let opened = zeros(bodies);
+    for (let i: uint32 = 0; i < bodies; i += 1) {
+        for (let j: uint32 = 0; j < routineSubject(program, layout.selected, new Id<InstanceKey>(i)).count; j += 1) {
+            if (positions.lookup(i, j) !== null) {
+                opened.replace(i, 1);
+            }
+        }
+    }
+    return move(opened);
+}
+
+export class FamilySelection {
+    readonly defined: borrow<Uint32Vector, defined>;
+    readonly visible: borrow<Uint32Vector, visible>;
+    readonly witnesses: borrow<Uint32Vector, witnesses>;
+
+    constructor(defined: Uint32Vector, visible: Uint32Vector, witnesses: Uint32Vector) {
+        this.defined = defined;
+        this.visible = visible;
+        this.witnesses = witnesses;
+    }
+}
+
 export class Families {
     readonly contracts: Contracts;
     private readonly payloads: origins<Payloads, program>;
@@ -589,15 +623,7 @@ export class Families {
     private readonly exposures: Dependence;
     private bounds: Bounds;
 
-    constructor(
-        program: Program,
-        layout: Layout,
-        defined: Uint32Vector,
-        visible: Uint32Vector,
-        witnesses: Uint32Vector,
-        uses: ValueUses,
-        externals: owned<ExternalForms>,
-    ) {
+    constructor(program: Program, layout: Layout, selected: FamilySelection, externals: owned<ExternalForms>) {
         const source = new Definitions(program, layout.selected, move(externals));
         const types = program.types.count();
         const bodies = program.instances();
@@ -608,6 +634,7 @@ export class Families {
         let layouts = zeros(types);
         let routines = zeros(bodies);
         let paths = new Paths();
+        const forms = new Forms(program, layout, source);
         // A record inside a record follows the struct of the inner one, so repeat until no record loses its parameters.
         let moved = true;
         while (moved) {
@@ -620,25 +647,25 @@ export class Families {
                     continue;
                 }
                 let key: uint32 = 0;
-                if (defined.at(i) !== 0 && visible.at(i) === 0) {
+                if (selected.defined.at(i) !== 0 && selected.visible.at(i) === 0) {
                     key = tagged(program, type)
                         ? payloads.key(layout, generics, paths, type, source)
-                        : layoutKey(program, layout, generics, paths, type, source);
+                        : layoutKey(forms, generics, paths, type);
                 }
                 layouts.replace(i, key === 0 ? i + 1 : types + key);
                 moved = (record && key === 0 && generics.close(type)) || moved;
             }
         }
-        const exposures = dependence(program, layout, generics, source, uses);
+        const exposures = dependence(program, layout, generics, source);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
             let key: uint32 = 0;
             if (
                 layout.demand.body(i) &&
                 !layout.demand.entry(id) &&
-                available(program, layout, source, id, witnesses)
+                available(program, layout, source, id, selected.witnesses)
             ) {
-                key = routineKey(program, layout, generics, exposures, paths, id, source);
+                key = routineKey(forms, generics, exposures, paths, id);
             }
             routines.replace(i, key === 0 ? i + 1 : bodies + key);
         }
@@ -646,7 +673,7 @@ export class Families {
         // A record is written from an application with a planned end, because its struct then has one.
         let first = zeros(types);
         for (let i: uint32 = 0; i < types; i += 1) {
-            first.replace(i, defined.at(i) !== 0 && layout.releasing.requiresPlan(new Id<TypeRow>(i)) ? 0 : 1);
+            first.replace(i, selected.defined.at(i) !== 0 && layout.releasing.requiresPlan(new Id<TypeRow>(i)) ? 0 : 1);
         }
         // Among the applications with the same ends, one that fails has the exits that the others lack.
         let ranking = ranks(bits);
@@ -670,7 +697,7 @@ export class Families {
         this.shapes = layoutCounts(groups, types);
         const sizes = routineCounts(groups, bodies);
         const open = openLayouts(program, groups, layouts, source, payloads);
-        const bounds = new Bounds(program, layout, defined, generics, source);
+        const bounds = new Bounds(program, layout, selected.defined, generics, source);
         let inside = zeros(bodies);
         for (let i: uint32 = 0; i < bodies; i += 1) {
             const id = new Id<InstanceKey>(i);
@@ -690,7 +717,7 @@ export class Families {
         let planned = zeros(types);
         for (let i: uint32 = 0; i < types; i += 1) {
             const type = new Id<TypeRow>(i);
-            if (defined.at(i) !== 0 && layout.releasing.requiresPlan(type)) {
+            if (selected.defined.at(i) !== 0 && layout.releasing.requiresPlan(type)) {
                 planned.replace(groups.layout(type).position, 1);
             }
         }
@@ -700,18 +727,7 @@ export class Families {
         this.members = move(inside);
         this.changes = new Changes(program, layout, source);
         this.generics = move(generics);
-        this.opened = zeros(bodies);
-        for (let i: uint32 = 0; i < bodies; i += 1) {
-            for (
-                let j: uint32 = 0;
-                j < routineSubject(program, layout.selected, new Id<InstanceKey>(i)).count;
-                j += 1
-            ) {
-                if (positions.lookup(i, j) !== null) {
-                    this.opened.replace(i, 1);
-                }
-            }
-        }
+        this.opened = openBodies(program, layout, positions);
         this.layoutsOpen = move(open);
         this.payloads = move(payloads);
         this.routinesOpen = move(positions);

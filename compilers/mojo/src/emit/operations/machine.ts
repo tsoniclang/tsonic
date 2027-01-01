@@ -139,13 +139,16 @@ export function storage(
     frame: mut<Frame>,
     target: MachineTarget,
     values: IdList<Expression>,
-    row: Storage,
     site: SourceSite,
     element: TypeId | null,
 ): ExpressionId {
     const carrier = frame.link.program.types.carrier(target.type);
     if (carrier === null) {
         throw new Error("Missing closed carrier");
+    }
+    const row = target.operation;
+    if (!is<Storage>(row)) {
+        throw new Error("Expected a storage action");
     }
     const result = plainCall(frame, values, storageName(row), site);
     const grant = projection(target);

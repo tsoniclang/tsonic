@@ -721,8 +721,8 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
 }
 
 export function backingOwner(reading: Reading, use: Use): BindingRef | null {
-    const fresh = is<Lend>(use.access) && reading.body.place(use) === null;
-    if (use.mode.owned() || !(fresh || is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
+    const lends = is<Lend>(use.access);
+    if (use.mode.owned() || !(lends || is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
         return null;
     }
     const backing: borrow<Location | null> = use.wholeBacking;
@@ -732,7 +732,8 @@ export function backingOwner(reading: Reading, use: Use): BindingRef | null {
         is<BindingRef>(backing.root) &&
         (saved === null || backing.root.position !== saved.position) &&
         rowCount(backing.path) === 0 &&
-        reading.body.binding(backing.root).mode.owned()
+        reading.body.binding(backing.root).mode.owned() &&
+        (!lends || (reading.body.binding(backing.root).temporary && !use.sourceUnchanged))
     ) {
         return backing.root;
     }

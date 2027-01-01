@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Host } from "@program/targets/control/bodies";
@@ -30,6 +30,15 @@ function composed(program: Program, type: TypeId): boolean {
 }
 
 // The arguments of a class or a record, or the alternatives of a union, as the declaration writes them and as they are.
+class Demand implements ImplicitlyCopyable {
+    readonly subject: Subject;
+    readonly position: uint32;
+    constructor(subject: Subject, position: uint32) {
+        this.subject = subject;
+        this.position = position;
+    }
+}
+
 class Parts {
     private readonly inside: IdList<TypeRow>;
     private readonly closed: IdList<TypeRow>;
@@ -301,7 +310,7 @@ export class Bounds {
                             owner !== null &&
                             j < subject.offset &&
                             this.floor(program, families.source, owner, j) !== 0);
-                    if (!known && this.needs(program, layout, families, subject, id, j)) {
+                    if (!known && this.needs(program, layout, families, new Demand(subject, j), id)) {
                         this.ends.insert(i, j, 1);
                         moved = true;
                     }
@@ -311,14 +320,9 @@ export class Bounds {
     }
 
     // Whether the body holds an owned value of this parameter, or hands the parameter to something that does.
-    private needs(
-        program: Program,
-        layout: Layout,
-        families: Families,
-        subject: Subject,
-        id: InstanceId,
-        position: uint32,
-    ): boolean {
+    private needs(program: Program, layout: Layout, families: Families, demand: Demand, id: InstanceId): boolean {
+        const subject = demand.subject;
+        const position = demand.position;
         const body = layout.selected.body(id.position, new Host());
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
             const row = rowAt(body.bindings, i);
@@ -328,7 +332,7 @@ export class Bounds {
             }
             if (
                 (row.mode.owned() && families.generics.ownsPosition(program, subject, declared, position)) ||
-                this.asks(program, families, subject, declared, row.type, position)
+                this.asks(program, families, demand, declared, row.type)
             ) {
                 return true;
             }
@@ -337,7 +341,7 @@ export class Bounds {
             const ref = body.expressionRef(i);
             const row = body.expression(ref);
             const declared = row.reachable ? families.source.expression(id, ref) : null;
-            if (declared !== null && this.asks(program, families, subject, declared, row.type, position)) {
+            if (declared !== null && this.asks(program, families, demand, declared, row.type)) {
                 return true;
             }
             const target = row.reachable ? instanceTarget(row.kind) : null;
@@ -365,14 +369,9 @@ export class Bounds {
     }
 
     // Whether the type names a class with this parameter that asks for an end.
-    private asks(
-        program: Program,
-        families: Families,
-        subject: Subject,
-        type: TypeId,
-        actual: TypeId,
-        position: uint32,
-    ): boolean {
+    private asks(program: Program, families: Families, demand: Demand, type: TypeId, actual: TypeId): boolean {
+        const subject = demand.subject;
+        const position = demand.position;
         if (!composed(program, type)) {
             return false;
         }
@@ -382,7 +381,7 @@ export class Bounds {
             const asking = this.floor(program, families.source, actual, i) !== 0;
             if (
                 (asking && families.generics.ownsPosition(program, subject, inside, position)) ||
-                this.asks(program, families, subject, inside, parts.actual(i), position)
+                this.asks(program, families, demand, inside, parts.actual(i))
             ) {
                 return true;
             }

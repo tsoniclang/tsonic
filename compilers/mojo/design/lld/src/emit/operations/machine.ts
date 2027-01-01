@@ -48,7 +48,6 @@ export function storage(
     frame: mut<Frame>,
     target: MachineTarget,
     values: IdList<Expression>,
-    row: Storage,
     site: SourceSite,
     element: TypeId | null,
 ): ExpressionId {

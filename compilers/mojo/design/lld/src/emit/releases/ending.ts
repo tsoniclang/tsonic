@@ -81,6 +81,17 @@ export class Endings {
     routed(link: mut<Link>, passing: IdList<Statement>): IdList<Statement> {
         design();
     }
+
+    endField(
+        this: mut<Endings>,
+        link: mut<Link>,
+        name: string,
+        source: TypeId | null,
+        type: TypeId,
+        loop: ExpressionId | null,
+    ): void {
+        design();
+    }
 }
 
 export function fieldEnding(link: mut<Link>, type: TypeId, place: ExpressionId, loop: ExpressionId | null): Statement {
@@ -94,17 +105,6 @@ export function takenField(
     place: ExpressionId,
     statements: mut<IdList<Statement>>,
 ): ExpressionId {
-    design();
-}
-
-export function endField(
-    link: mut<Link>,
-    endings: mut<Endings>,
-    name: string,
-    source: TypeId | null,
-    type: TypeId,
-    loop: ExpressionId | null,
-): void {
     design();
 }
 

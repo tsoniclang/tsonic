@@ -22,6 +22,7 @@ import {
     conventionOwn,
     conventionEnd,
     conventionRead,
+    SignatureInput,
     Outcome,
     Parameter,
     InteriorOrigin,
@@ -294,14 +295,14 @@ export function activeConstructor(
     fields: IdList<StructField>,
     number: uint32,
     active: string | null,
-    content: Id<Type>,
+    content: SignatureInput,
 ): Method {
     let inputs = new IdList<Parameter>();
     const which = link.tree.bindings.add(temporary("which", 1));
     const label = whichType(link, number);
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, which, label)));
     const part = link.tree.bindings.add(temporary("payload", 1));
-    inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, part, content)));
+    inputs.append(link.tree.parameters.add(new Parameter(content.convention, part, content.type)));
     let body = new IdList<Statement>();
     const self = link.tree.addExpression(receiver);
     const discriminant = link.tree.fields.at(fields.at(0)).name;
@@ -314,7 +315,7 @@ export function activeConstructor(
         let value: ExpressionId;
         if (active !== null && field === active) {
             const input = reference(link.tree, part);
-            value = take(link.tree, input);
+            value = content.convention.same(conventionOwn) ? take(link.tree, input) : input;
         } else {
             value = link.tree.addExpression(absent);
         }
@@ -324,6 +325,29 @@ export function activeConstructor(
     const block = link.tree.block(body);
     const routine = new Routine(parameters, new Outcome(null, null), block, false, null);
     return new Method("__init__", conventionMake, null, routine);
+}
+
+function armConstructors(
+    link: mut<Link>,
+    type: TypeId,
+    fields: IdList<StructField>,
+    methods: mut<IdList<Method>>,
+): void {
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const arm = link.program.types.member(type, i);
+        const number = link.names.families.tag(link.program, type, arm);
+        const none = absence(link.program, arm);
+        const name = none ? null : itemName(link, type, arm);
+        link.inside = true;
+        const content = none
+            ? link.plain(intrinsicNoneType)
+            : link.layout.boxes.has(arm)
+              ? boxedType(link, type, arm)
+              : payloadType(link, type, arm);
+        link.inside = false;
+        const make = activeConstructor(link, fields, number, name, new SignatureInput(conventionOwn, content));
+        methods.append(link.tree.methods.add(make));
+    }
 }
 
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
@@ -385,21 +409,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         fields.append(link.tree.fields.add(new StructField(fieldName, optional)));
     }
     if (separate) {
-        for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
-            const arm = link.program.types.member(type, i);
-            const number = link.names.families.tag(link.program, type, arm);
-            const none = absence(link.program, arm);
-            const name = none ? null : itemName(link, type, arm);
-            link.inside = true;
-            const content = none
-                ? link.plain(intrinsicNoneType)
-                : link.layout.boxes.has(arm)
-                  ? boxedType(link, type, arm)
-                  : payloadType(link, type, arm);
-            link.inside = false;
-            const make = activeConstructor(link, fields, number, name, content);
-            methods.append(link.tree.methods.add(make));
-        }
+        armConstructors(link, type, fields, methods);
     }
     if (
         !read &&

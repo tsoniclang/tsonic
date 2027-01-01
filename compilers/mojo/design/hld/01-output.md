@@ -198,7 +198,6 @@ The [file disposition](writer.md#file-disposition) lists the transitions. This i
           number.ts              Render the selected operation, domain and arithmetic policy
           packed.ts             vector values and operations
           text.ts                String assembly
-        subject.ts             the parameters of a body and the places that a type names
           union.ts               Native tags and selected conversions
           unions.ts              places of arms and fields inside a union
           view.ts                Typed receiver representation and requirement calls
@@ -543,7 +542,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/slots` | `moved.ts`, `parts.ts`, `split.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `carried.ts`, `chooser.ts`, `contracts.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `parameters.ts`, `receiver.ts`, `sequence.ts`, `struct.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `captures.ts`, `choice.ts`, `constant.ts`, `fields.ts`, `guard.ts`, `number.ts`, `packed.ts`, `text.ts`, `union.ts`, `unions.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `contracts.ts`, `definitions.ts`, `generic.ts`, `layout.ts`, `loan.ts`, `pending.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts`, `options.ts` |
 | `src/runtime` | `catalog.ts`, `files.ts` |
@@ -565,6 +564,8 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 - `tree/intrinsic` owns prelude names that bindings can hide. The runtime catalog owns names imported from `tsonic_runtime`. The printer owns fixed syntax.
 
 ## 3. What is read from Program
+
+Layout uses `Subject` and `routineSubject` from shared `program/targets/parameters/subject.ts`. Shared owns the order and identity of the parameters of each body. The Mojo layout module `generic.ts` supplies `genericClass`, `openField` and `Generics` to selection and emission.
 Call `select(assembly, choices)` with the original Assembly. Keep its single Selection alive for the whole project. The [writer LLD](writer.md) gives the visit order. [All forty decisions](body-answers.md) identify the exact read and the Mojo choice. Use Program for declarations, layouts, contracts, constant data and source sites. Selection.facts supplies the closed demand. The sole executable input is Selection.body(number, domain).
 
 | Consumer | Shared input | Mojo decision |

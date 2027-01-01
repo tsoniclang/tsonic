@@ -13,7 +13,7 @@ import { applied } from "../adapters/apply.js";
 import { member, method0, method1, reference, load } from "../frame/expression.js";
 import type { ExpressionId } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { endField, ending, Endings } from "../releases/ending.js";
+import { ending, Endings } from "../releases/ending.js";
 import { loopParameter } from "../frame/arguments.js";
 import { contentType, origin, pointerTo, storeType, openInput } from "./typing.js";
 import { releaseName } from "../../layout/view.js";
@@ -114,7 +114,7 @@ function releasing(link: mut<Link>, id: ClosureId): Method {
             const fails = link.layout.releasing.throws(fieldType);
             endings.add(link, guard, fails);
         } else {
-            endField(link, endings, name, null, fieldType, loop);
+            endings.endField(link, name, null, fieldType, loop);
         }
     }
     const statements = endings.finish(link);

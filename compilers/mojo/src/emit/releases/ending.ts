@@ -397,6 +397,32 @@ export class Endings {
         result.append(link.tree.addStatement(new If(test, yes, null)));
         return move(result);
     }
+
+    // The end of a field with a planned release.
+    endField(
+        this: mut<Endings>,
+        link: mut<Link>,
+        name: string,
+        source: TypeId | null,
+        type: TypeId,
+        loop: ExpressionId | null,
+    ): void {
+        const self = link.tree.addExpression(receiver);
+        const place = member(link.tree, self, name);
+        const throws = link.layout.releasing.throws(type);
+        if (opens(link, source)) {
+            const owner = take(link.tree, place);
+            const end = openRelease(link, type, owner);
+            this.add(link, new Evaluate(end, true), throws);
+            return;
+        }
+        const statement = fieldEnding(link, type, place, loop);
+        if (converted(link, type)) {
+            this.native(link, statement, throws);
+        } else {
+            this.add(link, statement, throws);
+        }
+    }
 }
 
 // try: step
@@ -433,32 +459,6 @@ export function takenField(
     const owner = still(link.program, type) ? place : take(link.tree, place);
     statements.append(link.tree.addStatement(new Inferred(name, owner, false)));
     return reference(link.tree, name);
-}
-
-// The end of a field with a planned release.
-export function endField(
-    link: mut<Link>,
-    endings: mut<Endings>,
-    name: string,
-    source: TypeId | null,
-    type: TypeId,
-    loop: ExpressionId | null,
-): void {
-    const self = link.tree.addExpression(receiver);
-    const place = member(link.tree, self, name);
-    const throws = link.layout.releasing.throws(type);
-    if (opens(link, source)) {
-        const owner = take(link.tree, place);
-        const end = openRelease(link, type, owner);
-        endings.add(link, new Evaluate(end, true), throws);
-        return;
-    }
-    const statement = fieldEnding(link, type, place, loop);
-    if (converted(link, type)) {
-        endings.native(link, statement, throws);
-    } else {
-        endings.add(link, statement, throws);
-    }
 }
 
 // The call of a hook.

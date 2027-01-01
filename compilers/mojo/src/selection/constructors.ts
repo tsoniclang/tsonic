@@ -1,4 +1,3 @@
-import { ValueUses } from "@program/targets/parameters/uses";
 import type { Representatives } from "@program/targets/definitions";
 import type { Families } from "../layout/definitions.js";
 import { Cleanup } from "@core/storage/layout";
@@ -148,7 +147,6 @@ export class RecordUses {
     private hosts: Uint32Vector;
     private devices: Uint32Vector;
     private made: Uint32Vector;
-    uses: ValueUses;
     private taken: Uint32Vector;
 
     constructor(program: Program, selection: Selection) {
@@ -157,7 +155,6 @@ export class RecordUses {
         this.hosts = zeros(count);
         this.devices = zeros(selection.facts.kernels.devices.count());
         this.made = zeros(program.types.count());
-        this.uses = new ValueUses();
         this.taken = zeros(program.types.count());
         for (let i: uint32 = 0; i < selection.facts.index.constantCount(); i += 1) {
             const constant = program.value(selection.facts.index.constantAt(i));
@@ -184,7 +181,6 @@ export class RecordUses {
             this.made.replace(walk.assemblies.at(i), 1);
         }
         if (is<Host>(body.domain)) {
-            this.uses.collect(body);
             for (let i: uint32 = 0; i < walk.transfers.count(); i += 1) {
                 this.taken.replace(walk.transfers.at(i), 1);
             }

@@ -2,8 +2,7 @@ import type { Changes } from "./changes.js";
 /** [lld] The native definitions of generic classes, records, unions and routines. A class has one struct. Records, unions and optional values are structural and keep a comparison of their payloads. A routine stands in the struct if its text is the same for all applications, otherwise beside it. */
 import type { IdList } from "@base/identity/list";
 import type { InstanceKey } from "@core/storage/key";
-import type { mut } from "@platform/core";
-import type { ValueUses } from "./exposure.js";
+import type { borrow, mut, owned } from "@platform/core";
 import { design } from "../../design.js";
 import { Contracts } from "./contracts.js";
 import type { Intrinsic } from "../tree/intrinsic.js";
@@ -12,10 +11,21 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
 import { type origins, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Definitions, type Representatives } from "@program/targets/definitions";
+import { Definitions, type ExternalForms, type Representatives } from "@program/targets/definitions";
 import { type TypeId } from "@types/rows/type-rows";
 import { Generics } from "./generic.js";
 import type { Layout } from "./layout.js";
+
+/** [lld] One view of the demanded types, public identities and selected witnesses while forming native definitions. */
+export class FamilySelection {
+    readonly defined: borrow<Uint32Vector, defined>;
+    readonly visible: borrow<Uint32Vector, visible>;
+    readonly witnesses: borrow<Uint32Vector, witnesses>;
+
+    constructor(defined: Uint32Vector, visible: Uint32Vector, witnesses: Uint32Vector) {
+        design();
+    }
+}
 
 export class Families {
     readonly contracts: Contracts;
@@ -25,14 +35,7 @@ export class Families {
     readonly changes: origins<Changes, program | layout>;
     readonly generics: Generics;
 
-    constructor(
-        program: Program,
-        layout: Layout,
-        defined: Uint32Vector,
-        visible: Uint32Vector,
-        witnesses: Uint32Vector,
-        uses: ValueUses,
-    ) {
+    constructor(program: Program, layout: Layout, selected: FamilySelection, externals: owned<ExternalForms>) {
         design();
     }
     /** [lld] The bounds follow the bodies, which the rows above select. */
