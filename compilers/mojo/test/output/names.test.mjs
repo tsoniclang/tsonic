@@ -366,7 +366,7 @@ test("text reads from list elements, map keys and stored views do not create Str
         function own(view: View): string { return through(view); }
         export function main(): void {
             const text = "a long text with storage";
-            const words = [text];
+            const words: string[] = [text];
             let table = new Map<string, string>();
             table.set(text, text);
             if (!inspect(words, table)) throw new Error("read");
