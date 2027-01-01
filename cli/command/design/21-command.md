@@ -359,6 +359,10 @@ A target supplies files, findings and next steps through `Output`. The command a
 
 ## 6. Collecting
 
+Identify a package by its index while opening it. Borrow the instance name from the opened
+package for subsequent resolution. For coverage, keep the target name independent of the row
+while recording importers and losses. A module can import itself.
+
 **System selection.** In `configure`, call `plan.system("linux")` or `plan.system("macos")` for a fixed output system. A portable target leaves it unset. The command asks [the final source question](#6-collecting) for a fixed system after all Tsonic providers and sources have been found, even if no platform names remain. The platform reader receives only the surviving requests.
 
 **Archive check.** For the [package archive table](../../../docs/handbook/modules/platform-bindings.md#bind-a-function-in-an-archive) resolve the declared key from the operation's owning instance. The shared command selects by the requested system and architecture, never by the build machine. Resolve and confine the real file inside that instance, protect it as a build input, and inspect each selected archive once. Check its members, object format, machine, exported definitions and linkage against the requested ABI. Reject external member references, missing or conflicting symbols, mismatched architectures and a reused identity with different contents. A name appearing in an undefined reference supplies no implementation. Give writers the verified archive identity and exact symbol, with the checked operation from [the foreign call rules](../../../docs/handbook/modules/platform-bindings.md). No writer searches for an archive or repeats its inspection. Each writer still verifies the operation's native representation and calling convention. The platform links it.

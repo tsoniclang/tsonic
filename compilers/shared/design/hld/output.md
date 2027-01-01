@@ -186,6 +186,20 @@ value, reference, byref-like and null forms and required constraints. Rust inclu
 lifetime relations. Mojo includes origins and required capabilities. A writer keeps concrete copies when
 it cannot express the operation at the required cost. No representation choice enters the program.
 
+### Storage and operations
+
+Compare the fields of a class with their declared parameters restored. A field depends on the
+storage of its type. A method depends on the operations it uses and the calls it makes. A change
+in a method cannot by itself change the enclosing storage. Preserve each selected operation,
+its effects and its order. Express differences statically whenever that adds no run-time work.
+
+For example, a map stores keys and values. Only a lookup needs its key comparison and only an
+end that releases a value needs that release. JavaScript can erase the arguments when the same
+operations apply. C# can call a constrained key operation without boxing. Rust can put a release
+bound on the implementation that ends the values. Mojo can constrain the key of the lookup to
+supply its hash. None needs a second map just because those operations differ. An argument used
+only as a type marker entails no operation on a value.
+
 ## Departures
 
 | Rule | Source | JavaScript | C# | Rust | Mojo |

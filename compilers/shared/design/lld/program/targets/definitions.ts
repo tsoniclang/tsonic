@@ -2,7 +2,10 @@
  * Own the written representative of every selected host instance and nominal or union layout.
  * Retain the verified rows and ids. Record open type positions before substitution.
  * Start together only within a single template or nominal declaration. Compare ordered
- * fields, signatures, storage, operations, uses and outcomes with the parameters restored.
+ * fields and their storage with the parameters restored. Compare signatures, operations,
+ * uses and outcomes at the routine that requires them. Propagate a field storage split to
+ * its container and a callee split to its callers. Do not propagate a method split back
+ * to its receiver. Keep the selected operations for every closed application.
  * Choose a single loan policy before solving. With joinLoans, combine
  * the two may requirements after solving, once per partition. Otherwise
  * preserve each selected requirement as part of equality with no additions
