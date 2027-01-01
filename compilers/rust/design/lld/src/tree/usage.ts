@@ -1,4 +1,5 @@
 /** [lld]
+ * Register the Plain constructor separately from other stores to the same callable.
  * Owns: Names, constructors and invocations referenced by Rust declarations and expressions, including public exports.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
@@ -16,6 +17,12 @@ export class Usage {
         design();
     }
     names(path: string): boolean {
+        design();
+    }
+    plain(this: mut<Usage>, path: string): void {
+        design();
+    }
+    hasPlain(path: string): boolean {
         design();
     }
     store(this: mut<Usage>, path: string): void {

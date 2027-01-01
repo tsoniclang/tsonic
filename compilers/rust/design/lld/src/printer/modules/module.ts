@@ -5,7 +5,7 @@ import type { Module, StaticValue } from "../../tree/item.js";
  * One inline module per directory. Reference each physical file from its
  * enclosing directory, with crate visibility across sibling directories.
  * Collect the complete set of crate declarations before writing its directory tree once.
- * Shift each authored position by the import lines and the preceding breaks in this module.
+ * Pass the authored positions of the completed module directly to its file.
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
@@ -14,7 +14,7 @@ import type { Parts, ImportNames } from "./imports.js";
 import type { owned } from "@platform/core";
 import type { List } from "@platform/list";
 import type { NativeAlias, Struct, Trait, SliceView } from "../../tree/item.js";
-import { Authored, RustFile, RustVariant } from "../files.js";
+import { RustFile, RustVariant } from "../files.js";
 import type { Tree } from "../../tree/tree.js";
 
 /** [lld] Retain only the header, metadata and typed fragments until the appended definitions are known. */
@@ -24,7 +24,6 @@ export class Draft {
     body: Parts;
     variants: List<RustVariant>;
     statics: List<string>;
-    authored: List<Authored>;
 
     constructor(prefix: string, path: string, header: string) {
         design();

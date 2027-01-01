@@ -10,7 +10,7 @@ import { queues } from "../release/work.js";
 import { driverModule } from "../driver.js";
 import { binding, declarationSite } from "../names.js";
 import { TextIndex } from "@base/text/text-index";
-import { type List, appendRow, createList, replaceRow, rowAt, rowCount } from "@platform/list";
+import { type List, appendRow, createList, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, startsAt, unitLength } from "@platform/strings";
 import { concat, decimal } from "../../platform/format.js";
 import { enumeration } from "../enum.js";
@@ -81,7 +81,6 @@ export class Draft {
     body: Parts;
     variants: List<RustVariant>;
     statics: List<string>;
-    authored: List<Authored>;
 
     constructor(prefix: string, path: string, header: string) {
         this.prefix = prefix;
@@ -90,17 +89,10 @@ export class Draft {
         this.body = new Parts();
         this.variants = createList<RustVariant>();
         this.statics = createList<string>();
-        this.authored = createList<Authored>();
     }
 
     finish(this: owned<Draft>, tail: Parts | null, scopes: ImportNames): RustFile {
-        const output = this.body.render(this.prefix, this.header, tail, scopes);
-        for (let i: uint32 = 0; i < rowCount(this.authored); i += 1) {
-            const row = rowAt(this.authored, i);
-            const line = row.line + output.lines + rowAt(output.offsets, i);
-            const shifted = new Authored(line, row.word, row.declaration, row.write, row.item);
-            replaceRow(this.authored, i, move(shifted));
-        }
+        let output = this.body.render(this.prefix, this.header, tail, scopes);
         const emptyVariants = createList<RustVariant>();
         const variants = move(this.variants);
         this.variants = move(emptyVariants);
@@ -108,8 +100,8 @@ export class Draft {
         const statics = move(this.statics);
         this.statics = move(emptyStatics);
         const emptyAuthored = createList<Authored>();
-        const authored = move(this.authored);
-        this.authored = move(emptyAuthored);
+        const authored = move(output.authored);
+        output.authored = move(emptyAuthored);
         return new RustFile(this.path, output.text, move(variants), move(statics), move(authored));
     }
 }
@@ -176,6 +168,27 @@ function moduleDeclarations(out: mut<Writer>, tree: Tree): void {
     directories(out, modules, true);
 }
 
+// The types file may also contain source records and tagged choices.
+// Only a file consisting entirely of generated support has its own lint scope.
+function authoredTypes(tree: Tree, prefix: string): boolean {
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<Enumeration | LoanEnum>(item)) {
+            const word = is<Enumeration>(item) ? item.name : item.name;
+            if (tree.usage.names(concat("crate::", concat(prefix, word)))) {
+                return true;
+            }
+        } else if (
+            is<Struct>(item) &&
+            item.form.words !== null &&
+            tree.usage.names(concat("crate::", concat(prefix, item.name)))
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): Draft {
     const statements = new Statements();
     const blocks = new NestedBlocks(statements);
@@ -186,7 +199,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     }
     if (publicTypes !== null) {
         prelude(out, tree, publicTypes);
-    } else if (prefix === "tsonic_types::") {
+    } else if (prefix === "tsonic_types::" && !authoredTypes(tree, prefix)) {
         out.text("#![warn(dead_code)]");
         out.line();
     }
@@ -284,13 +297,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
     if (publicTypes !== null) {
         scope(out, tree, "");
     }
-    const empty = createList<Authored>();
     const rest = new Parts();
-    const authored = move(out.authored);
-    out.authored = move(empty);
     const body = move(out.parts);
     out.parts = move(rest);
-    draft.authored = move(authored);
     draft.body = move(body);
     return move(draft);
 }

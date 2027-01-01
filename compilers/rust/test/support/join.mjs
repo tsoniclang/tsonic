@@ -142,7 +142,10 @@ function batch(rows, release) {
     }
     writeFileSync(
         join(folder, "Cargo.toml"),
-        `[package]
+        `[workspace]
+members = ["case_*"]
+
+[package]
 name = "calls"
 version = "0.0.0"
 edition = "2024"

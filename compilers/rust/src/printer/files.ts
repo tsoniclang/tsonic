@@ -1,14 +1,16 @@
 import type { List } from "@platform/list";
 import { move, type owned, type uint32 } from "@platform/core";
 
-// The native test client selects and observes a variant by its payload type.
+// A selected source union declares its arm and its single payload at the same site.
 export class Authored {
+    union: string | null;
     readonly line: uint32;
     readonly word: string;
     readonly declaration: boolean;
     readonly write: boolean;
     readonly item: boolean;
     constructor(line: uint32, word: string, declaration: boolean, write: boolean, item: boolean) {
+        this.union = null;
         this.line = line;
         this.word = word;
         this.declaration = declaration;

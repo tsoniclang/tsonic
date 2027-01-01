@@ -53,6 +53,9 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId, exposed: boolea
     const run = tree.types.run(inputs);
     let form = forms.layout.arrow(forms.program, id);
     form.bound = form.bound && exposed;
+    if (exposed && !form.pointer) {
+        tree.usage.plain(arrowPath(id));
+    }
     const group = form.group;
     if (group !== null) {
         tree.queues.group(group, form.executor);

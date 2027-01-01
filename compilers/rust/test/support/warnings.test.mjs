@@ -92,3 +92,41 @@ test("an unused item warning needs an authored declaration for every primary spa
     assert.equal(classify(authored, [{ ...spans[0], expansion: { macro_decl_name: "generated!" } }]), null);
     assert.equal(classify(authored, []), null);
 });
+
+test("a selected tagged alternative covers its own constructor and payload only", () => {
+    const folder = resolve("choices");
+    const path = "tsonic_types.rs";
+    const line = "    Range(&'a Range),";
+    const text = "pub enum TermLoan<'a> {\n" + line + "\n}";
+    const arm = { item: true, declaration: true, write: false, line: 2, word: "Range", union: "TermLoan" };
+    function classify(column, end, rendered = line, records = [arm]) {
+        return sourceWarning(
+            {
+                level: "warning",
+                code: { code: "dead_code" },
+                spans: [
+                    {
+                        is_primary: true,
+                        file_name: resolve(folder, path),
+                        line_start: 2,
+                        line_end: 2,
+                        column_start: column,
+                        column_end: end,
+                        text: [{ text: rendered }],
+                    },
+                ],
+            },
+            folder,
+            [{ path, text, authored: records }],
+        );
+    }
+    const constructor = classify(5, 10).sites[0];
+    assert.equal(constructor.union, "TermLoan");
+    assert.equal(constructor.arm, "Range");
+    assert.equal(constructor.payload, null);
+    assert.equal(classify(11, 20).sites[0].payload, 0);
+    assert.equal(classify(15, 20), null);
+    assert.equal(classify(5, 10, "    Other(&'a Range),"), null);
+    assert.equal(classify(11, 20, line, []), null);
+    assert.equal(classify(11, 20, line, [arm, arm]), null);
+});

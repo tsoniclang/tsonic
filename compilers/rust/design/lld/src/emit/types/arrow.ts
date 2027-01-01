@@ -1,4 +1,5 @@
 /** [lld]
+ * Record the public function pointer constructor separately from a captured callable or boxed adapter.
  * Owns: The code of an arrow.
  * Excludes: Reading verification instructions or deciding program behavior.
  */

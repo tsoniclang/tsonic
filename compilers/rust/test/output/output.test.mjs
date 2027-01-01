@@ -377,7 +377,8 @@ export function add(n: int32, x: int32): int32 {
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
     assert.match(code, /let f = Function_\d+::Captures0\(Captures0 \{ field0: n \}\);/);
-    assert.match(code, /match self \{ Self::Plain\(f\) => f\(a0\), Self::Captures0\(environment\) => /);
+    assert.match(code, /match self \{\s*Self::Captures0\(environment\) => /);
+    assert.doesNotMatch(code, /\bPlain\(/);
     assert.doesNotMatch(code, /Box::new\(|Rc::new\(|dyn /);
 });
 
@@ -912,8 +913,9 @@ test("only authored declarations receive the project dead code policy", async ()
     const text = project.files.map(f => f.text).join("\n");
     assert.equal(text.match(/#!\[allow\(dead_code\)\]/g)?.length, 1);
     assert.doesNotMatch(text, /#\[allow\((dead_code|unused_mut|unused_imports|deprecated)\)\]/);
-    const file = project.files.find(f => f.path === "app/main.rs");
+    const file = project.files.find(f => f.text.includes("retained: i32"));
     const field = file.authored.find(site => site.item && site.word === "retained");
+    assert.ok(field);
     assert.match(file.text.split("\n")[field.line - 1], /retained: i32/);
     const { runClient } = await import("../support/build.mjs");
     runClient(project, "fn main() { assert_eq!(library::read(7),7); }");

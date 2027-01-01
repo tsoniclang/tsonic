@@ -1,9 +1,10 @@
 import type { List } from "@platform/list";
+import type { Authored } from "../files.js";
 import type { owned } from "@platform/core";
 /** [lld]
  * An operator chain uses the ordinary measured group. A null break on a delimiter only adjusts the continuation depth. Break before the operator, which stays with its following operand.
  * Owns: Typed path positions and one import decision per spelling in a file.
- * Resolve every path once for printing. Measure a group against the resulting pieces. Keep the expanded form at the marked delimiters only. Track added lines at each authored position.
+ * Resolve every path once for printing. Measure a group against the resulting pieces. Keep the expanded form at the marked delimiters only. Record final one-based lines at the authored positions of both streams during rendering.
  * Use distinct boundary variants for opening, separating, closing, tracking a source position and indenting a continuation.
  * Fall back to a free emitted item name before qualifying it with a parent. Never qualify a discarded local alias.
  * Use the nearest enclosing module to distinguish a runtime function from a shadowing local, just as for a generated function.
@@ -48,7 +49,7 @@ export class Parts {
         design();
     }
     /** [lld] Locate the next authored name in this module after optional line breaks. */
-    mark(this: mut<Parts>): void {
+    mark(this: mut<Parts>, site: owned<Authored>): void {
         design();
     }
     /** [lld] Retain any continuation indentation after an explicit newline. */
@@ -94,10 +95,9 @@ export class Parts {
 
 export class Rendered {
     readonly text: string;
-    readonly lines: uint32;
-    readonly offsets: List<uint32>;
+    authored: List<Authored>;
 
-    constructor(text: string, lines: uint32, offsets: owned<List<uint32>>) {
+    constructor(text: string, authored: owned<List<Authored>>) {
         design();
     }
 }

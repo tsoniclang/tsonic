@@ -42,7 +42,7 @@ export function main(): void {
     try { fail(new First()); } catch (error) { return; }
     throw new Error("missed failure");
 }`);
-    assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
+    assert.match(types, /Plain\(fn\(\) -> i32\),\s*Captures\d+\(Captures\d+\)/);
     assert.match(types, /fn read\(&self\) -> i32;/);
     assert.match(types, /fn fail\(&self\) -> Result<i32,/);
     assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
@@ -159,7 +159,7 @@ export function main(): void {
     const f = (): int32 => n;
     if (apply(f) !== 1 || apply(one) !== 1) throw new Error("stored");
 }`);
-    assert.match(types, /Plain\(fn\(\) -> i32\), Captures\d+\(Captures\d+\)/);
+    assert.match(types, /Plain\(fn\(\) -> i32\),\s*Captures\d+\(Captures\d+\)/);
     assert.match(code, /let f = [\w:]+::Captures\d+\(Captures\d+ \{ field0: n \}\);/);
     assert.match(code, /\bf\.call\(\)/);
     assert.doesNotMatch(code, /Box::new\(|dyn /);

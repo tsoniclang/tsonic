@@ -1,5 +1,3 @@
-import { createList, type List } from "@platform/list";
-import type { Authored } from "./files.js";
 import { Parts } from "./modules/imports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
@@ -37,7 +35,6 @@ export class Writer {
     private executorBinding: uint32;
     private usesExecutor: boolean;
     private usesSteps: boolean;
-    authored: List<Authored>;
     lineNumber: uint32;
     depth: uint32;
     surface: boolean;
@@ -56,7 +53,6 @@ export class Writer {
         this.executorBinding = 0;
         this.usesExecutor = false;
         this.usesSteps = false;
-        this.authored = createList<Authored>();
         this.lineNumber = 1;
         this.surface = false;
         this.callerName = "executor";

@@ -399,8 +399,9 @@ export function beginInvocation(out: mut<Writer>, form: ArrowForm | null): void 
 function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow, reads: boolean): void {
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
-        out.text(concat("if let Self::", source.variant));
-        out.text("(function) = self { return ");
+        out.line();
+        out.text(concat("Self::", source.variant));
+        out.text("(function) => ");
         if (!row.form.plain && source.form.plain) {
             out.text("Ok(");
         }
@@ -416,12 +417,12 @@ function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow, reads: boolean):
         if (row.form.plain && !source.form.plain) {
             out.text('.expect("verified infallible call")');
         }
-        out.text("; } ");
+        out.text(",");
     }
 }
 
 function caseType(out: mut<Writer>, item: ClosureCase): void {
-    out.text(concat(", ", item.name));
+    out.text(item.name);
     out.text(item.local ? "(" : "(Box<");
     out.text(item.name);
     if (item.borrowed) {
@@ -432,7 +433,7 @@ function caseType(out: mut<Writer>, item: ClosureCase): void {
 
 function caseCall(out: mut<Writer>, item: ClosureCase): void {
     const entry = item.entry;
-    out.text(concat(", Self::", item.name));
+    out.text(concat("Self::", item.name));
     out.text("(environment) => ");
     const producer = is<TaskStart>(entry.effect);
     if (!entry.form.plain || producer) {
@@ -451,16 +452,16 @@ function caseCall(out: mut<Writer>, item: ClosureCase): void {
 
 function caseEnd(out: mut<Writer>, item: ClosureCase): void {
     const form = item.entry.form;
-    out.text(concat(" if let Self::", item.name));
+    out.line();
+    out.text(concat("Self::", item.name));
+    out.text("(environment) => ");
     if (form.recursive) {
-        out.text("(e) = value { return ");
         out.path("tsonic_runtime::Step::step");
         out.text("(");
     } else {
-        out.text("(e) = self { return ");
         endCall(out, true, form.executor !== null);
     }
-    out.text(item.local ? "e" : "*e");
+    out.text(item.local ? "environment" : "*environment");
     if (form.recursive) {
         out.text(", ");
         out.steps();
@@ -468,85 +469,80 @@ function caseEnd(out: mut<Writer>, item: ClosureCase): void {
     } else {
         endTail(out, form.executor !== null);
     }
-    out.text(" }");
+    out.text(",");
 }
 
-// Whether an arm of a recursive function value ends its content by the name `value`.
-function endsArm(tree: Tree, row: Arrow): boolean {
-    if (row.form.mixed || row.form.bound) {
-        return true;
+function endCases(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    const path = concat("crate::tsonic_types::", row.name);
+    let native = tree.usage.hasPlain(path) || tree.usage.constructs(path);
+    out.text("match self {");
+    out.depth += 1;
+    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
+        const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
+        if (source.form.pointer) {
+            native = true;
+            continue;
+        }
+        out.line();
+        out.text(concat("Self::", source.variant));
+        out.text("(f) => ");
+        const sourceGroup = source.form.group;
+        const group = row.form.group;
+        if (group !== null && sourceGroup !== null && sourceGroup === group) {
+            out.path("tsonic_runtime::Step::step");
+            out.text("(f, ");
+            out.steps();
+            out.text("),");
+        } else {
+            endCall(out, true, source.form.executor !== null);
+            out.text("f");
+            endTail(out, source.form.executor !== null);
+            out.text(",");
+        }
+    }
+    if (row.form.mixed) {
+        out.line();
+        out.text("Self::Independent(end) => end(false),");
     }
     for (let i = row.firstCase; i < row.afterCases; i += 1) {
-        if (tree.closures.row(i).entry.form.recursive) {
-            return true;
-        }
+        caseEnd(out, tree.closures.row(i));
     }
-    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
-        if (!tree.suppliers.at(tree.suppliers.item(row.suppliers, i)).form.pointer) {
-            return true;
+    if (row.form.bound) {
+        out.line();
+        out.text("Self::Bound(f) => f.end(");
+        if (row.form.recursive) {
+            out.steps();
+        } else if (row.form.executor !== null) {
+            out.executor();
         }
+        out.text("),");
     }
-    return false;
+    if (native) {
+        out.line();
+        out.text("_ => Ok(()),");
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }
 
 function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const executor = row.form.executor;
     const owner = row.form.borrowed ? concat(row.name, "<'_>") : row.name;
     const count = row.suppliers.count + (row.afterCases - row.firstCase);
-    const step = stepOwner(tree, row.name, row.form.borrowed ? 1 : 0, row.form.group, false);
+    const manual = count !== 0 || row.form.bound || row.form.mixed;
     if (row.form.recursive) {
+        const step = stepOwner(tree, row.name, row.form.borrowed ? 1 : 0, row.form.group, false);
         header(out, step, true, executor, row.form.group);
-        if (endsArm(tree, row)) {
-            out.text("let value = self; ");
-        }
     } else {
         releaseHeader(out, owner, new ReleaseForm(true, executor, false, count <= smallRelease));
+        out.text(" ");
     }
-    for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
-        const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
-        if (source.form.pointer) {
-            continue;
-        }
-        out.text(concat(" if let Self::", source.variant));
-        out.text(row.form.recursive ? "(f) = value { " : "(f) = self { ");
-        const sourceGroup = source.form.group;
-        const group = row.form.group;
-        if (group !== null && sourceGroup !== null && sourceGroup === group) {
-            out.text("return ");
-            out.path("tsonic_runtime::Step::step");
-            out.text("(f, ");
-            out.steps();
-            out.text(") }");
-            continue;
-        }
-        out.text("return ");
-        endCall(out, true, source.form.executor !== null);
-        out.text("f");
-        endTail(out, source.form.executor !== null);
-        out.text(" }");
+    if (manual) {
+        endCases(out, tree, row);
+    } else {
+        out.text("Ok(())");
     }
-    if (row.form.mixed) {
-        out.text(
-            row.form.recursive
-                ? " if let Self::Independent(end) = value { return end(false) }"
-                : " if let Self::Independent(end) = self { return end(false) }",
-        );
-    }
-    for (let i = row.firstCase; i < row.afterCases; i += 1) {
-        caseEnd(out, tree.closures.row(i));
-    }
-    if (row.form.bound && row.form.recursive) {
-        out.text(" if let Self::Bound(f) = value { return f.end(");
-        out.steps();
-        out.text(") }");
-    } else if (row.form.bound) {
-        out.text(" if let Self::Bound(f) = self { return f.end(");
-        if (executor !== null) {
-            out.executor();
-        }
-        out.text(") }");
-    }
-    out.text(" Ok(())");
     if (row.form.recursive) {
         endStep(out);
     } else {
@@ -554,7 +550,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.endExecutor();
     }
     releaseHeader(out, owner, new ReleaseForm(false, executor, false, true));
-    if (row.firstCase !== row.afterCases || row.form.bound || row.form.mixed || row.suppliers.count !== 0) {
+    if (manual) {
         endCall(out, true, executor !== null);
         out.text("self");
         endTail(out, executor !== null);
@@ -578,37 +574,50 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.borrowed) {
         out.text("<'env>");
     }
-    out.text(concat(" { Plain(", concat(quantifier(row.result), "fn(")));
-    signature(out, tree, row);
-    out.text(")");
+    out.text(" {");
+    out.depth += 1;
+    if (tree.usage.hasPlain(path)) {
+        out.line();
+        out.text(concat("Plain(", concat(quantifier(row.result), "fn(")));
+        signature(out, tree, row);
+        out.text("),");
+    }
     const bounds = concat(row.form.sent ? " + Send" : "", row.form.sync ? " + Sync" : "");
-    const close = concat(bounds, ">)");
+    const close = concat(bounds, ">),");
     for (let i = row.firstCase; i < row.afterCases; i += 1) {
+        out.line();
         caseType(out, tree.closures.row(i));
+        out.text(",");
     }
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
-        out.text(concat(", ", concat(source.variant, "(")));
-        out.text(concat(source.name, source.form.borrowed ? "<'env>)" : ")"));
+        out.line();
+        out.text(concat(source.variant, "("));
+        out.text(concat(source.name, source.form.borrowed ? "<'env>)," : "),"));
     }
     if (row.form.mixed) {
-        out.text(", Independent(Box<dyn FnOnce(bool) -> Result<(), ");
+        out.line();
+        out.text("Independent(Box<dyn FnOnce(bool) -> Result<(), ");
         out.path("tsonic_runtime::Failure");
         out.text(">");
         out.text(close);
     }
     if (stored) {
         // A value that is stored and never called has no reader.
-        out.text(", Stored(Box<dyn ");
+        out.line();
+        out.text("Stored(Box<dyn ");
         out.text(quantifier(row.result));
         out.text(row.form.consumes ? "FnOnce(" : "Fn(");
         signature(out, tree, row);
         out.text(close);
     }
     if (row.form.bound) {
-        out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, close)));
+        out.line();
+        out.text(concat("Bound(Box<dyn Bound_", concat(row.name, close)));
     }
-    out.text(" }");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
     out.line();
     if (!stored && !callable && !row.form.bound && !row.form.mixed) {
         return endArrow(out, tree, row);
@@ -644,10 +653,10 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.line();
     }
     if (callable) {
-        storedCall(out, tree, row, stored);
+        storedCall(out, tree, row, stored, false);
         if (row.form.exclusive && !row.form.consumes) {
             out.line();
-            readCall(out, tree, row, stored);
+            storedCall(out, tree, row, stored, true);
         }
     }
     out.text(" }");
@@ -667,64 +676,61 @@ function callLifetimes(row: Arrow): string {
     return concat(names, ">");
 }
 
-function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
-    out.text(concat("pub fn call", callLifetimes(row)));
-    out.text(row.form.consumes ? "(self" : row.form.exclusive ? "(&mut self" : "(&self");
+// A shared receiver can only reach closure bodies that read the environment.
+function storedCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean, reads: boolean): void {
+    out.text(concat(reads ? "pub fn call_ref" : "pub fn call", callLifetimes(row)));
+    out.text(reads ? "(&self" : row.form.consumes ? "(self" : row.form.exclusive ? "(&mut self" : "(&self");
     inputs(out, tree, row, true);
     result(out, tree, row);
-    out.text(row.scoped ? " where 'env: 'scope { " : " { ");
-    suppliedCall(out, tree, row, false);
-    out.text("match self { Self::Plain(f) => ");
-    invoke(out, row.inputs.count, "f(", false);
+    out.text(row.scoped ? " where 'env: 'scope {" : " {");
+    out.depth += 1;
+    out.line();
+    out.text("match self {");
+    out.depth += 1;
+    if (tree.usage.hasPlain(concat("crate::tsonic_types::", row.name))) {
+        out.line();
+        invoke(out, row.inputs.count, "Self::Plain(f) => f(", false);
+        out.text(",");
+    }
+    suppliedCall(out, tree, row, reads);
+    let excluded = false;
     for (let i = row.firstCase; i < row.afterCases; i += 1) {
-        caseCall(out, tree.closures.row(i));
+        const item = tree.closures.row(i);
+        if (reads && item.mutates) {
+            excluded = true;
+        } else {
+            out.line();
+            caseCall(out, item);
+            out.text(",");
+        }
     }
     if (stored) {
-        invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
+        out.line();
+        invoke(out, row.inputs.count, "Self::Stored(f) => f(", false);
+        out.text(",");
     }
     if (row.form.bound) {
-        invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
+        out.line();
+        invoke(out, row.inputs.count, "Self::Bound(f) => f.call(", false);
+        out.text(",");
     }
-    if (row.form.mixed) {
-        out.text(", Self::Independent(job) => job(true)");
+    if (row.form.mixed && !reads) {
+        out.line();
+        out.text("Self::Independent(job) => job(true)");
         if (row.form.plain) {
             out.text('.expect("infallible independent invocation")');
         }
+        out.text(",");
     }
-    if (row.suppliers.count !== 0) {
-        out.text(", _ => unreachable!()");
+    if (excluded || (reads && row.form.mixed)) {
+        out.line();
+        out.text("_ => unreachable!(),");
     }
-    out.text(" } }");
-}
-
-// A shared loan reaches only functions that change nothing. The checker lends a changing one exclusively.
-function readCall(out: mut<Writer>, tree: Tree, row: Arrow, stored: boolean): void {
-    out.text(concat("pub fn call_ref", concat(callLifetimes(row), "(&self")));
-    inputs(out, tree, row, true);
-    result(out, tree, row);
-    out.text(row.scoped ? " where 'env: 'scope { " : " { ");
-    suppliedCall(out, tree, row, true);
-    out.text("match self { Self::Plain(f) => ");
-    invoke(out, row.inputs.count, "f(", false);
-    let excluded = row.suppliers.count !== 0;
-    for (let i = row.firstCase; i < row.afterCases; i += 1) {
-        const item = tree.closures.row(i);
-        if (item.mutates) {
-            excluded = true;
-        } else {
-            caseCall(out, item);
-        }
+    for (let depth: uint32 = 0; depth < 2; depth += 1) {
+        out.depth -= 1;
+        out.line();
+        out.text("}");
     }
-    if (stored) {
-        invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
-    }
-    if (row.form.bound) {
-        invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
-    }
-    if (excluded) {
-        out.text(", _ => unreachable!()");
-    }
-    out.text(" } }");
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {

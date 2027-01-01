@@ -1,3 +1,4 @@
+import type { Witness } from "./bounds.js";
 import type { Families } from "./definitions.js";
 import { type Requirement } from "@core/storage/layout";
 import type { Selection, UnionSupply } from "@program/targets/control/select";
@@ -204,7 +205,7 @@ export class Layout {
 
     // A static trait method has one native signature across all its implementations.
     private joinInputs(this: mut<Layout>): void {
-        const witnesses = this.families.bounds.witnesses;
+        const witnesses: borrow<List<Witness>> = this.families.bounds.witnesses;
         if (rowCount(witnesses) === 0) {
             return;
         }

@@ -683,7 +683,7 @@ function writeFunctionValue(
     if (!is<Id<ClosureKey>>(target)) {
         const item = plain(forms, type, target);
         if (!item.form.pointer) {
-            frame.tree.usage.name(item.alias);
+            frame.tree.usage.plain(item.alias);
         }
         return frame.expression(item);
     }
@@ -706,8 +706,8 @@ function writeFunctionValue(
             const native = new ArrowForm(true, "pointer", false, false, false);
             return frame.expression(new Arrow(arrowPath(type), path, new Arity(count, false, false), true, native));
         }
-        if (!form.pointer) {
-            frame.tree.usage.name(entry.alias);
+        if (!form.pointer && !form.independent && !form.once && !form.job) {
+            frame.tree.usage.plain(entry.alias);
         }
         return frame.expression(entry);
     }

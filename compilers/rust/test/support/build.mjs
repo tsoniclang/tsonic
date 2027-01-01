@@ -104,12 +104,9 @@ export function build(folder, release, name = "application") {
 // Check the authored declarations through the project policy. Generated
 // support and all other diagnostics remain the responsibility of the writer.
 function buildWithWarnings(folder, args) {
-    const encoded = process.env.CARGO_ENCODED_RUSTFLAGS;
-    const env =
-        encoded === undefined
-            ? { RUSTFLAGS: ((process.env.RUSTFLAGS ?? "") + " --force-warn=dead_code").trim() }
-            : { CARGO_ENCODED_RUSTFLAGS: [encoded, "--force-warn=dead_code"].filter(Boolean).join("\x1f") };
-    return execute(folder, "cargo", args, env);
+    return execute(folder, "cargo", args, {
+        RUSTC_WORKSPACE_WRAPPER: fileURLToPath(new URL("./warnings.sh", import.meta.url)),
+    });
 }
 
 // Builds a program of the author. Rust reports a write that the program itself never reads, and the writer keeps it.
@@ -144,13 +141,41 @@ function unusedItems(primary, folder, files) {
             .slice(span.column_start - 1, span.column_end - 1)
             .join("");
         const file = files.find(file => resolve(folder, file.path) === resolve(span.file_name));
-        const matches = file?.authored?.filter(
-            row => row.item && row.declaration && row.line === span.line_start && row.word === word,
-        );
+        const matches = file?.authored?.filter(row => {
+            if (!row.item || !row.declaration || row.line !== span.line_start) {
+                return false;
+            }
+            if (!row.union) {
+                return row.word === word;
+            }
+            // Every selected alternative is a single-field tuple variant.
+            // Use its recorded declaration, never the name of a type in the diagnostic.
+            const line = span.text[0].text;
+            if (file.text.split("\n")[row.line - 1] !== line) {
+                return false;
+            }
+            const before = Array.from(line)
+                .slice(0, span.column_start - 1)
+                .join("");
+            const after = Array.from(line)
+                .slice(span.column_end - 1)
+                .join("");
+            if (before === "    " && word === row.word) {
+                return after.startsWith("(") && after.endsWith("),");
+            }
+            return before === "    " + row.word + "(" && after === "),";
+        });
         if (matches?.length !== 1) {
             return null;
         }
-        sites.push({ file: file.path, line: span.line_start, column: span.column_start, word });
+        const site = { file: file.path, line: span.line_start, column: span.column_start, word };
+        const row = matches[0];
+        if (row.union) {
+            site.union = row.union;
+            site.arm = row.word;
+            site.payload = span.column_start === 5 ? null : 0;
+        }
+        sites.push(site);
     }
     return { code: "dead_code", sites };
 }
@@ -277,7 +302,10 @@ ${dependency}
     );
     write(
         "Cargo.toml",
-        `[package]
+        `[workspace]
+members = ["library"]
+
+[package]
 name = "public_client"
 edition = "2024"
 version = "0.1.0"

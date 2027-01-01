@@ -5,8 +5,6 @@
  */
 
 import { Parts } from "./modules/imports.js";
-import type { List } from "@platform/list";
-import type { Authored } from "./files.js";
 import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type mut, type origins, type uint32 } from "@platform/core";
 import type { Block } from "../tree/block.js";
@@ -44,7 +42,6 @@ export class Writer {
     qualified: boolean;
     /** [lld] The printer of the blocks in the text of this writer. An expression copies it and passes the writer to it for a change. */
     readonly blocks: origins<NestedBlocks, blocks>;
-    authored: List<Authored>;
     lineNumber: uint32;
     /** [lld] The active native Result label while printing the corresponding protected block. */
     forwarding: uint32 | null;

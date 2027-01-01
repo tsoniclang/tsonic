@@ -1,3 +1,4 @@
+import { concat } from "../platform/format.js";
 import { TextIndex } from "@base/text/text-index";
 import { type mut, type uint32 } from "@platform/core";
 
@@ -18,6 +19,13 @@ export class Usage {
     }
     names(path: string): boolean {
         return this.named.lookup(path) !== null;
+    }
+    plain(this: mut<Usage>, path: string): void {
+        this.name(path);
+        this.store(concat(path, "::Plain"));
+    }
+    hasPlain(path: string): boolean {
+        return this.constructs(concat(path, "::Plain"));
     }
     store(this: mut<Usage>, path: string): void {
         this.stored.intern(path);

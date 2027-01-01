@@ -19,6 +19,8 @@ export class RustVariant {
 
 /** [lld] A source declaration or write on the indicated one-based native line. */
 export class Authored {
+    /** [lld] A union arm records its owning declaration. The single field of this arm occupies slot zero. */
+    union: string | null;
     readonly line: uint32;
     readonly word: string;
     readonly declaration: boolean;

@@ -1,5 +1,6 @@
+import { Authored } from "./files.js";
 import { concat } from "../platform/format.js";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, move, type mut, type uint32 } from "@platform/core";
 import { endCall, endTail, ReleaseForm, releaseHeader, smallRelease } from "./release/header.js";
 import { enumStep } from "./release/step.js";
 import { LoanEnum, type Enumeration } from "../tree/item.js";
@@ -84,6 +85,9 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
             recursive = true;
         }
         out.line();
+        let site = new Authored(out.lineNumber, arm.name, true, false, true);
+        site.union = name;
+        out.parts.mark(move(site));
         out.text(arm.name);
         out.text("(");
         renderType(out, tree, arm.type, true);

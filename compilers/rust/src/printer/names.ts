@@ -1,9 +1,8 @@
 import type { Run } from "../tree/run.js";
 import { sliceUnits } from "@platform/strings";
 import type { CheckedPayload } from "../tree/statement.js";
-import { appendRow } from "@platform/list";
 import { Authored } from "./files.js";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { numberText } from "./numbers.js";
 import { quote } from "./words.js";
 import { Literal } from "../tree/literal.js";
@@ -137,8 +136,7 @@ export function closeVariant(out: mut<Writer>, tag: VariantPath): void {
 }
 
 export function declarationSite(out: mut<Writer>, word: string): void {
-    out.parts.mark();
-    appendRow(out.authored, new Authored(out.lineNumber, word, true, false, true));
+    out.parts.mark(new Authored(out.lineNumber, word, true, false, true));
 }
 
 export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaration: boolean, write: boolean): void {
@@ -146,9 +144,7 @@ export function origin(out: mut<Writer>, tree: Tree, id: Id<Binding>, declaratio
     if (local === null || !local.authored || tree.receiver(id) || tree.bindings.at(id).capture !== null) {
         return;
     }
-    out.parts.mark();
-    let site = new Authored(out.lineNumber, local.word, declaration, write, false);
-    appendRow(out.authored, move(site));
+    out.parts.mark(new Authored(out.lineNumber, local.word, declaration, write, false));
 }
 
 // The author keeps a name that nothing reads, such as the owner of a value that only has to end.
