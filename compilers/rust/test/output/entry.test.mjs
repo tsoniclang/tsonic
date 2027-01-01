@@ -121,7 +121,8 @@ export function match(): int32 {return 1;}`;
     assert.equal(original.match[0], "r#match");
     assert.match(original.grams[1], /::types::Weight$/);
     assert.match(original.width[1], /::types::RecordWidth$/);
-    assert.match(original.small[1], /::types::ParcelInt32$/);
+    assert.match(original.small[1], /::types::app::main::Parcel<i32>$/);
+    assert.match(original.large[1], /::types::app::main::Parcel<i64>$/);
     assert.notEqual(original.small[1], original.large[1]);
     const parameter = name => "library::types::" + original[name][1].split("::types::")[1];
     const client = `

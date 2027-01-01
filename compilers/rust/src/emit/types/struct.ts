@@ -99,8 +99,12 @@ function declarations(
                     site,
                 );
             }
+            if (!forms.families.groups.layout(type).same(type)) {
+                continue;
+            }
+            const generic = forms.families.applied(type);
             let args = new IdList<Type>();
-            for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
+            for (let j: uint32 = 0; !generic && j < program.types.argumentCount(type); j += 1) {
                 const parameter = program.types.argument(type, j);
                 const arg = nativeArgument(tree, typesOf, parameter);
                 if (arg === null) {
@@ -110,6 +114,7 @@ function declarations(
             }
             const spelling = rustPath(tree, path);
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
+            alias.generic = generic;
             alias.scoped = forms.environments.group(type);
             alias.lifetime = !alias.scoped && forms.lifetime(type);
             place(tree, modules, typesOf, type, alias);

@@ -15,7 +15,10 @@ import type { Selection } from "./publication/select.js";
 function family(peers: mut<LoanPeers>, a: SelectedBody, b: SelectedBody): void {
     peers.join(a.signature.result.loanNode, b.signature.result.loanNode);
     for (let i: uint32 = 0; i < rowCount(a.bindings); i += 1) {
-        peers.join(rowAt(a.bindings, i).storage.loanNode, rowAt(b.bindings, i).storage.loanNode);
+        const left = rowAt(a.bindings, i);
+        if (left.declared !== null) {
+            peers.join(left.storage.loanNode, rowAt(b.bindings, i).storage.loanNode);
+        }
     }
 }
 

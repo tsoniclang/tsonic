@@ -21,6 +21,7 @@ import type { Selection } from "@program/targets/publication/select";
 import type { Definitions, Representatives } from "@program/targets/definitions";
 import {
     kindArray,
+    kindApplication,
     kindUnsafeCell,
     kindBlock,
     kindCallable,
@@ -32,7 +33,7 @@ import {
     kindString,
     kindUnion,
 } from "@types/domains/domains";
-import { LibraryType, ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
+import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
 import { pointer, viewAddress, wholeRead } from "./loan.js";
 
@@ -215,7 +216,7 @@ function nativeArgument(program: Program, open: TypeId): boolean {
     }
     // A class, a record and a library type have a named or structural
     // Rust constructor. An application of a type parameter has neither.
-    return program.types.applied(open) && !is<ClassType | LibraryType>(shape) && !kind.same(kindRecord);
+    return kind.same(kindApplication);
 }
 
 class NativeFields {
@@ -223,13 +224,17 @@ class NativeFields {
     private readonly types: PairIndex;
     private readonly widths: Uint32Vector;
 
-    constructor(program: Program, source: Definitions, types: IdList<TypeRow>) {
+    constructor(program: Program, source: Definitions, types: IdList<TypeRow>, selection: Selection) {
         let positions = new PairIndex();
         let declared = new PairIndex();
         let storage = new PairIndex();
         let widths = zeros(program.types.count());
         for (let i: uint32 = 0; i < types.count(); i += 1) {
             const type = types.at(i);
+            if (program.types.kind(type).same(kindRecord) && supportedRecord(program, selection, source, type)) {
+                widths.replace(type.position, arity(program, source, type));
+                continue;
+            }
             const layout = program.classLayout(type);
             if (layout === null || !program.types.kind(type).same(kindNominal)) {
                 continue;
@@ -450,7 +455,7 @@ function variation(program: Program, ends: EndPlan, source: Definitions, groups:
         const currentBody = ends.selection.body(id.position, new Host());
         for (let j: uint32 = 0; j < rowCount(originalBody.bindings); j += 1) {
             const binding = rowAt(originalBody.bindings, j);
-            if (binding.mode.owned()) {
+            if (binding.declared !== null && binding.mode.owned()) {
                 positions.place(ends, first.position, j, binding.type, rowAt(currentBody.bindings, j).type);
             }
         }
@@ -698,7 +703,10 @@ export class Families {
             }
             for (let i: uint32 = 0; i < types.count(); i += 1) {
                 const type = types.at(i);
-                if (counts.at(groups.layout(type).position) < 2 || !ends.nativeEnd(type)) {
+                if (
+                    !ends.nativeEnd(type) ||
+                    (counts.at(groups.layout(type).position) < 2 && arity(program, source, type) === 0)
+                ) {
                     continue;
                 }
                 const cleanup = program.cleanup(type);
@@ -722,7 +730,7 @@ export class Families {
         }
         this.source = source;
         this.layouts = move(counts);
-        this.nativeFields = new NativeFields(program, source, types);
+        this.nativeFields = new NativeFields(program, source, types, ends.selection);
         this.layoutsBySlot = layoutVariation(program, ends, source, groups, types);
         this.routines = routineCounts(groups, program.instances());
         this.bounds = new Bounds(program, ends.selection, source, groups, positions.varying);

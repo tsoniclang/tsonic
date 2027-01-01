@@ -19,6 +19,7 @@ import type { EndPlan } from "./ends.js";
  * Compare actual Rust access conventions. Use the shared class representative without any Rust layout key, even for a single application. Identify open parameters absent from the chosen storage.
  * Excludes: Deciding equivalence of shared program operations or deriving a parameter from its closed value.
  * A return home with no declaration and a temporary with a hidden declaration are internal uses of an open parameter.
+ * Only written positions correspond between bodies. Retain the parameters of a supported structural pattern used within a generic declaration even with one closed use. A destructor on one exact receiver requires explicit release if it cannot apply to the entire declaration.
  */
 import { design } from "../../design.js";
 import type { IdList } from "@base/identity/list";

@@ -18,12 +18,23 @@ import { design } from "../../design.js";
 import { type Captured, type FunctionValue, type JobValue, TaskStart } from "../tree/expression.js";
 import type { ArrowForm, Parameter, Type } from "../tree/type.js";
 import type { Arrow, Enumeration, Struct } from "../tree/item.js";
-import type { ReleaseForm } from "./release/header.js";
+import type { ReleaseForm, StepOwner } from "./release/header.js";
 
 import { type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 
 import type { Writer } from "./writer.js";
+
+/** [lld] Print the same receiver arguments in the release and step implementations, including the fixed arguments of a recursive application. Tie only the step to the queue lifetime. */
+export function stepHeader(
+    out: mut<Writer>,
+    tree: Tree,
+    owner: StepOwner,
+    form: ReleaseForm,
+    group: uint32 | null,
+): void {
+    design();
+}
 
 /** [lld] Print the release trait for the selected receiver with ordinary Rust type arguments, retaining each fixed argument and declaring only the actual binders. */
 export function releaseApplication(out: mut<Writer>, tree: Tree, row: Struct | Enumeration, form: ReleaseForm): void {

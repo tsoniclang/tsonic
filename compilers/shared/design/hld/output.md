@@ -116,7 +116,7 @@ inserts a builder in a loop.
 
 | Rule | Source | JavaScript | C# | Rust | Mojo |
 |---|---|---|---|---|---|
-| 62. Emit one native class per generic class. No automatic exceptions. A second class requires agreement on that particular case by Jeswin, Ada and Claude. Share methods through static requirements for cleanup, copying, hashing and comparison. Record and count every extra body by reason. | `class Box<T>` | `class Box` | `class Box<T>` | `struct Box<T>` | `struct Box[T: Movable]:` when movability is required |
+| 62. Emit one native class per generic class. No automatic exceptions. A second class requires unanimous agreement from the compiler maintainers on that particular case. Share methods through static requirements for cleanup, copying, hashing and comparison. Record and count every extra body by reason. | `class Box<T>` | `class Box` | `class Box<T>` | `struct Box<T>` | `struct Box[T: Movable]:` when movability is required |
 | 63. Evaluate `where`, conditional types, type functions, quotations and compile-time functions at compile time. Keep only the chosen constant or residual operation. No runtime type interpreter. | `where<isPowerOfTwo, N>` for `N = 8` | check erased | check erased | check erased | check erased |
 | 64. Preserve eager start, suspension and delivery. Use a frame if a native async function starts or resumes at a different time. | `async function read()` with work before `await` | `async function read()` with `await` | `async` method with `await` | eager prefix, then future | task with explicit continuation |
 | 65. Keep the function value, capture mode, escape, at-most-once contract and backing of returned loans. | `x => add(x, n)` | `x => add(x, n)` | delegate `x => Add(x, n)` or method group for a direct function | `\|x\| add(x, n)` with the selected call trait, `fn` only without captures | function or captured environment with `n` |
@@ -150,7 +150,7 @@ expression alongside its closed selection. Never reinterpret a checked type or r
 
 One native class represents every application of a generic class. The compiler cannot grant an
 exception. To propose one, present the source, actual output and evidence that the target cannot
-express one class. Jeswin, Ada and Claude must all agree on that case before implementation.
+express one class. All compiler maintainers must agree on that case before implementation.
 No exception is approved in advance. First check whether a parameter can be omitted at run time or
 whether its application can be passed as an ordinary type. Keep source identity and all static checks.
 A different end, failure, recursive queue, equality or hash never splits storage.

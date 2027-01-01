@@ -8,6 +8,7 @@ import { type GateMode } from "./choices.js";
  * Keep declared type parameters on the generic struct.
  * A generic struct records the missing storage parameters as one zero-sized marker and its field name.
  * FieldWord records the chosen spelling and whether that authored spelling requires a local case allowance.
+ * An external generic declaration keeps its native parameter list through a re-export. A closed alias names one application.
  * Excludes: Source semantics or an executable copy of shared instructions.
  */
 
@@ -227,6 +228,7 @@ export class StaticValue implements ImplicitlyCopyable {
 export class NativeAlias implements ImplicitlyCopyable {
     // For a closed application use the same lifetime parameters as the nominal declaration.
     applicationLifetimes: uint32 | null;
+    generic: boolean;
     lifetime: boolean;
     scoped: boolean;
     readonly name: string;

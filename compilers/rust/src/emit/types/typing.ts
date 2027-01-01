@@ -16,6 +16,7 @@ import { concat, decimal } from "../../platform/format.js";
 import { readPath } from "../../layout/view.js";
 import {
     kindArray,
+    kindTypeConstructor,
     kindAsyncSequence,
     kindCallable,
     kindInterface,
@@ -161,7 +162,7 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     const program: borrow<Program> = forms.program;
     // A closed constructor is interned with its captured arguments.
     // Its type witness is never read, evaluated or stored as data.
-    if (program.types.constructorArity(id) !== 0) {
+    if (program.types.kind(id).same(kindTypeConstructor)) {
         const unit = tree.types.add(new Type("()", null, null, null));
         return new Type("", unit, id.position + 1, null);
     }

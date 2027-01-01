@@ -365,6 +365,13 @@ function boundary(out: mut<Writer>, tree: Tree, native: boolean, routines: Routi
 }
 
 function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
+    if (item.generic) {
+        out.text("pub use ");
+        out.text(item.path);
+        out.text(" as ");
+        out.text(item.name);
+        return out.text(";");
+    }
     out.text("pub type ");
     out.text(item.name);
     const count = item.applicationLifetimes;

@@ -2,7 +2,6 @@ import {
     endCall,
     endStep,
     endTail,
-    header,
     queueName,
     ReleaseForm,
     releaseHeader,
@@ -34,6 +33,7 @@ import {
     inputType,
     printType,
     renderType,
+    stepHeader,
     releaseApplication,
     typeParameters,
 } from "./types.js";
@@ -384,7 +384,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, row: Struct): void {
         return descent(out, tree, name, release);
     }
     if (release.recursive) {
-        structureStep(out, tree, row.name, row.form.lifetimes, release);
+        structureStep(out, tree, row, release);
     } else {
         const small = release.actions.count <= smallRelease;
         let form = new ReleaseForm(release.fails, release.executor, release.changes, small);
@@ -589,7 +589,13 @@ function interfaceEnd(out: mut<Writer>, row: Trait, end: TraitEnd): void {
     }
     const name = concat("Box<dyn ", concat(row.name, row.lifetime ? " + '_>" : ">"));
     if (end.walk) {
-        header(out, new StepOwner(name, 0, false, false), end.fails, executor, end.group);
+        stepHeader(
+            out,
+            tree,
+            new StepOwner(name, 0, false, false),
+            new ReleaseForm(end.fails, executor, false, false),
+            end.group,
+        );
         out.text(row.name);
         out.text("::end(self, ");
         out.steps();

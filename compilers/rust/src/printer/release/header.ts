@@ -2,7 +2,7 @@ import { releaseMethod } from "../../tree/routine.js";
 import { type owned, Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { groupName } from "../../tree/work.js";
 import { concat } from "../../platform/format.js";
-import { lifetimeArguments } from "../names.js";
+import type { Struct, Enumeration } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import type { Writer } from "../writer.js";
@@ -90,11 +90,13 @@ export function queueName(group: uint32 | null): string {
 
 // What implements the step of a group. The rows of a tied group share one lifetime.
 export class StepOwner implements ImplicitlyCopyable {
+    declaration: Struct | Enumeration | null;
     readonly name: string;
     readonly lifetimes: uint32;
     readonly tied: boolean;
     readonly changes: boolean;
     constructor(name: owned<string>, lifetimes: uint32, tied: boolean, changes: boolean) {
+        this.declaration = null;
         this.name = name;
         this.lifetimes = lifetimes;
         this.tied = tied;
@@ -102,28 +104,21 @@ export class StepOwner implements ImplicitlyCopyable {
     }
 }
 
-// The body follows. Its caller ends with endStep, which knows whether the body used the work stack and the executor.
-export function header(
-    out: mut<Writer>,
-    owner: StepOwner,
-    fails: boolean,
-    executor: string | null,
-    group: uint32 | null,
-): void {
-    const queue = owner.tied ? concat(queueName(group), "<'a>") : queueName(group);
-    const name = concat(owner.name, lifetimeArguments(owner.lifetimes, "'_"));
-    releaseHeader(out, name, new ReleaseForm(fails, executor, false, false));
+export function stepTrait(out: mut<Writer>, queue: string, form: ReleaseForm, binders: string): void {
+    const executor = form.executor;
     out.text(" ");
     out.path(executor === null ? "tsonic_runtime::release_steps" : "tsonic_runtime::release_steps_with");
     out.text("(self");
     endTail(out, executor !== null);
-    if (!fails) {
+    if (!form.fails) {
         out.text('.expect("infallible release")');
     }
     out.text(" } }");
     out.endExecutor();
     out.line();
-    out.text(owner.tied ? "impl<'a> " : "impl ");
+    out.text("impl");
+    out.text(binders);
+    out.text(" ");
     out.path("tsonic_runtime::Step");
     out.text("<");
     out.path(queue);
@@ -132,8 +127,10 @@ export function header(
         out.text(executor);
     }
     out.text("> for ");
-    out.text(owner.tied ? concat(owner.name, lifetimeArguments(owner.lifetimes, "'a")) : name);
-    out.text(owner.changes ? " { fn step(mut self, " : " { fn step(self, ");
+}
+
+export function stepSignature(out: mut<Writer>, queue: string, executor: string | null, changes: boolean): void {
+    out.text(changes ? " { fn step(mut self, " : " { fn step(self, ");
     out.beginSteps(queue, executor);
     out.depth += 1;
     out.line();

@@ -52,7 +52,7 @@ allow(
     kindFloat32 kindFloat64 kindArray kindList kindSlice kindBlock kindUnsafeCell
     kindTask kindSequence kindAsyncSequence kindError
     kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
-    kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
+    kindUnion kindRecord kindNominal kindInterface kindApplication kindTypeConstructor numeric labelOf lengthVaries hasElements grows steps
     produces insideAt scalarDomain libraryKind convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`,
 );
