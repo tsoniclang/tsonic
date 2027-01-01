@@ -1,6 +1,7 @@
 import type { Run } from "../tree/run.js";
 import type { SourceSite } from "@program/targets/refusal";
 /** [lld]
+ * Give the origin of a whole reference its lifetime even when the selected element would pass by value in a closed routine.
  * Owns: Rust signatures, execution form and completion of one native item.
  * Read declaration comments from CommentGroup.items. Keep documentation and trailing lines on their declaration.
  * Reuse the same line storage for statement comments. Treat docs inside a function as ordinary comments.

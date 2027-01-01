@@ -4,7 +4,7 @@ import { type Requirement } from "@core/storage/layout";
 import type { Selection, UnionSupply } from "@program/targets/control/select";
 import type { ClosureId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
-import { pointer, smallValue } from "./loan.js";
+import { pointer, smallValue, wholeRead } from "./loan.js";
 import type { Facts } from "@program/targets/selection/facts";
 import { Host, type Signature, type Storage } from "@program/targets/control/bodies";
 import type { Boxes } from "./box.js";
@@ -369,7 +369,16 @@ export class Layout {
     }
 
     wholeResult(id: InstanceId, type: TypeId): boolean {
-        if (!this.program.types.kind(type).same(kindUnion) || this.families.generic(id)) {
+        const union = this.program.types.kind(type).same(kindUnion);
+        if (this.families.generic(id)) {
+            const open = this.families.source.result(id);
+            if (open === null || !is<Variable>(this.program.types.at(open).shape)) {
+                return false;
+            }
+            // A nominal read already has its address. The other forms expose a place at the call.
+            return !pointer(this.program, type, readPassing);
+        }
+        if (!union) {
             return false;
         }
         const number = this.selection.facts.bodies.instance(id);
@@ -377,17 +386,11 @@ export class Layout {
     }
 
     wholeUnion(type: TypeId, supply: UnionSupply | null, temporary: boolean): boolean {
-        if (
-            supply === null ||
-            supply.unknown ||
-            supply.lent ||
-            supply.narrower ||
-            optionalPayload(this.program, type) !== null
-        ) {
-            return false;
+        if (!temporary || supply === null || supply.escapes) {
+            return optionalPayload(this.program, type) === null && wholeRead(supply);
         }
-        if (!temporary || supply.escapes) {
-            return supply.whole && !supply.copied && !supply.moved;
+        if (supply.unknown || supply.lent || supply.narrower || optionalPayload(this.program, type) !== null) {
+            return false;
         }
         // An implicit source copy, for example of text, can still cost a
         // clone in Rust. Only a plain representation needs no second claim.

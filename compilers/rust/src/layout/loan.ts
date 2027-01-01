@@ -3,6 +3,7 @@ import { widthOf } from "@types/domains/numbers";
 import { type PassingMode, type TypeId, mutablePassing, ownedPassing, readPassing } from "@types/rows/type-rows";
 import type { ResultMode } from "@types/rows/origins";
 import { absence } from "./union.js";
+import type { UnionSupply } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
 import {
     kindAbsence,
@@ -15,6 +16,19 @@ import {
     kindUnion,
     numeric,
 } from "@types/domains/domains";
+
+/** Only stable, exact whole storage can supply a lasting address for a tagged value. */
+export function wholeRead(supply: UnionSupply | null): boolean {
+    return (
+        supply !== null &&
+        supply.whole &&
+        !supply.unknown &&
+        !supply.copied &&
+        !supply.moved &&
+        !supply.lent &&
+        !supply.narrower
+    );
+}
 
 // The way a callable value hands over its result.
 export function resultPassing(access: ResultMode): PassingMode {

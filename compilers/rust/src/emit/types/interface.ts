@@ -65,7 +65,7 @@ function method(
         inputs.append(tree.types.add(lent));
     }
     const plain = is<Witness>(key)
-        ? !forms.layout.families.bounds.fails(key.requirement)
+        ? !forms.layout.families.groups.requirementFails(key.requirement)
         : forms.layout.plainMethod(forms.program, key);
     const receives = is<Witness>(key)
         ? bodyExecutor(forms.layout.selection, forms.layout.selection.facts.bodies.instance(key.target))

@@ -1,5 +1,6 @@
 import type { EndPlan } from "./ends.js";
 /** [lld]
+ * Use the common address convention for a borrowed formal, including an optional or tagged value proven to come from whole storage. Keep constructed views separate.
  * A nominal type parameter carries its internal loans in R. Keep the address convention of &R or &mut R, including when the parameter address occurs in a returned field. Preserve all address relations from the selected signature.
  * Use separate domains for layout and routine keys. Combine corresponding actuals using shared release classes in slot order. Keep queued recursive payloads separate when the queue stores the concrete payload type.
  * Use the physical end plan prepared before selection. Classify arguments by the release path keys supplied by shared. Test representation and storage independently.

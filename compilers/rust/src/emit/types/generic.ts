@@ -376,22 +376,6 @@ export function bindRoutine(
         }
         return;
     }
-    const result = page.body.signature.result;
-    const open = page.layout.families.source.result(id);
-    if (
-        open !== null &&
-        result.mode.read() &&
-        !page.layout.pointer(result.type, result.mode) &&
-        page.layout.bitwise(result.type)
-    ) {
-        const shape = page.program.types.at(open).shape;
-        if (is<Variable>(shape) && !shape.asked) {
-            const position = page.layout.families.binder(page.program, id, shape);
-            if (position !== null) {
-                requirements.insert(position, 1, 1);
-            }
-        }
-    }
     const offset = ownerCount(page, id);
     const count = page.program.instance(id).application.actuals.count;
     item.parameters = parameters(tree, offset, count, requirements, page);

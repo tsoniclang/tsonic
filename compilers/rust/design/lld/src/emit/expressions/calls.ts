@@ -1,4 +1,6 @@
 /** [lld]
+ * For an owned, non-lending result, inline a single adjacent evaluated call at its first use, including a shared receiver. Visit inputs from the last to the first so a saved earlier argument cannot cross a later effect. Stop at an earlier activation or an observable release.
+ * For a static requirement use the member effect and the call effect of its final family. Retain selected paths and propagate a verified additional failure directly.
  * A statically dispatched call reads the member failure convention. Use qualified owner arguments whenever receiver notation is unavailable.
  * Consult the final family storage proof when eliminating a saved operand. A stored loan in any application rules out the substitution.
  * A direct mutable borrow marks the variable as written. This records access to the referent and is compatible with reborrowing it. Forbid taking the reference itself.
@@ -115,5 +117,10 @@ export function prepareInput(
     position: uint32,
     use: Use,
 ): void {
+    design();
+}
+
+/** [lld] Eliminate a single adjacent home for a nonescaping operand with the same native representation. A call, address or copy retains its original effects. */
+export function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     design();
 }

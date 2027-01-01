@@ -1,5 +1,6 @@
 import type { Families } from "./definitions.js";
 /** [lld]
+ * Use the same whole-result decision for a varying formal type and its concrete callers as in the family key. Preserve the selected convention of an open applied union.
  * Intersect compact value inputs across the selected implementations of a static member.
  * A field behind a direct parameter reference consumes its own address name only. Count all the interior names on the concrete target of a specialized field.
  * Use the precomputed end plan for native and explicit cleanup, including local calls and implementations. Resolve executor spelling only here after names have been assigned.

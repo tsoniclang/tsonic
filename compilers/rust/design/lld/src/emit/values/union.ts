@@ -1,4 +1,5 @@
 /** [lld]
+ * A reference to a whole formal result supplies a place. Only the caller converts that place to an optional view or reads a scalar from it.
  * A shared arm made from an exclusive address requires a shared reborrow before forming the variant. The saved variant must never own the exclusive address.
  * Owns: Rust enum tests and widening.
  * Read the type and loan form of the actual operand. A saved conversion supplies its target directly.

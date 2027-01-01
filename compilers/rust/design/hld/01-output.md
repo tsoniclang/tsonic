@@ -610,11 +610,19 @@ Rule 16. Use the ordered names of a selected binding or expression. When an arm,
 
 Rule 16. Keep one stable storage location per selected constant per lending module. Give a short literal a Rust constant name derived from its contents. Use the storage kind for an empty or long literal. Reserve authored module declarations and routines first. Number only colliding words in this module. The selected constant identity is a lookup key only. Adding an unrelated constant to another module must leave this name unchanged.
 
+### Borrowed results of open routines
+
+Rules 42, 47 and 62. When a result borrows a formal type from storage, return a reference to that formal type. The caller reads a scalar through the reference and borrows an optional payload with as_ref where the consumer requires a view. A caller that needs a place keeps the original place. A generic result introduces no Copy bound solely because one application reads a scalar.
+
+For a union including Option require the selected supply to prove that the result borrows the complete stored value, with no newly constructed arm, narrower source, implicit copy, move or unknown origin. A view assembled from individual arms retains a separate definition. Use the same decision in the family key, signature, return and caller. Preserve the ordinary closed convention for a fixed result type.
+
 ### Transfer of an adjacent input
 
 Rules 31, 39–47. A save in the selected program does not necessarily need a second Rust local. A read-only reference to an immutable plain local can be formed directly at an immediate use. Keep a temporary for a changed place, an escaping loan, captured or suspended storage, a manual owner, a required conversion, or a selected copy with its own acquisition.
 
 At call handoff take the contiguous suffix of unannotated synthetic holds whose sole use is that input. Inspect it in reverse while assembling the call in source order. Substitute only a bare local or its stable shared address. Require the same representation. Leave a separate hold wherever another input could need that local at an earlier activation, the save is an owner with cleanup, or the binding can be read again. No effect, store, user declaration or comment can be crossed. A discarded hold no longer claims the preferred name of a surviving local. Rewrapping an initializer for a producer cursor retains its declaration and name.
+
+An immediately consumed call result can stay in its operand, including the receiver or the base of a scalar field. Inspect the already prepared Rust inputs from right to left. A preceding effect, deferred mutable borrow, surviving home, capture, joint grant, explicit end, suspension or loan carried by the result prevents a transfer across that boundary. Retain the initializer with its failure operator at the original evaluation point. Conditions keep short-circuit order. An empty statement prefix does not require a block.
 
 ### Declaration loans and comments
 
@@ -942,7 +950,7 @@ index in a field does not require its domain to be copyable.
 
 A direct read input that is itself a retained type parameter takes a
 reference to that parameter for every member of the shared definition.
-The type of an owned argument, mutable argument or result continues to
+The type of an owned argument, mutable argument or fixed result continues to
 follow its selected representation. Keep indirect signatures, unproved
 representations and public entry points separate. A direct call supplies
 an existing reference or borrows the completed operand at handoff.
@@ -989,10 +997,13 @@ operation. A selected dynamic call retains its dynamic interface.
 
 The static bound, all of its implementations and every call agree on
 one input convention per member. Pass a compact read by value only if
-all witnesses do. Any witness that can fail requires a result on the
-trait method. Lift an infallible implementation at this boundary and
-unwrap a statically infallible invocation at its call. The trait adds
-no failure to the selected routine. A receiver-qualified call that
+all witnesses do. The final shared representatives determine whether the
+trait member returns a result and whether this call can fail within its
+family. Lift a total implementation at the trait boundary. A total family
+can unwrap a call to a fallible member. Preserve every selected failure
+route. Where only another witness of this family can fail, propagate
+directly along the route verified by shared. The trait adds no failure to
+a closed total routine. A receiver-qualified call that
 cannot use dot syntax keeps the owner arguments required to select a
 specialized implementation.
 

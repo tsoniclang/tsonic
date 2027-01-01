@@ -1,4 +1,5 @@
 /** [lld]
+ * Build each selected witness and its input convention. The shared representatives own member and invocation failure.
  * Map a forwarded argument by its open slot, taking a fixed value from the selected call target. The representative of the called family need not have that value.
  * Owns: The connections from selected static requirements to Rust trait witnesses and routine bounds.
  * Group methods of one interface only when the same closed receiver and type argument combinations
@@ -65,10 +66,6 @@ export class Bounds {
         groups: Representatives,
         positions: PairIndex,
     ) {
-        design();
-    }
-    /** [lld] A member needs a result if any selected implementation can fail. */
-    fails(key: RequirementKey): boolean {
         design();
     }
     /** [lld] The index of the first witness of the static trait that includes this member. */

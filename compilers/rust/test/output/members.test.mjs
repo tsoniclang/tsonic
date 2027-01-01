@@ -133,7 +133,7 @@ test("generic reads use one reference convention through a forwarding call", () 
     runClient(project, "fn main(){assert_eq!(library::run(),42);}");
 });
 
-test("a generic scalar read from indexed storage returns a copy", () => {
+test("a generic scalar read borrows indexed storage and the caller reads the scalar", () => {
     const { project, diagnostic } = emit(`
         function at<T>(rows:T[], i:uint32):borrow<T, rows> { return rows[i]; }
         export function run():int32 {
@@ -143,7 +143,8 @@ test("a generic scalar read from indexed storage returns a copy", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(code, /fn at<T: Copy>\(/);
+    assert.match(code, /fn at<(?:'a, )?T>\([^)]*\) -> Result<&(?:'a )?T, Failure>/);
+    assert.match(code, /\*at\(/);
     assert.equal(code.match(/fn at\w*[(<]/g)?.length, 1);
     runClient(project, "fn main(){assert_eq!(library::run().unwrap(),42);}");
 });
@@ -601,4 +602,89 @@ test("static witnesses share compact arguments and lift only the infallible impl
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
     assert.match(types, /fn find\(&self, a0: Key\) -> Result<i32,/);
     runClient(project, "fn main(){assert_eq!(library::run().unwrap(),42);}");
+});
+
+test("a family propagates a witness failure only where the verified route permits it", () => {
+    const { project, diagnostic } = emit(`
+        interface Query { score(n:int32):int32; }
+        class Plain implements Query { score(n:int32):int32 {return n;} }
+        class Checked implements Query {
+            score(n:int32):int32 { if(n<0) throw new Error("negative"); return n; }
+        }
+        function ask<Q extends Query>(q:Q, n:int32):int32 {
+            if(n===123) throw new Error("stop");
+            return q.score(n);
+        }
+        function handle<Q extends Query>(q:Q, n:int32):int32 {
+            try {return q.score(n);} catch(error) {return 7;}
+        }
+        export function run(n:int32):int32 {
+            const a=new Plain();
+            const b=new Checked();
+            const total=ask(a,n)+handle(a,n)+handle(b,n);
+            try {return total+ask(b,n);} catch(error) {return total;}
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(body.match(/fn ask\w*[(<]/g)?.length, 1);
+    assert.doesNotMatch(body, /\.score\(n\)\.expect\(/);
+    runClient(
+        project,
+        "fn main(){assert_eq!(library::run(-1).unwrap(),5);assert_eq!(library::run(8).unwrap(),32);assert!(library::run(123).is_err());}",
+    );
+});
+
+test("a complete tagged result shares the borrowed generic reader with a nominal result", () => {
+    const { project, diagnostic } = emit(`
+        class Count {
+            readonly n:int32;
+            constructor(n:int32){this.n=n;}
+        }
+        type Choice = Count | string;
+        function at<T>(rows:T[]):borrow<T,rows> { return rows[0]; }
+        export function run():int32 {
+            const mixed:Choice[]=[new Count(40)];
+            const plain:Count[]=[new Count(2)];
+            const optional:(Count|null)[]=[new Count(3)];
+            const numbers:int32[]=[4];
+            const first=at<Choice>(mixed);
+            if (typeof first === "string") return 0;
+            const second=at<Count|null>(optional);
+            if (second===null) return 0;
+            return first.n+at<Count>(plain).n+second.n+at<int32>(numbers);
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path === "app/main.rs").text;
+    assert.equal(body.match(/fn at\w*[(<]/g)?.length, 1);
+    assert.match(body, /fn at<(?:'a, )?T>\([^)]*\) -> Result<&(?:'a )?T, Failure>/);
+    runClient(project, "fn main(){assert_eq!(library::run().unwrap(),49);}");
+});
+
+test("an adjacent call stays under the short circuit in receiver, argument and field positions", () => {
+    const { project, diagnostic } = emit(`
+        class Count {
+            readonly n:int32;
+            constructor(n:int32){ this.n=n; }
+            same(n:int32):boolean {return this.n===n;}
+        }
+        function read(n:int32):Count {
+            if(n<0){throw new Error("negative");}
+            return new Count(n);
+        }
+        function check(c:Count):boolean {return c.n===3;}
+        export function run(enabled:boolean,n:int32):boolean {
+            return enabled && read(n).same(3) && check(read(n)) && read(n).n!==0;
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(f => f.text).join("\n");
+    assert.match(code, /&& read\(n\)\?\.same\(3\)/);
+    assert.match(code, /&& check\(&read\(n\)\?\)/);
+    assert.match(code, /&& read\(n\)\?\.n != 0/);
+    runClient(
+        project,
+        "fn main(){ assert!(!library::run(false,-1).unwrap()); assert!(library::run(true,-1).is_err()); assert!(library::run(true,3).unwrap()); assert!(!library::run(true,4).unwrap()); }",
+    );
 });

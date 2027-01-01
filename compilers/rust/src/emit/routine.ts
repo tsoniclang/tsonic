@@ -44,7 +44,8 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     const bound =
         (result.mode.owned() && page.layout.lifetime(outputType)) ||
         (origins.count() !== 0 &&
-            (page.layout.pointer(outputType, result.mode) ||
+            (page.wholeResult() ||
+                page.layout.pointer(outputType, result.mode) ||
                 page.layout.lifetime(outputType) ||
                 (result.mode.read() && page.layout.viewAddress(outputType))));
     const bare = page.wholeResult()

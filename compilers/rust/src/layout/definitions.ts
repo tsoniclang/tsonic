@@ -18,7 +18,7 @@ import type { Definitions, Representatives } from "@program/targets/definitions"
 import { kindCallable, kindInterface, kindList, kindNominal, kindSlice, kindUnion } from "@types/domains/domains";
 import { ClassType, Variable, type TypeId, type TypeRow } from "@types/rows/type-rows";
 import type { Boxes } from "./box.js";
-import { pointer, viewAddress } from "./loan.js";
+import { pointer, viewAddress, wholeRead } from "./loan.js";
 
 // Count applications, including the first, without scanning unselected bodies.
 function routineCounts(groups: Representatives, size: uint32): Uint32Vector {
@@ -219,10 +219,15 @@ function convention(
         return id.position;
     }
     if (output !== null && is<Variable>(program.types.at(output).shape) && !result.mode.owned()) {
-        if (distinctAccess(program, selection, result.type, result.mode.read())) {
+        const taggedResult = result.mode.read() && program.types.kind(result.type).same(kindUnion);
+        if (
+            taggedResult
+                ? !wholeRead(selection.unions.result(body.number))
+                : distinctAccess(program, selection, result.type, result.mode.read())
+        ) {
             return id.position;
         }
-        key = pointer(program, result.type, result.mode) ? 1 : 2;
+        key = 1;
     }
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const row = rowAt(body.bindings, i);
@@ -247,7 +252,7 @@ function convention(
             return id.position;
         }
         const address = uniform || pointer(program, row.type, row.mode);
-        const next = keys.count() + 3;
+        const next = keys.count() + 2;
         const prior = keys.insert(key, address ? 1 : 0, next);
         key = prior === null ? next : prior;
     }

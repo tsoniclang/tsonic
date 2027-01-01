@@ -3,6 +3,7 @@ import type { Tree } from "../../tree/tree.js";
 import { callTypes, ownerTypes } from "../types/generic.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
+import { Literal as NativeLiteral } from "../../tree/literal.js";
 import { Call, Literal, Read } from "@core/bodies/expressions";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import { BindingRef, ExpressionRef } from "@core/bodies/structure";
@@ -479,16 +480,24 @@ function finishInputs(
     const signature: borrow<CallSignature | TypeId> = call.target.signature;
     const destination: borrow<SharedTarget> = call.target.target;
     if (
-        values.count() === 1 &&
         is<Id<InstanceKey>>(destination) &&
         !is<Id<TypeRow>>(signature) &&
         !lends &&
-        page.program.types.kind(signature.result).numeric() &&
-        call.bounds === null
+        !page.layout.carriesLoan(signature.result) &&
+        call.bounds === null &&
+        call.callee === null
     ) {
-        const use: borrow<Use> = receiver === null ? rowAt(call.inputs, 0) : receiver;
-        const direct = adjacentInput(frame, page, use, values.at(0));
-        values.replace(0, direct);
+        const offset: uint32 = receiver === null ? 0 : 1;
+        const limit = transferablePrefix(frame, page, call, values);
+        for (let count = limit; count > 0; count -= 1) {
+            const i = count - 1;
+            const use: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+            if (use.save === null) {
+                continue;
+            }
+            const direct = adjacentInput(frame, page, use, values.at(i));
+            values.replace(i, direct);
+        }
     }
     const needsCaller = is<Id<ExternalKey>>(destination)
         ? externalExecutor(page.program, page.layout.selection, destination)
@@ -499,14 +508,39 @@ function finishInputs(
     }
 }
 
+// After removal, evaluation of the initializer follows these operands in Rust.
+// Only a stable shared place or literal can precede a delayed call.
+function transferablePrefix(
+    frame: Frame,
+    page: Source,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+): uint32 {
+    const receiver: borrow<Use | null> = call.receiver;
+    const offset: uint32 = receiver === null ? 0 : 1;
+    for (let i: uint32 = 0; i < values.count(); i += 1) {
+        const prior: borrow<Use> = receiver !== null && i === 0 ? receiver : rowAt(call.inputs, i - offset);
+        if (prior.mode.mutable() || jointGrant(page, prior) !== null || is<Deferred>(prior.activation)) {
+            return i + 1;
+        }
+        const id = values.at(i);
+        if (directBase(frame, id, false) === null && !is<NativeLiteral>(frame.tree.expressionAt(id))) {
+            return i + 1;
+        }
+    }
+    return values.count();
+}
+
 // The only consumer takes the value here. Never cross a statement or
 // borrow a temporary beyond this Rust expression.
-function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
+export function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: ExpressionId): ExpressionId {
     const saved = use.save;
     if (
         saved === null ||
         use.convert !== null ||
+        use.separated !== null ||
         use.mode.mutable() ||
+        jointGrant(page, use) !== null ||
         rowAt(frame.storage, saved.position).explicitEnd ||
         rowAt(frame.storage, saved.position).guardedLoan
     ) {
@@ -526,23 +560,31 @@ function adjacentInput(frame: mut<Frame>, page: Source, use: Use, value: Express
     }
     const argument = frame.tree.expressionAt(value);
     const source = is<Address>(argument) ? frame.tree.expressionAt(argument.place) : argument;
-    if (!is<Variable>(source) || !source.name.same(frame.name(saved)) || source.write) {
+    if (
+        !is<Variable>(source) ||
+        !source.name.same(frame.name(saved)) ||
+        source.write ||
+        frame.tree.mixed(source.name) ||
+        frame.tree.reads(source.name) !== 1
+    ) {
         return value;
     }
+    const origin = page.body.expression(use.expression);
+    const call =
+        row.mode.owned() &&
+        row.type.same(origin.type) &&
+        !page.layout.ends(row.type) &&
+        !page.layout.carriesLoan(row.type) &&
+        is<Call<Use, Invocation>>(origin.kind);
     if (is<Address>(argument)) {
-        if (
-            argument.mutable ||
-            !row.mode.owned() ||
-            !is<Call<Use, Invocation>>(page.body.expression(use.expression).kind)
-        ) {
+        if (argument.mutable || !call) {
             return value;
         }
         const input = frame.unhold(source.name, true);
         return input === null ? value : borrowPlace(frame, page, use, input, argument.reference);
     }
     if (
-        is<CopyValue | Lend>(use.access) &&
-        page.program.types.kind(row.type).numeric() &&
+        (call || (is<CopyValue | Lend>(use.access) && page.program.types.kind(row.type).numeric())) &&
         !row.storage.addressRequired &&
         !frame.tree.isReference(value)
     ) {
@@ -772,8 +814,10 @@ function application(
                 const receiver = page.program.types.at(key.owner).shape;
                 if (is<TypeVariable>(receiver) && page.layout.families.binder(page.program, own, receiver) !== null) {
                     const method = requirementName(page.program.name(key.member));
-                    const fallible = page.layout.families.bounds.fails(key);
-                    return frame.expression(new Dispatch(method, args, fallible ? fails : null));
+                    const effect = page.layout.families.groups.requirementFails(key)
+                        ? page.layout.families.groups.requirementCallFails(page.body, point)
+                        : null;
+                    return frame.expression(new Dispatch(method, args, effect));
                 }
             }
         }

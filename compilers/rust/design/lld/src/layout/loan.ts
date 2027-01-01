@@ -6,7 +6,13 @@
 import { design } from "../../design.js";
 import { type PassingMode, type TypeId } from "@types/rows/type-rows";
 import type { ResultMode } from "@types/rows/origins";
+import type { UnionSupply } from "@program/targets/control/select";
 import type { Program } from "@program/rows/program";
+
+/** [lld] Only stable, exact whole storage can supply a lasting address for a tagged value. */
+export function wholeRead(supply: UnionSupply | null): boolean {
+    design();
+}
 
 /** [lld] The way a callable value hands over its result. */
 export function resultPassing(access: ResultMode): PassingMode {

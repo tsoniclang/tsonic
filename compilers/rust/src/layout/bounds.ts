@@ -330,12 +330,6 @@ export class Bounds {
     readonly clauses: List<Bound>;
     private readonly groups: Uint32Vector;
     private readonly implementations: Uint32Vector;
-    private readonly fallible: PairIndex;
-
-    fails(key: RequirementKey): boolean {
-        return this.fallible.lookup(key.member.position, 0) !== null;
-    }
-
     constructor(
         program: Program,
         selection: Selection,
@@ -380,16 +374,6 @@ export class Bounds {
                 include(clauses, new Bound(edge.caller, slot, bound.witness, start), sets, terms, head.actuals.count);
             }
         }
-        let fallible = new PairIndex();
-        const host = new Host();
-        for (let i: uint32 = 0; i < rowCount(witnesses); i += 1) {
-            const witness = rowAt(witnesses, i);
-            const target = selection.facts.bodies.instance(witness.target);
-            if (selection.body(target, host).signature.fails) {
-                fallible.insert(witness.requirement.member.position, 0, 1);
-            }
-        }
-        this.fallible = move(fallible);
         this.groups = move(sets);
         this.implementations = move(implementations);
         this.witnesses = move(witnesses);

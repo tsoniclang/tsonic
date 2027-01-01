@@ -45,13 +45,14 @@ import type { Outcome, Suspension, Use } from "@program/targets/control/events";
 import type { Facts } from "@program/targets/selection/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
-import { kindArray, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
+import { kindArray, kindBoolean, kindChar, kindList, kindNever, kindVoid, kindString } from "@types/domains/domains";
 import { relationEqual } from "@types/domains/operators";
 import { readPassing } from "@types/rows/type-rows";
 import { invocationEffect, plain } from "../adapters/plain.js";
 import { proceed } from "../cleanup/entries.js";
 import { continues } from "../cleanup/route.js";
 import {
+    adjacentInput,
     prepareInput,
     taskBody,
     directInput,
@@ -293,7 +294,13 @@ function writeProjection(frame: mut<Frame>, page: Source, use: Use, node: Projec
                 return ownerValue(frame, home, is<MoveValue>(use.access), use.mode.mutable());
             }
         }
-        return fieldPlace(frame.tree, forms, value, type, part.position);
+        const kind = page.program.types.kind(page.body.expression(use.expression).type);
+        const scalar = kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar);
+        const object =
+            scalar && is<Call<Use, Invocation>>(base) && !use.mode.mutable()
+                ? adjacentInput(frame, page, node.base, value)
+                : value;
+        return fieldPlace(frame.tree, forms, object, type, part.position);
     }
     if (is<ThroughLoan>(part)) {
         const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
