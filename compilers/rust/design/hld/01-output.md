@@ -371,6 +371,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         program.mjs           compiles the sources of a folder
         temporary.mjs         isolated case directories
         temporary.test.mjs    check isolation of case directories
+        warnings.sh           force warnings only for test workspace crates
         warnings.test.mjs     which rustc warnings a source origin excuses
 
 A file is split by subject.
@@ -457,7 +458,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
   - A route through a finalizer that never completes has no continuation, so it selects no label.
   - The step of a recursive release has a mutable receiver only when the selected cleanup changes the owner. A step consuming a variant or transferring a trait object takes self by value.
   - A binding is mutable when it is written twice in one round, or written in a deeper loop than its declaration. An arm moved out of an owned union does not change the union. Only an optional place that gives up its contents does.
-  - A callable representation needs a call method only when a selected use calls through it. Keep construction, invocation and destruction demand separate. A public callable accepts function pointers. A private callable includes that case only when a selected value constructs it. Use the same alternatives in the type, invocation and release matches. A single captured case needs no fictitious fallback.
+  - A callable representation needs a call method only when a selected use calls through it. Keep construction, invocation and destruction demand separate. A public callable accepts function pointers. A private callable includes that case only when a selected value constructs it. Use the same alternatives in the type, invocation and release matches. A single captured case needs no fictitious fallback. The end of a function pointer consumes it and succeeds. A boxed native closure is dropped. Match each directly, including for stored functions that nobody calls.
   - A function that calls itself on its straight path before any exit has `#[allow(unconditional_recursion)]`.
 - In an application, emit each private union representation only when a type or a variant path uses it. A borrowed union can be the sole use. Keep library declarations available to external callers.
 - Variant spelling belongs to the enum declaration alone. A release pattern names the variant directly, even when its payload ends recursively.
@@ -468,7 +469,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 - Use immutable bindings for once-initialized constructor parts. A subsequent store to a part, a write through one of its fields or a mutable borrow requires a mutable binding. A consuming release takes a mutable receiver only when its hook borrows that receiver for change. A statement discarding a must-use result acknowledges it at that statement.
 - A consuming method needs a mutable receiver only for a place that takes a mutable address or writes through the receiver. Its input is already initialized. Keep the saved failure immutable until the resuming arm consumes it. An error in a finalizer may replace that transfer, so its saved value may be unused. An implementation returning a cleanup result needs an accumulator only when an action records a possible failure. Otherwise return success after the actions.
 - Preserve authored names on methods and wrappers. Apply the authored naming policy at the shared scope of the affected items. Generated tagged types keep their disambiguating type and arm suffixes on that definition. A fixed field or case can be present solely for the storage contract. Restrict any dead-code exception to that declaration. Keep shared live-flag writes even on exits where Rust sees a redundant last assignment. Restrict an unused-assignment exception to the individual flag write. The uncommon_codepoints lint acts only at the crate root and is enabled unless an emitted authored identifier needs the existing Unicode spelling exception. Include private declarations in that check.
-- Keep parentheses only when Rust precedence, borrowing or evaluation order requires them. `BinaryOperator.level` has the precedence of Rust. The left operand of the same or a higher level and the right operand of a higher level stand without a group. A comparison takes no comparison as an operand. A pattern ends with `..` only when it leaves out a part: `let [a, b] = pair;`. An external structure and one with an identity always have further parts. Verify nested projections and grouped expressions in `test/output/spelling.test.mjs`.
+- Keep parentheses only when Rust precedence, borrowing or evaluation order requires them. `BinaryOperator.level` has the precedence of Rust. The left operand of the same or a higher level and the right operand of a higher level stand without a group. A comparison takes no comparison as an operand. A pattern ends with `..` only when it leaves out a part: `let [a, b] = pair;`. An external structure and one with an extra identity marker have further parts. Verify nested projections and grouped expressions in `test/output/spelling.test.mjs`.
 
 ## Rust output policy
 
@@ -958,7 +959,8 @@ when the two actual types coincide.
 Use the selected representative of a tagged choice and the correspondence
 of its arms. The nullable partner wraps the same enum. A shared enum and
 its loan view use the same type parameters. Read the parameters in the
-order given by the shared union binding. Use its substitution for
+order given by the shared union binding. Resolve each arm in the declared
+pattern before substituting into a selected application. Use its substitution for
 each arm, field and use, keeping fixed alternatives concrete. Preserve
 the alias when supplied. Separate the layout if an argument is unknown. Qualify each variant through the common enum and retain the
 representative's case name. The order of closed type IDs establishes

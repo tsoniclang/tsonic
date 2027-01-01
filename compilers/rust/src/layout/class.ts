@@ -1,10 +1,12 @@
 import { rolePointer } from "@source/facts";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
-import { kindArray } from "@types/domains/domains";
+import { kindArray, kindBoolean, kindChar, kindString, kindList } from "@types/domains/domains";
+import { optionalPayload } from "@program/types/type-contents";
 import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Boxes } from "./box.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 
@@ -71,14 +73,43 @@ export function identity(program: Program, id: TypeId): boolean {
     return layout !== null && layout.form.reference;
 }
 
-/** True if the emitted value has exactly this number of parts. A native structure and an identity have further fields. */
-export function wholeValue(program: Program, type: TypeId, parts: uint32): boolean {
+// Reference identity only requires an extra byte if the field tuple can be empty.
+export function needsStride(program: Program, boxes: Boxes, id: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = program.classLayout(id);
+    if (layout === null || !layout.form.reference) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
+        const field = program.field(program.at(layout.fields, i));
+        if (!field.content.owned()) {
+            continue;
+        }
+        const kind = program.types.storageKind(field.type);
+        if (
+            kind.numeric() ||
+            kind.same(kindBoolean) ||
+            kind.same(kindChar) ||
+            kind.same(kindString) ||
+            kind.same(kindList)
+        ) {
+            return false;
+        }
+        const payload = optionalPayload(program, field.type);
+        if (boxes.has(payload ?? field.type)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** True if the emitted value has exactly this number of parts. A native structure and a stored identity marker have further fields. */
+export function wholeValue(program: Program, boxes: Boxes, type: TypeId, parts: uint32): boolean {
     if (program.types.kind(type).same(kindArray)) {
         const size = program.types.size(program.types.extent(type));
         return size !== null && size === parts;
     }
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout !== null && (layout.form.external !== null || layout.form.reference)) {
+    if (layout !== null && (layout.form.external !== null || needsStride(program, boxes, type))) {
         return false;
     }
     const fields = program.fieldsOf(type);

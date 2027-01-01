@@ -168,11 +168,10 @@ function parameterSlot(forms: Forms, scope: InstanceId | TypeId | null, shape: V
         return forms.layout.families.binder(forms.program, scope, shape);
     }
     if (forms.program.types.kind(scope).same(kindUnion)) {
-        const family = forms.layout.families.source.unionBindings(scope);
+        const family = forms.layout.families.source.union(scope);
         if (family !== null) {
             for (let i: uint32 = 0; i < rowCount(family.parameters); i += 1) {
-                const slot = family.argument(family.source, i);
-                if (slot !== null && slot.same(open)) {
+                if (rowAt(family.parameters, i).type.same(open)) {
                     return i;
                 }
             }
@@ -333,8 +332,8 @@ export function variantStorage(tree: mut<Tree>, forms: Forms, union: TypeId, arm
     if (!forms.layout.families.applied(union)) {
         return storage;
     }
-    const family = forms.layout.families.source.unionBindings(union);
-    const member = family === null ? null : forms.layout.families.source.arm(family.source, arm);
+    const family = forms.layout.families.source.union(union);
+    const member = family === null ? null : forms.layout.families.source.arm(family.pattern, arm);
     if (member === null || !forms.program.types.open(member)) {
         return storage;
     }

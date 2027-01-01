@@ -579,11 +579,21 @@ test("static witnesses share compact arguments and lift only the infallible impl
                 return key.value;
             }
         }
+        class AnotherPlain implements Query {
+            find(key:Key):int32 {return key.value;}
+        }
+        class AnotherChecked implements Query {
+            find(key:Key):int32 {
+                if(key.value<0){throw new Error("absent");}
+                return key.value;
+            }
+        }
         function ask<Q extends Query>(query:Q, key:Key):int32 {return query.find(key);}
         export function run():int32 {
             const a=new PlainQuery();
             const b=new CheckedQuery();
-            const n=ask(a,new Key(40))+ask(b,new Key(2));
+            const n=ask(a,new Key(20))+ask(b,new Key(1))
+                +ask(new AnotherPlain(),new Key(20))+ask(new AnotherChecked(),new Key(1));
             try {return ask(b,new Key(-1));} catch (error) {return n;}
         }
     `);

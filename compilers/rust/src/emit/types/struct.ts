@@ -18,7 +18,7 @@ import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { fieldName, identity } from "../../layout/class.js";
+import { fieldName, needsStride } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
@@ -190,7 +190,7 @@ function structure(
     const copies = new CopyForm(program.implicit(type), forms.bitwise(type));
     let form = new StructForm(
         copies,
-        identity(program, type),
+        needsStride(program, forms.boxes, type),
         access,
         forms.selection.facts.contents.finish(type),
         tree.fields.count() - fields.count,

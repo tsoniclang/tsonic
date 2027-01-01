@@ -337,7 +337,7 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const targets = frame.tree.destinations.run(named);
     let pattern = dynamic || skipped !== null ? null : new BindingPattern(structure, true);
     if (pattern !== null && rest === null) {
-        pattern.whole = wholeValue(page.program, type, fixed ? rowCount(node.parts) : named.count());
+        pattern.whole = wholeValue(page.program, page.layout.boxes, type, fixed ? rowCount(node.parts) : named.count());
     }
     if (fixed && rest === null) {
         rest = new Remainder(length, omitted, null, true, gap);

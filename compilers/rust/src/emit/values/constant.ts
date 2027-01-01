@@ -42,7 +42,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
 import { initializer } from "../types/packing.js";
-import { identity } from "../../layout/class.js";
+import { needsStride } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
 
 import { smallLiteral, Literal } from "../../tree/literal.js";
@@ -155,7 +155,7 @@ function structure(tree: mut<Tree>, forms: Forms, type: TypeId, fields: IdList<I
         new ObjectValue(
             path,
             parts,
-            identity(forms.program, type),
+            needsStride(forms.program, forms.layout.boxes, type),
             forms.layout.families.marker(forms.program, forms.layout.fields, type),
         ),
     );

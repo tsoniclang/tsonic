@@ -9,6 +9,7 @@ import { design } from "../../design.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "@platform/core";
 import { type List } from "@platform/list";
 import type { Program } from "@program/rows/program";
+import type { Boxes } from "./box.js";
 import type { TypeId } from "@types/rows/type-rows";
 
 import type { UnionNames } from "./union.js";
@@ -56,8 +57,13 @@ export function identity(program: Program, id: TypeId): boolean {
     design();
 }
 
-/** [lld] True if the emitted value has exactly this number of parts. A native structure and an identity have further fields. */
-export function wholeValue(program: Program, type: TypeId, parts: uint32): boolean {
+/** [lld] The declaration, constructor and patterns agree on whether Rust needs an extra marker for reference identity. */
+export function needsStride(program: Program, boxes: Boxes, id: TypeId): boolean {
+    design();
+}
+
+/** [lld] True if the emitted value has exactly this number of parts. A native structure and a stored identity marker have further fields. */
+export function wholeValue(program: Program, boxes: Boxes, type: TypeId, parts: uint32): boolean {
     design();
 }
 

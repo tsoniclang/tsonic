@@ -335,7 +335,7 @@ test("the loop index leaves an input named at visible", () => {
     assert.match(code, / \+ at\b/);
 });
 
-test("a field named stride coexists with the identity byte and a Rust keyword", () => {
+test("scalar fields supply reference identity without a separate stride marker", () => {
     const { project, diagnostic } = emit(`import { reference } from "lang:classes";
 
         @reference class Row {
@@ -349,7 +349,7 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
         }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "app/main.rs").text;
-    assert.match(types, /pub\(crate\) ts0_stride: \[/);
+    assert.doesNotMatch(types, /ts0_stride|MaybeUninit/);
     assert.match(types, /pub\(crate\) stride: i32/);
     assert.match(types, /pub\(crate\) r#match: i32/);
     const body = project.files.find(file => file.path === "app/main.rs").text;

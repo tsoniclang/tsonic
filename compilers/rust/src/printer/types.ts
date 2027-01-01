@@ -474,17 +474,17 @@ function caseEnd(out: mut<Writer>, item: ClosureCase): void {
 
 function endCases(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const path = concat("crate::tsonic_types::", row.name);
-    let native = tree.usage.hasPlain(path) || tree.usage.constructs(path);
+
     out.text("match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.suppliers.count; i += 1) {
         const source = tree.suppliers.at(tree.suppliers.item(row.suppliers, i));
-        if (source.form.pointer) {
-            native = true;
-            continue;
-        }
         out.line();
         out.text(concat("Self::", source.variant));
+        if (source.form.pointer) {
+            out.text("(_function) => Ok(()),");
+            continue;
+        }
         out.text("(f) => ");
         const sourceGroup = source.form.group;
         const group = row.form.group;
@@ -517,9 +517,13 @@ function endCases(out: mut<Writer>, tree: Tree, row: Arrow): void {
         }
         out.text("),");
     }
-    if (native) {
+    if (tree.usage.hasPlain(path)) {
         out.line();
-        out.text("_ => Ok(()),");
+        out.text("Self::Plain(_function) => Ok(()),");
+    }
+    if (tree.usage.constructs(path)) {
+        out.line();
+        out.text("Self::Stored(callback) => { drop(callback); Ok(()) },");
     }
     out.depth -= 1;
     out.line();
@@ -538,11 +542,7 @@ function endArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
         releaseHeader(out, owner, new ReleaseForm(true, executor, false, count <= smallRelease));
         out.text(" ");
     }
-    if (manual) {
-        endCases(out, tree, row);
-    } else {
-        out.text("Ok(())");
-    }
+    endCases(out, tree, row);
     if (row.form.recursive) {
         endStep(out);
     } else {

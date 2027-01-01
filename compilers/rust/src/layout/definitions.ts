@@ -77,7 +77,7 @@ function mentions(program: Program, type: TypeId, owner: TypeId, position: uint3
 }
 
 function corresponding(source: Definitions, type: TypeId, image: TypeId): boolean {
-    const binding = source.unionBindings(type);
+    const binding = source.union(type);
     if (binding === null || rowCount(binding.parameters) === 0) {
         return false;
     }
@@ -427,7 +427,7 @@ export class Families {
         if (!tagged(program, type)) {
             return program.types.argumentCount(type);
         }
-        const binding = this.source.unionBindings(type);
+        const binding = this.source.union(type);
         if (binding === null) {
             throw new Error("Missing Rust enum binding");
         }
@@ -438,7 +438,7 @@ export class Families {
         if (!tagged(program, type)) {
             return program.types.argument(image, index);
         }
-        const binding = this.source.unionBindings(type);
+        const binding = this.source.union(type);
         const actual = binding === null ? null : binding.argument(image, index);
         if (actual === null) {
             throw new Error("Missing Rust enum argument");

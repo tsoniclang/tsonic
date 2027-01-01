@@ -14,7 +14,7 @@ import type { ExpressionId, Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Forms, contentType } from "../types/typing.js";
 import { array } from "../values/array.js";
-import { identity } from "../../layout/class.js";
+import { identity, needsStride } from "../../layout/class.js";
 import { initializer } from "../types/packing.js";
 import { type Initializer, ObjectValue, Variable } from "../../tree/expression.js";
 import type { Expression } from "../../tree/expression.js";
@@ -57,7 +57,7 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
         new ObjectValue(
             path,
             values,
-            identity(page.program, type),
+            needsStride(page.program, page.layout.boxes, type),
             page.layout.families.marker(page.program, page.layout.fields, type),
         ),
     );
