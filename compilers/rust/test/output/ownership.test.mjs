@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { checkClient, emit } from "./source.mjs";
+
+function compile(text) {
+    const { project, diagnostic } = emit(text);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const body = project.files.find(row => row.path === "app/main.rs").text;
+    return { project, body };
+}
+
+test("a first argument copies its source before a nested argument moves it", () => {
+    const { project, body } = compile(`
+import { Copy } from "lang:capabilities";
+class Member implements Copy {
+    readonly name: string;
+    readonly index: uint32 | null;
+    constructor(name: owned<string>, index: uint32 | null) { this.name = name; this.index = index; }
+}
+class Subject implements Copy {
+    readonly value: string;
+    readonly index: uint32 | null;
+    constructor(member: Member | null) {
+        this.value = member === null ? "" : member.name;
+        this.index = member === null ? null : member.index;
+    }
+}
+class Named implements Copy {
+    readonly name: string;
+    readonly subject: Subject;
+    constructor(name: owned<string>, subject: Subject) { this.name = name; this.subject = subject; }
+}
+function indexed(name: owned<string>, index: uint32): Named {
+    return new Named(name, new Subject(new Member(name, index)));
+}
+function plain(name: owned<string>): Named {
+    return new Named(name, new Subject(new Member(name, null)));
+}
+export function run(): boolean {
+    const one = indexed("kept", 5);
+    const two = plain("plain");
+    return one.subject.value === one.name && one.name === "kept" && (one.subject.index ?? 0) === 5
+        && two.subject.value === two.name && two.name === "plain" && two.subject.index === null;
+}`);
+    for (const name of ["indexed", "plain"]) {
+        const fn = body.match(new RegExp("fn " + name + "\\([^]*?\\n\\}"))?.[0];
+        assert.ok(fn, body);
+        const copy = fn.indexOf("name.to_owned()");
+        const nested = fn.indexOf("Member::new(");
+        assert.ok(copy >= 0 && copy < nested, fn);
+        assert.equal(fn.match(/name\.to_owned\(\)/g)?.length, 1, fn);
+    }
+    checkClient(project, "assert!(library::run());");
+});
+
+test("a dying string moves into an owned constructor and a live string copies once", () => {
+    const { body, project } = compile(`
+class Holder {
+    readonly text: string;
+    constructor(text: owned<string>) { this.text = text; }
+}
+function last(text: owned<string>): boolean {
+    const h = new Holder(text);
+    return h.text === "last";
+}
+function live(text: owned<string>): boolean {
+    const h = new Holder(text);
+    return h.text === text;
+}
+export function run(): boolean { return last("last") && live("live"); }`);
+    const last = body.match(/fn last\([^]*?\n\}/)?.[0];
+    const live = body.match(/fn live\([^]*?\n\}/)?.[0];
+    assert.ok(last && live, body);
+    assert.doesNotMatch(last, /\.to_owned\(\)|\.clone\(\)/);
+    assert.equal(live.match(/text\.to_owned\(\)/g)?.length, 1, live);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("a stored optional string moves the chosen owner and preserves later reads", () => {
+    const { body, project } = compile(`
+class Holder {
+    readonly text: string | null;
+    constructor(text: owned<string | null>) { this.text = text; }
+}
+function take(text: owned<string>): boolean {
+    const h = new Holder(text);
+    return h.text !== null && h.text === "some";
+}
+function keep(text: owned<string>): boolean {
+    const h = new Holder(text);
+    return h.text !== null && h.text === text;
+}
+function forward(text: owned<string | null>): boolean {
+    const h = new Holder(text);
+    return h.text === null;
+}
+export function run(): boolean { return take("some") && keep("saved") && forward(null) && !forward("set"); }`);
+    for (const name of ["take", "forward", "new"]) {
+        const fn = body.match(new RegExp("fn " + name + "\\([^]*?\\n\\s*\\}"))?.[0];
+        assert.ok(fn, body);
+        assert.doesNotMatch(fn, /\.to_owned\(\)|\.clone\(\)/);
+    }
+    const keep = body.match(/fn keep\([^]*?\n\}/)?.[0];
+    assert.ok(keep, body);
+    assert.equal(keep.match(/text\.to_owned\(\)/g)?.length, 1, keep);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("an ordered string read of a separate field stays borrowed and a changed source is saved", () => {
+    const { project, body } = compile(`
+type State = {name: string, count: int32};
+function update(count: mut<int32>): int32 { count += 1; return count; }
+function rename(text: mut<string>): int32 { text = "after"; return 1; }
+function compare(text: string, count: int32): boolean { return text === "before" && count === 1; }
+function replace(row: mut<State>): int32 { row.name = "after"; return 1; }
+function disjoint(): boolean {
+    let row: State = {name:"before", count:0};
+    return compare(row.name, update(row.count)) && row.name === "before" && row.count === 1;
+}
+function changed(): boolean {
+    let row: State = {name:"before", count:0};
+    return compare(row.name, rename(row.name)) && row.name === "after";
+}
+function replaced(): boolean {
+    let row: State = {name:"before", count:0};
+    return compare(row.name, replace(row)) && row.name === "after";
+}
+export function run(): boolean { return disjoint() && changed() && replaced(); }`);
+    const disjoint = body.match(/fn disjoint\([^]*?\n\}/)?.[0];
+    const changed = body.match(/fn changed\([^]*?\n\}/)?.[0];
+    assert.ok(disjoint && changed, body);
+    assert.doesNotMatch(disjoint, /\.to_owned\(\)|\.clone\(\)/);
+    assert.match(changed, /\.to_owned\(\)[^]*rename\(/);
+    assert.match(body, /fn replaced\([^]*?\.to_owned\(\)[^]*?replace\(/);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("a generic finally runs once for each application of the same routine", () => {
+    const { project, body } = compile(`
+function keep<T>(value: owned<T>, count: mut<int32>): origins<T, value> {
+    try { return move(value); } finally { count += 1; }
+}
+export function run(): boolean {
+    let count: int32 = 0;
+    const one = keep<string>("one", count);
+    const two = keep<int32>(2, count);
+    return one === "one" && two === 2 && count === 2;
+}`);
+    assert.equal(body.match(/fn keep\w*[<(]/g)?.length, 1, body);
+    assert.match(body, /fn keep<T/);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("an open element end releases initialized storage through one routine", () => {
+    const { project, body } = compile(`
+import {allocate, put, end} from "lang:storage";
+import {unsafe} from "lang:unsafe";
+function discard<T>(value: owned<T>): void {
+    let data = allocate<T>(1);
+    unsafe(() => put(data, 0, move(value)));
+    unsafe(() => end(data, 0));
+}
+export function run(): void {
+    discard<string>("one");
+    discard<int32>(2);
+}`);
+    assert.equal(body.match(/fn discard\w*[<(]/g)?.length, 1, body);
+    assert.match(body, /fn discard<T/);
+    checkClient(project, "library::run();");
+});

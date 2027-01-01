@@ -528,7 +528,36 @@ function moduleInputs(api) {
     assert.equal(earlier.save, null);
 }
 
+function orderedFields(api) {
+    for (const [call, stable] of [
+        ["update(row.count)", true],
+        ["rename(row)", false],
+        ["assign(row.name)", false],
+    ]) {
+        const source = `
+            type State = {name: string, count: int32};
+            function update(count: mut<int32>): int32 { count += 1; return count; }
+            function rename(row: mut<State>): int32 { row.name = "after"; return 1; }
+            function assign(name: mut<string>): int32 { name = "after"; return 1; }
+            function compare(name: string, n: int32): boolean { return name === "before" && n === 1; }
+            export function run(): boolean {
+                let row: State = {name: "before", count: 0};
+                return compare(row.name, ${call}) && row.name !== "";
+            }`;
+        const result = selection(api, { library: true, source }, "run");
+        const body = api.textBody(result, "run", null);
+        const outer = body.rows.expressions.find(
+            row => api.variantExpression(row.kind) === "Call" && row.kind.value.inputs.length === 2,
+        );
+        const first = outer.kind.value.inputs[0];
+        assert.equal(api.variantAccess(first.access), "CopyValue", call);
+        assert.equal(first.sourceUnchanged, stable, call);
+        assert.equal(first.save === null, stable, call);
+    }
+}
+
 export function readInputs(api) {
+    orderedFields(api);
     moduleInputs(api);
     resultOrigins(api);
     laterChoices(api);

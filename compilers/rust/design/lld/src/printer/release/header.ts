@@ -25,7 +25,7 @@ export class ReleaseForm implements ImplicitlyCopyable {
     readonly executor: string | null;
     readonly changes: boolean;
     readonly small: boolean;
-    constructor(fails: boolean, executor: string | null, changes: boolean, small: boolean) {
+    constructor(fails: boolean, executor: owned<string | null>, changes: boolean, small: boolean) {
         design();
     }
 }

@@ -108,7 +108,7 @@ export class AtomicMethod implements ImplicitlyCopyable {
         name: owned<string>,
         inputs: Run<Expression>,
         success: owned<string>,
-        failure: string | null,
+        failure: owned<string | null>,
         pointer: boolean,
     ) {
         design();
@@ -242,7 +242,7 @@ export class ObjectValue implements ImplicitlyCopyable {
         name: owned<string>,
         fields: Run<Initializer>,
         identity: boolean,
-        marker: string | null,
+        marker: owned<string | null>,
         actuals: Run<Type> | null,
     ) {
         design();
@@ -269,7 +269,7 @@ export class Filled implements ImplicitlyCopyable {
 export class Completion implements ImplicitlyCopyable {
     readonly slot: Id<Binding>;
     readonly close: string | null;
-    constructor(slot: Id<Binding>, close: string | null) {
+    constructor(slot: Id<Binding>, close: owned<string | null>) {
         design();
     }
 }
@@ -406,7 +406,7 @@ export class Foreign implements ImplicitlyCopyable {
     readonly target: ForeignName;
     readonly inputs: Run<Expression>;
     readonly premise: string | null;
-    constructor(target: ForeignName, inputs: Run<Expression>, premise: string | null, worker: ArrowForm | null) {
+    constructor(target: ForeignName, inputs: Run<Expression>, premise: owned<string | null>, worker: ArrowForm | null) {
         design();
     }
 }
@@ -573,7 +573,7 @@ export class Projection implements ImplicitlyCopyable {
     /** [lld] Rust path of the struct in this arm. Null where a pattern cannot name the field. */
     readonly structure: string | null;
 
-    constructor(tag: VariantPath, boxed: boolean, name: owned<string>, structure: string | null) {
+    constructor(tag: VariantPath, boxed: boolean, name: owned<string>, structure: owned<string | null>) {
         design();
     }
 }
@@ -602,7 +602,7 @@ export class Converted implements ImplicitlyCopyable {
         local: Id<Binding>,
         container: owned<string>,
         body: Id<Expression>,
-        close: string | null,
+        close: owned<string | null>,
     ) {
         design();
     }

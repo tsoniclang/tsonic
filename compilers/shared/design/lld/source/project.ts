@@ -87,7 +87,7 @@ export class DriverSource implements ImplicitlyCopyable {
         key: ModuleKey,
         registration: ModuleKey,
         launch: owned<string>,
-        worker: string | null,
+        worker: owned<string | null>,
         application: boolean,
     ) {
         design();

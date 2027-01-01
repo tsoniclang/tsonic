@@ -159,7 +159,7 @@ export class AtomicMethod implements ImplicitlyCopyable {
         name: owned<string>,
         inputs: Run<Expression>,
         success: owned<string>,
-        failure: string | null,
+        failure: owned<string | null>,
         pointer: boolean,
     ) {
         this.name = name;
@@ -312,7 +312,7 @@ export class ObjectValue implements ImplicitlyCopyable {
         name: owned<string>,
         fields: Run<Initializer>,
         identity: boolean,
-        marker: string | null,
+        marker: owned<string | null>,
         actuals: Run<Type> | null,
     ) {
         this.identity = identity;
@@ -345,7 +345,7 @@ export class Filled implements ImplicitlyCopyable {
 export class Completion implements ImplicitlyCopyable {
     readonly slot: Id<Binding>;
     readonly close: string | null;
-    constructor(slot: Id<Binding>, close: string | null) {
+    constructor(slot: Id<Binding>, close: owned<string | null>) {
         this.slot = slot;
         this.close = close;
     }
@@ -493,7 +493,7 @@ export class Foreign implements ImplicitlyCopyable {
     readonly target: ForeignName;
     readonly inputs: Run<Expression>;
     readonly premise: string | null;
-    constructor(target: ForeignName, inputs: Run<Expression>, premise: string | null, worker: ArrowForm | null) {
+    constructor(target: ForeignName, inputs: Run<Expression>, premise: owned<string | null>, worker: ArrowForm | null) {
         this.worker = worker;
         this.premise = premise;
         this.target = target;
@@ -699,7 +699,7 @@ export class Projection implements ImplicitlyCopyable {
     readonly name: string;
     readonly structure: string | null;
 
-    constructor(tag: VariantPath, boxed: boolean, name: owned<string>, structure: string | null) {
+    constructor(tag: VariantPath, boxed: boolean, name: owned<string>, structure: owned<string | null>) {
         this.structure = structure;
         this.tag = tag;
         this.boxed = boxed;
@@ -735,7 +735,7 @@ export class Converted implements ImplicitlyCopyable {
         local: Id<Binding>,
         container: owned<string>,
         body: Id<Expression>,
-        close: string | null,
+        close: owned<string | null>,
     ) {
         this.close = close;
         this.source = source;

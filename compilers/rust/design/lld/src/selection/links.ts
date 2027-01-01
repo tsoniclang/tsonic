@@ -44,7 +44,7 @@ export class Effects implements ImplicitlyCopyable {
     readonly error: string;
     readonly completion: string | null;
     readonly close: string | null;
-    constructor(error: owned<string>, completion: string | null, close: string | null) {
+    constructor(error: owned<string>, completion: owned<string | null>, close: owned<string | null>) {
         design();
     }
 }

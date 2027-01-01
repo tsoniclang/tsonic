@@ -19,7 +19,7 @@ import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { kindBoolean, kindChar, kindCallable, kindVoid } from "@types/domains/domains";
+import { kindBoolean, kindChar, kindCallable, kindString, kindVoid } from "@types/domains/domains";
 import type { Link, Links, Providers } from "./links.js";
 import type { Layout } from "../layout/layout.js";
 
@@ -64,6 +64,9 @@ export function callbacks(
             const conversion = links.conversion(link, j);
             const bound = row.rules.input(j).bound;
             const input = program.input(program.at(row.signature.inputs, j));
+            if (conversion === "&" && program.types.kind(input.type).same(kindString)) {
+                layout.requireString(key, j);
+            }
             const fresh = bound !== null && bound.same(boundFresh);
             if (fresh !== (conversion === "fresh")) {
                 return new Refusal(

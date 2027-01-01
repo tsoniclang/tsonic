@@ -130,7 +130,7 @@ class TrailFile {
     readonly path: string;
     readonly text: string | null;
 
-    constructor(path: owned<string>, text: string | null) {
+    constructor(path: owned<string>, text: owned<string | null>) {
         this.path = path;
         this.text = text;
     }

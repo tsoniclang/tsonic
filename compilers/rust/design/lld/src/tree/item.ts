@@ -86,7 +86,13 @@ export class Descent implements ImplicitlyCopyable {
     readonly actions: Block;
     readonly fails: boolean;
     readonly executor: string | null;
-    constructor(field: owned<string>, children: boolean, actions: Block, fails: boolean, executor: string | null) {
+    constructor(
+        field: owned<string>,
+        children: boolean,
+        actions: Block,
+        fails: boolean,
+        executor: owned<string | null>,
+    ) {
         design();
     }
 }
@@ -96,7 +102,7 @@ export class NativeDrop implements ImplicitlyCopyable {
     /** [lld] If present, detach a recursive child before each nested automatic end. */
     readonly field: string | null;
     readonly children: boolean;
-    constructor(actions: Block, field: string | null, children: boolean) {
+    constructor(actions: Block, field: owned<string | null>, children: boolean) {
         design();
     }
 }
@@ -111,7 +117,7 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly recursive: boolean;
     readonly changes: boolean;
     readonly executor: string | null;
-    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
+    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: owned<string | null>) {
         design();
     }
 }
@@ -142,7 +148,7 @@ export class StructForm implements ImplicitlyCopyable {
 export class StoredField implements ImplicitlyCopyable {
     readonly logical: uint32;
     readonly wrapper: string | null;
-    constructor(logical: uint32, wrapper: string | null) {
+    constructor(logical: uint32, wrapper: owned<string | null>) {
         design();
     }
 }
@@ -383,7 +389,7 @@ export class TraitEnd implements ImplicitlyCopyable {
 
     readonly executor: string | null;
     forwards: boolean;
-    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: string | null) {
+    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: owned<string | null>) {
         design();
     }
 }

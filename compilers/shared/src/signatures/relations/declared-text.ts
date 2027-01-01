@@ -1,7 +1,7 @@
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { typeParameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { type uint32, type borrow, Error } from "../../platform/core.js";
+import { type owned, type uint32, type borrow, Error } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeRange, TypeId, Variable } from "../../types/rows/type-rows.js";
@@ -23,7 +23,7 @@ export class DeclaredSource implements TypeSource {
     // The package that does not see the private types of the others. Null if every name is shown.
     private readonly reader: string | null;
 
-    constructor(bindings: Bindings, headers: Headers, reader: string | null) {
+    constructor(bindings: Bindings, headers: Headers, reader: owned<string | null>) {
         this.bindings = bindings;
         this.headers = headers;
         this.reader = reader;

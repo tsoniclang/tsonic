@@ -35,7 +35,7 @@ class Boundary {
     readonly depth: uint32;
     readonly broken: string | null;
 
-    constructor(edge: owned<Edge>, depth: uint32, broken: string | null) {
+    constructor(edge: owned<Edge>, depth: uint32, broken: owned<string | null>) {
         this.edge = move(edge);
         this.depth = depth;
         this.broken = broken;
@@ -70,7 +70,7 @@ class Choice {
     readonly requested: string | null;
     name: string | null;
 
-    constructor(path: owned<string>, source: owned<string>, requested: string | null) {
+    constructor(path: owned<string>, source: owned<string>, requested: owned<string | null>) {
         this.path = path;
         this.source = source;
         this.requested = requested;

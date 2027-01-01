@@ -84,7 +84,7 @@ export class Located {
     readonly own: boolean;
     readonly form: string | null;
 
-    constructor(path: owned<string>, own: boolean, form: string | null) {
+    constructor(path: owned<string>, own: boolean, form: owned<string | null>) {
         this.path = path;
         this.own = own;
         this.form = form;

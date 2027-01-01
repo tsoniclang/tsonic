@@ -195,7 +195,7 @@ export class OmittedInput {
     private kinds: List<InputForm>;
     private values: List<AllowedValue>;
 
-    constructor(position: uint32, alias: string | null) {
+    constructor(position: uint32, alias: owned<string | null>) {
         this.position = position;
         this.alias = alias;
         this.kinds = createList<InputForm>();
@@ -349,7 +349,7 @@ export class NativeBinding implements ImplicitlyCopyable {
     readonly name: string;
     readonly kind: BindingForm;
     readonly arity: uint32;
-    constructor(id: owned<string>, owner: string | null, name: owned<string>, form: string, arity: uint32) {
+    constructor(id: owned<string>, owner: owned<string | null>, name: owned<string>, form: string, arity: uint32) {
         this.id = id;
         this.owner = owner;
         this.name = name;

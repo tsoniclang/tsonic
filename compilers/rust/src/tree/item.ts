@@ -87,7 +87,13 @@ export class Descent implements ImplicitlyCopyable {
     readonly actions: Block;
     readonly fails: boolean;
     readonly executor: string | null;
-    constructor(field: owned<string>, children: boolean, actions: Block, fails: boolean, executor: string | null) {
+    constructor(
+        field: owned<string>,
+        children: boolean,
+        actions: Block,
+        fails: boolean,
+        executor: owned<string | null>,
+    ) {
         this.executor = executor;
         this.field = field;
         this.children = children;
@@ -100,7 +106,7 @@ export class NativeDrop implements ImplicitlyCopyable {
     readonly actions: Block;
     readonly field: string | null;
     readonly children: boolean;
-    constructor(actions: Block, field: string | null, children: boolean) {
+    constructor(actions: Block, field: owned<string | null>, children: boolean) {
         this.field = field;
         this.children = children;
         this.actions = actions;
@@ -117,7 +123,7 @@ export class Cleanup implements ImplicitlyCopyable {
     readonly recursive: boolean;
     readonly changes: boolean;
     readonly executor: string | null;
-    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
+    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: owned<string | null>) {
         this.group = null;
         this.certain = false;
         this.executor = executor;
@@ -159,7 +165,7 @@ export class StructForm implements ImplicitlyCopyable {
 export class StoredField implements ImplicitlyCopyable {
     readonly logical: uint32;
     readonly wrapper: string | null;
-    constructor(logical: uint32, wrapper: string | null) {
+    constructor(logical: uint32, wrapper: owned<string | null>) {
         this.logical = logical;
         this.wrapper = wrapper;
     }
@@ -466,7 +472,7 @@ export class TraitEnd implements ImplicitlyCopyable {
 
     readonly executor: string | null;
     forwards: boolean;
-    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: string | null) {
+    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: owned<string | null>) {
         this.group = null;
         this.forwards = false;
         this.executor = executor;

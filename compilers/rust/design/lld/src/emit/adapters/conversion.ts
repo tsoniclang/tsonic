@@ -13,7 +13,7 @@ import type { CallbackExecutor } from "@source/facts";
 import type { Id } from "@base/identity/id";
 import { type List } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type owned, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import { type Type } from "../../tree/type.js";
@@ -33,7 +33,7 @@ export class Side implements ImplicitlyCopyable {
     readonly input: boolean;
     readonly temporary: boolean;
     readonly close: string | null;
-    constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: string | null) {
+    constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: owned<string | null>) {
         design();
     }
 }

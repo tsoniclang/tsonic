@@ -14,7 +14,7 @@ import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { type TypeId, readPassing } from "@types/rows/type-rows";
-import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
+import { type owned, is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
 import { kindCallable, kindString } from "@types/domains/domains";
 import { errorMode } from "../../selection/links.js";
@@ -178,7 +178,7 @@ export class Side implements ImplicitlyCopyable {
     readonly input: boolean;
     readonly temporary: boolean;
     readonly close: string | null;
-    constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: string | null) {
+    constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: owned<string | null>) {
         this.requiredAddress = false;
         this.retained = false;
         this.executor = null;

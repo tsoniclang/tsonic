@@ -23,7 +23,7 @@ export function workerContract(row: External, index: uint32): boolean {
     design();
 }
 
-/** [lld] Validate native callback conventions for all selected providers. For a direct native one-shot input, validate each reached call before emitting bodies. Use the actual closure and its selected signature including cleanup, independently of the failure convention of the stored callable type. */
+/** [lld] For every selected native input, record exact String references from its link and type in Layout. Validate native callback conventions for all selected providers. For a direct native one-shot input, validate each reached call before emitting bodies. Use the actual closure and its selected signature including cleanup, independently of the failure convention of the stored callable type. */
 export function callbacks(
     program: Program,
     layout: mut<Layout>,

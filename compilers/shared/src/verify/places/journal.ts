@@ -39,7 +39,7 @@ export class Misuse implements ImplicitlyCopyable {
         code: DiagnosticCode,
         site: Span,
         related: Span | null,
-        advice: string | null,
+        advice: owned<string | null>,
         displaced: Edge | null,
     ) {
         this.displaced = displaced;

@@ -17,7 +17,7 @@ export class LocalName implements ImplicitlyCopyable {
 export class Temporary implements ImplicitlyCopyable {
     readonly role: string;
     readonly word: string | null;
-    constructor(role: owned<string>, word: string | null) {
+    constructor(role: owned<string>, word: owned<string | null>) {
         this.role = role;
         this.word = word;
     }

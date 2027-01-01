@@ -54,7 +54,7 @@ export class OmissionInput {
 
     constructor(
         id: owned<string>,
-        owner: string | null,
+        owner: owned<string | null>,
         name: owned<string>,
         count: uint32 | null,
         reason: owned<string>,
@@ -143,7 +143,7 @@ export class AmbientInput {
     readonly start: uint32;
     readonly end: uint32;
 
-    constructor(settings: ModuleKey, specifier: string | null, start: uint32, end: uint32) {
+    constructor(settings: ModuleKey, specifier: owned<string | null>, start: uint32, end: uint32) {
         design();
     }
 }
@@ -175,7 +175,13 @@ export class Refusal {
     readonly reason: string | null;
     readonly several: boolean;
 
-    constructor(owner: owned<string>, text: owned<string>, library: boolean, reason: string | null, several: boolean) {
+    constructor(
+        owner: owned<string>,
+        text: owned<string>,
+        library: boolean,
+        reason: owned<string | null>,
+        several: boolean,
+    ) {
         design();
     }
 }

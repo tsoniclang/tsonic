@@ -2,7 +2,7 @@ import { Temporary } from "../../tree/binding.js";
 import { primaryWord } from "../frame/bindings.js";
 import { callbackRole, groupRole, argumentRole } from "@program/targets/selection/suggestions";
 import { spellings } from "../frame/bindings.js";
-import { kindCallable, kindList, kindString, kindUnion } from "@types/domains/domains";
+import { kindCallable, kindList, kindUnion } from "@types/domains/domains";
 import type { RustOptions } from "../../selection/options.js";
 import { satisfies } from "../../selection/arguments.js";
 import { callerArgument, callerParameter, externalExecutor, valueExecutor } from "../../layout/driver.js";
@@ -327,9 +327,7 @@ function argumentsOf(
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : link !== null &&
-                      links.conversion(link, i) === "&" &&
-                      program.types.kind(input.type).same(kindString)
+                  : forms.layout.wholeString(id, i)
                     ? wholeType(tree, forms, input.type)
                     : contentType(tree, forms, input.type, input.content, false);
         if (bare === null) {

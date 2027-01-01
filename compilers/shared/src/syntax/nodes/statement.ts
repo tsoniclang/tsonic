@@ -1,5 +1,5 @@
 import { AssignmentOperator, LocalBinding, EvaluationRole } from "../tokens/operation-roles.js";
-import type { ImplicitlyCopyable } from "../../platform/core.js";
+import type { owned, ImplicitlyCopyable } from "../../platform/core.js";
 import type { Child, Siblings } from "./children.js";
 
 export class Block implements ImplicitlyCopyable {
@@ -27,7 +27,7 @@ export class WhileLoop implements ImplicitlyCopyable {
     readonly test: Child;
     readonly body: Child;
 
-    constructor(test: Child, body: Child, label: string | null) {
+    constructor(test: Child, body: Child, label: owned<string | null>) {
         this.label = label;
         this.test = test;
         this.body = body;
@@ -39,7 +39,7 @@ export class DoLoop implements ImplicitlyCopyable {
     readonly body: Child;
     readonly test: Child;
 
-    constructor(body: Child, test: Child, label: string | null) {
+    constructor(body: Child, test: Child, label: owned<string | null>) {
         this.label = label;
         this.body = body;
         this.test = test;
@@ -58,7 +58,7 @@ export class ForLoop implements ImplicitlyCopyable {
         test: Child | null,
         update: Child | null,
         body: Child,
-        label: string | null,
+        label: owned<string | null>,
     ) {
         this.label = label;
         this.initializer = initializer;
@@ -77,7 +77,7 @@ export class ForEach implements ImplicitlyCopyable {
     // Whether `await` stands after `for`.
     readonly waits: boolean;
 
-    constructor(item: Child, source: Child, body: Child, waits: boolean, label: string | null) {
+    constructor(item: Child, source: Child, body: Child, waits: boolean, label: owned<string | null>) {
         this.label = label;
         this.item = item;
         this.source = source;

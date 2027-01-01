@@ -752,7 +752,7 @@ export class BindingPattern implements ImplicitlyCopyable {
     readonly structure: string | null;
     readonly declare: boolean;
 
-    constructor(structure: string | null, declare: boolean) {
+    constructor(structure: owned<string | null>, declare: boolean) {
         this.whole = false;
         this.structure = structure;
         this.declare = declare;

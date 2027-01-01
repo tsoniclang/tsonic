@@ -88,7 +88,11 @@ export class Transfers {
 /** [lld]
  * Permit the original input through handoff only for an implicit copy whose
  * checked backing, selectors and loans remain stable. Include changes made
- * by simultaneous arguments and their parent rights. For a dependent read,
+ * by simultaneous arguments and their parent rights. Within a single root
+ * use the same path comparison as demand. A change is disjoint only if two
+ * paths diverge at ordinary fields before any index, arm or loan step.
+ * Keep whole-slot protection for selectors, dependent backing slots,
+ * changes to a prefix and any uncertainty. For a dependent read,
  * require a constant holder (possibly a field holding the loan) or a
  * temporary read result for a call input. Require every support to certify the same read
  * place. Each grant must be a reached read borrow of its backing or of

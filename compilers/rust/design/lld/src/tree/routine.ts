@@ -49,7 +49,7 @@ export class RoutineName implements ImplicitlyCopyable {
     constructor(
         module: owned<string>,
         worker: owned<string>,
-        owner: string | null,
+        owner: owned<string | null>,
         name: owned<string>,
         method: boolean,
     ) {

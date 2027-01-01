@@ -33,7 +33,7 @@ class Answer implements ImplicitlyCopyable {
     readonly several: boolean;
     readonly round: uint32;
 
-    constructor(module: ModuleId | null, reason: string | null, several: boolean, round: uint32) {
+    constructor(module: ModuleId | null, reason: owned<string | null>, several: boolean, round: uint32) {
         this.module = module;
         this.reason = reason;
         this.several = several;

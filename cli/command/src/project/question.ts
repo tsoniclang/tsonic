@@ -14,7 +14,7 @@ export class Use {
         instance: owned<string>,
         folder: owned<string>,
         specifier: owned<string>,
-        source: string | null,
+        source: owned<string | null>,
         names: owned<string[]>,
     ) {
         this.instance = instance;

@@ -104,7 +104,7 @@ export class OmittedInput {
     readonly position: uint32;
     readonly alias: string | null;
 
-    constructor(position: uint32, alias: string | null) {
+    constructor(position: uint32, alias: owned<string | null>) {
         design();
     }
 
@@ -197,7 +197,7 @@ export class NativeBinding implements ImplicitlyCopyable {
     readonly name: string;
     readonly kind: BindingForm;
     readonly arity: uint32;
-    constructor(id: owned<string>, owner: string | null, name: owned<string>, form: string, arity: uint32) {
+    constructor(id: owned<string>, owner: owned<string | null>, name: owned<string>, form: string, arity: uint32) {
         design();
     }
 }

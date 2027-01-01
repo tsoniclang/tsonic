@@ -749,7 +749,7 @@ export class Transfers {
     }
 }
 
-function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
+function preserved(code: Verified, slot: SlotId, id: OperationId, observed: PlaceId | null): boolean {
     const op = code.body.row(id).operation;
     const uses = code.uses(id);
     for (let i: uint32 = 0; i < uses.count; i += 1) {
@@ -759,7 +759,14 @@ function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
         if (changes || transfer) {
             const changed = slotOf(code, use.subject);
             if (changed !== null && changed.same(slot)) {
-                return false;
+                const subject = use.subject;
+                if (
+                    observed === null ||
+                    !is<Id<Place>>(subject) ||
+                    covers(code, code.body.place(observed), subject, false) !== null
+                ) {
+                    return false;
+                }
             }
         }
         // A read loan can enter or leave its slot without changing its backing.
@@ -777,7 +784,11 @@ function preserved(code: Verified, slot: SlotId, id: OperationId): boolean {
             while (next !== null) {
                 const right = code.support(next);
                 const backing = slotOf(code, right.backing);
-                if (backing !== null && backing.same(slot)) {
+                if (
+                    backing !== null &&
+                    backing.same(slot) &&
+                    (observed === null || covers(code, code.body.place(observed), right.backing, false) !== null)
+                ) {
                     return false;
                 }
                 next = right.parent;
@@ -901,12 +912,12 @@ function protectedRoot(code: Verified, from: OperationId, place: PlaceId, points
 function placePreserved(code: Verified, place: PlaceId, by: OperationId): boolean {
     const view = code.body.place(place);
     const root = view.root;
-    if (is<Id<Slot>>(root) && !preserved(code, root, by)) {
+    if (is<Id<Slot>>(root) && !preserved(code, root, by, place)) {
         return false;
     }
     for (let k: uint32 = 0; k < view.steps.count; k += 1) {
         const index = selector(code.body.step(code.body.at(view.steps, k)));
-        if (index !== null && !preserved(code, index, by)) {
+        if (index !== null && !preserved(code, index, by, null)) {
             return false;
         }
     }
@@ -997,7 +1008,7 @@ export function stableRead(
             if (is<Id<Use>>(backing)) {
                 const needed = points.supporting(backing);
                 for (let j: uint32 = 0; j < needed.count(); j += 1) {
-                    if (!preserved(code, needed.at(j), by)) {
+                    if (!preserved(code, needed.at(j), by, null)) {
                         return false;
                     }
                 }

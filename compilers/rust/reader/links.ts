@@ -128,7 +128,7 @@ export class InputShape implements Copy {
     readonly text: string | null;
     readonly kind: string | null;
 
-    constructor(text: string | null, kind: string | null) {
+    constructor(text: owned<string | null>, kind: owned<string | null>) {
         this.text = text;
         this.kind = kind;
     }
@@ -142,7 +142,7 @@ export class Binding implements Copy {
     readonly form: string;
     readonly arity: uint32;
 
-    constructor(id: string, owner: string | null, name: owned<string>, form: owned<string>, arity: uint32) {
+    constructor(id: string, owner: owned<string | null>, name: owned<string>, form: owned<string>, arity: uint32) {
         this.id = id + "#binding";
         this.owner = owner;
         this.name = name;
@@ -289,7 +289,7 @@ export class Reference {
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
-    constructor(module: string | null, name: owned<string>, id: owned<string>, exported: boolean) {
+    constructor(module: owned<string | null>, name: owned<string>, id: owned<string>, exported: boolean) {
         this.module = module;
         this.name = name;
         this.id = id;

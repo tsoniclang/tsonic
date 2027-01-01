@@ -399,7 +399,10 @@ export function handoff(
             const supplied = values.at(i);
             const target: borrow<SharedTarget> = call.target.target;
             const text =
-                address && !changing && is<Id<InstanceKey>>(target) && page.program.types.kind(wanted).same(kindString);
+                address &&
+                !changing &&
+                page.program.types.kind(wanted).same(kindString) &&
+                (is<Id<InstanceKey>>(target) || (is<Id<ExternalKey>>(target) && !page.layout.wholeString(target, i)));
             const home = text ? literalRead(frame, supplied) : address && lends ? literalHome(frame, page, use) : null;
             const mode = is<Id<InstanceKey>>(target) ? page.layout.inputMode(target, i) : null;
             const converted = home ?? deliverUnion(frame, page, use, supplied, wanted);

@@ -7,7 +7,7 @@ import { Rows } from "./rows.js";
 export class Queue implements ImplicitlyCopyable {
     readonly name: string;
     readonly executor: string | null;
-    constructor(name: owned<string>, executor: string | null) {
+    constructor(name: owned<string>, executor: owned<string | null>) {
         this.name = name;
         this.executor = executor;
     }

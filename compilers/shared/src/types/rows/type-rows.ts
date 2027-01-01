@@ -342,7 +342,7 @@ export class SelectedCall implements ImplicitlyCopyable {
     readonly actuals: TypeRange;
 
     readonly selection: string | null;
-    constructor(target: DeclarationId, self: TypeId | null, actuals: TypeRange, selection: string | null) {
+    constructor(target: DeclarationId, self: TypeId | null, actuals: TypeRange, selection: owned<string | null>) {
         this.selection = selection;
         this.target = target;
         this.self = self;

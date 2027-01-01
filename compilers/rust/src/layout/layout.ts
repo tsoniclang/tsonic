@@ -2,7 +2,7 @@ import type { Witness } from "./bounds.js";
 import type { Families } from "./definitions.js";
 import { type Requirement } from "@core/storage/layout";
 import type { Selection, UnionSupply } from "@program/targets/control/select";
-import type { ClosureId, DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { ClosureId, DeliveryKey, ExternalId, InstanceId, InstanceKey } from "@core/storage/key";
 import { FieldPart, optionalPayload, TypeContents } from "@program/types/type-contents";
 import { pointer, smallValue, wholeRead } from "./loan.js";
 import type { Facts } from "@program/targets/selection/facts";
@@ -127,6 +127,15 @@ export class Layout {
     }
 
     private inputForms: PairIndex;
+    private stringObjects: PairIndex;
+
+    requireString(this: mut<Layout>, id: ExternalId, position: uint32): void {
+        this.stringObjects.insert(id.position, position, 1);
+    }
+
+    wholeString(id: ExternalId, position: uint32): boolean {
+        return this.stringObjects.lookup(id.position, position) !== null;
+    }
 
     valueBinding(body: uint32, position: uint32): boolean {
         return (this.inputForms.lookup(body, position) ?? 0) === 1;
@@ -549,6 +558,7 @@ export class Layout {
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
         this.inputForms = new PairIndex();
+        this.stringObjects = new PairIndex();
         this.storedAddresses(program, storage);
         this.planInputs(program);
         this.joinInputs();

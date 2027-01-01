@@ -83,7 +83,7 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly deviceFeature: string | null;
     readonly runtime: RuntimeRole | null;
 
-    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
+    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: owned<string | null>) {
         design();
     }
 }
@@ -121,7 +121,7 @@ export class InterfaceLayout implements ImplicitlyCopyable {
         origin: Origin,
         type: TypeId,
         name: owned<string>,
-        external: string | null,
+        external: owned<string | null>,
         requirements: Run<Requirement, ProgramPool>,
     ) {
         design();
@@ -135,7 +135,7 @@ export class Requirement implements ImplicitlyCopyable {
 
     readonly signature: CallSignature;
 
-    constructor(name: owned<string>, external: string | null, signature: CallSignature) {
+    constructor(name: owned<string>, external: owned<string | null>, signature: CallSignature) {
         design();
     }
 }

@@ -25,7 +25,7 @@ import {
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { type owned, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { Children, type Completions } from "../events/events.js";
 import { otherForm, refusedForm } from "./left-out.js";
@@ -124,7 +124,7 @@ class WrittenName implements ImplicitlyCopyable {
     readonly span: Span;
     readonly text: string | null;
 
-    constructor(span: Span, text: string | null) {
+    constructor(span: Span, text: owned<string | null>) {
         this.span = span;
         this.text = text;
     }

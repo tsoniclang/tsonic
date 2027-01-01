@@ -7,7 +7,15 @@ import type { Origin } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Demand } from "../rows/demand.js";
 import type { InstanceKey } from "../../core/storage/key.js";
-import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
+import {
+    is,
+    move,
+    type ImplicitlyCopyable,
+    type borrow,
+    type mut,
+    type owned,
+    type uint32,
+} from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import { kindAbsence, kindUnion, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -201,7 +209,7 @@ export class ShapeParameter implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly name: string | null;
 
-    constructor(type: TypeId, name: string | null) {
+    constructor(type: TypeId, name: owned<string | null>) {
         this.type = type;
         this.name = name;
     }

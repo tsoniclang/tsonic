@@ -1,5 +1,5 @@
 /** [lld]
- * A direct read of a literal by a string formal uses the static str. Preserve exact native owner references.
+ * A direct read of a literal by a string formal uses the static str. Consult the selected native input for an external call. Preserve exact native owner references, otherwise pass a literal to a read of a string slice directly.
  * A known reference formal reborrows its input even for a lent result. Preserve the activation and staging decisions and explicit reborrows at unconstrained destinations.
  * Do not defer evaluation past a selected move or an earlier handoff of a value without native Copy. A failing later operand may need that owner on its cleanup edge.
  * A shared selected invocation on an exclusive function type goes through the read method. A choice requiring exclusive access can still have a shared arm.

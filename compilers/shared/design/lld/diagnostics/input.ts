@@ -14,7 +14,7 @@ export class ItemLabel implements ImplicitlyCopyable {
     readonly id: string;
     readonly native: string | null;
 
-    constructor(id: owned<string>, native: string | null) {
+    constructor(id: owned<string>, native: owned<string | null>) {
         design();
     }
 }
@@ -24,7 +24,7 @@ export class InputSite implements ImplicitlyCopyable {
     readonly location: Location;
     readonly value: string | null;
 
-    constructor(location: Location, value: string | null) {
+    constructor(location: Location, value: owned<string | null>) {
         design();
     }
 }

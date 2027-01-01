@@ -701,3 +701,38 @@ mod native {
     }`,
     );
 });
+
+test("a foreign string literal uses the selected slice or whole string input", () => {
+    const items = ["slice", "whole"].map(name => ({
+        name,
+        id: "edge#" + name,
+        text: `export declare function ${name}(value: string): boolean;`,
+        facts: { inputs: [{ escapes: "no" }], fails: false, reenters: false, requires: "nothing", thread: "any" },
+    }));
+    const entry = input(
+        "entry",
+        `import {slice,whole} from "edge";
+        export function run(): boolean { return slice("slice") && whole("whole"); }`,
+    );
+    const checked = api.checkSource(edgeProject(entry, items));
+    assert.ok(checked.assembly, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    for (const item of items) {
+        api.linkFunction(options, item.id, "native::" + item.name);
+        api.linkValue(options, item.name === "slice" ? "str" : "&");
+        api.linkValue(options, "direct");
+        api.linkNeeds(options, "none", null, null, "safe");
+    }
+    const { project, diagnostic } = emitUniform(checked.assembly, options);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const code = project.files.map(file => file.text).join("\n");
+    assert.doesNotMatch(code, /String::from\("slice"\)/);
+    assert.match(code, /String::from\("whole"\)/);
+    project.files.find(file => file.path === "lib.rs").text += `
+mod native {
+    pub fn slice(text: &str) -> bool { text == "slice" }
+    pub fn whole(text: &String) -> bool { text == "whole" }
+}`;
+    runClient(project, "fn main() { assert!(library::run()); }");
+});

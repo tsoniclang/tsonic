@@ -21,7 +21,7 @@ import type { Families } from "./definitions.js";
 import { design } from "../../design.js";
 import { type Requirement } from "@core/storage/layout";
 import type { Selection, UnionSupply } from "@program/targets/control/select";
-import type { ClosureId, InstanceId } from "@core/storage/key";
+import type { ClosureId, ExternalId, InstanceId } from "@core/storage/key";
 import { pointer, viewAddress } from "./loan.js";
 import { Boxes } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
@@ -114,6 +114,16 @@ export class Layout {
 
     /** [lld] Identify the shared reference chosen for a direct open read parameter. */
     referenceBinding(body: uint32, position: uint32): boolean {
+        design();
+    }
+
+    /** [lld] Mark a selected native input whose link requires the exact String object. */
+    requireString(this: mut<Layout>, id: ExternalId, position: uint32): void {
+        design();
+    }
+
+    /** [lld] Both the native adapter and direct literal calls use the exact input choice from selection. */
+    wholeString(id: ExternalId, position: uint32): boolean {
         design();
     }
 

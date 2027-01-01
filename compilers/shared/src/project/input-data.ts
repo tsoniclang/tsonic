@@ -59,7 +59,7 @@ export class OmissionInput {
 
     constructor(
         id: owned<string>,
-        owner: string | null,
+        owner: owned<string | null>,
         name: owned<string>,
         count: uint32 | null,
         reason: owned<string>,
@@ -177,7 +177,7 @@ export class AmbientInput {
     readonly start: uint32;
     readonly end: uint32;
 
-    constructor(settings: ModuleKey, specifier: string | null, start: uint32, end: uint32) {
+    constructor(settings: ModuleKey, specifier: owned<string | null>, start: uint32, end: uint32) {
         this.settings = settings;
         this.specifier = specifier;
         this.start = start;
@@ -225,7 +225,13 @@ export class Refusal {
     // Whether more than one library has the name.
     readonly several: boolean;
 
-    constructor(owner: owned<string>, text: owned<string>, library: boolean, reason: string | null, several: boolean) {
+    constructor(
+        owner: owned<string>,
+        text: owned<string>,
+        library: boolean,
+        reason: owned<string | null>,
+        several: boolean,
+    ) {
         this.owner = owner;
         this.text = text;
         this.library = library;
